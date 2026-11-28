@@ -155,6 +155,51 @@ describe('generateMarkdownReport', () => {
     expect(md).toContain('2026-05-31T00:00:00.000Z');
   });
 
+  it('puts each header field on its own line, with a hard break on all but the last', () => {
+    const md = generateMarkdownReport(
+      makeReport({
+        metrics: {
+          estimatedInstructionTokens: 25987,
+          instructionFileCount: 20,
+          largestInstructionFiles: [],
+          estimatedAddressableTokens: 1710,
+          estimatedReferenceDocTokens: 2975,
+          referenceDocFileCount: 1,
+          estimatedOnDemandTokens: 146820,
+          onDemandFileCount: 36,
+        },
+      }),
+    );
+    const lines = md.split('\n');
+    const start = lines.indexOf('# PromptCI Health Report') + 2;
+    const end = lines.indexOf('', start);
+    const header = lines.slice(start, end);
+    expect(header.map((l) => l.slice(0, l.indexOf(':**') + 3))).toEqual([
+      '**Generated:**',
+      '**Repo:**',
+      '**Project type:**',
+      '**Files scanned:**',
+      '**Estimated instruction tokens:**',
+      '**In flagged sections:**',
+      '**Reference docs:**',
+      '**On-demand skill/agent tokens:**',
+    ]);
+    // A backslash at the end of a paragraph's last line renders as a literal "\".
+    expect(header.slice(0, -1).every((l) => l.endsWith('\\'))).toBe(true);
+    expect(header.at(-1)).not.toMatch(/\\$/);
+  });
+
+  it('ends a metrics-free header without a dangling hard break', () => {
+    const md = generateMarkdownReport(makeReport());
+    expect(md).toContain('**Project type:** typescript\\\n**Files scanned:** 0\n\n## Health Score');
+  });
+
+  it('names the under-50 band Unhealthy, not a severity word', () => {
+    const md = generateMarkdownReport(makeReport({ healthScore: 26 }));
+    expect(md).toContain('26/100  Unhealthy');
+    expect(md).not.toMatch(/Critical issues found/);
+  });
+
   it('includes a files scanned section when files are present', () => {
     const file = makeFile({ path: '/repo/CLAUDE.md', fileType: 'claude', lineCount: 42 });
     const md = generateMarkdownReport(makeReport({ repoPath: '/repo', filesScanned: [file] }));

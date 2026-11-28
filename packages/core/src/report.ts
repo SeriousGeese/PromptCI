@@ -202,7 +202,8 @@ export function scoreLabel(score: number): string {
   if (score >= 90) return 'Healthy';
   if (score >= 70) return 'Fair';
   if (score >= 50) return 'Needs attention';
-  return 'Critical issues found';
+  // Not "Critical ...": that word is a severity, and a score under 50 can come with no critical issue.
+  return 'Unhealthy';
 }
 
 function groupIssuesBySeverity(issues: PromptCiIssue[]): Map<IssueSeverity, PromptCiIssue[]> {
@@ -310,31 +311,35 @@ export function generateMarkdownReport(report: ScanReport): string {
   // Header
   lines.push('# PromptCI Health Report');
   lines.push('');
-  lines.push(`**Generated:** ${generatedAt}`);
-  lines.push(`**Repo:** \`${repoPath}\``);
-  lines.push(`**Project type:** ${projectType}`);
+  // One field per line: markdown joins consecutive lines into one paragraph, so every field but
+  // the last ends in a backslash hard break (CommonMark; GitHub renders it as a line break).
+  const header: string[] = [];
+  header.push(`**Generated:** ${generatedAt}`);
+  header.push(`**Repo:** \`${repoPath}\``);
+  header.push(`**Project type:** ${projectType}`);
   // Symlink aliases are listed below but are not separate files: count the real ones.
-  lines.push(`**Files scanned:** ${filesScanned.filter((f) => f.aliasOf === undefined).length}`);
+  header.push(`**Files scanned:** ${filesScanned.filter((f) => f.aliasOf === undefined).length}`);
   if (report.metrics) {
-    lines.push(`**Estimated instruction tokens:** ${report.metrics.estimatedInstructionTokens} (always-loaded)`);
+    header.push(`**Estimated instruction tokens:** ${report.metrics.estimatedInstructionTokens} (always-loaded)`);
     if (report.metrics.estimatedAddressableTokens !== undefined) {
-      lines.push(
+      header.push(
         `**In flagged sections:** up to ${report.metrics.estimatedAddressableTokens} tokens (always-loaded, overlaps counted once)`,
       );
     }
     if (report.metrics.estimatedReferenceDocTokens) {
-      lines.push(
+      header.push(
         `**Reference docs:** ${report.metrics.estimatedReferenceDocTokens} tokens ` +
           `across ${report.metrics.referenceDocFileCount} file(s) (README, CONTRIBUTING and similar) — scanned, but no agent loads them on its own unless a CLAUDE.md imports them`,
       );
     }
     if (report.metrics.estimatedOnDemandTokens) {
-      lines.push(
+      header.push(
         `**On-demand skill/agent tokens:** ${report.metrics.estimatedOnDemandTokens} ` +
           `across ${report.metrics.onDemandFileCount} file(s) — loaded only when invoked, not counted above`,
       );
     }
   }
+  header.forEach((field, i) => lines.push(i < header.length - 1 ? `${field}\\` : field));
   lines.push('');
 
   // Health score
