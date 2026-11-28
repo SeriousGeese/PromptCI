@@ -3,9 +3,9 @@
 exports[`generateMarkdownReport > snapshot: empty scan 1`] = `
 "# PromptCI Health Report
 
-**Generated:** 2026-05-31T00:00:00.000Z
-**Repo:** \`/repo\`
-**Project type:** typescript
+**Generated:** 2026-05-31T00:00:00.000Z\\
+**Repo:** \`/repo\`\\
+**Project type:** typescript\\
 **Files scanned:** 0
 
 ## Health Score
@@ -31,9 +31,9 @@ No issues found. Instruction files look good!
 exports[`generateMarkdownReport > snapshot: full report with one issue and one fix 1`] = `
 "# PromptCI Health Report
 
-**Generated:** 2026-05-31T00:00:00.000Z
-**Repo:** \`/repo\`
-**Project type:** typescript
+**Generated:** 2026-05-31T00:00:00.000Z\\
+**Repo:** \`/repo\`\\
+**Project type:** typescript\\
 **Files scanned:** 1
 
 ## Health Score

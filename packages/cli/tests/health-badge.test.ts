@@ -13,7 +13,7 @@ const LABEL_TO_COLOR: Record<string, string> = {
   Healthy: 'brightgreen',
   Fair: 'yellowgreen',
   'Needs attention': 'orange',
-  'Critical issues found': 'red',
+  Unhealthy: 'red',
 };
 
 describe('health-badge script', () => {

@@ -20,7 +20,7 @@ export function colorFor(score) {
   if (score >= 90) return 'brightgreen'; // "Healthy"
   if (score >= 70) return 'yellowgreen'; // "Fair"
   if (score >= 50) return 'orange'; // "Needs attention"
-  return 'red'; // "Critical issues found"
+  return 'red'; // "Unhealthy"
 }
 
 /** Build the Shields.io endpoint JSON object for a numeric health score. */
