@@ -1,5 +1,5 @@
 name: PR Auto-Review (next, shadow)
-# SHADOW RUN of the shared review engine in SeriousGeese/CICD, alongside the
+# SHADOW RUN of the shared review engine in SeriousGeese/ci-tooling, alongside the
 # incumbent scripts/pr-review.sh in pr-auto-review.yml. Both review every
 # non-Dependabot PR; neither this job nor its comment gates anything.
 #
@@ -102,7 +102,7 @@ jobs:
 
     steps:
       # Must be first: every later step shells out to $GH_CLI.
-      - uses: SeriousGeese/CICD/actions/resolve-gh@4f8e9e6903f1743f4d2018b1981c54d726930738 # main @ 2026-09-08
+      - uses: SeriousGeese/ci-tooling/actions/resolve-gh@868753ffe1e09e2237fe0f3af41af9663bf1b703 # main @ 2026-11-30
         with:
           hint: ${{ vars.GH_CLI_PATH }}
 
@@ -223,7 +223,7 @@ jobs:
       - name: Shadow review
         id: review
         if: ${{ steps.resolve.outputs.skip != 'true' && steps.checkout.outputs.skip != 'true' }}
-        uses: SeriousGeese/CICD/actions/pr-review@4f8e9e6903f1743f4d2018b1981c54d726930738 # main @ 2026-09-08
+        uses: SeriousGeese/ci-tooling/actions/pr-review@868753ffe1e09e2237fe0f3af41af9663bf1b703 # main @ 2026-11-30
         with:
           pr-number: ${{ env.PR_NUMBER }}
           pr-head-ref: ${{ steps.resolve.outputs.head_ref }}
@@ -283,7 +283,7 @@ jobs:
           # than no shadow at all.
           {
             echo "> 🕶️ **Shadow review — advisory only, decides nothing.**"
-            echo "> Produced by the shared engine in [SeriousGeese/CICD](https://github.com/SeriousGeese/CICD)"
+            echo "> Produced by the shared engine in [SeriousGeese/ci-tooling](https://github.com/SeriousGeese/ci-tooling)"
             echo "> running alongside this repo's \`scripts/pr-review.sh\`, in dry-run: it never pushes a fix"
             echo "> and never merges. The review that counts is the one from **PR Auto-Review**."
             echo "> Result: \`${REVIEW_RESULT:-unknown}\`"

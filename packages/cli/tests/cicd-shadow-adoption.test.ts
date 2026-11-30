@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 /**
  * Stage 3 of the CICD consolidation: this repo's `.cicd/` contract with the
- * shared review engine in SeriousGeese/CICD, and the shadow workflow that runs
+ * shared review engine in SeriousGeese/ci-tooling, and the shadow workflow that runs
  * it alongside `scripts/pr-review.sh`.
  *
  * These are the failures that produce NO symptom, which is why they are pinned
@@ -173,7 +173,7 @@ describe('the shadow workflow', () => {
     }
     // Every pin must name the same CICD commit — a half-updated pair would run
     // one action's code against another's engine.
-    const shas = new Set(uses.filter((u) => u.startsWith('SeriousGeese/CICD/')).map((u) => u.split('@')[1]));
+    const shas = new Set(uses.filter((u) => u.startsWith('SeriousGeese/ci-tooling/')).map((u) => u.split('@')[1]));
     expect(shas.size).toBe(1);
   });
 
