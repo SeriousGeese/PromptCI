@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Quality gates for the shared PR-review engine (SeriousGeese/CICD).
+# Quality gates for the shared PR-review engine (SeriousGeese/ci-tooling).
 #
 # This file is READ FROM THE PR HEAD, not from a pinned CICD ref — deliberately.
 # It is product code: a PR that changes how this project builds must be

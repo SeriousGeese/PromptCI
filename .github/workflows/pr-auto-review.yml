@@ -129,7 +129,7 @@ jobs:
         # on launch no longer counts) and falls back to a pinned, sha256-verified
         # static gh release. Exports GH_CLI and RUNNER_HOST as before.
         if: ${{ steps.key.outputs.missing != 'true' }}
-        uses: SeriousGeese/CICD/actions/resolve-gh@27af3715aa26dc0774650f3abfe44d21eea1269b # main @ 2026-11-11
+        uses: SeriousGeese/ci-tooling/actions/resolve-gh@868753ffe1e09e2237fe0f3af41af9663bf1b703 # main @ 2026-11-30
         with:
           hint: ${{ vars.GH_CLI_PATH }}
 

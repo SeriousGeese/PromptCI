@@ -130,7 +130,7 @@ Open a test PR from an allow-listed author. Expect:
   manual merges.
 - **Every PR held on `<label lookup failed>`** — the runner's `gh` is missing
   or crashes on launch, or every `gh` call lacks `--repo`. The "Resolve gh CLI"
-  step (`SeriousGeese/CICD/actions/resolve-gh`) probes each candidate with
+  step (`SeriousGeese/ci-tooling/actions/resolve-gh`) probes each candidate with
   `gh --version`, falls back to a pinned static gh release, and lists why each
   candidate was rejected; see also the fail-closed design notes in
   `scripts/pr-review.sh`.
