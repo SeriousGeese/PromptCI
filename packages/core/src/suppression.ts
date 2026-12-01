@@ -13,11 +13,16 @@
  *     ...content...
  *     <!-- promptci-ignore-end -->
  *
+ *   Exact finding (pcic-dj8y; suppresses ONE file-wide finding by id, nothing else):
+ *     <!-- promptci-ignore: finding/<finding-id> reason: <required explanation> -->
+ *
  * Rules:
  *   - `reason` is required. Missing reason → warning issue, issue is NOT suppressed.
  *   - `category` must be a valid IssueCategory value or the special token `all`.
  *   - Invalid category → warning issue, annotation does not suppress anything.
  *   - An unpaired `promptci-ignore-start` (no matching end) → warning issue.
+ *   - `finding/<id>` matches only a finding with that id, no locations, and the
+ *     annotated file in its file paths. It is not accepted on `promptci-ignore-start`.
  */
 
 import * as crypto from 'node:crypto';
@@ -55,7 +60,13 @@ export type SuppressionAnnotation = {
   filePath: string;
   /** Repo-relative `filePath` (forward slashes), when the file came from the scanner. */
   relativePath?: string;
-  category: IssueCategory | 'all';
+  /**
+   * `'finding'` marks an exact-finding annotation (`promptci-ignore: finding/<id>`). It equals no
+   * issue category, so a matcher comparing categories alone never treats it as file-wide.
+   */
+  category: IssueCategory | 'all' | 'finding';
+  /** The exact finding id, set only on a VALID `finding/<id>` annotation. */
+  findingId?: string;
   reason: string;
   startLine: number;
   /** Last line (inclusive) within the suppression scope. */
@@ -196,6 +207,32 @@ function validate(
   return { valid: true };
 }
 
+// ── Exact-finding selector (pcic-dj8y) ───────────────────────────────────────
+
+/** Selector prefix that switches a single annotation from a category to one finding id. */
+const FINDING_SELECTOR_PREFIX = 'finding/';
+
+/** Longest finding id a `finding/` selector accepts. Core ids are well under this. */
+const MAX_FINDING_ID_LENGTH = 128;
+
+/**
+ * Core finding ids: lowercase ASCII letters and digits in hyphen-separated runs
+ * (`negative-overload-0123456789ab`). No `/`, `:`, `,`, `.`, whitespace or uppercase, so a
+ * selector can never name a path, a list, or a pattern. Unambiguous, so it runs in linear time.
+ */
+const FINDING_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/**
+ * Format an exact file-wide suppression, or return `null` for an invalid id or reason.
+ */
+export function formatFileFindingSuppression(id: string, reason: string): string | null {
+  if (id !== id.trim() || id.length > MAX_FINDING_ID_LENGTH || !FINDING_ID_RE.test(id)) return null;
+  const trimmed = reason.trim();
+  // Keep the comment on one line and prevent a reason from injecting markup.
+  if (!trimmed || /[<>\r\n\u2028\u2029]|--/.test(reason)) return null;
+  return `<!-- promptci-ignore: ${FINDING_SELECTOR_PREFIX}${id} reason: ${trimmed} -->`;
+}
+
 function annotationIssueId(filePath: string, startLine: number, tag: string): string {
   const key = `suppression-invalid:${filePath}:${startLine}:${tag}`;
   const hash = crypto.createHash('sha1').update(key).digest('hex').slice(0, 12);
@@ -226,12 +263,28 @@ function parseFileSuppressions(file: InstructionFile): SuppressionAnnotation[] {
   while (singleRe.lastIndex <= lastClose && (m = singleRe.exec(contentForParsing)) !== null) {
     const rawCategory = m[1]?.trim() ?? '';
     const body = m[2] ?? '';
-    const reason = extractReason(body);
     const startLine = charToLine(contentForParsing, m.index);
+    if (rawCategory.startsWith(FINDING_SELECTOR_PREFIX)) {
+      const findingId = rawCategory.slice(FINDING_SELECTOR_PREFIX.length);
+      const reason = /^\s+reason:([^\r\n]*)$/i.exec(body)?.[1]?.trim() ?? '';
+      const valid = formatFileFindingSuppression(findingId, reason) !== null;
+      annotations.push({
+        filePath,
+        category: 'finding',
+        ...(valid ? { findingId } : {}),
+        reason,
+        startLine,
+        endLine: lineCount,
+        valid,
+        validationMessage: valid ? undefined : 'Invalid promptci-ignore finding selector. Use finding/<id> with a non-empty, single-line reason.',
+      });
+      continue;
+    }
+
     const annotationEndLine = charToLine(contentForParsing, m.index + m[0].length);
     scope ??= sectionScope(sections, content);
     const endLine = getSectionEndLine(startLine, annotationEndLine, sections, lineCount, scope);
-
+    const reason = extractReason(body);
     const { valid, message } = validate(rawCategory, reason);
     annotations.push({
       filePath,
@@ -370,6 +423,8 @@ export function buildValidationIssues(
  * provided annotations.
  *
  * Matching rules:
+ *   - Exact finding (`category === 'finding'`): issue.id === annotation.findingId, the issue has
+ *     EMPTY locations, and issue.filePaths includes annotation.filePath. No other rule applies.
  *   - Category match: annotation.category === 'all' OR === issue.category
  *   - Location match (issue HAS locations): at least one location's filePath +
  *     line range overlaps with the annotation's scope
@@ -390,6 +445,17 @@ export function applySuppressions(
 
   for (const issue of issues) {
     const isSuppressed = validAnnotations.some((ann) => {
+      // pcic-dj8y: an exact-finding annotation matches one file-wide finding by id and nothing
+      // else; it never falls through to the category or line-range rules below.
+      if (ann.category === 'finding') {
+        return (
+          ann.findingId !== undefined &&
+          issue.id === ann.findingId &&
+          issue.locations.length === 0 &&
+          issue.filePaths.includes(ann.filePath)
+        );
+      }
+
       // Category check
       if (ann.category !== 'all' && ann.category !== issue.category) return false;
 

@@ -4,11 +4,14 @@
 
 import { describe, it, expect } from 'vitest';
 import * as path from 'node:path';
+import * as fs from 'node:fs/promises';
+import * as os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import {
   parseSuppressions,
   buildValidationIssues,
   applySuppressions,
+  formatFileFindingSuppression,
 } from '../src/suppression.js';
 import { scan } from '../src/scan.js';
 import type { InstructionFile, PromptCiIssue } from '../src/types.js';
@@ -55,6 +58,63 @@ function makeIssue(overrides: Partial<PromptCiIssue> & Pick<PromptCiIssue, 'id' 
     ...overrides,
   };
 }
+
+describe('exact file finding suppression', () => {
+  const id = 'negative-overload-0123456789ab';
+
+  it('matches the exact file-wide id, not related findings or findings in a different file', () => {
+    const annotation = formatFileFindingSuppression(id, 'Intentional phrasing.');
+    expect(annotation).toBe(`<!-- promptci-ignore: finding/${id} reason: Intentional phrasing. -->`);
+    const suppressions = parseSuppressions([makeFile(annotation!)]);
+    expect(suppressions[0]).toMatchObject({ valid: true, findingId: id });
+    const target = makeIssue({ id, category: 'agent_practices' });
+    const sibling = { ...target, id: 'other-finding' };
+    const otherFile = { ...target, filePaths: ['/repo/AGENTS.md'] };
+    const located = { ...target, locations: [{ filePath: '/repo/CLAUDE.md', startLine: 1 }] };
+    expect(applySuppressions([target, sibling, otherFile, located], suppressions)).toEqual({
+      active: [sibling, otherFile, located],
+      suppressed: [target],
+    });
+  });
+
+  it.each([
+    '<!-- promptci-ignore: finding/ reason: Blank id. -->',
+    '<!-- promptci-ignore: finding/* reason: Wildcard. -->',
+    `<!-- promptci-ignore: finding/${id} reason: -->`,
+    `<!-- promptci-ignore-start: finding/${id} reason: Invalid range. -->\n<!-- promptci-ignore-end -->`,
+  ])('fails closed for %s', (content) => {
+    const annotations = parseSuppressions([makeFile(content)]);
+    expect(buildValidationIssues(annotations)).toHaveLength(1);
+    expect(applySuppressions([makeIssue({ id, category: 'agent_practices' })], annotations).suppressed).toEqual([]);
+  });
+
+  it('refuses a comment-breaking reason or malformed id when formatting', () => {
+    expect(formatFileFindingSuppression(id, '-->')).toBeNull();
+    expect(formatFileFindingSuppression(id, 'Two\nlines')).toBeNull();
+    expect(formatFileFindingSuppression(`${id}\n`, 'Intentional.')).toBeNull();
+  });
+
+  it('suppresses the scanner’s actual negative-instructions finding but not its sibling', async () => {
+    const repoPath = await fs.mkdtemp(path.join(os.tmpdir(), 'promptci-exact-suppression-'));
+    try {
+      const filePath = path.join(repoPath, 'AGENTS.md');
+      const content = '# Agent rules\n\n' + Array.from({ length: 8 }, (_, i) => `Never modify archive file ${i}.`).join('\n');
+      await fs.writeFile(filePath, content);
+      const before = await scan({ repoPath });
+      const target = before.issues.find((issue) => issue.id.startsWith('negative-overload-'))!;
+      const sibling = before.issues.find((issue) => issue.category === target.category && issue.id !== target.id)!;
+      expect(sibling.filePaths).toContain(target.filePaths[0]);
+      const marker = formatFileFindingSuppression(target.id, 'Intentional phrasing.');
+      await fs.writeFile(filePath, `${marker}\n\n${content}`);
+      const after = await scan({ repoPath });
+      expect(after.issues.map((issue) => issue.id)).not.toContain(target.id);
+      expect(after.issues.map((issue) => issue.id)).toContain(sibling.id);
+      expect(after.suppressedIssues?.map((issue) => issue.id)).toEqual([target.id]);
+    } finally {
+      await fs.rm(repoPath, { recursive: true, force: true });
+    }
+  });
+});
 
 // ── parseSuppressions ─────────────────────────────────────────────────────────
 
