@@ -116,7 +116,7 @@ One row per entry of \`DETECTORS\` in [\`packages/core/src/detectors.ts\`](../pa
 
 ## Suppressing a finding
 
-\`promptci-ignore\` takes a finding **category**, not a detector id. A category is shared by several detectors (for example \`conflict\` covers \`conflicts\`, \`version-conflicts\` and \`cross-tool-parity\`), and one detector can emit more than one. The "Suppress with" column lists the categories each detector emits; every finding also shows its \`category\` in the report. Place the annotation in the instruction file next to the content, with a required reason, or use \`all\`:
+For a section or range, \`promptci-ignore\` takes a finding **category**, not a detector id. A category is shared by several detectors (for example \`conflict\` covers \`conflicts\`, \`version-conflicts\` and \`cross-tool-parity\`), and one detector can emit more than one. The "Suppress with" column lists the categories each detector emits; every finding also shows its \`category\` in the report. Place the annotation in the instruction file next to the content, with a required reason, or use \`all\`:
 
 \`\`\`markdown
 <!-- promptci-ignore: vague_guidance
@@ -124,6 +124,12 @@ One row per entry of \`DETECTORS\` in [\`packages/core/src/detectors.ts\`](../pa
 \`\`\`
 
 Use \`promptci-ignore-start\` / \`promptci-ignore-end\` for a range. An annotation with no reason, or an unknown category, suppresses nothing and is itself reported. Suppressed findings stay in the SARIF output marked as suppressed and do not affect the health score. Config-level alternatives are \`exclude\` patterns in \`.promptci/config.json\`; the \`custom-rules\` detector is covered in [custom-rules.md](custom-rules.md). Details: [\`suppression.ts\`](../packages/core/src/suppression.ts) and [\`examples/fixture-suppression\`](../examples/fixture-suppression/).
+
+For a file-wide finding with no locations, use \`finding/<id>\` with the exact finding \`id\` from the JSON report. Place the annotation in the reported file, outside any fenced code block. It does not suppress other findings in the same category:
+
+\`\`\`markdown
+<!-- promptci-ignore: finding/negative-overload-0123456789ab reason: This wording is intentional. -->
+\`\`\`
 
 ## Detectors
 

@@ -203,6 +203,15 @@ export const DETECTORS: DetectorDefinition[] = [
   },
 ];
 
-export function runDetectors(context: RepoContext): PromptCiIssue[] {
-  return DETECTORS.flatMap((detector) => detector.run(context));
+// Opt in only prose checks. New detectors read raw source by default.
+const PROSE_DETECTORS = new Set([
+  'duplicates', 'duplicate-headings', 'within-section-dedup', 'conflicts', 'version-conflicts',
+  'competing-tech-conflicts', 'stale-instructions', 'command-validity', 'missing-context',
+  'manifest-consistency', 'dependency-staleness', 'vague-guidance', 'dead-references',
+  'agent-practices', 'canonical-owner', 'cross-tool-parity', 'ci-alignment', 'framework-packs',
+  'prompt-cache-friendliness', 'negative-instructions', 'buried-critical',
+]);
+
+export function runDetectors(proseContext: RepoContext, rawContext = proseContext): PromptCiIssue[] {
+  return DETECTORS.flatMap((detector) => detector.run(PROSE_DETECTORS.has(detector.id) ? proseContext : rawContext));
 }

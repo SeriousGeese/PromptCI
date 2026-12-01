@@ -8,7 +8,7 @@ export { detectConflicts, detectVersionConflicts, detectCompetingTechConflicts }
 export { detectDeadReferences } from './dead-references.js';
 export { detectAgentPractices, MISSING_PRACTICES_ISSUE_ID } from './agent-practices.js';
 export { detectCrossToolParity } from './cross-tool-parity.js';
-export { parseSuppressions, buildValidationIssues, applySuppressions } from './suppression.js';
+export { parseSuppressions, buildValidationIssues, applySuppressions, formatFileFindingSuppression } from './suppression.js';
 export type { SuppressionAnnotation } from './suppression.js';
 export { computeHealthScore, selectTopFixes, isScored, UNSCORED_TAG } from './health-score.js';
 export { generateMarkdownReport, generateJsonReport, writeReport, readHistoryIndex, archiveExistingReport, historyIndexPath, scoreLabel } from './report.js';

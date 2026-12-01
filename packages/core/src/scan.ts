@@ -7,13 +7,14 @@ import * as path from 'node:path';
 import { buildRepoContext } from './repo-context.js';
 import type { RepoContext } from './repo-context.js';
 import { runDetectors } from './detectors.js';
-import { parseSuppressions, buildValidationIssues, applySuppressions } from './suppression.js';
+import { parseSuppressions, buildValidationIssues, applySuppressions, blankFileFindingSuppressions } from './suppression.js';
+import { parseSections } from './scanner.js';
 import type { SuppressionAnnotation } from './suppression.js';
 import { computeHealthScore, selectTopFixes } from './health-score.js';
 import { filterNewIssues } from './baseline.js';
 import { annotateIssueTokens, computeAddressableTokens } from './token-estimates.js';
 import { SKILL_SUPPLY_CHAIN_TAG } from './skill-supply-chain.js';
-import type { PromptCiIssue, ScanInput, ScanReport } from './types.js';
+import type { InstructionFile, PromptCiIssue, ScanInput, ScanReport } from './types.js';
 
 /**
  * Inline suppression, with one carve-out: a skill-supply-chain finding is never
@@ -47,7 +48,15 @@ function applyScanSuppressions(
 
 export async function scan(input: ScanInput): Promise<ScanReport> {
   const context = await buildRepoContext(input);
-  const issues = runDetectors(context);
+  // Reasons are metadata, not instructions. Keep the raw files for security
+  // checks, suppression parsing, reporting, and token counts.
+  const maskFile = (file: InstructionFile) => {
+    const content = blankFileFindingSuppressions(file);
+    return content === file.content ? file : { ...file, content, sections: parseSections(content, file.path, file.relativePath) };
+  };
+  const files = context.files.map(maskFile);
+  const aliasFiles = context.aliasFiles?.map(maskFile);
+  const issues = runDetectors({ ...context, files, aliasFiles }, context);
 
   // On-demand skill/agent bodies are held out of context.files so the prose
   // detectors skip them, but they still appear in the report inventory and can
