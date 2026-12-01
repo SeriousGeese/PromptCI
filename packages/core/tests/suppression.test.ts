@@ -12,6 +12,7 @@ import {
   buildValidationIssues,
   applySuppressions,
   formatFileFindingSuppression,
+  blankFileFindingSuppressions,
 } from '../src/suppression.js';
 import { scan } from '../src/scan.js';
 import type { InstructionFile, PromptCiIssue } from '../src/types.js';
@@ -62,6 +63,14 @@ function makeIssue(overrides: Partial<PromptCiIssue> & Pick<PromptCiIssue, 'id' 
 describe('exact file finding suppression', () => {
   const id = 'negative-overload-0123456789ab';
 
+  it('blanks only standalone metadata outside fences while retaining BOM and CRLF offsets', () => {
+    const marker = formatFileFindingSuppression(id, 'Intentional.')!;
+    const inside = `\r\n\`\`\`markdown\r\n${marker}\r\n\`\`\`\r\n`;
+    const input = `\uFEFF${marker}${inside}${marker}\r\nContent`;
+    const blank = ' '.repeat(marker.length);
+    expect(blankFileFindingSuppressions(input)).toBe(`\uFEFF${blank}${inside}${blank}\r\nContent`);
+  });
+
   it('matches the exact file-wide id, not related findings or findings in a different file', () => {
     const annotation = formatFileFindingSuppression(id, 'Intentional phrasing.');
     expect(annotation).toBe(`<!-- promptci-ignore: finding/${id} reason: Intentional phrasing. -->`);
@@ -104,11 +113,12 @@ describe('exact file finding suppression', () => {
       const target = before.issues.find((issue) => issue.id.startsWith('negative-overload-'))!;
       const sibling = before.issues.find((issue) => issue.category === target.category && issue.id !== target.id)!;
       expect(sibling.filePaths).toContain(target.filePaths[0]);
-      const marker = formatFileFindingSuppression(target.id, 'Intentional phrasing.');
+      const marker = formatFileFindingSuppression(target.id, 'We always use pnpm test for validation.');
       await fs.writeFile(filePath, `${marker}\n\n${content}`);
       const after = await scan({ repoPath });
       expect(after.issues.map((issue) => issue.id)).not.toContain(target.id);
       expect(after.issues.map((issue) => issue.id)).toContain(sibling.id);
+      expect(after.issues.find((issue) => issue.id === sibling.id)?.evidence).toEqual(sibling.evidence);
       expect(after.suppressedIssues?.map((issue) => issue.id)).toEqual([target.id]);
     } finally {
       await fs.rm(repoPath, { recursive: true, force: true });

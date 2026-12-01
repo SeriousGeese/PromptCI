@@ -203,6 +203,11 @@ export const DETECTORS: DetectorDefinition[] = [
   },
 ];
 
-export function runDetectors(context: RepoContext): PromptCiIssue[] {
-  return DETECTORS.flatMap((detector) => detector.run(context));
+export function runDetectors(context: RepoContext, rawContext = context): PromptCiIssue[] {
+  return DETECTORS.flatMap((detector) => {
+    const id = detector.id;
+    const readsRawSource = id === 'security-pack' || id === 'inline-secrets' || id === 'agent-permissions'
+      || id === 'skill-supply-chain' || id === 'custom-rules';
+    return detector.run(readsRawSource ? rawContext : context);
+  });
 }

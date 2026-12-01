@@ -27,7 +27,7 @@
 
 import * as crypto from 'node:crypto';
 import type { IssueCategory, InstructionFile, InstructionSection, PromptCiIssue } from './types.js';
-import { blankCodeBlockLines } from './markdown-fences.js';
+import { blankCodeBlockLines, scanFencedLines } from './markdown-fences.js';
 import { lineNumberIndex } from './linear-text.js';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -231,6 +231,19 @@ export function formatFileFindingSuppression(id: string, reason: string): string
   // Keep the comment on one line and prevent a reason from injecting markup.
   if (!trimmed || /[<>\r\n\u2028\u2029]|--/.test(reason)) return null;
   return `<!-- promptci-ignore: ${FINDING_SELECTOR_PREFIX}${id} reason: ${trimmed} -->`;
+}
+
+/** Blank standalone exact suppression metadata without moving source offsets. */
+export function blankFileFindingSuppressions(content: string): string {
+  if (!content.includes(FINDING_SELECTOR_PREFIX)) return content;
+  const pattern = /^(\uFEFF?)[ \t]*<!--[ \t]*promptci-ignore:[ \t]*finding\/(\S+)[ \t]+reason:([^<>\r\n]*?)-->[ \t]*(\r?)$/i;
+  return scanFencedLines(content).map(({ inFence, text }) => {
+    const match = inFence ? null : pattern.exec(text);
+    if (!match || !formatFileFindingSuppression(match[2]!, match[3]!)) return text;
+    const bom = match[1]!;
+    const cr = match[4]!;
+    return bom + ' '.repeat(text.length - bom.length - cr.length) + cr;
+  }).join('\n');
 }
 
 function annotationIssueId(filePath: string, startLine: number, tag: string): string {

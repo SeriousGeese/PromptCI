@@ -7,7 +7,8 @@ import * as path from 'node:path';
 import { buildRepoContext } from './repo-context.js';
 import type { RepoContext } from './repo-context.js';
 import { runDetectors } from './detectors.js';
-import { parseSuppressions, buildValidationIssues, applySuppressions } from './suppression.js';
+import { parseSuppressions, buildValidationIssues, applySuppressions, blankFileFindingSuppressions } from './suppression.js';
+import { parseSections } from './scanner.js';
 import type { SuppressionAnnotation } from './suppression.js';
 import { computeHealthScore, selectTopFixes } from './health-score.js';
 import { filterNewIssues } from './baseline.js';
@@ -47,7 +48,13 @@ function applyScanSuppressions(
 
 export async function scan(input: ScanInput): Promise<ScanReport> {
   const context = await buildRepoContext(input);
-  const issues = runDetectors(context);
+  // Reasons are metadata, not instructions. Keep the raw files for security
+  // checks, suppression parsing, reporting, and token counts.
+  const files = context.files.map((file) => {
+    const content = blankFileFindingSuppressions(file.content);
+    return content === file.content ? file : { ...file, content, sections: parseSections(content, file.path, file.relativePath) };
+  });
+  const issues = runDetectors({ ...context, files }, context);
 
   // On-demand skill/agent bodies are held out of context.files so the prose
   // detectors skip them, but they still appear in the report inventory and can
