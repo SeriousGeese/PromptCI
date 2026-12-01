@@ -14,7 +14,7 @@ import { computeHealthScore, selectTopFixes } from './health-score.js';
 import { filterNewIssues } from './baseline.js';
 import { annotateIssueTokens, computeAddressableTokens } from './token-estimates.js';
 import { SKILL_SUPPLY_CHAIN_TAG } from './skill-supply-chain.js';
-import type { PromptCiIssue, ScanInput, ScanReport } from './types.js';
+import type { InstructionFile, PromptCiIssue, ScanInput, ScanReport } from './types.js';
 
 /**
  * Inline suppression, with one carve-out: a skill-supply-chain finding is never
@@ -50,11 +50,13 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
   const context = await buildRepoContext(input);
   // Reasons are metadata, not instructions. Keep the raw files for security
   // checks, suppression parsing, reporting, and token counts.
-  const files = context.files.map((file) => {
-    const content = blankFileFindingSuppressions(file.content);
+  const maskFile = (file: InstructionFile) => {
+    const content = blankFileFindingSuppressions(file);
     return content === file.content ? file : { ...file, content, sections: parseSections(content, file.path, file.relativePath) };
-  });
-  const issues = runDetectors({ ...context, files }, context);
+  };
+  const files = context.files.map(maskFile);
+  const aliasFiles = context.aliasFiles?.map(maskFile);
+  const issues = runDetectors({ ...context, files, aliasFiles }, context);
 
   // On-demand skill/agent bodies are held out of context.files so the prose
   // detectors skip them, but they still appear in the report inventory and can

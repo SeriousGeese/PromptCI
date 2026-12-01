@@ -68,7 +68,19 @@ describe('exact file finding suppression', () => {
     const inside = `\r\n\`\`\`markdown\r\n${marker}\r\n\`\`\`\r\n`;
     const input = `\uFEFF${marker}${inside}${marker}\r\nContent`;
     const blank = ' '.repeat(marker.length);
-    expect(blankFileFindingSuppressions(input)).toBe(`\uFEFF${blank}${inside}${blank}\r\nContent`);
+    expect(blankFileFindingSuppressions(makeFile(input))).toBe(`\uFEFF${blank}${inside}${blank}\r\nContent`);
+  });
+
+  it.each([
+    '<!-- PROMPTCI-IGNORE: finding/abc reason: Always use npm. -->',
+    '<!-- promptci-ignore: Finding/abc reason: Always use npm. -->',
+    '<!-- promptci-ignore: finding/* reason: Always use npm. -->',
+    'Inline <!-- promptci-ignore: finding/abc reason: Always use npm. -->',
+    '\t<!-- promptci-ignore: finding/abc reason: Always use npm. -->',
+    '<!-- promptci-ignore: agent_practices reason: Unclosed\n<!-- promptci-ignore: finding/abc reason: Always use npm. -->',
+    `<!-- promptci-ignore: finding/abc reason: ${'x'.repeat(201)} -->`,
+  ])('does not blank non-standalone or unparsed metadata: %s', (content) => {
+    expect(blankFileFindingSuppressions(makeFile(content))).toBe(content);
   });
 
   it('matches the exact file-wide id, not related findings or findings in a different file', () => {

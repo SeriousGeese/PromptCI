@@ -229,17 +229,23 @@ export function formatFileFindingSuppression(id: string, reason: string): string
   if (id !== id.trim() || id.length > MAX_FINDING_ID_LENGTH || !FINDING_ID_RE.test(id)) return null;
   const trimmed = reason.trim();
   // Keep the comment on one line and prevent a reason from injecting markup.
-  if (!trimmed || /[<>\r\n\u2028\u2029]|--/.test(reason)) return null;
+  if (!trimmed || trimmed.length > 200 || /[<>\r\n\u2028\u2029]|--/.test(reason)) return null;
   return `<!-- promptci-ignore: ${FINDING_SELECTOR_PREFIX}${id} reason: ${trimmed} -->`;
 }
 
 /** Blank standalone exact suppression metadata without moving source offsets. */
-export function blankFileFindingSuppressions(content: string): string {
+export function blankFileFindingSuppressions(file: InstructionFile): string {
+  const { content } = file;
   if (!content.includes(FINDING_SELECTOR_PREFIX)) return content;
-  const pattern = /^(\uFEFF?)[ \t]*<!--[ \t]*promptci-ignore:[ \t]*finding\/(\S+)[ \t]+reason:([^<>\r\n]*?)-->[ \t]*(\r?)$/i;
-  return scanFencedLines(content).map(({ inFence, text }) => {
-    const match = inFence ? null : pattern.exec(text);
-    if (!match || !formatFileFindingSuppression(match[2]!, match[3]!)) return text;
+  const exactByLine = new Map(parseFileSuppressions(file)
+    .filter((annotation) => annotation.valid && annotation.findingId)
+    .map((annotation) => [annotation.startLine, annotation]));
+  if (!exactByLine.size) return content;
+  const pattern = /^(\uFEFF?) {0,3}<!--[ \t]*promptci-ignore:[ \t]*finding\/(\S+)[ \t]+[Rr][Ee][Aa][Ss][Oo][Nn]:([^<>\r\n]*?)-->[ \t]*(\r?)$/;
+  return scanFencedLines(content).map(({ inFence, text, lineNumber }) => {
+    const annotation = exactByLine.get(lineNumber);
+    const match = inFence || !annotation ? null : pattern.exec(text);
+    if (!match || match[2] !== annotation?.findingId || match[3]?.trim() !== annotation.reason) return text;
     const bom = match[1]!;
     const cr = match[4]!;
     return bom + ' '.repeat(text.length - bom.length - cr.length) + cr;
