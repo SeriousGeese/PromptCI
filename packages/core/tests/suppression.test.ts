@@ -98,6 +98,20 @@ describe('exact file finding suppression', () => {
     });
   });
 
+  it('matches a finding whose locations name the file but no line, and still refuses one with a located line', () => {
+    const suppressions = parseSuppressions([makeFile(formatFileFindingSuppression(id, 'Intentional.')!)]);
+    const base = makeIssue({ id, category: 'agent_practices' });
+    const fileOnly = { ...base, locations: [{ filePath: '/repo/CLAUDE.md' }] };
+    const manyFileOnly = { ...base, locations: [{ filePath: '/repo/CLAUDE.md' }, { filePath: '/repo/AGENTS.md' }] };
+    const mixed = { ...base, locations: [{ filePath: '/repo/CLAUDE.md' }, { filePath: '/repo/CLAUDE.md', startLine: 3 }] };
+    const sibling = { ...fileOnly, id: 'other-finding' };
+    const empty = { ...base, locations: [] };
+    expect(applySuppressions([fileOnly, manyFileOnly, mixed, sibling, empty], suppressions)).toEqual({
+      active: [mixed, sibling],
+      suppressed: [fileOnly, manyFileOnly, empty],
+    });
+  });
+
   it.each([
     '<!-- promptci-ignore: finding/ reason: Blank id. -->',
     '<!-- promptci-ignore: finding/* reason: Wildcard. -->',

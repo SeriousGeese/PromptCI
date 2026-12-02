@@ -14,7 +14,7 @@ For a section or range, `promptci-ignore` takes a finding **category**, not a de
 
 Use `promptci-ignore-start` / `promptci-ignore-end` for a range. An annotation with no reason, or an unknown category, suppresses nothing and is itself reported. Suppressed findings stay in the SARIF output marked as suppressed and do not affect the health score. Config-level alternatives are `exclude` patterns in `.promptci/config.json`; the `custom-rules` detector is covered in [custom-rules.md](custom-rules.md). Details: [`suppression.ts`](../packages/core/src/suppression.ts) and [`examples/fixture-suppression`](../examples/fixture-suppression/).
 
-For a file-wide finding with no locations, use `finding/<id>` with the exact finding `id` from the JSON report. Place the annotation in the reported file, outside any fenced code block. It does not suppress other findings in the same category:
+For a file-wide finding (no locations, or locations that name a file but no line), use `finding/<id>` with the exact finding `id` from the JSON report. Place the annotation in the reported file, outside any fenced code block. A finding with a located line is suppressed by a line or range annotation instead. It does not suppress other findings in the same category:
 
 ```markdown
 <!-- promptci-ignore: finding/negative-overload-0123456789ab reason: This wording is intentional. -->

@@ -508,7 +508,13 @@ function perFileBehaviorTarget(file: InstructionFile): { label: string; agent: s
  */
 type Forwarding =
   | { kind: 'import'; unread?: string }
-  | { kind: 'prose'; pointsTo?: 'AGENTS' | 'CLAUDE' };
+  | { kind: 'prose'; pointsTo?: 'AGENTS' | 'CLAUDE'; startLine?: number; endLine?: number };
+
+/** 1-based first and last line of a regex match within the text it was run against. */
+function matchLines(text: string, m: RegExpExecArray): { startLine: number; endLine: number } {
+  const lineAt = (index: number) => text.slice(0, index).split(/\r?\n/).length;
+  return { startLine: lineAt(m.index), endLine: lineAt(m.index + Math.max(m[0].length - 1, 0)) };
+}
 
 /** Per-scan memo of whether an imported file the scan did not read can be read (one read per file, size-capped). */
 const READABLE_IMPORTS = new WeakMap<RepoTree, Map<string, boolean>>();
@@ -573,14 +579,22 @@ function forwardingOf(
   // recommendation (see the prose-pointer finding).
   const head = file.content.split(/\r?\n/).slice(0, 12).join('\n');
   const pointer = FORWARDING_RE.exec(head);
-  if (pointer) return { kind: 'prose', pointsTo: pointer[1]!.toUpperCase() as 'AGENTS' | 'CLAUDE' };
+  if (pointer) {
+    return { kind: 'prose', pointsTo: pointer[1]!.toUpperCase() as 'AGENTS' | 'CLAUDE', ...matchLines(head, pointer) };
+  }
   const sourceOfTruth = SOURCE_OF_TRUTH_RE.exec(head);
   if (sourceOfTruth && `${sourceOfTruth[1]!.toLowerCase()}.md` !== path.basename(file.path).toLowerCase()) {
-    return { kind: 'prose', pointsTo: sourceOfTruth[1]!.toUpperCase() as 'AGENTS' | 'CLAUDE' };
+    return {
+      kind: 'prose',
+      pointsTo: sourceOfTruth[1]!.toUpperCase() as 'AGENTS' | 'CLAUDE',
+      ...matchLines(head, sourceOfTruth),
+    };
   }
   // Legacy: a short file with a forwarding pointer anywhere.
   const anywhere = file.lineCount < 20 ? FORWARDING_RE.exec(file.content) : null;
-  return anywhere ? { kind: 'prose', pointsTo: anywhere[1]!.toUpperCase() as 'AGENTS' | 'CLAUDE' } : undefined;
+  return anywhere
+    ? { kind: 'prose', pointsTo: anywhere[1]!.toUpperCase() as 'AGENTS' | 'CLAUDE', ...matchLines(file.content, anywhere) }
+    : undefined;
 }
 
 function isForwardingFile(
@@ -694,7 +708,11 @@ function agentsFileFor(file: InstructionFile, files: InstructionFile[]): Instruc
  * Code's memory docs say Claude then sees the file only if it decides to open
  * it, and recommend an `@AGENTS.md` import. Advice, left out of the score.
  */
-function prosePointerIssue(file: InstructionFile, agents: InstructionFile): PromptCiIssue {
+function prosePointerIssue(
+  file: InstructionFile,
+  agents: InstructionFile,
+  at?: { startLine?: number; endLine?: number },
+): PromptCiIssue {
   const hash = crypto.createHash('sha1').update(`prose-pointer:${fileIdPath(file)}`).digest('hex').slice(0, 12);
   const importLine = `@${importPathBetween(file, agents)}`;
   return {
@@ -707,7 +725,11 @@ function prosePointerIssue(file: InstructionFile, agents: InstructionFile): Prom
       `docs say that works only if Claude decides to open the file, while an import line loads the file with ` +
       `${path.basename(file.path)}. This is a suggestion, and it does not count toward the health score.`,
     filePaths: [file.path],
-    locations: [{ filePath: file.path }],
+    locations: [
+      at?.startLine === undefined
+        ? { filePath: file.path }
+        : { filePath: file.path, startLine: at.startLine, endLine: at.endLine ?? at.startLine },
+    ],
     evidence: [`No import line that reaches ${path.basename(agents.path)} was found in ${path.basename(file.path)}.`],
     recommendation:
       `Consider replacing the sentence with \`${importLine}\` on a line of its own, so Claude Code loads ` +
@@ -799,7 +821,7 @@ export function detectAgentPractices(
     const forwarding = forwardingOf(file, files, tree, hasBehavioralGuidance);
     const agentsFile = forwarding && pointsToAgents(forwarding) ? agentsFileFor(file, files) : undefined;
     if (importingToolFor(file.path) === 'claude-code' && agentsFile) {
-      const hint = prosePointerIssue(file, agentsFile);
+      const hint = prosePointerIssue(file, agentsFile, forwarding?.kind === 'prose' ? forwarding : undefined);
       if (!issues.some((i) => i.id === hint.id)) issues.push(hint);
     }
     if (hasBehavioralGuidance(file)) {

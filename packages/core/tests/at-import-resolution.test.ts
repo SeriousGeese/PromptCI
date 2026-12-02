@@ -121,6 +121,34 @@ describe('agent-practices: prose pointer and per-tool gaps are advice (#184, #19
     expect(issues.filter((i) => i.title === 'No behavioral guidance in CLAUDE.md')).toEqual([]);
   });
 
+  it('locates the prose-pointer finding on the pointer line, and keeps its id and first evidence entry', () => {
+    const content = '# Project\n\nFollow AGENTS.md for the canonical project instructions.\n\nUse /review.\n';
+    const advice = detectAgentPractices([agents, file('CLAUDE.md', 'claude', content)]).find((i) =>
+      i.id.startsWith('prose-pointer'),
+    )!;
+    expect(advice.locations).toEqual([{ filePath: '/repo/CLAUDE.md', startLine: 3, endLine: 3 }]);
+    expect(advice.evidence[0]).toBe('No import line that reaches AGENTS.md was found in CLAUDE.md.');
+    // The id hashes only the file path, so it matches the one-line stub's id.
+    const stub = detectAgentPractices([agents, file('CLAUDE.md', 'claude', 'Follow AGENTS.md for behavioral rules.')]).find(
+      (i) => i.id.startsWith('prose-pointer'),
+    )!;
+    expect(stub.id).toBe(advice.id);
+    expect(stub.locations).toEqual([{ filePath: '/repo/CLAUDE.md', startLine: 1, endLine: 1 }]);
+  });
+
+  it('locates a subject-first pointer and a legacy pointer found past the first twelve lines', () => {
+    const sourceOfTruth = detectAgentPractices([
+      agents,
+      file('CLAUDE.md', 'claude', '# Stub\n\n`AGENTS.md` is the single source of truth for all agents.\n'),
+    ]).find((i) => i.id.startsWith('prose-pointer'))!;
+    expect(sourceOfTruth.locations).toEqual([{ filePath: '/repo/CLAUDE.md', startLine: 3, endLine: 3 }]);
+    const filler = Array.from({ length: 13 }, (_, i) => `Note ${i + 1}.`).join('\n');
+    const legacy = detectAgentPractices([agents, file('CLAUDE.md', 'claude', `${filler}\nFollow AGENTS.md here.\n`)]).find(
+      (i) => i.id.startsWith('prose-pointer'),
+    )!;
+    expect(legacy.locations).toEqual([{ filePath: '/repo/CLAUDE.md', startLine: 14, endLine: 14 }]);
+  });
+
   it('gives no pointer advice for a CLAUDE.md that already imports, or for a pointer in a file whose tool has no import', () => {
     const imports = detectAgentPractices([agents, file('CLAUDE.md', 'claude', '@AGENTS.md\n')]);
     expect(imports.filter((i) => i.id.startsWith('prose-pointer'))).toEqual([]);

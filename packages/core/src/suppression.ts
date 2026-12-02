@@ -443,7 +443,9 @@ export function buildValidationIssues(
  *
  * Matching rules:
  *   - Exact finding (`category === 'finding'`): issue.id === annotation.findingId, the issue has
- *     EMPTY locations, and issue.filePaths includes annotation.filePath. No other rule applies.
+ *     no located line (locations empty, or every location names a file but no `startLine`), and
+ *     issue.filePaths includes annotation.filePath. A finding with any located line does not match.
+ *     No other rule applies.
  *   - Category match: annotation.category === 'all' OR === issue.category
  *   - Location match (issue HAS locations): at least one location's filePath +
  *     line range overlaps with the annotation's scope
@@ -470,7 +472,7 @@ export function applySuppressions(
         return (
           ann.findingId !== undefined &&
           issue.id === ann.findingId &&
-          issue.locations.length === 0 &&
+          issue.locations.every((loc) => loc.startLine === undefined) &&
           issue.filePaths.includes(ann.filePath)
         );
       }
