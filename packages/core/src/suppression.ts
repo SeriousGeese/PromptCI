@@ -442,8 +442,8 @@ export function buildValidationIssues(
  * provided annotations.
  *
  * Matching rules:
- *   - Exact finding (`category === 'finding'`): issue.id === annotation.findingId, the issue has
- *     and issue.filePaths includes annotation.filePath, regardless of the issue's locations. It
+ *   - Exact finding (`category === 'finding'`): issue.id === annotation.findingId and
+ *     issue.filePaths includes annotation.filePath, regardless of the issue's locations. It
  *     suppresses that one finding only. No other rule applies.
  *   - Category match: annotation.category === 'all' OR === issue.category
  *   - Location match (issue HAS locations): at least one location's filePath +
