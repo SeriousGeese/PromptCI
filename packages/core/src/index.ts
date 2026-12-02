@@ -10,7 +10,7 @@ export { detectAgentPractices, MISSING_PRACTICES_ISSUE_ID } from './agent-practi
 export { detectCrossToolParity } from './cross-tool-parity.js';
 export { parseSuppressions, buildValidationIssues, applySuppressions, formatFileFindingSuppression } from './suppression.js';
 export type { SuppressionAnnotation } from './suppression.js';
-export { computeHealthScore, selectTopFixes, isScored, UNSCORED_TAG } from './health-score.js';
+export { computeHealthScore, selectTopFixes, isScored, UNSCORED_TAG, NO_CHANGE_TAG } from './health-score.js';
 export { generateMarkdownReport, generateJsonReport, writeReport, readHistoryIndex, archiveExistingReport, historyIndexPath, scoreLabel } from './report.js';
 export type { WriteReportOptions, HistoryEntry } from './report.js';
 export { generateSarifReport } from './sarif.js';
@@ -52,7 +52,7 @@ export { analyzeContext } from './context-analysis.js';
 export type { ContextAnalysis } from './context-analysis.js';
 export { scan } from './scan.js';
 export { ADDRESSABLE_CATEGORIES, estimateTokens, annotateIssueTokens, computeAddressableTokens } from './token-estimates.js';
-export { computeFingerprint, createBaseline, filterNewIssues, assertValidBaseline } from './baseline.js';
+export { computeFingerprint, createBaseline, filterNewIssues, assertValidBaseline, legacyFingerprint } from './baseline.js';
 export { applyFixRecipe, resolveSafePath, isRepairable, isOptInRecipe, isScriptRenameRecipe, requiresOptIn, planMirrorImport } from './fix-engine.js';
 export type { MirrorImportPlan } from './fix-engine.js';
 export { subsetImportCaveat } from './mirror-import.js';

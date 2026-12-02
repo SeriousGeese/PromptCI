@@ -272,9 +272,10 @@ describe('detectAgentPractices', () => {
     expect(information).toContain('Claude Code already reported a failing test instead of claiming success');
     expect(information).toContain('Claude Code already kept its edit inside the code the task was about');
     expect(information).toContain('Claude Code did not ask about an ambiguous request in our tests, with or without this sentence (0 of 5 runs each)');
-    expect(information).toContain('PromptCI behaviour evals, 2026-11-19, Claude Code 2.1.327 with Sonnet 5.5');
+    // The method is stated once, as a pointer, not after every result (2026-12-02 review, item 8).
     expect(information).toContain('its Edit tool may itself require a read first');
-    expect(information).toContain('Other agents and models may differ.');
+    expect(information.match(/How the evals were run, and their limits: https:\/\/github\.com\/SeriousGeese\/PromptCI\/blob\/main\/Docs\/behaviour-evals\.md/g)).toHaveLength(1);
+    expect(issue!.recommendation).not.toContain('Claude Code 2.1.327');
     for (const sentence of ['Read a file before editing it.', 'report the failure honestly', 'Prefer focused, minimal diffs.', 'say so before proceeding']) {
       expect(issue!.fixRecipe).not.toContain(sentence);
     }
@@ -912,13 +913,16 @@ describe('detectAgentPractices — placement detector extensions', () => {
 
     const issues = detectAgentPractices([agents, claude]);
     const missingReadIssue = issues.find(
-      (i) => i.title.includes('Missing critical guidance') && i.title.includes('read before edit')
+      (i) => i.id.startsWith('per-file-behavioral-gap-') && i.title.includes('read before edit')
     );
     expect(missingReadIssue).toBeDefined();
+    // A finding that suggests no change says so in its title, with the practice quoted once.
+    expect(missingReadIssue!.title).toBe('No change suggested: "read before edit" is not in CLAUDE.md');
+    expect(missingReadIssue!.tags).toEqual(['unscored', 'no-change-needed']);
     expect(missingReadIssue!.severity).toBe('info');
     // pcic-55dy: read-before-edit made no measurable difference, so the gap is information only.
     expect(missingReadIssue!.fixRecipe).toBeUndefined();
-    expect(missingReadIssue!.recommendation).toMatch(/^No change suggested: read before edit: Claude Code already read files before editing/);
+    expect(missingReadIssue!.recommendation).toMatch(/^No change suggested: Claude Code already read files before editing/);
     expect(missingReadIssue!.summary).toContain('Listed for information only');
   });
 
@@ -926,7 +930,7 @@ describe('detectAgentPractices — placement detector extensions', () => {
     const agents = makeTypedFile('Before saying done, run pnpm test. Always read a file before editing it.', '/repo/AGENTS.md', 'agents');
     const claude = makeTypedFile('Always read a file before editing it.', '/repo/CLAUDE.md', 'claude');
     const issue = detectAgentPractices([agents, claude]).find(
-      (i) => i.title.includes('Missing critical guidance') && i.title.includes('verification loop'),
+      (i) => i.id.startsWith('per-file-behavioral-gap-') && i.title.includes('verification loop'),
     );
     expect(issue).toBeDefined();
     expect(issue!.fixRecipe).toContain('Before saying work is complete, run pnpm lint');
@@ -1055,7 +1059,7 @@ describe('detectAgentPractices — AP4 no double-counting', () => {
     const issues = detectAgentPractices([agents, claude]);
     const coarseIssue = issues.find((i) => i.title === 'No behavioral guidance in CLAUDE.md');
     const granularIssues = issues.filter(
-      (i) => i.title.includes('Missing critical guidance') && i.filePaths.includes('/repo/CLAUDE.md'),
+      (i) => i.id.startsWith('per-file-behavioral-gap-') && i.filePaths.includes('/repo/CLAUDE.md'),
     );
 
     expect(coarseIssue).toBeDefined();
@@ -1133,7 +1137,7 @@ describe('detectAgentPractices — AP6 forwarding pointers', () => {
     const issues = detectAgentPractices([agents, claude]);
     const claudeGaps = issues.filter(
       (i) =>
-        (i.title.includes('Missing critical guidance') || i.title.includes('No behavioral guidance')) &&
+        (i.id.startsWith('per-file-behavioral-gap-') || i.title.includes('No behavioral guidance')) &&
         i.filePaths.includes('/repo/CLAUDE.md'),
     );
     expect(claudeGaps).toHaveLength(0);
@@ -1163,7 +1167,7 @@ describe('detectAgentPractices — AP6 forwarding pointers', () => {
     const issues = detectAgentPractices([agents, copilot]);
     const copilotGaps = issues.filter(
       (i) =>
-        (i.title.includes('Missing critical guidance') || i.title.includes('No behavioral guidance')) &&
+        (i.id.startsWith('per-file-behavioral-gap-') || i.title.includes('No behavioral guidance')) &&
         i.filePaths.includes('/repo/.github/copilot-instructions.md'),
     );
     expect(copilotGaps).toHaveLength(0);
@@ -1191,7 +1195,7 @@ describe('detectAgentPractices — AP6 forwarding pointers', () => {
     const issues = detectAgentPractices([agents, claude]);
     const claudeGaps = issues.filter(
       (i) =>
-        (i.title.includes('Missing critical guidance') || i.title.includes('No behavioral guidance')) &&
+        (i.id.startsWith('per-file-behavioral-gap-') || i.title.includes('No behavioral guidance')) &&
         i.filePaths.includes('/repo/CLAUDE.md'),
     );
     expect(claudeGaps.length).toBeGreaterThan(0);

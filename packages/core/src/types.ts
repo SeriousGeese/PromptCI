@@ -153,6 +153,12 @@ export type FixEdit = {
   replace: string;
 };
 
+/** See `PromptCiIssue.fingerprintBasis`. */
+export type FingerprintBasis = {
+  title: string;
+  evidence: string[];
+};
+
 export type PromptCiIssue = {
   id: string;
   severity: IssueSeverity;
@@ -199,6 +205,14 @@ export type PromptCiIssue = {
    * fingerprint is unchanged.
    */
   fingerprintKey?: string;
+  /**
+   * The title and evidence the baseline/SARIF/trend fingerprint hashes in place of the
+   * shown ones. Set only on a finding whose wording changed after a release, carrying the
+   * earlier wording, so a baseline committed before the change still matches the same,
+   * unchanged finding (a reworded title or evidence line is not a new finding). Absent on
+   * every other finding, whose fingerprint is unchanged.
+   */
+  fingerprintBasis?: FingerprintBasis;
   tags?: string[];
   impact?: 'high' | 'medium' | 'low';
   /**

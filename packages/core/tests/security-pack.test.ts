@@ -509,7 +509,7 @@ describe('detectSecurityPack', () => {
     it('reports dist/ beside a source bin/ and proposes ignoring only dist/', () => {
       const issue = unignored({ 'package.json': '{"name":"x","bin":"bin/cli.mjs"}', 'bin/cli.mjs': '', 'dist/': '' });
       expect(issue?.evidence).toEqual(['Directory "dist" exists but is not ignored in .gitignore.']);
-      expect(issue?.fixRecipe).toBe('echo "dist/" >> .gitignore');
+      expect(issue?.fixRecipe).toBe('dist/');
     });
 
     it('still recognizes a genuine exact "dist" gitignore entry as ignoring it', () => {

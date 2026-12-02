@@ -152,7 +152,9 @@ describe('generateMarkdownReport', () => {
     );
     expect(md).toContain('/myrepo');
     expect(md).toContain('nextjs');
-    expect(md).toContain('2026-05-31T00:00:00.000Z');
+    // Written for a reader, read from the ISO string (no clock, no time zone).
+    expect(md).toContain('**Generated:** 2026-05-31 00:00 UTC');
+    expect(md).not.toContain('2026-05-31T00:00:00.000Z');
   });
 
   it('puts each header field on its own line, with a hard break on all but the last', () => {
@@ -184,6 +186,9 @@ describe('generateMarkdownReport', () => {
       '**Reference docs:**',
       '**On-demand skill/agent tokens:**',
     ]);
+    // Numbers are grouped for a reader, in a fixed locale.
+    expect(md).toContain('**Estimated instruction tokens:** 25,987 (always-loaded)');
+    expect(md).toContain('**On-demand skill/agent tokens:** 146,820 ');
     // A backslash at the end of a paragraph's last line renders as a literal "\".
     expect(header.slice(0, -1).every((l) => l.endsWith('\\'))).toBe(true);
     expect(header.at(-1)).not.toMatch(/\\$/);
@@ -248,22 +253,102 @@ describe('generateMarkdownReport', () => {
     expect(md).toContain('### 🟡 Warning (2)');
   });
 
-  it('gives the ai_config detectors a dedicated AI Setup section', () => {
+  it('groups ai_config findings by severity like every other finding, so group counts match the summary line', () => {
     const md = generateMarkdownReport(
       makeReport({
         issues: [
-          makeIssue({ id: 'skill-1', category: 'ai_config', severity: 'high', title: 'Skill issue' }),
-          makeIssue({ id: 'dup-1', category: 'duplicate', severity: 'high', title: 'Dup issue' }),
+          makeIssue({ id: 'skill-1', category: 'ai_config', severity: 'warning', title: 'Skill issue' }),
+          makeIssue({ id: 'dup-1', category: 'duplicate', severity: 'warning', title: 'Dup issue' }),
+          makeIssue({ id: 'dup-2', category: 'duplicate', severity: 'high', title: 'Other issue' }),
         ],
       }),
     );
-    expect(md).toContain('<a id="ai-setup"></a>');
-    expect(md).toContain('### 🤖 AI Setup (1)');
-    expect(md).toContain('(#ai-setup)');
-    // The AI Setup group is listed before the severity groups in the TOC.
-    expect(md.indexOf('(#ai-setup)')).toBeLessThan(md.indexOf('(#issues-high)'));
-    // ai_config issues are NOT duplicated into the severity groups.
+    expect(md).not.toContain('AI Setup');
+    expect(md).not.toContain('ai-setup');
+    expect(md).toContain('🟠 1 high · 🟡 2 warning');
     expect(md).toContain('### 🟠 High (1)');
+    expect(md).toContain('### 🟡 Warning (2)');
+  });
+
+  it('prints a one-line location as L82, and a range as L1–L10', () => {
+    const md = generateMarkdownReport(
+      makeReport({
+        repoPath: '/repo',
+        issues: [
+          makeIssue({
+            filePaths: ['/repo/CLAUDE.md'],
+            locations: [
+              { filePath: '/repo/CLAUDE.md', startLine: 82, endLine: 82 },
+              { filePath: '/repo/CLAUDE.md', startLine: 1, endLine: 10 },
+            ],
+          }),
+        ],
+      }),
+    );
+    expect(md).toContain('**Location:** `CLAUDE.md` L82\n');
+    expect(md).toContain('**Location:** `CLAUDE.md` L1–L10');
+    expect(md).not.toContain('L82–L82');
+  });
+
+  it('renders the recommendation as a plain paragraph, not a quoted block', () => {
+    const md = generateMarkdownReport(makeReport({ issues: [makeIssue({ recommendation: 'Do X.' })] }));
+    expect(md).toContain('\n**Recommendation:** Do X.');
+    expect(md).not.toContain('> **Recommendation:**');
+  });
+
+  it('collapses one finding repeated on several files into one entry listing its files and ids', () => {
+    const same = { title: 'Same thing', summary: 'Same summary.', recommendation: 'Same advice.', severity: 'info' as const };
+    const md = generateMarkdownReport(
+      makeReport({
+        repoPath: '/repo',
+        issues: [
+          makeIssue({ ...same, id: 'same-aaaaaaaaaaaa', filePaths: ['/repo/a.md'], evidence: ['in a'] }),
+          makeIssue({ ...same, id: 'same-bbbbbbbbbbbb', filePaths: ['/repo/b.md'], evidence: ['in b'] }),
+          makeIssue({ ...same, id: 'other-cccccccccccc', title: 'Different', filePaths: ['/repo/c.md'] }),
+        ],
+      }),
+    );
+    expect(md.match(/\[INFO\] Same thing/g)).toHaveLength(1);
+    expect(md).toContain('[INFO] Same thing (2 findings)');
+    expect(md).toContain('**IDs:** `same-aaaaaaaaaaaa`, `same-bbbbbbbbbbbb`');
+    expect(md).toContain('**File:** `a.md`\n**File:** `b.md`');
+    // Each merged evidence line names the file it came from.
+    expect(md).toContain('- `a.md`: in a\n- `b.md`: in b');
+    // The heading still counts findings, as the summary line does.
+    expect(md).toContain('### 🔵 Info (3)');
+  });
+
+  it('does not collapse findings that differ in what their entry prints once (tags, automatic fix)', () => {
+    const same = { title: 'Same thing', summary: 'Same summary.', recommendation: 'Same advice.', severity: 'info' as const };
+    const md = generateMarkdownReport(
+      makeReport({
+        repoPath: '/repo',
+        issues: [
+          makeIssue({ ...same, id: 'same-aaaaaaaaaaaa', filePaths: ['/repo/a.md'], tags: ['unscored'] }),
+          makeIssue({ ...same, id: 'same-bbbbbbbbbbbb', filePaths: ['/repo/b.md'], tags: ['unscored', 'no-change-needed'] }),
+          makeIssue({ ...same, id: 'same-cccccccccccc', filePaths: ['/repo/c.md'], autoApplySafe: true }),
+        ],
+      }),
+    );
+    expect(md.match(/\[INFO\] Same thing\n/g)).toHaveLength(3);
+    expect(md).not.toContain('(2 findings)');
+  });
+
+  it('shows the edits `promptci fix` makes instead of calling an edit description "text to add"', () => {
+    const md = generateMarkdownReport(
+      makeReport({
+        repoPath: '/repo',
+        issues: [
+          makeIssue({
+            fixRecipe: 'Rename the script in this command: `test:unti` -> `test:unit`.',
+            autoApplySafe: false,
+            fixEdits: [{ filePath: '/repo/CLAUDE.md', line: 3, find: 'test:unti', replace: 'test:unit' }],
+          }),
+        ],
+      }),
+    );
+    expect(md).not.toContain('Suggested text to add');
+    expect(md).toContain('**What `promptci fix` changes:**\n- `CLAUDE.md` L3: `test:unti` → `test:unit`');
   });
 
   it('caps the Files Scanned list and notes the overflow count', () => {

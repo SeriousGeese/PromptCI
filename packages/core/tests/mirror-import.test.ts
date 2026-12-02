@@ -128,7 +128,7 @@ describe('the opt-in import edit (fixtures)', () => {
   it('fixture-mirror-import-clean: a repository that already imports stays clean', async () => {
     const report = await scan({ repoPath: fixture('fixture-mirror-import-clean') });
     expect(report.issues.filter((i) => i.category === 'duplicate')).toEqual([]);
-    expect(report.issues.filter((i) => i.id.startsWith('per-file-behavior') || i.title.startsWith('Missing critical guidance'))).toEqual([]);
+    expect(report.issues.filter((i) => i.id.startsWith('per-file-behavior') || i.id.startsWith('per-file-behavioral-gap-'))).toEqual([]);
   });
 });
 

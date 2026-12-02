@@ -332,17 +332,15 @@ export function detectStaleInstructions(files: InstructionFile[]): PromptCiIssue
         filePaths: [file.path],
         locations: [{ filePath: file.path, startLine: section.startLine, endLine: section.endLine }],
         evidence: [`Section: "${snippet(text, 100)}"`, ...evidence],
-        recommendation:
-          'Review this section for accuracy. Update any outdated version numbers, tool references, ' +
-          'or remove temporary notes that are no longer relevant.',
         // BUG-14: advisory only. This finding is deliberately NOT auto-fixable —
         // a year in an instruction file may be a copyright line, a release date,
         // a version pin, or a prose reference, and rewriting it to the current
-        // year corrupts every one of those.
-        fixRecipe:
-          'Edit each flagged reference by hand: replace outdated version pins and tool names with ' +
-          'current ones, and delete temporary notes that no longer apply. Leave copyright lines, ' +
-          'release dates, and historical references as they are.',
+        // year corrupts every one of those. It carries no fixRecipe: the edit is
+        // the reader's judgement, not text to paste.
+        recommendation:
+          'Review this section for accuracy. Update any outdated version numbers, tool references, ' +
+          'or remove temporary notes that are no longer relevant. Leave copyright lines, release dates, ' +
+          'and historical references as they are.',
         confidence,
       });
     }

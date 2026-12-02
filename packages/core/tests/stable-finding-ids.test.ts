@@ -109,7 +109,8 @@ describe('finding ids are independent of the checkout location', () => {
       all.push(...(await ids(dest)));
     }
     expect(all.some((id) => id.startsWith('vague-'))).toBe(true);
-  });
+    // Scans every fixture in turn: well past the 5 s default on a loaded runner.
+  }, 30_000);
 
   it('path-keyed detectors across many categories stay stable', async () => {
     // A repo built to trip several per-file detectors at once: vague guidance,

@@ -76,7 +76,8 @@ const SECURITY_CHECKS: SecurityCheck[] = [
       'Add guidance on how to safely handle and validate user uploads to prevent security risks.',
     severity: 'info',
     confidence: 0.7,
-    fixRecipe: 'Before handling user uploads, document what file types are allowed, the max file size, and the sanitization steps required.',
+    // A rule to paste into the instruction file, addressed to the agent.
+    fixRecipe: 'Validate user uploads before handling them: accept only the allowed file types, enforce the maximum file size, and sanitize file names and contents.',
   },
   {
     id: 'no-promptci-report-safeguard',
@@ -743,7 +744,8 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
           ? `. Files already committed stay committed: run \`git rm -r --cached ${[...trackedCounts.keys()].join(' ')}\` as well, ` +
             'or leave the directory out of .gitignore if it is committed on purpose.'
           : ''),
-      fixRecipe: unignoredDirs.map((d) => `echo "${d}/" >> .gitignore`).join('\n'),
+      // The lines to add to .gitignore (text to paste, not a shell command).
+      fixRecipe: unignoredDirs.map((d) => `${d}/`).join('\n'),
       // `applyFixRecipe` appends each missing directory to .gitignore — a
       // mechanical, reversible edit, so `promptci fix` may auto-apply it.
       // pcic-1ik0.19: but not when the caller declared its file inventory
@@ -795,7 +797,6 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
         locations: [],
         evidence: scannedGenerated.map((f) => `Scanned generated file: ${path.relative(/*turbopackIgnore: true*/ repoRoot, f.path).replace(/\\/g, '/')}`),
         recommendation: 'Refine the include patterns in .promptci/config.json or add exclusions to avoid scanning generated/temporary documents.',
-        fixRecipe: 'Modify .promptci/config.json to restrict "include" to specific instruction files, or add exclusions to "exclude".',
         confidence: 0.95,
       });
     }
@@ -839,8 +840,9 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
           filePaths: [file.path],
           locations: [],
           evidence: [matchEvidence(file.content, pat.re, pat.label, 120, pat.find)],
-          recommendation: 'Recommend linking to latest reports or directing the agent to read source documents first instead of generated reports.',
-          fixRecipe: 'Update the instruction to prioritize reading source files and configuration rather than relying on generated reports.',
+          recommendation:
+            'Update the instruction so the agent reads source files and configuration first, and links to generated ' +
+            'reports rather than relying on them.',
           confidence: 0.7,
         });
         break; // one issue per file

@@ -381,6 +381,25 @@ mentions) and the per-workflow unpinned GitHub Actions finding. Both are `info` 
 re-score or filter findings, and `computeHealthScore` skips them. Third-party unpinned actions
 are `info` like GitHub's own, so `--fail-on warning` does not fail on them.
 
+### Findings that suggest no change
+
+Some `info` findings are reported for information and recommend no change: a practice the
+[behaviour evals](behaviour-evals.md) found makes no measurable difference, a large reference
+document no agent loads on its own, or an `@` import this scan could not read. They carry the
+`no-change-needed` tag (exported as `NO_CHANGE_TAG`), never a `fixRecipe` or `fixEdits`, so a
+consumer can read the tag instead of the recommendation's wording, for example to offer no fix.
+The tag is always appended after any other tag.
+
+### Reworded findings keep their fingerprint
+
+When a release rewords a finding's title or evidence, the finding carries `fingerprintBasis`
+(`{ title, evidence }`) holding the earlier wording, and the fingerprint hashes that instead of
+the text shown. A baseline committed before the rewording therefore keeps matching the same,
+unchanged finding, and `--fail-on-new` stays green. 0.4.18 sets it on the size findings, directive
+conflicts, agent-practice gaps and per-agent "No behavioral guidance" findings it reworded. Size
+evidence in the basis is written with `en-US` digit grouping, as 0.4.17 wrote it on an `en-US`
+machine.
+
 ### Grouped findings and fingerprints
 
 A finding is matched to the baseline by its fingerprint: category, title, file paths and

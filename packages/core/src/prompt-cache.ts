@@ -92,7 +92,6 @@ export function detectPromptCacheFriendliness(files: InstructionFile[]): PromptC
           locations: [],
           evidence: [matchEvidence(file.content, pat.re, pat.label)],
           recommendation: 'Move volatile dates to a separate task-specific prompt or scratch file, or remove them from canonical instructions.',
-          fixRecipe: 'Remove the "Last updated: <date>" or timestamp line from the file.',
           confidence: 0.6,
           tags: HINT_TAGS,
         });
@@ -113,7 +112,6 @@ export function detectPromptCacheFriendliness(files: InstructionFile[]): PromptC
           locations: [],
           evidence: [matchEvidence(file.content, pat.re, pat.label)],
           recommendation: 'Link to the generated report file or read it on-demand instead of pasting its contents into canonical instructions.',
-          fixRecipe: 'Delete the pasted report summary block and reference the report file path instead.',
           confidence: 0.6,
           tags: HINT_TAGS,
         });
@@ -134,7 +132,6 @@ export function detectPromptCacheFriendliness(files: InstructionFile[]): PromptC
           locations: [],
           evidence: [matchEvidence(file.content, pat.re, pat.label)],
           recommendation: 'Move branch-specific notes and active task details to git commit messages, PR descriptions, or a temporary scratch file.',
-          fixRecipe: 'Remove active branch and task notes from the persistent instructions.',
           confidence: 0.6,
           tags: HINT_TAGS,
         });
@@ -155,7 +152,6 @@ export function detectPromptCacheFriendliness(files: InstructionFile[]): PromptC
         locations: [],
         evidence: [`Found absolute local path: ${match}`],
         recommendation: 'Use repository-relative paths instead of absolute local machine paths.',
-        fixRecipe: 'Replace absolute local paths with repository-relative paths.',
         confidence: 0.5,
         tags: HINT_TAGS,
       });
@@ -207,7 +203,6 @@ export function detectPromptCacheFriendliness(files: InstructionFile[]): PromptC
         locations: [{ filePath: file.path, startLine: maxStart, endLine: maxEnd }],
         evidence: [`Markdown table with ${maxTableRows} rows found in ${fileName}.`],
         recommendation: 'If the agent needs the table only for some tasks, consider moving it to a separate document (e.g. under docs/) that the agent reads on demand, so it does not cost tokens on every request.',
-        fixRecipe: 'Extract the table to a separate document and link to it.',
         confidence: 0.9,
         tags: HINT_TAGS,
       });

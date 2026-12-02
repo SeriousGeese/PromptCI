@@ -361,14 +361,11 @@ describe('detectConflicts', () => {
 
     const issues = detectConflicts([makeFile([secA], '/repo/CLAUDE.md'), makeFile([secB], '/repo/AGENTS.md')]);
     const conflict = issues.find((i) => i.category === 'conflict');
-    if (conflict) {
-      if (conflict.confidence < 0.7) {
-        expect(conflict.severity).toBe('warning');
-      } else {
-        expect(conflict.severity).toBe('high');
-      }
-    }
-    // At minimum ensure no crash
+    // "functional components" against "functional components with hooks": a partial match at 0.5.
+    expect(conflict).toBeDefined();
+    expect(conflict!.confidence).toBe(0.5);
+    expect(conflict!.severity).toBe('warning');
+    expect(conflict!.title).toBe('Possible conflicting instruction: functional components');
   });
 
   // ── Issue shape ───────────────────────────────────────────────────────────
@@ -398,7 +395,8 @@ describe('detectConflicts', () => {
     expect(issue.id).toMatch(/^conflict-[a-f0-9]{12}$/);
     expect(issue.category).toBe('conflict');
     expect(issue.title).toMatch(/Possible conflicting instruction/i);
-    expect(issue.summary).toMatch(/Possible conflict/i);
+    expect(issue.summary).toMatch(/may point in opposite directions/i);
+    expect(issue.summary).not.toMatch(/review these together|—/);
     expect(issue.filePaths).toHaveLength(2);
     expect(issue.locations).toHaveLength(2);
     expect(issue.evidence).toHaveLength(2);

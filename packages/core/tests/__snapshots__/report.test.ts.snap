@@ -3,7 +3,7 @@
 exports[`generateMarkdownReport > snapshot: empty scan 1`] = `
 "# PromptCI Health Report
 
-**Generated:** 2026-05-31T00:00:00.000Z\\
+**Generated:** 2026-05-31 00:00 UTC\\
 **Repo:** \`/repo\`\\
 **Project type:** typescript\\
 **Files scanned:** 0
@@ -31,7 +31,7 @@ No issues found. Instruction files look good!
 exports[`generateMarkdownReport > snapshot: full report with one issue and one fix 1`] = `
 "# PromptCI Health Report
 
-**Generated:** 2026-05-31T00:00:00.000Z\\
+**Generated:** 2026-05-31 00:00 UTC\\
 **Repo:** \`/repo\`\\
 **Project type:** typescript\\
 **Files scanned:** 1
@@ -77,7 +77,7 @@ These sections appear highly similar.
 **Evidence:**
 - Evidence line 1
 
-> **Recommendation:** Merge or remove one copy.
+**Recommendation:** Merge or remove one copy.
 
 ---
 
