@@ -13,7 +13,7 @@
  *     ...content...
  *     <!-- promptci-ignore-end -->
  *
- *   Exact finding (pcic-dj8y; suppresses ONE file-wide finding by id, nothing else):
+ *   Exact finding (pcic-dj8y; suppresses ONE finding by id, wherever it is located, nothing else):
  *     <!-- promptci-ignore: finding/<finding-id> reason: <required explanation> -->
  *
  * Rules:
@@ -21,8 +21,8 @@
  *   - `category` must be a valid IssueCategory value or the special token `all`.
  *   - Invalid category → warning issue, annotation does not suppress anything.
  *   - An unpaired `promptci-ignore-start` (no matching end) → warning issue.
- *   - `finding/<id>` matches only a finding with that id, no locations, and the
- *     annotated file in its file paths. It is not accepted on `promptci-ignore-start`.
+ *   - `finding/<id>` matches only a finding with that id and the annotated file in its
+ *     file paths, whether or not the finding has locations or a located line. It is not accepted on `promptci-ignore-start`.
  */
 
 import * as crypto from 'node:crypto';
@@ -62,7 +62,7 @@ export type SuppressionAnnotation = {
   relativePath?: string;
   /**
    * `'finding'` marks an exact-finding annotation (`promptci-ignore: finding/<id>`). It equals no
-   * issue category, so a matcher comparing categories alone never treats it as file-wide.
+   * issue category, so a matcher comparing categories alone never treats it as a category marker.
    */
   category: IssueCategory | 'all' | 'finding';
   /** The exact finding id, set only on a VALID `finding/<id>` annotation. */
@@ -223,7 +223,7 @@ const MAX_FINDING_ID_LENGTH = 128;
 const FINDING_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /**
- * Format an exact file-wide suppression, or return `null` for an invalid id or reason.
+ * Format an exact-finding suppression, or return `null` for an invalid id or reason.
  */
 export function formatFileFindingSuppression(id: string, reason: string): string | null {
   if (id !== id.trim() || id.length > MAX_FINDING_ID_LENGTH || !FINDING_ID_RE.test(id)) return null;
@@ -442,8 +442,9 @@ export function buildValidationIssues(
  * provided annotations.
  *
  * Matching rules:
- *   - Exact finding (`category === 'finding'`): issue.id === annotation.findingId, the issue has
- *     EMPTY locations, and issue.filePaths includes annotation.filePath. No other rule applies.
+ *   - Exact finding (`category === 'finding'`): issue.id === annotation.findingId and
+ *     issue.filePaths includes annotation.filePath, regardless of the issue's locations. It
+ *     suppresses that one finding only. No other rule applies.
  *   - Category match: annotation.category === 'all' OR === issue.category
  *   - Location match (issue HAS locations): at least one location's filePath +
  *     line range overlaps with the annotation's scope
@@ -464,13 +465,12 @@ export function applySuppressions(
 
   for (const issue of issues) {
     const isSuppressed = validAnnotations.some((ann) => {
-      // pcic-dj8y: an exact-finding annotation matches one file-wide finding by id and nothing
+      // pcic-dj8y: an exact-finding annotation matches one finding by id and nothing
       // else; it never falls through to the category or line-range rules below.
       if (ann.category === 'finding') {
         return (
           ann.findingId !== undefined &&
           issue.id === ann.findingId &&
-          issue.locations.length === 0 &&
           issue.filePaths.includes(ann.filePath)
         );
       }

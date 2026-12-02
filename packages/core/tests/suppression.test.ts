@@ -91,10 +91,25 @@ describe('exact file finding suppression', () => {
     const target = makeIssue({ id, category: 'agent_practices' });
     const sibling = { ...target, id: 'other-finding' };
     const otherFile = { ...target, filePaths: ['/repo/AGENTS.md'] };
-    const located = { ...target, locations: [{ filePath: '/repo/CLAUDE.md', startLine: 1 }] };
-    expect(applySuppressions([target, sibling, otherFile, located], suppressions)).toEqual({
-      active: [sibling, otherFile, located],
+    expect(applySuppressions([target, sibling, otherFile], suppressions)).toEqual({
+      active: [sibling, otherFile],
       suppressed: [target],
+    });
+  });
+
+  it('matches the exact id wherever the finding is located, and never a same-category sibling', () => {
+    const suppressions = parseSuppressions([makeFile(formatFileFindingSuppression(id, 'Intentional.')!)]);
+    const base = makeIssue({ id, category: 'agent_practices' });
+    const fileOnly = { ...base, locations: [{ filePath: '/repo/CLAUDE.md' }] };
+    const manyFileOnly = { ...base, locations: [{ filePath: '/repo/CLAUDE.md' }, { filePath: '/repo/AGENTS.md' }] };
+    const lined = { ...base, locations: [{ filePath: '/repo/CLAUDE.md', startLine: 3, endLine: 3 }] };
+    const mixed = { ...base, locations: [{ filePath: '/repo/CLAUDE.md' }, { filePath: '/repo/CLAUDE.md', startLine: 3 }] };
+    const empty = { ...base, locations: [] };
+    const sibling = { ...lined, id: 'other-finding' };
+    const emptySibling = { ...empty, id: 'other-empty' };
+    expect(applySuppressions([fileOnly, manyFileOnly, lined, mixed, empty, sibling, emptySibling], suppressions)).toEqual({
+      active: [sibling, emptySibling],
+      suppressed: [fileOnly, manyFileOnly, lined, mixed, empty],
     });
   });
 
