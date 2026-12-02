@@ -500,18 +500,18 @@ export function detectCrossToolParity(files: InstructionFile[], options: CrossTo
       category: 'conflict',
       title: g.title,
       summary:
-        `Possible cross-tool mismatch — review these together. ${g.sides.join('; ')}. ` +
+        `${g.sides.join('; ')}. ` +
         `A person or agent following one tool's file may get a different ${g.dimension} than one following the other's.`,
       filePaths: [...new Set(mentions.map((m) => m.facts.file.path))],
       locations: mentions.map((m) => ({ filePath: m.facts.file.path, startLine: m.place.line })),
       evidence: mentions.map((m) => `${m.facts.label}:${m.place.line}: ${m.place.text}`),
       recommendation:
         `Decide which ${g.dimension} is correct for this repository and state it once, in AGENTS.md. ` +
-        `Make the tool-specific file a short pointer to it rather than restating the rule.`,
-      fixRecipe:
-        `Keep the ${g.dimension} in AGENTS.md and replace the conflicting line in the tool file with a pointer ` +
-        `("See AGENTS.md for ${g.dimension === 'forbidden path' ? 'paths that must not be edited' : g.dimension === 'test runner' ? 'how to run tests' : 'the package manager'}"). ` +
-        `Not applied automatically: it discards one file's wording, which only the team can judge.`,
+        `Make the tool-specific file a short pointer to it rather than restating the rule: replace the ` +
+        `conflicting line with the text below. Not applied automatically: it discards one file's wording, ` +
+        `which only the team can judge.`,
+      // Text to paste in place of the conflicting line, and nothing else.
+      fixRecipe: `See AGENTS.md for ${g.dimension === 'forbidden path' ? 'paths that must not be edited' : g.dimension === 'test runner' ? 'how to run tests' : 'the package manager'}.`,
       tags: [UNSCORED_TAG],
       confidence: g.confidence,
     });

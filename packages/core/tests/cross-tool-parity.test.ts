@@ -52,7 +52,7 @@ describe('package manager', () => {
     expect(issue!.category).toBe('conflict');
     expect(issue!.autoApplySafe).toBeUndefined();
     expect(issue!.fixEdits).toBeUndefined();
-    expect(issue!.summary).toContain('Possible cross-tool mismatch');
+    expect(issue!.summary).toContain('may get a different package manager');
     expect(issue!.evidence).toEqual([
       `AGENTS.md:${FILLER.split('\n').length}: Install with \`pnpm install\`.`,
       `CLAUDE.md:${FILLER.split('\n').length}: Install with \`npm install\`.`,

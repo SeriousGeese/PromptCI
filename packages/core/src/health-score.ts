@@ -63,6 +63,16 @@ const TAG_DEDUCTION_CAP: Record<string, number> = {
  */
 export const UNSCORED_TAG = 'unscored';
 
+/**
+ * Tag on a finding whose recommendation is that no change is needed: it is
+ * reported for information (an eval found the suggested sentence made no
+ * difference, or a size note about a file no agent loads on its own). A
+ * consumer can read the tag instead of the recommendation's wording, for
+ * example to offer no fix for it. Such a finding carries no `fixRecipe` and no
+ * `fixEdits`. Always appended after any tag a consumer reads by position.
+ */
+export const NO_CHANGE_TAG = 'no-change-needed';
+
 /** False for a finding tagged {@link UNSCORED_TAG}, which the health score skips. */
 export function isScored(issue: PromptCiIssue): boolean {
   return !(issue.tags ?? []).includes(UNSCORED_TAG);

@@ -140,6 +140,111 @@ function extractSubjectWords(line: string, anchorIndex: number, maxWords = 3, sk
   return words.join(' ');
 }
 
+/** The text after an anchor with a leading directive verb skipped, as extractSubjectWords reads it. */
+function restAfterVerb(line: string, anchorIndex: number, skipLeadingVerb: boolean): string {
+  let rest = textAfterAnchor(line, anchorIndex);
+  if (skipLeadingVerb) {
+    const firstWordMatch = /^([a-zA-Z]+)\s+/.exec(rest);
+    if (firstWordMatch && LEADING_DIRECTIVE_VERBS.has(firstWordMatch[1].toLowerCase())) {
+      rest = rest.slice(firstWordMatch[0].length);
+    }
+  }
+  return rest;
+}
+
+/**
+ * The subject as the instruction file writes it, for titles and summaries only: the
+ * matching and the finding id keep the normalised subject. extractSubjectWords cuts at a
+ * colon and drops punctuation inside a word, so `npm run db:migrate` became "npm run db"
+ * and `drizzle-kit` "drizzlekit". This walks the same words in the original text, keeps
+ * each word whole, and finishes a code span the subject stopped inside. Falls back to the
+ * normalised subject when the walk does not line up.
+ */
+function subjectAsWritten(line: string, anchorIndex: number, skipLeadingVerb: boolean, subject: string): string {
+  const wanted = subject.split(' ').filter(Boolean).length;
+  if (wanted === 0) return subject;
+  const raw = restAfterVerb(line, anchorIndex, skipLeadingVerb).split(/\s+/).filter(Boolean);
+  const kept: string[] = [];
+  let words = 0;
+  let next = 0;
+  for (; next < raw.length && words < wanted; next++) {
+    const piece = raw[next]!.replace(/[,;(\u2014\u2013].*$/, '');
+    if (!piece.replace(/[^a-zA-Z0-9]/g, '')) continue;
+    kept.push(piece);
+    words++;
+  }
+  if (words < wanted) return subject;
+  // Finish a code span the subject stopped inside (`npx drizzle-kit migrate`), a few words at most.
+  for (let extra = 0; extra < 4 && next < raw.length && (kept.join(' ').match(/`/g) ?? []).length % 2 === 1; extra++, next++) {
+    kept.push(raw[next]!);
+  }
+  const written = kept
+    .join(' ')
+    .replace(/`/g, '')
+    .replace(/^[^a-zA-Z0-9]+/, '')
+    .replace(/[^a-zA-Z0-9)\]]+$/, '');
+  return normalizeSubject(written).startsWith(subject.split(' ')[0]!) ? written : subject;
+}
+
+/**
+ * The inline code span a directive's subject opens with, lower-cased (`npm run db:migrate`),
+ * or undefined when the subject is prose. Two code spans that differ name two different
+ * commands even when their normalised subjects agree ("npm run dev" from `npm run dev` and
+ * from `npm run dev:authoring`).
+ */
+function leadingCodeSpan(line: string, anchorIndex: number, skipLeadingVerb: boolean): string | undefined {
+  const rest = restAfterVerb(line, anchorIndex, skipLeadingVerb).replace(/^[*_\s]+/, '');
+  const match = /^`([^`]+)`/.exec(rest);
+  return match ? match[1]!.trim().replace(/\s+/g, ' ').toLowerCase() : undefined;
+}
+
+/**
+ * True when a positive anchor sits under a negation: the "use" in "Never use X" or
+ * "do not use X". Patterns are masked per pair, so a pair whose negative side does not
+ * cover that phrase (use / avoid) read it as an endorsement of X.
+ */
+function negatedAnchor(line: string, anchorIndex: number): boolean {
+  const before = line.slice(Math.max(0, anchorIndex - 24), anchorIndex);
+  return /(?:\bnever|\bnot|\bno|n['\u2019]t|\bavoid|\bwithout)\s+$/i.test(before);
+}
+
+/**
+ * Whether two subjects can be about the same thing. Two code spans must agree in full; a
+ * partial (Jaccard) match must be one subject inside the other ("redux" and "redux
+ * toolkit"), not two that share filler words and differ in the word that names the thing
+ * ("npm run db" and "npm run dev").
+ */
+function sameSubject(pos: DirectiveMatch, neg: DirectiveMatch): boolean {
+  const posSpan = codeSpanOf(pos);
+  const negSpan = codeSpanOf(neg);
+  if (posSpan !== undefined && negSpan !== undefined && posSpan !== negSpan) return false;
+  if (pos.subject === neg.subject) return true;
+  const posWords = new Set(pos.subject.split(' ').filter(Boolean));
+  const negWords = new Set(neg.subject.split(' ').filter(Boolean));
+  const [shorter, longer] = posWords.size <= negWords.size ? [posWords, negWords] : [negWords, posWords];
+  return [...shorter].every((word) => longer.has(word));
+}
+
+/**
+ * The subject as written (subjectAsWritten), worked out only for a directive that is
+ * compared or reported: a hostile line holds tens of thousands of directives, and reading
+ * each one's text again was measurable (hostile-input-detectors.test.ts).
+ */
+function displayOf(d: DirectiveMatch): string {
+  if (d.display === undefined) {
+    d.display = d.anchorEnd === undefined ? d.subject : subjectAsWritten(d.matchedLine, d.anchorEnd, d.skip, d.subject);
+  }
+  return d.display;
+}
+
+/** The directive's leading code span (leadingCodeSpan), worked out once and only when compared. */
+function codeSpanOf(d: DirectiveMatch): string | undefined {
+  if (d.codeSpan === undefined) {
+    d.codeSpan = d.anchorEnd === undefined ? null : (leadingCodeSpan(d.matchedLine, d.anchorEnd, d.skip) ?? null);
+  }
+  return d.codeSpan ?? undefined;
+}
+
 interface PairDef {
   label: string;
   positivePattern: RegExp;
@@ -264,6 +369,14 @@ interface DirectiveMatch {
   pairIndex: number;
   polarity: 'positive' | 'negative';
   subject: string;
+  /** Where the subject starts when it is read after the anchor; undefined when read before it. */
+  anchorEnd?: number;
+  /** Whether a leading directive verb was skipped when the subject was read. */
+  skip: boolean;
+  /** The subject as the file writes it, once displayOf has worked it out. */
+  display?: string;
+  /** The leading code span once codeSpanOf has worked it out; null when there is none. */
+  codeSpan?: string | null;
   matchedLine: string;
   /** BUG-011: true when the negative directive is scoped ("don't use X for Y").
    *  Scoped prohibitions are complementary to positive directives, not contradictions. */
@@ -553,7 +666,10 @@ function extractDirectives(section: InstructionSection): DirectiveMatch[] {
         if (subject.length >= 2 && !isGenericSubject(subject)) {
           // BUG-011: detect scoped prohibition ("don't use X for Y")
           const hasQualifier = !negBefore && detectQualifierAfterSubject(line, anchorEnd, subject, skip);
-          results.push({ section, pairIndex: pi, polarity: 'negative', subject, matchedLine: line, hasQualifier });
+          results.push({
+            section, pairIndex: pi, polarity: 'negative', subject, matchedLine: line, hasQualifier,
+            anchorEnd: negBefore ? undefined : anchorEnd, skip,
+          });
         }
       }
       const lineForPositiveSearch = negMatches.length === 0 ? line : maskedPieces.join('') + line.slice(maskedUpTo);
@@ -561,6 +677,8 @@ function extractDirectives(section: InstructionSection): DirectiveMatch[] {
       const posMatches = execAll(pair.positivePattern, lineForPositiveSearch);
       for (const posMatch of posMatches) {
         if (insideSpan(quotedIn(line), posMatch.index)) continue;
+        // "Never use X": the "use" is part of a prohibition, not an endorsement of X.
+        if (negatedAnchor(line, posMatch.index)) continue;
         // BUG-002: extractPositiveSubjectBefore allows copula patterns like "X is acceptable"
         // (positive extracts before) paired with verb negatives like "Never use X" (extracts after).
         const posBefore = beforeBoth || (pair.extractPositiveSubjectBefore ?? false);
@@ -572,7 +690,10 @@ function extractDirectives(section: InstructionSection): DirectiveMatch[] {
           ? normalizeSubject(extractSubjectWordsBefore(line, posMatch.index, 4))
           : normalizeSubject(extractSubjectWords(line, posMatch.index + posMatch.text.length, 3, skip));
         if (subject.length >= 2 && !isGenericSubject(subject)) {
-          results.push({ section, pairIndex: pi, polarity: 'positive', subject, matchedLine: line });
+          results.push({
+            section, pairIndex: pi, polarity: 'positive', subject, matchedLine: line,
+            anchorEnd: posBefore ? undefined : posMatch.index + posMatch.text.length, skip,
+          });
         }
       }
     }
@@ -723,6 +844,8 @@ export function detectConflicts(files: InstructionFile[]): PromptCiIssue[] {
       const pos = a.polarity === 'positive' ? a : b;
       const neg = a.polarity === 'negative' ? a : b;
 
+      // Both sides must be about the same subject (sameSubject); this only vetoes.
+      if (!sameSubject(pos, neg)) continue;
       const sim = pos.subject === neg.subject ? 1 : subjectSimilarity(pos.subject, neg.subject);
       let confidence: number;
 
@@ -797,7 +920,7 @@ export function detectConflicts(files: InstructionFile[]): PromptCiIssue[] {
 
       const severity: PromptCiIssue['severity'] = confidence >= 0.7 ? 'high' : 'warning';
       const pair = DIRECTIVE_PAIRS[a.pairIndex];
-      const displaySubject = pos.subject.length <= neg.subject.length ? pos.subject : neg.subject;
+      const displaySubject = pos.subject.length <= neg.subject.length ? displayOf(pos) : displayOf(neg);
       const filePaths = Array.from(new Set([pos.section.filePath, neg.section.filePath]));
 
       issues.push({
@@ -806,9 +929,8 @@ export function detectConflicts(files: InstructionFile[]): PromptCiIssue[] {
         category: 'conflict',
         title: `Possible conflicting instruction: ${displaySubject}`,
         summary:
-          `Possible conflict — review these together. ` +
-          `A "${pair.label}" directive pattern was found pointing in opposite directions ` +
-          `for the subject "${displaySubject}".`,
+          `These instructions may point in opposite directions on "${displaySubject}" ` +
+          `(a "${pair.label}" directive pair).`,
         filePaths,
         locations: [
           {
@@ -878,6 +1000,8 @@ export function detectConflicts(files: InstructionFile[]): PromptCiIssue[] {
         }
         // BUG-011: scoped negatives are complementary — skip cross-pair too
         if (neg.hasQualifier) continue;
+        // Two different commands that normalise alike (`npm run dev:authoring`, `npm run dev`).
+        if (!sameSubject(pos, neg)) continue;
         if (apartScopes(pos, neg)) continue;
 
         if (alreadyReported(pos.section, neg.section, -1, subject)) continue;
@@ -901,10 +1025,8 @@ export function detectConflicts(files: InstructionFile[]): PromptCiIssue[] {
           id,
           severity: 'warning',
           category: 'conflict',
-          title: `Possible conflicting instruction: ${subject}`,
-          summary:
-            `Possible conflict — review these together. ` +
-            `Opposing directives for "${subject}" were found across instruction files.`,
+          title: `Possible conflicting instruction: ${displayOf(pos)}`,
+          summary: `These instructions may point in opposite directions on "${displayOf(pos)}".`,
           filePaths,
           locations: [
             { filePath: pos.section.filePath, startLine: pos.section.startLine, endLine: pos.section.endLine },
@@ -1179,7 +1301,6 @@ export function detectVersionConflicts(files: InstructionFile[]): PromptCiIssue[
       category: 'conflict',
       title: `Version conflict: ${framework} (${allVersions.join(' vs ')})`,
       summary:
-        `Possible conflict — review these together. ` +
         `Different instruction files specify different versions of ${framework}: ` +
         `${allVersions.join(' vs ')}.`,
       filePaths: allFilePaths,
@@ -1344,7 +1465,7 @@ export function detectCompetingTechConflicts(files: InstructionFile[]): PromptCi
       category: 'conflict',
       title: `Possible ${pair.dimension} conflict: "${pair.termA}" vs "${pair.termB}"`,
       summary:
-        `Possible conflict — review these together. Different instruction files reference ` +
+        `Different instruction files reference ` +
         `competing ${pair.dimension} choices: "${pair.termA}" and "${pair.termB}".`,
       filePaths: allFilePaths,
       locations: allFilePaths.map((fp) => ({ filePath: fp })),

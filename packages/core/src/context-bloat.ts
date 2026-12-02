@@ -14,7 +14,7 @@
 import * as crypto from 'node:crypto';
 import type { InstructionFile, PromptCiIssue } from './types.js';
 import { fileIdPath } from './finding-id.js';
-import { UNSCORED_TAG } from './health-score.js';
+import { NO_CHANGE_TAG, UNSCORED_TAG } from './health-score.js';
 import { aliasesWithNewType } from './alias-files.js';
 import { agentsOverridePairs, ruleActivation } from './rule-activation.js';
 import { splitReferenceDocs } from './reference-docs.js';
@@ -66,6 +66,28 @@ function fileIssueId(filePath: string): string {
 }
 
 const TOTAL_ISSUE_ID = 'context-bloat-total';
+
+/** A count written for a reader, with a fixed locale so the output is the same on every machine. */
+function fmt(n: number): string {
+  return n.toLocaleString('en-US');
+}
+
+/** Size evidence a person reads: "69,409 characters, about 17,352 tokens". */
+function sizeEvidence(chars: number, tokens: number): string {
+  return `${fmt(chars)} characters, about ${fmt(tokens)} tokens`;
+}
+
+/** What to do about one file past a size threshold, with the size that clears the finding. */
+function trimFileAdvice(target: number): string {
+  return (
+    'Move sections the agent needs only for some tasks into a separate document it reads on demand ' +
+    '(a link, not an @ import, which would load it on every turn), and shorten the longest sections. ' +
+    `The finding clears below ${fmt(target)} characters.`
+  );
+}
+
+/** How many of the largest files the total finding names. */
+const LARGEST_FILES_NAMED = 3;
 
 /**
  * A README this far past both bars is carrying the repo's agent context.
@@ -178,14 +200,11 @@ export function detectContextBloat(
             'so agents read it only when they open it; it adds nothing to every turn and costs no health-score points.',
           filePaths: [filePath],
           locations: [{ filePath }],
-          evidence: [
-            `charCount: ${charCount.toLocaleString()}`,
-            `estimatedTokens: ~${estimatedTokens.toLocaleString()}`,
-          ],
+          evidence: [sizeEvidence(charCount, estimatedTokens)],
           recommendation:
             'No action needed for per-turn cost. If an instruction file imports it with @, it counts toward every turn; trim it first.',
           confidence: 1.0,
-          tags: [UNSCORED_TAG],
+          tags: [UNSCORED_TAG, NO_CHANGE_TAG],
         });
       }
       continue;
@@ -202,11 +221,8 @@ export function detectContextBloat(
           : `File is ${charCount.toLocaleString()} chars, above high threshold (${highThreshold.toLocaleString()}).`,
         filePaths: [filePath],
         locations: [{ filePath }],
-        evidence: [
-          `charCount: ${charCount.toLocaleString()}`,
-          `estimatedTokens: ~${estimatedTokens.toLocaleString()}`,
-        ],
-        recommendation: isWindsurf ? windsurfRecommendation : 'Consider splitting this file.',
+        evidence: [sizeEvidence(charCount, estimatedTokens)],
+        recommendation: isWindsurf ? windsurfRecommendation : trimFileAdvice(warnThreshold),
         confidence: 1.0,
         tags: COST_TAGS,
       });
@@ -221,11 +237,8 @@ export function detectContextBloat(
           : `File is ${charCount.toLocaleString()} chars, above warning threshold (${warnThreshold.toLocaleString()}).`,
         filePaths: [filePath],
         locations: [{ filePath }],
-        evidence: [
-          `charCount: ${charCount.toLocaleString()}`,
-          `estimatedTokens: ~${estimatedTokens.toLocaleString()}`,
-        ],
-        recommendation: isWindsurf ? windsurfRecommendation : 'Consider trimming this file.',
+        evidence: [sizeEvidence(charCount, estimatedTokens)],
+        recommendation: isWindsurf ? windsurfRecommendation : trimFileAdvice(warnThreshold),
         confidence: 1.0,
         tags: COST_TAGS,
       });
@@ -247,8 +260,8 @@ export function detectContextBloat(
         filePaths: [file.path],
         locations: [{ filePath: file.path }],
         evidence: [
-          `lineCount: ${file.lineCount.toLocaleString()}`,
-          `threshold: ${t.copilotLineWarning.toLocaleString()} lines (PromptCI heuristic)`,
+          `${fmt(file.lineCount)} lines`,
+          `PromptCI's size hint: ${fmt(t.copilotLineWarning)} lines (its own heuristic, not a documented limit)`,
         ],
         recommendation:
           'Split into multiple focused instruction files, or move rarely-needed context to separate docs that are linked rather than inlined.',
@@ -275,6 +288,18 @@ export function detectContextBloat(
   const totalChars = alwaysLoaded.reduce((sum, f) => sum + f.charCount, 0);
   const totalTokens = alwaysLoaded.reduce((sum, f) => sum + f.estimatedTokens, 0);
   const allPaths = alwaysLoaded.map((f) => f.path);
+  const totalEvidence = [
+    `${fmt(totalChars)} characters across ${alwaysLoaded.length} always-loaded file${alwaysLoaded.length === 1 ? '' : 's'}, about ${fmt(totalTokens)} tokens`,
+  ];
+  // The largest always-loaded files, by size and then path so ties are stable.
+  const largest = [...alwaysLoaded]
+    .sort((a, b) => b.charCount - a.charCount || fileIdPath(a).localeCompare(fileIdPath(b)))
+    .slice(0, LARGEST_FILES_NAMED)
+    .map((f) => `${fileIdPath(f)} (${fmt(f.charCount)} characters)`);
+  const totalAdvice =
+    `Bring the always-loaded total under ${fmt(t.totalWarning)} characters, starting with the largest ` +
+    `file${largest.length === 1 ? '' : 's'}: ${largest.join(', ')}. Move sections the agent needs only for some tasks ` +
+    'into documents it reads on demand (a link, not an @ import), and shorten the longest sections.';
 
   if (totalChars >= t.totalHigh) {
     issues.push({
@@ -285,11 +310,8 @@ export function detectContextBloat(
       summary: `Total is ${totalChars.toLocaleString()} chars, above high threshold (${t.totalHigh.toLocaleString()}).`,
       filePaths: allPaths,
       locations: allPaths.map((p) => ({ filePath: p })),
-      evidence: [
-        `totalCharCount: ${totalChars.toLocaleString()}`,
-        `totalEstimatedTokens: ~${totalTokens.toLocaleString()}`,
-      ],
-      recommendation: 'Aim to keep total context under 30k characters.',
+      evidence: totalEvidence,
+      recommendation: totalAdvice,
       confidence: 1.0,
       tags: COST_TAGS,
     });
@@ -302,11 +324,8 @@ export function detectContextBloat(
       summary: `Total is ${totalChars.toLocaleString()} chars, above warning threshold (${t.totalWarning.toLocaleString()}).`,
       filePaths: allPaths,
       locations: allPaths.map((p) => ({ filePath: p })),
-      evidence: [
-        `totalCharCount: ${totalChars.toLocaleString()}`,
-        `totalEstimatedTokens: ~${totalTokens.toLocaleString()}`,
-      ],
-      recommendation: 'Consider trimming instruction files.',
+      evidence: totalEvidence,
+      recommendation: totalAdvice,
       confidence: 1.0,
       tags: COST_TAGS,
     });
@@ -334,7 +353,7 @@ export function detectContextBloat(
         'That may be appropriate, but AI-specific guidance is usually cheaper in a smaller canonical file.',
       filePaths: [readme.path],
       locations: [{ filePath: readme.path }],
-      evidence: [`README: ~${readme.estimatedTokens} of ~${totalTokens} always-loaded tokens`],
+      evidence: [`README: about ${fmt(readme.estimatedTokens)} of ${fmt(totalTokens)} always-loaded tokens`],
       recommendation:
         'Consider keeping AI rules in AGENTS.md and dropping the `@README.md` import, leaving README as project documentation.',
       confidence: 0.65,

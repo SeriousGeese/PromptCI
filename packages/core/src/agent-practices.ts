@@ -28,7 +28,8 @@ import type { InstructionFile, PromptCiIssue } from './types.js';
 import { stripCodeBlocks } from './markdown-fences.js';
 import { fileIdPath } from './finding-id.js';
 import { aliasesWithNewType, groupAliasesByTarget } from './alias-files.js';
-import { UNSCORED_TAG } from './health-score.js';
+import { NO_CHANGE_TAG, UNSCORED_TAG } from './health-score.js';
+import { BEHAVIOUR_EVALS_METHOD } from './behaviour-evals.js';
 import { importingToolFor, resolvedImports } from './mirror-import.js';
 import type { RepoTree } from './repo-tree.js';
 import { inOrderOnOneLine } from './linear-text.js';
@@ -56,10 +57,6 @@ interface PracticeCheck {
    */
   noMeasuredEffect?: string;
 }
-
-/** Where the behaviour-eval evidence comes from, and its limits (pcic-55dy). */
-const BEHAVIOUR_EVAL_BASIS =
-  "PromptCI behaviour evals, 2026-11-19, Claude Code 2.1.327 with Sonnet 5.5, 5 runs with and 5 without the sentence on small synthetic tasks. Other agents and models may differ.";
 
 const CHECKS: PracticeCheck[] = [
   {
@@ -312,9 +309,12 @@ export const MISSING_PRACTICES_ISSUE_ID = `agent-practice-${crypto
   .digest('hex')
   .slice(0, 12)}`;
 
-/** The evidence line for a practice with no measured effect, ending in the eval basis (pcic-55dy). */
+/**
+ * The result for a practice with no measured effect, in one clause (pcic-55dy). The method
+ * is stated once per finding, by pointing to BEHAVIOUR_EVALS_METHOD, not after every result.
+ */
 function noMeasuredEffectNote(check: PracticeCheck): string {
-  return `${check.label}: ${check.noMeasuredEffect} (${BEHAVIOUR_EVAL_BASIS})`;
+  return `${check.label}: ${check.noMeasuredEffect}`;
 }
 
 /**
@@ -348,7 +348,7 @@ function missingPracticesIssue(missing: PracticeCheck[], fileCount: number, file
     informational.length > 0
       ? `${suggested.length > 0 ? ' ' : ''}No sentence is suggested for ${informational.map((c) => c.label).join(', ')}: ` +
         informational.map(noMeasuredEffectNote).join('; ') +
-        '.'
+        `. ${BEHAVIOUR_EVALS_METHOD}.`
       : '';
   return {
     id: MISSING_PRACTICES_ISSUE_ID,
@@ -374,7 +374,8 @@ function missingPracticesIssue(missing: PracticeCheck[], fileCount: number, file
     // file, changes the evidence and file list but is the same finding
     // getting better, not "resolved + new" (baseline, review-diff, SARIF).
     fingerprintKey: 'agent-practice:missing-practices',
-    tags: [UNSCORED_TAG],
+    // Every practice listed is one the evals found makes no difference: nothing to add.
+    tags: suggested.length === 0 ? [UNSCORED_TAG, NO_CHANGE_TAG] : [UNSCORED_TAG],
   };
 }
 
@@ -461,23 +462,47 @@ function isClaudeInstructionsFile(file: InstructionFile): boolean {
   return file.fileType === 'claude' || path.basename(file.path).toLowerCase() === 'claude.md';
 }
 
+/**
+ * A slash-command (task prompt) file under `.claude/commands/`. It is typed 'claude'
+ * because it sits under `.claude/`, but it is a prompt run on request, not a rules file
+ * an agent reads for its standing instructions, so it is no per-agent target.
+ */
+function isTaskPromptFile(file: InstructionFile): boolean {
+  return /(?:^|\/)\.claude\/commands\//.test(fileIdPath(file));
+}
+
+/**
+ * How a finding names the file it is about: the file's repository path, so a nested
+ * CLAUDE.md or a path-specific Copilot file is not reported as the root one. A fixture
+ * built without a repository path keeps the tool's usual file name.
+ */
+function targetName(file: InstructionFile, usualName: string): string {
+  if (file.relativePath === undefined) return usualName;
+  return fileIdPath(file);
+}
+
 function perFileBehaviorTarget(file: InstructionFile): { label: string; agent: string } | undefined {
+  if (isTaskPromptFile(file)) return undefined;
+
   if (isCursorRulesFile(file)) {
-    return { label: 'Cursor rules file', agent: 'Cursor agents' };
+    return {
+      label: file.relativePath === undefined ? 'Cursor rules file' : `Cursor rules file ${fileIdPath(file)}`,
+      agent: 'Cursor agents',
+    };
   }
 
   // BUG-19: `.windsurfrules` is scanned but previously typed 'unknown', so it
   // never matched a per-agent target and the per-file behavior checks skipped it.
   if (isWindsurfRulesFile(file)) {
-    return { label: '.windsurfrules', agent: 'Windsurf agents' };
+    return { label: targetName(file, '.windsurfrules'), agent: 'Windsurf agents' };
   }
 
   if (isClaudeInstructionsFile(file)) {
-    return { label: 'CLAUDE.md', agent: 'Claude' };
+    return { label: targetName(file, 'CLAUDE.md'), agent: 'Claude' };
   }
 
   if (isCopilotInstructionsFile(file)) {
-    return { label: '.github/copilot-instructions.md', agent: 'GitHub Copilot' };
+    return { label: targetName(file, '.github/copilot-instructions.md'), agent: 'GitHub Copilot' };
   }
 
   // GEMINI.md and a single-file `.clinerules` are read standalone by their
@@ -487,11 +512,11 @@ function perFileBehaviorTarget(file: InstructionFile): { label: string; agent: s
   // that a sibling provides is not a gap. Persona files (SOUL.md etc.) are not
   // tool-specific rule files, so they are not per-agent targets either.
   if (file.fileType === 'gemini') {
-    return { label: 'GEMINI.md', agent: 'Gemini CLI' };
+    return { label: targetName(file, 'GEMINI.md'), agent: 'Gemini CLI' };
   }
 
   if (file.fileType === 'cline' && path.basename(file.path) === '.clinerules') {
-    return { label: '.clinerules', agent: 'Cline' };
+    return { label: targetName(file, '.clinerules'), agent: 'Cline' };
   }
 
   return undefined;
@@ -755,7 +780,7 @@ function unreadImportIssue(file: InstructionFile, target: string): PromptCiIssue
     evidence: [`Import: @${target} (exists, content not read)`],
     recommendation: 'No action needed unless the imported file lacks behavioral rules.',
     confidence: 0.5,
-    tags: [UNSCORED_TAG],
+    tags: [UNSCORED_TAG, NO_CHANGE_TAG],
   };
 }
 
@@ -852,7 +877,7 @@ export function detectAgentPractices(
       category: 'agent_practices',
       title: `No behavioral guidance in ${target.label}`,
       summary:
-        `The ${target.label} contains none of the behavioral rules PromptCI looks for (verification loop, honesty ` +
+        `${target.label} contains none of the behavioral rules PromptCI looks for (verification loop, honesty ` +
         `policy, scope control, read-before-edit), while ${path.basename(fileWithGuidance.path)} has some. If ` +
         `${target.agent} reads only this file it may work without them. Several tools also read AGENTS.md ` +
         `themselves, so this is a suggestion to check, not a defect, and it does not count toward the health score.`,
@@ -865,8 +890,8 @@ export function detectAgentPractices(
       recommendation:
         `Consider making the rules reach ${target.agent}: either ${forwardingAdvice(file, target, fileWithGuidance)}, ` +
         `or add the rules to ${target.label} itself, a verification rule above all: in PromptCI's behaviour evals ` +
-        `(2026-11-19, Claude Code 2.1.327 with Sonnet 5.5) naming the verification command changed what the agent did, while ` +
-        `scope-control, read-before-edit and honesty sentences made no measurable difference.`,
+        `naming the verification command changed what Claude Code did, while scope-control, read-before-edit and ` +
+        `honesty sentences made no measurable difference. ${BEHAVIOUR_EVALS_METHOD}.`,
       confidence: 0.5,
       tags: [UNSCORED_TAG],
     });
@@ -891,18 +916,20 @@ export function detectAgentPractices(
 
       const hasThisGuidance = matchesAny(stripChecklistLines(file.content), check.patterns);
       if (!hasThisGuidance) {
-        const checkName = check.title.toLowerCase().replace('no ', '').replace(' instruction', '');
         const hash = crypto.createHash('sha1').update(`behavior-gap:${fileIdPath(file)}:${check.id}`).digest('hex').slice(0, 12);
         issues.push({
           id: `per-file-behavioral-gap-${hash}`,
           severity: 'info',
           category: 'agent_practices',
-          title: `Missing critical guidance "${check.title.replace('No ', '').replace(' instruction', '')}" in ${target.label}`,
+          // A finding that suggests no change says so in its title (pcic-55dy practices).
+          title: check.noMeasuredEffect !== undefined
+            ? `No change suggested: "${check.label}" is not in ${target.label}`
+            : `Missing critical guidance "${check.label}" in ${target.label}`,
           summary: check.noMeasuredEffect !== undefined
-            ? `The ${target.label} lacks the "${checkName}" guidance which is defined in ${path.basename(sourceFile.path)}. ` +
+            ? `${target.label} does not have the "${check.label}" guidance that ${path.basename(sourceFile.path)} has. ` +
               `Listed for information only: PromptCI's behaviour evals found this sentence made no measurable difference ` +
               `to what Claude Code did, and the finding does not count toward the health score.`
-            : `The ${target.label} lacks the critical behavioral guidance regarding "${checkName}" ` +
+            : `${target.label} lacks the critical behavioral guidance on "${check.label}" ` +
             `which is defined in ${path.basename(sourceFile.path)}. If ${target.agent} reads only ${target.label}, ` +
             `it may miss this rule. Several tools also read AGENTS.md themselves, so this is a suggestion to ` +
             `check, not a defect, and it does not count toward the health score.`,
@@ -916,12 +943,12 @@ export function detectAgentPractices(
           // reported for information, with the evidence and no fix text.
           recommendation:
             check.noMeasuredEffect !== undefined
-              ? `No change suggested: ${noMeasuredEffectNote(check)}.`
+              ? `No change suggested: ${check.noMeasuredEffect}. ${BEHAVIOUR_EVALS_METHOD}.`
               : `Consider adding the missing guidance to ${target.label} (e.g., "${check.recommendation.replace('Add a rule such as: ', '').replace(/"/g, '')}") ` +
                 `or ${forwardingAdvice(file, target, sourceFile)}.`,
           ...(check.noMeasuredEffect === undefined && check.fixRecipe ? { fixRecipe: check.fixRecipe } : {}),
           confidence: 0.5,
-          tags: [UNSCORED_TAG],
+          tags: check.noMeasuredEffect !== undefined ? [UNSCORED_TAG, NO_CHANGE_TAG] : [UNSCORED_TAG],
         });
       }
     }

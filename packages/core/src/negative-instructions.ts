@@ -26,7 +26,8 @@ import type { InstructionFile, PromptCiIssue } from './types.js';
 import { INSTRUCTION_FILE_TYPES } from './types.js';
 import { snippet } from './evidence.js';
 import { fileIdPath } from './finding-id.js';
-import { UNSCORED_TAG } from './health-score.js';
+import { NO_CHANGE_TAG, UNSCORED_TAG } from './health-score.js';
+import { BEHAVIOUR_EVALS_METHOD } from './behaviour-evals.js';
 
 /** Persistent, always-loaded instruction files this detector applies to. */
 const TARGET_FILE_TYPES = INSTRUCTION_FILE_TYPES;
@@ -177,18 +178,18 @@ export function detectNegativeInstructionOverload(files: InstructionFile[]): Pro
         `About ${pct}% of the directive sentences in "${fileName}" are phrased as prohibitions ` +
         `(${negatives.length} of ${total}). Some prompt-writing advice holds that models follow positive ` +
         `directives more reliably than prohibitions, but in PromptCI's behaviour evals Claude Code followed a rule ` +
-        `phrased as a prohibition as often as the same rule phrased positively (5 of 5 runs each; 2026-11-19, ` +
-        `Claude Code 2.1.327 with Sonnet 5.5, small synthetic tasks; other agents may differ). This is information, not a ` +
-        `defect, and it does not count toward the health score.`,
+        `phrased as a prohibition as often as the same rule phrased positively (5 of 5 runs each). This is ` +
+        `information, not a defect, and it does not count toward the health score.`,
       filePaths: [file.path],
       locations: [],
       evidence: examples.map((e) => `Negative directive: "${e}"`),
       recommendation:
         'No change needed on the evidence so far. If you prefer positive phrasing for readability, a ' +
         'prohibition can often be rewritten as a positive directive, e.g. instead of "don\'t use var", write ' +
-        '"always use const or let"; keep prohibitions where no positive form is possible.',
+        '"always use const or let"; keep prohibitions where no positive form is possible. ' +
+        `${BEHAVIOUR_EVALS_METHOD}.`,
       confidence: 0.5,
-      tags: [UNSCORED_TAG],
+      tags: [UNSCORED_TAG, NO_CHANGE_TAG],
     });
   }
 

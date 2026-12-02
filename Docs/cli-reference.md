@@ -381,6 +381,15 @@ mentions) and the per-workflow unpinned GitHub Actions finding. Both are `info` 
 re-score or filter findings, and `computeHealthScore` skips them. Third-party unpinned actions
 are `info` like GitHub's own, so `--fail-on warning` does not fail on them.
 
+### Findings that suggest no change
+
+Some `info` findings are reported for information and recommend no change: a practice the
+[behaviour evals](behaviour-evals.md) found makes no measurable difference, a large reference
+document no agent loads on its own, or an `@` import this scan could not read. They carry the
+`no-change-needed` tag (exported as `NO_CHANGE_TAG`), never a `fixRecipe` or `fixEdits`, so a
+consumer can read the tag instead of the recommendation's wording, for example to offer no fix.
+The tag is always appended after any other tag.
+
 ### Grouped findings and fingerprints
 
 A finding is matched to the baseline by its fingerprint: category, title, file paths and

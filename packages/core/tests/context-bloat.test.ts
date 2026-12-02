@@ -198,14 +198,14 @@ describe('detectContextBloat — context cost', () => {
     const claude = makeFile('/repo/CLAUDE.md', 'claude', 500);
     const readme = detectContextBloat([makeFile('/repo/README.md', 'readme', 45000), claude]);
     expect(readme).toHaveLength(1);
-    expect(readme[0]).toMatchObject({ severity: 'info', title: 'Reference document is large', tags: ['unscored'] });
+    expect(readme[0]).toMatchObject({ severity: 'info', title: 'Reference document is large', tags: ['unscored', 'no-change-needed'] });
     expect(readme[0]?.summary).toContain('only when they open it');
     expect(computeHealthScore(readme)).toBe(100);
 
     // CONTRIBUTING gets the generic bars (high at 20,000): it would have scored -10.
     const contributing = detectContextBloat([makeFile('/repo/CONTRIBUTING.md', 'unknown', 20000), claude]);
     expect(contributing).toHaveLength(1);
-    expect(contributing[0]).toMatchObject({ severity: 'info', tags: ['unscored'] });
+    expect(contributing[0]).toMatchObject({ severity: 'info', tags: ['unscored', 'no-change-needed'] });
     expect(computeHealthScore(contributing)).toBe(100);
 
     // Under the warning bar: nothing.
@@ -257,5 +257,42 @@ describe('detectContextBloat — context cost', () => {
     const issues = detectContextBloat([makeFile('/repo/CLAUDE.md', 'claude', 12000)]);
     const perFile = issues.filter((i) => i.filePaths.includes('/repo/CLAUDE.md'));
     expect(perFile).toHaveLength(1);
+  });
+});
+
+describe('detectContextBloat — text a person reads (2026-12-02 review)', () => {
+  it('writes the size as a sentence, not as raw field names', () => {
+    const [issue] = detectContextBloat([makeFile('/repo/CLAUDE.md', 'claude', 69409)]);
+    expect(issue!.evidence).toEqual(['69,409 characters, about 17,352 tokens']);
+    expect(issue!.evidence.join(' ')).not.toMatch(/charCount|estimatedTokens/);
+  });
+
+  it('says what to do with a large file, with the size that clears the finding', () => {
+    const [high] = detectContextBloat([makeFile('/repo/CLAUDE.md', 'claude', 21000)]);
+    expect(high!.recommendation).toContain('separate document it reads on demand');
+    expect(high!.recommendation).toContain('shorten the longest sections');
+    expect(high!.recommendation).toContain('below 8,000 characters');
+    expect(high!.recommendation).not.toMatch(/^Consider (splitting|trimming) this file\.$/);
+  });
+
+  it('names the largest files on the total finding and aims at the configured warning threshold', () => {
+    const files = [
+      makeFile('/repo/a/CLAUDE.md', 'claude', 7000),
+      makeFile('/repo/AGENTS.md', 'agents', 7900),
+      makeFile('/repo/b/CLAUDE.md', 'claude', 7000),
+      makeFile('/repo/c/CLAUDE.md', 'claude', 5000),
+      makeFile('/repo/d/CLAUDE.md', 'claude', 5000),
+    ];
+    const total = detectContextBloat(files).find((i) => i.id === 'context-bloat-total');
+    expect(total!.severity).toBe('warning');
+    expect(total!.evidence).toEqual(['31,900 characters across 5 always-loaded files, about 7,975 tokens']);
+    // Largest first, ties broken by path.
+    expect(total!.recommendation).toContain(
+      'under 30,000 characters, starting with the largest files: /repo/AGENTS.md (7,900 characters), /repo/a/CLAUDE.md (7,000 characters), /repo/b/CLAUDE.md (7,000 characters).',
+    );
+    const custom = detectContextBloat(files, { totalWarning: 20000, totalHigh: 25000 }).find((i) => i.id === 'context-bloat-total');
+    expect(custom!.severity).toBe('high');
+    expect(custom!.recommendation).toContain('under 20,000 characters');
+    expect(custom!.recommendation).not.toContain('30k');
   });
 });

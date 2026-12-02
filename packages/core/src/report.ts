@@ -72,10 +72,6 @@ const SEVERITY_TITLE: Record<IssueSeverity, string> = {
   info: 'Info',
 };
 
-// Anchor + heading for the dedicated AI Setup group (the five ai_config
-// detectors: skills, subagents, hooks/settings, MCP, cursor rules).
-const AI_SETUP_ANCHOR = 'ai-setup';
-
 const SEVERITY_ANCHOR: Record<IssueSeverity, string> = {
   critical: 'issues-critical',
   high: 'issues-high',
@@ -99,25 +95,17 @@ type IssueGroup = {
 };
 
 /**
- * Partition issues into rendered groups: the five `ai_config` detectors get a
- * dedicated "AI Setup" section first, then everything else is grouped by
- * severity. Groups with no issues are omitted so the TOC only lists real
- * sections. Ordering within each group reuses `sortedIssues` for stability.
+ * Partition issues into one group per severity, so each heading's count is the
+ * summary line's count for that severity. Every category, `ai_config` included,
+ * sits in its severity's group (a separate "AI Setup" group listed above the
+ * severities made the Warning count disagree with the summary line). Groups
+ * with no issues are omitted so the TOC only lists real sections. Ordering
+ * within each group reuses `sortedIssues` for stability.
  */
 function buildIssueGroups(issues: PromptCiIssue[]): IssueGroup[] {
   const groups: IssueGroup[] = [];
 
-  const aiSetup = sortedIssues(issues.filter((i) => i.category === 'ai_config'));
-  if (aiSetup.length > 0) {
-    groups.push({
-      anchor: AI_SETUP_ANCHOR,
-      heading: `🤖 AI Setup (${aiSetup.length})`,
-      issues: aiSetup,
-    });
-  }
-
-  const rest = issues.filter((i) => i.category !== 'ai_config');
-  const bySeverity = groupIssuesBySeverity(rest);
+  const bySeverity = groupIssuesBySeverity(issues);
   for (const sev of ['critical', 'high', 'warning', 'info'] as IssueSeverity[]) {
     const list = sortedIssues(bySeverity.get(sev)!);
     if (list.length === 0) continue;
@@ -190,6 +178,56 @@ function trendIssueKeys(issues: TrendIssueLike[], repoPath?: string): string[] {
   return issues.map((issue) => trendIssueKey(issue, repoPath));
 }
 
+/** A count written for a reader, with a fixed locale so the report is the same on every machine. */
+function fmt(n: number): string {
+  return n.toLocaleString('en-US');
+}
+
+/**
+ * An ISO-8601 UTC timestamp written for a reader ("2026-12-02 14:03 UTC"). Read from the
+ * string itself, never through the local clock or time zone, so the report is deterministic.
+ * Anything else is printed as given.
+ */
+export function readableTimestamp(iso: string): string {
+  const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?Z$/.exec(iso);
+  return match ? `${match[1]} ${match[2]} UTC` : iso;
+}
+
+/** A line range: `L82` for one line, `L1–L10` for several. */
+function lineRange(startLine: number, endLine: number | undefined): string {
+  return endLine !== undefined && endLine !== startLine ? `L${startLine}–L${endLine}` : `L${startLine}`;
+}
+
+/** Evidence lines shown for one entry; past this, the rest are counted. */
+const EVIDENCE_CAP = 10;
+
+/**
+ * Findings that say the same thing (same severity, category, title, summary,
+ * recommendation and fix text) about different files, collapsed into one entry
+ * that lists every file, location and id. Order is the order of first appearance.
+ */
+function collapseRepeats(issues: PromptCiIssue[]): PromptCiIssue[][] {
+  const entries = new Map<string, PromptCiIssue[]>();
+  for (const issue of issues) {
+    const key = JSON.stringify([
+      issue.severity,
+      issue.category,
+      issue.title,
+      issue.summary,
+      issue.recommendation,
+      issue.fixRecipe ?? null,
+    ]);
+    const entry = entries.get(key);
+    if (entry) entry.push(issue);
+    else entries.set(key, [issue]);
+  }
+  return [...entries.values()];
+}
+
+function unique<T>(items: T[]): T[] {
+  return [...new Set(items)];
+}
+
 function scoreBar(score: number): string {
   const filled = Math.round(score / 10);
   const empty = 10 - filled;
@@ -241,54 +279,85 @@ export function inlineCode(text: string): string {
   return `${fence}${pad}${safe}${pad}${fence}`;
 }
 
-function renderIssue(issue: PromptCiIssue, idx: number, rel: (p: string) => string): string {
+/**
+ * Render one entry: a finding, or several findings that say the same thing about
+ * different files (collapseRepeats), listed once with every file, location and id.
+ */
+function renderIssue(entry: PromptCiIssue[], idx: number, rel: (p: string) => string): string {
+  const issue = entry[0]!;
   const emoji = SEVERITY_EMOJI[issue.severity];
   const label = SEVERITY_LABEL[issue.severity];
   const lines: string[] = [];
 
-  lines.push(`#### ${idx}. ${emoji} [${label}] ${issue.title}`);
+  const repeat = entry.length > 1 ? ` (${entry.length} findings)` : '';
+  lines.push(`#### ${idx}. ${emoji} [${label}] ${issue.title}${repeat}`);
   lines.push('');
   // Render the stable issue id so suppression / baseline workflows can copy it
   // straight out of the markdown report (it previously lived only in report.json).
-  lines.push(`**ID:** \`${issue.id}\``);
+  lines.push(
+    entry.length === 1
+      ? `**ID:** \`${issue.id}\``
+      : `**IDs:** ${entry.map((i) => `\`${i.id}\``).join(', ')}`,
+  );
   lines.push('');
   lines.push(`${issue.summary}`);
   lines.push('');
 
   // Always show affected files (canonical list)
-  if (issue.filePaths.length > 0) {
-    for (const fp of issue.filePaths) {
+  const filePaths = unique(entry.flatMap((i) => i.filePaths));
+  if (filePaths.length > 0) {
+    for (const fp of filePaths) {
       lines.push(`**File:** ${inlineCode(rel(fp))}`);
     }
     lines.push('');
   }
 
   // Show line-number locations when available
-  const withLines = issue.locations.filter((l) => l.startLine !== undefined);
-  if (withLines.length > 0) {
-    for (const loc of withLines) {
-      const range =
-        loc.endLine !== undefined ? `L${loc.startLine}–L${loc.endLine}` : `L${loc.startLine}`;
-      lines.push(`**Location:** ${inlineCode(rel(loc.filePath))} ${range}`);
-    }
+  const locations = unique(
+    entry
+      .flatMap((i) => i.locations)
+      .filter((l) => l.startLine !== undefined)
+      .map((loc) => `**Location:** ${inlineCode(rel(loc.filePath))} ${lineRange(loc.startLine!, loc.endLine)}`),
+  );
+  if (locations.length > 0) {
+    lines.push(...locations);
     lines.push('');
   }
 
-  if (issue.evidence.length > 0) {
+  // Skill supply-chain evidence quotes third-party content verbatim; render
+  // it as inert inline code so its markdown/HTML never renders in the report.
+  const untrusted = issue.tags?.[0] === 'skill-supply-chain';
+  const evidence = unique(
+    // Evidence items are often normalised section blobs — 100 chars is enough.
+    entry.flatMap((i) => i.evidence).map((ev) => `- ${untrusted ? inlineCode(snippet(ev, 160)) : snippet(ev, 100)}`),
+  );
+  if (evidence.length > 0) {
     lines.push('**Evidence:**');
-    // Skill supply-chain evidence quotes third-party content verbatim; render
-    // it as inert inline code so its markdown/HTML never renders in the report.
-    const untrusted = issue.tags?.[0] === 'skill-supply-chain';
-    for (const ev of issue.evidence) {
-      // Evidence items are often normalised section blobs — 100 chars is enough.
-      lines.push(`- ${untrusted ? inlineCode(snippet(ev, 160)) : snippet(ev, 100)}`);
-    }
+    lines.push(...evidence.slice(0, EVIDENCE_CAP));
+    if (evidence.length > EVIDENCE_CAP) lines.push(`- …and ${evidence.length - EVIDENCE_CAP} more`);
     lines.push('');
   }
 
-  lines.push(`> **Recommendation:** ${issue.recommendation}`);
+  lines.push(`**Recommendation:** ${issue.recommendation}`);
 
-  if (issue.fixRecipe) {
+  // What `promptci fix` would change, when the finding has a mechanical edit; otherwise the
+  // fix text is text to paste into the file.
+  const edits = unique(
+    entry
+      .flatMap((i) => i.fixEdits ?? [])
+      .map((e) => `- ${inlineCode(rel(e.filePath))} L${e.line}: ${inlineCode(e.find)} → ${inlineCode(e.replace)}`),
+  );
+  if (edits.length > 0) {
+    lines.push('');
+    lines.push('**What `promptci fix` changes:**');
+    lines.push(...edits);
+  } else if (issue.fixRecipe && issue.autoApplySafe !== undefined) {
+    lines.push('');
+    lines.push('**What `promptci fix` changes:**');
+    lines.push('```');
+    lines.push(issue.fixRecipe);
+    lines.push('```');
+  } else if (issue.fixRecipe) {
     lines.push('');
     lines.push('**Suggested text to add:**');
     lines.push('```markdown');
@@ -314,27 +383,27 @@ export function generateMarkdownReport(report: ScanReport): string {
   // One field per line: markdown joins consecutive lines into one paragraph, so every field but
   // the last ends in a backslash hard break (CommonMark; GitHub renders it as a line break).
   const header: string[] = [];
-  header.push(`**Generated:** ${generatedAt}`);
+  header.push(`**Generated:** ${readableTimestamp(generatedAt)}`);
   header.push(`**Repo:** \`${repoPath}\``);
   header.push(`**Project type:** ${projectType}`);
   // Symlink aliases are listed below but are not separate files: count the real ones.
-  header.push(`**Files scanned:** ${filesScanned.filter((f) => f.aliasOf === undefined).length}`);
+  header.push(`**Files scanned:** ${fmt(filesScanned.filter((f) => f.aliasOf === undefined).length)}`);
   if (report.metrics) {
-    header.push(`**Estimated instruction tokens:** ${report.metrics.estimatedInstructionTokens} (always-loaded)`);
+    header.push(`**Estimated instruction tokens:** ${fmt(report.metrics.estimatedInstructionTokens)} (always-loaded)`);
     if (report.metrics.estimatedAddressableTokens !== undefined) {
       header.push(
-        `**In flagged sections:** up to ${report.metrics.estimatedAddressableTokens} tokens (always-loaded, overlaps counted once)`,
+        `**In flagged sections:** up to ${fmt(report.metrics.estimatedAddressableTokens)} tokens (always-loaded, overlaps counted once)`,
       );
     }
     if (report.metrics.estimatedReferenceDocTokens) {
       header.push(
-        `**Reference docs:** ${report.metrics.estimatedReferenceDocTokens} tokens ` +
+        `**Reference docs:** ${fmt(report.metrics.estimatedReferenceDocTokens)} tokens ` +
           `across ${report.metrics.referenceDocFileCount} file(s) (README, CONTRIBUTING and similar) — scanned, but no agent loads them on its own unless a CLAUDE.md imports them`,
       );
     }
     if (report.metrics.estimatedOnDemandTokens) {
       header.push(
-        `**On-demand skill/agent tokens:** ${report.metrics.estimatedOnDemandTokens} ` +
+        `**On-demand skill/agent tokens:** ${fmt(report.metrics.estimatedOnDemandTokens)} ` +
           `across ${report.metrics.onDemandFileCount} file(s) — loaded only when invoked, not counted above`,
       );
     }
@@ -356,7 +425,7 @@ export function generateMarkdownReport(report: ScanReport): string {
     const countParts: string[] = [];
     for (const sev of ['critical', 'high', 'warning', 'info'] as IssueSeverity[]) {
       const n = grouped.get(sev)!.length;
-      if (n > 0) countParts.push(`${SEVERITY_EMOJI[sev]} ${n} ${sev}`);
+      if (n > 0) countParts.push(`${SEVERITY_EMOJI[sev]} ${fmt(n)} ${sev}`);
     }
     lines.push(countParts.join(' · '));
     lines.push('');
@@ -368,7 +437,7 @@ export function generateMarkdownReport(report: ScanReport): string {
   if (report.trend) {
     const t = report.trend;
     if (t.previousScanDate) {
-      lines.push(`- **Previous scan:** ${t.previousScanDate}`);
+      lines.push(`- **Previous scan:** ${readableTimestamp(t.previousScanDate)}`);
     }
     const scoreSign = t.scoreDelta > 0 ? `+${t.scoreDelta}` : `${t.scoreDelta}`;
     lines.push(`- **Score change:** ${scoreSign}`);
@@ -430,8 +499,8 @@ export function generateMarkdownReport(report: ScanReport): string {
       lines.push('');
       lines.push(`### ${group.heading}`);
       lines.push('');
-      group.issues.forEach((issue, i) => {
-        lines.push(renderIssue(issue, i + 1, rel));
+      collapseRepeats(group.issues).forEach((entry, i) => {
+        lines.push(renderIssue(entry, i + 1, rel));
         lines.push('');
         lines.push('---');
         lines.push('');
@@ -453,7 +522,7 @@ export function generateMarkdownReport(report: ScanReport): string {
       const primaryFile = s.filePaths[0] ? rel(s.filePaths[0]) : '(unknown)';
       const loc = s.locations.find((l) => l.startLine !== undefined);
       const lineRef = loc
-        ? ` L${loc.startLine}${loc.endLine ? `–${loc.endLine}` : ''}`
+        ? ` L${loc.startLine}${loc.endLine && loc.endLine !== loc.startLine ? `–${loc.endLine}` : ''}`
         : '';
       lines.push(`- **${s.category}** in \`${primaryFile}\`${lineRef}`);
     }
@@ -470,7 +539,7 @@ export function generateMarkdownReport(report: ScanReport): string {
       lines.push(
         f.aliasOf !== undefined
           ? `- \`${rel(f.path)}\` (symlink to \`${f.aliasOf}\`)`
-          : `- \`${rel(f.path)}\` (${f.fileType}, ${f.lineCount} lines, ~${f.estimatedTokens} tokens)`,
+          : `- \`${rel(f.path)}\` (${f.fileType}, ${fmt(f.lineCount)} lines, ~${fmt(f.estimatedTokens)} tokens)`,
       );
     }
     const overflow = filesScanned.length - shown.length;

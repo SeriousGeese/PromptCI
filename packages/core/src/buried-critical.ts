@@ -27,7 +27,8 @@ import type { InstructionFile, PromptCiIssue } from './types.js';
 import { INSTRUCTION_FILE_TYPES } from './types.js';
 import { snippet } from './evidence.js';
 import { fileIdPath } from './finding-id.js';
-import { UNSCORED_TAG } from './health-score.js';
+import { NO_CHANGE_TAG, UNSCORED_TAG } from './health-score.js';
+import { BEHAVIOUR_EVALS_METHOD } from './behaviour-evals.js';
 
 /** Persistent, always-loaded instruction files this detector applies to. */
 const TARGET_FILE_TYPES = INSTRUCTION_FILE_TYPES;
@@ -111,8 +112,7 @@ export function detectBuriedCriticalInstructions(files: InstructionFile[]): Prom
         `prompt-writing advice favours putting critical rules near the top of a long file, ` +
         `though other guidance favours the end; this is a style hint, not a known defect. In PromptCI's ` +
         `behaviour evals Claude Code followed a critical rule at the bottom of a long file as often as the same ` +
-        `rule at the top (5 of 5 runs each; 2026-11-19, Claude Code 2.1.327 with Sonnet 5.5, small synthetic tasks; other ` +
-        `agents may differ).`,
+        `rule at the top (5 of 5 runs each).`,
       filePaths: [file.path],
       locations: bottomLineNumbers.slice(0, 5).map((ln) => ({ filePath: file.path, startLine: ln, endLine: ln })),
       evidence: [
@@ -123,9 +123,9 @@ export function detectBuriedCriticalInstructions(files: InstructionFile[]): Prom
       recommendation:
         'No change needed on the evidence so far. If you want the highest-stakes instructions ' +
         '(security rules, "never"/"must not" constraints) easy for people to find, a short summary of ' +
-        'them near the top of the file can point to the detail below.',
+        `them near the top of the file can point to the detail below. ${BEHAVIOUR_EVALS_METHOD}.`,
       confidence: 0.3,
-      tags: [UNSCORED_TAG],
+      tags: [UNSCORED_TAG, NO_CHANGE_TAG],
     });
   }
 

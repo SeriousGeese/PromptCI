@@ -795,7 +795,6 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
         locations: [],
         evidence: scannedGenerated.map((f) => `Scanned generated file: ${path.relative(/*turbopackIgnore: true*/ repoRoot, f.path).replace(/\\/g, '/')}`),
         recommendation: 'Refine the include patterns in .promptci/config.json or add exclusions to avoid scanning generated/temporary documents.',
-        fixRecipe: 'Modify .promptci/config.json to restrict "include" to specific instruction files, or add exclusions to "exclude".',
         confidence: 0.95,
       });
     }
@@ -839,8 +838,9 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
           filePaths: [file.path],
           locations: [],
           evidence: [matchEvidence(file.content, pat.re, pat.label, 120, pat.find)],
-          recommendation: 'Recommend linking to latest reports or directing the agent to read source documents first instead of generated reports.',
-          fixRecipe: 'Update the instruction to prioritize reading source files and configuration rather than relying on generated reports.',
+          recommendation:
+            'Update the instruction so the agent reads source files and configuration first, and links to generated ' +
+            'reports rather than relying on them.',
           confidence: 0.7,
         });
         break; // one issue per file

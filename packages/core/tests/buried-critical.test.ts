@@ -42,7 +42,7 @@ describe('detectBuriedCriticalInstructions', () => {
   it('#183: is an unscored, low-confidence hint worded as advice, not a fact about models', () => {
     const content = makeLongContent(120, { 115: 'NEVER push to production.' });
     const issue = detectBuriedCriticalInstructions([makeFile(content)])[0]!;
-    expect(issue.tags).toEqual(['unscored']);
+    expect(issue.tags).toEqual(['unscored', 'no-change-needed']);
     expect(issue.confidence).toBeLessThanOrEqual(0.3);
     expect(issue.summary).not.toMatch(/weight earlier context more heavily/i);
     expect(issue.summary).toMatch(/hint, not a known defect/);
@@ -53,7 +53,8 @@ describe('detectBuriedCriticalInstructions', () => {
     const issue = detectBuriedCriticalInstructions([makeFile(content)])[0]!;
     expect(issue.severity).toBe('info');
     expect(issue.summary).toContain('Claude Code followed a critical rule at the bottom of a long file as often as the same rule at the top');
-    expect(issue.summary).toContain('2026-11-19, Claude Code 2.1.327 with Sonnet 5.5');
+    expect(issue.summary).not.toContain('Claude Code 2.1.327');
+    expect(issue.recommendation).toContain('Docs/behaviour-evals.md');
     expect(issue.recommendation).toMatch(/^No change needed on the evidence so far\./);
   });
 

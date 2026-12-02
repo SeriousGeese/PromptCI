@@ -398,7 +398,8 @@ describe('detectConflicts', () => {
     expect(issue.id).toMatch(/^conflict-[a-f0-9]{12}$/);
     expect(issue.category).toBe('conflict');
     expect(issue.title).toMatch(/Possible conflicting instruction/i);
-    expect(issue.summary).toMatch(/Possible conflict/i);
+    expect(issue.summary).toMatch(/may point in opposite directions/i);
+    expect(issue.summary).not.toMatch(/review these together|—/);
     expect(issue.filePaths).toHaveLength(2);
     expect(issue.locations).toHaveLength(2);
     expect(issue.evidence).toHaveLength(2);
