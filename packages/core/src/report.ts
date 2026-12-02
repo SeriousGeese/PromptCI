@@ -138,6 +138,8 @@ type TrendIssueLike = {
   evidence?: string[];
   /** A grouped finding's stable identity (see `PromptCiIssue.fingerprintKey`). */
   fingerprintKey?: string;
+  /** A reworded finding's earlier wording (see `PromptCiIssue.fingerprintBasis`). */
+  fingerprintBasis?: { title?: unknown; evidence?: unknown };
 };
 
 /**
@@ -160,6 +162,10 @@ function trendIssueKey(issue: TrendIssueLike, repoPath?: string): string {
       // Carried through so a grouped finding whose list changed is the same
       // issue in the trend too, as it is in the baseline and SARIF.
       ...(typeof issue.fingerprintKey === 'string' ? { fingerprintKey: issue.fingerprintKey } : {}),
+      // A previous report.json carries it too, so a reworded finding is the same issue in the trend.
+      ...(typeof issue.fingerprintBasis?.title === 'string' && Array.isArray(issue.fingerprintBasis.evidence)
+        ? { fingerprintBasis: { title: issue.fingerprintBasis.title, evidence: issue.fingerprintBasis.evidence as string[] } }
+        : {}),
     },
     repoPath,
   );
@@ -202,9 +208,12 @@ function lineRange(startLine: number, endLine: number | undefined): string {
 const EVIDENCE_CAP = 10;
 
 /**
- * Findings that say the same thing (same severity, category, title, summary,
- * recommendation and fix text) about different files, collapsed into one entry
- * that lists every file, location and id. Order is the order of first appearance.
+ * Findings that say the same thing about different files, collapsed into one entry
+ * that lists every file, location, evidence line and id. Two findings collapse only
+ * when everything the entry prints once from its first finding agrees: severity,
+ * category, title, summary, recommendation, tags (the first decides how evidence is
+ * shown) and the fix (text, whether it is applied automatically). Order is the order
+ * of first appearance.
  */
 function collapseRepeats(issues: PromptCiIssue[]): PromptCiIssue[][] {
   const entries = new Map<string, PromptCiIssue[]>();
@@ -215,7 +224,11 @@ function collapseRepeats(issues: PromptCiIssue[]): PromptCiIssue[][] {
       issue.title,
       issue.summary,
       issue.recommendation,
+      issue.tags ?? [],
       issue.fixRecipe ?? null,
+      issue.autoApplySafe ?? null,
+      // Edits differ per file by nature; whether a finding has them changes what is printed.
+      issue.fixEdits !== undefined,
     ]);
     const entry = entries.get(key);
     if (entry) entry.push(issue);
@@ -328,8 +341,15 @@ function renderIssue(entry: PromptCiIssue[], idx: number, rel: (p: string) => st
   // it as inert inline code so its markdown/HTML never renders in the report.
   const untrusted = issue.tags?.[0] === 'skill-supply-chain';
   const evidence = unique(
-    // Evidence items are often normalised section blobs — 100 chars is enough.
-    entry.flatMap((i) => i.evidence).map((ev) => `- ${untrusted ? inlineCode(snippet(ev, 160)) : snippet(ev, 100)}`),
+    entry.flatMap((i) =>
+      i.evidence.map((ev) => {
+        // Evidence items are often normalised section blobs — 100 chars is enough.
+        const text = untrusted ? inlineCode(snippet(ev, 160)) : snippet(ev, 100);
+        // In a collapsed entry each line says which finding's file it came from.
+        const from = entry.length > 1 && i.filePaths[0] !== undefined ? `${inlineCode(rel(i.filePaths[0]))}: ` : '';
+        return `- ${from}${text}`;
+      }),
+    ),
   );
   if (evidence.length > 0) {
     lines.push('**Evidence:**');
@@ -340,8 +360,8 @@ function renderIssue(entry: PromptCiIssue[], idx: number, rel: (p: string) => st
 
   lines.push(`**Recommendation:** ${issue.recommendation}`);
 
-  // What `promptci fix` would change, when the finding has a mechanical edit; otherwise the
-  // fix text is text to paste into the file.
+  // What `promptci fix` would change, when the finding has a mechanical edit (its fixRecipe
+  // then describes that edit and is not shown); otherwise the fix text is text to paste.
   const edits = unique(
     entry
       .flatMap((i) => i.fixEdits ?? [])
@@ -351,12 +371,6 @@ function renderIssue(entry: PromptCiIssue[], idx: number, rel: (p: string) => st
     lines.push('');
     lines.push('**What `promptci fix` changes:**');
     lines.push(...edits);
-  } else if (issue.fixRecipe && issue.autoApplySafe !== undefined) {
-    lines.push('');
-    lines.push('**What `promptci fix` changes:**');
-    lines.push('```');
-    lines.push(issue.fixRecipe);
-    lines.push('```');
   } else if (issue.fixRecipe) {
     lines.push('');
     lines.push('**Suggested text to add:**');

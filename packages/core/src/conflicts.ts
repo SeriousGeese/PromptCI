@@ -17,6 +17,7 @@
 import * as crypto from 'node:crypto';
 import * as path from 'node:path';
 import type { InstructionFile, InstructionSection, PromptCiIssue } from './types.js';
+import { legacyFingerprint } from './baseline.js';
 import { stripCodeBlocks } from './markdown-fences.js';
 import { sectionIdPath } from './finding-id.js';
 import { neverLoadedTogether } from './rule-activation.js';
@@ -209,20 +210,27 @@ function negatedAnchor(line: string, anchorIndex: number): boolean {
 }
 
 /**
- * Whether two subjects can be about the same thing. Two code spans must agree in full; a
- * partial (Jaccard) match must be one subject inside the other ("redux" and "redux
- * toolkit"), not two that share filler words and differ in the word that names the thing
- * ("npm run db" and "npm run dev").
+ * True when two code spans name the same command: one is the other, word for word, with
+ * arguments after it (`pnpm install` and `pnpm install --frozen-lockfile`). `npm run dev`
+ * and `npm run dev:authoring`, or `npm run db:migrate` and `npm run dev`, are different
+ * commands even though their normalised subjects overlap.
+ */
+function sameCommand(a: string, b: string): boolean {
+  const aWords = a.split(' ');
+  const bWords = b.split(' ');
+  const [shorter, longer] = aWords.length <= bWords.length ? [aWords, bWords] : [bWords, aWords];
+  return shorter.every((word, i) => word === longer[i]);
+}
+
+/**
+ * Whether two directives can be about the same thing. Prose subjects are compared as
+ * before (identical, or the Jaccard overlap below); this only vetoes a pair whose
+ * subjects are both inline code naming different commands.
  */
 function sameSubject(pos: DirectiveMatch, neg: DirectiveMatch): boolean {
   const posSpan = codeSpanOf(pos);
   const negSpan = codeSpanOf(neg);
-  if (posSpan !== undefined && negSpan !== undefined && posSpan !== negSpan) return false;
-  if (pos.subject === neg.subject) return true;
-  const posWords = new Set(pos.subject.split(' ').filter(Boolean));
-  const negWords = new Set(neg.subject.split(' ').filter(Boolean));
-  const [shorter, longer] = posWords.size <= negWords.size ? [posWords, negWords] : [negWords, posWords];
-  return [...shorter].every((word) => longer.has(word));
+  return posSpan === undefined || negSpan === undefined || sameCommand(posSpan, negSpan);
 }
 
 /**
@@ -920,14 +928,19 @@ export function detectConflicts(files: InstructionFile[]): PromptCiIssue[] {
 
       const severity: PromptCiIssue['severity'] = confidence >= 0.7 ? 'high' : 'warning';
       const pair = DIRECTIVE_PAIRS[a.pairIndex];
-      const displaySubject = pos.subject.length <= neg.subject.length ? displayOf(pos) : displayOf(neg);
+      const shorter = pos.subject.length <= neg.subject.length ? pos : neg;
+      const displaySubject = displayOf(shorter);
+      const title = `Possible conflicting instruction: ${displaySubject}`;
+      const evidence = [pos.matchedLine, neg.matchedLine];
       const filePaths = Array.from(new Set([pos.section.filePath, neg.section.filePath]));
 
       issues.push({
         id,
         severity,
         category: 'conflict',
-        title: `Possible conflicting instruction: ${displaySubject}`,
+        title,
+        // 0.4.17 titled it with the normalised subject; the fingerprint keeps that title.
+        ...legacyFingerprint(title, evidence, `Possible conflicting instruction: ${shorter.subject}`, evidence),
         summary:
           `These instructions may point in opposite directions on "${displaySubject}" ` +
           `(a "${pair.label}" directive pair).`,
@@ -944,7 +957,7 @@ export function detectConflicts(files: InstructionFile[]): PromptCiIssue[] {
             endLine: neg.section.endLine,
           },
         ],
-        evidence: [pos.matchedLine, neg.matchedLine],
+        evidence,
         recommendation:
           'Review these instructions together and consolidate into one clear directive.',
         confidence,
@@ -1026,6 +1039,12 @@ export function detectConflicts(files: InstructionFile[]): PromptCiIssue[] {
           severity: 'warning',
           category: 'conflict',
           title: `Possible conflicting instruction: ${displayOf(pos)}`,
+          ...legacyFingerprint(
+            `Possible conflicting instruction: ${displayOf(pos)}`,
+            [pos.matchedLine, neg.matchedLine],
+            `Possible conflicting instruction: ${subject}`,
+            [pos.matchedLine, neg.matchedLine],
+          ),
           summary: `These instructions may point in opposite directions on "${displayOf(pos)}".`,
           filePaths,
           locations: [

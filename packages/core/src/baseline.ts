@@ -1,6 +1,6 @@
 import * as crypto from 'node:crypto';
 import * as path from 'node:path';
-import type { IssueSeverity, PromptCiIssue, BaselineEntry, Baseline } from './types.js';
+import type { IssueSeverity, PromptCiIssue, BaselineEntry, Baseline, FingerprintBasis } from './types.js';
 
 /**
  * Baseline & Ratchet Support
@@ -87,7 +87,25 @@ export type FingerprintableIssue = {
   filePaths: string[];
   evidence: string[];
   fingerprintKey?: string;
+  fingerprintBasis?: FingerprintBasis;
 };
+
+/**
+ * The `fingerprintBasis` field for a finding shown with `title` and `evidence` whose
+ * fingerprint keeps an earlier release's wording (`legacyTitle`, `legacyEvidence`).
+ * Empty when the two agree, so a finding whose wording did not change carries nothing.
+ */
+export function legacyFingerprint(
+  title: string,
+  evidence: string[],
+  legacyTitle: string,
+  legacyEvidence: string[],
+): { fingerprintBasis?: FingerprintBasis } {
+  if (title === legacyTitle && evidence.length === legacyEvidence.length && evidence.every((e, i) => e === legacyEvidence[i])) {
+    return {};
+  }
+  return { fingerprintBasis: { title: legacyTitle, evidence: legacyEvidence } };
+}
 
 /**
  * Computes a stable fingerprint for an issue.
@@ -105,6 +123,9 @@ export type FingerprintableIssue = {
  *
  * Included:
  *  - `category`, `title`, sorted `filePaths`, sorted `evidence`
+ *  - with `fingerprintBasis` set, its `title` and `evidence` instead of the shown
+ *    ones: a finding reworded after a release keeps the fingerprint it had, so a
+ *    committed baseline still matches it (0.4.18 rewording of 0.4.17 findings)
  *
  * A grouped finding that carries `fingerprintKey` (pcic-1ik0.3) hashes only
  * `category` and that key: its evidence lists members that come and go (the
@@ -125,13 +146,14 @@ export function computeFingerprint(issue: FingerprintableIssue, repoRoot?: strin
   const normalizedFilePaths = issue.filePaths
     .map((filePath) => normalizePathForRoot(filePath, repoRoot))
     .sort();
-  const normalizedEvidence = issue.evidence
+  const basis = issue.fingerprintBasis;
+  const normalizedEvidence = (basis?.evidence ?? issue.evidence)
     .map((evidence) => normalizeEvidenceForRoot(evidence, repoRoot))
     .sort();
 
   const content = [
     issue.category,
-    issue.title,
+    basis?.title ?? issue.title,
     ...normalizedFilePaths,
     ...normalizedEvidence,
   ].join('|');

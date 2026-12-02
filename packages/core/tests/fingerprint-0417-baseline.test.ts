@@ -1,0 +1,56 @@
+/**
+ * A rewording release must not break a committed baseline: the findings 0.4.18 reworded
+ * (size evidence, directive-conflict titles, agent-practice gap titles, per-agent file
+ * names) keep the fingerprint they had in 0.4.17 through `fingerprintBasis`.
+ *
+ * `fixtures/baseline-0.4.17-reworded-findings.json` was written by `@promptci/core` 0.4.17
+ * (built from the v0.4.17 sources) with `createBaseline` over a scan of
+ * `examples/fixture-reworded-findings` at contextBudget 10,000 and fileContextBudget 3,000.
+ *
+ * The fixture's conflict yields one finding: where 0.4.17 reports one pair of lines as
+ * two conflict findings, both share a fingerprint and the baseline keeps one severity, so
+ * the higher one reads as worsened even against 0.4.17's own baseline (unchanged here).
+ */
+
+import { describe, it, expect } from 'vitest';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { scan } from '../src/scan.js';
+import { assertValidBaseline, computeFingerprint, filterNewIssues } from '../src/baseline.js';
+
+const repoPath = path.resolve(__dirname, '../../../examples/fixture-reworded-findings');
+const baseline: unknown = JSON.parse(
+  fs.readFileSync(path.join(__dirname, 'fixtures/baseline-0.4.17-reworded-findings.json'), 'utf8'),
+);
+assertValidBaseline(baseline);
+
+describe('a baseline written by 0.4.17 still matches the reworded findings', () => {
+  it('reports no new and no resolved finding on the same input', async () => {
+    const report = await scan({ repoPath, contextBudget: 10_000, fileContextBudget: 3_000 });
+    // The fixture exercises the rewording: these findings read differently now.
+    const reworded = report.issues.filter((i) => i.fingerprintBasis !== undefined);
+    expect(reworded.map((i) => i.id).sort()).toEqual(
+      [
+        'conflict-67fffd48bdaa',
+        'context-bloat-file-0f01752a45df',
+        'context-bloat-file-37dd68363fc1',
+        'context-bloat-file-5350685f7672',
+        'context-bloat-file-c6b01f3ef273',
+        'context-bloat-total',
+        'per-file-behavior-6ac74fe56dfd',
+        'per-file-behavioral-gap-0abecd080f6d',
+        'per-file-behavioral-gap-5434ad0a7fef',
+        'per-file-behavioral-gap-9290750a29c4',
+        'per-file-behavioral-gap-ae4a0b154760',
+      ].sort(),
+    );
+
+    const { newIssues } = filterNewIssues(report.issues, baseline, repoPath);
+    expect(newIssues.map((i) => `${i.id} ${i.title}`)).toEqual([]);
+
+    const current = new Set(report.issues.map((i) => computeFingerprint(i, repoPath)));
+    const resolved = baseline.filter((entry) => !current.has(entry.fingerprint));
+    expect(resolved.map((e) => `${e.id} ${e.title}`)).toEqual([]);
+    expect(report.issues).toHaveLength(baseline.length);
+  });
+});

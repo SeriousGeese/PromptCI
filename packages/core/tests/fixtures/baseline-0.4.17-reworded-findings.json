@@ -1,0 +1,170 @@
+[
+  {
+    "id": "context-bloat-file-5350685f7672",
+    "category": "context_bloat",
+    "title": "README dominates scanned instruction context",
+    "filePaths": [
+      "README.md"
+    ],
+    "severity": "info",
+    "fingerprint": "092a91c928f5dadbcf177c4db2f08d33d571f620198295d3746b3d33eb0dc30b"
+  },
+  {
+    "id": "context-bloat-file-0f01752a45df",
+    "category": "context_bloat",
+    "title": "Instruction file may be too large",
+    "filePaths": [
+      ".github/copilot-instructions.md"
+    ],
+    "severity": "warning",
+    "fingerprint": "0dde76c712800a78b691b0954c3b4ef0a9e28ba7ac43ea76f89f3ae69b47ff2b"
+  },
+  {
+    "id": "per-file-behavior-6ac74fe56dfd",
+    "category": "agent_practices",
+    "title": "No behavioral guidance in Cursor rules file",
+    "filePaths": [
+      ".cursor/rules/style.mdc"
+    ],
+    "severity": "info",
+    "fingerprint": "1ba73409da1884e2437547b03e23afe372f838978fb79fe64b2872c4c6389bbc"
+  },
+  {
+    "id": "agent-practice-4ee6c50ec915",
+    "category": "agent_practices",
+    "title": "Some common agent-practice guidance was not found",
+    "filePaths": [
+      ".cursor/rules/style.mdc",
+      ".github/copilot-instructions.md",
+      "AGENTS.md",
+      "CLAUDE.md",
+      "README.md"
+    ],
+    "severity": "info",
+    "fingerprint": "1f6b1a9d62ee259eaf4521c004319246a47be42bb3dbd8cf4d0ae3658b8c64f3"
+  },
+  {
+    "id": "context-bloat-file-37dd68363fc1",
+    "category": "context_bloat",
+    "title": "Instruction file may be too large",
+    "filePaths": [
+      "AGENTS.md"
+    ],
+    "severity": "warning",
+    "fingerprint": "21c18f5a7557244db5de05ffc58b097733c1aef515bbdb6a5fafa50ccdaa801b"
+  },
+  {
+    "id": "cross-tool-parity-ad6587492a37",
+    "category": "conflict",
+    "title": "Possible package manager disagreement with AGENTS.md: npm is used in AGENTS.md and ruled out in .github/copilot-instructions.md",
+    "filePaths": [
+      ".github/copilot-instructions.md",
+      "AGENTS.md"
+    ],
+    "severity": "info",
+    "fingerprint": "2301dede50a060896429f1f255b8f138ba62dfab2cf6f96cc70f5d6d453b749b"
+  },
+  {
+    "id": "context-bloat-file-c6b01f3ef273",
+    "category": "context_bloat",
+    "title": "Copilot instructions file is long",
+    "filePaths": [
+      ".github/copilot-instructions.md"
+    ],
+    "severity": "info",
+    "fingerprint": "233b50e76e6962d9da516f4f33a8d62e93c97a951bbcf8b4d484f211d27e0a2a"
+  },
+  {
+    "id": "per-file-behavioral-gap-0abecd080f6d",
+    "category": "agent_practices",
+    "title": "Missing critical guidance \"\"read before edit\"\" in CLAUDE.md",
+    "filePaths": [
+      "AGENTS.md",
+      "CLAUDE.md"
+    ],
+    "severity": "info",
+    "fingerprint": "24ed5047af1d3064bc013922330d2ebd17f91f8c85ffcee3ffa98f315871d647"
+  },
+  {
+    "id": "per-file-behavioral-gap-ae4a0b154760",
+    "category": "agent_practices",
+    "title": "Missing critical guidance \"\"read before edit\"\" in .github/copilot-instructions.md",
+    "filePaths": [
+      ".github/copilot-instructions.md",
+      "AGENTS.md"
+    ],
+    "severity": "info",
+    "fingerprint": "3b8175ee0b1511d624a0106ecb0695d4ca7fabd1ffa43f71795ef532737adf37"
+  },
+  {
+    "id": "context-bloat-total",
+    "category": "context_bloat",
+    "title": "Total instruction context may be too large",
+    "filePaths": [
+      ".cursor/rules/style.mdc",
+      ".github/copilot-instructions.md",
+      "AGENTS.md",
+      "CLAUDE.md",
+      "README.md"
+    ],
+    "severity": "warning",
+    "fingerprint": "3bce9342aeea435ca1adbfae1bbad25f7a00e5610b95c5c7e25e2a5893f88570"
+  },
+  {
+    "id": "per-file-behavioral-gap-9290750a29c4",
+    "category": "agent_practices",
+    "title": "Missing critical guidance \"\"report failures honestly\"\" in CLAUDE.md",
+    "filePaths": [
+      ".github/copilot-instructions.md",
+      "CLAUDE.md"
+    ],
+    "severity": "info",
+    "fingerprint": "7df4f654c938fafa42f81b9bdc2206231e03c4e61f7fcd09d7d3056ceaefe4a3"
+  },
+  {
+    "id": "conflict-67fffd48bdaa",
+    "category": "conflict",
+    "title": "Possible conflicting instruction: npm run db",
+    "filePaths": [
+      ".github/copilot-instructions.md",
+      "AGENTS.md"
+    ],
+    "severity": "warning",
+    "fingerprint": "e600e241e598f5b970077cb2b16236ffe66b8c9aadcee259b177cf35e5537349"
+  },
+  {
+    "id": "missing-context-57a2b147e686",
+    "category": "missing_context",
+    "title": "No security or secret-handling rules found",
+    "filePaths": [
+      ".cursor/rules/style.mdc",
+      ".github/copilot-instructions.md",
+      "AGENTS.md",
+      "CLAUDE.md",
+      "README.md"
+    ],
+    "severity": "info",
+    "fingerprint": "e612ddc20178517808f24e3639b348a77a7f215590224109b1da4807ffea457b"
+  },
+  {
+    "id": "security-pack-no-promptci-gitignore",
+    "category": "security",
+    "title": "Missing .promptci/ ignore in .gitignore",
+    "filePaths": [
+      ".gitignore"
+    ],
+    "severity": "info",
+    "fingerprint": "e9c3de8451551a7e66cef2c987c09111dc2b57aa11d9d3fbbe940ee214a344bb"
+  },
+  {
+    "id": "per-file-behavioral-gap-5434ad0a7fef",
+    "category": "agent_practices",
+    "title": "Missing critical guidance \"verification loop\" in .github/copilot-instructions.md",
+    "filePaths": [
+      ".github/copilot-instructions.md",
+      "AGENTS.md"
+    ],
+    "severity": "info",
+    "fingerprint": "fa020e12f8ffa09edb0cd492fe1ac6e0cc5cc5361ffc5c88118c061eb136f467"
+  }
+]

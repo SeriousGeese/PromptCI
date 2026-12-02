@@ -312,9 +312,26 @@ describe('generateMarkdownReport', () => {
     expect(md).toContain('[INFO] Same thing (2 findings)');
     expect(md).toContain('**IDs:** `same-aaaaaaaaaaaa`, `same-bbbbbbbbbbbb`');
     expect(md).toContain('**File:** `a.md`\n**File:** `b.md`');
-    expect(md).toContain('- in a\n- in b');
+    // Each merged evidence line names the file it came from.
+    expect(md).toContain('- `a.md`: in a\n- `b.md`: in b');
     // The heading still counts findings, as the summary line does.
     expect(md).toContain('### 🔵 Info (3)');
+  });
+
+  it('does not collapse findings that differ in what their entry prints once (tags, automatic fix)', () => {
+    const same = { title: 'Same thing', summary: 'Same summary.', recommendation: 'Same advice.', severity: 'info' as const };
+    const md = generateMarkdownReport(
+      makeReport({
+        repoPath: '/repo',
+        issues: [
+          makeIssue({ ...same, id: 'same-aaaaaaaaaaaa', filePaths: ['/repo/a.md'], tags: ['unscored'] }),
+          makeIssue({ ...same, id: 'same-bbbbbbbbbbbb', filePaths: ['/repo/b.md'], tags: ['unscored', 'no-change-needed'] }),
+          makeIssue({ ...same, id: 'same-cccccccccccc', filePaths: ['/repo/c.md'], autoApplySafe: true }),
+        ],
+      }),
+    );
+    expect(md.match(/\[INFO\] Same thing\n/g)).toHaveLength(3);
+    expect(md).not.toContain('(2 findings)');
   });
 
   it('shows the edits `promptci fix` makes instead of calling an edit description "text to add"', () => {

@@ -27,6 +27,7 @@ import * as path from 'node:path';
 import type { InstructionFile, PromptCiIssue } from './types.js';
 import { stripCodeBlocks } from './markdown-fences.js';
 import { fileIdPath } from './finding-id.js';
+import { legacyFingerprint } from './baseline.js';
 import { aliasesWithNewType, groupAliasesByTarget } from './alias-files.js';
 import { NO_CHANGE_TAG, UNSCORED_TAG } from './health-score.js';
 import { BEHAVIOUR_EVALS_METHOD } from './behaviour-evals.js';
@@ -481,12 +482,27 @@ function targetName(file: InstructionFile, usualName: string): string {
   return fileIdPath(file);
 }
 
-function perFileBehaviorTarget(file: InstructionFile): { label: string; agent: string } | undefined {
+/**
+ * A per-agent target: `label` names the file in findings, `kind` is the kind of file (the
+ * name 0.4.17 used as the label for every file of that kind, kept for the fingerprint and
+ * to compare two files' kinds), `agent` the tool that reads it.
+ */
+type BehaviorTarget = { label: string; kind: string; agent: string };
+
+/** The repository path a finding shows for a file; its base name for a fixture built without one. */
+function shownPath(file: InstructionFile): string {
+  return file.relativePath === undefined ? path.basename(file.path) : fileIdPath(file);
+}
+
+function perFileBehaviorTarget(file: InstructionFile): BehaviorTarget | undefined {
   if (isTaskPromptFile(file)) return undefined;
 
   if (isCursorRulesFile(file)) {
+    // A root `.cursorrules` keeps the plain name; a `.cursor/rules/` file is named by its path.
+    const named = file.relativePath !== undefined && fileIdPath(file) !== '.cursorrules';
     return {
-      label: file.relativePath === undefined ? 'Cursor rules file' : `Cursor rules file ${fileIdPath(file)}`,
+      label: named ? `Cursor rules file ${fileIdPath(file)}` : 'Cursor rules file',
+      kind: 'Cursor rules file',
       agent: 'Cursor agents',
     };
   }
@@ -494,15 +510,19 @@ function perFileBehaviorTarget(file: InstructionFile): { label: string; agent: s
   // BUG-19: `.windsurfrules` is scanned but previously typed 'unknown', so it
   // never matched a per-agent target and the per-file behavior checks skipped it.
   if (isWindsurfRulesFile(file)) {
-    return { label: targetName(file, '.windsurfrules'), agent: 'Windsurf agents' };
+    return { label: targetName(file, '.windsurfrules'), kind: '.windsurfrules', agent: 'Windsurf agents' };
   }
 
   if (isClaudeInstructionsFile(file)) {
-    return { label: targetName(file, 'CLAUDE.md'), agent: 'Claude' };
+    return { label: targetName(file, 'CLAUDE.md'), kind: 'CLAUDE.md', agent: 'Claude' };
   }
 
   if (isCopilotInstructionsFile(file)) {
-    return { label: targetName(file, '.github/copilot-instructions.md'), agent: 'GitHub Copilot' };
+    return {
+      label: targetName(file, '.github/copilot-instructions.md'),
+      kind: '.github/copilot-instructions.md',
+      agent: 'GitHub Copilot',
+    };
   }
 
   // GEMINI.md and a single-file `.clinerules` are read standalone by their
@@ -512,11 +532,11 @@ function perFileBehaviorTarget(file: InstructionFile): { label: string; agent: s
   // that a sibling provides is not a gap. Persona files (SOUL.md etc.) are not
   // tool-specific rule files, so they are not per-agent targets either.
   if (file.fileType === 'gemini') {
-    return { label: targetName(file, 'GEMINI.md'), agent: 'Gemini CLI' };
+    return { label: targetName(file, 'GEMINI.md'), kind: 'GEMINI.md', agent: 'Gemini CLI' };
   }
 
   if (file.fileType === 'cline' && path.basename(file.path) === '.clinerules') {
-    return { label: targetName(file, '.clinerules'), agent: 'Cline' };
+    return { label: targetName(file, '.clinerules'), kind: '.clinerules', agent: 'Cline' };
   }
 
   return undefined;
@@ -665,7 +685,7 @@ function aliasesWithNewTarget(files: InstructionFile[], aliases: InstructionFile
     const target = perFileBehaviorTarget(alias);
     if (!target) return false;
     const canonical = files.find((f) => f.relativePath === alias.aliasOf);
-    return canonical === undefined || perFileBehaviorTarget(canonical)?.label !== target.label;
+    return canonical === undefined || perFileBehaviorTarget(canonical)?.kind !== target.kind;
   });
 }
 
@@ -864,7 +884,8 @@ export function detectAgentPractices(
 
     // At least one OTHER file must have behavioral guidance — otherwise the
     // combined-content check already fires and we'd be duplicating the finding.
-    const fileWithGuidance = files.find((f) => f !== file && hasBehavioralGuidance(f));
+    // A slash-command file is not a rules file on this side either: its guidance does not reach an agent's standing rules.
+    const fileWithGuidance = files.find((f) => f !== file && !isTaskPromptFile(f) && hasBehavioralGuidance(f));
     if (!fileWithGuidance) continue;
 
     filesWithNoGuidanceFinding.add(file.path);
@@ -875,17 +896,29 @@ export function detectAgentPractices(
       id: perFileBehaviorIssueId(fileIdPath(file)),
       severity: 'info',
       category: 'agent_practices',
+      ...legacyFingerprint(
+        `No behavioral guidance in ${target.label}`,
+        [
+          `No behavioral patterns found in ${shownPath(file)}.`,
+          `Some behavioral guidance appears in ${shownPath(fileWithGuidance)}.`,
+        ],
+        `No behavioral guidance in ${target.kind}`,
+        [
+          `No behavioral patterns found in ${path.basename(file.path)}.`,
+          `Some behavioral guidance appears in ${path.basename(fileWithGuidance.path)}.`,
+        ],
+      ),
       title: `No behavioral guidance in ${target.label}`,
       summary:
         `${target.label} contains none of the behavioral rules PromptCI looks for (verification loop, honesty ` +
-        `policy, scope control, read-before-edit), while ${path.basename(fileWithGuidance.path)} has some. If ` +
+        `policy, scope control, read-before-edit), while ${shownPath(fileWithGuidance)} has some. If ` +
         `${target.agent} reads only this file it may work without them. Several tools also read AGENTS.md ` +
         `themselves, so this is a suggestion to check, not a defect, and it does not count toward the health score.`,
       filePaths: [file.path],
       locations: [{ filePath: file.path }],
       evidence: [
-        `No behavioral patterns found in ${path.basename(file.path)}.`,
-        `Some behavioral guidance appears in ${path.basename(fileWithGuidance.path)}.`,
+        `No behavioral patterns found in ${shownPath(file)}.`,
+        `Some behavioral guidance appears in ${shownPath(fileWithGuidance)}.`,
       ],
       recommendation:
         `Consider making the rules reach ${target.agent}: either ${forwardingAdvice(file, target, fileWithGuidance)}, ` +
@@ -902,7 +935,7 @@ export function detectAgentPractices(
   // but is missing in a tool-specific file (which is not a forwarding file),
   // emit a warning.
   for (const check of CHECKS) {
-    const sourceFile = files.find((f) => matchesAny(stripChecklistLines(f.content), check.patterns));
+    const sourceFile = files.find((f) => !isTaskPromptFile(f) && matchesAny(stripChecklistLines(f.content), check.patterns));
     if (!sourceFile) continue;
 
     for (const file of targetFiles) {
@@ -921,24 +954,30 @@ export function detectAgentPractices(
           id: `per-file-behavioral-gap-${hash}`,
           severity: 'info',
           category: 'agent_practices',
+          // 0.4.17 wording, which the fingerprint keeps (see legacyFingerprint).
+          ...legacyFingerprint(
+            check.noMeasuredEffect !== undefined
+              ? `No change suggested: "${check.label}" is not in ${target.label}`
+              : `Missing critical guidance "${check.label}" in ${target.label}`,
+            [`Guidance pattern not found in ${shownPath(file)}.`, `Guidance defined in ${shownPath(sourceFile)}.`],
+            `Missing critical guidance "${check.title.replace('No ', '').replace(' instruction', '')}" in ${target.kind}`,
+            [`Guidance pattern not found in ${path.basename(file.path)}.`, `Guidance defined in ${path.basename(sourceFile.path)}.`],
+          ),
           // A finding that suggests no change says so in its title (pcic-55dy practices).
           title: check.noMeasuredEffect !== undefined
             ? `No change suggested: "${check.label}" is not in ${target.label}`
             : `Missing critical guidance "${check.label}" in ${target.label}`,
           summary: check.noMeasuredEffect !== undefined
-            ? `${target.label} does not have the "${check.label}" guidance that ${path.basename(sourceFile.path)} has. ` +
+            ? `${target.label} does not have the "${check.label}" guidance that ${shownPath(sourceFile)} has. ` +
               `Listed for information only: PromptCI's behaviour evals found this sentence made no measurable difference ` +
               `to what Claude Code did, and the finding does not count toward the health score.`
             : `${target.label} lacks the critical behavioral guidance on "${check.label}" ` +
-            `which is defined in ${path.basename(sourceFile.path)}. If ${target.agent} reads only ${target.label}, ` +
+            `which is defined in ${shownPath(sourceFile)}. If ${target.agent} reads only ${target.label}, ` +
             `it may miss this rule. Several tools also read AGENTS.md themselves, so this is a suggestion to ` +
             `check, not a defect, and it does not count toward the health score.`,
           filePaths: [file.path, sourceFile.path],
           locations: [{ filePath: file.path }],
-          evidence: [
-            `Guidance pattern not found in ${path.basename(file.path)}.`,
-            `Guidance defined in ${path.basename(sourceFile.path)}.`,
-          ],
+          evidence: [`Guidance pattern not found in ${shownPath(file)}.`, `Guidance defined in ${shownPath(sourceFile)}.`],
           // pcic-55dy: a practice whose sentence made no measurable difference is
           // reported for information, with the evidence and no fix text.
           recommendation:

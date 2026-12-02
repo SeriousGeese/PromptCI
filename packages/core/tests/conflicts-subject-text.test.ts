@@ -97,6 +97,30 @@ describe('rules that agree are not reported as conflicts', () => {
     for (const issue of issues) expect(issue.title).toBe('Possible conflicting instruction: npm run dev');
   });
 
+  it('MUST fire: one command, and the same command with arguments', () => {
+    const issues = detectConflicts([
+      file('/repo/AGENTS.md', 'Always use `pnpm install`.'),
+      file('/repo/CLAUDE.md', 'Never use `pnpm install --frozen-lockfile` outside CI.'),
+    ]);
+    expect(issues.length).toBeGreaterThan(0);
+    for (const issue of issues) expect(issue.title).toBe('Possible conflicting instruction: pnpm install');
+  });
+
+  it('MUST fire: opposite directions on a shared multi-word prose subject, neither inside the other', () => {
+    // "repository pattern helpers" against "repository pattern wrappers": 2 of 4 words shared.
+    // (The same sentences with "the repository pattern" were not reported by 0.4.17 either:
+    // "the" ends the subject before it starts.)
+    const issues = detectConflicts([
+      file('/repo/AGENTS.md', 'Always use repository pattern helpers for data access.'),
+      file('/repo/CLAUDE.md', 'Never use repository pattern wrappers in the API layer.'),
+    ]);
+    expect(issues.length).toBeGreaterThan(0);
+    for (const issue of issues) {
+      expect(issue.title).toBe('Possible conflicting instruction: repository pattern helpers');
+      expect(issue.confidence).toBe(0.5);
+    }
+  });
+
   it('fixture-conflicts-agreeing: a full scan reports no conflict', async () => {
     const repoPath = path.resolve(__dirname, '../../../examples/fixture-conflicts-agreeing');
     const report = await scan({ repoPath });
