@@ -1245,7 +1245,9 @@ function isVersionFloor(content: string, index: number, end: number): boolean {
   const after = content.slice(end, end + 30);
   const before = content.slice(Math.max(0, index - 30), index);
   return (
-    /^(?:\.x)?\s*(?:\+|or\s+(?:newer|later|higher|above|greater)\b|and\s+(?:up|above|newer|later|higher)\b)/i.test(after)
+    // The rest of the version may follow the captured part ("20.9+", "22.x or newer"); a "+" only touching
+    // it, since "React 18 + TypeScript 5" lists a stack.
+    /^(?:\.\d+)*(?:\.x)?(?:\+|\s+or\s+(?:newer|later|higher|above|greater)\b|\s+and\s+(?:up|above|newer|later|higher)\b)/i.test(after)
     || /(?:>=|≥|\bat\s+least|\bminimum(?:\s+of)?|\bmin\.?)\s*$/i.test(before)
   );
 }
@@ -1274,6 +1276,19 @@ interface VersionDeclaration {
  */
 function extractVersionDeclarations(content: string): Map<string, Map<string, VersionDeclaration>> {
   const result = new Map<string, Map<string, VersionDeclaration>>();
+  // Offsets where each line starts, so a match's line is a binary search, not a rescan (hostile input).
+  const lineStarts = [0];
+  for (let i = content.indexOf('\n'); i !== -1; i = content.indexOf('\n', i + 1)) lineStarts.push(i + 1);
+  const lineOf = (index: number): number => {
+    let lo = 0;
+    let hi = lineStarts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (lineStarts[mid]! <= index) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo + 1;
+  };
 
   for (const { re, name, normalize } of VERSION_EXTRACT_PATTERNS) {
     const cloned = new RegExp(re.source, re.flags);
@@ -1286,7 +1301,7 @@ function extractVersionDeclarations(content: string): Map<string, Map<string, Ve
       const seen = result.get(name)!;
       const prior = seen.get(version);
       if (!prior) {
-        seen.set(version, { line: content.slice(0, m.index).split('\n').length, floor });
+        seen.set(version, { line: lineOf(m.index), floor });
       } else if (prior.floor && !floor) {
         prior.floor = false;
       }

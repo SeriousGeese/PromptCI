@@ -561,7 +561,7 @@ describe('detectVersionConflicts (BUG-002)', () => {
       '/repo/AGENTS.md',
     );
     expect(detectVersionConflicts([readme, agents])).toEqual([]);
-    for (const floor of ['Node 22+', 'Node.js 22 or later', 'at least Node 22', 'Node 22 and up', 'Node v22.x or higher']) {
+    for (const floor of ['Node 22+', 'Node.js 22 or later', 'at least Node 22', 'Node 22 and up', 'Node v22.x or higher', 'Node.js 20.9+', 'Node 22.12 or newer']) {
       const f = makeFile([makeSection({ filePath: '/repo/CLAUDE.md', heading: 'Stack', startLine: 1, endLine: 1, text: `Use ${floor}.` })]);
       expect(detectVersionConflicts([f, agents]), floor).toEqual([]);
     }
@@ -578,6 +578,20 @@ describe('detectVersionConflicts (BUG-002)', () => {
     );
     const issue = detectVersionConflicts([floor, old]).find((i) => i.title.includes('Node.js'));
     expect(issue?.title).toBe('Version conflict: Node.js (22 vs 20)');
+  });
+
+  it('reads "X + Y" as a stack list, not a floor', () => {
+    const stack = makeFile(
+      [makeSection({ filePath: '/repo/README.md', heading: 'Stack', startLine: 1, endLine: 1, text: 'Stack: Node 20 + pnpm, React 18 + TypeScript 5.' })],
+      '/repo/README.md',
+    );
+    const other = makeFile(
+      [makeSection({ filePath: '/repo/AGENTS.md', heading: 'Stack', startLine: 1, endLine: 1, text: 'We run on Node 22 with React 19.' })],
+      '/repo/AGENTS.md',
+    );
+    const titles = detectVersionConflicts([stack, other]).map((i) => i.title);
+    expect(titles).toContain('Version conflict: Node.js (20 vs 22)');
+    expect(titles).toContain('Version conflict: React (18 vs 19)');
   });
 
   it('locates each file at the line of its first conflicting mention, outside code blocks', () => {
