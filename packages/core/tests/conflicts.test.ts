@@ -548,6 +548,55 @@ describe('detectVersionConflicts (BUG-002)', () => {
     expect(issues.filter((i) => i.title.includes('.NET'))).toHaveLength(0);
   });
 
+  // A real scan (2026-12-04): README.md's "Node.js 22 or newer" is a floor that AGENTS.md's Node 24 meets.
+  it('does NOT flag a floor that the other file\'s version meets', () => {
+    const readme = makeFile(
+      [makeSection({ filePath: '/repo/README.md', heading: 'Requirements', startLine: 1, endLine: 1,
+        text: '- **Node.js 22 or newer** (`engines` in `package.json`) and npm' })],
+      '/repo/README.md',
+    );
+    const agents = makeFile(
+      [makeSection({ filePath: '/repo/AGENTS.md', heading: 'Build', startLine: 1, endLine: 1,
+        text: '- **Web Crypto `ExperimentalWarning`s from `npm run build` on Node 24 are known noise.**' })],
+      '/repo/AGENTS.md',
+    );
+    expect(detectVersionConflicts([readme, agents])).toEqual([]);
+    for (const floor of ['Node 22+', 'Node.js 22 or later', 'at least Node 22', 'Node 22 and up', 'Node v22.x or higher']) {
+      const f = makeFile([makeSection({ filePath: '/repo/CLAUDE.md', heading: 'Stack', startLine: 1, endLine: 1, text: `Use ${floor}.` })]);
+      expect(detectVersionConflicts([f, agents]), floor).toEqual([]);
+    }
+  });
+
+  it('still flags a version pinned below another file\'s floor', () => {
+    const floor = makeFile(
+      [makeSection({ filePath: '/repo/README.md', heading: 'Requirements', startLine: 1, endLine: 1, text: 'Node.js 22 or newer.' })],
+      '/repo/README.md',
+    );
+    const old = makeFile(
+      [makeSection({ filePath: '/repo/AGENTS.md', heading: 'Stack', startLine: 1, endLine: 1, text: 'This project uses Node 20.' })],
+      '/repo/AGENTS.md',
+    );
+    const issue = detectVersionConflicts([floor, old]).find((i) => i.title.includes('Node.js'));
+    expect(issue?.title).toBe('Version conflict: Node.js (22 vs 20)');
+  });
+
+  it('locates each file at the line of its first conflicting mention, outside code blocks', () => {
+    const f1 = makeFile(
+      [makeSection({ filePath: '/repo/CLAUDE.md', heading: 'Stack', startLine: 1, endLine: 6,
+        text: '# Stack\n\n```sh\nnvm use 18 # Node 18 in an example\n```\nThis project uses Node v20.' })],
+      '/repo/CLAUDE.md',
+    );
+    const f2 = makeFile(
+      [makeSection({ filePath: '/repo/AGENTS.md', heading: 'Stack', startLine: 1, endLine: 3, text: '# Stack\n\nThis project uses Node 18.' })],
+      '/repo/AGENTS.md',
+    );
+    const issue = detectVersionConflicts([f1, f2]).find((i) => i.title.includes('Node.js'));
+    expect(issue?.locations).toEqual([
+      { filePath: '/repo/CLAUDE.md', startLine: 6, endLine: 6 },
+      { filePath: '/repo/AGENTS.md', startLine: 3, endLine: 3 },
+    ]);
+  });
+
   it('extracts v-prefixed runtime versions such as Node v20', () => {
     const f1 = makeFile(
       [makeSection({ filePath: '/repo/CLAUDE.md', heading: 'Stack', startLine: 1, endLine: 3,
