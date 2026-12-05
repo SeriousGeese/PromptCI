@@ -18,7 +18,7 @@ import * as crypto from 'node:crypto';
 import * as path from 'node:path';
 import type { InstructionFile, InstructionSection, PromptCiIssue } from './types.js';
 import { legacyFingerprint } from './baseline.js';
-import { stripCodeBlocks } from './markdown-fences.js';
+import { blankCodeBlockLines, stripCodeBlocks } from './markdown-fences.js';
 import { sectionIdPath } from './finding-id.js';
 import { neverLoadedTogether } from './rule-activation.js';
 
@@ -1236,9 +1236,59 @@ function isPrecededByNegation(content: string, index: number): boolean {
   );
 }
 
-/** Extract {frameworkName → Set<normalizedVersion>} from a single file's content. */
-function extractVersionDeclarations(content: string): Map<string, Set<string>> {
-  const result = new Map<string, Set<string>>();
+/**
+ * Whether the match spanning `index`..`end` states a minimum rather than a version: "Node.js 22 or
+ * newer", "Node 18+", "at least Java 17", "Python 3.10 and up". A floor is met by any later version, so
+ * "Node.js 22 or newer" in one file and "Node 24" in another agree.
+ */
+function isVersionFloor(content: string, index: number, end: number): boolean {
+  const after = content.slice(end, end + 30);
+  const before = content.slice(Math.max(0, index - 30), index);
+  return (
+    // The rest of the version may follow the captured part ("20.9+", "22.x or newer"); a "+" only touching
+    // it, since "React 18 + TypeScript 5" lists a stack.
+    /^(?:\.\d+)*(?:\.x)?(?:\+|\s+or\s+(?:newer|later|higher|above|greater)\b|\s+and\s+(?:up|above|newer|later|higher)\b)/i.test(after)
+    || /(?:>=|≥|\bat\s+least|\bminimum(?:\s+of)?|\bmin\.?)\s*$/i.test(before)
+  );
+}
+
+/** Numeric order of two normalized versions ("22" < "24", "1.70" < "1.82"), segment by segment. */
+function compareVersions(a: string, b: string): number {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+interface VersionDeclaration {
+  /** 1-based line of the first mention in the file. */
+  line: number;
+  floor: boolean;
+}
+
+/**
+ * Extract {frameworkName → normalizedVersion → declaration} from a single file's content. A version both
+ * pinned and stated as a floor in one file counts as pinned. `content` keeps the file's line count
+ * (`blankCodeBlockLines`), so each declaration carries the line it was read from.
+ */
+function extractVersionDeclarations(content: string): Map<string, Map<string, VersionDeclaration>> {
+  const result = new Map<string, Map<string, VersionDeclaration>>();
+  // Offsets where each line starts, so a match's line is a binary search, not a rescan (hostile input).
+  const lineStarts = [0];
+  for (let i = content.indexOf('\n'); i !== -1; i = content.indexOf('\n', i + 1)) lineStarts.push(i + 1);
+  const lineOf = (index: number): number => {
+    let lo = 0;
+    let hi = lineStarts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (lineStarts[mid]! <= index) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo + 1;
+  };
 
   for (const { re, name, normalize } of VERSION_EXTRACT_PATTERNS) {
     const cloned = new RegExp(re.source, re.flags);
@@ -1246,8 +1296,15 @@ function extractVersionDeclarations(content: string): Map<string, Set<string>> {
     while ((m = cloned.exec(content)) !== null) {
       if (isPrecededByNegation(content, m.index)) continue;
       const version = normalize(m[1]!);
-      if (!result.has(name)) result.set(name, new Set());
-      result.get(name)!.add(version);
+      const floor = isVersionFloor(content, m.index, m.index + m[0].length);
+      if (!result.has(name)) result.set(name, new Map());
+      const seen = result.get(name)!;
+      const prior = seen.get(version);
+      if (!prior) {
+        seen.set(version, { line: lineOf(m.index), floor });
+      } else if (prior.floor && !floor) {
+        prior.floor = false;
+      }
     }
   }
 
@@ -1273,21 +1330,26 @@ function versionConflictId(framework: string, versions: string[]): string {
 export function detectVersionConflicts(files: InstructionFile[]): PromptCiIssue[] {
   if (files.length < 2) return [];
 
-  // Per-file maps: filePath → (frameworkName → Set<version>)
+  // Per-file maps: filePath → (frameworkName → version → declaration). Code blocks are blanked, not
+  // removed, so a declaration's line is the file's own.
   const perFile = files.map((f) => ({
     file: f,
-    versions: extractVersionDeclarations(stripCodeBlocks(f.content)),
+    versions: extractVersionDeclarations(blankCodeBlockLines(f.content)),
   }));
 
-  // Aggregate: frameworkName → Map<version → filePath[]>
-  const aggregate = new Map<string, Map<string, string[]>>();
+  // Aggregate: frameworkName → Map<version → { files, lines, floor in every file }>
+  type Seen = { files: string[]; lines: Map<string, number>; floorOnly: boolean };
+  const aggregate = new Map<string, Map<string, Seen>>();
   for (const { file, versions } of perFile) {
-    for (const [framework, versionSet] of versions) {
+    for (const [framework, declarations] of versions) {
       if (!aggregate.has(framework)) aggregate.set(framework, new Map());
-      const verMap = aggregate.get(framework)!;
-      for (const v of versionSet) {
-        if (!verMap.has(v)) verMap.set(v, []);
-        verMap.get(v)!.push(file.path);
+      const seenByVersion = aggregate.get(framework)!;
+      for (const [v, { line, floor }] of declarations) {
+        if (!seenByVersion.has(v)) seenByVersion.set(v, { files: [], lines: new Map(), floorOnly: true });
+        const seen = seenByVersion.get(v)!;
+        seen.files.push(file.path);
+        seen.lines.set(file.path, line);
+        if (!floor) seen.floorOnly = false;
       }
     }
   }
@@ -1295,7 +1357,14 @@ export function detectVersionConflicts(files: InstructionFile[]): PromptCiIssue[
   const issues: PromptCiIssue[] = [];
   const import_path = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
-  for (const [framework, verMap] of aggregate) {
+  for (const [framework, seenByVersion] of aggregate) {
+    // A floor ("Node.js 22 or newer") disagrees only with a version pinned below it; one every pinned
+    // version meets is no conflict, and is left out of the finding.
+    const pinned = [...seenByVersion].filter(([, s]) => !s.floorOnly).map(([v]) => v);
+    const verMap = new Map<string, string[]>();
+    for (const [v, s] of seenByVersion) {
+      if (!s.floorOnly || pinned.some((p) => compareVersions(p, v) < 0)) verMap.set(v, s.files);
+    }
     if (verMap.size <= 1) continue; // all files agree (or only one version found)
 
     const allVersions = [...verMap.keys()];
@@ -1323,7 +1392,11 @@ export function detectVersionConflicts(files: InstructionFile[]): PromptCiIssue[
         `Different instruction files specify different versions of ${framework}: ` +
         `${allVersions.join(' vs ')}.`,
       filePaths: allFilePaths,
-      locations: allFilePaths.map((fp) => ({ filePath: fp })),
+      // Each file at its first conflicting mention, so a fix can find the line without the evidence.
+      locations: allFilePaths.map((fp) => {
+        const line = Math.min(...allVersions.map((v) => seenByVersion.get(v)!.lines.get(fp) ?? Infinity));
+        return Number.isFinite(line) ? { filePath: fp, startLine: line, endLine: line } : { filePath: fp };
+      }),
       evidence,
       recommendation:
         `Ensure all instruction files agree on which version of ${framework} this project targets. ` +
