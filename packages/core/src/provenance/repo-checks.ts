@@ -352,6 +352,49 @@ const BUNDLE_EXEC = src(
   'The page returned no text when read on 2026-12-07; bundle exec forms are accepted as test commands but no claim rests on this page.',
   JVM_READ_ON,
 );
+// #282: PHP pack. Read 2026-12-07 by an agent run for issue #282.
+const COMPOSER_PLATFORM = src(
+  'https://getcomposer.org/doc/01-basic-usage.md',
+  'Composer: Basic usage',
+  'supports',
+  'Under platform packages, says php represents the PHP version of the user and accepts constraints such as ^7.1.',
+  JVM_READ_ON,
+);
+const COMPOSER_SCHEMA = src(
+  'https://getcomposer.org/doc/04-schema.md',
+  'Composer: The composer.json schema',
+  'supports',
+  'Says require and require-dev support references to the PHP versions a project needs, with "php": ">=7.4" as the example.',
+  JVM_READ_ON,
+);
+const COMPOSER_SCRIPTS = src(
+  'https://getcomposer.org/doc/articles/scripts.md',
+  'Composer: Scripts',
+  'supports',
+  'Says scripts are defined in the composer.json scripts key and a test script runs with composer test (or composer run-script).',
+  JVM_READ_ON,
+);
+const PHPUNIT_INSTALL = src(
+  'https://docs.phpunit.de/en/11.5/installation.html',
+  'PHPUnit 11.5: Installation',
+  'supports',
+  'Says PHPUnit is installed per project, as a PHAR (the recommended way) or with Composer, where it runs as ./vendor/bin/phpunit.',
+  JVM_READ_ON,
+);
+const PEST_INSTALL = src(
+  'https://pestphp.com/docs/installation',
+  'Pest: Installation',
+  'supports',
+  'Says tests run by executing the ./vendor/bin/pest command.',
+  JVM_READ_ON,
+);
+const LARAVEL_TESTING = src(
+  'https://laravel.com/docs/12.x/testing',
+  'Laravel 12.x: Testing, Getting Started',
+  'supports',
+  'Says tests run with vendor/bin/pest, vendor/bin/phpunit or php artisan test.',
+  JVM_READ_ON,
+);
 const CARGO_SEMVER_ZERO = src(
   'https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html',
   'Cargo specifying dependencies',
@@ -1093,6 +1136,17 @@ export const REPO_CHECKS_PROVENANCE: readonly CheckProvenance[] = [
       'A root Gemfile marks a Ruby project; bin/rails test (Rails) and rspec (RSpec) run the tests; .ruby-version in the project directory selects the Ruby version, and a Gemfile ruby directive declares the Ruby the app requires (an exact version or a range).',
     appliesTo: 'n/a',
     sources: [RAILS_TESTING, RSPEC_COMMAND_LINE, RBENV_README, GEMFILE_RUBY, BUNDLE_EXEC],
+    lastVerified: { date: '2026-12-07', by: 'agent run 2026-12-07 (issue #282), pending human review' },
+  },
+  {
+    id: 'framework-packs/php',
+    detector: 'framework-packs',
+    title: 'PHP pack',
+    kind: 'tool-fact',
+    claim:
+      'A root composer.json marks a PHP project; ./vendor/bin/phpunit (or the PHPUnit PHAR), ./vendor/bin/pest, php artisan test (Laravel) and a composer test script run the tests; and require.php in composer.json constrains the PHP versions the project supports.',
+    appliesTo: 'n/a',
+    sources: [COMPOSER_PLATFORM, COMPOSER_SCHEMA, COMPOSER_SCRIPTS, PHPUNIT_INSTALL, PEST_INSTALL, LARAVEL_TESTING],
     lastVerified: { date: '2026-12-07', by: 'agent run 2026-12-07 (issue #282), pending human review' },
   },
   {
