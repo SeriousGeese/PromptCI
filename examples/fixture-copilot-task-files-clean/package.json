@@ -1,0 +1,5 @@
+{
+  "name": "fixture-copilot-task-files-clean",
+  "private": true,
+  "scripts": { "test": "vitest run" }
+}

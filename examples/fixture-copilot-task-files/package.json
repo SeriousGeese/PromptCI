@@ -1,0 +1,5 @@
+{
+  "name": "fixture-copilot-task-files",
+  "private": true,
+  "scripts": { "test": "vitest run" }
+}

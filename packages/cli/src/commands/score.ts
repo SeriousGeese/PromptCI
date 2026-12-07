@@ -1,8 +1,8 @@
-import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { scan, scoreLabel } from '@promptci/core';
 import type { IssueSeverity, PromptCiIssue, ScanReport } from '@promptci/core';
 import { loadConfig } from '../config.js';
+import { requireDirectoryOrExit } from '../lib/directory.js';
 
 /**
  * `promptci score` — the zero-signup, zero-footprint teaser.
@@ -110,16 +110,7 @@ export type ScoreOptions = {
 export async function runScore(options: ScoreOptions): Promise<void> {
   const resolvedPath = path.resolve(options.scanPath ?? process.cwd());
 
-  try {
-    const stat = await fs.stat(resolvedPath);
-    if (!stat.isDirectory()) {
-      console.error(`Error: "${resolvedPath}" is not a directory.`);
-      process.exit(1);
-    }
-  } catch {
-    console.error(`Error: path does not exist: "${resolvedPath}"`);
-    process.exit(1);
-  }
+  await requireDirectoryOrExit(resolvedPath);
 
   let config;
   try {

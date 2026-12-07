@@ -42,6 +42,14 @@ const PERSONA_ROOT_PATHS: ReadonlySet<string> = new Set(['/SOUL.md', '/USER.md',
 /** Roo Code rule files: `.roo/rules/`, `.roo/rules-<mode>/`, `.roorules` and `.roorules-<mode>`, at the root. */
 const ROO_RULES_RE = new RegExp(`^/(?:\\.roo/rules(?:-[^/]+)?/|\\.roorules(?:-${ROO_MODE_SLUG})?$)`);
 
+const COPILOT_TASK_FILE_RE =
+  /^\/\.github\/(?:prompts\/(?:[^/]+\/)*[^/]+\.prompt\.md|chatmodes\/[^/]+\.chatmode\.md|agents\/[^/]+\.agent\.md)$/;
+
+/** #278: a Copilot prompt file, custom chat mode or custom agent, by its leading-slash root-relative path. */
+export function isCopilotTaskFile(norm: string): boolean {
+  return COPILOT_TASK_FILE_RE.test(norm);
+}
+
 /**
  * Top-level directories an earlier release already discovered every `.md` in,
  * typed by directory ('prompt'). A GEMINI.md under one keeps that type.
@@ -99,6 +107,9 @@ function deriveFileType(relPath: string): FileType {
   // (GitHub Docs); a plain .md there is not a live Copilot instruction file, so
   // it falls through to the generic types below instead of being scored as one.
   if (base === 'copilot-instructions.md' || (norm.includes('/.github/instructions/') && base.endsWith('.instructions.md'))) return 'copilot';
+  // #278: Copilot prompt files, chat modes and custom agents load when invoked or
+  // selected: task prompts, like a Claude Code slash command.
+  if (isCopilotTaskFile(norm)) return 'command';
   // Gemini/Cline/persona files are matched anchored at the scan ROOT (`norm` is
   // leading-slash root-relative), never by basename or directory substring.
   // That is what they are discovered as, and it guarantees no file an earlier
