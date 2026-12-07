@@ -3,7 +3,9 @@ import { existsSync } from 'node:fs';
 import { RepoTree } from './repo-tree.js';
 import { parseSections } from './scanner.js';
 import type { InstructionFile, InstructionSection } from './types.js';
-import { INSTRUCTION_FILE_TYPES } from './types.js';
+import { INSTRUCTION_FILE_TYPES, isOnDemandFileType } from './types.js';
+import { alwaysLoadedFiles, buildLoadModel } from './load-model.js';
+import { ruleActivation } from './rule-activation.js';
 import type { FileChange } from './fix-engine.js';
 
 const DATE_PATTERNS = [
@@ -131,8 +133,19 @@ export async function optimizeContext(
   // for when they ran `promptci context optimize`. Persona files (SOUL.md,
   // USER.md, TOOLS.md) are excluded for the same reason: they are identity
   // prose a user writes by hand, and `optimize --write` must not restructure them.
+  //
+  // #270: only files some agent loads on EVERY turn. Moving a section out of a
+  // slash command, an output style or a prompt (loaded only when invoked) empties
+  // the prompt it exists to hold, and a scoped rule is loaded only for its files, so
+  // a link in place of its text is a rule that no longer says anything. The cleaners
+  // below are skipped for them too: a date or path in a task prompt may be the task.
+  const alwaysLoaded = alwaysLoadedFiles(buildLoadModel(files));
   const targetFiles = files.filter((f) =>
-    INSTRUCTION_FILE_TYPES.has(f.fileType) && f.fileType !== 'persona'
+    INSTRUCTION_FILE_TYPES.has(f.fileType) &&
+    f.fileType !== 'persona' &&
+    !isOnDemandFileType(f.fileType) &&
+    ruleActivation(f) === 'always' &&
+    alwaysLoaded.has(f)
   );
 
   for (const file of targetFiles) {

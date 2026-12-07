@@ -184,11 +184,12 @@ describe('generateMarkdownReport', () => {
       '**Estimated instruction tokens:**',
       '**In flagged sections:**',
       '**Reference docs:**',
-      '**On-demand skill/agent tokens:**',
+      '**On-demand skill/agent/command tokens:**',
     ]);
     // Numbers are grouped for a reader, in a fixed locale.
     expect(md).toContain('**Estimated instruction tokens:** 25,987 (always-loaded)');
-    expect(md).toContain('**On-demand skill/agent tokens:** 146,820 ');
+    // #270: commands and output styles are on demand too.
+    expect(md).toContain('**On-demand skill/agent/command tokens:** 146,820 ');
     // A backslash at the end of a paragraph's last line renders as a literal "\".
     expect(header.slice(0, -1).every((l) => l.endsWith('\\'))).toBe(true);
     expect(header.at(-1)).not.toMatch(/\\$/);

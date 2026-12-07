@@ -3,11 +3,11 @@ import { detectContextBloat } from '../src/context-bloat.js';
 import { computeHealthScore } from '../src/health-score.js';
 import type { InstructionFile, FileType } from '../src/types.js';
 
-function makeFile(path: string, fileType: string, charCount: number, lineCount = 100): InstructionFile {
+function makeFile(path: string, fileType: string, charCount: number, lineCount = 100, prefix = ''): InstructionFile {
   return {
     path,
     fileType: fileType as unknown as FileType,
-    content: 'x'.repeat(charCount),
+    content: prefix + 'x'.repeat(Math.max(0, charCount - prefix.length)),
     sections: [],
     lineCount,
     charCount,
@@ -97,9 +97,12 @@ describe('detectContextBloat', () => {
     expect(text).toContain('PromptCI');
   });
 
+  // #270: CLAUDE.md and AGENTS.md add up only when one agent loads both. Claude Code
+  // reads AGENTS.md alongside a CLAUDE.md only when it is imported, so these
+  // fixtures import it; before #270 they summed the two files unconditionally.
   it('flags total context warning threshold', () => {
     const files = [
-      makeFile('/repo/CLAUDE.md', 'claude', 16000),
+      makeFile('/repo/CLAUDE.md', 'claude', 16000, 100, '@AGENTS.md\n'),
       makeFile('/repo/AGENTS.md', 'agents', 15000),
     ]; // total = 31000 (defaults warn = 30000)
     const issues = detectContextBloat(files);
@@ -108,7 +111,7 @@ describe('detectContextBloat', () => {
 
   it('flags total context high threshold', () => {
     const files = [
-      makeFile('/repo/CLAUDE.md', 'claude', 31000),
+      makeFile('/repo/CLAUDE.md', 'claude', 31000, 100, '@AGENTS.md\n'),
       makeFile('/repo/AGENTS.md', 'agents', 30000),
     ]; // total = 61000 (defaults high = 60000)
     const issues = detectContextBloat(files);
@@ -146,9 +149,9 @@ describe('detectContextBloat — BUG-A undefined-override regression', () => {
 
   it('still flags total context above the default threshold with undefined total overrides', () => {
     const files = [
-      makeFile('/repo/CLAUDE.md', 'claude', 16000),
+      makeFile('/repo/CLAUDE.md', 'claude', 16000, 100, '@AGENTS.md\n'),
       makeFile('/repo/AGENTS.md', 'agents', 15000),
-    ]; // total = 31000, default total warn = 30000
+    ]; // total = 31000, default total warn = 30000 (CLAUDE.md imports AGENTS.md, #270)
     const issues = detectContextBloat(files, {
       totalWarning: undefined,
       totalHigh: undefined,
@@ -275,20 +278,27 @@ describe('detectContextBloat — text a person reads (2026-12-02 review)', () =>
     expect(high!.recommendation).not.toMatch(/^Consider (splitting|trimming) this file\.$/);
   });
 
+  // #270: this used four sibling `x/CLAUDE.md` files plus AGENTS.md as "5 always-loaded
+  // files". Sibling subdirectory CLAUDE.md files are loaded only when Claude works in
+  // that subdirectory, never all at launch, and AGENTS.md is not read beside a
+  // CLAUDE.md, so the five files are now ones one Claude Code session does load:
+  // CLAUDE.md, the AGENTS.md it imports and three always-on rules.
   it('names the largest files on the total finding and aims at the configured warning threshold', () => {
     const files = [
-      makeFile('/repo/a/CLAUDE.md', 'claude', 7000),
+      makeFile('/repo/CLAUDE.md', 'claude', 7000, 100, '@AGENTS.md\n'),
       makeFile('/repo/AGENTS.md', 'agents', 7900),
-      makeFile('/repo/b/CLAUDE.md', 'claude', 7000),
-      makeFile('/repo/c/CLAUDE.md', 'claude', 5000),
-      makeFile('/repo/d/CLAUDE.md', 'claude', 5000),
+      makeFile('/repo/.claude/rules/b.md', 'claude', 7000),
+      makeFile('/repo/.claude/rules/c.md', 'claude', 5000),
+      makeFile('/repo/.claude/rules/d.md', 'claude', 5000),
     ];
     const total = detectContextBloat(files).find((i) => i.id === 'context-bloat-total');
     expect(total!.severity).toBe('warning');
-    expect(total!.evidence).toEqual(['31,900 characters across 5 always-loaded files, about 7,975 tokens']);
+    expect(total!.evidence).toEqual([
+      '31,900 characters across 5 files Claude Code (session at the repository root) loads on every turn, about 7,975 tokens: the largest per-agent context',
+    ]);
     // Largest first, ties broken by path.
     expect(total!.recommendation).toContain(
-      'under 30,000 characters, starting with the largest files: /repo/AGENTS.md (7,900 characters), /repo/a/CLAUDE.md (7,000 characters), /repo/b/CLAUDE.md (7,000 characters).',
+      "Bring Claude Code's always-loaded total under 30,000 characters, starting with the largest files: /repo/AGENTS.md (7,900 characters), /repo/.claude/rules/b.md (7,000 characters), /repo/CLAUDE.md (7,000 characters).",
     );
     const custom = detectContextBloat(files, { totalWarning: 20000, totalHigh: 25000 }).find((i) => i.id === 'context-bloat-total');
     expect(custom!.severity).toBe('high');

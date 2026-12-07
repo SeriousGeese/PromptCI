@@ -689,9 +689,18 @@ function aliasesWithNewTarget(files: InstructionFile[], aliases: InstructionFile
   });
 }
 
-/** A Claude XML tag is only meaningful in a CLAUDE.md; README files document the tags as examples. */
-function isClaudeTagTarget(fileType: InstructionFile['fileType']): boolean {
-  return fileType !== 'claude' && fileType !== 'readme';
+/**
+ * A Claude XML tag is only meaningful in a CLAUDE.md; README files document the tags as examples.
+ * Claude Code's own commands, output styles and other `.claude/` files were typed 'claude' before
+ * #270 and are Claude files still.
+ */
+function isClaudeTagType(fileType: InstructionFile['fileType']): boolean {
+  return fileType !== 'claude' && fileType !== 'readme' && fileType !== 'command';
+}
+
+function isClaudeTagTarget(file: InstructionFile): boolean {
+  if (!isClaudeTagType(file.fileType)) return false;
+  return !/(?:^|\/)\.claude\//.test(fileIdPath(file));
 }
 
 /**
@@ -704,7 +713,7 @@ function isClaudeTagTarget(fileType: InstructionFile['fileType']): boolean {
 function claudeXmlTagIssue(names: InstructionFile[]): PromptCiIssue | undefined {
   // `names` is one real file, or every link to one real file (one finding listing them all, id from the first).
   const file = names[0]!;
-  if (!isClaudeTagTarget(file.fileType)) return undefined;
+  if (!isClaudeTagTarget(file)) return undefined;
   const contentOutsideCode = stripCodeBlocks(file.content).replace(/`[^`\n]+`/g, '');
   if (!CLAUDE_XML_TAG_RE.test(contentOutsideCode)) return undefined;
   const hash = crypto.createHash('sha1').update(`claude-xml-tag:${fileIdPath(file)}`).digest('hex').slice(0, 12);
@@ -1137,7 +1146,7 @@ export function detectAgentPractices(
   // other per-type content checks above are not repeated for aliases: "do not edit" is type-independent,
   // and the Copilot agent-behavior check assumes copilot-instructions.md is Copilot-only, which a link
   // to AGENTS.md is not. Several links to one file give ONE finding that lists every link.
-  for (const group of groupAliasesByTarget(aliasesWithNewType(files, aliases, isClaudeTagTarget))) {
+  for (const group of groupAliasesByTarget(aliasesWithNewType(files, aliases, isClaudeTagType))) {
     const claudeTag = claudeXmlTagIssue(group);
     if (claudeTag) issues.push(claudeTag);
   }

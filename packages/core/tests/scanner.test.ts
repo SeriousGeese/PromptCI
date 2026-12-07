@@ -333,8 +333,10 @@ describe('scanFiles — fileType ignores an external .claude/ in the checkout pa
     fs.mkdirSync(repoRoot, { recursive: true });
     fs.writeFileSync(path.join(repoRoot, 'README.md'), '# Project\n\nA short overview.\n');
     // A real `.claude/` dir INSIDE the repo must still classify as 'claude'.
-    fs.mkdirSync(path.join(repoRoot, '.claude'), { recursive: true });
-    fs.writeFileSync(path.join(repoRoot, '.claude', 'notes.md'), '# Notes\n\nInternal notes.\n');
+    // #270: only memory files and `.claude/rules/` are 'claude'; a stray note there is 'docs'.
+    fs.mkdirSync(path.join(repoRoot, '.claude', 'rules'), { recursive: true });
+    fs.writeFileSync(path.join(repoRoot, '.claude', 'rules', 'notes.md'), '# Notes\n\nInternal notes.\n');
+    fs.writeFileSync(path.join(repoRoot, '.claude', 'plan.md'), '# Plan\n\nA plan.\n');
   });
 
   afterAll(() => {
@@ -348,11 +350,54 @@ describe('scanFiles — fileType ignores an external .claude/ in the checkout pa
     expect(readme!.fileType).toBe('readme');
   });
 
+  // Written for the external-checkout regression with a stray `.claude/notes.md`; since
+  // #270 a `.claude/` file is 'claude' only as a memory file or rule, so the case uses a rule.
   it('still classifies a .claude/ file INSIDE the repo as claude', async () => {
     const files = await scanFiles({ repoPath: repoRoot });
     const notes = files.find((f) => path.basename(f.path) === 'notes.md');
     expect(notes).toBeDefined();
     expect(notes!.fileType).toBe('claude');
+    expect(files.find((f) => path.basename(f.path) === 'plan.md')!.fileType).toBe('docs');
+  });
+});
+
+// #270: Claude Code loads only memory files and `.claude/rules/` on its own. A command
+// body is loaded on invocation and an output style when selected ('command', on
+// demand); any other `.claude/` markdown is a document nothing loads unless imported.
+describe('scanFiles — on-demand .claude/ files (#270)', () => {
+  let repoRoot: string;
+
+  beforeAll(() => {
+    repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'promptci-scanner-270-'));
+    const write = (rel: string, text: string) => {
+      fs.mkdirSync(path.dirname(path.join(repoRoot, rel)), { recursive: true });
+      fs.writeFileSync(path.join(repoRoot, rel), text);
+    };
+    write('CLAUDE.md', '# Claude\n');
+    write('.claude/CLAUDE.md', '# Claude, project dir\n');
+    write('.claude/rules/style.md', '# Style\n');
+    write('.claude/commands/release.md', '# Release\n');
+    write('.claude/commands/ops/deploy.md', '# Deploy\n');
+    write('.claude/output-styles/terse.md', '# Terse\n');
+    write('.claude/plans/old.md', '# Old plan\n');
+    write('prompts/review.md', '# Review prompt\n');
+  });
+
+  afterAll(() => {
+    fs.rmSync(repoRoot, { recursive: true, force: true });
+  });
+
+  it('types memory files and rules as claude, commands and output styles as command, the rest as docs', async () => {
+    const files = await scanFiles({ repoPath: repoRoot });
+    const typeOf = (rel: string) => files.find((f) => f.relativePath === rel)?.fileType;
+    expect(typeOf('CLAUDE.md')).toBe('claude');
+    expect(typeOf('.claude/CLAUDE.md')).toBe('claude');
+    expect(typeOf('.claude/rules/style.md')).toBe('claude');
+    expect(typeOf('.claude/commands/release.md')).toBe('command');
+    expect(typeOf('.claude/commands/ops/deploy.md')).toBe('command');
+    expect(typeOf('.claude/output-styles/terse.md')).toBe('command');
+    expect(typeOf('.claude/plans/old.md')).toBe('docs');
+    expect(typeOf('prompts/review.md')).toBe('prompt');
   });
 });
 

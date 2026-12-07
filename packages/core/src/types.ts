@@ -31,6 +31,7 @@ export type FileType =
   | 'readme'
   | 'docs'
   | 'prompt'
+  | 'command'
   | 'skill'
   | 'agent'
   | 'unknown';
@@ -60,18 +61,42 @@ export const INSTRUCTION_FILE_TYPES: ReadonlySet<FileType> = new Set<FileType>([
   'junie',
   'persona',
   'prompt',
+  'command',
 ]);
 
 /**
- * On-demand file types are loaded by an agent only when a skill/subagent is
- * invoked, not on every turn. They do not count toward always-loaded context
- * cost and are owned by the ai_config detectors, so the generic prose detectors
- * skip them.
+ * On-demand file types are loaded by an agent only when invoked, not on every
+ * turn, so they never count toward always-loaded context cost (#270):
+ *
+ *  - 'skill' and 'agent': a Claude Code skill or subagent body, loaded when it is used.
+ *  - 'command': a Claude Code custom slash command (`.claude/commands/**`), whose
+ *    body is loaded when the command is invoked, or an output style
+ *    (`.claude/output-styles/**`), loaded when it is selected.
+ *  - 'prompt': a file under `ai/` or `prompts/`. No tool loads one by itself; it is
+ *    a prompt a person pastes or a command points at, so it is a task prompt, not
+ *    the rulebook. A memory file that imports one with `@` still puts it in that
+ *    agent's context, which the load model (load-model.ts) counts.
+ *
+ * Which files ARE in each agent's context is decided in one place, load-model.ts;
+ * this set only says which types are never there on their own.
  */
-const ON_DEMAND_FILE_TYPES: ReadonlySet<FileType> = new Set<FileType>(['skill', 'agent']);
+const ON_DEMAND_FILE_TYPES: ReadonlySet<FileType> = new Set<FileType>(['skill', 'agent', 'command', 'prompt']);
 
 export function isOnDemandFileType(fileType: FileType): boolean {
   return ON_DEMAND_FILE_TYPES.has(fileType);
+}
+
+/**
+ * On-demand types kept out of `RepoContext.files` altogether: skills and subagents
+ * are audited structurally by the ai_config detectors. Commands and prompts stay
+ * in `files`, so per-file correctness checks (dead references, command validity,
+ * inline secrets) still read them; the load model keeps them out of every
+ * always-loaded, co-load and coverage question.
+ */
+const SEPARATELY_AUDITED_FILE_TYPES: ReadonlySet<FileType> = new Set<FileType>(['skill', 'agent']);
+
+export function isSeparatelyAuditedFileType(fileType: FileType): boolean {
+  return SEPARATELY_AUDITED_FILE_TYPES.has(fileType);
 }
 
 export type IssueSeverity = 'info' | 'warning' | 'high' | 'critical';
@@ -157,6 +182,13 @@ export type FixEdit = {
 export type FingerprintBasis = {
   title: string;
   evidence: string[];
+  /**
+   * The file list hashed in place of the shown one, when that changed too: #270
+   * measures the total context per agent, so the total finding names the largest
+   * agent context's files, while a baseline written before it hashed every
+   * always-loaded file.
+   */
+  filePaths?: string[];
 };
 
 export type PromptCiIssue = {
@@ -289,8 +321,18 @@ export type ScanMetrics = {
     path: string;
     estimatedTokens: number;
   }>;
-  // Load-on-demand skill/agent bodies, reported separately so they do not
-  // inflate the always-loaded instruction totals above. Omitted when zero.
+  /**
+   * #270: the agent whose context the three figures above describe, the largest
+   * per-agent always-loaded context ("Claude Code"), and its working directory
+   * when that is not the repository root. Absent when no agent's own
+   * instruction file was scanned (the figures then cover every loaded file).
+   */
+  largestContextAgent?: string;
+  largestContextCwd?: string;
+  /** #270: each agent's largest always-loaded context. Absent when no agent's own file was scanned. */
+  agentContexts?: Array<{ agent: string; cwd?: string; fileCount: number; estimatedTokens: number }>;
+  // Load-on-demand skill, subagent, command and prompt bodies, reported separately
+  // so they do not inflate the always-loaded instruction totals above. Omitted when zero.
   onDemandFileCount?: number;
   estimatedOnDemandTokens?: number;
   // README, CONTRIBUTING and the other human-facing docs that no CLAUDE.md imports:

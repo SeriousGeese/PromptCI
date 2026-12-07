@@ -10,7 +10,10 @@ import { discoverWorkspaceManifests } from './workspace-manifests.js';
 import type { WorkspaceManifest } from './workspace-manifests.js';
 import { readMakefile } from './makefile.js';
 import type { MakefileFacts } from './makefile.js';
-import { isOnDemandFileType } from './types.js';
+import { isOnDemandFileType, isSeparatelyAuditedFileType } from './types.js';
+import { AGENT_LABELS, agentLoadedFiles, alwaysLoadedFiles, buildLoadModel, largestContext } from './load-model.js';
+import { ruleActivation } from './rule-activation.js';
+import type { LoadModel } from './load-model.js';
 import { splitReferenceDocs } from './reference-docs.js';
 import { realPathWithinRoot } from './path-containment.js';
 import { RepoTree } from './repo-tree.js';
@@ -140,7 +143,18 @@ export type RepoContext = {
    * file is absent). Interpreted by the `custom-rules` detector.
    */
   customRules: CustomRule[];
+  /**
+   * Which files each agent holds in context (#270), built once per scan from
+   * `files` and `aliasFiles`. Optional so hand-built contexts keep type-checking:
+   * `loadModelOf(context)` builds one for them.
+   */
+  loadModel?: LoadModel;
 };
+
+/** The context's load model, built from its files when a hand-built context carries none. */
+export function loadModelOf(context: Pick<RepoContext, 'files' | 'aliasFiles' | 'loadModel'>): LoadModel {
+  return context.loadModel ?? buildLoadModel(context.files, context.aliasFiles ?? []);
+}
 
 const LOCKFILES = [
   'pnpm-lock.yaml',
@@ -416,22 +430,61 @@ async function readSkillFile(repoRoot: string, relativePath: string, absPath: st
   };
 }
 
-function buildMetrics(
-  { loaded: files, reference: referenceDocs }: { loaded: InstructionFile[]; reference: InstructionFile[] },
+/**
+ * Headline numbers (#270): the always-loaded figure is the LARGEST per-agent
+ * context, not the sum of every tool's files, with the agent named; on-demand
+ * files (skills, subagents, commands, prompts) and files no agent loads on its
+ * own are reported apart.
+ */
+export function buildMetrics(
+  files: InstructionFile[],
   onDemandFiles: InstructionFile[],
+  model: LoadModel,
 ): ScanMetrics {
+  const largest = largestContext(model);
+  const contextFiles = largest?.files ?? [];
   const metrics: ScanMetrics = {
-    estimatedInstructionTokens: files.reduce((sum, file) => sum + file.estimatedTokens, 0),
-    instructionFileCount: files.length,
-    largestInstructionFiles: [...files]
+    estimatedInstructionTokens: largest?.tokens ?? 0,
+    instructionFileCount: contextFiles.length,
+    largestInstructionFiles: [...contextFiles]
       .sort((a, b) => b.estimatedTokens - a.estimatedTokens)
       .slice(0, 5)
       .map((file) => ({ path: file.path, estimatedTokens: file.estimatedTokens })),
   };
-  if (onDemandFiles.length > 0) {
-    metrics.onDemandFileCount = onDemandFiles.length;
-    metrics.estimatedOnDemandTokens = onDemandFiles.reduce((sum, file) => sum + file.estimatedTokens, 0);
+  if (largest?.agent) {
+    metrics.largestContextAgent = AGENT_LABELS[largest.agent];
+    if (largest.cwd !== '') metrics.largestContextCwd = largest.cwd;
   }
+  if (!model.fallback) {
+    // Each agent's largest context, so a multi-tool repository shows them all.
+    metrics.agentContexts = model.agents.map((agent) => {
+      const own = model.contexts.filter((c) => c.agent === agent).sort((a, b) => b.chars - a.chars)[0]!;
+      return {
+        agent: AGENT_LABELS[agent],
+        ...(own.cwd !== '' ? { cwd: own.cwd } : {}),
+        fileCount: own.files.length,
+        estimatedTokens: own.tokens,
+      };
+    });
+  }
+  const onDemand = [...onDemandFiles, ...files.filter((file) => isOnDemandFileType(file.fileType))];
+  if (onDemand.length > 0) {
+    metrics.onDemandFileCount = onDemand.length;
+    metrics.estimatedOnDemandTokens = onDemand.reduce((sum, file) => sum + file.estimatedTokens, 0);
+  }
+  // Files no agent loads on its own: un-imported README/CONTRIBUTING (pcic-5rop.110)
+  // and other documents such as `.claude/plans/` notes. A scoped rule is the
+  // agent's own file; what only a scoped rule imports is still a reference doc.
+  const always = alwaysLoadedFiles(model);
+  const loadedByAgent = agentLoadedFiles(model);
+  const referenceDocs = model.fallback
+    ? splitReferenceDocs(files).reference
+    : files.filter(
+        (file) =>
+          !isOnDemandFileType(file.fileType) &&
+          !always.has(file) &&
+          !(loadedByAgent.has(file) && ruleActivation(file) === 'scoped'),
+      );
   if (referenceDocs.length > 0) {
     metrics.referenceDocFileCount = referenceDocs.length;
     metrics.estimatedReferenceDocTokens = referenceDocs.reduce((sum, file) => sum + file.estimatedTokens, 0);
@@ -456,7 +509,7 @@ export async function buildRepoContext(input: ScanInput): Promise<RepoContext> {
   const files: InstructionFile[] = [];
   const onDemandFiles: InstructionFile[] = [];
   for (const file of scanned) {
-    (isOnDemandFileType(file.fileType) ? onDemandFiles : files).push(file);
+    (isSeparatelyAuditedFileType(file.fileType) ? onDemandFiles : files).push(file);
   }
 
   // Skills discovered outside the scanner's patterns (`.agents/skills/`, plugin
@@ -513,6 +566,8 @@ export async function buildRepoContext(input: ScanInput): Promise<RepoContext> {
 
   // A README or CONTRIBUTING no always-loaded file imports is scanned but never loaded by an agent (pcic-5rop.110): walked once per scan.
   const referenceSplit = splitReferenceDocs(files, aliasFiles);
+  // Which files each agent holds in context (#270): built once, shared by every detector.
+  const loadModel = buildLoadModel(files, aliasFiles);
 
   return {
     repoRoot,
@@ -528,7 +583,8 @@ export async function buildRepoContext(input: ScanInput): Promise<RepoContext> {
     aiConfig,
     ...(input.exclude && input.exclude.length > 0 ? { exclude: input.exclude } : {}),
     unloadedReferenceDocs: referenceSplit.reference,
-    metrics: buildMetrics(referenceSplit, onDemandFiles),
+    metrics: buildMetrics(files, onDemandFiles, loadModel),
+    loadModel,
     // A targetModel preset scales the context-bloat thresholds to that model's
     // window, but an explicit budget (flag or config) always wins over it.
     contextBudget: input.contextBudget ?? modelPreset?.contextBudget,

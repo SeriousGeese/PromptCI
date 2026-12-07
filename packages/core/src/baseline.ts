@@ -123,9 +123,10 @@ export function legacyFingerprint(
  *
  * Included:
  *  - `category`, `title`, sorted `filePaths`, sorted `evidence`
- *  - with `fingerprintBasis` set, its `title` and `evidence` instead of the shown
- *    ones: a finding reworded after a release keeps the fingerprint it had, so a
- *    committed baseline still matches it (0.4.18 rewording of 0.4.17 findings)
+ *  - with `fingerprintBasis` set, its `title` and `evidence` (and `filePaths`, when
+ *    set) instead of the shown ones: a finding reworded after a release keeps the
+ *    fingerprint it had, so a committed baseline still matches it (0.4.18 rewording
+ *    of 0.4.17 findings; #270's per-agent total)
  *
  * A grouped finding that carries `fingerprintKey` (pcic-1ik0.3) hashes only
  * `category` and that key: its evidence lists members that come and go (the
@@ -143,7 +144,7 @@ export function computeFingerprint(issue: FingerprintableIssue, repoRoot?: strin
       .update(['promptci-fingerprint-key/v1', issue.category, issue.fingerprintKey].join('\u0000'))
       .digest('hex');
   }
-  const normalizedFilePaths = issue.filePaths
+  const normalizedFilePaths = (issue.fingerprintBasis?.filePaths ?? issue.filePaths)
     .map((filePath) => normalizePathForRoot(filePath, repoRoot))
     .sort();
   const basis = issue.fingerprintBasis;

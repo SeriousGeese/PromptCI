@@ -10,7 +10,7 @@ import { detectDependencyStaleness } from './dependency-staleness.js';
 import { detectDeadReferences } from './dead-references.js';
 import { detectDuplicates, detectDuplicateHeadings } from './duplicates.js';
 import { detectManifestConsistency } from './manifest-consistency.js';
-import { detectMissingContext } from './missing-context.js';
+import { checkCopilotTopicSilences, detectMissingContext } from './missing-context.js';
 import { detectStaleInstructions } from './stale-instructions.js';
 import { detectVagueGuidance } from './vague-guidance.js';
 import { detectSecurityPack } from './security-pack.js';
@@ -35,6 +35,8 @@ import { withTypeAliases } from './alias-files.js';
 import { INSTRUCTION_FILE_TYPES } from './types.js';
 import type { FileType, PromptCiIssue } from './types.js';
 import type { RepoContext } from './repo-context.js';
+import { loadModelOf } from './repo-context.js';
+import { perCoverageGroup } from './load-model.js';
 
 /**
  * The detectors gated by `INSTRUCTION_FILE_TYPES` read each file on its own, so a
@@ -53,7 +55,7 @@ export type DetectorDefinition = {
 export const DETECTORS: DetectorDefinition[] = [
   {
     id: 'duplicates',
-    run: (context) => detectDuplicates(context.files),
+    run: (context) => detectDuplicates(context.files, loadModelOf(context)),
   },
   {
     id: 'duplicate-headings',
@@ -65,15 +67,15 @@ export const DETECTORS: DetectorDefinition[] = [
   },
   {
     id: 'conflicts',
-    run: (context) => detectConflicts(context.files),
+    run: (context) => detectConflicts(context.files, loadModelOf(context)),
   },
   {
     id: 'version-conflicts',
-    run: (context) => detectVersionConflicts(context.files),
+    run: (context) => detectVersionConflicts(context.files, loadModelOf(context)),
   },
   {
     id: 'competing-tech-conflicts',
-    run: (context) => detectCompetingTechConflicts(context.files),
+    run: (context) => detectCompetingTechConflicts(context.files, loadModelOf(context)),
   },
   {
     id: 'context-bloat',
@@ -82,7 +84,7 @@ export const DETECTORS: DetectorDefinition[] = [
       totalHigh: context.contextBudget ? context.contextBudget * 2 : undefined,
       fileWarning: context.fileContextBudget,
       fileHigh: context.fileContextBudget ? context.fileContextBudget * 2.5 : undefined,
-    }, context.aliasFiles, context.unloadedReferenceDocs),
+    }, context.aliasFiles, context.unloadedReferenceDocs, loadModelOf(context)),
   },
   {
     id: 'stale-instructions',
@@ -94,7 +96,14 @@ export const DETECTORS: DetectorDefinition[] = [
   },
   {
     id: 'missing-context',
-    run: (context) => detectMissingContext(context.files, context.projectType),
+    // #270: coverage questions are asked of what each agent reads.
+    run: (context) => [
+      ...perCoverageGroup(loadModelOf(context), (files) =>
+        detectMissingContext(files, context.projectType, { copilotSilences: false }),
+      ),
+      // Compares Copilot's files with the other tools' files, so it sees them all.
+      ...checkCopilotTopicSilences(context.files),
+    ],
   },
   {
     id: 'manifest-consistency',
@@ -131,7 +140,7 @@ export const DETECTORS: DetectorDefinition[] = [
   },
   {
     id: 'security-pack',
-    run: (context) => detectSecurityPack(context),
+    run: (context) => perCoverageGroup(loadModelOf(context), (files) => detectSecurityPack({ ...context, files })),
   },
   {
     id: 'action-pinning',
@@ -139,7 +148,7 @@ export const DETECTORS: DetectorDefinition[] = [
   },
   {
     id: 'framework-packs',
-    run: (context) => runFrameworkPacks(context),
+    run: (context) => perCoverageGroup(loadModelOf(context), (files) => runFrameworkPacks({ ...context, files })),
   },
   {
     id: 'prompt-cache-friendliness',

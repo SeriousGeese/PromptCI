@@ -1,5 +1,5 @@
 import type { InstructionFile, PromptCiIssue } from './types.js';
-import { INSTRUCTION_FILE_TYPES } from './types.js';
+import { INSTRUCTION_FILE_TYPES, isOnDemandFileType } from './types.js';
 import { matchEvidence } from './evidence.js';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
@@ -70,9 +70,10 @@ const HINT_TAGS = [UNSCORED_TAG];
 export function detectPromptCacheFriendliness(files: InstructionFile[]): PromptCiIssue[] {
   const issues: PromptCiIssue[] = [];
 
-  // Focus only on persistent, always-loaded instruction files
+  // Focus only on persistent, always-loaded instruction files. #270: a command,
+  // output style or prompt is loaded when invoked, not in the cached prefix.
   const targetFiles = files.filter((f) =>
-    INSTRUCTION_FILE_TYPES.has(f.fileType)
+    INSTRUCTION_FILE_TYPES.has(f.fileType) && !isOnDemandFileType(f.fileType)
   );
 
   for (const file of targetFiles) {

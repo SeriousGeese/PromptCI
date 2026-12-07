@@ -56,6 +56,33 @@ import { fileIdPath } from './finding-id.js';
 import { snippet } from './evidence.js';
 import { UNSCORED_TAG } from './health-score.js';
 import { agentsOverridePairs, ruleActivation } from './rule-activation.js';
+import { importingToolFor } from './mirror-import.js';
+import { inlineImports } from './reference-docs.js';
+import * as path from 'node:path';
+
+/**
+ * #270: a CLAUDE.md or GEMINI.md that does not already import AGENTS.md never
+ * reads it (Claude Code reads AGENTS.md beside a CLAUDE.md only through an @
+ * import; Gemini CLI does not read it by default), so a "See AGENTS.md" pointer
+ * there drops the rule from that tool's context.
+ */
+function readsAgentsOnlyByImport(file: InstructionFile): boolean {
+  if (importingToolFor(file.path) === undefined) return false;
+  return !inlineImports(fileIdPath(file), file.content).includes(owningAgentsMd(file));
+}
+
+/** The AGENTS.md of the directory a CLAUDE.md or GEMINI.md belongs to, repository-relative. */
+function owningAgentsMd(file: InstructionFile): string {
+  // `.claude/CLAUDE.md` sits beside the AGENTS.md of the directory above `.claude/`.
+  const dir = path.posix.dirname(fileIdPath(file)).replace(/(?:^|\/)\.claude$/, '');
+  return dir === '' || dir === '.' ? 'AGENTS.md' : `${dir}/AGENTS.md`;
+}
+
+/** The import line that loads that AGENTS.md, written relative to the importing file, as `@` imports resolve. */
+function agentsImportLine(file: InstructionFile): string {
+  const from = path.posix.dirname(fileIdPath(file));
+  return `@${path.posix.relative(from === '.' ? '' : from, owningAgentsMd(file))}`;
+}
 
 /** The file types that are one tool's own instruction file. */
 const TOOL_TYPES: ReadonlySet<FileType> = new Set<FileType>([
@@ -494,6 +521,9 @@ export function detectCrossToolParity(files: InstructionFile[], options: CrossTo
     // A line can be both the usage and the ban ("Use pnpm, not npm"): list it once.
     const unique = g.mentions.filter((m, i) => g.mentions.findIndex((o) => o.facts === m.facts && o.place.line === m.place.line) === i);
     const mentions = unique.sort((x, y) => (x.facts.label === y.facts.label ? x.place.line - y.place.line : x.facts.label < y.facts.label ? -1 : 1));
+    const pointerText = `See AGENTS.md for ${g.dimension === 'forbidden path' ? 'paths that must not be edited' : g.dimension === 'test runner' ? 'how to run tests' : 'the package manager'}.`;
+    const importer = mentions.find((m) => !isAnchor(m.facts.file) && readsAgentsOnlyByImport(m.facts.file))?.facts.file;
+    const needsImport = importer !== undefined;
     issues.push({
       id: issueId(g.dimension, g.scope, g.key),
       severity: 'info',
@@ -509,9 +539,13 @@ export function detectCrossToolParity(files: InstructionFile[], options: CrossTo
         `Decide which ${g.dimension} is correct for this repository and state it once, in AGENTS.md. ` +
         `Make the tool-specific file a short pointer to it rather than restating the rule: replace the ` +
         `conflicting line with the text below. Not applied automatically: it discards one file's wording, ` +
-        `which only the team can judge.`,
+        `which only the team can judge.` +
+        (needsImport
+          ? ' A CLAUDE.md or GEMINI.md reads AGENTS.md only through an @ import, so the replacement there is an import ' +
+            'line: a "See AGENTS.md" sentence would leave the rule out of that tool\'s context. The import loads all of AGENTS.md.'
+          : ''),
       // Text to paste in place of the conflicting line, and nothing else.
-      fixRecipe: `See AGENTS.md for ${g.dimension === 'forbidden path' ? 'paths that must not be edited' : g.dimension === 'test runner' ? 'how to run tests' : 'the package manager'}.`,
+      fixRecipe: importer ? agentsImportLine(importer) : pointerText,
       tags: [UNSCORED_TAG],
       confidence: g.confidence,
     });
