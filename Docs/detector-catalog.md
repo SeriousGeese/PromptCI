@@ -70,6 +70,7 @@ The `framework-packs` detector runs the packs under [`packages/core/src/framewor
 
 - .NET: [`frameworks/dotnet.ts`](../packages/core/src/frameworks/dotnet.ts)
 - Go: [`frameworks/go.ts`](../packages/core/src/frameworks/go.ts)
+- JVM (Java/Kotlin): [`frameworks/jvm.ts`](../packages/core/src/frameworks/jvm.ts)
 - Next.js: [`frameworks/nextjs.ts`](../packages/core/src/frameworks/nextjs.ts)
 - Python: [`frameworks/python.ts`](../packages/core/src/frameworks/python.ts)
 - Rust: [`frameworks/rust.ts`](../packages/core/src/frameworks/rust.ts)

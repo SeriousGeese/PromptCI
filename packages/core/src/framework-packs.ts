@@ -7,6 +7,7 @@ import { detectDotnet } from './frameworks/dotnet.js';
 import { detectGo } from './frameworks/go.js';
 import { detectRust } from './frameworks/rust.js';
 import { detectTypeScript } from './frameworks/typescript.js';
+import { detectJvm } from './frameworks/jvm.js';
 
 /**
  * Framework-specific detectors are aggregated here.
@@ -23,6 +24,7 @@ export function runFrameworkPacks(context: RepoContext): PromptCiIssue[] {
   issues.push(...detectGo(context));
   issues.push(...detectRust(context));
   issues.push(...detectTypeScript(context));
+  issues.push(...detectJvm(context));
 
   return issues;
 }
