@@ -17,8 +17,11 @@ import { fileIdPath } from './finding-id.js';
 import { legacyFingerprint } from './baseline.js';
 import { NO_CHANGE_TAG, UNSCORED_TAG } from './health-score.js';
 import { aliasesWithNewType } from './alias-files.js';
-import { agentsOverridePairs, ruleActivation } from './rule-activation.js';
 import { splitReferenceDocs } from './reference-docs.js';
+import { agentsOverridePairs, preLoadModelActivation } from './rule-activation.js';
+import { AGENT_LABELS, agentLoadedFiles, buildLoadModel, contextLabel, largestContext } from './load-model.js';
+import type { LoadModel } from './load-model.js';
+import { isOnDemandFileType } from './types.js';
 
 export type ContextBloatThresholds = {
   fileWarning: number;
@@ -163,16 +166,29 @@ function isLegacyWindsurfRules(file: InstructionFile): boolean {
   return file.fileType === 'windsurf' && fileIdPath(file).split('/').pop()?.toLowerCase() === '.windsurfrules';
 }
 
+/** The sentence saying whose total it is: empty for the generic fallback context. */
+function totalScope(ctx: ReturnType<typeof largestContext>): string {
+  if (!ctx?.agent) return '';
+  return (
+    ` This is what ${contextLabel(ctx)} loads on every turn, the largest of the per-agent contexts; ` +
+    "other tools' files and on-demand commands, skills and prompts are not added to it."
+  );
+}
+
 export function detectContextBloat(
   files: InstructionFile[],
   thresholds?: Partial<ContextBloatThresholds>,
   aliases: InstructionFile[] = [],
   unloadedReferenceDocs: readonly InstructionFile[] = splitReferenceDocs(files, aliases).reference,
+  model: LoadModel = buildLoadModel(files, aliases),
 ): PromptCiIssue[] {
   const t: ContextBloatThresholds = mergeThresholds(DEFAULTS, thresholds);
   const issues: PromptCiIssue[] = [];
 
-  const unloadedSet = new Set(unloadedReferenceDocs);
+  // #270: a file no agent loads on its own (a slash command, a prompt, a
+  // `.claude/plans/` note, an un-imported README) costs no turn anything.
+  const loadedByAgent = agentLoadedFiles(model);
+  const unloadedSet = new Set([...unloadedReferenceDocs, ...files.filter((f) => !loadedByAgent.has(f))]);
 
   for (const file of [...files, ...aliasesOfType(files, aliases, 'windsurf').filter(isLegacyWindsurfRules)]) {
     const { charCount, estimatedTokens, path: filePath, fileType } = file;
@@ -201,21 +217,26 @@ export function detectContextBloat(
 
     // A README or CONTRIBUTING no CLAUDE.md imports is read only when an agent
     // opens it, so its size is no per-turn cost: one unscored info note at the
-    // warning bar, with no cost tags (pcic-5rop.111).
+    // warning bar, with no cost tags (pcic-5rop.111). The same holds for a
+    // command or prompt, loaded only when invoked, and any other file no agent
+    // loads on its own (#270).
     if (isUnloadedRef) {
       if (charCount >= warnThreshold) {
+        const onDemand = isOnDemandFileType(fileType);
         issues.push({
           id: fileIssueId(fileIdPath(file)),
           severity: 'info',
           category: 'context_bloat',
           ...withLegacyEvidence(
-            'Reference document is large',
+            onDemand ? 'On-demand prompt file is large' : 'Reference document is large',
             [sizeEvidence(charCount, estimatedTokens)],
             legacySizeEvidence(charCount, estimatedTokens),
           ),
-          summary:
-            `File is ${fmt(charCount)} chars, above ${fmt(warnThreshold)}. No instruction file imports it, ` +
-            'so agents read it only when they open it; it adds nothing to every turn and costs no health-score points.',
+          summary: onDemand
+            ? `File is ${fmt(charCount)} chars, above ${fmt(warnThreshold)}. It is a command or prompt, loaded only when ` +
+              'it is invoked; it adds nothing to every turn and costs no health-score points.'
+            : `File is ${fmt(charCount)} chars, above ${fmt(warnThreshold)}. No instruction file imports it, ` +
+              'so agents read it only when they open it; it adds nothing to every turn and costs no health-score points.',
           filePaths: [filePath],
           locations: [{ filePath }],
           recommendation:
@@ -297,34 +318,50 @@ export function detectContextBloat(
     }
   }
 
-  // The total is what is loaded on every request: a rule file its tool loads only
-  // for some files, one mode or on request (rule-activation.ts: a Cursor rule
-  // without alwaysApply, a Copilot applyTo, a Kiro fileMatch, a Windsurf glob
-  // trigger, a Roo Code mode directory) still gets the per-file checks above,
-  // but is not added to every turn's cost (pcic-k1t3.10).
-  // Codex reads AGENTS.override.md instead of the AGENTS.md beside it, so the
-  // pair is counted once, as the larger of the two.
+  // The total is what ONE agent holds on every turn (#270): the largest per-agent
+  // context of load-model.ts, with the agent named. A rule file its tool loads only
+  // for some files, one mode or on request (rule-activation.ts) still gets the
+  // per-file checks above but is in no context (pcic-k1t3.10); Codex reads
+  // AGENTS.override.md instead of the AGENTS.md beside it and stops at its byte
+  // limit; other tools' files are not added to an agent that never reads them.
+  // A README or CONTRIBUTING nothing imports is in no context (pcic-5rop.110).
+  const largestCtx = largestContext(model);
+  const alwaysLoaded = largestCtx?.files ?? [];
+  const totalChars = largestCtx?.chars ?? 0;
+  const totalTokens = largestCtx?.tokens ?? 0;
+  const allPaths = alwaysLoaded.map((f) => f.path);
+  // Fingerprint only: the total as releases before #270 measured it (every
+  // always-loaded file of every tool, an AGENTS.override.md pair counted once,
+  // README nothing imports left out), so a baseline committed then still matches
+  // this finding on unchanged files. It is never shown.
   const replaced = new Set(
     agentsOverridePairs(files).map(([agents, override]) => (override.charCount >= agents.charCount ? agents : override)),
   );
-  // A README or CONTRIBUTING no CLAUDE.md imports is scanned above but never
-  // loaded by an agent, so it is no part of the total (pcic-5rop.110).
-  const unloaded = unloadedSet;
-  const alwaysLoaded = files.filter((f) => ruleActivation(f) === 'always' && !replaced.has(f) && !unloaded.has(f));
-  const totalChars = alwaysLoaded.reduce((sum, f) => sum + f.charCount, 0);
-  const totalTokens = alwaysLoaded.reduce((sum, f) => sum + f.estimatedTokens, 0);
-  const allPaths = alwaysLoaded.map((f) => f.path);
-  const legacyTotalEvidence = [`totalCharCount: ${fmt(totalChars)}`, `totalEstimatedTokens: ~${fmt(totalTokens)}`];
-  const totalEvidence = [
-    `${fmt(totalChars)} characters across ${alwaysLoaded.length} always-loaded file${alwaysLoaded.length === 1 ? '' : 's'}, about ${fmt(totalTokens)} tokens`,
-  ];
+  const unloadedRefs = new Set(unloadedReferenceDocs);
+  const preLoadModel = files.filter((f) => preLoadModelActivation(f) === 'always' && !replaced.has(f) && !unloadedRefs.has(f));
+  const preLoadModelTokens = preLoadModel.reduce((sum, f) => sum + f.estimatedTokens, 0);
+  const totalBasis = {
+    evidence: [
+      `totalCharCount: ${fmt(preLoadModel.reduce((sum, f) => sum + f.charCount, 0))}`,
+      `totalEstimatedTokens: ~${fmt(preLoadModelTokens)}`,
+    ],
+    filePaths: preLoadModel.map((f) => f.path),
+  };
+  const fileWord = `file${alwaysLoaded.length === 1 ? '' : 's'}`;
+  const totalEvidence = largestCtx?.agent
+    ? [
+        `${fmt(totalChars)} characters across ${alwaysLoaded.length} ${fileWord} ${contextLabel(largestCtx)} ` +
+          `loads on every turn, about ${fmt(totalTokens)} tokens: the largest per-agent context`,
+      ]
+    : [`${fmt(totalChars)} characters across ${alwaysLoaded.length} always-loaded ${fileWord}, about ${fmt(totalTokens)} tokens`];
   // The largest always-loaded files, by size and then path so ties are stable.
   const largest = [...alwaysLoaded]
     .sort((a, b) => b.charCount - a.charCount || (fileIdPath(a) < fileIdPath(b) ? -1 : fileIdPath(a) > fileIdPath(b) ? 1 : 0))
     .slice(0, LARGEST_FILES_NAMED)
     .map((f) => `${fileIdPath(f)} (${fmt(f.charCount)} characters)`);
+  const whose = largestCtx?.agent ? `${AGENT_LABELS[largestCtx.agent]}'s always-loaded total` : 'the always-loaded total';
   const totalAdvice =
-    `Bring the always-loaded total under ${fmt(t.totalWarning)} characters, starting with the largest ` +
+    `Bring ${whose} under ${fmt(t.totalWarning)} characters, starting with the largest ` +
     `file${largest.length === 1 ? '' : 's'}: ${largest.join(', ')}. Move sections the agent needs only for some tasks ` +
     'into documents it reads on demand (a link, not an @ import), and shorten the longest sections.';
 
@@ -333,8 +370,10 @@ export function detectContextBloat(
       id: TOTAL_ISSUE_ID,
       severity: 'high',
       category: 'context_bloat',
-      ...withLegacyEvidence('Total instruction context is very large', totalEvidence, legacyTotalEvidence),
-      summary: `Total is ${fmt(totalChars)} chars, above high threshold (${fmt(t.totalHigh)}).`,
+      title: 'Total instruction context is very large',
+      evidence: totalEvidence,
+      fingerprintBasis: { title: 'Total instruction context is very large', ...totalBasis },
+      summary: `Total is ${fmt(totalChars)} chars, above high threshold (${fmt(t.totalHigh)}).${totalScope(largestCtx)}`,
       filePaths: allPaths,
       locations: allPaths.map((p) => ({ filePath: p })),
       recommendation: totalAdvice,
@@ -346,8 +385,10 @@ export function detectContextBloat(
       id: TOTAL_ISSUE_ID,
       severity: 'warning',
       category: 'context_bloat',
-      ...withLegacyEvidence('Total instruction context may be too large', totalEvidence, legacyTotalEvidence),
-      summary: `Total is ${fmt(totalChars)} chars, above warning threshold (${fmt(t.totalWarning)}).`,
+      title: 'Total instruction context may be too large',
+      evidence: totalEvidence,
+      fingerprintBasis: { title: 'Total instruction context may be too large', ...totalBasis },
+      summary: `Total is ${fmt(totalChars)} chars, above warning threshold (${fmt(t.totalWarning)}).${totalScope(largestCtx)}`,
       filePaths: allPaths,
       locations: allPaths.map((p) => ({ filePath: p })),
       recommendation: totalAdvice,
@@ -375,7 +416,8 @@ export function detectContextBloat(
       ...withLegacyEvidence(
         'README dominates scanned instruction context',
         [`README: about ${fmt(readme.estimatedTokens)} of ${fmt(totalTokens)} always-loaded tokens`],
-        [`README: ~${readme.estimatedTokens} of ~${totalTokens} always-loaded tokens`],
+        // The pre-#270 total, so a baseline committed then still matches (see totalBasis).
+        [`README: ~${readme.estimatedTokens} of ~${preLoadModelTokens} always-loaded tokens`],
       ),
       summary:
         `README content accounts for about ${share}% of the always-loaded instruction tokens, because an @ import loads it. ` +

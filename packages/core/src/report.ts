@@ -139,7 +139,7 @@ type TrendIssueLike = {
   /** A grouped finding's stable identity (see `PromptCiIssue.fingerprintKey`). */
   fingerprintKey?: string;
   /** A reworded finding's earlier wording (see `PromptCiIssue.fingerprintBasis`). */
-  fingerprintBasis?: { title?: unknown; evidence?: unknown };
+  fingerprintBasis?: { title?: unknown; evidence?: unknown; filePaths?: unknown };
 };
 
 /**
@@ -164,7 +164,15 @@ function trendIssueKey(issue: TrendIssueLike, repoPath?: string): string {
       ...(typeof issue.fingerprintKey === 'string' ? { fingerprintKey: issue.fingerprintKey } : {}),
       // A previous report.json carries it too, so a reworded finding is the same issue in the trend.
       ...(typeof issue.fingerprintBasis?.title === 'string' && Array.isArray(issue.fingerprintBasis.evidence)
-        ? { fingerprintBasis: { title: issue.fingerprintBasis.title, evidence: issue.fingerprintBasis.evidence as string[] } }
+        ? {
+            fingerprintBasis: {
+              title: issue.fingerprintBasis.title,
+              evidence: issue.fingerprintBasis.evidence as string[],
+              ...(Array.isArray(issue.fingerprintBasis.filePaths)
+                ? { filePaths: issue.fingerprintBasis.filePaths as string[] }
+                : {}),
+            },
+          }
         : {}),
     },
     repoPath,

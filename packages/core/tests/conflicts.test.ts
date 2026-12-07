@@ -26,6 +26,17 @@ function makeSection(
   };
 }
 
+/**
+ * #270: Claude Code reads AGENTS.md beside a CLAUDE.md only when the CLAUDE.md imports
+ * it, and a README only when something imports it. The cases that use this test
+ * directive and version matching between two files one agent loads, so their fixture
+ * says so with an import; without it the files belong to different agents and the
+ * finding is unscored drift (the "#270 load model" cases below).
+ */
+function importing(file: InstructionFile, ...targets: string[]): InstructionFile {
+  return { ...file, content: `${targets.map((t) => `@${t}`).join('\n')}\n${file.content}` };
+}
+
 function makeFile(sections: InstructionSection[], filePath = '/repo/CLAUDE.md'): InstructionFile {
   const content = sections.map((s) => s.text).join('\n');
   return {
@@ -94,7 +105,7 @@ describe('detectConflicts', () => {
     const fileA = makeFile([secA], '/repo/AGENTS.md');
     const fileB = makeFile([secB], '/repo/CLAUDE.md');
 
-    const issues = detectConflicts([fileA, fileB]);
+    const issues = detectConflicts([fileA, importing(fileB, 'AGENTS.md')]);
     const jestConflict = issues.find(
       (i) => i.category === 'conflict' && i.title.toLowerCase().includes('jest'),
     );
@@ -129,7 +140,7 @@ describe('detectConflicts', () => {
       ].join('\n'),
     });
 
-    const issues = detectConflicts([makeFile([secA], '/repo/CLAUDE.md'), makeFile([secB], '/repo/AGENTS.md')]);
+    const issues = detectConflicts([importing(makeFile([secA], '/repo/CLAUDE.md'), 'AGENTS.md'), makeFile([secB], '/repo/AGENTS.md')]);
     const conflict = issues.find(
       (i) => i.category === 'conflict' && i.title.toLowerCase().includes('trailing commas'),
     );
@@ -159,7 +170,7 @@ describe('detectConflicts', () => {
       ].join('\n'),
     });
 
-    const issues = detectConflicts([makeFile([secA], '/repo/AGENTS.md'), makeFile([secB], '/repo/CLAUDE.md')]);
+    const issues = detectConflicts([makeFile([secA], '/repo/AGENTS.md'), importing(makeFile([secB], '/repo/CLAUDE.md'), 'AGENTS.md')]);
     const pandasConflict = issues.find((i) => i.title.toLowerCase().includes('pandas'));
     expect(pandasConflict).toBeDefined();
     expect(pandasConflict!.severity).toBe('high');
@@ -335,7 +346,7 @@ describe('detectConflicts', () => {
       ].join('\n'),
     });
 
-    const issues = detectConflicts([makeFile([secA], '/repo/CLAUDE.md'), makeFile([secB], '/repo/AGENTS.md')]);
+    const issues = detectConflicts([importing(makeFile([secA], '/repo/CLAUDE.md'), 'AGENTS.md'), makeFile([secB], '/repo/AGENTS.md')]);
     const conflict = issues.find((i) => i.category === 'conflict');
     expect(conflict).toBeDefined();
     expect(conflict!.confidence).toBeGreaterThanOrEqual(0.7);
@@ -359,7 +370,7 @@ describe('detectConflicts', () => {
       text: ['## Style', 'Avoid functional components where class lifecycle methods are needed.'].join('\n'),
     });
 
-    const issues = detectConflicts([makeFile([secA], '/repo/CLAUDE.md'), makeFile([secB], '/repo/AGENTS.md')]);
+    const issues = detectConflicts([importing(makeFile([secA], '/repo/CLAUDE.md'), 'AGENTS.md'), makeFile([secB], '/repo/AGENTS.md')]);
     const conflict = issues.find((i) => i.category === 'conflict');
     // "functional components" against "functional components with hooks": a partial match at 0.5.
     expect(conflict).toBeDefined();
@@ -519,7 +530,7 @@ describe('detectVersionConflicts (BUG-002)', () => {
         text: 'This project targets .NET 6 (not .NET 8). Use Host.CreateDefaultBuilder().' })],
       '/repo/AGENTS.md',
     );
-    const issues = detectVersionConflicts([f1, f2]);
+    const issues = detectVersionConflicts([importing(f1, 'AGENTS.md'), f2]);
     const netConflict = issues.find(
       (i) => i.category === 'conflict' && i.title.includes('.NET'),
     );
@@ -827,7 +838,7 @@ describe('detectConflicts — preferred / only acceptable (BUG-005)', () => {
     });
 
     const issues = detectConflicts([
-      makeFile([secA], '/repo/CLAUDE.md'),
+      importing(makeFile([secA], '/repo/CLAUDE.md'), 'AGENTS.md'),
       makeFile([secB], '/repo/AGENTS.md'),
     ]);
 
@@ -1020,7 +1031,7 @@ describe('detectVersionConflicts — Mirror Networking', () => {
       estimatedTokens: 14,
     };
 
-    const issues = detectVersionConflicts([fileA, fileB]);
+    const issues = detectVersionConflicts([importing(fileA, 'README.md'), fileB]);
     const mirrorConflict = issues.find((i) => i.title.includes('Mirror'));
     expect(mirrorConflict).toBeDefined();
     expect(mirrorConflict!.severity).toBe('high');
@@ -1227,7 +1238,7 @@ describe('detectConflicts — BUG-008 method-call subject truncation', () => {
       ].join('\n'),
     });
     const issues = detectConflicts([
-      makeFile([secA], '/repo/.cursorrules'),
+      makeFile([secA], '/repo/.claude/rules/react.md'),
       makeFile([secB], '/repo/CLAUDE.md'),
     ]);
     const reactConflict = issues.find(
@@ -1253,7 +1264,7 @@ describe('detectConflicts — BUG-008 method-call subject truncation', () => {
       text: '## Testing\nDo not use Jest. We have migrated to Vitest — run pnpm test instead.',
     });
     const issues = detectConflicts([
-      makeFile([secA], '/repo/CLAUDE.md'),
+      importing(makeFile([secA], '/repo/CLAUDE.md'), 'AGENTS.md'),
       makeFile([secB], '/repo/AGENTS.md'),
     ]);
     const jestConflict = issues.find(

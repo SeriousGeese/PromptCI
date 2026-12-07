@@ -21,6 +21,10 @@ import { sameSectionText } from './same-text.js';
 
 export { sameSectionText } from './same-text.js';
 import { importRecipeTarget, isImportOnlySection } from './mirror-import.js';
+import { agentList, agentsReading, alwaysLoadedFiles, buildLoadModel, coLoaded } from './load-model.js';
+import type { LoadModel } from './load-model.js';
+import { isOnDemandFileType } from './types.js';
+import { UNSCORED_TAG } from './health-score.js';
 
 /** Tag on the mirrored-instruction-files finding; the fix engine's import recipe keys on it. */
 export const MIRRORED_FILES_TAG = 'mirrored-files';
@@ -185,7 +189,9 @@ function clusterIssueId(keys: string[]): string {
  * - Exact normalised match → severity "high", confidence 0.95
  * - Jaccard ≥ 0.80         → severity "warning", confidence 0.75
  */
-export function detectDuplicates(files: InstructionFile[]): PromptCiIssue[] {
+export function detectDuplicates(files: InstructionFile[], model: LoadModel = buildLoadModel(files)): PromptCiIssue[] {
+  const fileByPath = new Map(files.map((f) => [f.path, f] as const));
+  const alwaysLoaded = alwaysLoadedFiles(model);
   // Flatten eligible sections.
   // Use the lower within-file threshold here; the cross-file threshold is
   // enforced per-pair in the comparison loop below.
@@ -376,12 +382,64 @@ export function detectDuplicates(files: InstructionFile[]): PromptCiIssue[] {
         : 'These sections appear highly similar. Consider consolidating them into one canonical location.') +
       (identical ? '' : ' The copies are not identical: they differ in places, so compare them before consolidating.');
 
+    // #270: what the copies cost depends on who loads them. Only copies one agent
+    // loads together cost tokens per session; commands and prompts load when invoked,
+    // and two tools' own files are each read by a different agent.
+    const clusterFiles = filePaths.map((p) => fileByPath.get(p)).filter((f): f is InstructionFile => f !== undefined);
+    const onDemand = clusterFiles.filter((f) => isOnDemandFileType(f.fileType));
+    const allOnDemand = clusterFiles.length > 0 && onDemand.length === clusterFiles.length;
+    const someOnDemand = onDemand.length > 0 && !allOnDemand;
+    const apartAcrossTools =
+      onDemand.length === 0 &&
+      clusterFiles.length === filePaths.length &&
+      clusterFiles.length > 1 &&
+      clusterFiles.every((f) => alwaysLoaded.has(f)) &&
+      !clusterFiles.some((a, i) => clusterFiles.slice(i + 1).some((b) => coLoaded(model, a, b)));
+    const sameText = identical ? '' : 'The copies differ: decide which text is right before consolidating, since dropping a copy would discard the other. Then ';
+    let recommendation =
+      sameText +
+      `${identical ? 'Consolidate' : 'consolidate'} these sections into one canonical location (e.g. AGENTS.md) to save ~${duplicateTokens} tokens per session. ` +
+      'A repository-root CLAUDE.md can load AGENTS.md with an `@AGENTS.md` line, but only a session started at the ' +
+      'repository root loads it without asking (from a subdirectory it is an external import that needs a one-time ' +
+      'approval); when the whole file would be the same, a symlink to AGENTS.md also works. A sentence telling the ' +
+      'agent to read AGENTS.md works only if it decides to open the file, and a markdown link is not loaded at all. ' +
+      'If both copies are intentional, add a comment clarifying the distinction.';
+    let clusterSummary = summary;
+    if (allOnDemand) {
+      clusterSummary +=
+        ' Every copy is in a command or prompt, loaded only when it is invoked, so this costs no tokens on ordinary turns; ' +
+        'the risk is that the copies drift apart.';
+      recommendation =
+        'If the copies should stay the same, keep one and have the others say where it is (or accept the repetition: ' +
+        'each command loads alone). Do not move the text into AGENTS.md, CLAUDE.md or another always-loaded file: that ' +
+        'would load it on every turn instead of only when a command runs.';
+    } else if (someOnDemand) {
+      clusterSummary +=
+        ' Some copies are in a command or prompt, which the agent loads on top of its always-loaded instructions when it is invoked.';
+      recommendation =
+        sameText +
+        `the copy in ${onDemand.map((f) => path.basename(f.path)).join(', ')} repeats text the agent already has on every turn, ` +
+        `about ${duplicateTokens} tokens each time the command runs: drop it from the command, or keep it there only if the ` +
+        'command deliberately words it differently. Do not move command text into an always-loaded file.';
+      if (sameText === '') recommendation = recommendation.charAt(0).toUpperCase() + recommendation.slice(1);
+    } else if (apartAcrossTools) {
+      const sides = clusterFiles.map((f) => `${path.basename(f.path)} (${agentList(agentsReading(model, f))})`);
+      clusterSummary += ` No single agent loads these copies together: ${sides.join(', ')}.`;
+      recommendation =
+        sameText +
+        `${identical ? 'Keep' : 'keep'} one canonical copy so the tools cannot drift apart. No agent loads both copies, so this ` +
+        'saves no tokens per session. A CLAUDE.md or GEMINI.md reads another file only through an @ import (`@AGENTS.md`); ' +
+        'tools that read AGENTS.md need no copy at all. A markdown link is not loaded. If both copies are intentional, ' +
+        'add a comment clarifying the distinction.';
+    }
+
     issues.push({
       id: clusterIssueId(keys),
-      severity,
+      severity: allOnDemand ? 'info' : severity,
+      ...(allOnDemand ? { tags: [UNSCORED_TAG] } : {}),
       category: 'duplicate',
       title,
-      summary,
+      summary: clusterSummary,
       filePaths,
       locations: sections.map((s) => ({
         filePath: s.filePath,
@@ -394,16 +452,7 @@ export function detectDuplicates(files: InstructionFile[]): PromptCiIssue[] {
         snippet(sections[0]!.normalizedText, 200),
         `Duplicated size: ~${duplicateTokens} tokens`,
       ],
-      recommendation:
-        (identical
-          ? ''
-          : 'The copies differ: decide which text is right before consolidating, since dropping a copy would discard the other. Then ') +
-        `${identical ? 'Consolidate' : 'consolidate'} these sections into one canonical location (e.g. AGENTS.md) to save ~${duplicateTokens} tokens per session. ` +
-        'A repository-root CLAUDE.md can load AGENTS.md with an `@AGENTS.md` line, but only a session started at the ' +
-        'repository root loads it without asking (from a subdirectory it is an external import that needs a one-time ' +
-        'approval); when the whole file would be the same, a symlink to AGENTS.md also works. A sentence telling the ' +
-        'agent to read AGENTS.md works only if it decides to open the file, and a markdown link is not loaded at all. ' +
-        'If both copies are intentional, add a comment clarifying the distinction.',
+      recommendation,
       // pcic-1ik0.10: advisory. Replacing ONE section of a file with a pointer
       // drops it from the agent's context (no tool loads a markdown link), and
       // an import would load the whole canonical file, not just this section.

@@ -54,7 +54,7 @@ const INLINE_IMPORT_RE = /(?:^|\s)@((?:\\ |\S)+)/g;
  * caller keeps only targets that are scanned files. A separate reader from
  * mirror-import's own-line one, which the fix engine and other detectors share.
  */
-function inlineImports(fileRel: string, content: string): string[] {
+export function inlineImports(fileRel: string, content: string): string[] {
   const dir = path.posix.dirname(fileRel);
   const lines = content.split(/\r?\n/);
   const live = liveLines(content);
@@ -76,8 +76,8 @@ function startsImportWalk(file: InstructionFile): boolean {
   const rel = fileIdPath(file);
   if (importingToolFor(file.path) !== undefined) return ruleActivation(file) === 'always';
   if (rel === 'AGENTS.md') return true;
-  // A rule with `paths:` frontmatter loads only when matching files are open.
-  return /^\.claude\/rules\/.+\.md$/.test(rel) && !/^---\r?\n[\s\S]*?^paths[ \t]*:/m.test(file.content);
+  // A rule with `paths:` frontmatter loads only when matching files are open (rule-activation.ts).
+  return /^\.claude\/rules\/.+\.md$/.test(rel) && ruleActivation(file) === 'always';
 }
 
 /** Repo-relative paths of the scanned files an always-loaded file imports, directly or through up to 4 hops. */

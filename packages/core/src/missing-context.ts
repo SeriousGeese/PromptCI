@@ -422,7 +422,7 @@ const CROSS_FILE_TOPICS: Array<{
  * there is visible to it and the check stays silent. It only speaks when the other
  * files are ones Copilot does not read (Cursor or Windsurf rules, say).
  */
-function checkCopilotTopicSilences(files: InstructionFile[]): PromptCiIssue[] {
+export function checkCopilotTopicSilences(files: InstructionFile[]): PromptCiIssue[] {
   const normalizedPath = (file: InstructionFile) => file.path.replace(/\\/g, '/').toLowerCase();
   const isRootCopilotFile = (file: InstructionFile) => {
     const normalized = normalizedPath(file);
@@ -488,6 +488,12 @@ function checkCopilotTopicSilences(files: InstructionFile[]): PromptCiIssue[] {
 export function detectMissingContext(
   files: InstructionFile[],
   projectType: ProjectType,
+  /**
+   * #270: false when `files` is one agent's coverage group. The Copilot check
+   * compares Copilot's files with other tools' files, so it needs every scanned
+   * file and the caller runs it once on its own.
+   */
+  options: { copilotSilences?: boolean } = {},
 ): PromptCiIssue[] {
   const issues: PromptCiIssue[] = [];
 
@@ -511,7 +517,7 @@ export function detectMissingContext(
   if (envVarIssue) issues.push(envVarIssue);
 
   // BUG-010: copilot-instructions.md missing topics covered by other files
-  issues.push(...checkCopilotTopicSilences(files));
+  if (options.copilotSilences !== false) issues.push(...checkCopilotTopicSilences(files));
 
   // ── Project-type-specific checks ──────────────────────────────────────────
   if (projectType === 'auto' || projectType === 'unknown') return issues;

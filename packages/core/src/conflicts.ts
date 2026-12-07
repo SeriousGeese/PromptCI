@@ -20,7 +20,56 @@ import type { InstructionFile, InstructionSection, PromptCiIssue } from './types
 import { legacyFingerprint } from './baseline.js';
 import { blankCodeBlockLines, stripCodeBlocks } from './markdown-fences.js';
 import { sectionIdPath } from './finding-id.js';
-import { neverLoadedTogether } from './rule-activation.js';
+import { neverLoadedTogether, ruleActivation } from './rule-activation.js';
+import { agentList, agentsReading, buildLoadModel, coLoaded } from './load-model.js';
+import type { LoadModel } from './load-model.js';
+import { isOnDemandFileType } from './types.js';
+import { UNSCORED_TAG } from './health-score.js';
+
+/**
+ * #270: why two files that disagree are not a contradiction one agent sees, or
+ * undefined when some agent loads both together. A command or prompt is the task
+ * at hand when it is invoked; two tools' own files are drift between tools.
+ */
+function notCoLoadedReason(model: LoadModel, files: readonly InstructionFile[], known = false): string | undefined {
+  for (let i = 0; i < files.length && !known; i++) {
+    for (let j = i + 1; j < files.length; j++) {
+      if (coLoaded(model, files[i]!, files[j]!)) return undefined;
+    }
+  }
+  if (files.some((f) => isOnDemandFileType(f.fileType))) {
+    return (
+      'One side is a command or prompt, loaded only when it is invoked, so an agent reads it as the task at hand ' +
+      'rather than as a standing rule beside the other.'
+    );
+  }
+  const readers = files.map((f) => agentsReading(model, f));
+  if (readers.every((r) => r.length > 0)) {
+    const sides = files.map((f, i) => `${path.basename(f.path)} is read by ${agentList(readers[i]!)}`);
+    return `No single agent loads these files together (${sides.join('; ')}), so this is drift between tools rather than a contradiction one agent sees.`;
+  }
+  return 'No single agent loads these files together, so no agent sees both statements at once.';
+}
+
+/**
+ * Demote a conflict between files no agent loads together (#270) to an unscored
+ * info finding: still worth knowing, as drift between tools or between a task
+ * prompt and the rulebook, but not a contradiction in any agent's context.
+ */
+function demoteIfApart(issue: PromptCiIssue, model: LoadModel, files: readonly InstructionFile[], known = false): PromptCiIssue {
+  const reason = notCoLoadedReason(model, files, known);
+  if (reason === undefined) return issue;
+  return {
+    ...issue,
+    severity: 'info',
+    summary: `${issue.summary} ${reason}`,
+    recommendation:
+      'Decide which statement is correct and make each file say it, or say in the command that it deliberately ' +
+      "overrides the rule for that task. Point a tool's file only at a file that tool reads (a CLAUDE.md or " +
+      'GEMINI.md reads another file only through an @ import).',
+    tags: [...(issue.tags ?? []), UNSCORED_TAG],
+  };
+}
 
 /**
  * C2: previously a 50-char floor dropped every section shorter than that —
@@ -760,7 +809,7 @@ function firstAbove(list: readonly number[], value: number): number {
  *   confidence ≥ 0.7 → "high"
  *   confidence < 0.7  → "warning"
  */
-export function detectConflicts(files: InstructionFile[]): PromptCiIssue[] {
+export function detectConflicts(files: InstructionFile[], model: LoadModel = buildLoadModel(files)): PromptCiIssue[] {
   const sections: InstructionSection[] = [];
   for (const file of files) {
     for (const section of file.sections) {
@@ -934,6 +983,7 @@ export function detectConflicts(files: InstructionFile[]): PromptCiIssue[] {
       const evidence = [pos.matchedLine, neg.matchedLine];
       const filePaths = Array.from(new Set([pos.section.filePath, neg.section.filePath]));
 
+      const before = issues.length;
       issues.push({
         id,
         severity,
@@ -962,6 +1012,9 @@ export function detectConflicts(files: InstructionFile[]): PromptCiIssue[] {
           'Review these instructions together and consolidate into one clear directive.',
         confidence,
       });
+      const pf = fileByPath.get(pos.section.filePath);
+      const nf = fileByPath.get(neg.section.filePath);
+      if (pf && nf) issues[before] = demoteIfApart(issues[before]!, model, [pf, nf]);
     }
   }
 
@@ -1034,7 +1087,9 @@ export function detectConflicts(files: InstructionFile[]): PromptCiIssue[] {
 
         const filePaths = Array.from(new Set([pos.section.filePath, neg.section.filePath]));
 
-        issues.push({
+        const pf = fileByPath.get(pos.section.filePath);
+        const nf = fileByPath.get(neg.section.filePath);
+        const crossPair: PromptCiIssue = {
           id,
           severity: 'warning',
           category: 'conflict',
@@ -1054,7 +1109,8 @@ export function detectConflicts(files: InstructionFile[]): PromptCiIssue[] {
           evidence: [pos.matchedLine, neg.matchedLine],
           recommendation: 'Review these instructions together and consolidate into one clear directive.',
           confidence: 0.5,
-        });
+        };
+        issues.push(pf && nf ? demoteIfApart(crossPair, model, [pf, nf]) : crossPair);
       }
     }
   }
@@ -1327,7 +1383,7 @@ function versionConflictId(framework: string, versions: string[]): string {
  *
  * Confidence 0.75 → severity "high".
  */
-export function detectVersionConflicts(files: InstructionFile[]): PromptCiIssue[] {
+export function detectVersionConflicts(files: InstructionFile[], model: LoadModel = buildLoadModel(files)): PromptCiIssue[] {
   if (files.length < 2) return [];
 
   // Per-file maps: filePath → (frameworkName → version → declaration). Code blocks are blanked, not
@@ -1378,12 +1434,32 @@ export function detectVersionConflicts(files: InstructionFile[]): PromptCiIssue[
     if (allSameFile) continue;
 
     const id = versionConflictId(framework, allVersions);
+    const fileByPathV = new Map(files.map((f) => [f.path, f] as const));
+    // #270: the conflict is one an agent sees only when it loads two files that
+    // name different versions together (or one file names both).
+    const seenTogether = allVersions.some((v, i) =>
+      allVersions.slice(i + 1).some((w) =>
+        verMap.get(v)!.some((pa) =>
+          verMap.get(w)!.some((pb) => {
+            const fa = fileByPathV.get(pa);
+            const fb = fileByPathV.get(pb);
+            return fa !== undefined && fb !== undefined && coLoaded(model, fa, fb);
+          }),
+        ),
+      ),
+    );
+    const involved = allFilePaths.map((fp) => fileByPathV.get(fp)).filter((f): f is InstructionFile => f !== undefined);
+    // A scoped rule may name its own version on purpose (a legacy package's runtime).
+    const scopedNote = involved.some((f) => ruleActivation(f) === 'scoped')
+      ? ' One of these files is a rule loaded only for some files or modes; if it names a different version on purpose ' +
+        'for that part of the repository, say so in it rather than removing it.'
+      : '';
 
     const evidence = allVersions.map(
       (v) => `${framework} ${v} referenced in: ${verMap.get(v)!.map(import_path).join(', ')}`,
     );
 
-    issues.push({
+    const versionIssue: PromptCiIssue = {
       id,
       severity: 'high',
       category: 'conflict',
@@ -1400,9 +1476,10 @@ export function detectVersionConflicts(files: InstructionFile[]): PromptCiIssue[
       evidence,
       recommendation:
         `Ensure all instruction files agree on which version of ${framework} this project targets. ` +
-        `Remove or update whichever reference is out of date.`,
+        `Remove or update whichever reference is out of date.${scopedNote}`,
       confidence: 0.75,
-    });
+    };
+    issues.push(seenTogether ? versionIssue : demoteIfApart(versionIssue, model, involved, true));
   }
 
   return issues;
@@ -1514,7 +1591,7 @@ function hasDirectiveNearTerm(content: string, termRe: RegExp): boolean {
  *
  * Confidence: 0.6 (warning).
  */
-export function detectCompetingTechConflicts(files: InstructionFile[]): PromptCiIssue[] {
+export function detectCompetingTechConflicts(files: InstructionFile[], model: LoadModel = buildLoadModel(files)): PromptCiIssue[] {
   if (files.length < 2) return [];
 
   const issues: PromptCiIssue[] = [];
@@ -1551,7 +1628,10 @@ export function detectCompetingTechConflicts(files: InstructionFile[]): PromptCi
     const allFilePaths = [...new Set([...filesWithA, ...filesWithB].map((f) => f.path))];
     const id = `competing-tech-${crypto.createHash('sha1').update(pairKey).digest('hex').slice(0, 12)}`;
 
-    issues.push({
+    // #270: an agent sees the clash only when it loads a file naming one choice
+    // together with a different file naming the other.
+    const seenTogether = filesWithA.some((fa) => filesWithB.some((fb) => fa !== fb && coLoaded(model, fa, fb)));
+    const techIssue: PromptCiIssue = {
       id,
       severity: 'warning',
       category: 'conflict',
@@ -1569,7 +1649,8 @@ export function detectCompetingTechConflicts(files: InstructionFile[]): PromptCi
         `Review both instruction files and decide which ${pair.dimension} is canonical. ` +
         `Remove or update whichever reference contradicts the team's actual choice.`,
       confidence: 0.6,
-    });
+    };
+    issues.push(seenTogether ? techIssue : demoteIfApart(techIssue, model, [...new Set([...filesWithA, ...filesWithB])], true));
   }
 
   return issues;

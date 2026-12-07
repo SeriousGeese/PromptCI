@@ -267,6 +267,17 @@ describe('scan() over fixture-agent-formats', () => {
     expect(scanned).toEqual(
       expect.arrayContaining(['GEMINI.md', '.clinerules/01-style.md', 'SOUL.md', 'USER.md', 'TOOLS.md']),
     );
-    expect(report.metrics?.instructionFileCount).toBe(scanned.length);
+    // #270: the headline count is the largest per-agent context, not every scanned
+    // file (Gemini CLI never reads .clinerules, Cline never reads GEMINI.md). Each new
+    // format still counts, in the context of the agent that reads it.
+    const contexts = report.metrics?.agentContexts ?? [];
+    expect(contexts.map((c) => c.agent)).toEqual(
+      expect.arrayContaining(['Gemini CLI', 'Cline', 'persona-file agents']),
+    );
+    const largest = Math.max(...contexts.map((c) => c.estimatedTokens));
+    expect(report.metrics?.estimatedInstructionTokens).toBe(largest);
+    expect(report.metrics?.instructionFileCount).toBe(
+      contexts.find((c) => c.estimatedTokens === largest)?.fileCount,
+    );
   });
 });

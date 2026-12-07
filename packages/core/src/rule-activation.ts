@@ -17,17 +17,22 @@
  *    frontmatter); `fileMatch`, `manual` and `auto` are conditional.
  *  - Roo Code: `.roo/rules-<mode>/` and `.roorules-<mode>` apply only in that mode;
  *    every other Roo Code rule file (an `.mdc` one too) is always loaded.
+ *  - Claude Code `.claude/rules/*.md`: `paths:` (a glob list) loads the rule only
+ *    when Claude reads or edits a matching file; without it the rule loads at
+ *    launch. `paths` is the only frontmatter key Claude Code reads from a rule (#270).
  *  - Copilot `.instructions.md`, Cursor and any other rule file without a format
  *    of its own: `applyTo:` or `globs:` with a value scopes it, unless
  *    `alwaysApply: true` says otherwise. Amazon Q and Junie document no
  *    frontmatter, so their files are always loaded; Kiro and Windsurf decide by
  *    `inclusion` / `trigger` alone.
  *
- * Two scoped rules with different scopes (two Roo Code modes, two Kiro
- * fileMatchPatterns, two Copilot applyTo or Cursor globs) are never loaded
- * together, so they cannot contradict each other in one request
- * ({@link neverLoadedTogether}). Codex reads AGENTS.override.md instead of the
- * AGENTS.md in the same directory ({@link agentsOverridePairs}).
+ * Two scoped rules whose scopes provably never overlap (two Roo Code modes, or
+ * file patterns under different literal directories or with different literal
+ * extensions) are never loaded together, so they cannot contradict each other in
+ * one request ({@link neverLoadedTogether}). Patterns that merely differ
+ * (`**`/`*.ts` and `src/**`) can match the same file and count as loaded
+ * together (#270). Codex reads AGENTS.override.md instead of the AGENTS.md in the
+ * same directory ({@link agentsOverridePairs}).
  *
  * Deterministic and offline: it reads only the file's own path and text.
  */
@@ -108,10 +113,20 @@ const ROO_MODE_RULE_RE = new RegExp(`^(?:\\.roo/rules-([^/]+)/|\\.roorules-(${RO
 
 type ActivationInput = Pick<InstructionFile, 'path' | 'relativePath' | 'fileType' | 'content'>;
 
+/** A Claude Code rule file: `.claude/rules/**` at the root or in a subdirectory. */
+const CLAUDE_RULE_RE = /(?:^|\/)\.claude\/rules\//;
+
+/** True for a Claude Code `.claude/rules/` file. */
+export function isClaudeRuleFile(file: Pick<InstructionFile, 'path' | 'relativePath'>): boolean {
+  return CLAUDE_RULE_RE.test(fileIdPath(file));
+}
+
 /** When the tool that reads `file` loads it; see the module doc for each format. */
 export function ruleActivation(file: ActivationInput): RuleActivation {
   const rel = fileIdPath(file);
   const fm = frontmatterOf(file.content);
+  // Claude Code reads `paths` and nothing else from a rule's frontmatter.
+  if (file.fileType === 'claude' && CLAUDE_RULE_RE.test(rel)) return listValue(fm, 'paths') !== undefined ? 'scoped' : 'always';
   const alwaysApply = ALWAYS_APPLY_RE.test(fm);
   // Roo Code reads every file of its rule directories whatever the extension or
   // frontmatter; only the mode-specific directories and files are scoped.
@@ -134,6 +149,20 @@ export function ruleActivation(file: ActivationInput): RuleActivation {
 }
 
 /**
+ * The activation releases before #270 gave a file: they did not read Claude Code's
+ * `paths:` frontmatter, so a `.claude/rules` file was scoped only by `globs` /
+ * `applyTo` like any other. Used for nothing but the fingerprint basis that keeps
+ * a pre-#270 baseline matching the total-context finding (context-bloat.ts).
+ */
+export function preLoadModelActivation(file: ActivationInput): RuleActivation {
+  if (file.fileType === 'claude' && CLAUDE_RULE_RE.test(fileIdPath(file))) {
+    const fm = frontmatterOf(file.content);
+    return ALWAYS_APPLY_RE.test(fm) || !SCOPE_KEY_RE.test(fm) ? 'always' : 'scoped';
+  }
+  return ruleActivation(file);
+}
+
+/**
  * What a scoped rule is scoped to, comparable between files: `mode:<slug>` for a
  * Roo Code mode rule, `files:<patterns>` for a Kiro fileMatchPattern, a Windsurf
  * glob trigger's `globs`, a Copilot `applyTo` or a Cursor/other `globs`.
@@ -149,7 +178,9 @@ export function ruleScopeKey(file: ActivationInput): string | undefined {
   if (ruleActivation(file) !== 'scoped') return undefined;
   const fm = frontmatterOf(file.content);
   let patterns: string | undefined;
-  if (file.fileType === 'kiro') {
+  if (file.fileType === 'claude' && CLAUDE_RULE_RE.test(rel)) {
+    patterns = listValue(fm, 'paths');
+  } else if (file.fileType === 'kiro') {
     patterns = scalar(fm, 'inclusion') === 'filematch' ? listValue(fm, 'fileMatchPattern') : undefined;
   } else if (file.fileType === 'windsurf') {
     patterns = scalar(fm, 'trigger') === 'glob' ? listValue(fm, 'globs') : undefined;
@@ -159,16 +190,65 @@ export function ruleScopeKey(file: ActivationInput): string | undefined {
   return patterns === undefined ? undefined : `files:${patterns}`;
 }
 
+/** A glob's literal directory prefix (`src/app/` of `src/app/**`/`*.ts`), '' when it starts with a wildcard. */
+function literalDirPrefix(pattern: string): string {
+  const p = pattern.replace(/^\.\//, '').replace(/^\//, '');
+  const wild = p.search(/[*?[{!]/);
+  const literal = wild === -1 ? p : p.slice(0, wild);
+  const slash = literal.lastIndexOf('/');
+  // A pattern with no wildcard names one file: its whole path is the prefix.
+  if (wild === -1) return p;
+  return slash === -1 ? '' : literal.slice(0, slash + 1);
+}
+
+/** A glob's literal extension (`ts` of `*.ts`), undefined when the last segment is not `*.<ext>`. */
+function literalExtension(pattern: string): string | undefined {
+  const last = pattern.slice(pattern.lastIndexOf('/') + 1);
+  return /^\*\.([A-Za-z0-9]+)$/.exec(last)?.[1]?.toLowerCase();
+}
+
 /**
- * True when two different files are scoped rules with different scopes, so no
- * single request loads both: two Roo Code modes, or two file patterns. A conflict
- * between them is not one an agent ever sees.
+ * True only when no path can match both globs: their literal directory prefixes
+ * diverge (`src/` and `docs/`), or each ends in a different literal extension
+ * (`*.ts` and `*.py`). Anything else may overlap (#270).
+ */
+function globsDisjoint(a: string, b: string): boolean {
+  const pa = literalDirPrefix(a);
+  const pb = literalDirPrefix(b);
+  if (pa !== '' && pb !== '' && !pa.startsWith(pb) && !pb.startsWith(pa)) return true;
+  const ea = literalExtension(a);
+  const eb = literalExtension(b);
+  return ea !== undefined && eb !== undefined && ea !== eb;
+}
+
+/**
+ * True when two scope keys provably select nothing in common: two different Roo
+ * Code modes, or two file-pattern lists where every pattern of one is disjoint
+ * from every pattern of the other. When unsure, the scopes overlap.
+ */
+export function scopesDisjoint(keyA: string, keyB: string): boolean {
+  if (keyA === keyB) return false;
+  if (keyA.startsWith('mode:') && keyB.startsWith('mode:')) return true;
+  if (!keyA.startsWith('files:') || !keyB.startsWith('files:')) return false;
+  const listA = keyA.slice('files:'.length).split(',');
+  const listB = keyB.slice('files:'.length).split(',');
+  // A brace list (`{a,b}`) is split by the comma join above, so a pattern holding
+  // a brace is not compared at all.
+  if ([...listA, ...listB].some((p) => /[{}]/.test(p))) return false;
+  return listA.every((pa) => listB.every((pb) => globsDisjoint(pa, pb)));
+}
+
+/**
+ * True when two different files are scoped rules whose scopes never overlap, so
+ * no single request loads both: two Roo Code modes, or file patterns that cannot
+ * match the same path (#270: `**`/`*.ts` and `src/**` both load for `src/a.ts`,
+ * so they are NOT apart). A conflict between such files is not one an agent ever sees.
  */
 export function neverLoadedTogether(a: ActivationInput, b: ActivationInput): boolean {
   if (a === b || fileIdPath(a) === fileIdPath(b)) return false;
   const keyA = ruleScopeKey(a);
   const keyB = ruleScopeKey(b);
-  return keyA !== undefined && keyB !== undefined && keyA !== keyB;
+  return keyA !== undefined && keyB !== undefined && scopesDisjoint(keyA, keyB);
 }
 
 /**

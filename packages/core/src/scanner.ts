@@ -88,7 +88,16 @@ function deriveFileType(relPath: string): FileType {
   // always-loaded prose — the ai_config detectors audit them structurally.
   if (norm.includes('/.claude/agents/')) return 'agent';
   if (norm.includes('/.claude/skills/')) return 'skill';
-  if (base === 'CLAUDE.md' || norm.includes('/.claude/')) return 'claude';
+  // #270: of the rest of `.claude/`, only memory files (CLAUDE.md, CLAUDE.local.md,
+  // `.claude/CLAUDE.md`) and `.claude/rules/` are loaded by Claude Code on its own.
+  // A custom slash command's body is loaded when the command is invoked and an
+  // output style's when it is selected ('command'): task prompts, not the rulebook.
+  // Anything else there (plans, notes) is a document no agent loads unless a memory
+  // file imports it ('docs'). Before #270 all of these were 'claude' and counted as
+  // context every turn.
+  if (base === 'CLAUDE.md' || base === 'CLAUDE.local.md' || norm.includes('/.claude/rules/')) return 'claude';
+  if (norm.includes('/.claude/commands/') || norm.includes('/.claude/output-styles/')) return 'command';
+  if (norm.includes('/.claude/')) return 'docs';
   if (base === 'README.md') return 'readme';
   if (norm.includes('/docs/') && base.endsWith('.md')) return 'docs';
   if ((norm.includes('/ai/') || norm.includes('/prompts/')) && base.endsWith('.md')) return 'prompt';
