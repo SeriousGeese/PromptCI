@@ -25,6 +25,7 @@
 import * as crypto from 'node:crypto';
 import * as path from 'node:path';
 import type { InstructionFile, PromptCiIssue } from './types.js';
+import { isOnDemandFileType } from './types.js';
 import { stripCodeBlocks } from './markdown-fences.js';
 import { fileIdPath } from './finding-id.js';
 import { legacyFingerprint } from './baseline.js';
@@ -35,6 +36,8 @@ import { importingToolFor, resolvedImports } from './mirror-import.js';
 import type { RepoTree } from './repo-tree.js';
 import { inOrderOnOneLine } from './linear-text.js';
 import type { TextMatcher } from './linear-text.js';
+import { AGENT_IDS, agentList, coverageGroups } from './load-model.js';
+import type { LoadModel } from './load-model.js';
 
 // ── Practice checks ──────────────────────────────────────────────────────────
 
@@ -469,7 +472,8 @@ function isClaudeInstructionsFile(file: InstructionFile): boolean {
  * an agent reads for its standing instructions, so it is no per-agent target.
  */
 function isTaskPromptFile(file: InstructionFile): boolean {
-  return /(?:^|\/)\.claude\/commands\//.test(fileIdPath(file));
+  // #270: commands, output styles and prompts are typed on demand by the scanner.
+  return isOnDemandFileType(file.fileType) || /(?:^|\/)\.claude\/commands\//.test(fileIdPath(file));
 }
 
 /**
@@ -813,37 +817,71 @@ function unreadImportIssue(file: InstructionFile, target: string): PromptCiIssue
   };
 }
 
+/** The practices no file of `files` states, judged on their combined text. */
+function missingChecks(files: readonly InstructionFile[]): PracticeCheck[] {
+  const combinedContent = files.map((f) => f.content).join('\n');
+  const combinedContentNoChecklists = stripChecklistLines(combinedContent);
+  return CHECKS.filter((check) => {
+    // BUG-002: Verification loop requires an imperative agent directive, not a checklist item.
+    const contentToSearch = check.id === 'no-verification-loop' ? combinedContentNoChecklists : combinedContent;
+    return !matchesAny(contentToSearch, check.patterns);
+  });
+}
+
+/** The repository-level "common agent-practice guidance was not found" check over one set of files. */
+export function detectMissingPractices(files: InstructionFile[]): PromptCiIssue[] {
+  if (files.length === 0) return [];
+  const missing = missingChecks(files);
+  return missing.length > 0 ? [missingPracticesIssue(missing, files.length, files.map((f) => f.path))] : [];
+}
+
+/**
+ * #270: the same check judged per agent. A practice counts as stated for an agent
+ * only when a file that agent reads states it, so one only GEMINI.md or a command
+ * states no longer counts for Claude Code. The finding lists every practice some
+ * agent lacks and, for one only some agents lack, which ones. Its id and file list
+ * are the all-files ones, so a committed baseline keeps matching.
+ */
+export function detectMissingPracticesPerAgent(model: LoadModel): PromptCiIssue[] {
+  const all = [...model.files];
+  if (all.length === 0) return [];
+  const groups = coverageGroups(model).map((g) => ({ agents: g.agents, missing: new Set(missingChecks(g.files)) }));
+  const union = CHECKS.filter((check) => groups.some((g) => g.missing.has(check)));
+  if (union.length === 0) return [];
+  const issue = missingPracticesIssue(union, all.length, all.map((f) => f.path));
+  const partial = union.filter((check) => groups.some((g) => !g.missing.has(check)));
+  if (partial.length === 0) return [issue];
+  const lackedBy = (check: PracticeCheck) =>
+    agentList(AGENT_IDS.filter((a) => groups.some((g) => g.missing.has(check) && g.agents.includes(a))));
+  return [
+    {
+      ...issue,
+      summary:
+        `${issue.summary} Judged per agent, since each agent reads only its own files: ` +
+        `${partial.map((check) => `${check.label} is missing for ${lackedBy(check)}`).join('; ')}.`,
+    },
+  ];
+}
+
 export function detectAgentPractices(
   files: InstructionFile[],
   aliases: InstructionFile[] = [],
   /** The scan's view of the repository, to resolve an `@` import of a file outside the scanned set (#205). */
   tree?: RepoTree,
+  /** False when the caller runs detectMissingPractices itself, per agent (#270). */
+  options: { combined?: boolean } = {},
 ): PromptCiIssue[] {
   if (files.length === 0) return [];
   // Files the per-agent checks run over: every scanned file plus the symlink aliases that are a different tool's file.
   const targetFiles = [...files, ...aliasesWithNewTarget(files, aliases)];
 
   const issues: PromptCiIssue[] = [];
-  const combinedContent = files.map((f) => f.content).join('\n');
-  // BUG-002: For the verification-loop check, strip human-facing checklist items
-  // (lines like "- [ ] Run pnpm test") so that a PR checklist doesn't satisfy the
-  // requirement for an agent behavioral directive.
-  const combinedContentNoChecklists = stripChecklistLines(combinedContent);
-  const allFilePaths = files.map((f) => f.path);
-
   // ── Per-practice checks (scan combined content) ───────────────────────────
   // pcic-1ik0.3 (PromptCI#158): one info finding per repository listing every
   // practice not found, left out of the health score. In a 43-repository corpus
   // each practice was missing from nearly every repository, so seven separate
   // findings said little about any one repository and set its score.
-  const missing = CHECKS.filter((check) => {
-    // BUG-002: Verification loop requires an imperative agent directive, not a checklist item.
-    const contentToSearch = check.id === 'no-verification-loop'
-      ? combinedContentNoChecklists
-      : combinedContent;
-    return !matchesAny(contentToSearch, check.patterns);
-  });
-  if (missing.length > 0) issues.push(missingPracticesIssue(missing, files.length, allFilePaths));
+  if (options.combined !== false) issues.push(...detectMissingPractices(files));
 
   // ── Per-file behavioral gap check for tool-specific files ──────────────────
   // Tool-specific files must stand alone. If CLAUDE.md has no behavioral rules

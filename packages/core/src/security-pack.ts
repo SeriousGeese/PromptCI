@@ -1,6 +1,8 @@
 import * as crypto from 'node:crypto';
 import * as path from 'node:path';
 import type { PromptCiIssue } from './types.js';
+import { isOnDemandFileType } from './types.js';
+import { UNSCORED_TAG } from './health-score.js';
 import type { RepoContext } from './repo-context.js';
 import { matchEvidence } from './evidence.js';
 import { inOrderOnOneLine } from './linear-text.js';
@@ -566,14 +568,22 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
         ];
 
         if (!matchesAny(file.content, safetyPatterns)) {
+          // #270: in a command or prompt, run only when someone invokes it, the
+          // destructive step is usually the task itself rather than a standing rule.
+          const onDemand = isOnDemandFileType(file.fileType);
           issues.push({
             id: destructiveCommandIssueId(fileIdPath(file), cmd.name),
-            severity: 'warning',
+            severity: onDemand ? 'info' : 'warning',
+            ...(onDemand ? { tags: [UNSCORED_TAG] } : {}),
             category: 'security',
             title: `Destructive command "${cmd.name}" without safety language`,
             summary:
               `Instruction file contains a destructive command "${cmd.name}" but lacks ` +
-              `safety language (e.g., "Ask before running").`,
+              `safety language (e.g., "Ask before running").` +
+              (onDemand
+                ? ' The file is a command or prompt, run only when someone invokes it, so the destructive step may be ' +
+                  'the task itself; a confirmation step in the command is still worth considering.'
+                : ''),
             filePaths: [file.path],
             locations: [], // Could be improved with line numbers
             evidence: [`Destructive command "${cmd.name}" found in ${path.basename(file.path)} without safety language.`],

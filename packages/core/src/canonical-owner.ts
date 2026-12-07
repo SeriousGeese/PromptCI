@@ -4,6 +4,9 @@ import type { InstructionFile, PromptCiIssue } from './types.js';
 import { snippet } from './evidence.js';
 import { fileIdPath } from './finding-id.js';
 import { importingToolFor } from './mirror-import.js';
+import { agentList, agentsReading, buildLoadModel, coLoaded } from './load-model.js';
+import type { LoadModel } from './load-model.js';
+import { UNSCORED_TAG } from './health-score.js';
 
 /**
  * Canonical Owner and Forwarding Detector.
@@ -73,7 +76,7 @@ function sharedRulesAdvice(file: InstructionFile, canonical: InstructionFile): s
   );
 }
 
-export function detectCanonicalOwner(files: InstructionFile[]): PromptCiIssue[] {
+export function detectCanonicalOwner(files: InstructionFile[], model: LoadModel = buildLoadModel(files)): PromptCiIssue[] {
   if (files.length === 0) return [];
 
   const issues: PromptCiIssue[] = [];
@@ -90,15 +93,24 @@ export function detectCanonicalOwner(files: InstructionFile[]): PromptCiIssue[] 
   }
 
   if (filesWithAuthority.length > 1) {
+    // #270: two tools' own files each claiming to be canonical is drift between
+    // tools, not a precedence question any one agent faces, when no agent loads two
+    // of them together. The fallback model (no agent's own file) cannot show that.
+    const apart = !model.fallback && !filesWithAuthority.some((a, i) => filesWithAuthority.slice(i + 1).some((b) => coLoaded(model, a, b)));
+    const readers = filesWithAuthority.map((f) => `${path.basename(f.path)}: ${agentList(agentsReading(model, f)) || 'no agent on its own'}`);
     issues.push({
       id: issueId('ambiguous-authority'),
-      severity: 'warning',
+      severity: apart ? 'info' : 'warning',
+      ...(apart ? { tags: [UNSCORED_TAG] } : {}),
       category: 'structure',
       title: 'Ambiguous authority: multiple files claim to be canonical',
       summary:
         `Multiple files (${filesWithAuthority.map((f) => path.basename(f.path)).join(', ')}) ` +
         `claim to be the "canonical" or "authoritative" source of truth. ` +
-        `This leads to confusion about which instructions take precedence.`,
+        (apart
+          ? `No single agent loads two of them together (${readers.join('; ')}), so no agent has to choose between them; ` +
+            'the risk is that the copies drift apart.'
+          : `This leads to confusion about which instructions take precedence.`),
       filePaths: filesWithAuthority.map((f) => f.path),
       locations: filesWithAuthority.map((f) => ({ filePath: f.path })),
       // CO1: evidence is the SAME whole-content match the gate used (not a
@@ -183,6 +195,8 @@ export function detectCanonicalOwner(files: InstructionFile[]): PromptCiIssue[] 
               const hash = crypto.createHash('sha1').update(`canonical-owner:behavior-duplication:${fileIdPath(file)}`).digest('hex').slice(0, 12);
               const canonicalLabel = path.basename(primaryCanonical.path);
               const duplicateTokens = Math.round(section.text.length / 4);
+              // #270: only copies one agent loads together cost tokens per session.
+              const together = model.fallback || coLoaded(model, file, primaryCanonical);
               issues.push({
                 id: `behavior-duplication-${hash}`,
                 severity: 'info',
@@ -202,7 +216,10 @@ export function detectCanonicalOwner(files: InstructionFile[]): PromptCiIssue[] 
                 // Claude to read AGENTS.md works only if Claude decides to open
                 // the file; an @ import or a symlink is the documented way (#184).
                 recommendation:
-                  `Consider keeping the shared rules only in ${canonicalLabel} to save ~${duplicateTokens} tokens per session, ` +
+                  (together
+                    ? `Consider keeping the shared rules only in ${canonicalLabel} to save ~${duplicateTokens} tokens per session, `
+                    : `No agent loads both files, so this saves no tokens per session; to stop the copies drifting apart, ` +
+                      `consider keeping the shared rules only in ${canonicalLabel}, `) +
                   sharedRulesAdvice(file, primaryCanonical),
                 confidence: 0.8,
               });
