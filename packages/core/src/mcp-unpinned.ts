@@ -273,8 +273,22 @@ export function stripJsonc(raw: string): string {
   return out.replace(/,(\s*[}\]])/g, '$1');
 }
 
-function lineOfKey(raw: string, name: string): number {
-  const idx = raw.indexOf(JSON.stringify(name));
+/** Offset of `"key"` used as an object key (followed by `:`) at or after `from`, or -1. */
+function keyOffset(raw: string, key: string, from: number): number {
+  const quoted = JSON.stringify(key);
+  for (let idx = raw.indexOf(quoted, from); idx >= 0; idx = raw.indexOf(quoted, idx + 1)) {
+    let j = idx + quoted.length;
+    while (j < raw.length && /\s/.test(raw[j]!)) j++;
+    if (raw[j] === ':') return idx;
+  }
+  return -1;
+}
+
+/** Line of the server's key, looked up after its container key so an earlier value naming it is skipped. */
+function lineOfKey(raw: string, container: string, name: string): number {
+  const start = Math.max(0, keyOffset(raw, container, 0));
+  let idx = keyOffset(raw, name, start);
+  if (idx < 0) idx = keyOffset(raw, name, 0);
   if (idx < 0) return 1;
   let line = 1;
   for (let i = 0; i < idx; i++) if (raw.charCodeAt(i) === 10) line++;
@@ -304,7 +318,7 @@ export function jsonLaunches(raw: string, key: string): McpLaunch[] | undefined 
     // A remote entry (`type: "http"`, `"sse"`, …) connects to its `url`; a stray `command` on it is never run.
     if (typeof d.type === 'string' && d.type.toLowerCase() !== 'stdio') continue;
     const args = Array.isArray(d.args) ? d.args.filter((x): x is string => typeof x === 'string') : [];
-    out.push({ name, command: d.command, args, line: lineOfKey(raw, name) });
+    out.push({ name, command: d.command, args, line: lineOfKey(raw, key, name) });
   }
   return out;
 }

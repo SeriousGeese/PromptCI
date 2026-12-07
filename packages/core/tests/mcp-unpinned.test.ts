@@ -116,6 +116,22 @@ describe('config readers', () => {
     expect(jsonLaunches('{ "mcpServers": ', 'mcpServers')).toBeUndefined();
   });
 
+  it('places a server on its key line, not on an earlier value that names it', () => {
+    const raw = [
+      '{',
+      '  "note": "git",',
+      '  "mcpServers": {',
+      '    "other": { "command": "npx", "args": ["git"] },',
+      '    "git" : { "command": "uvx", "args": ["mcp-server-git"] }',
+      '  }',
+      '}',
+    ].join('\n');
+    expect(jsonLaunches(raw, 'mcpServers')!.map((l) => [l.name, l.line])).toEqual([
+      ['other', 4],
+      ['git', 5],
+    ]);
+  });
+
   it('reads Codex tables, multi-line arrays, quoted names, comments and inline tables', () => {
     const raw = [
       'model = "gpt-5"',
