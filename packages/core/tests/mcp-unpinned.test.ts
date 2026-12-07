@@ -86,6 +86,10 @@ describe('spec judges', () => {
     expect(unpinnedNpmSpec('@s/pkg@2.0.0')).toBeUndefined();
     expect(unpinnedPythonSpec('pkg ~= 1.0')).toContain('range');
     expect(unpinnedPythonSpec('pkg===1.0')).toBeUndefined();
+    expect(unpinnedPythonSpec('pkg==1.0.*')).toContain('wildcard');
+    expect(unpinnedPythonSpec('pkg == 2.*')).toContain('wildcard');
+    expect(unpinnedPythonSpec('pkg===1.0.*')).toBeUndefined();
+    expect(unpinnedPythonSpec('pkg==1.0.3')).toBeUndefined();
     expect(unpinnedImage('img')).toContain('no tag');
     expect(unpinnedImage('reg:5000/img')).toContain('no tag');
     expect(unpinnedImage('img:')).toContain(':latest');

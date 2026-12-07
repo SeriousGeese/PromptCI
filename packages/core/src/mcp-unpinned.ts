@@ -82,8 +82,12 @@ export function unpinnedPythonSpec(spec: string): string | undefined {
   const source = direct && /^(?:git\+|https?:)/i.test(direct[1]!) ? direct[1]! : spec;
   if (isGitSpec(source)) return unpinnedGit(source);
   if (/^https?:\/\//i.test(source)) return /\d+\.\d+/.test(source) ? undefined : 'an archive URL with no version';
-  const eq = /^[\w.[\],-]{1,200}\s*===?\s*([^\s,;]{1,100})$/.exec(spec);
-  if (eq) return undefined;
+  const eq = /^[\w.[\],-]{1,200}\s*(===?)\s*([^\s,;]{1,100})$/.exec(spec);
+  if (eq) {
+    // PEP 440: `==1.0.*` is a prefix match (a range); `===` compares the literal string.
+    if (eq[1] === '==' && eq[2]!.includes('*')) return `the wildcard version ==${eq[2]}`;
+    return undefined;
+  }
   const at = /^[\w.[\],-]{1,200}@([^\s]{1,100})$/.exec(spec);
   if (at) {
     const version = at[1]!;
