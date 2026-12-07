@@ -401,12 +401,13 @@ export function agentLoadedFiles(model: LoadModel): Set<InstructionFile> {
  * not provably apart. A file is always co-loaded with itself. A README or
  * CONTRIBUTING nothing imports is no per-turn cost, but agents routinely open it
  * (pcic-5rop.110, the stance coverageGroups takes too), so it may be read beside
- * any file: when unsure, co-loaded. A command or prompt, loaded only when invoked,
- * co-loads with nothing else.
+ * any file an agent loads: when unsure, co-loaded. A command or prompt, loaded
+ * only when invoked, co-loads with nothing else, a README included.
  */
 export function coLoaded(model: LoadModel, a: InstructionFile, b: InstructionFile): boolean {
   if (a === b) return true;
   if (neverLoadedTogether(a, b)) return false;
+  if (isOnDemandFileType(a.fileType) || isOnDemandFileType(b.fileType)) return false;
   if (model.referenceDocs.includes(a) || model.referenceDocs.includes(b)) return true;
   return model.sessions.some((s) => s.files.has(a) && s.files.has(b));
 }

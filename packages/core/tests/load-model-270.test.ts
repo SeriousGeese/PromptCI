@@ -423,6 +423,24 @@ describe('#270 second-pass review of PR #271', () => {
     expect(issue!.filePaths.map((p) => rel(root, p))).toEqual(['CLAUDE.md']);
   });
 
+  it('does not score a command against an un-imported README, while README against CLAUDE.md stays scored', async () => {
+    const withCommand = tmpRepo({
+      'CLAUDE.md': '# Project\n\nKeep handlers small.\n',
+      'README.md': '# Readme\n\n## Git\n\nAlways push directly to main.\n',
+      '.claude/commands/hotfix.md': '# Hotfix\n\n## Git\n\nNever push directly to main.\n',
+    });
+    const commandConflicts = (await scan({ repoPath: withCommand })).issues.filter((i) => i.category === 'conflict');
+    expect(commandConflicts.length).toBeGreaterThan(0);
+    for (const c of commandConflicts) expect(c.severity).toBe('info');
+
+    const withMemory = tmpRepo({
+      'CLAUDE.md': '# Project\n\n## Git\n\nNever push directly to main.\n',
+      'README.md': '# Readme\n\n## Git\n\nAlways push directly to main.\n',
+    });
+    const memoryConflicts = (await scan({ repoPath: withMemory })).issues.filter((i) => i.category === 'conflict');
+    expect(memoryConflicts.some((c) => c.severity !== 'info')).toBe(true);
+  });
+
   it('treats a nested .claude/rules directory as a place a Claude Code session starts', () => {
     const memory = file('CLAUDE.md', '# Project\n', 'claude');
     const nested = file('packages/api/.claude/rules/api.md', '# API\n', 'claude');
