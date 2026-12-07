@@ -365,6 +365,16 @@ describe('#270 cross-tool parity advice', () => {
       expect(p.recommendation).toMatch(/reads AGENTS\.md only through an @ import/);
     }
   });
+
+  it('writes the import relative to a .claude/CLAUDE.md, which imports the AGENTS.md above it', async () => {
+    const root = tmpRepo({
+      'AGENTS.md': '# Agents\n\n## Commands\n\nInstall dependencies with `pnpm install`.\n',
+      '.claude/CLAUDE.md': '# Claude\n\n## Commands\n\nInstall dependencies with `npm install`.\n',
+    });
+    const parity = (await scan({ repoPath: root })).issues.filter((i) => /AGENTS/.test(String(i.fixRecipe ?? '')));
+    expect(parity.length).toBeGreaterThan(0);
+    for (const p of parity) expect(p.fixRecipe).toBe('@../AGENTS.md');
+  });
 });
 
 describe('#270 metrics', () => {

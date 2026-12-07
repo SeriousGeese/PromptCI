@@ -68,11 +68,20 @@ import * as path from 'node:path';
  */
 function readsAgentsOnlyByImport(file: InstructionFile): boolean {
   if (importingToolFor(file.path) === undefined) return false;
-  const rel = fileIdPath(file);
+  return !inlineImports(fileIdPath(file), file.content).includes(owningAgentsMd(file));
+}
+
+/** The AGENTS.md of the directory a CLAUDE.md or GEMINI.md belongs to, repository-relative. */
+function owningAgentsMd(file: InstructionFile): string {
   // `.claude/CLAUDE.md` sits beside the AGENTS.md of the directory above `.claude/`.
-  const dir = path.posix.dirname(rel).replace(/(?:^|\/)\.claude$/, '');
-  const agents = dir === '' || dir === '.' ? 'AGENTS.md' : `${dir}/AGENTS.md`;
-  return !inlineImports(rel, file.content).includes(agents);
+  const dir = path.posix.dirname(fileIdPath(file)).replace(/(?:^|\/)\.claude$/, '');
+  return dir === '' || dir === '.' ? 'AGENTS.md' : `${dir}/AGENTS.md`;
+}
+
+/** The import line that loads that AGENTS.md, written relative to the importing file, as `@` imports resolve. */
+function agentsImportLine(file: InstructionFile): string {
+  const from = path.posix.dirname(fileIdPath(file));
+  return `@${path.posix.relative(from === '.' ? '' : from, owningAgentsMd(file))}`;
 }
 
 /** The file types that are one tool's own instruction file. */
@@ -513,7 +522,8 @@ export function detectCrossToolParity(files: InstructionFile[], options: CrossTo
     const unique = g.mentions.filter((m, i) => g.mentions.findIndex((o) => o.facts === m.facts && o.place.line === m.place.line) === i);
     const mentions = unique.sort((x, y) => (x.facts.label === y.facts.label ? x.place.line - y.place.line : x.facts.label < y.facts.label ? -1 : 1));
     const pointerText = `See AGENTS.md for ${g.dimension === 'forbidden path' ? 'paths that must not be edited' : g.dimension === 'test runner' ? 'how to run tests' : 'the package manager'}.`;
-    const needsImport = mentions.some((m) => !isAnchor(m.facts.file) && readsAgentsOnlyByImport(m.facts.file));
+    const importer = mentions.find((m) => !isAnchor(m.facts.file) && readsAgentsOnlyByImport(m.facts.file))?.facts.file;
+    const needsImport = importer !== undefined;
     issues.push({
       id: issueId(g.dimension, g.scope, g.key),
       severity: 'info',
@@ -535,7 +545,7 @@ export function detectCrossToolParity(files: InstructionFile[], options: CrossTo
             'line: a "See AGENTS.md" sentence would leave the rule out of that tool\'s context. The import loads all of AGENTS.md.'
           : ''),
       // Text to paste in place of the conflicting line, and nothing else.
-      fixRecipe: needsImport ? '@AGENTS.md' : pointerText,
+      fixRecipe: importer ? agentsImportLine(importer) : pointerText,
       tags: [UNSCORED_TAG],
       confidence: g.confidence,
     });
