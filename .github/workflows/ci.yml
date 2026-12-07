@@ -5,7 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-  # For dispatch_ci() in scripts/pr-review.sh: the auto-review bot's branch
+  # For dispatch_ci() in the PR reviewer (SeriousGeese/ci-tooling engine): its branch
   # pushes (base-sync merges, auto-review fixes) are made with GITHUB_TOKEN,
   # which GitHub excludes from push/pull_request triggers — so the bot
   # dispatches CI on the PR head ref explicitly after every push it makes.
@@ -107,7 +107,7 @@ jobs:
       - name: Audit dependencies
         run: pnpm audit --audit-level high
 
-      # Required-check visibility for DISPATCHED runs (see scripts/pr-review.sh):
+      # Required-check visibility for DISPATCHED runs (see the PR reviewer):
       # the auto-review bot's branch pushes use GITHUB_TOKEN, which fires no
       # workflows, so the bot dispatches this workflow explicitly — but a
       # workflow_dispatch run's check run never attaches to any PR's check

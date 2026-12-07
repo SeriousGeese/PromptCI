@@ -1,15 +1,21 @@
 # CI Automation — Operator Guide
 
-PromptCI runs the same PR automation stack as SeriousGeese/DnD (where it was
-battle-tested; the `DnD-xxxxx` references in the scripts are that repo's issue
-tracker IDs, kept as provenance for the incidents that shaped the design).
+PromptCI's PR reviewer is the shared engine in
+[SeriousGeese/ci-tooling](https://github.com/SeriousGeese/ci-tooling) (its
+`actions/pr-review` composite action, pinned by commit SHA). The design came
+from SeriousGeese/DnD, where it was battle-tested; the `DnD-xxxxx` references
+in the older scripts are that repo's issue tracker IDs, kept as provenance for
+the incidents that shaped it. The engine's own guide is
+[`docs/CONSUMER-GUIDE.md`](https://github.com/SeriousGeese/ci-tooling/blob/main/docs/CONSUMER-GUIDE.md)
+in that repo.
 
 ## The moving parts
 
 | Piece | File | Runs on | Purpose |
 |---|---|---|---|
 | CI | `.github/workflows/ci.yml` | GitHub-hosted | lint / typecheck / build / test / version-sync / self-scan. The `ci` check is required by the `main` ruleset. |
-| PR Auto-Review | `.github/workflows/pr-auto-review.yml` + `scripts/pr-review.sh`, `scripts/review-prompt.md`, `scripts/extract-fixes.py` | **self-hosted, label `pr-review`** | LLM review of every same-repo PR; auto-fix + squash-merge for allow-listed authors. |
+| PR Auto-Review | `.github/workflows/pr-auto-review.yml` → `SeriousGeese/ci-tooling/actions/pr-review`, configured by `.cicd/config.env` (read from the base commit) and `.cicd/quality-gates.sh`; prompt in `scripts/review-prompt.md` | **self-hosted, label `pr-review`** | LLM review of every same-repo PR; auto-fix + squash-merge for allow-listed authors. |
+| Previous reviewer (rollback only) | `scripts/pr-review.sh`, `scripts/extract-fixes.py` | — | No longer run. Kept on disk and working until two clean weeks on the shared engine, so rollback is reverting `pr-auto-review.yml`. |
 | Auto-merge | `.github/workflows/auto-merge.yml` | GitHub-hosted | LLM-free path that squash-merges Dependabot and `automerge`-labeled PRs once required checks pass. Deliberately disjoint from the review bot. |
 | Labels | `scripts/setup-labels.sh` | one-time | merge-control labels (`do-not-merge`, `hold`, `blocked`, `automerge`, `reviewed`) + changelog categories. |
 | Release notes | `.github/release.yml` | GitHub | maps changelog labels into generated release notes. |
@@ -22,14 +28,16 @@ tracker IDs, kept as provenance for the incidents that shaped the design).
   workflow).
 - Authors listed in the `AUTO_REVIEW_AUTOMERGE_AUTHORS` repo variable
   additionally get: base-branch sync merges, auto-applied review fixes
-  (quality-gated: `pnpm typecheck && pnpm lint && pnpm build && pnpm test`),
+  (quality-gated by `.cicd/quality-gates.sh`: typecheck, lint, build, then
+  test),
   and a squash-merge once CI is green. Everyone else is comment-only.
 - A `do-not-merge`, `hold`, or `blocked` label (case-insensitive) stops the
   bot from merging or pushing fixes, regardless of author. The label check
   **fails closed**: if labels can't be read, nothing merges.
 - **Scanner and fix-recipe PRs wait for a review signal** (pcic-lb52). A PR
   that changes any path under `packages/core/src/` or `packages/cli/src/`
-  (`REVIEW_SIGNAL_PATHS` in `scripts/pr-review.sh`) is merged by the bot only
+  (`CICD_REVIEW_SIGNAL_PATHS` in `.cicd/config.env`, the same regex as
+  `REVIEW_SIGNAL_PATHS` in `auto-merge.yml`) is merged by the bot only
   when it carries the `reviewed` label or an approving review of its head
   commit (from an owner, member or collaborator, and still that reviewer's
   latest review). Until then the run ends green with "Auto-merge waits for a
@@ -39,7 +47,7 @@ tracker IDs, kept as provenance for the incidents that shaped the design).
   `auto-merge.yml` removes the label, and turns off auto-merge already queued
   on such a PR, on every push a person makes; the bot's own base-sync merges
   (main into the branch, nothing to review) fire no workflow and leave it.
-  Then re-run the review or merge by hand. A merge already queued by hand
+  Then re-run the review (`gh run rerun <run-id>`) or merge by hand. A merge already queued by hand
   before the gate existed, or with `--auto` after the label, is not undone by
   this; `--match-head-commit` pins it to the reviewed head.
   Docs-only and dependency PRs are unchanged. The check fails closed: an
@@ -132,8 +140,8 @@ Open a test PR from an allow-listed author. Expect:
   or crashes on launch, or every `gh` call lacks `--repo`. The "Resolve gh CLI"
   step (`SeriousGeese/ci-tooling/actions/resolve-gh`) probes each candidate with
   `gh --version`, falls back to a pinned static gh release, and lists why each
-  candidate was rejected; see also the fail-closed design notes in
-  `scripts/pr-review.sh`.
+  candidate was rejected; see also the fail-closed design notes in the
+  engine (`engine/pr-review.sh` in SeriousGeese/ci-tooling).
 - **Bot pushed a fix but CI never ran on it** — GITHUB_TOKEN pushes fire no
   workflows; the script dispatches `ci.yml` explicitly and fails closed if
   that dispatch fails (usually: the PR branch predates ci.yml's
@@ -141,7 +149,13 @@ Open a test PR from an allow-listed author. Expect:
 - **Reviewer down / out of credits** — the run goes red with bypass
   instructions in the PR comment; merge manually with
   `gh pr merge <n> --squash --delete-branch` once CI is green.
+- **The shared engine misbehaves** — revert `.github/workflows/pr-auto-review.yml`
+  to its version before the switch. That version runs `scripts/pr-review.sh` from
+  the base commit, and nothing else needs changing. To pick up an engine fix
+  instead, bump both ci-tooling pins in that file to the same new commit SHA.
 
 ## Rollout log
 
 - 2026-08-19 — stack merged (PR #77); runner artemis-promptci-pr-review online; ruleset + labels + variables live. This PR is the end-to-end verification of the review pipeline.
+- 2026-09 to 2026-12 — the shared engine ran beside `scripts/pr-review.sh` as a dry-run shadow (`pr-auto-review-next.yml`, from PR #110; repointed from SeriousGeese/CICD to SeriousGeese/ci-tooling in #261). On the 12 PRs from #261 to #274 the verdicts agreed, apart from the scanner review-signal hold, which the engine lacked; ci-tooling gained it (`CICD_REVIEW_SIGNAL_PATHS`) before the switch. Finding-level differences were model sampling: the incumbent disagreed with itself as often on re-runs of the same commit.
+- 2026-12-07 — `pr-auto-review.yml` switched to the shared engine and the shadow deleted. `scripts/pr-review.sh` stays for rollback until two clean weeks have passed.
