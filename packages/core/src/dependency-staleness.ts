@@ -531,7 +531,7 @@ function readContained(repoRoot: string, rel: string): string | undefined {
 }
 
 /** Comments and trailing commas removed, so tsconfig.json / deno.jsonc parse as JSON. */
-function parseJsonc(raw: string): unknown {
+export function parseJsonc(raw: string): unknown {
   let out = '';
   let inString = false;
   for (let i = 0; i < raw.length; i++) {

@@ -21,7 +21,7 @@ function issueId(key: string): string {
 
 // ── Task identification ───────────────────────────────────────────────────────
 
-type CommonTask = 'test' | 'lint' | 'build' | 'typecheck' | 'format';
+export type CommonTask = 'test' | 'lint' | 'build' | 'typecheck' | 'format';
 
 
 /**
@@ -66,7 +66,7 @@ function identifyTaskInSegment(segment: string): CommonTask | null {
  * Returns all CommonTasks found in a (possibly multi-command) CI run: string.
  * Handles `&&`-joined lines and multi-line blocks.
  */
-function identifyTasksInCommand(command: string): CommonTask[] {
+export function identifyTasksInCommand(command: string): CommonTask[] {
   const tasks: CommonTask[] = [];
   for (const segment of splitCommand(command)) {
     const t = identifyTaskInSegment(segment);
@@ -87,7 +87,7 @@ function identifyTasksInCommand(command: string): CommonTask[] {
  *  - A heading or list item that names the task  (## Lint, - Run lint)
  *  - The word in a run/execute/check context
  */
-const TASK_INSTRUCTION_PATTERNS: Record<CommonTask, RegExp> = {
+export const TASK_INSTRUCTION_PATTERNS: Readonly<Record<CommonTask, RegExp>> = {
   lint: /\b(?:(?:pnpm|npm|yarn|bun)\s+(?:run\s+)?lint|eslint\b|run\s+lint|lint\s+the\s+code|linting)\b/i,
   typecheck: /\b(?:(?:pnpm|npm|yarn|bun)\s+(?:run\s+)?typecheck|tsc\b|type.?check|run\s+typecheck)\b/i,
   test: /\b(?:(?:pnpm|npm|yarn|bun)\s+(?:run\s+)?test|vitest\b|jest\b|run\s+(?:the\s+)?tests?|pnpm\s+test)\b/i,
