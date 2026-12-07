@@ -72,7 +72,7 @@ if (CATEGORIES.length === 0) {
   process.exit(1);
 }
 
-const PACK_LABELS = { nextjs: 'Next.js', python: 'Python', rust: 'Rust', go: 'Go', dotnet: '.NET', typescript: 'TypeScript', unity: 'Unity' };
+const PACK_LABELS = { nextjs: 'Next.js', python: 'Python', rust: 'Rust', go: 'Go', dotnet: '.NET', jvm: 'JVM (Java/Kotlin)', typescript: 'TypeScript', unity: 'Unity' };
 
 const problems = [];
 const ids = DETECTORS.map((d) => d.id);

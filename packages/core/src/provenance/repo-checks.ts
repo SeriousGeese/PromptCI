@@ -279,6 +279,43 @@ const CARGO_FMT = src(
   'context',
   'Documents cargo fmt as formatting the bin and lib files of a crate, shipped as an optional toolchain component that may need installing separately.',
 );
+// #282: JVM pack. Read 2026-12-07 by an agent run for issue #282.
+const JVM_READ_ON = '2026-12-07';
+const MAVEN_RELEASE = src(
+  'https://maven.apache.org/plugins/maven-compiler-plugin/examples/set-compiler-release.html',
+  'Maven: Guide to Targeting a Java Version',
+  'supports',
+  'Says the maven.compiler.release property (or the compiler plugin release parameter) selects the Java release the code is compiled against, available from JDK 9.',
+  JVM_READ_ON,
+);
+const MAVEN_LIFECYCLE = src(
+  'https://maven.apache.org/guides/introduction/introduction-to-the-lifecycle.html',
+  'Maven: Introduction to the Build Lifecycle',
+  'supports',
+  'Lists test and verify as default-lifecycle phases, says to run test to run the unit tests, and recommends mvn verify when unsure.',
+  JVM_READ_ON,
+);
+const GRADLE_TOOLCHAINS = src(
+  'https://docs.gradle.org/current/userguide/toolchains.html',
+  'Gradle: Toolchains for JVM projects',
+  'supports',
+  'Says a toolchain is configured by declaring the Java language version in the java extension block, for example JavaLanguageVersion.of(17).',
+  JVM_READ_ON,
+);
+const GRADLE_WRAPPER = src(
+  'https://docs.gradle.org/current/userguide/gradle_wrapper.html',
+  'Gradle Wrapper',
+  'supports',
+  'Calls the Wrapper the recommended way to execute any Gradle build, with ./gradlew build as the example.',
+  JVM_READ_ON,
+);
+const GRADLE_JAVA_TESTING = src(
+  'https://docs.gradle.org/current/userguide/java_testing.html',
+  'Gradle: Testing in Java & JVM projects',
+  'supports',
+  'Says the Java plugins create a test task that runs the unit tests and attach it to the check lifecycle task.',
+  JVM_READ_ON,
+);
 const CARGO_SEMVER_ZERO = src(
   'https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html',
   'Cargo specifying dependencies',
@@ -999,6 +1036,17 @@ export const REPO_CHECKS_PROVENANCE: readonly CheckProvenance[] = [
     appliesTo: 'n/a',
     sources: [CARGO_RUST_VERSION, CARGO_TEST, CLIPPY_USAGE, CARGO_FMT],
     lastVerified: VERIFIED,
+  },
+  {
+    id: 'framework-packs/jvm',
+    detector: 'framework-packs',
+    title: 'JVM pack',
+    kind: 'tool-fact',
+    claim:
+      'A root pom.xml or Gradle build file marks a Maven or Gradle project; mvn test / mvn verify and the Gradle test and check tasks (run through ./gradlew, the recommended way) run the tests; and maven.compiler.release or a Gradle toolchain JavaLanguageVersion.of(N) sets the Java version the build targets.',
+    appliesTo: 'n/a',
+    sources: [MAVEN_LIFECYCLE, MAVEN_RELEASE, GRADLE_JAVA_TESTING, GRADLE_WRAPPER, GRADLE_TOOLCHAINS],
+    lastVerified: { date: '2026-12-07', by: 'agent run 2026-12-07 (issue #282), pending human review' },
   },
   {
     id: 'framework-packs/go',
