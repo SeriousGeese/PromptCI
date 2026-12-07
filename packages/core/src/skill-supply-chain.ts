@@ -1943,12 +1943,31 @@ class HitCollector {
     return { lines, totals };
   }
 
+  /** Each rule's hits on one file, and how many matched in all (kept or not). */
+  groupsFor(file: string): Array<{ rule: SkillSupplyChainRule; hits: Hit[]; total: number }> {
+    return [...this.groups.values()]
+      .filter((g) => g.file === file && g.hits.length > 0)
+      .sort((a, b) => a.rule.localeCompare(b.rule))
+      .map(({ rule, hits, total }) => ({ rule, hits, total }));
+  }
+
   toIssues(skillMd: string): PromptCiIssue[] {
     return [...this.groups.values()]
       .filter((g) => g.hits.length > 0)
       .sort((a, b) => a.rule.localeCompare(b.rule) || a.file.localeCompare(b.file))
       .map(({ rule, file, hits, total }) => buildIssue(skillMd, rule, file, hits, total, this.fixes.get(`${rule}|${file}`)));
   }
+}
+
+/** The strongest hit, and the strongest {@link MAX_EVIDENCE} hits (the maximum severity is always shown) in file order. */
+function strongestHits<H extends Hit>(hits: readonly H[]): { top: H; shown: H[] } {
+  const byStrength = hits
+    .map((h, order) => ({ h, order }))
+    .sort((a, b) => (outranks(a.h, b.h) ? -1 : outranks(b.h, a.h) ? 1 : a.order - b.order));
+  const shown = byStrength.slice(0, MAX_EVIDENCE)
+    .sort((a, b) => ((a.h.line ?? 0) - (b.h.line ?? 0)) || a.order - b.order)
+    .map((x) => x.h);
+  return { top: byStrength[0]!.h, shown };
 }
 
 function buildIssue(
@@ -1960,14 +1979,7 @@ function buildIssue(
   fixEdits: FixEdit[] | undefined,
 ): PromptCiIssue {
   const spec = RULES[rule];
-  // Evidence: the strongest hits (the maximum severity is always shown), displayed in file order.
-  const byStrength = hits
-    .map((h, order) => ({ h, order }))
-    .sort((a, b) => (outranks(a.h, b.h) ? -1 : outranks(b.h, a.h) ? 1 : a.order - b.order));
-  const top = byStrength[0]!.h;
-  const shown = byStrength.slice(0, MAX_EVIDENCE)
-    .sort((a, b) => ((a.h.line ?? 0) - (b.h.line ?? 0)) || a.order - b.order)
-    .map((x) => x.h);
+  const { top, shown } = strongestHits(hits);
   const shownFile = visible(file);
   const evidence = shown.map((h) => (rule === 'unscanned-files' ? h.excerpt : `${shownFile}: ${h.excerpt}`));
   if (total > shown.length) {
@@ -3188,6 +3200,77 @@ function scanDoc(
     checkScript(doc, consumed, add);
   }
   return [];
+}
+
+// ── Hidden text in instruction files outside skills (issue #279) ─────────────
+
+/** The rules {@link scanInstructionHiddenText} runs: the hidden-text and injection-phrasing subset. */
+export type HiddenTextRule = 'hidden-unicode' | 'instruction-override' | 'conceal-from-user';
+const HIDDEN_TEXT_RULES: ReadonlySet<SkillSupplyChainRule> = new Set<HiddenTextRule>(['hidden-unicode', 'instruction-override', 'conceal-from-user']);
+
+export type HiddenTextResult = {
+  rule: HiddenTextRule;
+  severity: IssueSeverity;
+  confidence: number;
+  /** The strongest hits, in file order, as `line` and an excerpt with invisible characters shown as `<U+XXXX>`. */
+  shown: Array<{ line: number; excerpt: string }>;
+  /** Matches in all, kept or not. */
+  total: number;
+  /** Removal edits, only for a hidden-unicode result with no high-severity hit (see {@link hiddenUnicodeEdits}). */
+  fixEdits?: FixEdit[];
+};
+
+function hiddenTextCollector(doc: SkillDoc): HitCollector {
+  const collector = new HitCollector();
+  const add: Add = (rule, line, excerptText, severity, confidence) => {
+    if (!HIDDEN_TEXT_RULES.has(rule)) return;
+    if (!collector.accepts(rule, doc.path, severity, confidence)) {
+      collector.count(rule, doc.path);
+      return;
+    }
+    collector.add(rule, doc.path, { line, excerpt: render(excerptText), severity, confidence });
+  };
+  checkHiddenUnicode(doc, add);
+  checkProse(doc, add);
+  return collector;
+}
+
+/**
+ * Issue #279: run the skill scan's hidden-unicode, instruction-override and conceal-from-user
+ * rules, with their severities, allowances and documentation controls unchanged, over one
+ * instruction file that is not part of a skill (a root memory file, a rules file, a slash
+ * command, a subagent). Read as an instructions document: fences are tracked, there is no
+ * frontmatter special case. A hidden-unicode result gets removal edits under the same
+ * conditions as in a skill: no high-severity hit, a Markdown file, and the cleaned text raises
+ * no override or concealment match the original did not.
+ */
+export function scanInstructionHiddenText(relPath: string, content: string): HiddenTextResult[] {
+  const doc = makeDoc(relPath, { kind: 'instructions', lang: 'other' }, content, false, false);
+  const collector = hiddenTextCollector(doc);
+  let fixEdits: FixEdit[] | undefined;
+  if (collector.has('hidden-unicode', doc.path)) {
+    const edits = hiddenUnicodeEdits({ filePath: relPath, content, lines: doc.lines, fenced: doc.fenced });
+    const cleaned = edits === undefined ? undefined : applyLineEditsToText(content, edits);
+    if (edits && cleaned !== undefined) {
+      const before = collector.signature();
+      const after = hiddenTextCollector(makeDoc(relPath, { kind: 'instructions', lang: 'other' }, cleaned, false, false)).signature();
+      const unmasks =
+        [...after.lines].some((key) => !key.startsWith('hidden-unicode:') && !before.lines.has(key)) ||
+        [...after.totals].some(([rule, n]) => rule !== 'hidden-unicode' && n > (before.totals.get(rule) ?? 0));
+      if (!unmasks) fixEdits = edits;
+    }
+  }
+  return collector.groupsFor(doc.path).map(({ rule, hits, total }) => {
+    const { top, shown } = strongestHits(hits);
+    return {
+      rule: rule as HiddenTextRule,
+      severity: top.severity,
+      confidence: top.confidence,
+      shown: shown.map((h) => ({ line: h.line ?? 1, excerpt: h.excerpt })),
+      total,
+      ...(rule === 'hidden-unicode' && fixEdits !== undefined && top.severity !== 'high' ? { fixEdits } : {}),
+    };
+  });
 }
 
 /** Dependency/VCS directory names a skill might reference by path. */

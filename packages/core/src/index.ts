@@ -41,6 +41,7 @@ export { detectCursorRules } from './cursor-rules-detector.js';
 export { detectCopilotInstructions } from './copilot-instructions-detector.js';
 export { detectWindsurfRules } from './windsurf-detector.js';
 export { detectInlineSecrets } from './inline-secrets.js';
+export { detectInstructionHiddenText } from './instruction-hidden-text.js';
 export { detectAgentPermissions } from './agent-permissions.js';
 export { detectRuleActivation } from './rule-activation-detector.js';
 export { detectNegativeInstructionOverload } from './negative-instructions.js';
