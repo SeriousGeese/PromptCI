@@ -122,7 +122,19 @@ describe('#270 common agent practices are judged per agent', () => {
   it('does not let GEMINI.md state the practices for Claude Code', async () => {
     const root = tmpRepo({ 'CLAUDE.md': '# Project\n\nKeep handlers small.\n', 'GEMINI.md': `# Gemini\n\n${practices}` });
     const issue = (await scan({ repoPath: root })).issues.find((i) => i.title === 'Some common agent-practice guidance was not found');
-    expect(issue?.summary).toMatch(/Judged per agent: the instruction files Claude Code loads do not cover it/);
+    expect(issue?.summary).toMatch(/No instruction found for 7 of the 7/);
+    expect(issue?.summary).toMatch(/verification loop is missing for Claude Code; report failures honestly is missing for Claude Code/);
+  });
+
+  it('lists what each agent lacks when their files state different practices', async () => {
+    const root = tmpRepo({
+      'CLAUDE.md': '# Project\n\nRun pnpm test before you say a change is done.\n',
+      'GEMINI.md': '# Gemini\n\nReport the failure if a check fails.\n',
+    });
+    const issue = (await scan({ repoPath: root })).issues.find((i) => i.title === 'Some common agent-practice guidance was not found');
+    expect(issue?.summary).toMatch(/\(verification loop, report failures honestly,/);
+    expect(issue?.summary).toMatch(/verification loop is missing for Gemini CLI; report failures honestly is missing for Claude Code\./);
+    expect(issue?.evidence[0]).toBe('Searched 2 instruction file(s).');
   });
 
   it('stays silent when the one agent has every practice', async () => {

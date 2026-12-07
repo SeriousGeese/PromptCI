@@ -36,6 +36,8 @@ import { importingToolFor, resolvedImports } from './mirror-import.js';
 import type { RepoTree } from './repo-tree.js';
 import { inOrderOnOneLine } from './linear-text.js';
 import type { TextMatcher } from './linear-text.js';
+import { AGENT_IDS, agentList, coverageGroups } from './load-model.js';
+import type { LoadModel } from './load-model.js';
 
 // ── Practice checks ──────────────────────────────────────────────────────────
 
@@ -815,22 +817,50 @@ function unreadImportIssue(file: InstructionFile, target: string): PromptCiIssue
   };
 }
 
-/**
- * The repository-level "common agent-practice guidance was not found" check over
- * one set of files. #270: the scan runs it once per agent's files (perCoverageGroup
- * in detectors.ts), so a practice only GEMINI.md or a command states no longer
- * counts for Claude Code.
- */
-export function detectMissingPractices(files: InstructionFile[]): PromptCiIssue[] {
-  if (files.length === 0) return [];
+/** The practices no file of `files` states, judged on their combined text. */
+function missingChecks(files: readonly InstructionFile[]): PracticeCheck[] {
   const combinedContent = files.map((f) => f.content).join('\n');
   const combinedContentNoChecklists = stripChecklistLines(combinedContent);
-  const missing = CHECKS.filter((check) => {
+  return CHECKS.filter((check) => {
     // BUG-002: Verification loop requires an imperative agent directive, not a checklist item.
     const contentToSearch = check.id === 'no-verification-loop' ? combinedContentNoChecklists : combinedContent;
     return !matchesAny(contentToSearch, check.patterns);
   });
+}
+
+/** The repository-level "common agent-practice guidance was not found" check over one set of files. */
+export function detectMissingPractices(files: InstructionFile[]): PromptCiIssue[] {
+  if (files.length === 0) return [];
+  const missing = missingChecks(files);
   return missing.length > 0 ? [missingPracticesIssue(missing, files.length, files.map((f) => f.path))] : [];
+}
+
+/**
+ * #270: the same check judged per agent. A practice counts as stated for an agent
+ * only when a file that agent reads states it, so one only GEMINI.md or a command
+ * states no longer counts for Claude Code. The finding lists every practice some
+ * agent lacks and, for one only some agents lack, which ones. Its id and file list
+ * are the all-files ones, so a committed baseline keeps matching.
+ */
+export function detectMissingPracticesPerAgent(model: LoadModel): PromptCiIssue[] {
+  const all = [...model.files];
+  if (all.length === 0) return [];
+  const groups = coverageGroups(model).map((g) => ({ agents: g.agents, missing: new Set(missingChecks(g.files)) }));
+  const union = CHECKS.filter((check) => groups.some((g) => g.missing.has(check)));
+  if (union.length === 0) return [];
+  const issue = missingPracticesIssue(union, all.length, all.map((f) => f.path));
+  const partial = union.filter((check) => groups.some((g) => !g.missing.has(check)));
+  if (partial.length === 0) return [issue];
+  const lackedBy = (check: PracticeCheck) =>
+    agentList(AGENT_IDS.filter((a) => groups.some((g) => g.missing.has(check) && g.agents.includes(a))));
+  return [
+    {
+      ...issue,
+      summary:
+        `${issue.summary} Judged per agent, since each agent reads only its own files: ` +
+        `${partial.map((check) => `${check.label} is missing for ${lackedBy(check)}`).join('; ')}.`,
+    },
+  ];
 }
 
 export function detectAgentPractices(

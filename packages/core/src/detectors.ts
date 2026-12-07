@@ -1,5 +1,5 @@
 import { detectActionPinning } from './action-pinning.js';
-import { detectAgentPractices, detectMissingPractices } from './agent-practices.js';
+import { detectAgentPractices, detectMissingPracticesPerAgent } from './agent-practices.js';
 import { detectCanonicalOwner } from './canonical-owner.js';
 import { detectCrossToolParity } from './cross-tool-parity.js';
 import { detectCiAlignment } from './ci-alignment.js';
@@ -126,7 +126,7 @@ export const DETECTORS: DetectorDefinition[] = [
     id: 'agent-practices',
     run: (context) => [
       // #270: "is this practice stated?" is answered by each agent's own files.
-      ...perCoverageGroup(loadModelOf(context), (files) => detectMissingPractices(files)),
+      ...detectMissingPracticesPerAgent(loadModelOf(context)),
       ...detectAgentPractices(context.files, context.aliasFiles, context.tree, { combined: false }),
     ],
   },
