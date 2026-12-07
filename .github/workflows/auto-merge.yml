@@ -8,7 +8,8 @@ name: Auto-merge (Dependabot + automerge label)
 # AUTO_REVIEW_AUTOMERGE_AUTHORS.
 #
 # pcic-lb52: a PR that changes the scanner or a fix recipe (REVIEW_SIGNAL_PATHS
-# below, the same regex as scripts/pr-review.sh) merges only with a review
+# below, the same regex as CICD_REVIEW_SIGNAL_PATHS in .cicd/config.env, which
+# the PR reviewer enforces) merges only with a review
 # signal: the `reviewed` label, or an approving review of its head commit. An
 # `automerge` label is not a review. The `reviewed` label vouches for the
 # commits the reviewer saw, so reset-review-signal removes it on every push and
