@@ -193,6 +193,9 @@ The score is self-reported by your own scan; regenerate the file in CI to keep i
 - Agent Skill supply-chain risk: SKILL.md files and their bundled scripts read as text — never
   executed — for fetch-and-execute installers, remote code loading, credential exfiltration,
   prompt-injection and hidden text, and unpinned remote dependencies
+- Hidden text in every other instruction file (root memory files, rules, slash commands,
+  subagents): invisible or bidirectional Unicode, prompt-injection override phrasing, and
+  instructions to keep actions from the user
 
 Every detector, and the Next.js, Python, Rust, Go, .NET and Unity framework packs, is listed in the
 [detector catalog](Docs/detector-catalog.md).
