@@ -2,6 +2,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { execSync } from 'node:child_process';
 import { loadConfig } from '../config.js';
+import { requireDirectoryOrExit } from '../lib/directory.js';
 
 export type DoctorOptions = {
   scanPath?: string;
@@ -28,16 +29,7 @@ export async function runDoctor(options: DoctorOptions): Promise<void> {
   const resolvedPath = path.resolve(rawPath);
 
   // Validate scanPath path is directory
-  try {
-    const stat = await fs.stat(resolvedPath);
-    if (!stat.isDirectory()) {
-      console.error(`Error: "${resolvedPath}" is not a directory.`);
-      process.exit(1);
-    }
-  } catch {
-    console.error(`Error: path does not exist: "${resolvedPath}"`);
-    process.exit(1);
-  }
+  await requireDirectoryOrExit(resolvedPath);
 
   let criticalFailure = false;
 

@@ -1,9 +1,9 @@
-import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import type { Readable } from 'node:stream';
 import { analyzeContext, scanFiles, optimizeContext } from '@promptci/core';
 import type { ContextAnalysis, PromptCiIssue } from '@promptci/core';
 import { loadConfig } from '../config.js';
+import { requireDirectoryOrExit } from '../lib/directory.js';
 import { applyChangesInteractively, NonInteractiveError, type ApplyUnit } from '../lib/interactive-apply.js';
 
 export type ContextAnalyzeOptions = {
@@ -13,16 +13,7 @@ export type ContextAnalyzeOptions = {
 
 async function validateDirectory(rawPath: string): Promise<string> {
   const resolvedPath = path.resolve(rawPath);
-  try {
-    const stat = await fs.stat(resolvedPath);
-    if (!stat.isDirectory()) {
-      console.error(`Error: "${resolvedPath}" is not a directory.`);
-      process.exit(1);
-    }
-  } catch {
-    console.error(`Error: path does not exist: "${resolvedPath}"`);
-    process.exit(1);
-  }
+  await requireDirectoryOrExit(resolvedPath);
   return resolvedPath;
 }
 
