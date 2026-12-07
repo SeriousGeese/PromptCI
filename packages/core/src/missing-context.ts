@@ -136,6 +136,8 @@ const PROSE_SETUP_COMMAND_PATTERNS = [
   /(?:^|[\s`(/])gradlew?(?:\.bat)?\s+(?:-[\w.=-]+\s+){0,4}(?:clean\s+)?(?::?[\w-]{1,40}:){0,4}(\w{0,40}[Tt]est\w{0,40}|check|build)\b/im,
   // #282: Ruby (`bin/rails test`, `bundle exec rspec`, `rake test`) and `bundle install`.
   /\b(?:rspec|rake\s+(?:test|spec)|rails\s+test|bundle\s+(?:install|exec\s+rake))\b/i,
+  // #282: PHP (`./vendor/bin/phpunit`, `./vendor/bin/pest`, `php artisan test`, `composer test`) and `composer install`.
+  /\b(?:phpunit|vendor\/bin\/pest|php\s+artisan\s+test|composer\s+(?:install|(?:run(?:-script)?\s+)?test))\b/i,
 ];
 
 /**
