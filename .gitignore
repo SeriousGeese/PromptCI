@@ -11,3 +11,5 @@ coverage/
 !**/.promptci/custom-rules.json
 !**/.promptci/health-badge.json
 .DS_Store
+# Agent hand-off prompts written by the prompt-next-work skill.
+.handoffs/

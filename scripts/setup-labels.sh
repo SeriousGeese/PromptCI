@@ -58,6 +58,7 @@ label "false-positive"  "C2E0C6" "Detector flagged something that isn't a real p
 label "false-negative"  "C2E0C6" "Detector missed a real problem"
 label "needs-repro"     "E4E669" "Cannot reproduce yet — more detail needed from the reporter"
 label "needs-fixture"   "E4E669" "Confirmed, but needs a test fixture before it can be fixed"
+label "in-progress"     "FBCA04" "Claimed: someone (often an agent session) is working on it"
 
 # ── Area routing ─────────────────────────────────────────────────────────────
 label "area:core"       "1D76DB" "packages/core — scanner, detectors, scoring, reporting"

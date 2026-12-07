@@ -77,9 +77,11 @@ describe('default discovery — single-file .clinerules and root-only anchoring'
     write('.claude/skills/release/GEMINI.md', '# Skill reference named GEMINI.md\n');
     write('prompts/USER.md', '# A prompt file named USER.md\n');
     write('ai/SOUL.md', '# An ai/ prompt named SOUL.md\n');
-    // Nested copies of the new names are not discovered by default.
+    // #277: a nested GEMINI.md is a memory file Gemini CLI loads; a nested
+    // persona file is not discovered by default.
     write('packages/app/GEMINI.md', '# nested gemini\n');
     write('packages/app/TOOLS.md', '# nested tools\n');
+    write('prompts/team/GEMINI.md', '# a prompt file named GEMINI.md\n');
   });
 
   afterAll(() => {
@@ -112,11 +114,12 @@ describe('default discovery — single-file .clinerules and root-only anchoring'
     expect(types['.claude/skills/release/GEMINI.md']).toBe('skill');
     expect(types['prompts/USER.md']).toBe('prompt');
     expect(types['ai/SOUL.md']).toBe('prompt');
+    expect(types['prompts/team/GEMINI.md']).toBe('prompt');
   });
 
-  it('does not discover nested GEMINI.md / persona files by default', async () => {
+  it('discovers a nested GEMINI.md as gemini, but not a nested persona file (#277)', async () => {
     const types = typesByPath(root, await scanFiles({ repoPath: root }));
-    expect(types['packages/app/GEMINI.md']).toBeUndefined();
+    expect(types['packages/app/GEMINI.md']).toBe('gemini');
     expect(types['packages/app/TOOLS.md']).toBeUndefined();
   });
 

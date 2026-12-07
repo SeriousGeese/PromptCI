@@ -196,6 +196,9 @@ The score is self-reported by your own scan; regenerate the file in CI to keep i
 - Hidden text in every other instruction file (root memory files, rules, slash commands,
   subagents): invisible or bidirectional Unicode, prompt-injection override phrasing, and
   instructions to keep actions from the user
+- MCP servers in committed Claude Code, Cursor, VS Code, Gemini CLI and Codex configs launched
+  from a package or image with no pinned version (`npx pkg@latest`, `uvx pkg`,
+  `docker run image:latest`)
 
 Every detector, and the Next.js, Python, Rust, Go, .NET and Unity framework packs, is listed in the
 [detector catalog](Docs/detector-catalog.md).

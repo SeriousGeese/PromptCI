@@ -12,7 +12,15 @@ Rule files that a tool loads only for some files, modes or requests (a Kiro `inc
 `alwaysApply: true`, a Copilot `applyTo`) are still scanned, but cross-tool parity does not compare them
 with `AGENTS.md`.
 
-Bare file names match at the repository root only. `GEMINI.md`, `AGENT.md` and the persona files
+Agent memory files are also found in subdirectories, because the agents load them there:
+`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `AGENTS.override.md` and `GEMINI.md` anywhere in the
+tree (`apps/web/CLAUDE.md` in a monorepo). That walk skips `examples/`, `fixtures/`,
+`__fixtures__/`, `testdata/`, `test-fixtures/`, `vendor/`, `third_party/`, `skills/` and
+dot-directories, since memory files there are test data, vendored projects or skill bundles; use
+`include` to scan them anyway, or `exclude` to drop more. A subdirectory memory file is read
+together with the ones above it, so it is not asked to repeat the root's behavioral rules.
+
+Other bare file names match at the repository root only. `AGENT.md` and the persona files
 (`SOUL.md`, `USER.md`, `TOOLS.md`) are deliberately root-only: a nested `docs/USER.md` is far
 more likely a user guide than an agent persona. Add nested copies to `include` if you want them
 scanned (a nested persona-named file is then typed `unknown`, not `persona`).

@@ -1823,14 +1823,14 @@ const SCRIPTISH_URL_RE = /(?:\.(?:sh|bash|zsh|py|js|mjs|cjs|ts|ps1|rb|pl)(?:[?#]
 const REMOTE_IMPORT_RE = /(?:\bfrom\s{1,5}|\bimport\s{0,5}\(\s{0,5}|\bimport\s{1,5}|\brequire\s{0,5}\(\s{0,5})['"](https?:\/\/[^'"\n]{1,500})['"]/g;
 
 /** A pinned git ref: a commit SHA (7–40 hex) or a version tag. */
-function isPinnedRef(ref: string | undefined): boolean {
+export function isPinnedRef(ref: string | undefined): boolean {
   if (!ref) return false;
   const r = ref.replace(/^semver:/i, '').trim();
   return /^[0-9a-f]{7,40}$/i.test(r) || /^v?\d{1,10}(?:\.\d{1,10}){1,4}(?:[-+.][\w.-]{0,50})?$/.test(r);
 }
 
 /** Ref of a git/github source: `@ref` after the repo path (pip) or `#ref` (npm). */
-function gitSourceRef(source: string): string | undefined {
+export function gitSourceRef(source: string): string | undefined {
   const hash = source.indexOf('#');
   if (hash >= 0) {
     const frag = source.slice(hash + 1);
