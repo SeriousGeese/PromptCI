@@ -1,0 +1,9 @@
+{
+  // Fixture for issue #281: strict is off while the instructions say otherwise.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "strict": false,
+  },
+  "include": ["src"],
+}

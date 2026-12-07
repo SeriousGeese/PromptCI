@@ -46,7 +46,7 @@ const NOTES = {
   'ci-alignment': { categories: ['conflict', 'missing_context', 'stale_instruction'], what: 'Instructions that disagree with the project\'s GitHub Actions workflows.', fixtures: ['grouped-findings', 'dead-ref-resolution'] },
   'security-pack': { categories: ['security', 'context_bloat'], what: 'Security and privacy gaps in instruction guidance.', fixtures: ['basic'] },
   'action-pinning': { categories: ['security'], what: 'GitHub Actions `uses:` references pinned to a tag or branch instead of a commit SHA. Detect-only.', fixtures: ['agent-formats', 'grouped-findings', 'grouped-findings-clean'] },
-  'framework-packs': { categories: ['stale_instruction', 'conflict', 'structure'], what: 'Framework-specific checks; see "Framework packs" below.', fixtures: ['unity', 'dependency-staleness'] },
+  'framework-packs': { categories: ['stale_instruction', 'conflict', 'structure', 'missing_context'], what: 'Framework-specific checks; see "Framework packs" below.', fixtures: ['unity', 'dependency-staleness', 'typescript-pack', 'typescript-pack-clean'] },
   'prompt-cache-friendliness': { categories: ['context_bloat'], what: 'Volatile content that defeats prompt caching and inflates the cost of every turn.', tests: ['prompt-cache.test.ts'] },
   'ai-config-skills': { categories: ['ai_config'], what: 'Agent Skills (SKILL.md) checked against filesystem reality.', fixtures: ['path-references'], tests: ['skills-detector.test.ts'] },
   'skill-supply-chain': { categories: ['ai_config', 'security'], what: 'SKILL.md files and bundled scripts under `.claude/`, `.agents/skills/` and plugin `skills/` directories, read as text and never executed, for fetch-and-execute installers, credential exfiltration, hidden text and unpinned remote dependencies.', fixtures: ['skill-supply-chain', 'fix-recipes-round2'] },
@@ -73,7 +73,7 @@ if (CATEGORIES.length === 0) {
   process.exit(1);
 }
 
-const PACK_LABELS = { nextjs: 'Next.js', python: 'Python', rust: 'Rust', go: 'Go', dotnet: '.NET', unity: 'Unity' };
+const PACK_LABELS = { nextjs: 'Next.js', python: 'Python', rust: 'Rust', go: 'Go', dotnet: '.NET', typescript: 'TypeScript', unity: 'Unity' };
 
 const problems = [];
 const ids = DETECTORS.map((d) => d.id);
