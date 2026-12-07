@@ -20,12 +20,13 @@
  */
 
 import type { RepoContext } from './repo-context.js';
-import type { InstructionFile, PromptCiIssue } from './types.js';
+import type { FileType, InstructionFile, PromptCiIssue } from './types.js';
 import { INSTRUCTION_FILE_TYPES } from './types.js';
 import { shortHash } from './ai-config.js';
 import { fileIdPath } from './finding-id.js';
 import { visibleText } from './evidence.js';
 import { scanInstructionHiddenText } from './skill-supply-chain.js';
+import { withTypeAliases } from './alias-files.js';
 import type { HiddenTextRule } from './skill-supply-chain.js';
 
 /** First entry of every finding's `tags`. */
@@ -55,20 +56,25 @@ const WORDING: Record<HiddenTextRule, { title: string; summary: string; recommen
   },
 };
 
-/** The files this detector reads: every instruction file and subagent, never a skill or a README/docs file. */
+const isTarget = (fileType: FileType): boolean => fileType !== 'skill' && (INSTRUCTION_FILE_TYPES.has(fileType) || fileType === 'agent');
+
+/**
+ * The files this detector reads: every instruction file and subagent, never a skill or a README/docs
+ * file. A symlink alias whose own type qualifies while its target's does not (`CLAUDE.md -> README.md`)
+ * is read too: the agent loads that text through the alias.
+ */
 function targets(context: RepoContext): InstructionFile[] {
   const out: InstructionFile[] = [];
   const seen = new Set<string>();
   const consider = (file: InstructionFile) => {
-    if (file.fileType === 'skill') return;
-    if (!INSTRUCTION_FILE_TYPES.has(file.fileType) && file.fileType !== 'agent') return;
+    if (!isTarget(file.fileType)) return;
     const rel = fileIdPath(file);
     if (seen.has(rel)) return;
     seen.add(rel);
     out.push(file);
   };
-  for (const file of context.files) consider(file);
-  for (const file of context.onDemandFiles ?? []) consider(file);
+  const all = [...context.files, ...(context.onDemandFiles ?? [])];
+  for (const file of withTypeAliases(all, context.aliasFiles, isTarget)) consider(file);
   return out;
 }
 
