@@ -293,7 +293,7 @@ function unpinnedLaunchIssues(context: RepoContext, tree: RepoTree): PromptCiIss
         locations: [{ filePath: file.path, startLine: launch.line, endLine: launch.line }],
         evidence: [`Server: ${launch.name}`, `Launch: ${shown.length > 200 ? `${shown.slice(0, 200)}...` : shown}`, `Reference: ${verdict.reference}`],
         recommendation: verdict.runner === 'docker' || verdict.runner === 'podman'
-          ? 'Pin the image to a digest (`image@sha256:...`), or at least an explicit version tag, and update it deliberately.'
+          ? 'Pin the image to a digest (`image@sha256:...`), or at least an explicit version tag (a tag can be moved; a digest cannot), and update it deliberately.'
           : 'Pin an exact version (`pkg@1.2.3` for npm runners, `pkg==1.2.3` for uvx / pipx, a commit SHA for a git source) and update it deliberately.',
         confidence: 0.7,
       }));

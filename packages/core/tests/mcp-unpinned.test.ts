@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { detectMcpConfig } from '../src/mcp-config-detector.js';
-import { judgeLaunch, jsonLaunches, tomlLaunches, unpinnedImage, unpinnedNpmSpec, unpinnedPythonSpec } from '../src/mcp-unpinned.js';
+import { judgeLaunch, jsonLaunches, stripJsonc, tomlLaunches, unpinnedImage, unpinnedNpmSpec, unpinnedPythonSpec } from '../src/mcp-unpinned.js';
 import { buildRepoContext } from '../src/repo-context.js';
 import { makeTempRepo, writeFile, ctx } from './ai-config-helpers.js';
 
@@ -219,9 +219,61 @@ describe('detectMcpConfig: unpinned launches (#280)', () => {
   it('fixture-mcp-unpinned reports every server; the clean twin reports none', async () => {
     const bad = unpinned(detectMcpConfig(await buildRepoContext({ repoPath: path.join(EXAMPLES, 'fixture-mcp-unpinned') })));
     expect(bad.map((i) => /server "([^"]+)"/.exec(i.summary)![1]).sort()).toEqual(
-      ['docker-latest', 'docker-untagged', 'fetch', 'github', 'npx-bare', 'npx-git', 'npx-latest', 'uvx-bare'],
+      ['docker-latest', 'docker-untagged', 'fetch', 'github', 'npx-bare', 'npx-git', 'npx-latest', 'pnpm-global-flag', 'uvx-bare'],
     );
     const clean = detectMcpConfig(await buildRepoContext({ repoPath: path.join(EXAMPLES, 'fixture-mcp-unpinned-clean') }));
     expect(clean).toEqual([]);
+  });
+});
+
+describe('review follow-ups (#302)', () => {
+  const ref = (cmd: string, args: string[]) => judgeLaunch(cmd, args)?.reference;
+
+  it('skips the values of docker run flags it previously did not know', () => {
+    expect(ref('docker', ['run', '-i', '--rm', '--cgroupns', 'host', 'img:1'])).toBeUndefined();
+    expect(ref('docker', ['run', '-i', '--rm', '--cgroupns', 'host', 'img'])).toBe('img');
+    expect(ref('docker', ['run', '--pids-limit', '100', '--dns-search', 'corp', 'mcp/github'])).toBe('mcp/github');
+    expect(ref('podman', ['run', '--pod', 'p1', '--annotation', 'a=b', 'ghcr.io/o/i:latest'])).toBe('ghcr.io/o/i:latest');
+  });
+
+  it('does not take a bare word after an unknown docker flag as the image', () => {
+    expect(ref('docker', ['run', '--some-new-flag', 'value', 'img'])).toBeUndefined();
+    expect(ref('docker', ['run', '--rm', 'alpine'])).toBe('alpine');
+    expect(ref('docker', ['run', '--some-new-flag', 'mcp/server'])).toBe('mcp/server');
+  });
+
+  it('reads past runner global flags before the subcommand', () => {
+    expect(ref('pnpm', ['--silent', 'dlx', 'pkg'])).toBe('pkg');
+    expect(ref('pnpm', ['--dir', 'tools', 'dlx', 'pkg@latest'])).toBe('pkg@latest');
+    expect(ref('npm', ['--yes', 'exec', 'pkg'])).toBe('pkg');
+    expect(ref('yarn', ['--silent', 'dlx', 'pkg@1.2.3'])).toBeUndefined();
+    expect(ref('docker', ['-H', 'unix:///run/d.sock', 'run', 'img'])).toBe('img');
+    expect(ref('uv', ['--quiet', 'tool', 'run', 'mcp-server-git'])).toBe('mcp-server-git');
+  });
+
+  it('judges the aliased spec of an npm alias', () => {
+    expect(unpinnedNpmSpec('pkg@npm:other@1.0.0')).toBeUndefined();
+    expect(unpinnedNpmSpec('@s/pkg@npm:@s/other@2.1.0')).toBeUndefined();
+    expect(unpinnedNpmSpec('pkg@npm:other')).toBe('no version');
+    expect(unpinnedNpmSpec('pkg@npm:other@^1')).toContain('range');
+  });
+
+  it('places a server on its own key line when an earlier server has an inner key of the same name', () => {
+    const raw = [
+      '{',
+      '  "mcpServers": {',
+      '    "a": { "command": "npx", "args": ["a@1.0.0"], "env": { "b": "1" } },',
+      '    "b": { "command": "npx", "args": ["b"] }',
+      '  }',
+      '}',
+    ].join('\n');
+    expect(jsonLaunches(raw, 'mcpServers')!.map((l) => [l.name, l.line])).toEqual([['a', 3], ['b', 4]]);
+    const jsonc = ['{', '  // "b": no', '  "servers": {', '    /* "b" */', '    "b": { "command": "npx", "args": ["b"] },', '  },', '}'].join('\n');
+    expect(jsonLaunches(jsonc, 'servers')!.map((l) => [l.name, l.line])).toEqual([['b', 5]]);
+  });
+
+  it('leaves commas inside strings alone when it drops trailing commas', () => {
+    expect(JSON.parse(stripJsonc('{ "a": ", }", "b": [1, 2,], }'))).toEqual({ a: ', }', b: [1, 2] });
+    expect(JSON.parse(stripJsonc('{ "a": "x\\",]", }'))).toEqual({ a: 'x",]' });
   });
 });
