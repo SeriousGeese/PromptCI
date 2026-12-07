@@ -101,8 +101,13 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
     healthScore,
     metrics: {
       ...context.metrics,
-      // #270: flagged text in the same context the headline counts, so it never exceeds it.
-      estimatedAddressableTokens: computeAddressableTokens(active, headlineFiles(context), context.aliasFiles),
+      // #270: flagged text in the same context the headline counts. Capped at the
+      // headline: Codex may load only the start of the file that crosses its
+      // 32 KiB limit, while a flagged section is counted whole.
+      estimatedAddressableTokens: Math.min(
+        computeAddressableTokens(active, headlineFiles(context), context.aliasFiles),
+        context.metrics.estimatedInstructionTokens,
+      ),
     },
     // Symlink aliases are inventory only (see RepoContext.aliasFiles): they are
     // not scanned, so they carry no annotations to parse above. Their content and
