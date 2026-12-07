@@ -262,7 +262,9 @@ export function buildLoadModel(files: readonly InstructionFile[], aliases: reado
   if (claudeMemory.length > 0 || claudeRules.length > 0 || entries.some(isAgentsMd)) {
     agents.push('claude-code');
     const sessionFiles = new Set<InstructionFile>();
-    for (const cwd of cwdsOf([...claudeMemory, ...entries.filter(isAgentsMd)].map((e) => e.dir))) {
+    // A nested `.claude/rules` directory with no memory file beside it is still a
+    // place a session can start (review of #271).
+    for (const cwd of cwdsOf([...claudeMemory, ...claudeRules, ...entries.filter(isAgentsMd)].map((e) => e.dir))) {
       let memory = chainOrder(claudeMemory.filter((e) => inChain(e.dir, cwd)));
       if (memory.length === 0) memory = chainOrder(entries.filter((e) => isAgentsMd(e) && inChain(e.dir, cwd)));
       const rules = chainOrder(claudeRules.filter((e) => inChain(e.dir, cwd) && always(e)));
@@ -341,6 +343,9 @@ export function buildLoadModel(files: readonly InstructionFile[], aliases: reado
     const type = OWN_TYPE[agent]!;
     // Windsurf / Devin Local and Roo Code read a root AGENT.md as always-on rules.
     const readsAgentMd = agent === 'windsurf' || agent === 'roo';
+    // A root AGENT.md is itself one of their files (PromptCI#247): no other tool
+    // reads it, so its presence is the sign one of them is in use, and it loads
+    // beside the AGENTS.md chain.
     const own = entries.filter((e) => e.entry.fileType === type || (readsAgentMd && e.rel === 'AGENT.md' && e.entry.fileType === 'agents'));
     if (own.length === 0) continue;
     agents.push(agent);
@@ -393,13 +398,16 @@ export function agentLoadedFiles(model: LoadModel): Set<InstructionFile> {
 
 /**
  * True when one agent may hold both files in one session and their scopes are
- * not provably apart. A file is always co-loaded with itself. A file no agent
- * loads on its own (a command, a prompt, an un-imported document) co-loads with
- * nothing else.
+ * not provably apart. A file is always co-loaded with itself. A README or
+ * CONTRIBUTING nothing imports is no per-turn cost, but agents routinely open it
+ * (pcic-5rop.110, the stance coverageGroups takes too), so it may be read beside
+ * any file: when unsure, co-loaded. A command or prompt, loaded only when invoked,
+ * co-loads with nothing else.
  */
 export function coLoaded(model: LoadModel, a: InstructionFile, b: InstructionFile): boolean {
   if (a === b) return true;
   if (neverLoadedTogether(a, b)) return false;
+  if (model.referenceDocs.includes(a) || model.referenceDocs.includes(b)) return true;
   return model.sessions.some((s) => s.files.has(a) && s.files.has(b));
 }
 
@@ -410,7 +418,7 @@ export function agentsReading(model: LoadModel, file: InstructionFile): AgentId[
   return AGENT_IDS.filter((a) => out.includes(a));
 }
 
-/** One coverage question's answer set: the files these agents read in a session at the repository root. */
+/** One coverage question's answer set: the files these agents read in their sessions. */
 export type CoverageGroup = {
   /** Empty for the fallback group. */
   agents: AgentId[];
@@ -419,8 +427,8 @@ export type CoverageGroup = {
 
 /**
  * The file sets a coverage question ("does the agent's instruction text mention
- * X?") is asked of: per agent, what it reads in a session at the repository root
- * (always-loaded files plus its scoped rules, which apply to some of the work).
+ * X?") is asked of: per agent, what it reads in any of its sessions (always-loaded
+ * files plus its scoped rules, which apply to some of the work).
  * Agents with identical sets share one group, so a single-file repository asks
  * once. Order follows the agents.
  */
@@ -430,8 +438,10 @@ export function coverageGroups(model: LoadModel): CoverageGroup[] {
   const groups: CoverageGroup[] = [];
   const byKey = new Map<string, CoverageGroup>();
   for (const agent of model.agents) {
-    const root = model.contexts.find((c) => c.agent === agent && c.cwd === '');
-    const set = new Set<InstructionFile>(root?.files ?? []);
+    // Every session's always-loaded files: a nested CLAUDE.md or AGENTS.md that
+    // documents something covers it for the work done there (review of #271).
+    const set = new Set<InstructionFile>();
+    for (const c of model.contexts) if (c.agent === agent) for (const f of c.files) set.add(f);
     // Un-imported README and CONTRIBUTING count for every agent (pcic-5rop.110).
     for (const f of model.referenceDocs) set.add(f);
     // Scoped rules apply to part of the work, so they count as read for coverage.
@@ -470,61 +480,72 @@ export function contextLabel(ctx: AgentContext): string {
  * (#270): "is X documented?" is answered by the files the agent being judged
  * reads, never by another tool's file, a command or a prompt.
  *
- * A finding with no location is a coverage finding: when only some agents lack
- * the text, its summary names them. Its file list is the one the detector gives
- * when run over every scanned file, as before #270, so a committed baseline keeps
- * matching it; a gap that run does not report (another tool's file covered it)
- * names every scanned file when the detector named all it was given, else its
- * own list. A located finding (about
- * a line of one file) is reported once, from the first group that holds it.
- * With one group (one agent, or several reading the same files) the detector's
- * findings are returned as they are.
+ * The detector also runs once over every scanned file, as before #270. A finding
+ * from that run that is about particular files (a line, one file, .gitignore) is
+ * kept exactly as it is: whether a file has a destructive command does not depend
+ * on who reads it. Only a gap, a finding that names every file it was given, is
+ * judged per group: it is reported when any agent's files lack the text, and when
+ * only some do, its summary names both sides. A gap keeps the file list of the
+ * all-files run when that run reports it too, so a committed baseline keeps
+ * matching; a gap only some agents have names every scanned file.
  */
 export function perCoverageGroup(model: LoadModel, run: (files: InstructionFile[]) => PromptCiIssue[]): PromptCiIssue[] {
   const groups = coverageGroups(model);
-  const allPaths = model.files.map((f) => f.path);
-  const unlocated = (issue: PromptCiIssue) => issue.locations.length === 0;
-  // What the detector reports over every scanned file, as before #270: only its
-  // file lists are used, never its verdict.
-  const overAll = new Map<string, PromptCiIssue>();
-  const allFiles = new Set(model.files);
-  if (groups.some((g) => g.files.length !== allFiles.size || g.files.some((f) => !allFiles.has(f)))) {
-    for (const issue of run([...model.files])) overAll.set(issue.id, issue);
-  }
-  // True when the detector named exactly the files it was given.
+  const allFiles = [...model.files];
+  const allSet = new Set(allFiles);
+  const overAll = run(allFiles);
+  const sameAsAll = (files: readonly InstructionFile[]) => files.length === allSet.size && files.every((f) => allSet.has(f));
+  if (groups.length === 1 && sameAsAll(groups[0]!.files)) return overAll;
+
+  // True when the detector named exactly the files it was given: a gap in the set.
   const namesItsInput = (issue: PromptCiIssue, input: readonly InstructionFile[]) => {
     const given = new Set(input.map((f) => f.path));
     return issue.filePaths.length === given.size && issue.filePaths.every((p) => given.has(p));
   };
-  const withAllPaths = (issue: PromptCiIssue, input: readonly InstructionFile[]): PromptCiIssue => {
-    if (!unlocated(issue)) return issue;
-    const before = overAll.get(issue.id);
-    if (before) return { ...issue, filePaths: before.filePaths };
-    return namesItsInput(issue, input) ? { ...issue, filePaths: allPaths } : issue;
-  };
-  if (groups.length === 1) return run(groups[0]!.files).map((i) => withAllPaths(i, groups[0]!.files));
+  const isGapOverAll = (issue: PromptCiIssue) => allFiles.length > 1 && namesItsInput(issue, allFiles);
+  const fileFindingIds = new Set(overAll.filter((i) => !isGapOverAll(i)).map((i) => i.id));
+  const overAllGaps = new Map(overAll.filter(isGapOverAll).map((i) => [i.id, i] as const));
+
   const everyAgent = groups.flatMap((g) => g.agents);
-  const byId = new Map<string, { issue: PromptCiIssue; agents: AgentId[]; input: readonly InstructionFile[] }>();
+  const gaps = new Map<string, { issue: PromptCiIssue; agents: AgentId[] }>();
   for (const g of groups) {
     for (const issue of run(g.files)) {
-      const held = byId.get(issue.id);
+      if (fileFindingIds.has(issue.id) || !namesItsInput(issue, g.files)) continue;
+      const held = gaps.get(issue.id);
       if (held) held.agents.push(...g.agents);
-      else byId.set(issue.id, { issue, agents: [...g.agents], input: g.files });
+      else gaps.set(issue.id, { issue, agents: [...g.agents] });
     }
   }
-  return [...byId.values()].map(({ issue, agents, input }) => {
-    if (!unlocated(issue)) return issue;
+  const allPaths = allFiles.map((f) => f.path);
+  const merged = (id: string): PromptCiIssue | undefined => {
+    const held = gaps.get(id);
+    if (!held) return undefined;
+    const { issue, agents } = held;
+    const filePaths = overAllGaps.get(id)?.filePaths ?? allPaths;
     const lacking = AGENT_IDS.filter((a) => agents.includes(a));
     const covered = AGENT_IDS.filter((a) => everyAgent.includes(a) && !agents.includes(a));
-    if (covered.length === 0) return withAllPaths(issue, input);
+    if (covered.length === 0 || lacking.length === 0) return { ...issue, filePaths };
     const verb = (list: AgentId[]) => (list.length === 1 ? 'loads' : 'load');
     return {
-      ...withAllPaths(issue, input),
+      ...issue,
+      filePaths,
       summary:
         `${issue.summary} Judged per agent: the instruction files ${agentList(lacking)} ${verb(lacking)} do not cover it, ` +
         `while those ${agentList(covered)} ${verb(covered)} do; each agent reads only its own files.`,
     };
-  });
+  };
+  // Detector order: the all-files run first, then gaps only some agents have.
+  const out: PromptCiIssue[] = [];
+  const emitted = new Set<string>();
+  for (const issue of overAll) {
+    const next = fileFindingIds.has(issue.id) ? issue : merged(issue.id);
+    if (next) {
+      out.push(next);
+      emitted.add(issue.id);
+    }
+  }
+  for (const id of gaps.keys()) if (!emitted.has(id)) out.push(merged(id)!);
+  return out;
 }
 
 /**

@@ -69,7 +69,9 @@ import * as path from 'node:path';
 function readsAgentsOnlyByImport(file: InstructionFile): boolean {
   if (importingToolFor(file.path) === undefined) return false;
   const rel = fileIdPath(file);
-  const agents = path.posix.join(path.posix.dirname(rel), 'AGENTS.md');
+  // `.claude/CLAUDE.md` sits beside the AGENTS.md of the directory above `.claude/`.
+  const dir = path.posix.dirname(rel).replace(/(?:^|\/)\.claude$/, '');
+  const agents = dir === '' || dir === '.' ? 'AGENTS.md' : `${dir}/AGENTS.md`;
   return !inlineImports(rel, file.content).includes(agents);
 }
 

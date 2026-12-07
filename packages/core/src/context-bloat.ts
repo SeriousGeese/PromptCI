@@ -200,7 +200,8 @@ function codexLimitFindings(model: LoadModel): PromptCiIssue[] {
       if (crossedAt >= 0) return;
       running += Buffer.byteLength(f.content, 'utf8');
       kept.push(f);
-      if (running > CODEX_PROJECT_DOC_MAX_BYTES) crossedAt = i;
+      // Reaching the limit exactly at a file's end reads that file whole and stops.
+      if (running >= CODEX_PROJECT_DOC_MAX_BYTES) crossedAt = i;
     });
     if (crossedAt < 0) continue;
     const key = kept.map((f) => f.path).join('\u0000');
@@ -211,6 +212,7 @@ function codexLimitFindings(model: LoadModel): PromptCiIssue[] {
   const issues: PromptCiIssue[] = [];
   for (const { chain, bytes, dropped } of byCrossing.values()) {
     const crossing = chain[chain.length - 1]!;
+    const cutOff = bytes > CODEX_PROJECT_DOC_MAX_BYTES;
     const rels = chain.map((f) => fileIdPath(f));
     const droppedRels = [...dropped].map((f) => fileIdPath(f)).sort();
     const paths = [...chain, ...[...dropped].sort((a, b) => (fileIdPath(a) < fileIdPath(b) ? -1 : 1))].map((f) => f.path);
@@ -222,12 +224,13 @@ function codexLimitFindings(model: LoadModel): PromptCiIssue[] {
       summary:
         `Codex reads AGENTS.md files from the repository root down to the working directory and stops adding them once ` +
         `their combined size reaches project_doc_max_bytes, ${fmt(CODEX_PROJECT_DOC_MAX_BYTES)} bytes (32 KiB) by default. ` +
-        `${rels.join(' + ')} ${rels.length === 1 ? 'is' : 'add up to'} ${fmt(bytes)} bytes, so with the default setting Codex likely cuts off the end of ` +
-        `${fileIdPath(crossing)}` +
-        (droppedRels.length > 0 ? ` and never reads ${droppedRels.join(', ')}.` : '.'),
+        `${rels.join(' + ')} ${rels.length === 1 ? 'is' : 'add up to'} ${fmt(bytes)} bytes, so with the default setting Codex likely ` +
+        (cutOff
+          ? `cuts off the end of ${fileIdPath(crossing)}` + (droppedRels.length > 0 ? ` and never reads ${droppedRels.join(', ')}.` : '.')
+          : `reads ${fileIdPath(crossing)} to its end and never reads ${droppedRels.join(', ')}.`),
       filePaths: paths,
       locations: [{ filePath: crossing.path }],
-      evidence: [`${fmt(bytes)} bytes in ${rels.join(' + ')}, over ${fmt(CODEX_PROJECT_DOC_MAX_BYTES)}`],
+      evidence: [`${fmt(bytes)} bytes in ${rels.join(' + ')}, ${cutOff ? 'over' : 'at'} ${fmt(CODEX_PROJECT_DOC_MAX_BYTES)}`],
       recommendation:
         `Bring the chain under ${fmt(CODEX_PROJECT_DOC_MAX_BYTES)} bytes: move sections Codex needs only for some tasks into ` +
         'documents it opens on demand, and shorten the longest sections. If the team sets project_doc_max_bytes higher in ' +

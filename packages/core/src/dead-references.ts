@@ -606,7 +606,7 @@ const STALE_SOURCE_REF_RE = /(?:^|[/\\])(?:legacy|old|deprecated|archive|archive
  */
 const SKIP_SOURCE_BACKTICK_FILE_TYPES = new Set([
   'readme', 'claude', 'agents', 'cursor', 'windsurf', 'copilot', 'gemini', 'cline', 'kiro', 'roo', 'amazonq', 'junie', 'persona',
-  'docs', 'prompt', 'unknown',
+  'docs', 'prompt', 'command', 'unknown',
 ]);
 
 /**

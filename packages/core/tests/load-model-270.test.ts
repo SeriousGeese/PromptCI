@@ -377,3 +377,60 @@ describe('#270 metrics', () => {
     expect(largest?.files).toEqual([gemini]);
   });
 });
+
+describe('#270 second-pass review of PR #271', () => {
+  it('checks a command for dead references the same way it checks CLAUDE.md', async () => {
+    // Source paths in backticks are architecture notes in every instruction file;
+    // a missing doc is a broken reference wherever it is named.
+    const body = '# Tidy\n\nThe handlers live in `internal/handlers/user.go` and `cmd/server/main.go`. See `docs/setup.md`.\n';
+    const asMemory = await scan({ repoPath: tmpRepo({ 'CLAUDE.md': body }) });
+    const asCommand = await scan({ repoPath: tmpRepo({ 'CLAUDE.md': '# Project\n\nKeep handlers small.\n', '.claude/commands/tidy.md': body }) });
+    const broken = (issues: PromptCiIssue[]) => byTitle(issues, /^Broken .* reference/).map((i) => i.title).sort();
+    expect(broken(asMemory.issues)).toEqual(['Broken file reference: setup.md']);
+    expect(broken(asCommand.issues)).toEqual(broken(asMemory.issues));
+  });
+
+  it('does not flag a Claude XML tag in a command or another .claude file', async () => {
+    const tagged = '# Notes\n\n<instructions-for-claude>Keep replies short.</instructions-for-claude>\n';
+    const root = tmpRepo({
+      'CLAUDE.md': '# Project\n\nKeep handlers small.\n',
+      '.claude/commands/terse.md': tagged,
+      '.claude/notes/terse.md': tagged,
+    });
+    expect(byTitle((await scan({ repoPath: root })).issues, /Claude-specific XML tag/)).toEqual([]);
+    const inGemini = tmpRepo({ 'GEMINI.md': tagged });
+    expect(byTitle((await scan({ repoPath: inGemini })).issues, /Claude-specific XML tag/)).toHaveLength(1);
+  });
+
+  it('keeps a per-file finding as it is when agents read different files', async () => {
+    const root = tmpRepo({
+      'CLAUDE.md': '# Project\n\nRun `rm -rf node_modules dist` and reinstall.\n',
+      'GEMINI.md': '# Gemini\n\nKeep handlers small.\n',
+    });
+    const issue = byTitle((await scan({ repoPath: root })).issues, /^Destructive command/)[0];
+    expect(issue).toBeDefined();
+    expect(issue!.summary).not.toMatch(/Judged per agent/);
+    expect(issue!.filePaths.map((p) => rel(root, p))).toEqual(['CLAUDE.md']);
+  });
+
+  it('treats a nested .claude/rules directory as a place a Claude Code session starts', () => {
+    const memory = file('CLAUDE.md', '# Project\n', 'claude');
+    const nested = file('packages/api/.claude/rules/api.md', '# API\n', 'claude');
+    const model = buildLoadModel([memory, nested]);
+    expect(model.contexts.some((c) => c.agent === 'claude-code' && c.cwd === 'packages/api')).toBe(true);
+    expect(coLoaded(model, memory, nested)).toBe(true);
+  });
+
+  it('says Codex reads a file to its end when the chain reaches 32 KiB exactly at a file boundary', async () => {
+    const exact = (tag: string, bytes: number) => prose(tag, bytes + 200).slice(0, bytes - 1) + '\n';
+    const root = tmpRepo({
+      'AGENTS.md': exact('Root', 20_000),
+      'packages/api/AGENTS.md': exact('Api', 32_768 - 20_000),
+      'packages/api/billing/AGENTS.md': prose('Billing', 400),
+    });
+    const [limit] = byTitle((await scan({ repoPath: root, include: ['**/AGENTS.md'] })).issues, /Codex's default size limit/);
+    expect(limit).toBeDefined();
+    expect(limit!.summary).toMatch(/reads packages\/api\/AGENTS\.md to its end and never reads packages\/api\/billing\/AGENTS\.md\./);
+    expect(limit!.evidence).toEqual(['32,768 bytes in AGENTS.md + packages/api/AGENTS.md, at 32,768']);
+  });
+});

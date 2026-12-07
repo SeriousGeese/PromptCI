@@ -28,7 +28,7 @@ function makeSection(
 
 /**
  * #270: Claude Code reads AGENTS.md beside a CLAUDE.md only when the CLAUDE.md imports
- * it, and a README only when something imports it. The cases that use this test
+ * it. The cases that use this test
  * directive and version matching between two files one agent loads, so their fixture
  * says so with an import; without it the files belong to different agents and the
  * finding is unscored drift (the "#270 load model" cases below).
@@ -1031,7 +1031,7 @@ describe('detectVersionConflicts — Mirror Networking', () => {
       estimatedTokens: 14,
     };
 
-    const issues = detectVersionConflicts([importing(fileA, 'README.md'), fileB]);
+    const issues = detectVersionConflicts([fileA, fileB]);
     const mirrorConflict = issues.find((i) => i.title.includes('Mirror'));
     expect(mirrorConflict).toBeDefined();
     expect(mirrorConflict!.severity).toBe('high');
