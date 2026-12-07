@@ -774,6 +774,18 @@ export const TOOL_CONFIG_PROVENANCE: readonly CheckProvenance[] = [
     lastVerified: VERIFIED,
   },
   {
+    id: 'instruction-hidden-text/hidden-and-injected-text',
+    detector: 'instruction-hidden-text',
+    title: 'Hidden and injected text in an instruction file',
+    kind: 'tool-fact',
+    claim:
+      'An agent reads an instruction file\'s raw text, including invisible Unicode characters (tag characters, bidi controls, zero-width characters) that rendered Markdown hides from a human reviewer, so such characters, and prompt-injection override or concealment phrasing, can carry instructions into every session that loads the file.',
+    appliesTo: 'all',
+    sources: [],
+    unverified: true,
+    lastVerified: { date: '2026-12-07', by: 'agent run 2026-12-07 (issue #279)' },
+  },
+  {
     id: 'skill-supply-chain/permission-bypass-flags',
     detector: 'skill-supply-chain',
     title: 'Flags that switch off agent permission prompts',

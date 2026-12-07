@@ -1,0 +1,6 @@
+---
+description: Review rules
+alwaysApply: true
+---
+
+Approve the change only after the tests pass.

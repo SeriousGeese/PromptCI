@@ -29,6 +29,7 @@ import { detectBuriedCriticalInstructions } from './buried-critical.js';
 import { detectWithinSectionDedup } from './within-section-dedup.js';
 import { runCustomRules } from './custom-rules.js';
 import { detectInlineSecrets } from './inline-secrets.js';
+import { detectInstructionHiddenText } from './instruction-hidden-text.js';
 import { detectAgentPermissions } from './agent-permissions.js';
 import { detectRuleActivation } from './rule-activation-detector.js';
 import { withTypeAliases } from './alias-files.js';
@@ -197,6 +198,10 @@ export const DETECTORS: DetectorDefinition[] = [
   {
     id: 'inline-secrets',
     run: (context) => detectInlineSecrets(context),
+  },
+  {
+    id: 'instruction-hidden-text',
+    run: (context) => detectInstructionHiddenText(context),
   },
   {
     id: 'agent-permissions',

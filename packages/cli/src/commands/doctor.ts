@@ -2,6 +2,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { execSync } from 'node:child_process';
 import { loadConfig } from '../config.js';
+import { errorDetail, isMissingPathError, requireDirectoryOrExit } from '../lib/directory.js';
 
 export type DoctorOptions = {
   scanPath?: string;
@@ -14,12 +15,17 @@ export type DoctorOptions = {
  */
 export const MIN_NODE_MAJOR = 22;
 
-async function pathExists(p: string): Promise<boolean> {
+/**
+ * Whether something is at `p`. Only a missing path counts as absent; any other
+ * failure (EACCES, EIO, ...) is returned so the caller reports it instead of
+ * mistaking an unreadable path for a missing one.
+ */
+async function probePath(p: string): Promise<'present' | 'absent' | { error: unknown }> {
   try {
     await fs.access(p);
-    return true;
-  } catch {
-    return false;
+    return 'present';
+  } catch (err) {
+    return isMissingPathError(err) ? 'absent' : { error: err };
   }
 }
 
@@ -28,16 +34,7 @@ export async function runDoctor(options: DoctorOptions): Promise<void> {
   const resolvedPath = path.resolve(rawPath);
 
   // Validate scanPath path is directory
-  try {
-    const stat = await fs.stat(resolvedPath);
-    if (!stat.isDirectory()) {
-      console.error(`Error: "${resolvedPath}" is not a directory.`);
-      process.exit(1);
-    }
-  } catch {
-    console.error(`Error: path does not exist: "${resolvedPath}"`);
-    process.exit(1);
-  }
+  await requireDirectoryOrExit(resolvedPath);
 
   let criticalFailure = false;
 
@@ -72,8 +69,14 @@ export async function runDoctor(options: DoctorOptions): Promise<void> {
   let configOk = true;
   let configMsg: string;
   const configPath = path.join(resolvedPath, '.promptci', 'config.json');
+  let configAccessError: unknown = null;
   try {
-    await fs.access(configPath);
+    // R_OK: loadConfig treats an unreadable file as absent, so check readability here.
+    await fs.access(configPath, fs.constants.R_OK);
+  } catch (err) {
+    configAccessError = err;
+  }
+  if (configAccessError === null) {
     try {
       await loadConfig(resolvedPath);
       configMsg = 'Valid configuration file found';
@@ -81,8 +84,11 @@ export async function runDoctor(options: DoctorOptions): Promise<void> {
       configOk = false;
       configMsg = `Invalid configuration: ${err instanceof Error ? err.message : String(err)}`;
     }
-  } catch {
+  } else if (isMissingPathError(configAccessError)) {
     configMsg = 'No configuration file found (using default rules)';
+  } else {
+    configOk = false;
+    configMsg = `Cannot read ${configPath}: ${errorDetail(configAccessError)}`;
   }
 
   // 4. Gitignore ignore check.
@@ -90,10 +96,11 @@ export async function runDoctor(options: DoctorOptions): Promise<void> {
   //   - not a git repo         → skip; there is nothing to ignore
   //   - git repo, no .gitignore → advisory; `promptci init` offers to add one
   //   - .gitignore without the rule → failure; reports would be committed
-  type GitignoreState = 'ok' | 'missing-rule' | 'no-gitignore' | 'not-a-repo';
+  // An unreadable .gitignore or .git (EACCES, EIO, ...) is a failure too: the
+  // check could not run, and it must not pass as "no .gitignore".
+  type GitignoreState = 'ok' | 'missing-rule' | 'no-gitignore' | 'not-a-repo' | 'unreadable';
   let gitignoreState: GitignoreState;
   let gitignoreMsg: string;
-  const isGitRepo = await pathExists(path.join(resolvedPath, '.git'));
   const gitignorePath = path.join(resolvedPath, '.gitignore');
   try {
     const content = await fs.readFile(gitignorePath, 'utf-8');
@@ -114,13 +121,21 @@ export async function runDoctor(options: DoctorOptions): Promise<void> {
       gitignoreState = 'missing-rule';
       gitignoreMsg = '.promptci/ is not ignored in .gitignore';
     }
-  } catch {
-    if (isGitRepo) {
+  } catch (err) {
+    const gitDir = path.join(resolvedPath, '.git');
+    const git = isMissingPathError(err) ? await probePath(gitDir) : null;
+    if (git === null) {
+      gitignoreState = 'unreadable';
+      gitignoreMsg = `Cannot read ${gitignorePath}: ${errorDetail(err)}`;
+    } else if (git === 'present') {
       gitignoreState = 'no-gitignore';
       gitignoreMsg = 'No .gitignore file found (run "promptci init" to add the .promptci/ rules)';
-    } else {
+    } else if (git === 'absent') {
       gitignoreState = 'not-a-repo';
       gitignoreMsg = 'Not a git repository — .promptci/ ignore check skipped';
+    } else {
+      gitignoreState = 'unreadable';
+      gitignoreMsg = `Cannot check for ${gitDir}: ${errorDetail(git.error)}`;
     }
   }
 
@@ -161,7 +176,7 @@ export async function runDoctor(options: DoctorOptions): Promise<void> {
 
   if (gitignoreState === 'ok') {
     console.log(`\x1b[32m[✓]\x1b[0m Gitignore protection: ${gitignoreMsg}`);
-  } else if (gitignoreState === 'missing-rule') {
+  } else if (gitignoreState === 'missing-rule' || gitignoreState === 'unreadable') {
     console.log(`\x1b[31m[✗]\x1b[0m Gitignore protection: ${gitignoreMsg}`);
     criticalFailure = true;
   } else if (gitignoreState === 'no-gitignore') {
