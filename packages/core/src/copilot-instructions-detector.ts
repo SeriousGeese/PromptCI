@@ -21,8 +21,10 @@
  * Deterministic and offline; findings are cautiously worded.
  */
 
+import * as path from 'node:path';
 import micromatch from 'micromatch';
 import type { RepoContext } from './repo-context.js';
+import { isCopilotTaskFile } from './scanner.js';
 import type { PromptCiIssue } from './types.js';
 import {
   parseFrontmatter,
@@ -191,6 +193,49 @@ export function detectCopilotInstructions(context: RepoContext): PromptCiIssue[]
     }));
   }
 
+  issues.push(...copilotTaskFileIssues(context));
+
   // Scanner-form paths so inline suppressions can match (see withScannerPaths).
   return withScannerPaths(context.repoRoot, issues);
+}
+
+const TASK_FILE_NOUN: Record<string, string> = {
+  prompt: 'Copilot prompt file',
+  chatmode: 'Copilot chat mode file',
+  agent: 'Copilot custom agent file',
+};
+
+/**
+ * #278: Copilot prompt files (`.github/prompts/**\/*.prompt.md`), chat modes
+ * (`.github/chatmodes/*.chatmode.md`) and custom agents
+ * (`.github/agents/*.agent.md`). They are scanned as on-demand 'command' files,
+ * so dead-reference, command and secret checks already read their bodies; this
+ * adds the one structural check that is safe for all three: a frontmatter block
+ * that is opened and never closed, which makes the tool read the whole file as
+ * metadata. Frontmatter itself is optional, and the field sets (`tools`, `model`,
+ * `handoffs`, MCP and extension tool names) are open-ended, so neither a missing
+ * block nor an unfamiliar value is reported.
+ */
+function copilotTaskFileIssues(context: RepoContext): PromptCiIssue[] {
+  const issues: PromptCiIssue[] = [];
+  for (const file of context.files) {
+    if (file.fileType !== 'command' || file.aliasOf !== undefined) continue;
+    const rel = (file.relativePath ?? path.relative(context.repoRoot, file.path)).split(path.sep).join('/');
+    if (!isCopilotTaskFile('/' + rel)) continue;
+    const kind = /\.(prompt|chatmode|agent)\.md$/.exec(rel)?.[1] ?? 'prompt';
+    const fm = parseFrontmatter(file.content);
+    if (!fm.present || fm.closed) continue;
+    issues.push(base({
+      id: id(`${kind}-unterminated`, rel),
+      severity: 'warning',
+      title: `${TASK_FILE_NOUN[kind]} frontmatter is not closed`,
+      summary: `${rel} opens a \`---\` frontmatter block that is never closed, so Copilot may read the whole file as metadata and lose the prompt body.`,
+      filePaths: [rel],
+      locations: [{ filePath: rel, startLine: 1, endLine: 1 }],
+      evidence: ['Opening `---` on line 1 has no closing `---`.'],
+      recommendation: 'Close the frontmatter block with a `---` line before the prompt text.',
+      confidence: 0.85,
+    }));
+  }
+  return issues;
 }

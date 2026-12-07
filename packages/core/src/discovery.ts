@@ -87,6 +87,12 @@ export const DEFAULT_INSTRUCTION_PATTERNS: readonly string[] = [
   // GitHub Copilot instructions (legacy + new per-file format)
   '.github/copilot-instructions.md',
   '.github/instructions/**/*.md',
+  // #278: Copilot task files, loaded when invoked or selected, never on their
+  // own: reusable prompt files, custom chat modes (VS Code) and custom agents.
+  // Typed 'command' (on demand) by scanner.ts.
+  '.github/prompts/**/*.prompt.md',
+  '.github/chatmodes/*.chatmode.md',
+  '.github/agents/*.agent.md',
   // Claude memory / settings directory
   '.claude/**/*.md',
   // README is often the only context file in small repos
