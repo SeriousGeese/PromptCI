@@ -259,6 +259,24 @@ function unpinnedLaunchIssues(context: RepoContext, tree: RepoTree): PromptCiIss
     const read = tree.readText(file.path, { maxBytes: MAX_MCP_CONFIG_BYTES });
     if (read.state !== 'found') continue;
     const launches = file.format === 'toml' ? tomlLaunches(read.content) : jsonLaunches(read.content, file.key);
+    // `.mcp.json` that does not parse already has its own high finding above; say so for the others
+    // instead of skipping them silently. Unscored: this rule reads them only for pinning.
+    if (launches === undefined && file.path !== '.mcp.json') {
+      issues.push(base({
+        id: id('unparsed-config', file.path),
+        severity: 'info',
+        category: 'security',
+        title: 'MCP config could not be parsed; its servers were not checked',
+        summary: `${file.path} could not be parsed as JSON or JSONC, so the servers it defines were not checked for unpinned launches.`,
+        filePaths: [file.path],
+        locations: [{ filePath: file.path, startLine: 1, endLine: 1 }],
+        evidence: [`File: ${file.path}`],
+        recommendation: 'Fix the syntax so the tool can load the file, then re-run the scan.',
+        confidence: 0.6,
+        tags: [UNSCORED_TAG],
+      }));
+      continue;
+    }
     for (const launch of launches ?? []) {
       const verdict = judgeLaunch(launch.command, launch.args);
       if (!verdict) continue;

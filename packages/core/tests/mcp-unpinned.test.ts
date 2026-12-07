@@ -171,6 +171,16 @@ describe('detectMcpConfig: unpinned launches (#280)', () => {
     expect(files).toEqual(['.codex/config.toml', '.cursor/mcp.json', '.gemini/settings.json', '.vscode/mcp.json'].map((p) => p.split('/').join(path.sep)));
   });
 
+  it('says when a non-.mcp.json config does not parse (unscored info), instead of skipping it silently', () => {
+    const dir = repo({ '.cursor/mcp.json': '{ "mcpServers": ', '.mcp.json': '{ "mcpServers": ' });
+    const issues = detectMcpConfig(ctx(dir));
+    const unparsed = issues.filter((i) => i.title.startsWith('MCP config could not be parsed'));
+    expect(unparsed.map((i) => path.relative(dir, i.filePaths[0]!))).toEqual([path.join('.cursor', 'mcp.json')]);
+    expect(unparsed[0]).toMatchObject({ severity: 'info', tags: ['unscored'] });
+    // .mcp.json keeps its existing high invalid-JSON finding.
+    expect(issues.some((i) => i.title === 'MCP config is not valid JSON')).toBe(true);
+  });
+
   it('honours exclude for .mcp.json and the other configs', () => {
     const dir = repo({
       '.mcp.json': mcp({ a: { command: 'npx', args: ['a'] } }),
