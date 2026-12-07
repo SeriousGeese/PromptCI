@@ -62,7 +62,21 @@ describe('detectPhp (#282)', () => {
     expect(await ids({ 'AGENTS.md': 'Uses PHP 5.6.\n' })).toEqual([]);
   });
 
-  it.each(['`./vendor/bin/phpunit`', '`vendor/bin/pest --parallel`', '`php artisan test`', '`composer test`', 'Run phpunit.phar first.'])(
+  it.each([
+    '`./vendor/bin/phpunit`',
+    '`vendor/bin/pest --parallel`',
+    '`php artisan test`',
+    '`composer test`',
+    'Run phpunit.phar first.',
+    '`artisan test --parallel`',
+    '`./vendor/bin/sail artisan test`',
+    '`sail test`',
+    'Run pest before finishing.',
+    '`vendor/bin/paratest`',
+    '`vendor/bin/codecept run unit`',
+    '`composer check`',
+    '`composer run ci`',
+  ])(
     'accepts %s as a test command',
     async (text) => {
       expect(await ids({ 'composer.json': COMPOSER(), 'AGENTS.md': `${text}\n` })).toEqual([]);
@@ -86,11 +100,26 @@ describe('detectPhp (#282)', () => {
     expect(await ids({ 'composer.json': c, 'AGENTS.md': `PHP8.0. ${OK}` })).toEqual(['php-version-mismatch']);
   });
 
+  it('reads "PHP 7.4+" and "PHP 7.4 or later" as minimums, which a floor never contradicts', async () => {
+    const c = COMPOSER({ require: { php: '^8.2' } });
+    expect(await ids({ 'composer.json': c, 'AGENTS.md': `PHP 7.4+. ${OK}` })).toEqual([]);
+    expect(await ids({ 'composer.json': c, 'AGENTS.md': `PHP 7.4 or later. ${OK}` })).toEqual([]);
+    expect(await ids({ 'composer.json': c, 'AGENTS.md': `PHP 7.4. ${OK}` })).toEqual(['php-version-mismatch']);
+  });
+
   it('takes the lowest alternative of an || constraint', async () => {
     const c = COMPOSER({ require: { php: '^7.4 || ^8.0' } });
     expect(await ids({ 'composer.json': c, 'AGENTS.md': `PHP 7.4. ${OK}` })).toEqual([]);
     expect(await ids({ 'composer.json': c, 'AGENTS.md': `PHP 7.3. ${OK}` })).toEqual(['php-version-mismatch']);
   });
+
+  it.each(['`sail test`', '`vendor/bin/codecept run`', '`composer ci`'])(
+    'does not report "No setup or validation commands found" for %s',
+    async (text) => {
+      const report = await scan({ repoPath: repo({ 'composer.json': COMPOSER(), 'AGENTS.md': `# Rules\n\nRun ${text} before finishing.\n` }) });
+      expect(report.issues.filter((i) => i.title === 'No setup or validation commands found')).toEqual([]);
+    },
+  );
 
   it('reports nothing when one mention agrees, or composer.json has no require.php or is not JSON', async () => {
     expect(
