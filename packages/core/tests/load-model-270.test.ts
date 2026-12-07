@@ -441,6 +441,26 @@ describe('#270 second-pass review of PR #271', () => {
     expect(memoryConflicts.some((c) => c.severity !== 'info')).toBe(true);
   });
 
+  it('keeps a command that CLAUDE.md imports co-loaded with it, so their conflict stays scored', async () => {
+    const root = tmpRepo({
+      'CLAUDE.md': '@.claude/commands/hotfix.md\n\n## Git\n\nNever push directly to main.\n',
+      '.claude/commands/hotfix.md': '# Hotfix\n\n## Git\n\nAlways push directly to main.\n',
+    });
+    const conflicts = (await scan({ repoPath: root })).issues.filter((i) => i.category === 'conflict');
+    expect(conflicts.some((c) => c.severity === 'high')).toBe(true);
+  });
+
+  it('counts no command toward flagged-section tokens when no agent file was scanned', async () => {
+    const root = tmpRepo({
+      'rules/agent-rules.md': prose('Rules', 2_000),
+      '.claude/commands/tidy.md': '# Tidy\n\n## Style\n\nBe careful and use good judgment where appropriate.\nTry to keep things clean as needed.\n',
+    });
+    const report = await scan({ repoPath: root, include: ['rules/agent-rules.md', '.claude/commands/*.md'] });
+    expect(report.metrics.estimatedInstructionTokens).toBeGreaterThan(0);
+    expect(report.issues.some((i) => i.filePaths.some((p) => p.endsWith('tidy.md')))).toBe(true);
+    expect(report.metrics.estimatedAddressableTokens).toBe(0);
+  });
+
   it('treats a nested .claude/rules directory as a place a Claude Code session starts', () => {
     const memory = file('CLAUDE.md', '# Project\n', 'claude');
     const nested = file('packages/api/.claude/rules/api.md', '# API\n', 'claude');

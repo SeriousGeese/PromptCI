@@ -21,7 +21,8 @@ import type { InstructionFile, PromptCiIssue, ScanInput, ScanReport } from './ty
 function headlineFiles(context: RepoContext): InstructionFile[] {
   // A hand-built or mocked context may carry no model and no way to build one.
   const model = loadModelOf(context) as ReturnType<typeof loadModelOf> | undefined;
-  if (!model || model.fallback) return context.files.filter((file) => !(context.unloadedReferenceDocs ?? []).includes(file));
+  if (!model) return context.files.filter((file) => !(context.unloadedReferenceDocs ?? []).includes(file));
+  // The fallback model has one context too, without commands, prompts or plans.
   return [...(largestContext(model)?.files ?? [])];
 }
 
