@@ -20,15 +20,23 @@ export async function checkDirectory(resolvedPath: string): Promise<string | nul
   return null;
 }
 
-export function describeStatError(err: unknown, resolvedPath: string): string {
+/** True for the errors that mean "nothing is at this path": ENOENT, or ENOTDIR when a parent component is a file. */
+export function isMissingPathError(err: unknown): boolean {
   const code = (err as { code?: unknown } | null)?.code;
-  if (code === 'ENOENT' || code === 'ENOTDIR') {
-    return `path does not exist: "${resolvedPath}"`;
-  }
+  return code === 'ENOENT' || code === 'ENOTDIR';
+}
+
+/** The error's code and message, without repeating the code when the message already starts with it. */
+export function errorDetail(err: unknown): string {
+  const code = (err as { code?: unknown } | null)?.code;
   const message = err instanceof Error ? err.message : String(err);
   // Node's errno messages already start with the code ("EACCES: permission denied, stat '...'").
-  const detail = typeof code === 'string' && code && !message.startsWith(code) ? `${code}: ${message}` : message;
-  return `cannot access "${resolvedPath}": ${detail}`;
+  return typeof code === 'string' && code && !message.startsWith(code) ? `${code}: ${message}` : message;
+}
+
+export function describeStatError(err: unknown, resolvedPath: string): string {
+  if (isMissingPathError(err)) return `path does not exist: "${resolvedPath}"`;
+  return `cannot access "${resolvedPath}": ${errorDetail(err)}`;
 }
 
 /** CLI form: print the error and exit 1 unless `resolvedPath` is a directory. */

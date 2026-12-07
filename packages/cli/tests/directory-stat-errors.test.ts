@@ -4,7 +4,11 @@ import * as path from 'node:path';
 // Pass every fs/promises call through to the real module, but let a test make
 // the next stat() reject with a chosen errno so permission/I/O failures can be
 // simulated portably (chmod does not deny stat on Windows, and root ignores it).
-const { statOverride } = vi.hoisted(() => ({ statOverride: { error: null as Error | null } }));
+// `pathFailures` does the same for access()/readFile() on one exact path.
+const { statOverride, pathFailures } = vi.hoisted(() => ({
+  statOverride: { error: null as Error | null },
+  pathFailures: new Map<string, Error>(),
+}));
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>();
@@ -16,9 +20,23 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     }
     return actual.stat(...args);
   }) as typeof actual.stat;
-  return { ...actual, stat, default: { ...actual, stat } };
+  const failFor = (fn: string, p: unknown) => pathFailures.get(`${fn}:${String(p)}`);
+  const access = (async (...args: Parameters<typeof actual.access>) => {
+    const err = failFor('access', args[0]);
+    if (err) throw err;
+    return actual.access(...args);
+  }) as typeof actual.access;
+  const readFile = (async (...args: Parameters<typeof actual.readFile>) => {
+    const err = failFor('readFile', args[0]);
+    if (err) throw err;
+    return actual.readFile(...args);
+  }) as typeof actual.readFile;
+  const mocked = { ...actual, stat, access, readFile };
+  return { ...mocked, default: mocked };
 });
 
+import * as fs from 'node:fs/promises';
+import * as os from 'node:os';
 import { runContextAnalyze } from '../src/commands/context.js';
 import { runDoctor } from '../src/commands/doctor.js';
 import { runFix } from '../src/commands/fix.js';
@@ -55,6 +73,7 @@ describe('directory validation reports real stat errors', () => {
 
   afterEach(() => {
     statOverride.error = null;
+    pathFailures.clear();
     vi.restoreAllMocks();
   });
 
@@ -106,5 +125,72 @@ describe('directory validation reports real stat errors', () => {
     expect(thrown).toBeInstanceOf(Error);
     expect((thrown as Error).message).toContain('EACCES: permission denied');
     expect((thrown as Error).message).not.toContain('does not exist');
+  });
+});
+
+describe('doctor reports unreadable config, .gitignore and .git instead of calling them absent', () => {
+  let tmpDir: string;
+  let stdout: string;
+  let exitCode: number | undefined;
+
+  beforeEach(async () => {
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'promptci-doctor-access-test-'));
+    stdout = '';
+    exitCode = undefined;
+    vi.spyOn(process, 'exit').mockImplementation((code?: number | string | null) => {
+      exitCode = typeof code === 'number' ? code : 0;
+      throw new Error(`process.exit(${code})`);
+    });
+    vi.spyOn(console, 'log').mockImplementation((...msg: unknown[]) => {
+      stdout += msg.map(String).join(' ') + '\n';
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(async () => {
+    pathFailures.clear();
+    vi.restoreAllMocks();
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  });
+
+  const denied = (p: string) => Object.assign(new Error(`EACCES: permission denied, open '${p}'`), { code: 'EACCES' });
+
+  it('an unreadable config file fails the config check', async () => {
+    await fs.writeFile(path.join(tmpDir, '.gitignore'), '.promptci/\n', 'utf-8');
+    const configPath = path.join(tmpDir, '.promptci', 'config.json');
+    pathFailures.set(`access:${configPath}`, denied(configPath));
+
+    await expect(runDoctor({ scanPath: tmpDir })).rejects.toThrow('process.exit(1)');
+    expect(exitCode).toBe(1);
+    expect(stdout).toContain(`[✗]\x1b[0m Config file schema: Cannot read ${configPath}: EACCES: permission denied`);
+    expect(stdout).not.toContain('No configuration file found');
+  });
+
+  it('an unreadable .gitignore fails the gitignore check', async () => {
+    const gitignorePath = path.join(tmpDir, '.gitignore');
+    await fs.writeFile(gitignorePath, '.promptci/\n', 'utf-8');
+    pathFailures.set(`readFile:${gitignorePath}`, denied(gitignorePath));
+
+    await expect(runDoctor({ scanPath: tmpDir })).rejects.toThrow('process.exit(1)');
+    expect(exitCode).toBe(1);
+    expect(stdout).toContain(`[✗]\x1b[0m Gitignore protection: Cannot read ${gitignorePath}: EACCES: permission denied`);
+    expect(stdout).not.toContain('No .gitignore file found');
+  });
+
+  it('an inaccessible .git is reported, not treated as "not a git repository"', async () => {
+    const gitDir = path.join(tmpDir, '.git');
+    pathFailures.set(`access:${gitDir}`, denied(gitDir));
+
+    await expect(runDoctor({ scanPath: tmpDir })).rejects.toThrow('process.exit(1)');
+    expect(exitCode).toBe(1);
+    expect(stdout).toContain(`[✗]\x1b[0m Gitignore protection: Cannot check for ${gitDir}: EACCES: permission denied`);
+    expect(stdout).not.toContain('Not a git repository');
+  });
+
+  it('a missing config, .gitignore and .git still read as absent', async () => {
+    await runDoctor({ scanPath: tmpDir });
+    expect(exitCode).toBeUndefined();
+    expect(stdout).toContain('No configuration file found (using default rules)');
+    expect(stdout).toContain('Not a git repository');
   });
 });
