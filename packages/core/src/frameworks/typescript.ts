@@ -1,0 +1,307 @@
+/**
+ * TypeScript framework pack (issue #281). Read from local files only:
+ *
+ *  1. Missing type-check guidance: the repository uses TypeScript (a root
+ *     `tsconfig.json`, or `typescript` in package.json) but no instruction file
+ *     mentions `tsc`, a type-check step, or a package script that runs the
+ *     compiler. Skipped when CI runs a type-check, because ci-alignment
+ *     already reports that gap with the CI command as evidence.
+ *  2. Strictness mismatch: instructions describe strict TypeScript (or forbid
+ *     `any`) while `tsconfig.json` leaves `strict` off, or say strict mode is off
+ *     while it is on. `extends` is followed through relative paths inside the
+ *     repository; a base from a package cannot be read, so the setting is then
+ *     unknown and nothing is reported.
+ *  3. Module-system mismatch: instructions tell the agent to write CommonJS /
+ *     `require` while package.json has `"type": "module"`, or to write ES
+ *     modules while it has `"type": "commonjs"`. A missing `type` is not judged:
+ *     TypeScript emitting CommonJS from `import` syntax is normal.
+ *
+ * Every finding is worded as a possible mismatch. Deterministic and offline.
+ */
+
+import type { RepoContext } from '../repo-context.js';
+import type { InstructionFile, PromptCiIssue } from '../types.js';
+import { treeFor } from '../repo-tree.js';
+import type { RepoTree } from '../repo-tree.js';
+import { parseJsonc } from '../dependency-staleness.js';
+import { identifyTasksInCommand, TASK_INSTRUCTION_PATTERNS } from '../ci-alignment.js';
+
+const MAX_EXTENDS_HOPS = 5;
+const MAX_EVIDENCE = 5;
+
+type Claim = { file: InstructionFile; line: number; text: string };
+
+/** Every line of every file that matches `test`, in file order. */
+function claims(files: InstructionFile[], test: (line: string) => boolean): Claim[] {
+  const out: Claim[] = [];
+  for (const file of files) {
+    const lines = file.content.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const text = lines[i]!;
+      if (text.length <= 2000 && test(text)) out.push({ file, line: i + 1, text: text.trim() });
+    }
+  }
+  return out;
+}
+
+const evidenceOf = (found: Claim[], root: string) =>
+  found.slice(0, MAX_EVIDENCE).map((c) => `${relative(c.file.path, root)}:${c.line}: ${c.text.length > 160 ? `${c.text.slice(0, 160)}…` : c.text}`);
+
+function relative(filePath: string, root: string): string {
+  const p = filePath.replace(/\\/g, '/');
+  const r = root.replace(/\\/g, '/').replace(/\/$/, '');
+  return p.startsWith(`${r}/`) ? p.slice(r.length + 1) : p;
+}
+
+/** A negation, or a contrast, governing the text right before a match in the same clause. */
+const NEGATED_BEFORE_RE = /\b(?:not?|never|don'?t|do\s+not|avoid|instead\s+of|rather\s+than|no\s+longer|without)\b[^.;:!?\n]{0,40}$/i;
+
+function positive(line: string, re: RegExp): boolean {
+  const m = re.exec(line);
+  return m !== null && !NEGATED_BEFORE_RE.test(line.slice(0, m.index));
+}
+
+// ── 1. Type-check guidance ────────────────────────────────────────────────────
+
+/** A compiler run in a package script: `tsc`, `vue-tsc`, `tsgo`. */
+const COMPILER_RE = /(?:^|[\s;&|(])(?:vue-tsc|tsc|tsgo)(?:\s|$)/;
+
+function runScript(pm: string, name: string): string {
+  if (pm === 'npm') return name === 'test' ? 'npm test' : `npm run ${name}`;
+  if (pm === 'bun') return `bun run ${name}`;
+  if (pm === 'yarn') return `yarn ${name}`;
+  return `pnpm ${name}`;
+}
+
+function scriptMentioned(name: string, files: InstructionFile[]): boolean {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`\\b(?:pnpm|npm|yarn|bun)\\s+(?:run\\s+)?${escaped}(?![\\w:-])`, 'i');
+  return files.some((f) => re.test(f.content));
+}
+
+function checkTypecheckGuidance(context: RepoContext, hasTsConfig: boolean): PromptCiIssue[] {
+  const { files, packageJson, workflows } = context;
+  const compilerScripts = Object.entries(packageJson.scripts)
+    .filter(([, cmd]) => typeof cmd === 'string' && COMPILER_RE.test(cmd))
+    .map(([name]) => name)
+    .sort();
+  // `typescript` as a dependency alone (a typescript-eslint parser peer, say) does not mean the code is type-checked.
+  if (!hasTsConfig && compilerScripts.length === 0) return [];
+  if (files.some((f) => TASK_INSTRUCTION_PATTERNS.typecheck.test(f.content))) return [];
+  if (compilerScripts.some((name) => scriptMentioned(name, files))) return [];
+  // ci-alignment reports a CI type-check that no instruction file mentions; one finding is enough.
+  if (workflows.commands.some((wc) => identifyTasksInCommand(wc.command).includes('typecheck'))) return [];
+
+  const pm = packageJson.packageManagerName === 'unknown' ? 'npm' : packageJson.packageManagerName;
+  const preferred = compilerScripts.find((n) => /type-?check|types|tsc/i.test(n)) ?? compilerScripts[0];
+  const command = preferred ? runScript(pm, preferred) : 'npx tsc --noEmit';
+  return [{
+    id: 'typescript-missing-typecheck-guidance',
+    severity: 'warning',
+    category: 'missing_context',
+    title: 'Missing TypeScript type-check guidance',
+    summary:
+      'This looks like a TypeScript project, but no instruction file appears to tell the agent to type-check its changes ' +
+      `(\`tsc\`, a type-check step${preferred ? `, or \`${command}\`` : ''}). Tests and a bundler can pass while type errors remain.`,
+    filePaths: files.map((f) => f.path),
+    locations: [],
+    evidence: [
+      hasTsConfig ? 'tsconfig.json is present at the repository root' : 'package.json has scripts that run the TypeScript compiler',
+      ...(compilerScripts.length > 0 ? [`package.json scripts that run the compiler: ${compilerScripts.join(', ')}`] : []),
+      'No instruction file mentions tsc, a type-check step or one of those scripts.',
+    ],
+    recommendation: `Add a type-check step to the verification loop, for example \`${command}\`.`,
+    fixRecipe: `Before saying work is complete, run \`${command}\` and fix every type error it reports.`,
+    confidence: 0.75,
+  }];
+}
+
+// ── 2. Strictness ─────────────────────────────────────────────────────────────
+
+type TsOption = { value: boolean | undefined; known: boolean; from?: string };
+
+/**
+ * A boolean compiler option as tsconfig.json resolves it, following `extends` through relative
+ * paths. `known` is false when a base could not be read (a package, a missing file, a cycle).
+ */
+function compilerOption(tree: RepoTree, option: string): TsOption {
+  let file = 'tsconfig.json';
+  const seen = new Set<string>();
+  for (let hop = 0; hop <= MAX_EXTENDS_HOPS; hop++) {
+    if (seen.has(file)) return { value: undefined, known: false };
+    seen.add(file);
+    const read = tree.readText(file, { maxBytes: 1_000_000 });
+    if (read.state !== 'found') return { value: undefined, known: false };
+    const parsed = parseJsonc(read.content) as { extends?: unknown; compilerOptions?: Record<string, unknown> } | undefined;
+    if (!parsed || typeof parsed !== 'object') return { value: undefined, known: false };
+    const value = parsed.compilerOptions?.[option];
+    if (typeof value === 'boolean') return { value, known: true, from: file };
+    const ext = Array.isArray(parsed.extends) ? parsed.extends.at(-1) : parsed.extends;
+    if (ext === undefined) return { value: undefined, known: true };
+    if (typeof ext !== 'string' || !/^\.{1,2}\//.test(ext)) return { value: undefined, known: false };
+    const dir = file.includes('/') ? file.slice(0, file.lastIndexOf('/') + 1) : '';
+    const joined = normalize(`${dir}${ext}`);
+    if (joined === undefined) return { value: undefined, known: false };
+    file = /\.json$/i.test(joined) ? joined : `${joined}.json`;
+  }
+  return { value: undefined, known: false };
+}
+
+/**
+ * True when the root tsconfig.json is the config that compiles the code: it is not solution-style
+ * (`references`, or an empty `files` list with no `include`), no sibling `tsconfig.*.json` exists,
+ * and the repository has no workspace packages.
+ */
+function singleConfigRepo(context: RepoContext, tree: RepoTree): boolean {
+  if ((context.workspaces?.length ?? 0) > 1) return false;
+  const read = tree.readText('tsconfig.json', { maxBytes: 1_000_000 });
+  if (read.state !== 'found') return false;
+  const parsed = parseJsonc(read.content) as { references?: unknown; files?: unknown; include?: unknown } | undefined;
+  if (!parsed) return false;
+  if (Array.isArray(parsed.references) || (Array.isArray(parsed.files) && parsed.files.length === 0 && parsed.include === undefined)) return false;
+  const entries = tree.entries(tree.root);
+  if (typeof entries === 'string') return false;
+  return ![...entries.keys()].some((name) => /^tsconfig\..+\.json$/i.test(name));
+}
+
+/** Resolve `.` and `..` in a repo-relative POSIX path; undefined when it leaves the root. */
+function normalize(p: string): string | undefined {
+  const out: string[] = [];
+  for (const part of p.split('/')) {
+    if (part === '' || part === '.') continue;
+    if (part === '..') {
+      if (out.length === 0) return undefined;
+      out.pop();
+    } else out.push(part);
+  }
+  return out.join('/');
+}
+
+/** The line is about TypeScript (not React's StrictMode or JavaScript's "use strict"). */
+const TS_CONTEXT_RE = /\b(?:typescript|tsconfig(?:\.json)?|tsc|type-?check(?:ing|er)?|compiler(?:Options)?)\b|\bTS\b/i;
+const NOT_TS_STRICT_RE = /\breact\b|StrictMode|["'`]use\s+strict["'`]|strict\s*(?:=|==)|\bstrict(?:ly)?\s+(?:follow|adhere|equal|equality|comparison)/i;
+const STRICT_OFF_RE = /"strict"\s*:\s*false|\bstrict(?:\s+mode)?\s+(?:is\s+)?(?:off|disabled|not\s+enabled|turned\s+off)\b|\b(?:not|isn'?t|is\s+not)\s+(?:in\s+)?strict\b|\bnon-?strict\b|\bloose\s+mode\b/i;
+const STRICT_ON_RE = /"strict"\s*:\s*true|\bstrict\s*:\s*true\b|\bstrict(?:\s+mode|\s+typescript|\s+type-?checking|\s+compiler)?\b/i;
+/** Forbidding `any`: the word must be code-marked or named as the type, so "do not use any library" is not read. */
+const NO_ANY_RE = /\b(?:no|never|avoid|don'?t|do\s+not|ban|forbid|disallow)\b[^.;\n]{0,30}(?:`any`|\bany\s+type\b|\bthe\s+any\b|\bexplicit\s+any\b)|no-explicit-any|noImplicitAny/i;
+
+function checkStrictness(context: RepoContext, tree: RepoTree): PromptCiIssue[] {
+  const { files, repoRoot, packageJson } = context;
+  if (!tree.isFile('tsconfig.json')) return [];
+  const strict = compilerOption(tree, 'strict');
+  if (!strict.known) return [];
+  // Unset in a root that only points elsewhere (a solution-style config, sibling tsconfig.*.json files,
+  // workspace packages): the setting that compiles the code lives in a config this check does not read.
+  if (strict.value === undefined && !singleConfigRepo(context, tree)) return [];
+  const where = strict.from ? `\`${strict.from}\`` : 'tsconfig.json';
+
+  const strictText = (line: string) => TS_CONTEXT_RE.test(line) && !NOT_TS_STRICT_RE.test(line);
+  if (strict.value === true) {
+    const off = claims(files, (l) => strictText(l) && STRICT_OFF_RE.test(l));
+    if (off.length === 0) return [];
+    return [strictnessIssue(off, repoRoot,
+      `Instructions say TypeScript strict mode is off, but ${where} sets \`"strict": true\`.`,
+      'Update the instructions to say the project compiles with `strict` on, or change the tsconfig if strict mode is meant to be off.')];
+  }
+
+  // strict is false, or unset (TypeScript's default is off).
+  const state = strict.value === false ? `sets \`"strict": false\`` : 'does not enable `strict` (TypeScript defaults it to off)';
+  const on = claims(files, (l) => strictText(l) && !STRICT_OFF_RE.test(l) && positive(l, STRICT_ON_RE));
+  // Forbidding `any` is enforced by the compiler only under strict / noImplicitAny; a typescript-eslint
+  // setup may enforce it instead, so then it is not read as a claim about the compiler.
+  const lintEnforced = ['typescript-eslint', '@typescript-eslint/eslint-plugin'].some(
+    (d) => d in packageJson.devDependencies || d in packageJson.dependencies);
+  const noImplicitAny = compilerOption(tree, 'noImplicitAny');
+  const noAny = lintEnforced || noImplicitAny.value === true || !noImplicitAny.known
+    ? []
+    : claims(files, (l) => NO_ANY_RE.test(l) && !on.some((c) => c.text === l.trim()));
+  const found = [...on, ...noAny].sort((a, b) => (a.file.path.localeCompare(b.file.path)) || a.line - b.line);
+  if (found.length === 0) return [];
+  return [strictnessIssue(found, repoRoot,
+    `Instructions describe strict TypeScript${noAny.length > 0 ? ' or forbid `any`' : ''}, but ${where} ${state}, so the compiler will not enforce it.`,
+    'Enable `"strict": true` in tsconfig.json, or reword the instructions to match how the project is actually compiled.')];
+}
+
+function strictnessIssue(found: Claim[], root: string, summary: string, recommendation: string): PromptCiIssue {
+  const paths = [...new Set(found.map((c) => c.file.path))];
+  return {
+    id: 'typescript-strictness-mismatch',
+    severity: 'warning',
+    category: 'conflict',
+    title: 'Possible TypeScript strictness mismatch',
+    summary,
+    filePaths: paths,
+    locations: found.slice(0, MAX_EVIDENCE).map((c) => ({ filePath: c.file.path, startLine: c.line, endLine: c.line })),
+    evidence: evidenceOf(found, root),
+    recommendation,
+    confidence: 0.7,
+  };
+}
+
+// ── 3. Module system ──────────────────────────────────────────────────────────
+
+const VERB = String.raw`(?:use|uses|using|write|writes|written\s+(?:in|as)|is|are|prefer|stick\s+(?:to|with)|keep)`;
+const CJS_CLAIM_RE = new RegExp(
+  String.raw`\b${VERB}\s+(?:the\s+)?` + '`?' + String.raw`(?:CommonJS|CJS)\b|\b(?:CommonJS|CJS)\s+(?:modules?\s+)?(?:only|everywhere|throughout)\b|\buse\s+` +
+    '`?' + String.raw`require(?:\(\))?` + '`?' + String.raw`\s+(?:for|to|instead|rather)\b|"type"\s*:\s*"commonjs"`,
+  'i',
+);
+const ESM_CLAIM_RE = new RegExp(
+  String.raw`\b${VERB}\s+(?:the\s+)?(?:native\s+)?` + '`?' + String.raw`(?:ESM|ES\s+modules?|ECMAScript\s+modules?)\b|\b(?:ESM|ES\s+modules?)[\s-]only\b|"type"\s*:\s*"module"`,
+  'i',
+);
+
+function packageType(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed = JSON.parse(raw) as { type?: unknown };
+    return typeof parsed.type === 'string' ? parsed.type : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function checkModuleSystem(context: RepoContext): PromptCiIssue[] {
+  const { files, repoRoot, packageJson } = context;
+  const type = packageType(packageJson.raw);
+  let found: Claim[];
+  let summary: string;
+  if (type === 'module') {
+    found = claims(files, (l) => !/\.cjs\b/i.test(l) && positive(l, CJS_CLAIM_RE));
+    summary = 'Instructions tell the agent to write CommonJS (`require` / `module.exports`), but package.json sets `"type": "module"`, so `.js` files load as ES modules.';
+  } else if (type === 'commonjs') {
+    found = claims(files, (l) => !/\.mjs\b/i.test(l) && positive(l, ESM_CLAIM_RE));
+    summary = 'Instructions tell the agent to write ES modules, but package.json sets `"type": "commonjs"`, so `.js` files load as CommonJS.';
+  } else {
+    return [];
+  }
+  if (found.length === 0) return [];
+  return [{
+    id: 'typescript-module-system-mismatch',
+    severity: 'warning',
+    category: 'conflict',
+    title: 'Possible module-system mismatch',
+    summary,
+    filePaths: [...new Set(found.map((c) => c.file.path))],
+    locations: found.slice(0, MAX_EVIDENCE).map((c) => ({ filePath: c.file.path, startLine: c.line, endLine: c.line })),
+    evidence: [`package.json "type": "${type}"`, ...evidenceOf(found, repoRoot)],
+    recommendation: 'Make the instructions match package.json `type` (or change `type` if the instructions are right).',
+    confidence: 0.65,
+  }];
+}
+
+// ── Pack ──────────────────────────────────────────────────────────────────────
+
+export function detectTypeScript(context: RepoContext): PromptCiIssue[] {
+  const { files, packageJson } = context;
+  if (files.length === 0) return [];
+  const tree = treeFor(context);
+  const hasTsConfig = tree.isFile('tsconfig.json');
+  const hasTsDep = (['devDependencies', 'dependencies', 'peerDependencies'] as const).some((k) => 'typescript' in packageJson[k]);
+  if (!hasTsConfig && !hasTsDep) return [];
+  return [
+    ...checkTypecheckGuidance(context, hasTsConfig),
+    ...checkStrictness(context, tree),
+    ...checkModuleSystem(context),
+  ];
+}

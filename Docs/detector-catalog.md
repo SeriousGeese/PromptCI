@@ -46,7 +46,7 @@ Provenance for each detector's claims lives in [check-provenance.md](check-prove
 | `ci-alignment` | Instructions that disagree with the project's GitHub Actions workflows. | `conflict`, `missing_context`, `stale_instruction` | [`fixture-grouped-findings`](../examples/fixture-grouped-findings/)<br>[`fixture-dead-ref-resolution`](../examples/fixture-dead-ref-resolution/) |
 | `security-pack` | Security and privacy gaps in instruction guidance. | `security`, `context_bloat` | [`fixture-basic`](../examples/fixture-basic/) |
 | `action-pinning` | GitHub Actions `uses:` references pinned to a tag or branch instead of a commit SHA. Detect-only. | `security` | [`fixture-agent-formats`](../examples/fixture-agent-formats/)<br>[`fixture-grouped-findings`](../examples/fixture-grouped-findings/)<br>[`fixture-grouped-findings-clean`](../examples/fixture-grouped-findings-clean/) |
-| `framework-packs` | Framework-specific checks; see "Framework packs" below. | `stale_instruction`, `conflict`, `structure` | [`fixture-unity`](../examples/fixture-unity/)<br>[`fixture-dependency-staleness`](../examples/fixture-dependency-staleness/) |
+| `framework-packs` | Framework-specific checks; see "Framework packs" below. | `stale_instruction`, `conflict`, `structure`, `missing_context` | [`fixture-unity`](../examples/fixture-unity/)<br>[`fixture-dependency-staleness`](../examples/fixture-dependency-staleness/)<br>[`fixture-typescript-pack`](../examples/fixture-typescript-pack/)<br>[`fixture-typescript-pack-clean`](../examples/fixture-typescript-pack-clean/) |
 | `prompt-cache-friendliness` | Volatile content that defeats prompt caching and inflates the cost of every turn. | `context_bloat` | [`prompt-cache.test.ts`](../packages/core/tests/prompt-cache.test.ts) |
 | `ai-config-skills` | Agent Skills (SKILL.md) checked against filesystem reality. | `ai_config` | [`fixture-path-references`](../examples/fixture-path-references/)<br>[`skills-detector.test.ts`](../packages/core/tests/skills-detector.test.ts) |
 | `skill-supply-chain` | SKILL.md files and bundled scripts under `.claude/`, `.agents/skills/` and plugin `skills/` directories, read as text and never executed, for fetch-and-execute installers, credential exfiltration, hidden text and unpinned remote dependencies. | `ai_config`, `security` | [`fixture-skill-supply-chain`](../examples/fixture-skill-supply-chain/)<br>[`fixture-fix-recipes-round2`](../examples/fixture-fix-recipes-round2/) |
@@ -72,4 +72,5 @@ The `framework-packs` detector runs the packs under [`packages/core/src/framewor
 - Next.js: [`frameworks/nextjs.ts`](../packages/core/src/frameworks/nextjs.ts)
 - Python: [`frameworks/python.ts`](../packages/core/src/frameworks/python.ts)
 - Rust: [`frameworks/rust.ts`](../packages/core/src/frameworks/rust.ts)
+- TypeScript: [`frameworks/typescript.ts`](../packages/core/src/frameworks/typescript.ts)
 - Unity: [`frameworks/unity.ts`](../packages/core/src/frameworks/unity.ts)

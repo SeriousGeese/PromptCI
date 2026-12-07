@@ -197,7 +197,7 @@ The score is self-reported by your own scan; regenerate the file in CI to keep i
   from a package or image with no pinned version (`npx pkg@latest`, `uvx pkg`,
   `docker run image:latest`)
 
-Every detector, and the Next.js, Python, Rust, Go, .NET and Unity framework packs, is listed in the
+Every detector, and the Next.js, Python, Rust, Go, .NET, TypeScript and Unity framework packs, is listed in the
 [detector catalog](Docs/detector-catalog.md).
 
 Findings are heuristic and cautiously worded; every one carries evidence, a recommendation,

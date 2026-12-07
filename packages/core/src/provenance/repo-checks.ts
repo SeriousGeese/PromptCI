@@ -1023,6 +1023,18 @@ export const REPO_CHECKS_PROVENANCE: readonly CheckProvenance[] = [
     lastVerified: VERIFIED,
   },
   {
+    id: 'framework-packs/typescript',
+    unverified: true,
+    detector: 'framework-packs',
+    title: 'TypeScript pack',
+    kind: 'tool-fact',
+    claim:
+      'A tsconfig.json marks a TypeScript project that `tsc` (or a package script running it) type-checks, `compilerOptions.strict` is off unless set (directly or through a relative `extends` base), and package.json `"type"` decides whether `.js` files load as ES modules (`module`) or CommonJS (`commonjs`).',
+    appliesTo: 'n/a',
+    sources: [],
+    lastVerified: { date: '2026-12-07', by: 'agent run 2026-12-07 (issue #281), sources not yet read' },
+  },
+  {
     id: 'framework-packs/unity',
     detector: 'framework-packs',
     title: 'Unity pack',
