@@ -192,6 +192,11 @@ const DOCKER_BOOL_FLAGS = new Set([
   '-P', '--publish-all', '--no-healthcheck', '--oom-kill-disable', '--sig-proxy', '-q', '--quiet', '--replace', '--no-hosts',
   '--disable-content-trust', '--use-api-socket', '--read-only-tmpfs', '--http-proxy', '--tls-verify', '--env-host',
 ]);
+/** A flag before the image that might take a value: not `--`, not `--flag=value`, not a known boolean or boolean bundle (`-dit`). */
+function isUnknownDockerFlag(arg: string): boolean {
+  if (!arg.startsWith('-') || arg === '--' || arg.includes('=')) return false;
+  return !DOCKER_BOOL_FLAGS.has(arg) && !/^-[itdqP]+$/.test(arg);
+}
 const DOCKER_GLOBAL_VALUE_FLAGS = new Set([
   '-H', '--host', '--context', '-c', '--config', '-l', '--log-level', '--tlscacert', '--tlscert', '--tlskey', '--url',
   '--connection', '--root', '--runroot', '--cgroup-manager', '--storage-driver', '--identity', '--module',
@@ -242,12 +247,17 @@ function judgeDocker(runner: string, args: string[]): UnpinnedLaunch | undefined
   if (rest[0] !== 'run') return undefined;
   const runArgs = rest.slice(1);
   const { positional, firstAt } = parseArgv(runArgs, DOCKER_VALUE_FLAGS, true);
-  const image = positional[0];
+  let image = positional[0];
   if (!image || image.includes('$')) return undefined;
-  // After a flag this rule does not know, a bare word may be that flag's value, not the image.
+  // After a flag this rule does not know, a bare word may be that flag's value, not the image. When it
+  // is the last argument it must be the image; when an image-like word follows, that is the image.
   const before = runArgs[firstAt - 1];
-  if (before && before.startsWith('-') && !before.includes('=') && !DOCKER_BOOL_FLAGS.has(before) && !/[/:@]/.test(image)) {
-    return undefined;
+  if (before && isUnknownDockerFlag(before) && !/[/:@]/.test(image)) {
+    const next = runArgs[firstAt + 1];
+    if (next !== undefined) {
+      if (next.startsWith('-') || !/[/:@]/.test(next) || next.includes('$')) return undefined;
+      image = next;
+    }
   }
   const reason = unpinnedImage(image);
   return reason ? { runner, reference: image, reason } : undefined;

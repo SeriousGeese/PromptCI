@@ -236,10 +236,20 @@ describe('review follow-ups (#302)', () => {
     expect(ref('podman', ['run', '--pod', 'p1', '--annotation', 'a=b', 'ghcr.io/o/i:latest'])).toBe('ghcr.io/o/i:latest');
   });
 
-  it('does not take a bare word after an unknown docker flag as the image', () => {
+  it('does not take a bare word after an unknown docker flag as the image unless nothing else can be', () => {
     expect(ref('docker', ['run', '--some-new-flag', 'value', 'img'])).toBeUndefined();
+    expect(ref('docker', ['run', '--some-new-flag', 'value', 'acme/img'])).toBe('acme/img');
+    expect(ref('docker', ['run', '--some-new-flag', 'value', 'acme/img:1.0'])).toBeUndefined();
     expect(ref('docker', ['run', '--rm', 'alpine'])).toBe('alpine');
     expect(ref('docker', ['run', '--some-new-flag', 'mcp/server'])).toBe('mcp/server');
+  });
+
+  it('judges the image after boolean bundles, an unknown boolean flag last, and the -- separator', () => {
+    expect(ref('docker', ['run', '-dit', 'alpine'])).toBe('alpine');
+    expect(ref('docker', ['run', '-iP', '--rm', 'alpine'])).toBe('alpine');
+    expect(ref('docker', ['run', '--rm', '-i', '--some-newbool', 'alpine'])).toBe('alpine');
+    expect(ref('docker', ['run', '--', 'alpine'])).toBe('alpine');
+    expect(ref('docker', ['run', '-i', '--', 'unpinned-image', 'serve'])).toBe('unpinned-image');
   });
 
   it('reads past runner global flags before the subcommand', () => {
