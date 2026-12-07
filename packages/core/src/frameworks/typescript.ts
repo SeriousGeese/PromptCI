@@ -79,12 +79,16 @@ function scriptMentioned(name: string, files: InstructionFile[]): boolean {
   return files.some((f) => re.test(f.content));
 }
 
-function checkTypecheckGuidance(context: RepoContext, hasTsConfig: boolean): PromptCiIssue[] {
-  const { files, packageJson, workflows } = context;
-  const compilerScripts = Object.entries(packageJson.scripts)
+/** Root package scripts that run the TypeScript compiler, sorted by name. */
+function compilerScriptsOf(context: RepoContext): string[] {
+  return Object.entries(context.packageJson.scripts)
     .filter(([, cmd]) => typeof cmd === 'string' && COMPILER_RE.test(cmd))
     .map(([name]) => name)
     .sort();
+}
+
+function checkTypecheckGuidance(context: RepoContext, hasTsConfig: boolean, compilerScripts: string[]): PromptCiIssue[] {
+  const { files, packageJson, workflows } = context;
   // `typescript` as a dependency alone (a typescript-eslint parser peer, say) does not mean the code is type-checked.
   if (!hasTsConfig && compilerScripts.length === 0) return [];
   if (files.some((f) => TASK_INSTRUCTION_PATTERNS.typecheck.test(f.content))) return [];
@@ -136,7 +140,9 @@ function compilerOption(tree: RepoTree, option: string): TsOption {
     if (!parsed || typeof parsed !== 'object') return { value: undefined, known: false };
     const value = parsed.compilerOptions?.[option];
     if (typeof value === 'boolean') return { value, known: true, from: file };
-    const ext = Array.isArray(parsed.extends) ? parsed.extends.at(-1) : parsed.extends;
+    // An array `extends` merges its bases in order; any base may set the option, so more than one is not followed.
+    if (Array.isArray(parsed.extends) && parsed.extends.length > 1) return { value: undefined, known: false };
+    const ext = Array.isArray(parsed.extends) ? parsed.extends[0] : parsed.extends;
     if (ext === undefined) return { value: undefined, known: true };
     if (typeof ext !== 'string' || !/^\.{1,2}\//.test(ext)) return { value: undefined, known: false };
     const dir = file.includes('/') ? file.slice(0, file.lastIndexOf('/') + 1) : '';
@@ -153,7 +159,8 @@ function compilerOption(tree: RepoTree, option: string): TsOption {
  * and the repository has no workspace packages.
  */
 function singleConfigRepo(context: RepoContext, tree: RepoTree): boolean {
-  if ((context.workspaces?.length ?? 0) > 1) return false;
+  // `workspaces` lists the root manifest too, so any entry outside '.' is a workspace package.
+  if ((context.workspaces ?? []).some((ws) => ws.dir !== '.')) return false;
   const read = tree.readText('tsconfig.json', { maxBytes: 1_000_000 });
   if (read.state !== 'found') return false;
   const parsed = parseJsonc(read.content) as { references?: unknown; files?: unknown; include?: unknown } | undefined;
@@ -181,7 +188,8 @@ function normalize(p: string): string | undefined {
 const TS_CONTEXT_RE = /\b(?:typescript|tsconfig(?:\.json)?|tsc|type-?check(?:ing|er)?|compiler(?:Options)?)\b|\bTS\b/i;
 const NOT_TS_STRICT_RE = /\breact\b|StrictMode|["'`]use\s+strict["'`]|strict\s*(?:=|==)|\bstrict(?:ly)?\s+(?:follow|adhere|equal|equality|comparison)/i;
 const STRICT_OFF_RE = /"strict"\s*:\s*false|\bstrict(?:\s+mode)?\s+(?:is\s+)?(?:off|disabled|not\s+enabled|turned\s+off)\b|\b(?:not|isn'?t|is\s+not)\s+(?:in\s+)?strict\b|\bnon-?strict\b|\bloose\s+mode\b/i;
-const STRICT_ON_RE = /"strict"\s*:\s*true|\bstrict\s*:\s*true\b|\bstrict(?:\s+mode|\s+typescript|\s+type-?checking|\s+compiler)?\b/i;
+/** Compiler-flavoured strictness only: a bare "strict" also names lint presets (`strict-type-checked`, "the strict config"). */
+const STRICT_ON_RE = /"strict"\s*:\s*true|\bstrict\s*:\s*true\b|--strict\b(?!-)|\bstrict\s+(?:mode|typescript|type-?check(?:ing|ed)?|types?|typing|compil(?:er|ation)|ts)\b|\b(?:typescript|ts|tsconfig|compiler)\s+(?:is\s+|in\s+|runs\s+in\s+)?strict\b(?![-\w])|\btsconfig\s+strict\b/i;
 /** Forbidding `any`: the word must be code-marked or named as the type, so "do not use any library" is not read. */
 const NO_ANY_RE = /\b(?:no|never|avoid|don'?t|do\s+not|ban|forbid|disallow)\b[^.;\n]{0,30}(?:`any`|\bany\s+type\b|\bthe\s+any\b|\bexplicit\s+any\b)|no-explicit-any|noImplicitAny/i;
 
@@ -243,7 +251,8 @@ function strictnessIssue(found: Claim[], root: string, summary: string, recommen
 const VERB = String.raw`(?:use|uses|using|write|writes|written\s+(?:in|as)|is|are|prefer|stick\s+(?:to|with)|keep)`;
 const CJS_CLAIM_RE = new RegExp(
   String.raw`\b${VERB}\s+(?:the\s+)?` + '`?' + String.raw`(?:CommonJS|CJS)\b|\b(?:CommonJS|CJS)\s+(?:modules?\s+)?(?:only|everywhere|throughout)\b|\buse\s+` +
-    '`?' + String.raw`require(?:\(\))?` + '`?' + String.raw`\s+(?:for|to|instead|rather)\b|"type"\s*:\s*"commonjs"`,
+    '`?' + String.raw`require(?:\(\))?` + '`?' + String.raw`\s+(?:for|to|instead|rather)\b|\b(?:use|uses|using|via|with|through)\s+` +
+    '`?' + String.raw`module\.exports\b|"type"\s*:\s*"commonjs"`,
   'i',
 );
 const ESM_CLAIM_RE = new RegExp(
@@ -298,9 +307,11 @@ export function detectTypeScript(context: RepoContext): PromptCiIssue[] {
   const tree = treeFor(context);
   const hasTsConfig = tree.isFile('tsconfig.json');
   const hasTsDep = (['devDependencies', 'dependencies', 'peerDependencies'] as const).some((k) => 'typescript' in packageJson[k]);
-  if (!hasTsConfig && !hasTsDep) return [];
+  // A script that runs the compiler is a TypeScript signal even with no tsconfig or dependency (a global `tsc`).
+  const compilerScripts = compilerScriptsOf(context);
+  if (!hasTsConfig && !hasTsDep && compilerScripts.length === 0) return [];
   return [
-    ...checkTypecheckGuidance(context, hasTsConfig),
+    ...checkTypecheckGuidance(context, hasTsConfig, compilerScripts),
     ...checkStrictness(context, tree),
     ...checkModuleSystem(context),
   ];

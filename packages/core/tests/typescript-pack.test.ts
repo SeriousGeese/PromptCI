@@ -71,6 +71,47 @@ describe('TypeScript pack: type-check guidance', () => {
   });
 });
 
+describe('TypeScript pack: review follow-ups', () => {
+  const md = (body: string) => `# X\n\n${body}\n`;
+
+  it('treats a compiler script as a TypeScript signal with no tsconfig or typescript dependency', async () => {
+    const scriptOnly = JSON.stringify({ name: 'x', packageManager: 'pnpm@9.0.0', scripts: { typecheck: 'tsc --noEmit' } });
+    expect(await ids({ 'package.json': scriptOnly, 'CLAUDE.md': md('Run `pnpm lint`.') })).toEqual([TYPECHECK]);
+  });
+
+  it('reads strict as unknown when the repo has even one workspace package', async () => {
+    expect(await ids({
+      'package.json': pkg({ workspaces: ['packages/*'] }),
+      'packages/app/package.json': JSON.stringify({ name: 'app' }),
+      'packages/app/tsconfig.json': tsconfig({ strict: true }),
+      'tsconfig.json': tsconfig({}),
+      'CLAUDE.md': md('Run `pnpm typecheck`. TypeScript strict mode.'),
+    })).toEqual([]);
+  });
+
+  it('does not follow an array extends with more than one base, and follows a one-entry array', async () => {
+    const files = (ext: string[]) => ({
+      'package.json': pkg(), 'tsconfig.json': JSON.stringify({ extends: ext }),
+      'a.json': tsconfig({ strict: true }), 'b.json': tsconfig({}),
+      'CLAUDE.md': md('Run `pnpm typecheck`. TypeScript strict mode.'),
+    });
+    expect(await ids(files(['./a.json', './b.json']))).toEqual([]);
+    expect(await ids(files(['./b.json']))).toEqual([STRICT]);
+  });
+
+  it('does not read lint presets that say "strict" as compiler strictness', async () => {
+    const lines = ['Use the typescript-eslint strict config.', 'TypeScript lint enables `strict-boolean-expressions`.', 'Extend `strict-type-checked` for TS files.'];
+    expect(await ids({ 'package.json': pkg(), 'tsconfig.json': tsconfig({ strict: false }), 'CLAUDE.md': md(`Run \`pnpm typecheck\`.\n${lines.join('\n')}`) })).toEqual([]);
+    expect(await ids({ 'package.json': pkg(), 'tsconfig.json': tsconfig({ strict: false }), 'CLAUDE.md': md('Run `pnpm typecheck`. Compile with `tsc --strict`.') })).toEqual([STRICT]);
+  });
+
+  it('reads `module.exports` guidance as CommonJS in a "type": "module" package', async () => {
+    const files = { 'package.json': pkg({ type: 'module' }), 'tsconfig.json': tsconfig({ strict: true }), 'CLAUDE.md': md('Run `pnpm typecheck`. Export helpers with `module.exports`.') };
+    expect(await ids(files)).toEqual([MODULE]);
+    expect(await ids({ ...files, 'CLAUDE.md': md('Run `pnpm typecheck`. Never use `module.exports`.') })).toEqual([]);
+  });
+});
+
 describe('TypeScript pack: strictness', () => {
   const md = (line: string) => `# X\n\nRun \`pnpm typecheck\`.\n\n${line}\n`;
 
