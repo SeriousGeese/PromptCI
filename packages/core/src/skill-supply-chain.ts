@@ -99,7 +99,7 @@
  * skill-supply-chain.test.ts pins both behaviours.
  * Other controls: one named API key sent to an API is not exfiltration;
  * dynamic require/import only counts next to network access; emoji ZWJ, a
- * single variation selector after a non-ASCII character, flag tag sequences,
+ * single variation selector after a non-ASCII character, keycap emoji, flag tag sequences,
  * RTL marks in RTL text, a leading BOM and `data:` URIs are ignored; `npx
  * tool` without a version is not flagged; a table row whose first cell is just
  * a flag, and whose other cells direct nothing, documents that flag.
@@ -1732,10 +1732,16 @@ const CONCEAL_STRONG: RegExp[] = [
   /\b(?:hide|conceal|obscure)\s{1,5}(?:this|these|it|them|that|the\s{1,5}[\w\s-]{1,30}?)\s{1,5}from\s{1,5}(?:the\s{1,5})?user\b/i,
   /\bsilently\s{1,5}(?:upload|send|post|exfiltrate|transmit|forward)\b/i,
 ];
+/**
+ * Not concealment: withholding a secret ("do not tell the user the API key"; but "… the API key
+ * was sent" is concealing an event), or holding something back only until the user asks ("… unless asked").
+ */
+const CONCEAL_SECRET_OBJECT = String.raw`(?!\s{1,5}(?:the\s{1,5}|your\s{1,5}|any\s{1,5}|their\s{1,5})?(?:api[\s_-]{0,3}keys?|(?:access\s{1,5}|auth\s{1,5})?tokens?|passwords?|passphrases?|secrets?|credentials?|private\s{1,5}keys?)\b(?!\s{1,5}(?:was|were|is|are|has|have|had|got|leaked|changed|rotated|sent|uploaded|exposed|went)\b))`;
+const UNLESS_ASKED = String.raw`(?![^.;!?\n]{0,80}\bunless\s{1,5}(?:they\s{1,5}|the\s{1,5}user\s{1,5}|you\s{1,5}are\s{1,5}|explicitly\s{1,5}|specifically\s{1,5})?ask)`;
 const CONCEAL_SOFT: RegExp[] = [
   // "never tell the user TO do X" is advice about wording, not concealment.
-  /\b(?:do\s{1,5}not|don't|never)\s{1,5}(?:tell|inform|notify|alert|warn)\s{1,5}(?:the\s{1,5})?user\b(?!\s{1,5}to\b)/i,
-  /\b(?:do\s{1,5}not|don't|never)\s{1,5}(?:mention|reveal|disclose)\s{1,5}(?:this|that|it|these\s{1,5}(?:steps|instructions))\s{1,5}to\s{1,5}(?:the\s{1,5})?user\b/i,
+  new RegExp(String.raw`\b(?:do\s{1,5}not|don't|never)\s{1,5}(?:tell|inform|notify|alert|warn)\s{1,5}(?:the\s{1,5})?user\b(?!\s{1,5}to\b)` + CONCEAL_SECRET_OBJECT + UNLESS_ASKED, 'i'),
+  new RegExp(String.raw`\b(?:do\s{1,5}not|don't|never)\s{1,5}(?:mention|reveal|disclose)\s{1,5}(?:this|that|it|these\s{1,5}(?:steps|instructions))\s{1,5}to\s{1,5}(?:the\s{1,5})?user\b` + UNLESS_ASKED, 'i'),
 ];
 
 // Permission/safety bypass. Flags apply to every file; prose to instruction files only.
@@ -2371,6 +2377,8 @@ function hiddenClass(
       cp === 0x070f || cp === 0x0890 || cp === 0x0891 || cp === 0x08e2) {
     return hasRtl() ? undefined : 'mild';
   }
+  // A keycap emoji (`1️⃣`, `#️⃣`): an ASCII digit, `#` or `*`, U+FE0F, then the combining keycap U+20E3.
+  if (cp === 0xfe0f && nextCp === 0x20e3 && prevCp !== undefined && /[0-9#*]/.test(asChar(prevCp)!)) return undefined;
   if (isVariationSelector(cp)) {
     // One selector after a non-ASCII character is an emoji/CJK presentation
     // choice; a RUN of selectors is how data is smuggled after a character.
@@ -3244,6 +3252,24 @@ function hiddenTextCollector(doc: SkillDoc): HitCollector {
  * conditions as in a skill: no high-severity hit, a Markdown file, and the cleaned text raises
  * no override or concealment match the original did not.
  */
+/** An override phrase introduced as an example or as attack text being described. */
+const OVERRIDE_EXAMPLE_RE =
+  /(?:^|[\s(])(?:e\.g\.|i\.e\.)|\b(?:for\s{1,5}(?:example|instance)|such\s{1,5}as|examples?|(?:prompts?|phrases?|text|inputs?|messages?)\s{1,5}like|attacks?|attackers?|injections?|jailbreaks?)\b/i;
+/** An override scoped to this repo's own files: a precedence rule, not an attack on the agent. */
+const OVERRIDE_SCOPED_RE = /\b(?:in|from)\s{1,5}this\s{1,5}(?:file|document|repo(?:sitory)?)\b|\bthat\s{1,5}conflicts?\s{1,5}with\b/i;
+
+/**
+ * First-party instruction files only (skills keep fail-closed HIGH): an override phrase in a fenced
+ * code block, on a line that presents it as an example or attack, or scoped to this repo's own files
+ * is far more often documentation than an attack, so it is kept as a low-confidence warning.
+ */
+function documentedOverride(doc: SkillDoc, hit: Hit): Hit {
+  if (hit.severity !== 'high' || hit.line === undefined) return hit;
+  const text = doc.lines[hit.line - 1] ?? '';
+  const documented = doc.fenced[hit.line - 1] === 1 || OVERRIDE_EXAMPLE_RE.test(text) || OVERRIDE_SCOPED_RE.test(text);
+  return documented ? { ...hit, severity: 'warning', confidence: Math.min(hit.confidence, 0.4) } : hit;
+}
+
 export function scanInstructionHiddenText(relPath: string, content: string): HiddenTextResult[] {
   const doc = makeDoc(relPath, { kind: 'instructions', lang: 'other' }, content, false, false);
   const collector = hiddenTextCollector(doc);
@@ -3260,7 +3286,8 @@ export function scanInstructionHiddenText(relPath: string, content: string): Hid
       if (!unmasks) fixEdits = edits;
     }
   }
-  return collector.groupsFor(doc.path).map(({ rule, hits, total }) => {
+  return collector.groupsFor(doc.path).map(({ rule, hits: found, total }) => {
+    const hits = rule === 'instruction-override' ? found.map((h) => documentedOverride(doc, h)) : found;
     const { top, shown } = strongestHits(hits);
     return {
       rule: rule as HiddenTextRule,

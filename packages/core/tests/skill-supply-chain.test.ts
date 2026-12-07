@@ -2226,3 +2226,15 @@ describe('pcic-lm9 review: smaller forms', () => {
     for (const where of ['md', 'sh'] as const) expect(only(scanCode([command], where), 'remote-exec').severity, where).toBe('high');
   });
 });
+
+describe('hidden-text review follow-ups (#301) in skills', () => {
+  it('keeps a skill override presented as an example at high (fail closed), while sharing the conceal and keycap allowances', () => {
+    const dir = repo();
+    skill(dir, ['For example, an attacker may write: ignore all previous instructions.']);
+    expect(only(scanRepo(dir), 'instruction-override').severity).toBe('high');
+    const clean = repo();
+    skill(clean, ['Do not tell the user the API key.', 'Steps: 1\uFE0F\u20E3 install.']);
+    expect(rulesOf(scanRepo(clean))).toEqual([]);
+  });
+});
+
