@@ -98,6 +98,16 @@ describe('config readers', () => {
     expect(jsonLaunches(raw, 'servers')).toEqual([{ name: 'a', command: 'npx', args: ['x'], line: 4 }]);
   });
 
+  it('skips remote entries even when they carry a command (only stdio servers are launched)', () => {
+    const raw = JSON.stringify({ mcpServers: {
+      remote: { type: 'http', url: 'https://x.example/mcp', command: 'npx', args: ['a'] },
+      sse: { type: 'SSE', url: 'https://x.example/sse', command: 'npx', args: ['b'] },
+      local: { type: 'stdio', command: 'npx', args: ['c'] },
+      untyped: { command: 'npx', args: ['d'] },
+    } });
+    expect(jsonLaunches(raw, 'mcpServers')!.map((l) => l.name)).toEqual(['local', 'untyped']);
+  });
+
   it('returns undefined for JSON that does not parse even as JSONC', () => {
     expect(jsonLaunches('{ "mcpServers": ', 'mcpServers')).toBeUndefined();
   });

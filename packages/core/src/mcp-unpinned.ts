@@ -297,6 +297,8 @@ export function jsonLaunches(raw: string, key: string): McpLaunch[] | undefined 
     if (typeof def !== 'object' || def === null || Array.isArray(def)) continue;
     const d = def as Record<string, unknown>;
     if (typeof d.command !== 'string') continue;
+    // A remote entry (`type: "http"`, `"sse"`, …) connects to its `url`; a stray `command` on it is never run.
+    if (typeof d.type === 'string' && d.type.toLowerCase() !== 'stdio') continue;
     const args = Array.isArray(d.args) ? d.args.filter((x): x is string => typeof x === 'string') : [];
     out.push({ name, command: d.command, args, line: lineOfKey(raw, name) });
   }
