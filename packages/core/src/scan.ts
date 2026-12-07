@@ -5,7 +5,7 @@
 
 import * as path from 'node:path';
 import { buildRepoContext, loadModelOf } from './repo-context.js';
-import { largestContext } from './load-model.js';
+import { buildLoadModel, largestContext } from './load-model.js';
 import type { RepoContext } from './repo-context.js';
 import { runDetectors } from './detectors.js';
 import { parseSuppressions, buildValidationIssues, applySuppressions, blankFileFindingSuppressions } from './suppression.js';
@@ -66,7 +66,13 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
   };
   const files = context.files.map(maskFile);
   const aliasFiles = context.aliasFiles?.map(maskFile);
-  const issues = runDetectors({ ...context, files, aliasFiles }, context);
+  // #270: the prose detectors look their files up in the load model by identity
+  // and judge coverage on its files, so they need a model of the masked files:
+  // the raw one would miss a masked file in every session (a real conflict
+  // demoted to drift) and read a suppression reason as guidance.
+  const masked = files.some((f, i) => f !== context.files[i]) || (aliasFiles ?? []).some((f, i) => f !== context.aliasFiles![i]);
+  const loadModel = masked && context.loadModel ? buildLoadModel(files, aliasFiles ?? []) : context.loadModel;
+  const issues = runDetectors({ ...context, files, aliasFiles, loadModel }, context);
 
   // On-demand skill/agent bodies are held out of context.files so the prose
   // detectors skip them, but they still appear in the report inventory and can

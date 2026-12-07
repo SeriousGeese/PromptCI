@@ -471,6 +471,11 @@ export function agentList(agents: readonly AgentId[]): string {
   return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
 }
 
+/** "loads" for one agent, "load" for several or for a plural label ("persona-file agents"). */
+export function agentsVerb(agents: readonly AgentId[], singular: string, plural: string): string {
+  return agents.length === 1 && agents[0] !== 'persona' ? singular : plural;
+}
+
 /** "Claude Code (session at the repository root)" or "Codex (session in packages/api/)". */
 export function contextLabel(ctx: AgentContext): string {
   const where = ctx.cwd === '' ? 'session at the repository root' : `session in ${ctx.cwd}/`;
@@ -527,7 +532,7 @@ export function perCoverageGroup(model: LoadModel, run: (files: InstructionFile[
     const lacking = AGENT_IDS.filter((a) => agents.includes(a));
     const covered = AGENT_IDS.filter((a) => everyAgent.includes(a) && !agents.includes(a));
     if (covered.length === 0 || lacking.length === 0) return { ...issue, filePaths };
-    const verb = (list: AgentId[]) => (list.length === 1 ? 'loads' : 'load');
+    const verb = (list: AgentId[]) => agentsVerb(list, 'loads', 'load');
     return {
       ...issue,
       filePaths,

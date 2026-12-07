@@ -815,37 +815,43 @@ function unreadImportIssue(file: InstructionFile, target: string): PromptCiIssue
   };
 }
 
+/**
+ * The repository-level "common agent-practice guidance was not found" check over
+ * one set of files. #270: the scan runs it once per agent's files (perCoverageGroup
+ * in detectors.ts), so a practice only GEMINI.md or a command states no longer
+ * counts for Claude Code.
+ */
+export function detectMissingPractices(files: InstructionFile[]): PromptCiIssue[] {
+  if (files.length === 0) return [];
+  const combinedContent = files.map((f) => f.content).join('\n');
+  const combinedContentNoChecklists = stripChecklistLines(combinedContent);
+  const missing = CHECKS.filter((check) => {
+    // BUG-002: Verification loop requires an imperative agent directive, not a checklist item.
+    const contentToSearch = check.id === 'no-verification-loop' ? combinedContentNoChecklists : combinedContent;
+    return !matchesAny(contentToSearch, check.patterns);
+  });
+  return missing.length > 0 ? [missingPracticesIssue(missing, files.length, files.map((f) => f.path))] : [];
+}
+
 export function detectAgentPractices(
   files: InstructionFile[],
   aliases: InstructionFile[] = [],
   /** The scan's view of the repository, to resolve an `@` import of a file outside the scanned set (#205). */
   tree?: RepoTree,
+  /** False when the caller runs detectMissingPractices itself, per agent (#270). */
+  options: { combined?: boolean } = {},
 ): PromptCiIssue[] {
   if (files.length === 0) return [];
   // Files the per-agent checks run over: every scanned file plus the symlink aliases that are a different tool's file.
   const targetFiles = [...files, ...aliasesWithNewTarget(files, aliases)];
 
   const issues: PromptCiIssue[] = [];
-  const combinedContent = files.map((f) => f.content).join('\n');
-  // BUG-002: For the verification-loop check, strip human-facing checklist items
-  // (lines like "- [ ] Run pnpm test") so that a PR checklist doesn't satisfy the
-  // requirement for an agent behavioral directive.
-  const combinedContentNoChecklists = stripChecklistLines(combinedContent);
-  const allFilePaths = files.map((f) => f.path);
-
   // ── Per-practice checks (scan combined content) ───────────────────────────
   // pcic-1ik0.3 (PromptCI#158): one info finding per repository listing every
   // practice not found, left out of the health score. In a 43-repository corpus
   // each practice was missing from nearly every repository, so seven separate
   // findings said little about any one repository and set its score.
-  const missing = CHECKS.filter((check) => {
-    // BUG-002: Verification loop requires an imperative agent directive, not a checklist item.
-    const contentToSearch = check.id === 'no-verification-loop'
-      ? combinedContentNoChecklists
-      : combinedContent;
-    return !matchesAny(contentToSearch, check.patterns);
-  });
-  if (missing.length > 0) issues.push(missingPracticesIssue(missing, files.length, allFilePaths));
+  if (options.combined !== false) issues.push(...detectMissingPractices(files));
 
   // ── Per-file behavioral gap check for tool-specific files ──────────────────
   // Tool-specific files must stand alone. If CLAUDE.md has no behavioral rules

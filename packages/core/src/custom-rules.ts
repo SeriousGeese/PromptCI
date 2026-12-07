@@ -25,8 +25,8 @@ import type { InstructionFile, IssueSeverity, PromptCiIssue } from './types.js';
 import { snippet } from './evidence.js';
 import { fileIdPath } from './finding-id.js';
 import { realPathWithinRoot } from './path-containment.js';
-import { agentList, buildLoadModel, coverageGroups } from './load-model.js';
-import type { LoadModel } from './load-model.js';
+import { agentList, agentsVerb, buildLoadModel, coverageGroups } from './load-model.js';
+import type { AgentId, LoadModel } from './load-model.js';
 
 export const CUSTOM_RULES_FILE = path.join('.promptci', 'custom-rules.json');
 
@@ -351,7 +351,7 @@ function perAgentPresence(
   const lackingAgents = [...new Set(lacking.flatMap((g) => g.agents))];
   const covered = [...new Set(groups.filter((g) => !lacking.includes(g)).flatMap((g) => g.agents))];
   const lackingFiles = [...new Set(lacking.flatMap((g) => g.files))];
-  const verb = (n: number) => (n === 1 ? 'loads' : 'load');
+  const verb = (agents: readonly AgentId[]) => agentsVerb(agents, 'loads', 'load');
   return [
     {
       id: `custom:${rule.id}`,
@@ -359,15 +359,15 @@ function perAgentPresence(
       title: rule.message,
       summary:
         `Custom rule "${rule.id}": ${what} is missing from the instruction files ${agentList(lackingAgents)} ` +
-        `${verb(lackingAgents.length)}` +
+        `${verb(lackingAgents)}` +
         (covered.length > 0
-          ? `, though the files ${agentList(covered)} ${verb(covered.length)} have it; each agent reads only its own files.`
+          ? `, though the files ${agentList(covered)} ${verb(covered)} have it; each agent reads only its own files.`
           : '; only a command, prompt or other file no agent loads on its own has it.'),
       filePaths: lackingFiles.map((f) => f.path),
       locations: lackingFiles.map((f) => ({ filePath: f.path })),
       evidence: [`Not found in ${lackingFiles.map((f) => fileIdPath(f)).join(', ')} (read by ${agentList(lackingAgents)}).`],
       recommendation:
-        `Add content satisfying custom rule "${rule.id}" to a file ${agentList(lackingAgents)} ${verb(lackingAgents.length)}, ` +
+        `Add content satisfying custom rule "${rule.id}" to a file ${agentList(lackingAgents)} ${verb(lackingAgents)}, ` +
         'or import the file that has it (a CLAUDE.md or GEMINI.md reads another file only through an @ import).',
     },
   ];

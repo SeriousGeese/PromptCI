@@ -12,6 +12,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { scan } from '../src/scan.js';
 import { UNSCORED_TAG } from '../src/health-score.js';
+import { formatFileFindingSuppression } from '../src/suppression.js';
+import { agentsVerb } from '../src/load-model.js';
 import type { PromptCiIssue } from '../src/types.js';
 
 const roots: string[] = [];
@@ -106,6 +108,47 @@ describe('#270 canonical-owner across tools', () => {
     });
     const issue = (await scan({ repoPath: root })).issues.find((i) => i.title.startsWith('Ambiguous authority'));
     expect(issue?.severity).toBe('warning');
+  });
+});
+
+describe('#270 common agent practices are judged per agent', () => {
+  const practices =
+    '## Working rules\n\nRun pnpm test before you say a change is done.\n' +
+    'Report the failure if a check fails.\n' +
+    'Ask before guessing at an approach.\nRead the file before editing it.\n' +
+    'Make a minimal change.\nPreserve existing behaviour you were not asked to change.\n' +
+    'Plan first for multi-file work.\n';
+
+  it('does not let GEMINI.md state the practices for Claude Code', async () => {
+    const root = tmpRepo({ 'CLAUDE.md': '# Project\n\nKeep handlers small.\n', 'GEMINI.md': `# Gemini\n\n${practices}` });
+    const issue = (await scan({ repoPath: root })).issues.find((i) => i.title === 'Some common agent-practice guidance was not found');
+    expect(issue?.summary).toMatch(/Judged per agent: the instruction files Claude Code loads do not cover it/);
+  });
+
+  it('stays silent when the one agent has every practice', async () => {
+    const root = tmpRepo({ 'CLAUDE.md': `# Project\n\n${practices}` });
+    const issue = (await scan({ repoPath: root })).issues.find((i) => i.title === 'Some common agent-practice guidance was not found');
+    expect(issue).toBeUndefined();
+  });
+});
+
+describe('#270 wording names agents with the right verb', () => {
+  it('uses the plural verb for the persona-file agents label', () => {
+    expect(agentsVerb(['claude-code'], 'loads', 'load')).toBe('loads');
+    expect(agentsVerb(['persona'], 'loads', 'load')).toBe('load');
+    expect(agentsVerb(['claude-code', 'codex'], 'loads', 'load')).toBe('load');
+  });
+});
+
+describe('#270 suppression annotations and the load model', () => {
+  it('keeps a conflict scored when the importing file carries a file-finding suppression', async () => {
+    const marker = formatFileFindingSuppression('negative-overload-000000000000', 'Kept on purpose.');
+    const root = tmpRepo({
+      'CLAUDE.md': `${marker}\n\n@AGENTS.md\n\n## Git\n\nNever push directly to main.\n`,
+      'AGENTS.md': '# Agents\n\n## Git\n\nAlways push directly to main.\n',
+    });
+    const conflicts = (await scan({ repoPath: root })).issues.filter((i) => i.category === 'conflict');
+    expect(conflicts.some((c) => c.severity === 'high')).toBe(true);
   });
 });
 
