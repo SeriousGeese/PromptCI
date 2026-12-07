@@ -260,6 +260,47 @@ describe('the PR auto-review workflow', () => {
   });
 });
 
+describe('untrusted text never steers the workflow', () => {
+  /** The job's steps, each as its own text block, in order. */
+  const steps = reviewCode
+    .slice(reviewCode.indexOf('\n    steps:'))
+    .split(/\n {6}- (?=name:)/)
+    .slice(1);
+  const stepNamed = (name: string) => steps.find((s) => s.startsWith(`name: ${name}\n`));
+
+  it('validates the PR number before anything uses it', () => {
+    // On workflow_dispatch it is free text, and it becomes part of WORK_DIR,
+    // which later steps `rm -rf`.
+    expect(steps[0]?.startsWith('name: Validate PR number\n')).toBe(true);
+    expect(steps[0]).toContain('id: pr');
+    expect(steps[0]).toMatch(/''\|\*\[!0-9\]\*\)/);
+    expect(steps[0]).toContain('exit 1');
+  });
+
+  it('runs no always() step unless the PR number was valid', () => {
+    // A failed first step skips every ordinary step, but not an always() one:
+    // the cleanup step would otherwise rm -rf a path built from the bad input.
+    const always = steps.filter((s) => /^\s*if: \$\{\{ always\(\)/m.test(s));
+    expect(always.map((s) => s.split('\n')[0])).toEqual([
+      'name: Post PR review comment',
+      'name: Cleanup working directory (safety net)',
+    ]);
+    for (const s of always) expect(s).toContain("steps.pr.outcome == 'success'");
+    expect(reviewCode).not.toMatch(/^\s*if: always\(\)\s*$/m);
+  });
+
+  it('writes the PR title and body with a delimiter the author cannot guess', () => {
+    // A fixed delimiter typed on its own line in a PR body ends the value early,
+    // and the lines after it become further outputs (head_sha, base_ref, ...).
+    const resolve = stepNamed('Resolve PR context');
+    expect(resolve).toBeTruthy();
+    expect(resolve).toContain('/dev/urandom');
+    expect(resolve).toMatch(/echo "title<<\$\{delim\}"/);
+    expect(resolve).toMatch(/echo "body<<\$\{delim\}"/);
+    expect(resolve).not.toMatch(/<<[A-Z_]+"/);
+  });
+});
+
 describe('rollback stays a one-file revert', () => {
   // Until the follow-up deletes it, the previous reviewer must still be runnable
   // from the previous version of pr-auto-review.yml, which extracted these three

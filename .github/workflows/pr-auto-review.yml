@@ -82,6 +82,23 @@ jobs:
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
 
     steps:
+      # MUST be first. On workflow_dispatch, PR_NUMBER is free text typed by
+      # whoever dispatched the run, and it becomes part of WORK_DIR, which
+      # later steps `rm -rf`, and of /tmp paths. A value like `1/../..` would
+      # point those outside the workspace. Every step below either requires
+      # this one to have succeeded or is skipped by its failure; the two
+      # `always()` steps check it explicitly.
+      - name: Validate PR number
+        id: pr
+        shell: bash
+        run: |
+          case "$PR_NUMBER" in
+            ''|*[!0-9]*)
+              echo "::error title=Invalid PR number::'${PR_NUMBER}' is not a pull request number (digits only)."
+              exit 1
+              ;;
+          esac
+
       # Fail-soft guard (#102): without OPENROUTER_API_KEY the reviewer cannot run.
       # Skip every later step with a notice and a job summary instead of a red
       # check whose cause is visible only in the env dump. Secrets cannot be
@@ -141,14 +158,19 @@ jobs:
             echo "head_sha=$(echo "$PR_JSON" | jq -r '.head.sha')"
             echo "base_sha=$(echo "$PR_JSON" | jq -r '.base.sha')"
           } >> "$GITHUB_OUTPUT"
-          # Title and body are free-form; the delimiter form is the only safe one.
+          # Title and body are free-form; the delimiter form is the only safe one,
+          # and only with a delimiter the PR author cannot know. A fixed one
+          # (`PR_FIELD_EOF`) typed on its own line in a PR body ends the value
+          # early, and every line after it is parsed as a further output, so the
+          # body could set head_sha or base_ref for the steps below.
+          delim="PR_FIELD_$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
           {
-            echo "title<<PR_FIELD_EOF"
+            echo "title<<${delim}"
             echo "$PR_JSON" | jq -r '.title // ""'
-            echo "PR_FIELD_EOF"
-            echo "body<<PR_FIELD_EOF"
+            echo "${delim}"
+            echo "body<<${delim}"
             echo "$PR_JSON" | jq -r '.body // ""'
-            echo "PR_FIELD_EOF"
+            echo "${delim}"
           } >> "$GITHUB_OUTPUT"
 
       - name: Checkout PR branch
@@ -229,7 +251,7 @@ jobs:
       # (The shadow workflow refused any fallback because the incumbent wrote the
       # same path on the same runner; with one reviewer that hazard is gone.)
       - name: Post PR review comment
-        if: ${{ always() && steps.key.outputs.missing != 'true' }}
+        if: ${{ always() && steps.pr.outcome == 'success' && steps.key.outputs.missing != 'true' }}
         shell: bash
         env:
           COMMENT_PATH: ${{ steps.review.outputs.comment-path }}
@@ -247,7 +269,7 @@ jobs:
           $GH_CLI pr comment "$PR_NUMBER" --repo "$REPO" --body-file "$path"
 
       - name: Cleanup working directory (safety net)
-        if: always()
+        if: ${{ always() && steps.pr.outcome == 'success' }}
         shell: bash
         run: |
           # The engine's EXIT trap removes WORK_DIR; this is the safety net in
