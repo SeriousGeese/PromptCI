@@ -1,7 +1,9 @@
 /**
  * #282: JVM framework pack (Maven / Gradle).
  *
- * Fixtures: examples/fixture-jvm-pack (triggers every rule) and
+ * Fixtures: examples/fixture-jvm-pack (tool and version mismatches),
+ * examples/fixture-jvm-pack-missing-tests (missing test command; it is
+ * suppressed in the first fixture by the tool mismatch) and
  * examples/fixture-jvm-pack-clean (must stay clean).
  */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -49,6 +51,12 @@ describe('JVM pack fixtures (#282)', () => {
     expect(version.locations[0]!.startLine).toBe(5);
   });
 
+  it('fixture-jvm-pack-missing-tests reports only the missing test command, naming the Windows wrapper', async () => {
+    const issues = detectJvm(await buildRepoContext({ repoPath: path.join(EXAMPLES, 'fixture-jvm-pack-missing-tests') }));
+    expect(issues.map((i) => i.id)).toEqual(['jvm-missing-test-commands']);
+    expect(issues[0]!.recommendation).toContain('"mvnw.cmd verify"');
+  });
+
   it('fixture-jvm-pack-clean produces no pack finding and no missing-setup finding', async () => {
     const report = await scan({ repoPath: path.join(EXAMPLES, 'fixture-jvm-pack-clean') });
     expect(report.issues.filter((i) => i.id.startsWith('jvm-'))).toEqual([]);
@@ -73,6 +81,10 @@ describe('detectJvm (#282)', () => {
     ['`./mvnw -B clean verify`', POM()],
     ['Run ./gradlew check before finishing.', GRADLE()],
     ['`gradle build`', GRADLE()],
+    ['`./gradlew :app:testDebugUnitTest`', GRADLE()],
+    ['`./gradlew jvmTest`', GRADLE()],
+    ['`gradlew.bat integrationTest`', GRADLE()],
+    ['`mvnw.cmd verify`', POM()],
   ])('accepts %s as a test command', async (text, build) => {
     const buildFile = build.startsWith('<project') ? 'pom.xml' : 'build.gradle';
     expect(await ids({ [buildFile]: build, 'AGENTS.md': `${text}\n` })).toEqual([]);
@@ -95,6 +107,31 @@ describe('detectJvm (#282)', () => {
     expect(
       await ids({ 'pom.xml': POM('21'), 'AGENTS.md': 'Moved from Java 17 to JDK 21. Run `mvn verify`.\n' }),
     ).toEqual([]);
+  });
+
+  it('reads "Java 11+", "Java 11 or later" and "at least Java 11" as minimums', async () => {
+    for (const text of ['Java 11+', 'Java 11 or later', 'JDK 11 and newer', 'at least Java 11']) {
+      expect(await ids({ 'pom.xml': POM('17'), 'AGENTS.md': `Needs ${text}. Run \`mvn verify\`.\n` })).toEqual([]);
+    }
+    expect(await ids({ 'pom.xml': POM('11'), 'AGENTS.md': 'Needs Java 17+. Run `mvn verify`.\n' })).toEqual([
+      'jvm-java-version-mismatch',
+    ]);
+    expect(await ids({ 'pom.xml': POM('17'), 'AGENTS.md': 'Needs Java 11. Run `mvn verify`.\n' })).toEqual([
+      'jvm-java-version-mismatch',
+    ]);
+  });
+
+  it.each(['`mvnw.cmd -B verify`', '`./gradlew :app:testDebugUnitTest`'])(
+    'does not report "No setup or validation commands found" for %s',
+    async (text) => {
+      const report = await scan({ repoPath: repo({ 'pom.xml': POM(), 'AGENTS.md': `# Rules\n\nRun ${text} before finishing.\n` }) });
+      expect(report.issues.filter((i) => i.title === 'No setup or validation commands found')).toEqual([]);
+    },
+  );
+
+  it('names gradlew.bat when it is the only wrapper', async () => {
+    const root = repo({ 'build.gradle': GRADLE(), 'gradlew.bat': '@echo off\n', 'AGENTS.md': '# Rules\n' });
+    expect(detectJvm(await buildRepoContext({ repoPath: root }))[0]!.recommendation).toContain('"gradlew.bat test"');
   });
 
   it('does not compare when the build declares no Java version, or the prose names none', async () => {

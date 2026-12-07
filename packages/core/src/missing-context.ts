@@ -131,9 +131,9 @@ const PROSE_SETUP_COMMAND_PATTERNS = [
   /\bpython\s+setup\.py\b/i,
   // BUG-011: Go — plain prose
   /\bgo\s+(test|build|run)\s/i,
-  // #282: Maven and Gradle (`mvn verify`, `./mvnw test`, `./gradlew check`), inline or in a block.
-  /(?:^|[\s`(/])mvnw?\s+(?:-[\w.=-]+\s+){0,4}(?:clean\s+)?(test|verify|install|package)\b/im,
-  /(?:^|[\s`(/])gradlew?(?:\.bat)?\s+(?:-[\w.=-]+\s+){0,4}(?:clean\s+)?(test|check|build)\b/im,
+  // #282: Maven and Gradle (`mvn verify`, `mvnw.cmd test`, `./gradlew check`, `./gradlew :app:testDebugUnitTest`), inline or in a block.
+  /(?:^|[\s`(/])mvnw?(?:\.cmd)?\s+(?:-[\w.=-]+\s+){0,4}(?:clean\s+)?(test|verify|install|package)\b/im,
+  /(?:^|[\s`(/])gradlew?(?:\.bat)?\s+(?:-[\w.=-]+\s+){0,4}(?:clean\s+)?(?::?[\w-]{1,40}:){0,4}(\w{0,40}[Tt]est\w{0,40}|check|build)\b/im,
 ];
 
 /**

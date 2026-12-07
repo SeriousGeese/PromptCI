@@ -13,7 +13,8 @@
  *     the repository uses. Only commands in backticks count, as in the Go pack.
  *  3. Java version mismatch: instructions name a Java version ("Java 17",
  *     "JDK 21") and none of the versions they name is the one the build
- *     targets: Maven `maven.compiler.release` / `<release>`, or a Gradle
+ *     targets (a minimum, "Java 11+" / "Java 11 or later", agrees with any
+ *     target at or above it): Maven `maven.compiler.release` / `<release>`, or a Gradle
  *     toolchain `JavaLanguageVersion.of(N)`. A build that declares neither is
  *     not compared.
  *
@@ -28,13 +29,18 @@ const GRADLE_BUILD_FILES = ['build.gradle', 'build.gradle.kts', 'settings.gradle
 
 // Bounded gaps keep every pattern linear on hostile single-line input.
 const MAVEN_TEST_RE = /(?:^|[\s`(])(?:\.\/)?mvnw?(?:\.cmd)?\s[^\n`]{0,80}?\b(?:test|verify|install|package)\b/im;
-const GRADLE_TEST_RE = /(?:^|[\s`(])(?:\.\/)?gradlew?(?:\.bat)?\s[^\n`]{0,80}?\b(?:test|check|build)\b/im;
+/** Any task whose name contains "test" counts: `testDebugUnitTest` (Android), `jvmTest` (KMP), `integrationTest`. */
+const GRADLE_TEST_RE = /(?:^|[\s`(])(?:\.\/)?gradlew?(?:\.bat)?\s[^\n`]{0,80}?\b(?:\w{0,40}[Tt]est\w{0,40}|check|build)\b/im;
 const MAVEN_CMD_IN_TICKS_RE = /`(?:\.\/)?mvnw?(?:\.cmd)?\s[^`\n]{0,120}`/i;
 const GRADLE_CMD_IN_TICKS_RE = /`(?:\.\/)?gradlew?(?:\.bat)?\s[^`\n]{0,120}`/i;
 /** "Java 17", "Java 1.8", "JDK 21", "JDK17". Not "JavaScript 5" (the word must end at "Java"). */
 const JAVA_VERSION_RE = /\b(?:Java|JDK)\s?(\d{1,2}(?:\.\d{1,2})?)\b/gi;
+/** "Java 11+", "Java 11 or later": a minimum, not an exact version. */
+const FLOOR_AFTER_RE = /^(?:\+|\s{0,3}(?:or|and)\s{1,3}(?:later|newer|above|higher|up)\b)/i;
+/** "at least Java 11", "minimum Java 11". */
+const FLOOR_BEFORE_RE = /\b(?:at\s+least|minimum(?:\s+of)?)\s{1,3}$/i;
 
-type JvmBuild = { tool: 'maven' | 'gradle' | 'both'; javaVersion?: string; versionSource?: string; wrapper: boolean };
+type JvmBuild = { tool: 'maven' | 'gradle' | 'both'; javaVersion?: string; versionSource?: string; wrapperCmd?: string };
 
 /** "1.8" -> "8", "17" -> "17", "17.0" -> "17". */
 function javaMajor(v: string): string {
@@ -48,7 +54,11 @@ function readBuild(context: RepoContext): JvmBuild | undefined {
   const gradleFiles = GRADLE_BUILD_FILES.filter((f) => tree.isFile(f));
   if (!hasPom && gradleFiles.length === 0) return undefined;
   const tool = hasPom && gradleFiles.length > 0 ? 'both' : hasPom ? 'maven' : 'gradle';
-  const build: JvmBuild = { tool, wrapper: hasPom ? tree.isFile('mvnw') : tree.isFile('gradlew') };
+  const build: JvmBuild = { tool };
+  // Unix script first; a Windows-only wrapper (mvnw.cmd, gradlew.bat) is named as such.
+  const wrapper = tool === 'maven' ? ['mvnw', 'mvnw.cmd'] : tool === 'gradle' ? ['gradlew', 'gradlew.bat'] : [];
+  const script = wrapper.find((w) => tree.isFile(w));
+  if (script) build.wrapperCmd = script.includes('.') ? script : `./${script}`;
 
   if (hasPom) {
     const pom = readTextWithinRoot(context.repoRoot, 'pom.xml') ?? '';
@@ -89,8 +99,8 @@ export function detectJvm(context: RepoContext): PromptCiIssue[] {
 
   const usesMaven = build.tool !== 'gradle';
   const usesGradle = build.tool !== 'maven';
-  const mavenCmd = build.wrapper && build.tool === 'maven' ? './mvnw verify' : 'mvn verify';
-  const gradleCmd = build.wrapper && build.tool === 'gradle' ? './gradlew test' : 'gradle test';
+  const mavenCmd = build.tool === 'maven' && build.wrapperCmd ? `${build.wrapperCmd} verify` : 'mvn verify';
+  const gradleCmd = build.tool === 'gradle' && build.wrapperCmd ? `${build.wrapperCmd} test` : 'gradle test';
   const preferred = build.tool === 'gradle' ? gradleCmd : mavenCmd;
 
   let mismatch = false;
@@ -145,11 +155,21 @@ export function detectJvm(context: RepoContext): PromptCiIssue[] {
 
   // 3. Java version mismatch.
   if (build.javaVersion !== undefined) {
-    const mentions: Array<{ f: InstructionFile; version: string; index: number }> = [];
+    const target = Number(build.javaVersion);
+    const mentions: Array<{ f: InstructionFile; version: string; floor: boolean; index: number }> = [];
     for (const f of files) {
-      for (const m of f.content.matchAll(JAVA_VERSION_RE)) mentions.push({ f, version: javaMajor(m[1]!), index: m.index });
+      for (const m of f.content.matchAll(JAVA_VERSION_RE)) {
+        const end = m.index + m[0].length;
+        const floor =
+          FLOOR_AFTER_RE.test(f.content.slice(end, end + 16)) ||
+          FLOOR_BEFORE_RE.test(f.content.slice(Math.max(0, m.index - 20), m.index));
+        mentions.push({ f, version: javaMajor(m[1]!), floor, index: m.index });
+      }
     }
-    if (mentions.length > 0 && !mentions.some((m) => m.version === build.javaVersion)) {
+    // A minimum ("Java 11+") agrees with any target at or above it.
+    const agrees = (m: { version: string; floor: boolean }) =>
+      m.floor ? Number(m.version) <= target : m.version === build.javaVersion;
+    if (mentions.length > 0 && !mentions.some(agrees)) {
       const first = mentions[0]!;
       const line = lineOf(first.f.content, first.index);
       issues.push({
