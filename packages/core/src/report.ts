@@ -411,10 +411,24 @@ export function generateMarkdownReport(report: ScanReport): string {
   // Symlink aliases are listed below but are not separate files: count the real ones.
   header.push(`**Files scanned:** ${fmt(filesScanned.filter((f) => f.aliasOf === undefined).length)}`);
   if (report.metrics) {
-    header.push(`**Estimated instruction tokens:** ${fmt(report.metrics.estimatedInstructionTokens)} (always-loaded)`);
+    // #270: the headline is one agent's context, named, never every tool's files summed.
+    const agent = report.metrics.largestContextAgent;
+    const where = report.metrics.largestContextCwd ? ` in ${report.metrics.largestContextCwd}/` : '';
+    header.push(
+      `**Estimated instruction tokens:** ${fmt(report.metrics.estimatedInstructionTokens)} ` +
+        (agent ? `(always-loaded by ${agent}${where}, the largest per-agent context)` : '(always-loaded)'),
+    );
+    const others = (report.metrics.agentContexts ?? []).filter((c) => c.agent !== agent || c.cwd !== report.metrics?.largestContextCwd);
+    if (agent && others.length > 0) {
+      header.push(
+        `**Other agents:** ${others.map((c) => `${c.agent} ${fmt(c.estimatedTokens)}`).join(', ')} tokens ` +
+          "each, not added together: each agent loads only its own files",
+      );
+    }
     if (report.metrics.estimatedAddressableTokens !== undefined) {
       header.push(
-        `**In flagged sections:** up to ${fmt(report.metrics.estimatedAddressableTokens)} tokens (always-loaded, overlaps counted once)`,
+        `**In flagged sections:** up to ${fmt(report.metrics.estimatedAddressableTokens)} tokens ` +
+          (agent ? `(of ${agent}'s context, overlaps counted once)` : '(always-loaded, overlaps counted once)'),
       );
     }
     if (report.metrics.estimatedReferenceDocTokens) {
@@ -425,7 +439,7 @@ export function generateMarkdownReport(report: ScanReport): string {
     }
     if (report.metrics.estimatedOnDemandTokens) {
       header.push(
-        `**On-demand skill/agent tokens:** ${fmt(report.metrics.estimatedOnDemandTokens)} ` +
+        `**On-demand skill/agent/command tokens:** ${fmt(report.metrics.estimatedOnDemandTokens)} ` +
           `across ${report.metrics.onDemandFileCount} file(s) — loaded only when invoked, not counted above`,
       );
     }

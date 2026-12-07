@@ -471,7 +471,7 @@ export function detectDuplicates(files: InstructionFile[], model: LoadModel = bu
   }
 
   for (const [group, groupClusters] of [...absorbed].sort((a, b) => a[0] - b[0])) {
-    issues.push(mirrorIssue(mirrors.groups[group]!, groupClusters, sectionByKey, mirrors));
+    issues.push(mirrorIssue(mirrors.groups[group]!, groupClusters, sectionByKey, mirrors, model, fileByPath));
   }
 
   return issues;
@@ -661,8 +661,25 @@ function mirrorIssue(
   groupClusters: string[][],
   sectionByKey: Map<string, InstructionSection>,
   mirrors: MirrorGroups,
+  model: LoadModel,
+  fileByPath: ReadonlyMap<string, InstructionFile>,
 ): PromptCiIssue {
   const canonical = files[0]!;
+  // #270: copies only cost tokens when one agent loads two of them together.
+  const members = files.map((f) => fileByPath.get(f)).filter((f): f is InstructionFile => f !== undefined);
+  const noneTogether =
+    members.length === files.length && !members.some((a, i) => members.slice(i + 1).some((b) => coLoaded(model, a, b)));
+  const onDemandMembers = members.filter((f) => isOnDemandFileType(f.fileType));
+  const costSentence = onDemandMembers.length > 0
+    ? ` ${onDemandMembers.map((f) => path.basename(f.path)).join(', ')} ${onDemandMembers.length === 1 ? 'is a command or prompt' : 'are commands or prompts'}, ` +
+      'loaded on top of the always-loaded files when invoked, so the repeated text costs about DUP_TOKENS tokens each time it runs: ' +
+      'drop it from the command rather than moving command text into an always-loaded file.'
+    : noneTogether
+    ? ` No single agent loads more than one of them (${members
+        .map((f) => `${path.basename(f.path)}: ${agentList(agentsReading(model, f)) || 'no agent on its own'}`)
+        .join('; ')}), so the shared text (about DUP_TOKENS tokens) costs no extra tokens per session; the risk is that the copies drift apart.`
+    : ` Every tool that loads more than one of them pays about DUP_TOKENS extra tokens per session, and copies tend ` +
+      'to drift apart.';
   const sectionsOf = (keys: string[]) => keys.map((k) => sectionByKey.get(k)!);
   const all = groupClusters.flatMap(sectionsOf);
   const label = new Map<string, string>();
@@ -740,9 +757,8 @@ function mirrorIssue(
       `These ${files.length} instruction files appear to be copies of one another: ${groupClusters.length} ` +
       'section(s) have the same or nearly the same text in more than one of them, covering most of at least one ' +
       `file (shared sections per file: ${counts}). That is common when copies are kept in step for tools that ` +
-      'read different files, or generated. Reported once for the group rather than once per section. Every tool ' +
-      `that loads more than one of them pays about ${duplicateTokens} extra tokens per session, and copies tend ` +
-      'to drift apart.' +
+      'read different files, or generated. Reported once for the group rather than once per section.' +
+      costSentence.replace('DUP_TOKENS', String(duplicateTokens)) +
       (drifted.length > 0
         ? ` The copies already differ in ${drifted.length} section(s): ${snippet(drifted.join(', '), 200)}.`
         : ''),

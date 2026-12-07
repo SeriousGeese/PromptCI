@@ -50,7 +50,8 @@ describe('reference docs are not always-loaded context', () => {
     // Still scanned.
     expect(report.filesScanned.map((f) => path.basename(f.path))).toEqual(expect.arrayContaining(['README.md', 'CONTRIBUTING.md']));
     const md = generateMarkdownReport(report);
-    expect(md).toContain('(always-loaded)');
+    // #270: the headline names the agent whose context it is.
+    expect(md).toContain('(always-loaded by Claude Code, the largest per-agent context)');
     expect(md).toContain('**Reference docs:**');
   });
 

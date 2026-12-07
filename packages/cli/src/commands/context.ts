@@ -36,7 +36,13 @@ function formatContextAnalysis(analysis: ContextAnalysis): string {
   lines.push('');
   lines.push(`Repo: ${analysis.repoPath}`);
   lines.push(`Instruction files: ${analysis.metrics.instructionFileCount}`);
-  lines.push(`Estimated instruction tokens: ${analysis.metrics.estimatedInstructionTokens}`);
+  lines.push(
+    `Estimated instruction tokens: ${analysis.metrics.estimatedInstructionTokens}` +
+      (analysis.metrics.largestContextAgent ? ` (${analysis.metrics.largestContextAgent}, the largest per-agent context)` : ''),
+  );
+  for (const c of analysis.metrics.agentContexts ?? []) {
+    lines.push(`  ${c.agent}${c.cwd ? ` (in ${c.cwd}/)` : ''}: ${c.estimatedTokens} tokens in ${c.fileCount} file(s)`);
+  }
   lines.push(`Package manager: ${analysis.packageJson.packageManagerName}`);
   if (analysis.packageJson.enginesNode) lines.push(`Node engine: ${analysis.packageJson.enginesNode}`);
   if (analysis.packageJson.scriptNames.length > 0) {

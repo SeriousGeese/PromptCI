@@ -155,6 +155,30 @@ export const INSTRUCTION_ADVICE_PROVENANCE: readonly CheckProvenance[] = [
     lastVerified: V14,
   },
   {
+    id: 'context-bloat/codex-project-doc-limit',
+    detector: 'context-bloat',
+    title: "Codex's AGENTS.md size limit",
+    kind: 'tool-fact',
+    claim:
+      'Codex concatenates the AGENTS.md files from the repository root down to the working directory and stops adding them once their combined size reaches project_doc_max_bytes, 32 KiB by default, so text past that point is not in its context.',
+    appliesTo: ['codex'],
+    sources: [
+      src('codex', 'supports', 'Says Codex stops adding AGENTS.md files once their combined size reaches project_doc_max_bytes, 32 KiB by default, and that the limit can be raised in the Codex configuration.'),
+    ],
+    thresholds: [
+      {
+        name: 'CODEX_PROJECT_DOC_MAX_BYTES',
+        value: 32768,
+        unit: 'bytes across one AGENTS.md chain',
+        where: 'load-model.ts:CODEX_PROJECT_DOC_MAX_BYTES',
+        source: src('codex', 'supports', 'Gives 32 KiB as the default project_doc_max_bytes.'),
+      },
+    ],
+    caveat:
+      'A team that raises project_doc_max_bytes in its Codex configuration is not affected; the scan cannot see that setting, so the finding is worded as the default case (#270).',
+    lastVerified: { date: '2026-12-07', by: 'agent run 2026-12-07 (issue #270)' },
+  },
+  {
     id: 'context-bloat/copilot-line-limit',
     detector: 'context-bloat',
     title: 'Copilot instructions file length hint',

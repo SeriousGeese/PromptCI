@@ -4,7 +4,8 @@
  */
 
 import * as path from 'node:path';
-import { buildRepoContext } from './repo-context.js';
+import { buildRepoContext, loadModelOf } from './repo-context.js';
+import { largestContext } from './load-model.js';
 import type { RepoContext } from './repo-context.js';
 import { runDetectors } from './detectors.js';
 import { parseSuppressions, buildValidationIssues, applySuppressions, blankFileFindingSuppressions } from './suppression.js';
@@ -15,6 +16,14 @@ import { filterNewIssues } from './baseline.js';
 import { annotateIssueTokens, computeAddressableTokens } from './token-estimates.js';
 import { SKILL_SUPPLY_CHAIN_TAG } from './skill-supply-chain.js';
 import type { InstructionFile, PromptCiIssue, ScanInput, ScanReport } from './types.js';
+
+/** The files the headline token count covers: the largest per-agent context (#270). */
+function headlineFiles(context: RepoContext): InstructionFile[] {
+  // A hand-built or mocked context may carry no model and no way to build one.
+  const model = loadModelOf(context) as ReturnType<typeof loadModelOf> | undefined;
+  if (!model || model.fallback) return context.files.filter((file) => !(context.unloadedReferenceDocs ?? []).includes(file));
+  return [...(largestContext(model)?.files ?? [])];
+}
 
 /**
  * Inline suppression, with one carve-out: a skill-supply-chain finding is never
@@ -92,7 +101,8 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
     healthScore,
     metrics: {
       ...context.metrics,
-      estimatedAddressableTokens: computeAddressableTokens(active, context.files.filter((file) => !(context.unloadedReferenceDocs ?? []).includes(file)), context.aliasFiles),
+      // #270: flagged text in the same context the headline counts, so it never exceeds it.
+      estimatedAddressableTokens: computeAddressableTokens(active, headlineFiles(context), context.aliasFiles),
     },
     // Symlink aliases are inventory only (see RepoContext.aliasFiles): they are
     // not scanned, so they carry no annotations to parse above. Their content and

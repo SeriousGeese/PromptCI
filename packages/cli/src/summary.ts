@@ -100,7 +100,9 @@ export function formatSummary(report: ScanReport, options: SummaryOptions = {}):
     const tokens = report.metrics.estimatedInstructionTokens;
     const addressable = Math.min(report.metrics.estimatedAddressableTokens ?? 0, tokens);
     lines.push('');
-    lines.push(`  Tokens loaded per agent turn: ${tokens}`);
+    // #270: one agent's context, named; other tools' files are not added to it.
+    const agent = report.metrics.largestContextAgent;
+    lines.push(`  Tokens loaded per agent turn: ${tokens}${agent ? ` (${agent}, the largest per-agent context)` : ''}`);
     lines.push(`  In flagged sections: up to ${addressable}`);
     lines.push(`  Estimate savings: ${buildEstimateLink(tokens, addressable)}`);
   }

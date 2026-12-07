@@ -19,7 +19,14 @@ import { NO_CHANGE_TAG, UNSCORED_TAG } from './health-score.js';
 import { aliasesWithNewType } from './alias-files.js';
 import { splitReferenceDocs } from './reference-docs.js';
 import { agentsOverridePairs, preLoadModelActivation } from './rule-activation.js';
-import { AGENT_LABELS, agentLoadedFiles, buildLoadModel, contextLabel, largestContext } from './load-model.js';
+import {
+  AGENT_LABELS,
+  CODEX_PROJECT_DOC_MAX_BYTES,
+  agentLoadedFiles,
+  buildLoadModel,
+  contextLabel,
+  largestContext,
+} from './load-model.js';
 import type { LoadModel } from './load-model.js';
 import { isOnDemandFileType } from './types.js';
 
@@ -175,6 +182,63 @@ function totalScope(ctx: ReturnType<typeof largestContext>): string {
   );
 }
 
+/**
+ * #270: Codex concatenates the AGENTS.md chain from the repository root down to the
+ * working directory and stops adding files once the combined size reaches
+ * `project_doc_max_bytes` (32 KiB by default), so the file that crosses the limit is
+ * cut off and any deeper one is not read at all. One finding per crossing point:
+ * every working directory whose chain crosses at the same file shares it.
+ */
+function codexLimitFindings(model: LoadModel): PromptCiIssue[] {
+  const byCrossing = new Map<string, { chain: InstructionFile[]; bytes: number; dropped: Set<InstructionFile> }>();
+  for (const ctx of model.contexts) {
+    if (ctx.agent !== 'codex' || ctx.chain === undefined || (ctx.chainBytes ?? 0) <= CODEX_PROJECT_DOC_MAX_BYTES) continue;
+    let running = 0;
+    const kept: InstructionFile[] = [];
+    let crossedAt = -1;
+    ctx.chain.forEach((f, i) => {
+      if (crossedAt >= 0) return;
+      running += Buffer.byteLength(f.content, 'utf8');
+      kept.push(f);
+      if (running > CODEX_PROJECT_DOC_MAX_BYTES) crossedAt = i;
+    });
+    if (crossedAt < 0) continue;
+    const key = kept.map((f) => f.path).join('\u0000');
+    const held = byCrossing.get(key) ?? { chain: kept, bytes: running, dropped: new Set<InstructionFile>() };
+    for (const f of ctx.chain.slice(crossedAt + 1)) held.dropped.add(f);
+    byCrossing.set(key, held);
+  }
+  const issues: PromptCiIssue[] = [];
+  for (const { chain, bytes, dropped } of byCrossing.values()) {
+    const crossing = chain[chain.length - 1]!;
+    const rels = chain.map((f) => fileIdPath(f));
+    const droppedRels = [...dropped].map((f) => fileIdPath(f)).sort();
+    const paths = [...chain, ...[...dropped].sort((a, b) => (fileIdPath(a) < fileIdPath(b) ? -1 : 1))].map((f) => f.path);
+    issues.push({
+      id: fileIssueId(`${fileIdPath(crossing)}:codex-project-doc-limit`),
+      severity: 'warning',
+      category: 'context_bloat',
+      title: "AGENTS.md chain may exceed Codex's default size limit",
+      summary:
+        `Codex reads AGENTS.md files from the repository root down to the working directory and stops adding them once ` +
+        `their combined size reaches project_doc_max_bytes, ${fmt(CODEX_PROJECT_DOC_MAX_BYTES)} bytes (32 KiB) by default. ` +
+        `${rels.join(' + ')} come to ${fmt(bytes)} bytes, so with the default setting Codex likely cuts off the end of ` +
+        `${fileIdPath(crossing)}` +
+        (droppedRels.length > 0 ? ` and never reads ${droppedRels.join(', ')}.` : '.'),
+      filePaths: paths,
+      locations: [{ filePath: crossing.path }],
+      evidence: [`${fmt(bytes)} bytes in ${rels.join(' + ')}, over ${fmt(CODEX_PROJECT_DOC_MAX_BYTES)}`],
+      recommendation:
+        `Bring the chain under ${fmt(CODEX_PROJECT_DOC_MAX_BYTES)} bytes: move sections Codex needs only for some tasks into ` +
+        'documents it opens on demand, and shorten the longest sections. If the team sets project_doc_max_bytes higher in ' +
+        "its Codex configuration, this finding does not apply; suppress it with a reason.",
+      confidence: 0.7,
+      tags: COST_TAGS,
+    });
+  }
+  return issues;
+}
+
 export function detectContextBloat(
   files: InstructionFile[],
   thresholds?: Partial<ContextBloatThresholds>,
@@ -325,6 +389,8 @@ export function detectContextBloat(
   // AGENTS.override.md instead of the AGENTS.md beside it and stops at its byte
   // limit; other tools' files are not added to an agent that never reads them.
   // A README or CONTRIBUTING nothing imports is in no context (pcic-5rop.110).
+  issues.push(...codexLimitFindings(model));
+
   const largestCtx = largestContext(model);
   const alwaysLoaded = largestCtx?.files ?? [];
   const totalChars = largestCtx?.chars ?? 0;

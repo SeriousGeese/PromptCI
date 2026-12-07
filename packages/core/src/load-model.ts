@@ -110,6 +110,8 @@ export type AgentContext = {
   tokens: number;
   /** Codex only: the chain's whole size in UTF-8 bytes, before its limit. */
   chainBytes?: number;
+  /** Codex only: every file of the chain, root first, including any past its limit. */
+  chain?: InstructionFile[];
 };
 
 /** Files one agent may hold together in one session. */
@@ -297,7 +299,7 @@ export function buildLoadModel(files: readonly InstructionFile[], aliases: reado
         chars += bytes <= remaining ? f.charCount : Math.floor((f.charCount * remaining) / Math.max(bytes, 1));
         remaining -= bytes;
       }
-      contexts.push({ agent: 'codex', cwd, files: loaded, chars, tokens: Math.round(chars / 4), chainBytes });
+      contexts.push({ agent: 'codex', cwd, files: loaded, chars, tokens: Math.round(chars / 4), chainBytes, chain });
       sessions.push({ agent: 'codex', files: new Set(loaded) });
     }
   }
