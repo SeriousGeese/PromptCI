@@ -316,6 +316,42 @@ const GRADLE_JAVA_TESTING = src(
   'Says the Java plugins create a test task that runs the unit tests and attach it to the check lifecycle task.',
   JVM_READ_ON,
 );
+// #282: Ruby pack. Read 2026-12-07 by an agent run for issue #282.
+const RAILS_TESTING = src(
+  'https://guides.rubyonrails.org/testing.html',
+  'Rails Guides: Testing Rails Applications',
+  'supports',
+  'Says all of an application tests run at once with the bin/rails test command.',
+  JVM_READ_ON,
+);
+const RSPEC_COMMAND_LINE = src(
+  'https://rspec.info/features/3-13/rspec-core/command-line/',
+  'RSpec Core 3.13: Command line options',
+  'supports',
+  'Documents the rspec command as the way RSpec specs are run, with its options.',
+  JVM_READ_ON,
+);
+const RBENV_README = src(
+  'https://github.com/rbenv/rbenv',
+  'rbenv README',
+  'supports',
+  'Says rbenv scans the current project directory for a .ruby-version file, which then determines the Ruby version used in that directory.',
+  JVM_READ_ON,
+);
+const GEMFILE_RUBY = src(
+  'https://guides.rubygems.org/gemfile_ruby/',
+  'RubyGems Guides: Ruby Directive',
+  'supports',
+  'Says the ruby directive in a Gemfile declares the Ruby the app needs, Bundler raises an error when the running Ruby does not match, and operators such as ~> 3.3.0 are allowed.',
+  JVM_READ_ON,
+);
+const BUNDLE_EXEC = src(
+  'https://bundler.io/man/bundle-exec.1.html',
+  'bundle exec manual',
+  'context',
+  'The page returned no text when read on 2026-12-07; bundle exec forms are accepted as test commands but no claim rests on this page.',
+  JVM_READ_ON,
+);
 const CARGO_SEMVER_ZERO = src(
   'https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html',
   'Cargo specifying dependencies',
@@ -1046,6 +1082,17 @@ export const REPO_CHECKS_PROVENANCE: readonly CheckProvenance[] = [
       'A root pom.xml or Gradle build file marks a Maven or Gradle project; mvn test / mvn verify and the Gradle test and check tasks (run through ./gradlew, the recommended way) run the tests; and maven.compiler.release or a Gradle toolchain JavaLanguageVersion.of(N) sets the Java version the build targets.',
     appliesTo: 'n/a',
     sources: [MAVEN_LIFECYCLE, MAVEN_RELEASE, GRADLE_JAVA_TESTING, GRADLE_WRAPPER, GRADLE_TOOLCHAINS],
+    lastVerified: { date: '2026-12-07', by: 'agent run 2026-12-07 (issue #282), pending human review' },
+  },
+  {
+    id: 'framework-packs/ruby',
+    detector: 'framework-packs',
+    title: 'Ruby pack',
+    kind: 'tool-fact',
+    claim:
+      'A root Gemfile marks a Ruby project; bin/rails test (Rails) and rspec (RSpec) run the tests; .ruby-version in the project directory selects the Ruby version, and a Gemfile ruby directive declares the Ruby the app requires (an exact version or a range).',
+    appliesTo: 'n/a',
+    sources: [RAILS_TESTING, RSPEC_COMMAND_LINE, RBENV_README, GEMFILE_RUBY, BUNDLE_EXEC],
     lastVerified: { date: '2026-12-07', by: 'agent run 2026-12-07 (issue #282), pending human review' },
   },
   {

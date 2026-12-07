@@ -24,6 +24,7 @@ import type { RepoContext } from '../repo-context.js';
 import type { InstructionFile, PromptCiIssue } from '../types.js';
 import { readTextWithinRoot } from '../ai-config.js';
 import { treeFor } from '../repo-tree.js';
+import { isFloorMention } from './version-mentions.js';
 
 const GRADLE_BUILD_FILES = ['build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts'];
 
@@ -35,10 +36,6 @@ const MAVEN_CMD_IN_TICKS_RE = /`(?:\.\/)?mvnw?(?:\.cmd)?\s[^`\n]{0,120}`/i;
 const GRADLE_CMD_IN_TICKS_RE = /`(?:\.\/)?gradlew?(?:\.bat)?\s[^`\n]{0,120}`/i;
 /** "Java 17", "Java 1.8", "JDK 21", "JDK17". Not "JavaScript 5" (the word must end at "Java"). */
 const JAVA_VERSION_RE = /\b(?:Java|JDK)\s?(\d{1,2}(?:\.\d{1,2})?)\b/gi;
-/** "Java 11+", "Java 11 or later": a minimum, not an exact version. */
-const FLOOR_AFTER_RE = /^(?:\+|\s{0,3}(?:or|and)\s{1,3}(?:later|newer|above|higher|up)\b)/i;
-/** "at least Java 11", "minimum Java 11". */
-const FLOOR_BEFORE_RE = /\b(?:at\s+least|minimum(?:\s+of)?)\s{1,3}$/i;
 
 type JvmBuild = { tool: 'maven' | 'gradle' | 'both'; javaVersion?: string; versionSource?: string; wrapperCmd?: string };
 
@@ -159,10 +156,7 @@ export function detectJvm(context: RepoContext): PromptCiIssue[] {
     const mentions: Array<{ f: InstructionFile; version: string; floor: boolean; index: number }> = [];
     for (const f of files) {
       for (const m of f.content.matchAll(JAVA_VERSION_RE)) {
-        const end = m.index + m[0].length;
-        const floor =
-          FLOOR_AFTER_RE.test(f.content.slice(end, end + 16)) ||
-          FLOOR_BEFORE_RE.test(f.content.slice(Math.max(0, m.index - 20), m.index));
+        const floor = isFloorMention(f.content, m.index, m.index + m[0].length);
         mentions.push({ f, version: javaMajor(m[1]!), floor, index: m.index });
       }
     }
