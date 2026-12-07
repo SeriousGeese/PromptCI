@@ -95,8 +95,8 @@ export function detectCanonicalOwner(files: InstructionFile[], model: LoadModel 
   if (filesWithAuthority.length > 1) {
     // #270: two tools' own files each claiming to be canonical is drift between
     // tools, not a precedence question any one agent faces, when no agent loads two
-    // of them together.
-    const apart = !filesWithAuthority.some((a, i) => filesWithAuthority.slice(i + 1).some((b) => coLoaded(model, a, b)));
+    // of them together. The fallback model (no agent's own file) cannot show that.
+    const apart = !model.fallback && !filesWithAuthority.some((a, i) => filesWithAuthority.slice(i + 1).some((b) => coLoaded(model, a, b)));
     const readers = filesWithAuthority.map((f) => `${path.basename(f.path)}: ${agentList(agentsReading(model, f)) || 'no agent on its own'}`);
     issues.push({
       id: issueId('ambiguous-authority'),
@@ -196,7 +196,7 @@ export function detectCanonicalOwner(files: InstructionFile[], model: LoadModel 
               const canonicalLabel = path.basename(primaryCanonical.path);
               const duplicateTokens = Math.round(section.text.length / 4);
               // #270: only copies one agent loads together cost tokens per session.
-              const together = coLoaded(model, file, primaryCanonical);
+              const together = model.fallback || coLoaded(model, file, primaryCanonical);
               issues.push({
                 id: `behavior-duplication-${hash}`,
                 severity: 'info',

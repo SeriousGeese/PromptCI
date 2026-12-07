@@ -90,6 +90,15 @@ describe('#270 canonical-owner across tools', () => {
     expect(issue?.summary).toMatch(/No single agent loads two of them together/);
   });
 
+  it('keeps the warning when no agent file was scanned, since the fallback model cannot show the files apart', async () => {
+    const claim = '# Rules\n\nThis file is the canonical source of truth for agents.\n';
+    const root = tmpRepo({ 'rules/a.md': claim, 'docs/b.md': claim.replace('Rules', 'Docs') });
+    const report = await scan({ repoPath: root, include: ['rules/a.md', 'docs/b.md'] });
+    const issue = report.issues.find((i) => i.title.startsWith('Ambiguous authority'));
+    expect(issue?.severity).toBe('warning');
+    expect(issue?.tags ?? []).not.toContain(UNSCORED_TAG);
+  });
+
   it('keeps the warning when one agent loads both claims', async () => {
     const root = tmpRepo({
       'CLAUDE.md': '@AGENTS.md\n\nThis file is the canonical source of truth for agents.\n',
