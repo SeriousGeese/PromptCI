@@ -1,0 +1,6 @@
+{
+  "name": "fixture-nested-memory",
+  "private": true,
+  "packageManager": "pnpm@9.0.0",
+  "scripts": { "test": "vitest run" }
+}

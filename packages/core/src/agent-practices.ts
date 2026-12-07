@@ -476,6 +476,43 @@ function isTaskPromptFile(file: InstructionFile): boolean {
   return isOnDemandFileType(file.fileType) || /(?:^|\/)\.claude\/commands\//.test(fileIdPath(file));
 }
 
+/** Memory file families: an agent reading a subdirectory file of one also reads the ancestor files of it. */
+const MEMORY_FAMILIES: ReadonlyArray<ReadonlySet<string>> = [
+  new Set(['CLAUDE.md', 'CLAUDE.local.md']),
+  new Set(['AGENTS.md', 'AGENTS.override.md']),
+  new Set(['GEMINI.md']),
+];
+
+/** The directory a memory file applies to: `.claude/CLAUDE.md` applies to the directory holding `.claude/`. */
+function memoryDir(rel: string): string {
+  const dir = path.posix.dirname(rel);
+  const owner = dir === '.claude' ? '.' : dir.endsWith('/.claude') ? dir.slice(0, -'/.claude'.length) : dir;
+  return owner === '.' ? '' : owner;
+}
+
+/**
+ * #277: a subdirectory memory file (`apps/web/CLAUDE.md`) whose agent also loads
+ * a same-family memory file in an ancestor directory. Claude Code, Codex and
+ * Gemini CLI read the ancestor chain from the root down, so the subdirectory
+ * file never stands alone and is no per-agent target: its package-specific
+ * notes need not repeat the root's behavioral rules.
+ */
+function inheritsAncestorMemory(file: InstructionFile, files: readonly InstructionFile[]): boolean {
+  if (file.relativePath === undefined) return false;
+  const rel = fileIdPath(file);
+  const family = MEMORY_FAMILIES.find((names) => names.has(path.posix.basename(rel)));
+  if (!family) return false;
+  const dir = memoryDir(rel);
+  if (dir === '') return false;
+  return files.some((other) => {
+    if (other === file || other.relativePath === undefined) return false;
+    const otherRel = fileIdPath(other);
+    if (!family.has(path.posix.basename(otherRel))) return false;
+    const otherDir = memoryDir(otherRel);
+    return otherDir !== dir && (otherDir === '' || dir.startsWith(otherDir + '/'));
+  });
+}
+
 /**
  * How a finding names the file it is about: the file's repository path, so a nested
  * CLAUDE.md or a path-specific Copilot file is not reported as the root one. A fixture
@@ -873,7 +910,8 @@ export function detectAgentPractices(
 ): PromptCiIssue[] {
   if (files.length === 0) return [];
   // Files the per-agent checks run over: every scanned file plus the symlink aliases that are a different tool's file.
-  const targetFiles = [...files, ...aliasesWithNewTarget(files, aliases)];
+  // #277: minus subdirectory memory files, which their agent always reads after an ancestor one, never alone.
+  const targetFiles = [...files, ...aliasesWithNewTarget(files, aliases)].filter((f) => !inheritsAncestorMemory(f, files));
 
   const issues: PromptCiIssue[] = [];
   // ── Per-practice checks (scan combined content) ───────────────────────────

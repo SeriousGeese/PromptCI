@@ -8,7 +8,15 @@ import { isWithinRoot, realPath, realPathWithinRoot } from './path-containment.j
 import { createGitSymlinkOracle } from './git-symlinks.js';
 import { RepoTree } from './repo-tree.js';
 import type { GitSymlinkOracle } from './git-symlinks.js';
-import { SCAN_IGNORE_DIRS, defaultInstructionPatterns, MAX_FILE_SIZE, BINARY_CHECK_BYTES, ROO_MODE_SLUG } from './discovery.js';
+import {
+  SCAN_IGNORE_DIRS,
+  defaultInstructionPatterns,
+  MAX_FILE_SIZE,
+  BINARY_CHECK_BYTES,
+  ROO_MODE_SLUG,
+  NESTED_MEMORY_PATTERNS,
+  NESTED_MEMORY_IGNORE_GLOBS,
+} from './discovery.js';
 
 // 'worktrees'/'.worktrees' covers git worktree checkouts nested anywhere in the
 // tree (e.g. Claude Code's .claude/worktrees/<name>/, or a top-level worktrees/
@@ -33,6 +41,23 @@ export { MAX_FILE_SIZE, BINARY_CHECK_BYTES };
 const PERSONA_ROOT_PATHS: ReadonlySet<string> = new Set(['/SOUL.md', '/USER.md', '/TOOLS.md']);
 /** Roo Code rule files: `.roo/rules/`, `.roo/rules-<mode>/`, `.roorules` and `.roorules-<mode>`, at the root. */
 const ROO_RULES_RE = new RegExp(`^/(?:\\.roo/rules(?:-[^/]+)?/|\\.roorules(?:-${ROO_MODE_SLUG})?$)`);
+
+/**
+ * Top-level directories an earlier release already discovered every `.md` in,
+ * typed by directory ('prompt'). A GEMINI.md under one keeps that type.
+ */
+const PROMPT_DIRS: ReadonlySet<string> = new Set(['ai', 'ai-instructions', 'prompts', 'system-prompts']);
+
+/**
+ * #277: a subdirectory GEMINI.md Gemini CLI loads (`apps/web/GEMINI.md`), as the
+ * nested memory walk finds it: not under a dot-directory, and not under a prompt
+ * directory where an earlier release already read (and typed) it.
+ */
+function isNestedGeminiMemory(norm: string): boolean {
+  if (!norm.endsWith('/GEMINI.md')) return false;
+  const dirs = norm.split('/').slice(1, -1);
+  return dirs.length > 0 && !dirs.some((d) => d.startsWith('.')) && !PROMPT_DIRS.has(dirs[0]!);
+}
 
 // Takes the repo-root-relative path (not the absolute path): classification must
 // depend only on where a file sits INSIDE the scanned repo. Using the absolute
@@ -79,7 +104,7 @@ function deriveFileType(relPath: string): FileType {
   // That is what they are discovered as, and it guarantees no file an earlier
   // release already discovered changes type: `.claude/skills/x/GEMINI.md` stays
   // an on-demand 'skill', `prompts/USER.md` stays 'prompt'.
-  if (norm === '/GEMINI.md') return 'gemini';
+  if (norm === '/GEMINI.md' || isNestedGeminiMemory(norm)) return 'gemini';
   if (norm === '/.clinerules' || norm.startsWith('/.clinerules/')) return 'cline';
   if (PERSONA_ROOT_PATHS.has(norm)) return 'persona';
   // Load-on-demand Claude Code config surfaces. Classified before the generic
@@ -456,6 +481,29 @@ export async function scanFilesWithAliases(input: ScanInput, tree?: RepoTree): P
     });
   } catch {
     return { files: [], aliases: [] };
+  }
+
+  // #277: memory files below the root, in a second walk with its own extra
+  // ignores (fixtures, vendored trees, skill bundles, dot-directories) so those
+  // ignores never drop a file the default patterns above discover.
+  if (!(input.include && input.include.length > 0)) {
+    let nested: GlobEntry[];
+    try {
+      nested = await fg([...NESTED_MEMORY_PATTERNS], {
+        cwd: repoRoot,
+        ignore: [...ignorePatterns, ...NESTED_MEMORY_IGNORE_GLOBS],
+        dot: true,
+        absolute: false,
+        onlyFiles: false,
+        objectMode: true,
+        followSymbolicLinks: false,
+        suppressErrors: true,
+      });
+    } catch {
+      nested = [];
+    }
+    const seen = new Set(entries.map((e) => e.path));
+    for (const e of nested) if (!seen.has(e.path)) entries.push(e);
   }
 
   const fileRels: string[] = [];
