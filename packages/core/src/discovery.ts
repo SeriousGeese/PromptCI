@@ -36,7 +36,8 @@ export const DEFAULT_INSTRUCTION_PATTERNS: readonly string[] = [
   'AGENTS.md',
   // Codex reads AGENTS.override.md before AGENTS.md in each directory (one file
   // per directory); Devin Local (Windsurf) and Roo Code read AGENT.md as an
-  // always-on rules file. Root only, like AGENTS.md.
+  // always-on rules file. Subdirectory copies of AGENTS.override.md come from
+  // the nested memory walk (NESTED_MEMORY_PATTERNS); AGENT.md is root only.
   'AGENTS.override.md',
   'AGENT.md',
   '.cursorrules',
@@ -70,7 +71,7 @@ export const DEFAULT_INSTRUCTION_PATTERNS: readonly string[] = [
   '.junie/rules/*.md',
   '.junie/guidelines.md',
   '.junie/guidelines/**/*.md',
-  // Gemini CLI. Root only, like CLAUDE.md/AGENTS.md above.
+  // Gemini CLI. Subdirectory copies come from the nested memory walk.
   'GEMINI.md',
   // Cline: a single `.clinerules` file OR a `.clinerules/` directory of
   // markdown rule files.
@@ -102,6 +103,41 @@ export const DEFAULT_INSTRUCTION_PATTERNS: readonly string[] = [
   'ai-instructions/**/*.md',
   'prompts/**/*.md',
   'system-prompts/**/*.md',
+];
+
+/**
+ * #277: agent memory files below the repository root. Claude Code loads a
+ * subdirectory's CLAUDE.md (and CLAUDE.local.md) once it touches a file there,
+ * Codex reads AGENTS.override.md / AGENTS.md in every directory from the root
+ * down to the working directory, and Gemini CLI loads a subdirectory GEMINI.md
+ * the same way; load-model.ts already models all three. Discovered by default in
+ * a separate walk (see `NESTED_MEMORY_IGNORE_GLOBS`), and only when no `include`
+ * override is given. The root copies match too and are merged by path with the
+ * DEFAULT_INSTRUCTION_PATTERNS results.
+ */
+export const NESTED_MEMORY_PATTERNS: readonly string[] = [
+  '**/CLAUDE.md',
+  '**/CLAUDE.local.md',
+  '**/AGENTS.md',
+  '**/AGENTS.override.md',
+  '**/GEMINI.md',
+];
+
+/**
+ * Extra ignores for the nested memory walk only, on top of SCAN_IGNORE_DIRS:
+ *  - fixture, example and vendored trees, whose memory files are test data or
+ *    someone else's project, not this repository's rules (PromptCI's own
+ *    `examples/` holds over a hundred fixture CLAUDE.md/AGENTS.md files);
+ *  - skill bundles, which ai_config discovery owns as on-demand files;
+ *  - dot-directories, whose files the anchored default patterns already cover
+ *    with their own types (`.claude/CLAUDE.md`, `.junie/AGENTS.md`).
+ * Applied to this walk only, so nothing an earlier release discovered drops out.
+ */
+export const NESTED_MEMORY_IGNORE_GLOBS: readonly string[] = [
+  ...['examples', 'fixtures', '__fixtures__', 'testdata', 'test-fixtures', 'vendor', 'third_party', 'skills'].map(
+    (d) => `**/${d}/**`,
+  ),
+  '**/.*/**',
 ];
 
 /** The `.clinerules/` directory globs, dropped when `.clinerules` is a file (see scanner.ts). */
@@ -727,7 +763,13 @@ export function selectScanPaths(
   const clineIsDir = allPaths.some((p) => p.startsWith('.clinerules/'));
   const instrPatterns = include ?? defaultInstructionPatterns(clineIsDir, allPaths.filter((p) => !p.includes('/')));
 
-  const instructionFiles = globMatch(allPaths, instrPatterns, [...instructionIgnoreGlobs, ...exclude])
+  const matched = new Set(globMatch(allPaths, instrPatterns, [...instructionIgnoreGlobs, ...exclude]));
+  // #277: the nested memory walk, mirroring scanner.ts.
+  if (!include) {
+    const nestedIgnore = [...instructionIgnoreGlobs, ...NESTED_MEMORY_IGNORE_GLOBS, ...exclude];
+    for (const p of globMatch(allPaths, NESTED_MEMORY_PATTERNS, nestedIgnore)) matched.add(p);
+  }
+  const instructionFiles = [...matched]
     .filter((p) => underSize(sizeOf.get(p)))
     .sort();
 
