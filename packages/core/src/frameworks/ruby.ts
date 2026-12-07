@@ -9,8 +9,9 @@
  *     reads it from the project directory) and is compared at major.minor; a
  *     Gemfile `ruby` directive is compared the same way when it is an exact
  *     version and as a floor when it is a range (`~> 3.3.0`, `>= 3.2`), so a
- *     mention at or above the floor agrees. A project declaring neither is not
- *     compared.
+ *     mention at or above the floor agrees. A mention worded as a minimum
+ *     ("Ruby 3.2+", "Ruby 3.2 or later") agrees with any pin at or above it
+ *     and with any range. A project declaring neither is not compared.
  *
  * Deterministic and offline; findings are cautiously worded.
  */
@@ -76,9 +77,15 @@ export function detectRuby(context: RepoContext): PromptCiIssue[] {
   const declared = readRubyVersion(context);
   if (declared) {
     const mentions = versionMentions(files, RUBY_VERSION_RE);
-    const agrees = (v: number[]) =>
-      declared.kind === 'pin' ? formatVersion(v) === formatVersion(declared.version) : !isBelowFloor(v, declared.floor);
-    if (mentions.length > 0 && !mentions.some((m) => agrees(m.version))) {
+    // A minimum mention ("Ruby 3.2+") agrees with a pin at or above it, and
+    // always overlaps a Gemfile range.
+    const agrees = (m: { version: number[]; floor: boolean }) =>
+      declared.kind === 'floor'
+        ? m.floor || !isBelowFloor(m.version, declared.floor)
+        : m.floor
+          ? !isBelowFloor(declared.version, { version: m.version, exclusive: false })
+          : formatVersion(m.version) === formatVersion(declared.version);
+    if (mentions.length > 0 && !mentions.some(agrees)) {
       const first = mentions[0]!;
       const line = lineAt(first.file.content, first.index);
       const wanted = declared.kind === 'pin' ? formatVersion(declared.version) : declared.label;

@@ -97,6 +97,14 @@ describe('detectRuby (#282)', () => {
     expect(await ids({ Gemfile: GEMFILE('~> 3.3.0'), 'AGENTS.md': `Ruby on Rails 7. ${OK}` })).toEqual([]);
   });
 
+  it('reads "Ruby 3.2+" and "Ruby 3.2 or later" as minimums', async () => {
+    const pin = { Gemfile: GEMFILE(), '.ruby-version': '3.3.4\n' };
+    expect(await ids({ ...pin, 'AGENTS.md': `Ruby 3.2+. ${OK}` })).toEqual([]);
+    expect(await ids({ ...pin, 'AGENTS.md': `Ruby 3.2 or later. ${OK}` })).toEqual([]);
+    expect(await ids({ ...pin, 'AGENTS.md': `Ruby 3.4+. ${OK}` })).toEqual(['ruby-version-mismatch']);
+    expect(await ids({ Gemfile: GEMFILE('>= 3.3'), 'AGENTS.md': `Ruby 3.1 or newer. ${OK}` })).toEqual([]);
+  });
+
   it('does not compare when the project declares no Ruby version', async () => {
     expect(await ids({ Gemfile: GEMFILE(), 'AGENTS.md': `Ruby 2.5. ${OK}` })).toEqual([]);
   });
