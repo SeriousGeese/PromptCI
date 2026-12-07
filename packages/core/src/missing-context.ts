@@ -134,6 +134,8 @@ const PROSE_SETUP_COMMAND_PATTERNS = [
   // #282: Maven and Gradle (`mvn verify`, `mvnw.cmd test`, `./gradlew check`, `./gradlew :app:testDebugUnitTest`), inline or in a block.
   /(?:^|[\s`(/])mvnw?(?:\.cmd)?\s+(?:-[\w.=-]+\s+){0,4}(?:clean\s+)?(test|verify|install|package)\b/im,
   /(?:^|[\s`(/])gradlew?(?:\.bat)?\s+(?:-[\w.=-]+\s+){0,4}(?:clean\s+)?(?::?[\w-]{1,40}:){0,4}(\w{0,40}[Tt]est\w{0,40}|check|build)\b/im,
+  // #282: Ruby (`bin/rails test`, `bundle exec rspec`, `rake test`) and `bundle install`.
+  /\b(?:rspec|rake\s+(?:test|spec)|rails\s+test|bundle\s+(?:install|exec\s+rake))\b/i,
 ];
 
 /**

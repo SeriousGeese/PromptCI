@@ -72,6 +72,7 @@ The `framework-packs` detector runs the packs under [`packages/core/src/framewor
 - JVM (Java/Kotlin): [`frameworks/jvm.ts`](../packages/core/src/frameworks/jvm.ts)
 - Next.js: [`frameworks/nextjs.ts`](../packages/core/src/frameworks/nextjs.ts)
 - Python: [`frameworks/python.ts`](../packages/core/src/frameworks/python.ts)
+- Ruby: [`frameworks/ruby.ts`](../packages/core/src/frameworks/ruby.ts)
 - Rust: [`frameworks/rust.ts`](../packages/core/src/frameworks/rust.ts)
 - TypeScript: [`frameworks/typescript.ts`](../packages/core/src/frameworks/typescript.ts)
 - Unity: [`frameworks/unity.ts`](../packages/core/src/frameworks/unity.ts)

@@ -8,6 +8,7 @@ import { detectGo } from './frameworks/go.js';
 import { detectRust } from './frameworks/rust.js';
 import { detectTypeScript } from './frameworks/typescript.js';
 import { detectJvm } from './frameworks/jvm.js';
+import { detectRuby } from './frameworks/ruby.js';
 
 /**
  * Framework-specific detectors are aggregated here.
@@ -25,6 +26,7 @@ export function runFrameworkPacks(context: RepoContext): PromptCiIssue[] {
   issues.push(...detectRust(context));
   issues.push(...detectTypeScript(context));
   issues.push(...detectJvm(context));
+  issues.push(...detectRuby(context));
 
   return issues;
 }
