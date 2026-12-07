@@ -222,7 +222,7 @@ function codexLimitFindings(model: LoadModel): PromptCiIssue[] {
       summary:
         `Codex reads AGENTS.md files from the repository root down to the working directory and stops adding them once ` +
         `their combined size reaches project_doc_max_bytes, ${fmt(CODEX_PROJECT_DOC_MAX_BYTES)} bytes (32 KiB) by default. ` +
-        `${rels.join(' + ')} come to ${fmt(bytes)} bytes, so with the default setting Codex likely cuts off the end of ` +
+        `${rels.join(' + ')} ${rels.length === 1 ? 'is' : 'add up to'} ${fmt(bytes)} bytes, so with the default setting Codex likely cuts off the end of ` +
         `${fileIdPath(crossing)}` +
         (droppedRels.length > 0 ? ` and never reads ${droppedRels.join(', ')}.` : '.'),
       filePaths: paths,
