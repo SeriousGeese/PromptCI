@@ -16,6 +16,7 @@ import {
 
 import type { IssueSeverity, PromptCiIssue, Baseline } from '@promptci/core';
 import { loadConfig } from '../config.js';
+import { requireDirectoryOrExit } from '../lib/directory.js';
 import { formatSummary, anyIssuesMeetThreshold } from '../summary.js';
 
 export type ScanOptions = {
@@ -56,16 +57,7 @@ export async function runScan(options: ScanOptions): Promise<void> {
   const resolvedPath = path.resolve(rawPath);
 
   // Validate that path exists and is a directory
-  try {
-    const stat = await fs.stat(resolvedPath);
-    if (!stat.isDirectory()) {
-      console.error(`Error: "${resolvedPath}" is not a directory.`);
-      process.exit(1);
-    }
-  } catch {
-    console.error(`Error: path does not exist: "${resolvedPath}"`);
-    process.exit(1);
-  }
+  await requireDirectoryOrExit(resolvedPath);
 
   // Load config (missing config is fine; bad JSON is a hard error)
   let config;

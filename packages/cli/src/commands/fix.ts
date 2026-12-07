@@ -1,8 +1,8 @@
-import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { scan, applyFixRecipe, isRepairable, isScriptRenameRecipe, requiresOptIn, planMirrorImport, subsetImportCaveat } from '@promptci/core';
 import type { PromptCiIssue } from '@promptci/core';
 import { loadConfig } from '../config.js';
+import { requireDirectoryOrExit } from '../lib/directory.js';
 import { applyChangesInteractively, NonInteractiveError, type ApplyUnit } from '../lib/interactive-apply.js';
 
 export type FixOptions = {
@@ -20,16 +20,7 @@ export async function runFix(options: FixOptions): Promise<void> {
   const resolvedPath = path.resolve(rawPath);
 
   // Validate path
-  try {
-    const stat = await fs.stat(resolvedPath);
-    if (!stat.isDirectory()) {
-      console.error(`Error: "${resolvedPath}" is not a directory.`);
-      process.exit(1);
-    }
-  } catch {
-    console.error(`Error: path does not exist: "${resolvedPath}"`);
-    process.exit(1);
-  }
+  await requireDirectoryOrExit(resolvedPath);
 
   // Load config
   let config;

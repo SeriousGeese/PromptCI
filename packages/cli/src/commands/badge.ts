@@ -3,6 +3,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { scan } from '@promptci/core';
 import { loadConfig } from '../config.js';
+import { checkDirectory } from '../lib/directory.js';
 import { BADGE_LABEL, badgeMarkdown, buildBadge, gitignoreException } from '../badge.js';
 import type { ShieldsBadge } from '../badge.js';
 
@@ -33,13 +34,8 @@ export type BadgeResult = {
 };
 
 async function assertDirectory(resolvedPath: string): Promise<void> {
-  let stat;
-  try {
-    stat = await fs.stat(resolvedPath);
-  } catch {
-    throw new Error(`path does not exist: "${resolvedPath}"`);
-  }
-  if (!stat.isDirectory()) throw new Error(`"${resolvedPath}" is not a directory.`);
+  const error = await checkDirectory(resolvedPath);
+  if (error !== null) throw new Error(error);
 }
 
 async function scoreFromReport(reportPath: string): Promise<number> {
