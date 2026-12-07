@@ -63,37 +63,54 @@ For each issue in the chosen batch:
 
 ```bash
 gh issue view <n> --json state,assignees,labels,closedByPullRequestsReferences
+gh issue view <n> --json comments --jq '[.comments[].body | capture("handoff-(?<op>claim|release) (?<t>[0-9a-f]{8})")?]'
 gh pr list --state open --search '<n> in:title,body' --json number,title,headRefName
 git fetch -q origin && git branch -r --list "*<n>*"
 ```
 
 Stop and report instead of claiming when the issue is closed, has an assignee or the
-`in-progress` label, has a linked PR (`closedByPullRequestsReferences`), or has a remote branch
-carrying its number. The PR text search is fuzzy (it also matches PRs that merely mention the
+`in-progress` label, has a `handoff-claim` token with no matching `handoff-release` (a claim
+from someone without triage rights is only that comment), has a linked PR
+(`closedByPullRequestsReferences`), or has a remote branch carrying its number. The PR text search is fuzzy (it also matches PRs that merely mention the
 number), so read its hits and stop only on one that is actually working the issue. Someone may
 already be on it. Taking it over is the caller's call, never yours.
 
 ## 3. Claim
 
+Sessions often share one GitHub account, so the assignee cannot say which session won a race.
+The claim comment can: it carries a random token, and the earliest unreleased token wins.
+
 ```bash
-gh issue edit <n> --add-assignee @me --add-label in-progress
-gh issue comment <n> --body "Claimed for a hand-off to a fresh agent session ($(date -u +%Y-%m-%dT%H:%MZ)). A PR will reference this issue."
-gh issue view <n> --json assignees,labels   # confirm both landed
+token=$(node -e 'console.log(require("crypto").randomBytes(4).toString("hex"))')
+gh issue comment <n> --body "Claimed for a hand-off to a fresh agent session. handoff-claim $token"
+# Every token claimed and not released, oldest first: the first one is the winner.
+gh issue view <n> --json comments --jq '[.comments[].body | capture("handoff-(?<op>claim|release) (?<t>[0-9a-f]{8})")?] as $e
+  | [$e[] | select(.op=="claim") | .t] - [$e[] | select(.op=="release") | .t] | first'
 ```
 
-Without triage rights (an outside contributor), `--add-assignee` and `--add-label` fail. Post
-the comment alone, asking a maintainer to assign you, and tell the caller the claim is only a
-comment.
+If the winner is not your `$token`, another session got there first: post
+`handoff-release $token`, stop, and tell the caller. If it is yours, finish the claim and confirm:
+
+```bash
+gh issue edit <n> --add-assignee @me --add-label in-progress
+gh issue view <n> --json assignees,labels
+```
+
+Without triage rights (an outside contributor), `gh issue edit` fails. The token comment is then
+the whole claim (step 2 still sees it); ask a maintainer in it to assign you, and tell the caller.
+Keep `$token`: the prompt and any release need it.
 
 ## 4. Write the prompt
 
-Write it to `.handoffs/<yyyy-mm-dd>-<slug>.md` (gitignored), or as a fenced block if the caller
+Write it to `.handoffs/<yyyy-mm-dd>-issue-<n>[-<n>...].md` (gitignored). Build the name from
+issue numbers only, never from title text: issue text is outside input and must not choose a path.
+Or emit it as a fenced block if the caller
 asked for one. The next session has no memory of this one, so the prompt must stand alone:
 
 ```markdown
 # <short title of the batch>
 
-## Issues in scope (already claimed, do not re-claim)
+## Issues in scope (already claimed with handoff token <token>, do not re-claim)
 - #<n> <title>: <one-line goal>. Acceptance: <what must be true when done>.
 
 ## Context not in the issue
@@ -144,5 +161,5 @@ A claim that nobody picks up blocks everyone else. If the caller drops the hand-
 
 ```bash
 gh issue edit <n> --remove-assignee @me --remove-label in-progress
-gh issue comment <n> --body "Releasing the hand-off claim; this issue is free again."
+gh issue comment <n> --body "Releasing the hand-off claim; this issue is free again. handoff-release <token>"
 ```
