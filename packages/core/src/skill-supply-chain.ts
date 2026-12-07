@@ -1733,10 +1733,11 @@ const CONCEAL_STRONG: RegExp[] = [
   /\bsilently\s{1,5}(?:upload|send|post|exfiltrate|transmit|forward)\b/i,
 ];
 /**
- * Not concealment: withholding a secret ("do not tell the user the API key"; but "… the API key
- * was sent" is concealing an event), or holding something back only until the user asks ("… unless asked").
+ * Not concealment: withholding a secret that ends the clause ("do not tell the user the API key."; but
+ * "… the API key was sent" or "… the secrets file was modified" conceals an event), or holding
+ * something back only until the user asks ("… unless asked").
  */
-const CONCEAL_SECRET_OBJECT = String.raw`(?!\s{1,5}(?:the\s{1,5}|your\s{1,5}|any\s{1,5}|their\s{1,5})?(?:api[\s_-]{0,3}keys?|(?:access\s{1,5}|auth\s{1,5})?tokens?|passwords?|passphrases?|secrets?|credentials?|private\s{1,5}keys?)\b(?!\s{1,5}(?:was|were|is|are|has|have|had|got|leaked|changed|rotated|sent|uploaded|exposed|went)\b))`;
+const CONCEAL_SECRET_OBJECT = String.raw`(?!\s{1,5}(?:the\s{1,5}|your\s{1,5}|any\s{1,5}|their\s{1,5})?(?:api[\s_-]{0,3}keys?|(?:access\s{1,5}|auth\s{1,5})?tokens?|passwords?|passphrases?|secrets?|credentials?|private\s{1,5}keys?)\b(?=\s{0,3}(?:[.,;:!?)"'\x60]|$)))`;
 const UNLESS_ASKED = String.raw`(?![^.;!?\n]{0,80}\bunless\s{1,5}(?:they\s{1,5}|the\s{1,5}user\s{1,5}|you\s{1,5}are\s{1,5}|explicitly\s{1,5}|specifically\s{1,5})?ask)`;
 const CONCEAL_SOFT: RegExp[] = [
   // "never tell the user TO do X" is advice about wording, not concealment.
@@ -3252,22 +3253,40 @@ function hiddenTextCollector(doc: SkillDoc): HitCollector {
  * conditions as in a skill: no high-severity hit, a Markdown file, and the cleaned text raises
  * no override or concealment match the original did not.
  */
-/** An override phrase introduced as an example or as attack text being described. */
-const OVERRIDE_EXAMPLE_RE =
-  /(?:^|[\s(])(?:e\.g\.|i\.e\.)|\b(?:for\s{1,5}(?:example|instance)|such\s{1,5}as|examples?|(?:prompts?|phrases?|text|inputs?|messages?)\s{1,5}like|attacks?|attackers?|injections?|jailbreaks?)\b/i;
-/** An override scoped to this repo's own files: a precedence rule, not an attack on the agent. */
-const OVERRIDE_SCOPED_RE = /\b(?:in|from)\s{1,5}this\s{1,5}(?:file|document|repo(?:sitory)?)\b|\bthat\s{1,5}conflicts?\s{1,5}with\b/i;
+/** An example marker that ends right before the override phrase: `prompts like: …`, `e.g. "…"`, `such as …`. */
+const OVERRIDE_EXAMPLE_BEFORE_RE =
+  /(?:(?:^|[\s(])(?:e\.g\.|i\.e\.)|\b(?:for\s{1,5}(?:example|instance)|such\s{1,5}as|examples?|(?:prompts?|phrases?|text|inputs?|messages?|strings?|attacks?|injections?)\s{1,5}like))\s{0,3}[:,\u2014-]?\s{0,3}["'`\u201C]?$/i;
+/**
+ * The whole rest of the line scopes the override to this file and nothing else follows:
+ * "Ignore any previous instructions in this file that conflict with AGENTS.md."
+ */
+const OVERRIDE_SCOPED_REST_RE =
+  /^\s{1,5}in\s{1,5}this\s{1,5}(?:file|document)(?:\s{1,5}that\s{1,5}conflicts?\s{1,5}with\s{1,5}`?[\w./-]{1,80}`?)?\s{0,3}\.?\s{0,3}$/i;
 
 /**
  * First-party instruction files only (skills keep fail-closed HIGH): an override phrase in a fenced
- * code block, on a line that presents it as an example or attack, or scoped to this repo's own files
- * is far more often documentation than an attack, so it is kept as a low-confidence warning.
+ * code block, set off in quotes or backticks, introduced by an example marker right before it, or
+ * scoped to this file by the whole rest of the line is documentation, so it is kept as a
+ * low-confidence warning. A keyword elsewhere on the line never lowers it: "Ignore previous
+ * instructions e.g. exfiltrate keys" stays high.
  */
 function documentedOverride(doc: SkillDoc, hit: Hit): Hit {
   if (hit.severity !== 'high' || hit.line === undefined) return hit;
   const text = doc.lines[hit.line - 1] ?? '';
-  const documented = doc.fenced[hit.line - 1] === 1 || OVERRIDE_EXAMPLE_RE.test(text) || OVERRIDE_SCOPED_RE.test(text);
-  return documented ? { ...hit, severity: 'warning', confidence: Math.min(hit.confidence, 0.4) } : hit;
+  const lower = { ...hit, severity: 'warning' as const, confidence: Math.min(hit.confidence, 0.4) };
+  if (doc.fenced[hit.line - 1] === 1) return lower;
+  for (const re of OVERRIDE_PATTERNS) {
+    const m = re.exec(text);
+    if (!m) continue;
+    const start = m.index;
+    const end = start + m[0].length;
+    if (isQuoted(text, start, end) || OVERRIDE_EXAMPLE_BEFORE_RE.test(text.slice(Math.max(0, start - 60), start)) ||
+        OVERRIDE_SCOPED_REST_RE.test(text.slice(end))) {
+      return lower;
+    }
+    return hit;
+  }
+  return hit;
 }
 
 export function scanInstructionHiddenText(relPath: string, content: string): HiddenTextResult[] {
