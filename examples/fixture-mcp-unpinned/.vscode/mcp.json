@@ -1,0 +1,6 @@
+{
+  // VS Code reads this file as JSONC.
+  "servers": {
+    "github": { "type": "stdio", "command": "npx", "args": ["-y", "@acme/github-mcp@^2"] },
+  },
+}

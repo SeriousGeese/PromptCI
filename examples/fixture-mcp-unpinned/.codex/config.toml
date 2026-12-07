@@ -1,0 +1,8 @@
+# Shared Codex config
+[mcp_servers.fetch]
+command = "uvx"
+args = [
+  "--from",
+  "git+https://github.com/acme/mcp-fetch", # no commit or tag
+  "mcp-fetch",
+]

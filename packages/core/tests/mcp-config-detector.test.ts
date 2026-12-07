@@ -21,7 +21,7 @@ describe('detectMcpConfig', () => {
   it('accepts a well-formed server using a bare binary (npx not verified)', () => {
     const dir = repo();
     writeFile(dir, '.mcp.json', JSON.stringify({
-      mcpServers: { fs: { command: 'npx', args: ['-y', '@modelcontextprotocol/server-filesystem', '.'] } },
+      mcpServers: { fs: { command: 'npx', args: ['-y', '@modelcontextprotocol/server-filesystem@2025.8.21', '.'] } },
     }));
     expect(detectMcpConfig(ctx(dir))).toEqual([]);
   });

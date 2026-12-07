@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "npx-pinned": { "command": "npx", "args": ["-y", "some-mcp@1.2.3"] },
+    "npx-scoped": { "command": "npx", "args": ["-y", "@acme/mcp-server@0.4.0", "--stdio"] },
+    "uvx-pinned": { "command": "uvx", "args": ["mcp-server-fetch==2025.4.7"] },
+    "docker-digest": { "command": "docker", "args": ["run", "-i", "--rm", "ghcr.io/acme/mcp@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"] },
+    "npx-git": { "command": "npx", "args": ["-y", "git+https://github.com/acme/mcp.git#0123456789abcdef0123456789abcdef01234567"] },
+    "local": { "command": "node", "args": ["./servers/local.js"] },
+    "remote": { "type": "http", "url": "https://mcp.example.com/mcp" }
+  }
+}

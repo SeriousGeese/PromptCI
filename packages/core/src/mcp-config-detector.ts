@@ -11,6 +11,10 @@
  *    servers declaring neither a `command` nor a `url`.
  *  - A `url` entry with no `type`: Claude Code reads it as stdio and skips it,
  *    so it is reported as an unscored info hint (not a scored warning).
+ *  - A server launched through a package runner or container image with no
+ *    pinned version (issue #280; see mcp-unpinned.ts). This one rule also reads
+ *    the other committed MCP configs: `.cursor/mcp.json`, `.vscode/mcp.json`,
+ *    `.gemini/settings.json` and `.codex/config.toml`.
  *
  * PATH lookups for bare binaries (`npx`, `node`, `docker`) are intentionally out
  * of scope — they are not verifiable deterministically or offline. Only
@@ -29,7 +33,13 @@ import {
   aiConfigIssue as base,
 } from './ai-config.js';
 import { treeFor } from './repo-tree.js';
+import type { RepoTree } from './repo-tree.js';
 import { UNSCORED_TAG } from './health-score.js';
+import { isExcludedPath } from './repo-context.js';
+import { MCP_CONFIG_FILES, judgeLaunch, jsonLaunches, tomlLaunches } from './mcp-unpinned.js';
+
+/** Bytes read per MCP config file by the unpinned-launch rule. */
+const MAX_MCP_CONFIG_BYTES = 1_000_000;
 
 function id(kind: string, key: string): string {
   return `ai-config-mcp-${kind}-${shortHash(key)}`;
@@ -230,6 +240,46 @@ export function detectMcpConfig(context: RepoContext): PromptCiIssue[] {
     }
   }
 
+  issues.push(...unpinnedLaunchIssues(context, tree));
+
   // Scanner-form paths so inline suppressions can match (see withScannerPaths).
   return withScannerPaths(context.repoRoot, issues);
+}
+
+/**
+ * Issue #280: MCP servers started from a package runner or image reference that
+ * names no exact version, across every committed MCP config this rule knows.
+ * `.mcp.json` is read only when discovery kept it (so include/exclude apply);
+ * the others honour the scan's `exclude` patterns.
+ */
+function unpinnedLaunchIssues(context: RepoContext, tree: RepoTree): PromptCiIssue[] {
+  const issues: PromptCiIssue[] = [];
+  for (const file of MCP_CONFIG_FILES) {
+    if (file.path === '.mcp.json' ? !context.aiConfig.mcp.includes(file.path) : isExcludedPath(file.path, context.exclude ?? [])) continue;
+    const read = tree.readText(file.path, { maxBytes: MAX_MCP_CONFIG_BYTES });
+    if (read.state !== 'found') continue;
+    const launches = file.format === 'toml' ? tomlLaunches(read.content) : jsonLaunches(read.content, file.key);
+    for (const launch of launches ?? []) {
+      const verdict = judgeLaunch(launch.command, launch.args);
+      if (!verdict) continue;
+      const shown = [launch.command, ...launch.args].join(' ');
+      issues.push(base({
+        id: id('unpinned-launch', `${file.path}|${launch.name}`),
+        severity: 'warning',
+        category: 'security',
+        title: 'MCP server launched from an unpinned package or image',
+        summary:
+          `${file.path}: server "${launch.name}" starts \`${verdict.reference}\` through ${verdict.runner}, which pins no exact version (${verdict.reason}). ` +
+          'Each session may run whatever that reference resolves to on the day it starts, so a new release (or a compromised one) reaches every teammate without review.',
+        filePaths: [file.path],
+        locations: [{ filePath: file.path, startLine: launch.line, endLine: launch.line }],
+        evidence: [`Server: ${launch.name}`, `Launch: ${shown.length > 200 ? `${shown.slice(0, 200)}...` : shown}`, `Reference: ${verdict.reference}`],
+        recommendation: verdict.runner === 'docker' || verdict.runner === 'podman'
+          ? 'Pin the image to a digest (`image@sha256:...`), or at least an explicit version tag, and update it deliberately.'
+          : 'Pin an exact version (`pkg@1.2.3` for npm runners, `pkg==1.2.3` for uvx / pipx, a commit SHA for a git source) and update it deliberately.',
+        confidence: 0.7,
+      }));
+    }
+  }
+  return issues;
 }

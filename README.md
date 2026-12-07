@@ -193,6 +193,9 @@ The score is self-reported by your own scan; regenerate the file in CI to keep i
 - Agent Skill supply-chain risk: SKILL.md files and their bundled scripts read as text — never
   executed — for fetch-and-execute installers, remote code loading, credential exfiltration,
   prompt-injection and hidden text, and unpinned remote dependencies
+- MCP servers in committed Claude Code, Cursor, VS Code, Gemini CLI and Codex configs launched
+  from a package or image with no pinned version (`npx pkg@latest`, `uvx pkg`,
+  `docker run image:latest`)
 
 Every detector, and the Next.js, Python, Rust, Go, .NET and Unity framework packs, is listed in the
 [detector catalog](Docs/detector-catalog.md).
