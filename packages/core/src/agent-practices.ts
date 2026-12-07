@@ -25,6 +25,7 @@
 import * as crypto from 'node:crypto';
 import * as path from 'node:path';
 import type { InstructionFile, PromptCiIssue } from './types.js';
+import { isOnDemandFileType } from './types.js';
 import { stripCodeBlocks } from './markdown-fences.js';
 import { fileIdPath } from './finding-id.js';
 import { legacyFingerprint } from './baseline.js';
@@ -469,7 +470,8 @@ function isClaudeInstructionsFile(file: InstructionFile): boolean {
  * an agent reads for its standing instructions, so it is no per-agent target.
  */
 function isTaskPromptFile(file: InstructionFile): boolean {
-  return /(?:^|\/)\.claude\/commands\//.test(fileIdPath(file));
+  // #270: commands, output styles and prompts are typed on demand by the scanner.
+  return isOnDemandFileType(file.fileType) || /(?:^|\/)\.claude\/commands\//.test(fileIdPath(file));
 }
 
 /**

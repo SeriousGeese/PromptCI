@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 import { fileIdPath } from './finding-id.js';
 import { UNSCORED_TAG } from './health-score.js';
+import { ruleActivation } from './rule-activation.js';
 
 /**
  * B4: every id in this file was keyed by `${file.fileType}` — two files
@@ -199,7 +200,8 @@ export function detectPromptCacheFriendliness(files: InstructionFile[]): PromptC
         severity: 'info',
         category: 'context_bloat',
         title: 'Large table in instruction file',
-        summary: `The instruction file "${fileName}" contains a large Markdown table (${maxTableRows} rows). An always-loaded table costs context tokens on every request; it does not by itself reduce prompt-cache hits, which depend on the prompt prefix being identical, not on its size. This is a hint, and it does not count toward the health score.`,
+        // #270: a scoped rule is loaded only when it applies, not on every request.
+        summary: `The instruction file "${fileName}" contains a large Markdown table (${maxTableRows} rows). ${ruleActivation(file) === 'scoped' ? 'Whenever its rule applies, the table costs context tokens on each request' : 'An always-loaded table costs context tokens on every request'}; it does not by itself reduce prompt-cache hits, which depend on the prompt prefix being identical, not on its size. This is a hint, and it does not count toward the health score.`,
         filePaths: [file.path],
         locations: [{ filePath: file.path, startLine: maxStart, endLine: maxEnd }],
         evidence: [`Markdown table with ${maxTableRows} rows found in ${fileName}.`],

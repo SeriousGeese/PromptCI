@@ -25,6 +25,8 @@ import type { InstructionFile, IssueSeverity, PromptCiIssue } from './types.js';
 import { snippet } from './evidence.js';
 import { fileIdPath } from './finding-id.js';
 import { realPathWithinRoot } from './path-containment.js';
+import { agentList, buildLoadModel, coverageGroups } from './load-model.js';
+import type { LoadModel } from './load-model.js';
 
 export const CUSTOM_RULES_FILE = path.join('.promptci', 'custom-rules.json');
 
@@ -325,11 +327,58 @@ function runCrossFileConflict(files: InstructionFile[], rule: CustomRule): Promp
   ];
 }
 
+/**
+ * #270: a rule with no `files:` asks "does the agent have this?", which only the
+ * files that agent reads can answer. When the text is absent everywhere the finding
+ * is the one it always was; when some agents' files have it and others' do not,
+ * the finding names the agents that lack it. A rule with `files:` checks the files
+ * it names, as before.
+ */
+function perAgentPresence(
+  files: InstructionFile[],
+  rule: CustomRule,
+  model: LoadModel,
+  has: (file: InstructionFile) => boolean,
+  whenAbsentEverywhere: () => PromptCiIssue[],
+  what: string,
+): PromptCiIssue[] {
+  if (!files.some(has)) return whenAbsentEverywhere();
+  if (rule.files && rule.files.length > 0) return [];
+  if (model.fallback) return [];
+  const groups = coverageGroups(model);
+  const lacking = groups.filter((g) => !g.files.some(has));
+  if (lacking.length === 0) return [];
+  const lackingAgents = [...new Set(lacking.flatMap((g) => g.agents))];
+  const covered = [...new Set(groups.filter((g) => !lacking.includes(g)).flatMap((g) => g.agents))];
+  const lackingFiles = [...new Set(lacking.flatMap((g) => g.files))];
+  const verb = (n: number) => (n === 1 ? 'loads' : 'load');
+  return [
+    {
+      id: `custom:${rule.id}`,
+      ...baseIssue(rule),
+      title: rule.message,
+      summary:
+        `Custom rule "${rule.id}": ${what} is missing from the instruction files ${agentList(lackingAgents)} ` +
+        `${verb(lackingAgents.length)}` +
+        (covered.length > 0
+          ? `, though the files ${agentList(covered)} ${verb(covered.length)} have it; each agent reads only its own files.`
+          : '; only a command, prompt or other file no agent loads on its own has it.'),
+      filePaths: lackingFiles.map((f) => f.path),
+      locations: lackingFiles.map((f) => ({ filePath: f.path })),
+      evidence: [`Not found in ${lackingFiles.map((f) => fileIdPath(f)).join(', ')} (read by ${agentList(lackingAgents)}).`],
+      recommendation:
+        `Add content satisfying custom rule "${rule.id}" to a file ${agentList(lackingAgents)} ${verb(lackingAgents.length)}, ` +
+        'or import the file that has it (a CLAUDE.md or GEMINI.md reads another file only through an @ import).',
+    },
+  ];
+}
+
 /** Run all validated custom rules over the scanned instruction files. */
 export function runCustomRules(
   files: InstructionFile[],
   rules: CustomRule[],
   repoRoot: string,
+  model: LoadModel = buildLoadModel(files),
 ): PromptCiIssue[] {
   const issues: PromptCiIssue[] = [];
   for (const rule of rules) {
@@ -339,11 +388,31 @@ export function runCustomRules(
         issues.push(...runForbiddenPattern(scoped, rule));
         break;
       case 'absentPattern':
-        issues.push(...runAbsentPattern(scoped, rule));
+        issues.push(
+          ...perAgentPresence(
+            scoped,
+            rule,
+            model,
+            (f) => freshRegex(rule).test(f.content),
+            () => runAbsentPattern(scoped, rule),
+            'a required pattern',
+          ),
+        );
         break;
-      case 'requiredSection':
-        issues.push(...runRequiredSection(scoped, rule));
+      case 'requiredSection': {
+        const wanted = normalizeHeading(rule.heading!);
+        issues.push(
+          ...perAgentPresence(
+            scoped,
+            rule,
+            model,
+            (f) => f.sections.some((s) => s.heading !== undefined && normalizeHeading(s.heading).includes(wanted)),
+            () => runRequiredSection(scoped, rule),
+            `a "${rule.heading}" section`,
+          ),
+        );
         break;
+      }
       case 'crossFileConflict':
         issues.push(...runCrossFileConflict(scoped, rule));
         break;

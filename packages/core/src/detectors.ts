@@ -128,7 +128,7 @@ export const DETECTORS: DetectorDefinition[] = [
   },
   {
     id: 'canonical-owner',
-    run: (context) => detectCanonicalOwner(context.files),
+    run: (context) => detectCanonicalOwner(context.files, loadModelOf(context)),
   },
   {
     id: 'cross-tool-parity',
@@ -208,7 +208,7 @@ export const DETECTORS: DetectorDefinition[] = [
   },
   {
     id: 'custom-rules',
-    run: (context) => runCustomRules(context.files, context.customRules, context.repoRoot),
+    run: (context) => runCustomRules(context.files, context.customRules, context.repoRoot, loadModelOf(context)),
   },
 ];
 

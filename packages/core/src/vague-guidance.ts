@@ -14,6 +14,7 @@
 
 import * as crypto from 'node:crypto';
 import type { InstructionFile, InstructionSection, IssueSeverity, PromptCiIssue } from './types.js';
+import { isOnDemandFileType } from './types.js';
 import { stripCodeBlocks } from './markdown-fences.js';
 import { sectionIdPath } from './finding-id.js';
 
@@ -213,7 +214,9 @@ export function detectVagueGuidance(
   // One issue per section — collect all matching phrases and lines first
   const seen = new Set<string>();
 
-  for (const file of files) {
+  // #270: a command, output style or prompt is the task at hand when it runs,
+  // not a standing rule, so "be careful" there is not vague rulebook guidance.
+  for (const file of files.filter((f) => !isOnDemandFileType(f.fileType))) {
     for (const section of file.sections) {
       const sectionKey = `${file.path}:${section.startLine}`;
       if (seen.has(sectionKey)) continue;
