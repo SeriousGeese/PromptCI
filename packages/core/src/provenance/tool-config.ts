@@ -418,6 +418,18 @@ export const TOOL_CONFIG_PROVENANCE: readonly CheckProvenance[] = [
     lastVerified: VERIFIED,
   },
 
+  {
+    id: 'ai-config-mcp/unpinned-launch',
+    detector: 'ai-config-mcp',
+    title: 'MCP server launched from an unpinned package or image',
+    kind: 'repo-fact',
+    claim:
+      'A committed MCP config (`.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.gemini/settings.json` or `.codex/config.toml`) starts a server through a package runner (npx, bunx, pnpm/yarn dlx, npm exec, uvx, uv tool run, pipx run) or a container image (docker/podman run) whose reference names no exact version, commit SHA, version tag or image digest.',
+    appliesTo: 'all',
+    sources: [],
+    lastVerified: { date: '2026-12-07', by: 'agent run 2026-12-07 (issue #280)' },
+  },
+
   // ── ai-config-cursor-rules ──────────────────────────────────────────────────
   {
     id: 'ai-config-cursor-rules/rule-files',

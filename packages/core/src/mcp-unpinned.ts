@@ -1,0 +1,426 @@
+/**
+ * Unpinned MCP server launches (issue #280).
+ *
+ * A committed MCP config that starts a server through a package runner or a
+ * container image with no pinned version (`npx -y some-mcp@latest`, `npx some-mcp`,
+ * `uvx pkg`, `docker run image:latest`, a git URL with no commit or tag) runs
+ * whatever that reference resolves to on the day each session starts.
+ *
+ * Read here: `.mcp.json` and `.cursor/mcp.json` (`mcpServers`), `.vscode/mcp.json`
+ * (`servers`), `.gemini/settings.json` (`mcpServers`) and `.codex/config.toml`
+ * (`[mcp_servers.<name>]` tables). Only the local file is parsed: no registry
+ * lookup, no PATH lookup, no network. A reference counts as pinned when it names
+ * an exact version (`pkg@1.2.3`, `pkg==1.2.3`), a commit SHA or version tag for a
+ * git source, or a digest or explicit tag for an image. A reference built from a
+ * variable (`${VERSION}`) is not judged.
+ *
+ * Hostile input: every loop is bounded by the token or line count of one file,
+ * and each file is read once with a byte cap. Deterministic and offline.
+ */
+
+import { gitSourceRef, isPinnedRef } from './skill-supply-chain.js';
+
+/** The MCP config files the unpinned-launch rule reads, and where each keeps its servers. */
+export const MCP_CONFIG_FILES: ReadonlyArray<{ path: string; format: 'json' | 'toml'; key: string }> = [
+  { path: '.mcp.json', format: 'json', key: 'mcpServers' },
+  { path: '.cursor/mcp.json', format: 'json', key: 'mcpServers' },
+  { path: '.vscode/mcp.json', format: 'json', key: 'servers' },
+  { path: '.gemini/settings.json', format: 'json', key: 'mcpServers' },
+  { path: '.codex/config.toml', format: 'toml', key: 'mcp_servers' },
+];
+
+/** One stdio server as its config file defines it. */
+export type McpLaunch = { name: string; command: string; args: string[]; line: number };
+
+/** Why a launch reference is not pinned. */
+export type UnpinnedLaunch = {
+  /** `npx`, `uvx`, `docker`, … */
+  runner: string;
+  /** The package spec or image reference that was judged. */
+  reference: string;
+  reason: string;
+};
+
+const MAX_ARGS = 200;
+const EXACT_SEMVER_RE = /^v?\d{1,10}\.\d{1,10}\.\d{1,10}(?:[-+][0-9A-Za-z.-]{1,100})?$/;
+const EXACT_PEP440_RE = /^\d{1,10}(?:\.\d{1,10}){0,4}(?:(?:a|b|rc|\.post|\.dev)\d{1,10})?$/;
+
+// ── Package specs ─────────────────────────────────────────────────────────────
+
+function isLocalSpec(spec: string): boolean {
+  return /^(?:\.{1,2}[\\/]|\/|~[\\/]|[A-Za-z]:[\\/]|file:)/.test(spec) || spec === '.';
+}
+
+function isGitSpec(spec: string): boolean {
+  return /^(?:git\+|git:|github:|gitlab:|bitbucket:)/i.test(spec) || /^https?:\/\/[^\s]*\.git(?:[#@].*)?$/i.test(spec);
+}
+
+/** Why a git source is unpinned, or undefined when it names a commit or a version tag. */
+function unpinnedGit(spec: string): string | undefined {
+  return isPinnedRef(gitSourceRef(spec)) ? undefined : 'a git source with no commit SHA or version tag';
+}
+
+/** An npm package spec (`name`, `@scope/name@1.2.3`, `name@latest`, `github:o/r`). */
+export function unpinnedNpmSpec(spec: string): string | undefined {
+  if (isLocalSpec(spec)) return undefined;
+  if (isGitSpec(spec)) return unpinnedGit(spec);
+  if (/^https?:\/\//i.test(spec)) return /\d+\.\d+\.\d+/.test(spec) ? undefined : 'a tarball URL with no version';
+  // `owner/repo` is a GitHub shorthand for npm.
+  if (/^[A-Za-z0-9][\w.-]{0,100}\/[\w.-]{1,100}(?:#.{0,100})?$/.test(spec)) return unpinnedGit(`github:${spec}`);
+  const at = spec.indexOf('@', spec.startsWith('@') ? 1 : 0);
+  if (at < 0) return 'no version';
+  const version = spec.slice(at + 1);
+  if (EXACT_SEMVER_RE.test(version)) return undefined;
+  if (/^(?:latest|next|canary|beta|alpha|main|master|head)$/i.test(version)) return `the moving tag @${version}`;
+  return `the range or tag @${version}, not an exact version`;
+}
+
+/** A Python requirement as uvx / pipx take it (`pkg`, `pkg==1.2.3`, `pkg@1.2.3`, `git+https://…@sha`). */
+export function unpinnedPythonSpec(spec: string): string | undefined {
+  if (isLocalSpec(spec)) return undefined;
+  const direct = /^[\w.[\],-]{1,200}\s*@\s*(\S.*)$/.exec(spec);
+  const source = direct && /^(?:git\+|https?:)/i.test(direct[1]!) ? direct[1]! : spec;
+  if (isGitSpec(source)) return unpinnedGit(source);
+  if (/^https?:\/\//i.test(source)) return /\d+\.\d+/.test(source) ? undefined : 'an archive URL with no version';
+  const eq = /^[\w.[\],-]{1,200}\s*(===?)\s*([^\s,;]{1,100})$/.exec(spec);
+  if (eq) {
+    // PEP 440: `==1.0.*` is a prefix match (a range); `===` compares the literal string.
+    if (eq[1] === '==' && eq[2]!.includes('*')) return `the wildcard version ==${eq[2]}`;
+    return undefined;
+  }
+  const at = /^[\w.[\],-]{1,200}@([^\s]{1,100})$/.exec(spec);
+  if (at) {
+    const version = at[1]!;
+    if (EXACT_PEP440_RE.test(version) || EXACT_SEMVER_RE.test(version)) return undefined;
+    return `the moving version @${version}`;
+  }
+  if (/[<>~!=]/.test(spec)) return 'a version range, not an exact version';
+  return 'no version';
+}
+
+/** A container image reference (`image`, `image:latest`, `ghcr.io/o/i:1.2`, `image@sha256:…`). */
+export function unpinnedImage(image: string): string | undefined {
+  if (/@sha256:[0-9a-f]{64}$/i.test(image)) return undefined;
+  const lastSegment = image.slice(image.lastIndexOf('/') + 1);
+  const colon = lastSegment.lastIndexOf(':');
+  if (colon < 0) return 'no tag or digest, so the runtime pulls :latest';
+  const tag = lastSegment.slice(colon + 1);
+  if (tag === '' || tag.toLowerCase() === 'latest') return 'the moving tag :latest';
+  return undefined;
+}
+
+// ── Runners ───────────────────────────────────────────────────────────────────
+
+type Parsed = { positional: string[]; values: Map<string, string> };
+
+/**
+ * Split argv into positionals and the values of `valueFlags`. `--flag=value` is one token.
+ * Parsing stops at the first positional when `stopAtFirst` is set (what follows is the
+ * server's own argv), and at `--`.
+ */
+function parseArgv(args: string[], valueFlags: ReadonlySet<string>, stopAtFirst: boolean): Parsed {
+  const positional: string[] = [];
+  const values = new Map<string, string>();
+  for (let i = 0; i < args.length && i < MAX_ARGS; i++) {
+    const a = args[i]!;
+    if (a === '--') {
+      if (positional.length === 0 && i + 1 < args.length) positional.push(args[i + 1]!);
+      break;
+    }
+    if (a.startsWith('-') && a.length > 1) {
+      const eq = a.indexOf('=');
+      if (eq > 0) {
+        if (!values.has(a.slice(0, eq))) values.set(a.slice(0, eq), a.slice(eq + 1));
+        continue;
+      }
+      if (valueFlags.has(a) && i + 1 < args.length) {
+        if (!values.has(a)) values.set(a, args[i + 1]!);
+        i++;
+      }
+      continue;
+    }
+    positional.push(a);
+    if (stopAtFirst) break;
+  }
+  return { positional, values };
+}
+
+const NPX_VALUE_FLAGS = new Set(['-p', '--package', '-c', '--call', '--registry', '--cache', '--userconfig', '-w', '--workspace']);
+const UVX_VALUE_FLAGS = new Set([
+  '--from', '--with', '-w', '--with-editable', '--with-requirements', '-p', '--python', '--index', '--index-url', '-i',
+  '--extra-index-url', '--default-index', '-f', '--find-links', '-c', '--constraints', '--overrides', '--directory', '--project',
+  '--cache-dir', '--config-file', '--color', '--python-preference',
+]);
+const PIPX_VALUE_FLAGS = new Set(['--spec', '--python', '--index-url', '-i', '--pip-args']);
+const DOCKER_VALUE_FLAGS = new Set([
+  '-e', '--env', '--env-file', '-v', '--volume', '--mount', '--name', '--network', '--net', '-p', '--publish', '-w', '--workdir',
+  '-u', '--user', '--entrypoint', '--platform', '--pull', '-l', '--label', '--label-file', '-m', '--memory', '--cpus', '--add-host',
+  '--cap-add', '--cap-drop', '--device', '--dns', '-h', '--hostname', '--ipc', '--log-driver', '--log-opt', '--restart', '--runtime',
+  '--security-opt', '--shm-size', '--tmpfs', '--ulimit', '--gpus', '--expose', '--group-add', '--cidfile', '--pid', '--userns',
+  '--stop-signal', '--stop-timeout', '--health-cmd', '--memory-swap', '--cpu-shares', '-c', '--cpuset-cpus', '--volumes-from',
+  '--link', '--mac-address', '--ip', '--ip6', '--network-alias', '--attach', '-a', '--sysctl', '--storage-opt',
+]);
+
+/** The basename of a command without a Windows extension, lower-cased. */
+function commandName(command: string): string {
+  const base = command.replace(/\\/g, '/').split('/').pop() ?? command;
+  return base.replace(/\.(?:cmd|exe|bat|ps1)$/i, '').toLowerCase();
+}
+
+/** `cmd /c npx …` and `sh -c "npx …"` launch the inner command. */
+function unwrap(command: string, args: string[]): { command: string; args: string[] } {
+  const name = commandName(command);
+  if (name === 'cmd' && args.length >= 2 && /^\/c$/i.test(args[0]!)) return { command: args[1]!, args: args.slice(2) };
+  if ((name === 'sh' || name === 'bash') && args[0] === '-c' && args.length === 2 && !/[;&|`$]/.test(args[1]!)) {
+    const words = args[1]!.trim().split(/\s+/);
+    return { command: words[0] ?? '', args: words.slice(1) };
+  }
+  return { command, args };
+}
+
+function judgeNpm(runner: string, args: string[]): UnpinnedLaunch | undefined {
+  const { positional, values } = parseArgv(args, NPX_VALUE_FLAGS, true);
+  if (values.has('-c') || values.has('--call')) return undefined;
+  const spec = values.get('--package') ?? values.get('-p') ?? positional[0];
+  if (!spec || spec.includes('$')) return undefined;
+  const reason = unpinnedNpmSpec(spec);
+  return reason ? { runner, reference: spec, reason } : undefined;
+}
+
+function judgePython(runner: string, args: string[], valueFlags: ReadonlySet<string>, fromFlag: string): UnpinnedLaunch | undefined {
+  const { positional, values } = parseArgv(args, valueFlags, true);
+  const spec = values.get(fromFlag) ?? positional[0];
+  if (!spec || spec.includes('$')) return undefined;
+  const reason = unpinnedPythonSpec(spec);
+  return reason ? { runner, reference: spec, reason } : undefined;
+}
+
+function judgeDocker(runner: string, args: string[]): UnpinnedLaunch | undefined {
+  let rest = args;
+  if (rest[0] === 'container') rest = rest.slice(1);
+  if (rest[0] !== 'run') return undefined;
+  const { positional } = parseArgv(rest.slice(1), DOCKER_VALUE_FLAGS, true);
+  const image = positional[0];
+  if (!image || image.includes('$')) return undefined;
+  const reason = unpinnedImage(image);
+  return reason ? { runner, reference: image, reason } : undefined;
+}
+
+/**
+ * Judge one stdio launch. Returns why its package or image is not pinned, or
+ * undefined when it is pinned, local, built from a variable, or not launched
+ * through a runner this rule knows.
+ */
+export function judgeLaunch(command: string, args: string[]): UnpinnedLaunch | undefined {
+  const inner = unwrap(command, args);
+  const name = commandName(inner.command);
+  const a = inner.args;
+  switch (name) {
+    case 'npx':
+    case 'bunx':
+    case 'pnpx':
+      return judgeNpm(name, a);
+    case 'npm':
+      return a[0] === 'exec' || a[0] === 'x' ? judgeNpm('npm exec', a.slice(1)) : undefined;
+    case 'pnpm':
+    case 'yarn':
+      return a[0] === 'dlx' ? judgeNpm(`${name} dlx`, a.slice(1)) : undefined;
+    case 'bun':
+      return a[0] === 'x' ? judgeNpm('bun x', a.slice(1)) : undefined;
+    case 'uvx':
+      return judgePython('uvx', a, UVX_VALUE_FLAGS, '--from');
+    case 'uv':
+      return a[0] === 'tool' && a[1] === 'run' ? judgePython('uv tool run', a.slice(2), UVX_VALUE_FLAGS, '--from') : undefined;
+    case 'pipx':
+      return a[0] === 'run' ? judgePython('pipx run', a.slice(1), PIPX_VALUE_FLAGS, '--spec') : undefined;
+    case 'docker':
+    case 'podman':
+      return judgeDocker(name, a);
+    default:
+      return undefined;
+  }
+}
+
+// ── Config readers ────────────────────────────────────────────────────────────
+
+/** Remove `//` and `/* *\/` comments and trailing commas outside strings (VS Code reads JSONC). */
+export function stripJsonc(raw: string): string {
+  let out = '';
+  let inStr = false;
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i]!;
+    if (inStr) {
+      out += c;
+      if (c === '\\' && i + 1 < raw.length) { out += raw[++i]!; continue; }
+      if (c === '"') inStr = false;
+      continue;
+    }
+    if (c === '"') { inStr = true; out += c; continue; }
+    if (c === '/' && raw[i + 1] === '/') {
+      while (i < raw.length && raw[i] !== '\n') i++;
+      out += '\n';
+      continue;
+    }
+    if (c === '/' && raw[i + 1] === '*') {
+      const end = raw.indexOf('*/', i + 2);
+      const stop = end < 0 ? raw.length : end + 2;
+      out += raw.slice(i, stop).replace(/[^\n]/g, ' ');
+      i = stop - 1;
+      continue;
+    }
+    out += c;
+  }
+  return out.replace(/,(\s*[}\]])/g, '$1');
+}
+
+/** Offset of `"key"` used as an object key (followed by `:`) at or after `from`, or -1. */
+function keyOffset(raw: string, key: string, from: number): number {
+  const quoted = JSON.stringify(key);
+  for (let idx = raw.indexOf(quoted, from); idx >= 0; idx = raw.indexOf(quoted, idx + 1)) {
+    let j = idx + quoted.length;
+    while (j < raw.length && /\s/.test(raw[j]!)) j++;
+    if (raw[j] === ':') return idx;
+  }
+  return -1;
+}
+
+/** Line of the server's key, looked up after its container key so an earlier value naming it is skipped. */
+function lineOfKey(raw: string, container: string, name: string): number {
+  const start = Math.max(0, keyOffset(raw, container, 0));
+  let idx = keyOffset(raw, name, start);
+  if (idx < 0) idx = keyOffset(raw, name, 0);
+  if (idx < 0) return 1;
+  let line = 1;
+  for (let i = 0; i < idx; i++) if (raw.charCodeAt(i) === 10) line++;
+  return line;
+}
+
+/** Stdio launches in a JSON MCP config; undefined when the file does not parse. */
+export function jsonLaunches(raw: string, key: string): McpLaunch[] | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    try {
+      parsed = JSON.parse(stripJsonc(raw));
+    } catch {
+      return undefined;
+    }
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return [];
+  const servers = (parsed as Record<string, unknown>)[key];
+  if (typeof servers !== 'object' || servers === null || Array.isArray(servers)) return [];
+  const out: McpLaunch[] = [];
+  for (const [name, def] of Object.entries(servers as Record<string, unknown>)) {
+    if (typeof def !== 'object' || def === null || Array.isArray(def)) continue;
+    const d = def as Record<string, unknown>;
+    if (typeof d.command !== 'string') continue;
+    // A remote entry (`type: "http"`, `"sse"`, …) connects to its `url`; a stray `command` on it is never run.
+    if (typeof d.type === 'string' && d.type.toLowerCase() !== 'stdio') continue;
+    const args = Array.isArray(d.args) ? d.args.filter((x): x is string => typeof x === 'string') : [];
+    out.push({ name, command: d.command, args, line: lineOfKey(raw, key, name) });
+  }
+  return out;
+}
+
+const TOML_STRING_RE = /"((?:[^"\\\n]|\\.){0,2000})"|'([^'\n]{0,2000})'/g;
+
+function tomlStrings(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(TOML_STRING_RE)) {
+    out.push(m[1] !== undefined ? m[1].replace(/\\(["\\])/g, '$1') : m[2]!);
+    if (out.length >= MAX_ARGS) break;
+  }
+  return out;
+}
+
+/** Drop a `#` comment that is not inside a string. */
+function tomlCode(line: string): string {
+  let inStr: string | null = null;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i]!;
+    if (inStr) {
+      if (c === '\\' && inStr === '"') { i++; continue; }
+      if (c === inStr) inStr = null;
+    } else if (c === '"' || c === "'") inStr = c;
+    else if (c === '#') return line.slice(0, i);
+  }
+  return line;
+}
+
+function unquoteTomlKey(key: string): string {
+  const k = key.trim();
+  return /^["'].*["']$/.test(k) ? k.slice(1, -1) : k;
+}
+
+/**
+ * Stdio launches in a Codex `config.toml`: `[mcp_servers.<name>]` tables with
+ * `command` and `args` keys (an `args` array may span lines), and inline tables
+ * `<name> = { command = "…", args = [ … ] }` under `[mcp_servers]`.
+ */
+export function tomlLaunches(raw: string): McpLaunch[] {
+  const lines = raw.split(/\r?\n/);
+  const out: McpLaunch[] = [];
+  let current: McpLaunch | undefined;
+  let inServersTable = false;
+  const flush = () => {
+    if (current && current.command) out.push(current);
+    current = undefined;
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const code = tomlCode(lines[i]!).trim();
+    if (code === '') continue;
+    const header = /^\[\s*([^\]]+?)\s*\]$/.exec(code);
+    if (header && !code.startsWith('[[')) {
+      flush();
+      const path = header[1]!;
+      inServersTable = path === 'mcp_servers';
+      const m = /^mcp_servers\.("[^"]+"|'[^']+'|[\w-]+)$/.exec(path);
+      if (m) current = { name: unquoteTomlKey(m[1]!), command: '', args: [], line: i + 1 };
+      continue;
+    }
+    if (code.startsWith('[')) { flush(); inServersTable = false; continue; }
+    const kv = /^("[^"]+"|'[^']+'|[\w.-]+)\s*=\s*(.*)$/.exec(code);
+    if (!kv) continue;
+    const key = unquoteTomlKey(kv[1]!);
+    let value = kv[2]!;
+    const startLine = i + 1;
+    if (value.startsWith('[') || value.startsWith('{')) {
+      // Gather a multi-line array or inline table up to its closing bracket.
+      const open = value[0]!;
+      const close = open === '[' ? ']' : '}';
+      let depth = 0;
+      const balance = (s: string) => {
+        for (const c of s.replace(TOML_STRING_RE, '')) {
+          if (c === open) depth++;
+          else if (c === close) depth--;
+        }
+      };
+      balance(value);
+      while (depth > 0 && i + 1 < lines.length && value.length < 20_000) {
+        const next = tomlCode(lines[++i]!);
+        value += ' ' + next;
+        balance(next);
+      }
+    }
+    if (current) {
+      if (key === 'command') current.command = tomlStrings(value)[0] ?? '';
+      else if (key === 'args') current.args = tomlStrings(value);
+      continue;
+    }
+    if (inServersTable && value.startsWith('{')) {
+      const cmd = /\bcommand\s*=\s*("(?:[^"\\]|\\.)*"|'[^']*')/.exec(value);
+      const argsMatch = /\bargs\s*=\s*\[([^\]]*)\]/.exec(value);
+      if (cmd) {
+        out.push({
+          name: key,
+          command: tomlStrings(cmd[1]!)[0] ?? '',
+          args: argsMatch ? tomlStrings(argsMatch[1]!) : [],
+          line: startLine,
+        });
+      }
+    }
+  }
+  flush();
+  return out;
+}
