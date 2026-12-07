@@ -97,6 +97,16 @@ describe('#270 file typing: commands and other .claude files are on demand', () 
 });
 
 describe('#270 totals: the largest per-agent context, never every tool summed', () => {
+  it('does not add a 9k command to a 25k CLAUDE.md', async () => {
+    const root = tmpRepo({
+      'CLAUDE.md': prose('Claude', 25_000),
+      '.claude/commands/foo.md': prose('Foo', 9_000),
+    });
+    const report = await scan({ repoPath: root, contextBudget: 30_000 });
+    expect(byTitle(report.issues, /^Total instruction context/)).toEqual([]);
+    expect(report.metrics?.instructionFileCount).toBe(1);
+  });
+
   it('does not add CLAUDE.md, GEMINI.md and copilot-instructions together', async () => {
     const root = tmpRepo({
       'CLAUDE.md': prose('Claude', 12_000),
@@ -161,6 +171,29 @@ describe('#270 co-load: conflicts between files no agent loads together are drif
     }
   });
 
+  it('demotes "Always push directly to main" in a command against "Never push directly to main" in CLAUDE.md', async () => {
+    const root = tmpRepo({
+      'CLAUDE.md': '# Project\n\n## Git\n\nNever push directly to main.\n',
+      '.claude/commands/hotfix.md': '# Hotfix\n\n## Git\n\nAlways push directly to main.\n',
+    });
+    const report = await scan({ repoPath: root });
+    const conflicts = report.issues.filter((i) => i.category === 'conflict');
+    expect(conflicts.length).toBeGreaterThan(0);
+    for (const c of conflicts) {
+      expect(c.severity).toBe('info');
+      expect(c.tags).toContain(UNSCORED_TAG);
+    }
+  });
+
+  it('keeps that directive conflict high when both lines are in files one agent loads', async () => {
+    const root = tmpRepo({
+      'CLAUDE.md': '@AGENTS.md\n\n## Git\n\nNever push directly to main.\n',
+      'AGENTS.md': '# Agents\n\n## Git\n\nAlways push directly to main.\n',
+    });
+    const report = await scan({ repoPath: root });
+    expect(report.issues.filter((i) => i.category === 'conflict').some((c) => c.severity !== 'info')).toBe(true);
+  });
+
   it('demotes AGENTS.override.md against the AGENTS.md beside it (Codex reads one, Claude Code the other)', async () => {
     const root = tmpRepo({
       'AGENTS.md': '# Agents\n\n## State\n\nUse Redux for all client state management in this app.\n',
@@ -220,6 +253,12 @@ describe('#270 scoped rules: paths: frontmatter and overlapping globs', () => {
     expect(coLoaded(model, a, b)).toBe(true);
   });
 
+  it('treats two .claude/rules with provably disjoint paths as never loaded together', () => {
+    const api = file('.claude/rules/api.md', '---\npaths:\n  - "src/api/**"\n---\nUse Jest.\n', 'claude');
+    const docs = file('.claude/rules/docs.md', '---\npaths:\n  - "docs/**"\n---\nUse Vitest.\n', 'claude');
+    expect(neverLoadedTogether(api, docs)).toBe(true);
+  });
+
   it('adds a note to a version conflict that involves a scoped rule', async () => {
     const root = tmpRepo({
       'CLAUDE.md': '# Project\n\nThis project targets Node 20.\n',
@@ -233,9 +272,10 @@ describe('#270 scoped rules: paths: frontmatter and overlapping globs', () => {
 
 describe('#270 context optimize --write never touches on-demand or scoped files', () => {
   it('leaves commands, prompts and scoped rules alone', async () => {
-    const big = prose('Section', 6_000).replace(/^- /gm, '## Part\n\n- ');
+    // One section well over the optimizer's 2,000-character limit, in every file.
+    const big = '# Guide\n\n## Architecture\n\n' + prose('Arch', 4_000).split('\n').slice(2).join('\n');
     const root = tmpRepo({
-      'CLAUDE.md': '# Project\n\nUse pnpm.\n',
+      'CLAUDE.md': big,
       '.claude/commands/big.md': big,
       'prompts/big.prompt.md': big,
       '.claude/rules/scoped.md': '---\npaths:\n  - "src/**"\n---\n' + big,
@@ -243,6 +283,8 @@ describe('#270 context optimize --write never touches on-demand or scoped files'
     const context = await buildRepoContext({ repoPath: root });
     const result = await optimizeContext([...context.files], { repoRoot: root });
     const touched = result.changes.map((c) => rel(root, c.filePath));
+    // The same section is moved out of CLAUDE.md, the always-loaded file.
+    expect(touched).toContain('CLAUDE.md');
     expect(touched).not.toContain('.claude/commands/big.md');
     expect(touched).not.toContain('prompts/big.prompt.md');
     expect(touched).not.toContain('.claude/rules/scoped.md');
@@ -306,6 +348,22 @@ describe('#270 duplicates: advice follows who loads the copies', () => {
     const dup = report.issues.find((i) => i.category === 'duplicate');
     expect(dup?.summary).toMatch(/No single agent loads more than one of them .*so the shared text \(about \d+ tokens\) costs no extra tokens per session/);
     expect(dup?.summary).not.toMatch(/extra tokens per session, and copies tend/);
+  });
+});
+
+describe('#270 cross-tool parity advice', () => {
+  it('offers an @AGENTS.md import for a GEMINI.md that does not import AGENTS.md', async () => {
+    const root = tmpRepo({
+      'AGENTS.md': '# Agents\n\n## Commands\n\nInstall dependencies with `pnpm install`.\n',
+      'GEMINI.md': '# Gemini\n\n## Commands\n\nInstall dependencies with `npm install`.\n',
+    });
+    const report = await scan({ repoPath: root });
+    const parity = report.issues.filter((i) => i.fixRecipe !== undefined && /AGENTS/.test(String(i.fixRecipe)));
+    expect(parity.length).toBeGreaterThan(0);
+    for (const p of parity) {
+      expect(p.fixRecipe).toBe('@AGENTS.md');
+      expect(p.recommendation).toMatch(/reads AGENTS\.md only through an @ import/);
+    }
   });
 });
 

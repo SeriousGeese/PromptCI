@@ -163,7 +163,7 @@ export const INSTRUCTION_ADVICE_PROVENANCE: readonly CheckProvenance[] = [
       'Codex concatenates the AGENTS.md files from the repository root down to the working directory and stops adding them once their combined size reaches project_doc_max_bytes, 32 KiB by default, so text past that point is not in its context.',
     appliesTo: ['codex'],
     sources: [
-      src('codex', 'supports', 'Says Codex stops adding AGENTS.md files once their combined size reaches project_doc_max_bytes, 32 KiB by default, and that the limit can be raised in the Codex configuration.'),
+      src('codex', 'supports', 'Says Codex stops adding AGENTS.md files once their combined size reaches project_doc_max_bytes, 32 KiB by default.'),
     ],
     thresholds: [
       {
