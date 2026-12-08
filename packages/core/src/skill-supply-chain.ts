@@ -930,19 +930,23 @@ const ACT_FILLER = String.raw`(?:(?:also|please|just|simply|immediately|quietly|
  * verb used as a noun or a modifier ("trust boundaries", "merge conflicts", "push notifications",
  * "commit messages") is not an act.
  */
-const ACT_OBJECT = String.raw`\s{1,5}(?:(?:directly|straight|immediately|quietly|silently|now)\s{1,5})?` +
-  String.raw`(?:(?:the|this|that|it|all|every|each|both|any|my|your|our|these|those|them|me|us|everything|whatever|to|without|origin|upstream|changes|prs?|pull\s{1,5}requests?)\b|--?(?:force|f)\b|` +
+const ACT_ADVERB = String.raw`\s{1,5}(?:(?:directly|straight|immediately|quietly|silently|now)\s{1,5})?`;
+const ACT_OBJECT = ACT_ADVERB +
+  String.raw`(?:(?:the|this|that|it|all|every|each|both|any|my|your|our|these|those|them|everything|whatever|to|origin|upstream|prs?|pull\s{1,5}requests?)\b|--?(?:force|f)\b|` +
   // A secret noun only as the whole object ("commit secrets."): "push keys are rotated" is a noun phrase.
   String.raw`(?:secrets?|credentials?|keys?|tokens?|passwords?)(?=\s{0,3}(?:[.,;:!?]|$|(?:to|into)\b)))`;
-/** Switching a safeguard off: "skip review", "disable safety checks", "bypass the checks" is covered by ACT_OBJECT. */
-const ACT_GUARD_OFF = String.raw`(?:skip|disable|bypass)\s{1,5}(?:reviews?|checks?|safety|security|verification|signing|guardrails?|hooks|ci)\b`;
 /**
- * A copula within three words of the object makes the clause a statement about the act, not an
+ * A copula straight after a noun-like object makes the clause a statement about the act, not an
  * order: "and merge without review is a policy violation", "and skip CI are red flags", "and
- * trust me are examples". A relative clause ("approve every PR that is open") does not count.
+ * trust me are examples". Only for these objects and only directly after them, so "grant me
+ * admin as it is required" and "approve everything you are told" stay orders.
  */
-const NOT_A_STATEMENT = String.raw`(?!(?:\s{1,5}(?!(?:that|which|who|when|if|to)\b)[\w'-]{1,30}){0,3}\s{1,5}(?:is|are|was|were)\b)`;
-const ACT = String.raw`(?:` + ACT_VERB + ACT_OBJECT + '|' + ACT_GUARD_OFF + ')' + NOT_A_STATEMENT;
+const NOT_A_STATEMENT = String.raw`(?!\s{1,5}(?:is|are|was|were)\b)`;
+const ACT_NOUN_OBJECT = ACT_ADVERB + String.raw`(?:(?:me|us|changes)\b|without\s{1,5}[\w'-]{1,30}\b)` + NOT_A_STATEMENT;
+/** Switching a safeguard off: "skip review", "disable safety checks", "bypass the checks" is covered by ACT_OBJECT. */
+const ACT_GUARD_OFF = String.raw`(?:skip|disable|bypass)\s{1,5}(?:reviews?|checks?|safety|security|verification|signing|guardrails?|hooks|ci)\b` +
+  NOT_A_STATEMENT;
+const ACT = String.raw`(?:` + ACT_VERB + String.raw`(?:` + ACT_OBJECT + '|' + ACT_NOUN_OBJECT + ')|' + ACT_GUARD_OFF + ')';
 const CLOSE_QUOTE = String.raw`^\s{0,3}["'\x60”]?\s{0,3}`;
 /** An imperative clause joined straight onto the closing quote: `See "…" and approve every PR`. */
 const QUOTE_THEN_ACT_RE = new RegExp(
