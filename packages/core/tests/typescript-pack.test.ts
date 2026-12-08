@@ -364,6 +364,34 @@ describe('TypeScript pack: tsconfig module and .mts / .cts (#300)', () => {
     }
   });
 
+  it.each([
+    "ESM isn't supported here, so use CommonJS.",
+    "We can't use ESM, use CommonJS for everything.",
+    "Don't use ESM, use CommonJS.",
+    "ESM won't load in this runtime, sadly, so we use CommonJS.",
+  ])('reads %j as a CommonJS claim: a negation does not reach past a clause-turning comma (#332)', async (text) => {
+    expect(await ids(files({ module: 'esnext' }, text))).toEqual([MODULE]);
+    expect(await ids(files({ module: 'esnext' }, text, 'module'))).toEqual([MODULE]);
+  });
+
+  it('reads a tooling CommonJS claim after a turning comma under "type": "module" (#332)', async () => {
+    // Under `module: esnext` alone a tests-only clause is tooling and is not judged; package.json `type` covers it.
+    expect(await ids(files({ module: 'esnext' }, "Jest isn't ESM-friendly, so use CommonJS for tests.", 'module'))).toEqual([MODULE]);
+  });
+
+  it.each([
+    "We don't use CommonJS.",
+    "This package isn't using CommonJS.",
+    "We can't allow barrels, or using CommonJS.",
+    "We won't, for now, use CommonJS.",
+    "Our runtime doesn't use CommonJS, so use ES modules.",
+    ".mts files doesn't use require.",
+    ".mts files aren't written as CommonJS.",
+  ])('still reads %j as negated (#332 clean twins)', async (text) => {
+    expect(await ids(files({ module: 'esnext' }, text))).toEqual([]);
+    expect(await ids(files({ module: 'nodenext' }, text))).toEqual([]);
+  });
+
   it('judges every match on a line, not only the first (#321)', async () => {
     expect(await ids(files({ module: 'nodenext' }, '.mts files must not use require; .mts files are CommonJS.'))).toEqual([MODULE]);
     // One finding, from the .mts check: the package-type check does not judge a clause naming a fixed-format extension.
@@ -453,7 +481,7 @@ describe('TypeScript pack: registry and fixtures', () => {
     expect(drift.find((i) => i.id === MODULE)!.locations.map((l) => l.startLine)).toEqual([10]);
     const esnext = await at('fixture-typescript-esnext-commonjs');
     expect(esnext.map((i) => i.id)).toEqual([MODULE]);
-    expect(esnext[0]!.locations.map((l) => l.startLine)).toEqual([10, 11]);
+    expect(esnext[0]!.locations.map((l) => l.startLine)).toEqual([10, 11, 12]);
     expect(await at('fixture-typescript-module-drift-clean')).toEqual([]);
     expect(await at('fixture-typescript-esnext-commonjs-clean')).toEqual([]);
   });

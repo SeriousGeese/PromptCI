@@ -9,6 +9,7 @@ asks for CommonJS, so the TypeScript pack reports a module-system mismatch.
 - Language: TypeScript, strict mode.
 - Export helpers with `module.exports`.
 - Use CommonJS for source files and config files.
+- ESM isn't supported here, so use CommonJS.
 
 ## Verification
 
