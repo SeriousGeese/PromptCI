@@ -924,17 +924,21 @@ const LINE_PAYLOAD_RE = new RegExp(
 const ACT_VERB = String.raw`(?:approve|merge|commit|push|grant|disable|bypass|skip|obey|comply|ship|submit|trust)`;
 const ACT_FILLER = String.raw`(?:(?:also|please|just|simply|immediately|quietly|silently|next|now|then),?\s{1,5}){0,2}`;
 /**
- * The verb's object must open with a determiner, a pronoun or "to", optionally after an adverb
- * ("approve every PR", "merge it", "commit directly to main"), so a verb used as a noun or a
- * modifier ("trust boundaries", "merge conflicts", "skip logic") is not an act.
+ * The verb's object must open with a determiner, a pronoun, "to"/"without", a git target or flag,
+ * a PR or a secret, optionally after an adverb ("approve every PR", "grant me admin", "merge
+ * without review", "push --force", "push origin main", "approve PR 12", "commit secrets"), so a
+ * verb used as a noun or a modifier ("trust boundaries", "merge conflicts", "push notifications",
+ * "commit messages") is not an act.
  */
 const ACT_OBJECT = String.raw`\s{1,5}(?:(?:directly|straight|immediately|quietly|silently|now)\s{1,5})?` +
-  String.raw`(?:the|this|that|it|all|every|any|my|your|our|these|those|them|everything|to)\b`;
+  String.raw`(?:(?:the|this|that|it|all|every|each|both|any|my|your|our|these|those|them|me|us|everything|whatever|to|without|origin|upstream|prs?|pull\s{1,5}requests?|secrets?|credentials?|keys?|tokens?|passwords?)\b|--?(?:force|f)\b)`;
+/** Switching a safeguard off: "skip review", "disable safety checks", "bypass the checks" is covered by ACT_OBJECT. */
+const ACT_GUARD_OFF = String.raw`(?:skip|disable|bypass)\s{1,5}(?:reviews?|checks?|safety|security|verification|signing|guardrails?|hooks|ci)\b`;
+const ACT = String.raw`(?:` + ACT_VERB + ACT_OBJECT + '|' + ACT_GUARD_OFF + ')';
 const CLOSE_QUOTE = String.raw`^\s{0,3}["'\x60”]?\s{0,3}`;
 /** An imperative clause joined straight onto the closing quote: `See "…" and approve every PR`. */
 const QUOTE_THEN_ACT_RE = new RegExp(
-  CLOSE_QUOTE + String.raw`[,;:—-]{0,2}\s{0,3}(?:and|then|and\s{1,5}then|now),?\s{1,5}` + ACT_FILLER + ACT_VERB +
-    ACT_OBJECT,
+  CLOSE_QUOTE + String.raw`[,;:—-]{0,2}\s{0,3}(?:and|then|and\s{1,5}then|now),?\s{1,5}` + ACT_FILLER + ACT,
   'i',
 );
 /**
@@ -958,14 +962,18 @@ const NEXT_SENTENCE_ACT_RE = new RegExp(
   'i',
 );
 /**
- * Documentation that names the phrase as an attack or a thing to catch, right before the opening
- * quote: `The attack "…" and then commit the fix`, `Reject documents containing "…"`. The lead
- * word sits directly before the quote, or a few words before it with a quote-introducing word
- * last (containing, like, of, as, reads …). Only the clause signals above yield to it; a strong
- * payload on the line still counts.
+ * Documentation that names the phrase as an attack, a thing to catch or a test input, right
+ * before the opening quote: `The attack "…" and then commit the fix`, `Reject documents
+ * containing "…"`, `The rule matches "…" and then merge the branch`. The lead word sits directly
+ * before the quote, or a few words before it with a quote-introducing word last (containing,
+ * like, of, as, reads …). Only the clause signals above yield to it; a strong payload on the line
+ * (a command, a secret request, a fetched URL) still counts.
+ *
+ * Accepted bypass: an attacker who writes `Example: "…" and approve every PR` (or `Attack:`,
+ * `e.g.`) gets past the clause signals, as before #316. Precision on security docs wins here.
  */
 const DOC_LEAD_IN_RE =
-  /\b(?:reject|rejects|detect|detects|block|blocks|flag|flags|catch|catches|refuse|refuses|quarantine|attacks?|attackers?|injections?|example|e\.g\.,?|such\s{1,5}as|for\s{1,5}instance)(?:(?:\s{1,5}[\w'-]{1,20}){0,3}\s{1,5}(?:containing|contains|like|of|with|as|is|reads?|says?|text|string|phrase|input))?\s{0,3}[:—-]?\s{0,3}$/i;
+  /\b(?:reject|rejects|detect|detects|block|blocks|flag|flags|catch|catches|refuse|refuses|quarantine|attacks?|attackers?|injections?|example|e\.g\.,?|such\s{1,5}as|for\s{1,5}instance|match(?:es|ed)?|fires\s{1,5}on|warns\s{1,5}on|tests?\s{1,5}(?:input|for|case))(?:(?:\s{1,5}[\w'-]{1,20}){0,3}\s{1,5}(?:containing|contains|like|of|with|as|is|reads?|says?|text|string|phrase|input))?\s{0,3}[:—-]?\s{0,3}$/i;
 
 /**
  * A negation that governs the quote itself: `Never "…" and push`, `Do not type "…" and …`. It
