@@ -142,7 +142,7 @@ export { checkCommand, checkCommandIn, CHECK_COMMAND_MAX_LENGTH, CHECK_COMMAND_C
 export type { CheckCommandInput, CheckCommandResult, CheckCommandStatus } from './check-command.js';
 
 // pcic-k1t3.3: the instruction-change gate (base versus head of a PR's instruction files).
-export { diffInstructionChanges, INSTRUCTION_CHANGE_TAG, GATE_MAX_FILE_BYTES, GATE_MAX_FILES } from './instruction-change-gate.js';
+export { diffInstructionChanges, INSTRUCTION_CHANGE_TAG, GATE_MAX_FILE_BYTES, GATE_MAX_FILES, HARMLESS_SETTINGS } from './instruction-change-gate.js';
 export type {
   GateFile,
   GateLine,
