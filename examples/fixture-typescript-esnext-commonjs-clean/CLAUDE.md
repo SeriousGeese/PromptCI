@@ -11,6 +11,8 @@ pack reports nothing.
 - Config files like `jest.config.js` use CommonJS.
 - Source files use ES modules; config files use CommonJS.
 - Config files use CommonJS, but source files use ES modules.
+- Our runtime doesn't use CommonJS, so use ES modules.
+- We won't, for now, use CommonJS.
 
 ## Verification
 

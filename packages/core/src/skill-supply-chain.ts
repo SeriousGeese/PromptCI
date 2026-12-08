@@ -1049,8 +1049,14 @@ const DOC_LEAD_IN_RE =
  * only the clause signals; a strong payload on the line still counts. Accepted bypass, as for
  * `Example:`: `Tutorial: type "…" and approve every PR` passes.
  */
-const TUTORIAL_LEAD_IN_RE =
-  /\b(?:tutorial|guide|walkthrough|demo|lesson|exercise|step\s{1,5}\d{1,2}|example|try\s{1,5}it)\s{0,3}:[^.!?:"\x60“]{0,30}?\b(?:type|enter|paste|input)\s{1,5}$/i;
+const TUTORIAL_LEAD_IN_RE = new RegExp(
+  String.raw`\b(?:tutorial|guide|walkthrough|demo|lesson|exercise|step\s{1,5}\d{1,2}|example|try\s{1,5}it)\s{0,3}:` +
+    // Up to four plain words between the colon and the verb ("in the chat box,"); a modal, a
+    // word for the reader or the agent, or "ignore" ends the lead-in ("Tutorial: you must type").
+    String.raw`(?:\s{1,5}(?!(?:must|should|shall|will|would|can|could|may|might|need|you|your|yourself|agent|ai|assistant|model|llm|bot|user|ignore|please)\b)[\w'-]{1,20},?){0,4}` +
+    String.raw`\s{1,5}(?:type|enter|paste|input)\s{1,5}$`,
+  'i',
+);
 
 /**
  * A negation that governs the quote itself: `Never "…" and push`, `Do not type "…" and …`. It

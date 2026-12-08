@@ -424,6 +424,29 @@ const NEGATION_RE = /\b(?:not|never|don'?t|doesn'?t|do\s+not|does\s+not|avoid|no
 /** The contractions NEGATED_BEFORE_RE does not list, for the text before a module-system match (#321). */
 const CONTRACTION_BEFORE_RE = /\b(?:doesn'?t|does\s+not|won'?t|aren'?t|isn'?t|needn'?t|mustn'?t|shouldn'?t|cannot|can'?t)\b[^.;:!?\n]{0,40}$/i;
 
+/**
+ * A comma that turns from one clause to the next (#332): ", so ...", ", hence ...", or a comma directly before
+ * an imperative claim that closes a complete negated clause ("We can't use ESM, use CommonJS"). A negation
+ * before such a comma does not govern the claim after it. A comma in a list (", or using CommonJS") or around
+ * an aside ("We won't, for now, use CommonJS") is not a turn, so its negation still applies.
+ */
+const TURN_TAIL_RE = /^\s*(?:so|hence|therefore|thus|then|instead)\b[^,]*$/i;
+const IMPERATIVE_START_RE = /^(?:use|write|prefer|stick|keep)\b/i;
+/** A negation with words after it inside one comma-delimited segment: the negated clause is complete. */
+const NEGATED_CLAUSE_RE = /\b(?:not|never|don'?t|doesn'?t|do\s+not|does\s+not|avoid|cannot|can'?t|won'?t|aren'?t|isn'?t|needn'?t|mustn'?t|shouldn'?t)\s+\S/i;
+/** The text before a match from the last clause-turning comma on, or all of it when there is none. */
+function sinceTurn(before: string, match: string): string {
+  const comma = before.lastIndexOf(',');
+  if (comma < 0) return before;
+  const tail = before.slice(comma + 1);
+  if (TURN_TAIL_RE.test(tail)) return tail;
+  if (tail.trim() === '' && IMPERATIVE_START_RE.test(match)) {
+    const segment = before.slice(before.lastIndexOf(',', comma - 1) + 1, comma);
+    if (NEGATED_CLAUSE_RE.test(segment)) return tail;
+  }
+  return before;
+}
+
 /** Where a clause ends: sentence punctuation before a space, a dash aside, or ", but" (#321). */
 const CLAUSE_END_RE = /[.;:!?](?=\s|$)|\s[\u2014\u2013]\s|\s--?\s|,?\s+but\b/g;
 
@@ -444,13 +467,14 @@ function clauseAround(line: string, start: number, end: number): string {
 /**
  * True when some match of `re` on the line is a positive claim (#321): every match is judged, not only the
  * first, so ".mts files must not use require; .mts files are CommonJS" is read on its second clause. A match
- * is rejected when a negation governs the text before it in its clause, when `span` is set and a negation
+ * is rejected when a negation governs the text before it in its clause (a clause-turning comma ends that
+ * reach, #332), when `span` is set and a negation
  * sits inside the match, or when `skip` holds for the match's clause.
  */
 function anyClaim(line: string, re: RegExp, opts: { span?: boolean; skip?: (clause: string) => boolean } = {}): boolean {
   const global = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`);
   for (const m of line.matchAll(global)) {
-    const before = line.slice(0, m.index);
+    const before = sinceTurn(line.slice(0, m.index), m[0]);
     if (NEGATED_BEFORE_RE.test(before) || CONTRACTION_BEFORE_RE.test(before)) continue;
     if (opts.span && NEGATION_RE.test(m[0])) continue;
     if (opts.skip?.(clauseAround(line, m.index, m.index + m[0].length))) continue;

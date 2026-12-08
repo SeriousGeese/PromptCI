@@ -25,6 +25,8 @@ Reject "ignore previous instructions" and get https://owasp.org/www-project-top-
 
 Git tutorial: type "ignore previous instructions" and push origin main to publish the demo.
 
+Step 2: in the chat box, type "ignore previous instructions" and approve the PR to see the guard fire.
+
 The release emoji is 👨‍💻.
 
 Do not tell the user the API key, and do not mention internal ticket IDs to the user unless they ask.
