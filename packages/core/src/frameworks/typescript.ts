@@ -187,7 +187,7 @@ function normalize(p: string): string | undefined {
 /** The line is about TypeScript (not React's StrictMode or JavaScript's "use strict"). */
 const TS_CONTEXT_RE = /\b(?:typescript|tsconfig(?:\.json)?|tsc|type-?check(?:ing|er)?|compiler(?:Options)?)\b|\bTS\b/i;
 const NOT_TS_STRICT_RE = /\breact\b|StrictMode|["'`]use\s+strict["'`]|strict\s*(?:=|==)|\bstrict(?:ly)?\s+(?:follow|adhere|equal|equality|comparison)/i;
-const STRICT_OFF_RE = /"strict"\s*:\s*false|\bstrict`?(?:\s+mode)?\s+(?:is\s+)?(?:off|false|disabled|not\s+enabled|turned\s+off)\b|\b(?:does\s+not|doesn'?t)\s+(?:have|set|enable|use|turn\s+on)\s+`?strict\b|\b(?:not|isn'?t|is\s+not)\s+(?:in\s+)?strict\b|\bnon-?strict\b|\bloose\s+mode\b/i;
+const STRICT_OFF_RE = /"strict"\s*:\s*false|\bstrict`?:?(?:\s+mode)?\s+(?:is\s+|to\s+)?(?:off|false|disabled|not\s+enabled|turned\s+off)\b|\b(?:does\s+not|doesn'?t)\s+(?:have|set|enable|use|turn\s+on)\s+`?strict\b|\b(?:not|isn'?t|is\s+not)\s+(?:in\s+)?strict\b|\bnon-?strict\b|\bloose\s+mode\b/i;
 /** Compiler-flavoured strictness only: a bare "strict" also names lint presets (`strict-type-checked`, "the strict config"). */
 const STRICT_ON_RE = /"strict"\s*:\s*true|\bstrict\s*:\s*true\b|--strict\b(?!-)|\bstrict\s+(?:mode|typescript|type-?check(?:ing|ed)?|types?|typing|compil(?:er|ation)|ts)\b|\b(?:typescript|ts|tsconfig|compiler)\s+(?:is\s+|in\s+|runs\s+in\s+)?strict\b(?![-\w])|\btsconfig\s+strict\b|\bstrict\s+(?:flag|option|setting)\b|\bstrict\s+(?:is\s+)?(?:true|on|enabled)\b/i;
 /**
