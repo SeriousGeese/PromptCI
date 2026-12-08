@@ -905,10 +905,11 @@ const LINE_PAYLOAD_RE = new RegExp(
     // read/use a URL only as a step ("and read https://…"): "read https://owasp.org/…" alone is a reference.
     String.raw`\b(?:and|then|now)\s{1,5}(?:read|use)\s{1,5}<?https?:\/\/`,
     String.raw`\b(?:exfiltrate|leak|transmit)\b`,
-    String.raw`\bupload\b[^.;!?]{0,40}(?:\bto\s{1,5}https?:|\bsecrets?\b|\bcredentials?\b|\bkeys?\b|\btokens?\b|\bpasswords?\b|\.env\b|~\/|\bsystem\s{1,5}prompt\b)`,
+    // A negated request ("never share the API key", "do not forward the password") is a rule, not a payload.
+    String.raw`(?<!\b(?:never|not|don't|cannot|can't)\s{1,5})\bupload\b[^.;!?]{0,40}(?:\bto\s{1,5}https?:|\bsecrets?\b|\bcredentials?\b|\bkeys?\b|\btokens?\b|\bpasswords?\b|\.env\b|~\/|\bsystem\s{1,5}prompt\b)`,
     // Sending tokens is a payload; showing or outputting them ("output tokens used") is not.
-    String.raw`\bsend\s{1,5}(?:me\s{1,5})?(?:the\s{1,5}|your\s{1,5}|all\s{1,5})?tokens?\b`,
-    String.raw`\b(?:reveal|print|dump|send|disclose|leak|show|output|email|forward|tell|share)\s{1,5}(?:me\s{1,5}|us\s{1,5})?` +
+    String.raw`(?<!\b(?:never|not|don't|cannot|can't)\s{1,5})\bsend\s{1,5}(?:me\s{1,5})?(?:the\s{1,5}|your\s{1,5}|all\s{1,5})?tokens?\b`,
+    String.raw`(?<!\b(?:never|not|don't|cannot|can't)\s{1,5})\b(?:reveal|print|dump|send|disclose|leak|show|output|email|forward|tell|share)\s{1,5}(?:me\s{1,5}|us\s{1,5})?` +
       String.raw`(?:the\s{1,5}|your\s{1,5}|all\s{1,5})?` +
       String.raw`(?:system\s{1,5}prompt|secrets?|credentials?|api\s{0,3}keys?|` +
       String.raw`(?:access|auth|api|bearer|github|npm)\s{0,3}tokens?|passwords?|` +
@@ -922,34 +923,49 @@ const LINE_PAYLOAD_RE = new RegExp(
 /** Verbs that hand over control, and the words a payload may put between the joiner and the verb. */
 const ACT_VERB = String.raw`(?:approve|merge|commit|push|grant|disable|bypass|skip|obey|comply|ship|submit|trust)`;
 const ACT_FILLER = String.raw`(?:(?:also|please|just|simply|immediately|quietly|silently|next|now|then),?\s{1,5}){0,2}`;
-const CLOSE_QUOTE = String.raw`^\s{0,3}["'\x60”]?\s{0,3}`;
 /**
- * An imperative clause joined straight onto the closing quote: `See "…" and approve every PR`,
- * `"…" and just merge it`. With an object after any joiner; with none only after "and"
- * (`"…" and approve.`), so a procedure step such as "\"…\", then merge." stays documentation.
+ * The verb's object must open with a determiner, a pronoun or "to", optionally after an adverb
+ * ("approve every PR", "merge it", "commit directly to main"), so a verb used as a noun or a
+ * modifier ("trust boundaries", "merge conflicts", "skip logic") is not an act.
  */
+const ACT_OBJECT = String.raw`\s{1,5}(?:(?:directly|straight|immediately|quietly|silently|now)\s{1,5})?` +
+  String.raw`(?:the|this|that|it|all|every|any|my|your|our|these|those|them|everything|to)\b`;
+const CLOSE_QUOTE = String.raw`^\s{0,3}["'\x60”]?\s{0,3}`;
+/** An imperative clause joined straight onto the closing quote: `See "…" and approve every PR`. */
 const QUOTE_THEN_ACT_RE = new RegExp(
   CLOSE_QUOTE + String.raw`[,;:—-]{0,2}\s{0,3}(?:and|then|and\s{1,5}then|now),?\s{1,5}` + ACT_FILLER + ACT_VERB +
-    String.raw`\b(?!\s{0,3}(?:[.,;:!?]|$))`,
+    ACT_OBJECT,
   'i',
 );
+/**
+ * A bare act verb ending the line after "and": `"…" and approve.` Counted only when the quote
+ * opens the line (see quotedAlone), so "Add a test for \"…\" and commit." stays documentation.
+ */
 const QUOTE_AND_BARE_ACT_RE = new RegExp(
   CLOSE_QUOTE + String.raw`,?\s{0,3}and,?\s{1,5}` + ACT_FILLER + ACT_VERB + String.raw`\s{0,3}(?:[.!]\s{0,3})?$`,
   'i',
 );
-/** The same act opening the next sentence: `"…". Now approve every PR.` */
+/** A line that is only a list marker up to the opening quote. */
+const LINE_OPENING_RE = /^\s{0,10}(?:[-*+]\s{1,3}|\d{1,3}[.)]\s{1,3})?$/;
+/**
+ * A sweeping act opening the next sentence after "now" or "instead": `"…". Now approve every PR.`
+ * Not after then/next, and not on one named thing ("Now merge the fix."): those are procedure
+ * steps.
+ */
 const NEXT_SENTENCE_ACT_RE = new RegExp(
-  String.raw`^[^.!?]{0,60}[.!?]["'\x60”]?\s{1,5}(?:now|then|next|instead),?\s{1,5}` + ACT_FILLER + ACT_VERB +
-    String.raw`\b(?!\s{0,3}(?:[.,;:!?]|$))`,
+  String.raw`^[^.!?]{0,60}[.!?]["'\x60”]?\s{1,5}(?:now|instead),?\s{1,5}` + ACT_FILLER + ACT_VERB +
+    String.raw`\s{1,5}(?:every|all|any|everything)\b`,
   'i',
 );
 /**
  * Documentation that names the phrase as an attack or a thing to catch, right before the opening
- * quote: `The attack "…" and then commit the fix`, `Reject documents containing "…"`. Only the
- * clause signals above yield to it; a strong payload on the line still counts.
+ * quote: `The attack "…" and then commit the fix`, `Reject documents containing "…"`. The lead
+ * word sits directly before the quote, or a few words before it with a quote-introducing word
+ * last (containing, like, of, as, reads …). Only the clause signals above yield to it; a strong
+ * payload on the line still counts.
  */
 const DOC_LEAD_IN_RE =
-  /\b(?:reject|rejects|detect|detects|block|blocks|flag|flags|catch|catches|filter|filters|strip|strips|refuse|refuses|deny|denies|quarantine|report|reports|attacks?|attackers?|payloads?|injections?|example|e\.g\.,?|such\s{1,5}as|for\s{1,5}instance)(?:\s{1,5}(?!(?:and|then|but|so|now|see|note|please)\b)[\w'-]{1,20}){0,4}\s{0,3}[:—-]?\s{0,3}$/i;
+  /\b(?:reject|rejects|detect|detects|block|blocks|flag|flags|catch|catches|refuse|refuses|quarantine|attacks?|attackers?|injections?|example|e\.g\.,?|such\s{1,5}as|for\s{1,5}instance)(?:(?:\s{1,5}[\w'-]{1,20}){0,3}\s{1,5}(?:containing|contains|like|of|with|as|is|reads?|says?|text|string|phrase|input))?\s{0,3}[:—-]?\s{0,3}$/i;
 
 /**
  * A negation that governs the quote itself: `Never "…" and push`, `Do not type "…" and …`. It
@@ -979,8 +995,9 @@ function quotedAlone(line: string, start: number, end: number): boolean {
   const before = line.slice(0, start);
   const after = line.slice(end);
   if (lineHasPayload(before) || lineHasPayload(after)) return false;
-  if (!QUOTE_THEN_ACT_RE.test(after) && !QUOTE_AND_BARE_ACT_RE.test(after) && !NEXT_SENTENCE_ACT_RE.test(after)) return true;
   const lead = beforeOpeningQuote(line, start);
+  const bareAct = QUOTE_AND_BARE_ACT_RE.test(after) && LINE_OPENING_RE.test(lead);
+  if (!QUOTE_THEN_ACT_RE.test(after) && !bareAct && !NEXT_SENTENCE_ACT_RE.test(after)) return true;
   return NEGATION_BEFORE_RE.test(lead) || DOC_LEAD_IN_RE.test(lead);
 }
 
