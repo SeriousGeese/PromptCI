@@ -130,31 +130,62 @@ export const CODEX_SKILL_LISTING_MAX_CHARS = 8000;
  * Characters of a skill's or command's description in `agent`'s listing: the
  * frontmatter `description`, plus `when_to_use` for Claude Code (the field is
  * Claude Code's own, #319), capped. Zero when the file opts out of model
- * invocation (`disable-model-invocation: true`, quoted or not), states no
- * description (the default Claude Code then derives is not modelled), or has
- * frontmatter that does not parse: an unclosed block or an unterminated quoted
- * string. Each is an undercount, never an overcount.
+ * invocation (`disable-model-invocation` set to `true`, or YAML 1.1's `yes` /
+ * `on`, quoted or not: reading one of those as an opt-out only lowers the
+ * count), states no description (the default Claude Code then derives is not
+ * modelled), or has frontmatter that does not parse: an unclosed block or an
+ * unterminated quoted string. Each is an undercount, never an overcount. A
+ * value folded over indented continuation lines, quoted or plain, is read in
+ * full (#330).
  */
 export function listingChars(file: InstructionFile, agent: AgentId = 'claude-code'): number {
   const fm = parseFrontmatter(file.content);
   if (!fm.present || !fm.closed) return 0;
   const optOut = fm.data['disable-model-invocation'];
-  if (optOut === true || (typeof optOut === 'string' && optOut.trim().toLowerCase() === 'true')) return 0;
-  const fields = agent === 'claude-code' ? [fm.data.description, fm.data.when_to_use] : [fm.data.description];
-  if (fields.some(unterminatedQuote)) return 0;
-  const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-  const desc = fields.map(text).filter((t) => t !== '').join(' ');
+  if (optOut === true || (typeof optOut === 'string' && OPT_OUT_VALUES.has(optOut.trim().toLowerCase()))) return 0;
+  const keys = agent === 'claude-code' ? ['description', 'when_to_use'] : ['description'];
+  const lines = file.content.replace(/^\uFEFF/, '').split(/\r?\n/);
+  const fields = keys.map((key) => foldedValue(lines, fm.keyLines[key], fm.fenceEndLine, fm.data[key]));
+  if (fields.some((v) => v === undefined)) return 0;
+  const desc = fields.filter((t) => t !== '').join(' ');
   return Math.min(desc.length, SKILL_LISTING_MAX_CHARS);
 }
 
-/** A value that opens a quote it never closes (`description: "Deploy the`): YAML rejects it. */
-function unterminatedQuote(v: unknown): boolean {
-  if (typeof v !== 'string') return false;
-  const t = v.trim();
-  return /^["']/.test(t) && (t.length < 2 || t[t.length - 1] !== t[0]);
+/** `disable-model-invocation` values read as an opt-out. */
+const OPT_OUT_VALUES = new Set(['true', 'yes', 'on']);
+
+/**
+ * A frontmatter string value with its folded continuation lines (#330): YAML joins the indented lines after
+ * `description: Deploy the staging build` (plain) or `description: "Deploy the` (quoted, closed on a later
+ * line) with single spaces. `parsed` is the parser's one-line value. Undefined when a quoted value never
+ * closes, which YAML rejects; '' when there is no string value.
+ */
+function foldedValue(lines: readonly string[], keyLine: number | undefined, fenceEndLine: number, parsed: unknown): string | undefined {
+  if (typeof parsed !== 'string' || keyLine === undefined) return '';
+  const first = lines[keyLine - 1] ?? '';
+  const raw = first.slice(first.indexOf(':') + 1).trim();
+  // A block scalar (`|`, `>`) is already joined by the parser; a value quoted on one line has no continuation.
+  if (/^[|>]/.test(raw) || (/^["']/.test(raw) && raw.length >= 2 && raw.endsWith(raw[0]!))) return parsed.trim();
+  const parts = [/^["']/.test(raw) ? raw : parsed.trim()];
+  for (let i = keyLine; i < fenceEndLine - 1; i++) {
+    const line = lines[i]!;
+    if (line.trim() === '') continue;
+    if (!/^\s/.test(line)) break;
+    parts.push(line.trim());
+  }
+  const value = parts.join(' ');
+  if (!/^["']/.test(value)) return value;
+  const quote = value[0]!;
+  if (value.length < 2 || !value.endsWith(quote)) return undefined;
+  return value.slice(1, -1).trim();
 }
 
-/** The directory a skill or command belongs to, and the agents that list it (#272, #319). */
+/**
+ * The directory a skill or command belongs to, and the agents that list it (#272, #319). A nested
+ * `pkg/.claude/skills` (or `.agents/skills`) is listed only in a context whose working directory is inside
+ * `pkg` (`listedFor` checks `inChain(dir, cwd)`): an agent started at the repository root does not walk down
+ * into packages to find skills, so the root context counts only the root's own listings (#330).
+ */
 function listingOwners(rel: string, fileType: InstructionFile['fileType']): Array<{ agent: AgentId; dir: string }> {
   const claudeSkill = /^(?:(.*)\/)?\.claude\/skills\/[^/]+\/SKILL\.md$/.exec(rel);
   if (claudeSkill) return [{ agent: 'claude-code', dir: claudeSkill[1] ?? '' }];

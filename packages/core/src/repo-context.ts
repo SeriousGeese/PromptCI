@@ -423,15 +423,19 @@ const EXTERNAL_IMPORT_HOPS = 5;
  * #272: files an `@` import pulls in that discovery did not find (`@docs/architecture.md`),
  * read inside the repository root under the scanner's size and binary guards and the
  * `exclude` list. The load model decides which agent loads each; detectors never see them.
+ *
+ * A scanned file the chain reaches (`b.md` imports `@../README.md`) is not read again, but the walk goes on
+ * through its imports in the same hop count (#330): an agent loads what it imports, even when no
+ * always-loaded file imports it directly.
  */
 async function readExternalImports(
   repoRoot: string,
   seeds: readonly InstructionFile[],
-  known: ReadonlySet<string>,
+  known: ReadonlyMap<string, InstructionFile>,
   exclude: string[],
 ): Promise<InstructionFile[]> {
   const out: InstructionFile[] = [];
-  const seen = new Set<string>(known);
+  const seen = new Set<string>(seeds.map((f) => fileIdPath(f)));
   let frontier = [...seeds];
   for (let hop = 1; hop <= EXTERNAL_IMPORT_HOPS && frontier.length > 0; hop++) {
     const next: InstructionFile[] = [];
@@ -439,6 +443,11 @@ async function readExternalImports(
       for (const target of inlineImports(fileIdPath(file), file.content)) {
         if (seen.has(target) || target.startsWith('../') || isExcludedPath(target, exclude)) continue;
         seen.add(target);
+        const scannedFile = known.get(target);
+        if (scannedFile) {
+          next.push(scannedFile);
+          continue;
+        }
         if (out.length >= MAX_EXTERNAL_IMPORTS) return out;
         // Symlink-aware: a committed link whose target leaves the repository is not read.
         if (!resolveReadableWithinRoot(repoRoot, target)) continue;
@@ -621,7 +630,7 @@ export async function buildRepoContext(input: ScanInput): Promise<RepoContext> {
   // A README or CONTRIBUTING no always-loaded file imports is scanned but never loaded by an agent (pcic-5rop.110): walked once per scan.
   const referenceSplit = splitReferenceDocs(files, aliasFiles);
   // #272: import targets discovery did not find, and the skills and commands an agent lists every turn.
-  const known = new Set([...scanned, ...aliasFiles, ...onDemandFiles].map((f) => fileIdPath(f)));
+  const known = new Map([...scanned, ...aliasFiles, ...onDemandFiles].map((f) => [fileIdPath(f), f] as const));
   const listed = [...files, ...onDemandFiles].filter((f) => f.fileType === 'command' || f.fileType === 'skill');
   // Which files each agent holds in context (#270): built once, shared by every detector. Imports are
   // followed only from files some agent loads on every turn (#319): a README or another tool's rule file

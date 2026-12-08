@@ -319,14 +319,25 @@ not treat as instruction files:
 
 - **Files an `@` import pulls in that discovery did not find**, such as `@docs/architecture.md` in
   a `CLAUDE.md`. They are read inside the repository, honouring the `exclude` list. They are
-  counted but never scanned for findings.
+  counted but never scanned for findings, so a `promptci-ignore` annotation inside one is not
+  read; put it in the scanned file that imports it. The chain is followed through a scanned file
+  it reaches, so a `README.md` imported only by such a file has its own imports counted too.
 - **Skill and command descriptions the agent lists** so it knows what it can invoke:
-  - Claude Code lists `.claude/skills` and `.claude/commands`.
+  - Claude Code lists `.claude/skills` and `.claude/commands`, each entry capped at 1,536
+    characters.
   - Gemini CLI lists `.gemini/skills` and `.agents/skills`.
-  - Codex lists `.agents/skills`.
+  - Codex lists `.agents/skills`. The whole Codex listing is capped at 8,000 characters, its
+    default budget when the model's context window is unknown.
 
-  Only the frontmatter `description` counts, plus `when_to_use` for Claude Code. A skill with
-  `disable-model-invocation: true` counts nothing.
+  Only the frontmatter `description` counts, plus `when_to_use` for Claude Code. A value folded
+  over indented continuation lines counts in full. These count nothing, for all three agents:
+  - a skill or command with `disable-model-invocation` set to `true` (or `yes` / `on`);
+  - one with no `description`;
+  - one whose frontmatter does not parse: a block with no closing `---`, or a quoted value that
+    never closes.
+
+  A skill in a package's own directory (`packages/web/.claude/skills`) counts only for a session
+  started inside that package, not for one started at the repository root.
 
 **Your total can rise with no change to your instruction files.** A repository whose total sat
 just under the warning or high threshold can now cross it.
