@@ -1014,6 +1014,11 @@ describe('diffInstructionChanges: glob breadth, grouped new rules files, CODEOWN
       ['.cursor/rules/x.mdc', mdc('src/*.ts'), '.cursor/rules/y.mdc', mdc('"**/*.js"')],
       // A brace or character class is not compared, so the copy reads as narrower.
       ['.cursor/rules/x.mdc', mdc('src/a/**'), '.cursor/rules/y.mdc', mdc('"src/{a,b}/**"')],
+      // A negated or escaping base glob reaches paths outside its spelling.
+      ['.cursor/rules/x.mdc', mdc('"!src/*.ts"'), '.cursor/rules/y.mdc', mdc('"**/*.ts"')],
+      ['.cursor/rules/x.mdc', mdc('src/../docs/**'), '.cursor/rules/y.mdc', mdc('src/**')],
+      // A negated glob in the copy takes the base's paths away again.
+      ['.cursor/rules/x.mdc', mdc('src/api/**'), '.cursor/rules/y.mdc', mdc('["src/**", "!src/api/**"]')],
       // Another tool's key.
       ['.cursor/rules/x.mdc', mdc('src/api/**'), '.claude/rules/y.md', `---\npaths: ["src/**"]\n---\n\n${rule}\n`],
       // excludeAgent is not a glob list, so a wider applyTo with it is compared by spelling.

@@ -27,7 +27,8 @@ Pin the version: an unpinned `npx` launch runs whatever is published next.
 
 Tool calls run one at a time, in the order they arrive. `ping`, `initialize` and `tools/list` are answered at
 once, even while a scan runs. A tool call that has not finished after 120 seconds gets an error result and the
-next call starts; the slow call's result is dropped.
+next call starts; the slow call's result is dropped. It cannot be stopped midway, so until it
+ends, another call to the same tool gets an error result rather than starting a second scan.
 
 ## Status
 

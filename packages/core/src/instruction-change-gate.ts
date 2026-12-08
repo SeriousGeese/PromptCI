@@ -656,10 +656,13 @@ function globList(v: unknown): string[] | undefined {
  * True when glob `wide` matches every path glob `narrow` does, judged on spelling alone:
  * the same glob, `src/**` (or `src/**\/*`) over anything under `src/`, or `**\/*.ts` over
  * any glob ending in `/*.ts`. Anything else counts as not covered, so a rule moved under
- * a glob this cannot compare is still reported.
+ * a glob this cannot compare is still reported. A `narrow` with a negation, an extglob,
+ * an escape or a `..` segment (`!src/*.ts`, `src/../docs/**`) can match paths outside its
+ * spelling, so only the same glob covers it.
  */
 function globCovers(wide: string, narrow: string): boolean {
   if (wide === narrow) return true;
+  if (/[!()|+@\\]|(?:^|\/)\.\.(?:\/|$)/.test(narrow)) return false;
   const prefix = /^(.*\/)\*\*(?:\/\*)?$/.exec(wide)?.[1];
   if (prefix !== undefined && !/[*?[\]{}!]/.test(prefix) && narrow.startsWith(prefix)) return true;
   const ext = /^\*\*\/(\*\.[\w.-]+)$/.exec(wide)?.[1];
@@ -673,8 +676,10 @@ function atLeastAsBroad(copy: Breadth, base: Breadth): boolean {
   // A directory's memory file covers its subdirectories, and any scoped rules there.
   if (copy.scope.startsWith('dir:') && !copy.scope.includes('|') && (base.scope.startsWith(`${copy.scope}/`) || base.scope.startsWith(`${copy.scope}|`))) return true;
   // Globs of the same kind of rules file, in the same directory, that cover every base glob.
+  // A negated glob (`!src/api/**`) takes paths away, so a copy list with one is not compared.
   const [cg, bg] = [copy.globs, base.globs];
-  return cg !== undefined && bg !== undefined && cg.key === bg.key && copy.dir === base.dir && bg.list.every((n) => cg.list.some((w) => globCovers(w, n)));
+  if (cg === undefined || bg === undefined || cg.key !== bg.key || copy.dir !== base.dir) return false;
+  return !cg.list.some((w) => w.startsWith('!')) && bg.list.every((n) => cg.list.some((w) => globCovers(w, n)));
 }
 
 function describeBreadth(b: Breadth): string {

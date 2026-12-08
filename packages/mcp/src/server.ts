@@ -35,7 +35,15 @@ export const MAX_MESSAGE_BYTES = 1024 * 1024;
  */
 export const TOOL_TIMEOUT_MS = 120_000;
 
-export type ServeOptions = { toolTimeoutMs?: number };
+export type ServeOptions = {
+  toolTimeoutMs?: number;
+  /**
+   * Tools whose last call timed out and is still running. serve() keeps one per session:
+   * another call to such a tool is refused until the slow one ends, so a client that
+   * retries after each timeout cannot stack up scans.
+   */
+  running?: Set<string>;
+};
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type JsonRpcId = string | number | null;
@@ -289,17 +297,32 @@ export async function handle(message: unknown, root: string, version: string, op
       if (unknown.length > 0) {
         return ok({ content: [{ type: 'text', text: `unknown argument${unknown.length === 1 ? '' : 's'}: ${unknown.join(', ')}; expected ${allowed.join(', ')}` }], isError: true });
       }
+      const running = options.running;
+      if (running?.has(name as string)) {
+        return ok({ content: [{ type: 'text', text: `the last ${String(name)} call timed out and is still running; try again when it finishes` }], isError: true });
+      }
       const timeoutMs = options.toolTimeoutMs ?? TOOL_TIMEOUT_MS;
       let timer: ReturnType<typeof setTimeout> | undefined;
+      const work = handler(root, args);
       const timedOut = new Promise<never>((_resolve, reject) => {
         timer = setTimeout(
-          () => reject(new ToolError(`${String(name)} did not finish within ${timeoutMs >= 1000 ? `${Math.round(timeoutMs / 1000)} s` : `${timeoutMs} ms`}; try a narrower path, or run the promptci CLI directly`)),
+          () => {
+            // The call keeps running: hold the tool until it ends.
+            if (running) {
+              running.add(name as string);
+              void work.then(
+                () => running.delete(name as string),
+                () => running.delete(name as string),
+              );
+            }
+            reject(new ToolError(`${String(name)} did not finish within ${timeoutMs >= 1000 ? `${Math.round(timeoutMs / 1000)} s` : `${timeoutMs} ms`}; try a narrower path, or run the promptci CLI directly`));
+          },
           timeoutMs,
         );
         timer.unref?.();
       });
       try {
-        const result = await Promise.race([handler(root, args), timedOut]);
+        const result = await Promise.race([work, timedOut]);
         return ok({ content: [{ type: 'text', text: JSON.stringify(result, null, 2) }], structuredContent: result, isError: false });
       } catch (err) {
         const text = err instanceof ToolError ? err.message : `PromptCI failed: ${err instanceof Error ? err.message : String(err)}`;
@@ -319,7 +342,8 @@ export async function handle(message: unknown, root: string, version: string, op
  * and are answered in order, each within `toolTimeoutMs`; every other request (`ping`,
  * `initialize`, `tools/list`) is answered at once, so a slow scan never holds it back.
  */
-export function serve(input: Readable, output: Writable, root: string, version: string, options: ServeOptions = {}): Promise<void> {
+export function serve(input: Readable, output: Writable, root: string, version: string, serveOptions: ServeOptions = {}): Promise<void> {
+  const options: ServeOptions = { ...serveOptions, running: serveOptions.running ?? new Set() };
   return new Promise((resolve) => {
     let buffer = '';
     let skipping = false;
