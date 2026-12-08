@@ -360,8 +360,9 @@ The scan report has an **Estimated cost (API-equivalent)** section, with the sam
 same token figures as the report header:
 
 - **Per session, uncached:** the context's tokens at the model's input price.
-- **Per session, cache read:** the same tokens read from the prompt cache. `report.json` also
-  carries `cacheWrite`, the first, cache-writing load.
+- **Per session, cache read:** the same tokens read from the prompt cache. This assumes every load
+  hits a warm cache. The load that first writes the cache costs the cache-write price instead; the
+  report states that figure under the table, and `report.json` carries it as `cacheWrite`.
 - **Addressable savings:** the flagged sections of the headline agent's context
   (`estimatedAddressableTokens`), priced the same two ways.
 - **Per month:** only when `pricing.sessionsPerMonth` or `--sessions-per-month` is set. It is the
@@ -425,8 +426,13 @@ Snapshot of 2026-12-08:
 
 Anthropic's cache write is the 5-minute cache, and OpenAI's GPT-6.x write is the 30-minute cache.
 For GPT-5.5 and earlier, OpenAI's caching guide lists no additional cache-write charge. For Gemini
-implicit caching, Google's guide lists no cache-write surcharge. Those writes are therefore priced
-at the input price.
+implicit caching, Google's guide lists no cache-write surcharge and no storage fee. Those writes
+are therefore priced at the input price. That covers Gemini's implicit caching only: explicit
+context caching also bills an hourly storage price per million cached tokens, which a per-load
+figure leaves out.
+
+Costs are shown with exactly 2 significant figures, keeping a trailing zero (`~$1.0`, `~$0.010`,
+`~$25`).
 
 ### The `pricing` config key
 
@@ -457,7 +463,8 @@ override the table for that model, live in the repository, and stay just as dete
 - `sessionsPerMonth`: a positive whole number. It adds the monthly figure.
 - `--model <model>` and `--sessions-per-month <n>` override `defaultModel` and `sessionsPerMonth`
   for one run.
-- An unknown key, a negative rate or an unpriced `defaultModel` is a hard error that names the key.
+- An unknown key, a negative rate or an unpriced `defaultModel` is a hard error that names the
+  file (`.promptci/config.json`) and the key.
 
 ## How `review-diff` compares two revisions
 

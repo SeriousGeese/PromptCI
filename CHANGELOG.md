@@ -28,6 +28,9 @@ into the GitHub release notes when you publish, then move them under that versio
   health score, and there is no network lookup. See
   [Docs/cli-reference.md](Docs/cli-reference.md#estimated-cost-and-the-pricing-config-key).
   A config with an invalid `pricing` block, which earlier versions ignored, is now an error.
+  The section notes that its cache-read column assumes a warm cache, and names the first,
+  cache-writing load's cost. It also notes that the Gemini cache-write price covers implicit
+  caching only, because explicit context caching adds an hourly storage charge.
 
 ## 0.5.0
 
