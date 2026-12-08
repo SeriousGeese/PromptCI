@@ -1,0 +1,9 @@
+{
+  // Clean twin for issue #300.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "strict": true
+  },
+  "include": ["src"]
+}
