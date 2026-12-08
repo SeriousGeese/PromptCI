@@ -14,8 +14,74 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.5.0
+
+### Upgrading: new findings against an existing baseline
+
+- **`promptci scan --baseline … --fail-on-new <severity>` can fail after this upgrade with no
+  change to your files (#340).** A new loader check reports which instruction files each agent
+  actually loads, with six new finding ids: `loader-claude-agents-md-not-read`,
+  `loader-cursor-md-rule-ignored`, `loader-junie-guidelines-not-read`,
+  `migrate-cursorrules-to-mdc`, `migrate-junie-guidelines-to-agents` and
+  `migrate-claude-md-mirror`. A baseline written before 0.5.0 does not contain them, so they read
+  as new:
+  - `--fail-on-new warning` fails on `loader-cursor-md-rule-ignored`, a warning for a `.md` file
+    in `.cursor/rules`, which Cursor's agent likely ignores (it expects `.mdc`);
+  - `--fail-on-new info` fails on any of the six; the other five are `info`.
+
+  Fix them, suppress a deliberate case with a `promptci-ignore` reason, or refresh the baseline
+  with `promptci scan --update-baseline` once you have reviewed them. The GitHub Action's
+  regression check (`fail_on_regression`) scans the base and head refs with the same CLI, so a
+  finding on a file the base branch already has does not read as a regression there. The
+  action's default `cli_version` moves to 0.5.0 with this release.
+- Other detectors added since 0.4.20 can also add findings on upgrade: nested `CLAUDE.md`,
+  `AGENTS.md` and `GEMINI.md` are discovered by default (#277), hidden Unicode and injection
+  phrasing are checked in every instruction file (#279), MCP servers launched from unpinned
+  packages or images are flagged (#280), Copilot prompt, chat mode and custom agent files are
+  discovered (#278), and TypeScript, JVM, Ruby and PHP framework packs check version claims
+  (#281, #282).
+- **`promptci fix` with no `--issue` now renames `.junie/guidelines.md` to `.junie/AGENTS.md`**
+  when Junie reads nothing else (#340). The other loader migrations (`.cursorrules` to `.mdc`,
+  `.cursor/rules/*.md` to `.mdc`, removing a `CLAUDE.md` that mirrors `AGENTS.md`) run only with
+  `promptci fix --issue <id>`.
+- **Consumers of `applyFixRecipe` must honor `FileChange.delete` and `FileChange.create`
+  (#340).** A change with `delete: true` removes the file: writing its empty `newContent`
+  instead blanks it. A change with `create: true` must not overwrite an existing file.
+  `promptci fix` honors both.
+
 ### Added
 
+- **New supported `@promptci/core` exports (#340).** These are covered by the versioning policy
+  above: the types `EffectiveContext`, `EffectiveAgentContext`, `EffectiveWorkingDirectory`,
+  `EffectiveFile`, `IgnoredInstructionFile` and `FileMigration`, and `isOptInMigration`. Two new
+  fields use them: `ScanReport.effectiveContext` (which files each agent loads, per working
+  directory) and `PromptCiIssue.fileMigrations` (the file moves a loader finding proposes).
+- **New internal `@promptci/core` exports (#279, #340, #341, #342).** Listed as internal in
+  [Docs/core-api.md](Docs/core-api.md), so they carry no compatibility guarantee yet:
+  - the loader table: `LOADER_TABLE`, `LOADER_TABLE_REVISION`, `loaderRow`,
+    `loaderTableDateProblems`, `CODEX_PROJECT_DOC_MAX_BYTES`, `BUGBOT_RULE_MAX_CHARS`,
+    `CLAUDE_MEMORY_SKIP_BYTES`, `buildEffectiveContext`, `LOADER_TAG`, `MIGRATION_TAG`,
+    `CURSORRULES_MIGRATION_TARGET`, `AGENT_IDS`, `AGENT_LABELS`, `isKnownFileMigration`, and
+    the types `LoaderRow`, `LoaderSurface`, `LoaderLimit` and `AgentId`;
+  - checking one command against the repository: `checkCommand`, `checkCommandIn`,
+    `CHECK_COMMAND_MAX_LENGTH`, `CHECK_COMMAND_CHECKED`, `CHECK_COMMAND_NOT_CHECKED`,
+    `CHECK_COMMAND_NOTE`, and the types `CheckCommandInput`, `CheckCommandResult` and
+    `CheckCommandStatus`;
+  - the instruction-change gate, which compares a pull request's instruction files on the base
+    and head refs and reports removed, negated or softened rules, injected text, new MCP
+    servers, skill sources, agent settings, load-scope changes and unowned files:
+    `diffInstructionChanges`, `INSTRUCTION_CHANGE_TAG`, `GATE_MAX_FILE_BYTES`,
+    `GATE_MAX_FILES`, `HARMLESS_SETTINGS`, and the types `GateFile`, `GateLine`,
+    `InstructionChangeInput`, `InstructionChangeReport`, `InstructionChangeFinding`,
+    `InstructionChangeFindingKind`, `RuleChange`, `RuleChangeKind`, `RuleCategory`,
+    `InjectionChange`, `McpServerChange`, `SkillSourceChange`, `SettingChange`, `ScopeChange`,
+    `IncompleteCheck` and `HiddenTextRule`;
+  - `detectInstructionHiddenText`.
+
+  No export was removed or changed incompatibly. The read-only MCP server `@promptci/mcp` (#342),
+  which uses `checkCommand` and `buildEffectiveContext`, is not published yet.
 - **`Docs/core-api.md` documents the `@promptci/core` API (#105).** It splits the exports into
   supported ones, covered by the versioning policy above, and internal ones. No export was
   removed or moved. A test pins the export list, so a change to it must update that page.
