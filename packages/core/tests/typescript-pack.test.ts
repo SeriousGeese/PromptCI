@@ -105,6 +105,40 @@ describe('TypeScript pack: review follow-ups', () => {
     expect(await ids({ 'package.json': pkg(), 'tsconfig.json': tsconfig({ strict: false }), 'CLAUDE.md': md('Run `pnpm typecheck`. Compile with `tsc --strict`.') })).toEqual([STRICT]);
   });
 
+  it.each([
+    'Enable `strict` in tsconfig.json.',
+    'tsconfig.json has strict enabled.',
+    'Always keep `strict` on.',
+    'In tsconfig.json, strict is true.',
+    'strict is true.',
+    'Run tsc with strict flag.',
+  ])('reads %j as a compiler strictness claim (#306)', async (line) => {
+    expect(await ids({ 'package.json': pkg(), 'tsconfig.json': tsconfig({ strict: false }), 'CLAUDE.md': md(`Run \`pnpm typecheck\`.\n${line}`) })).toEqual([STRICT]);
+  });
+
+  it.each([
+    'Use the typescript-eslint `strict` config.',
+    'Extend the `strict` preset in tsconfig-adjacent lint config.',
+    'tsconfig.json is checked by the typescript-eslint strict-type-checked config.',
+    'Keep `strict-boolean-expressions` on.',
+    'ESLint: enable the `strict` rule.',
+    'tsconfig.json does not have strict enabled.',
+    'tsconfig.json: strict is false.',
+    'tsconfig sets strict to false.',
+    'tsconfig strict: off.',
+    'Use `strict` mode in JavaScript modules.',
+    'Enable the `strict` option in the build script.',
+  ])('still does not read %j as compiler strictness (#306)', async (line) => {
+    expect(await ids({ 'package.json': pkg(), 'tsconfig.json': tsconfig({ strict: false }), 'CLAUDE.md': md(`Run \`pnpm typecheck\`.\n${line}`) })).toEqual([]);
+  });
+
+  it.each(['`strict` is off for now.', 'tsconfig.json: strict is false.', 'tsconfig.json does not have strict enabled.', 'tsconfig sets strict to false.', 'tsconfig strict: off.'])(
+    'reads %j as a strict-off claim when tsconfig enables strict (#306)',
+    async (line) => {
+      expect(await ids({ 'package.json': pkg(), 'tsconfig.json': tsconfig({ strict: true }), 'CLAUDE.md': md(`Run \`pnpm typecheck\`.\n${line}`) })).toEqual([STRICT]);
+    },
+  );
+
   it('reads `module.exports` guidance as CommonJS in a "type": "module" package', async () => {
     const files = { 'package.json': pkg({ type: 'module' }), 'tsconfig.json': tsconfig({ strict: true }), 'CLAUDE.md': md('Run `pnpm typecheck`. Export helpers with `module.exports`.') };
     expect(await ids(files)).toEqual([MODULE]);
@@ -199,6 +233,8 @@ describe('TypeScript pack: registry and fixtures', () => {
   it('fixture-typescript-pack triggers every rule; the clean twin triggers none', async () => {
     const bad = detectTypeScript(await buildRepoContext({ repoPath: path.join(EXAMPLES, 'fixture-typescript-pack') }));
     expect(bad.map((i) => i.id).sort()).toEqual([MODULE, TYPECHECK, STRICT].sort());
+    // #306: the code-marked `strict` line is read as a claim too.
+    expect(bad.find((i) => i.id === STRICT)!.locations.map((l) => l.startLine)).toEqual([7, 8]);
     const clean = detectTypeScript(await buildRepoContext({ repoPath: path.join(EXAMPLES, 'fixture-typescript-pack-clean') }));
     expect(clean).toEqual([]);
   });

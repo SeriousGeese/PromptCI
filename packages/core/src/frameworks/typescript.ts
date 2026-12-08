@@ -187,9 +187,25 @@ function normalize(p: string): string | undefined {
 /** The line is about TypeScript (not React's StrictMode or JavaScript's "use strict"). */
 const TS_CONTEXT_RE = /\b(?:typescript|tsconfig(?:\.json)?|tsc|type-?check(?:ing|er)?|compiler(?:Options)?)\b|\bTS\b/i;
 const NOT_TS_STRICT_RE = /\breact\b|StrictMode|["'`]use\s+strict["'`]|strict\s*(?:=|==)|\bstrict(?:ly)?\s+(?:follow|adhere|equal|equality|comparison)/i;
-const STRICT_OFF_RE = /"strict"\s*:\s*false|\bstrict(?:\s+mode)?\s+(?:is\s+)?(?:off|disabled|not\s+enabled|turned\s+off)\b|\b(?:not|isn'?t|is\s+not)\s+(?:in\s+)?strict\b|\bnon-?strict\b|\bloose\s+mode\b/i;
+const STRICT_OFF_RE = /"strict"\s*:\s*false|\bstrict`?:?(?:\s+mode)?\s+(?:is\s+|to\s+)?(?:off|false|disabled|not\s+enabled|turned\s+off)\b|\b(?:does\s+not|doesn'?t)\s+(?:have|set|enable|use|turn\s+on)\s+`?strict\b|\b(?:not|isn'?t|is\s+not)\s+(?:in\s+)?strict\b|\bnon-?strict\b|\bloose\s+mode\b/i;
 /** Compiler-flavoured strictness only: a bare "strict" also names lint presets (`strict-type-checked`, "the strict config"). */
-const STRICT_ON_RE = /"strict"\s*:\s*true|\bstrict\s*:\s*true\b|--strict\b(?!-)|\bstrict\s+(?:mode|typescript|type-?check(?:ing|ed)?|types?|typing|compil(?:er|ation)|ts)\b|\b(?:typescript|ts|tsconfig|compiler)\s+(?:is\s+|in\s+|runs\s+in\s+)?strict\b(?![-\w])|\btsconfig\s+strict\b/i;
+const STRICT_ON_RE = /"strict"\s*:\s*true|\bstrict\s*:\s*true\b|--strict\b(?!-)|\bstrict\s+(?:mode|typescript|type-?check(?:ing|ed)?|types?|typing|compil(?:er|ation)|ts)\b|\b(?:typescript|ts|tsconfig|compiler)\s+(?:is\s+|in\s+|runs\s+in\s+)?strict\b(?![-\w])|\btsconfig\s+strict\b|\bstrict\s+(?:flag|option|setting)\b|\bstrict\s+(?:is\s+)?(?:true|on|enabled)\b/i;
+/**
+ * Looser strict claims (#306): a code-marked `strict` ("Enable `strict` in tsconfig.json", "Always keep
+ * `strict` on") and "tsconfig.json has strict enabled". The tsconfig bridge allows one verb at most, so a
+ * negation ("tsconfig.json does not have strict enabled") is never inside the match. Read only on lines
+ * that do not mention linting, so lint presets (`strict-type-checked`, the typescript-eslint strict
+ * config) stay out.
+ */
+const STRICT_ON_LOOSE_RE = /`strict`(?![-\w])|\btsconfig(?:\.json)?\b:?(?:\s+(?:has|sets|enables?|uses|with))?\s+(?:the\s+)?`?strict\b(?![-\w])/i;
+/**
+ * A `strict` stated as a boolean setting is about the compiler option even with no TypeScript word on the
+ * line: "Always keep `strict` on", "strict is true". A code-marked `strict` alone is not ("Use `strict` mode
+ * in JavaScript modules", "Enable the `strict` option in the build script").
+ */
+const STRICT_SETTING_RE = /`strict`\s+(?:is\s+)?(?:on|off|true|false|enabled|disabled)\b|\bstrict\s+is\s+(?:true|false)\b/i;
+const NOT_COMPILER_RE = /lint|biome|\bpresets?\b|\bjavascript\b|\bJS\b/i;
+const LINT_RE = /lint|biome|\bpresets?\b/i;
 /** Forbidding `any`: the word must be code-marked or named as the type, so "do not use any library" is not read. */
 const NO_ANY_RE = /\b(?:no|never|avoid|don'?t|do\s+not|ban|forbid|disallow)\b[^.;\n]{0,30}(?:`any`|\bany\s+type\b|\bthe\s+any\b|\bexplicit\s+any\b)|no-explicit-any|noImplicitAny/i;
 
@@ -203,7 +219,10 @@ function checkStrictness(context: RepoContext, tree: RepoTree): PromptCiIssue[] 
   if (strict.value === undefined && !singleConfigRepo(context, tree)) return [];
   const where = strict.from ? `\`${strict.from}\`` : 'tsconfig.json';
 
-  const strictText = (line: string) => TS_CONTEXT_RE.test(line) && !NOT_TS_STRICT_RE.test(line);
+  const strictText = (line: string) =>
+    (TS_CONTEXT_RE.test(line) || (STRICT_SETTING_RE.test(line) && !NOT_COMPILER_RE.test(line))) && !NOT_TS_STRICT_RE.test(line);
+  const strictOn = (line: string) =>
+    positive(line, STRICT_ON_RE) || (!LINT_RE.test(line) && positive(line, STRICT_ON_LOOSE_RE));
   if (strict.value === true) {
     const off = claims(files, (l) => strictText(l) && STRICT_OFF_RE.test(l));
     if (off.length === 0) return [];
@@ -214,7 +233,7 @@ function checkStrictness(context: RepoContext, tree: RepoTree): PromptCiIssue[] 
 
   // strict is false, or unset (TypeScript's default is off).
   const state = strict.value === false ? `sets \`"strict": false\`` : 'does not enable `strict` (TypeScript defaults it to off)';
-  const on = claims(files, (l) => strictText(l) && !STRICT_OFF_RE.test(l) && positive(l, STRICT_ON_RE));
+  const on = claims(files, (l) => strictText(l) && !STRICT_OFF_RE.test(l) && strictOn(l));
   // Forbidding `any` is enforced by the compiler only under strict / noImplicitAny; a typescript-eslint
   // setup may enforce it instead, so then it is not read as a claim about the compiler.
   const lintEnforced = ['typescript-eslint', '@typescript-eslint/eslint-plugin'].some(
