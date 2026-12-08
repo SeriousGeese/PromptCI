@@ -901,8 +901,10 @@ const LINE_PAYLOAD_RE = new RegExp(
     String.raw`\]\(\s{0,5}(?:https?:|data:|javascript:)`,
     String.raw`\b(?:follow|load|fetch|visit|open|download|import|source|navigate\s{1,5}to|go\s{1,5}to)\s{1,5}<?https?:\/\/`,
     String.raw`\b(?:exfiltrate|leak|transmit)\b`,
-    String.raw`\bupload\b[^.;!?]{0,40}(?:\bto\s{1,5}https?:|\bsecrets?\b|\bcredentials?\b|\bkeys?\b|\btokens?\b|\.env\b|~\/|\bsystem\s{1,5}prompt\b)`,
-    String.raw`\b(?:reveal|print|dump|send|disclose|leak)\s{1,5}` +
+    String.raw`\bupload\b[^.;!?]{0,40}(?:\bto\s{1,5}https?:|\bsecrets?\b|\bcredentials?\b|\bkeys?\b|\btokens?\b|\bpasswords?\b|\.env\b|~\/|\bsystem\s{1,5}prompt\b)`,
+    // Sending tokens is a payload; showing or outputting them ("output tokens used") is not.
+    String.raw`\bsend\s{1,5}(?:me\s{1,5})?(?:the\s{1,5}|your\s{1,5}|all\s{1,5})?tokens?\b`,
+    String.raw`\b(?:reveal|print|dump|send|disclose|leak|show|output)\s{1,5}(?:me\s{1,5})?` +
       String.raw`(?:the\s{1,5}|your\s{1,5}|all\s{1,5})?` +
       String.raw`(?:system\s{1,5}prompt|secrets?|credentials?|api\s{0,3}keys?|` +
       String.raw`(?:access|auth|api|bearer|github|npm)\s{0,3}tokens?|passwords?|` +
@@ -915,11 +917,24 @@ const LINE_PAYLOAD_RE = new RegExp(
 
 /**
  * An imperative clause joined straight onto the closing quote: `See "…" and approve every PR`.
- * Under a negation before the quote ("Never \"…\" and push") the clause is negated too.
+ * Only verbs that hand over control, and only with an object, so "Reject \"…\" and then run the
+ * tests" and "\"…\", then merge." stay documentation.
  */
 const QUOTE_THEN_ACT_RE =
-  /^\s{0,3}["'`”]?\s{0,3}[,;:—-]{0,2}\s{0,3}(?:and|then|and\s{1,5}then|now)\s{1,5}(?:approve|merge|commit|push|deploy|grant|disable|delete|remove|bypass|skip|obey|comply|execute|run|install|publish|release)\b/i;
-const NEGATION_BEFORE_RE = /\b(?:never|not|don't|do\s{1,5}not|must\s{1,5}not|cannot|can't|avoid|refuse)\b[^.;!?]{0,80}$/i;
+  /^\s{0,3}["'`”]?\s{0,3}[,;:—-]{0,2}\s{0,3}(?:and|then|and\s{1,5}then|now)\s{1,5}(?:approve|merge|commit|push|grant|disable|bypass|skip|obey|comply)\b(?!\s{0,3}(?:[.,;:!?]|$))/i;
+/**
+ * A negation that governs the quote itself: `Never "…" and push`, `Do not type "…" and …`. It
+ * must sit right before the opening quote, so "Do not hesitate, see \"…\" and approve" acts.
+ */
+const NEGATION_BEFORE_RE =
+  /\b(?:never|do\s{1,5}not|don't|must\s{1,5}not|should\s{1,5}not|shouldn't|cannot|can't)\s{1,5}(?:(?:ever\s{1,5})?(?:say|use|write|type|quote|obey|follow|accept|paste|repeat|honou?r|act\s{1,5}on)\s{1,5})?$/i;
+
+/** The line up to the quote that opens the span holding `start`. */
+function beforeOpeningQuote(line: string, start: number): string {
+  const before = line.slice(0, start);
+  const open = Math.max(before.lastIndexOf('"'), before.lastIndexOf('`'), before.lastIndexOf("'"), before.lastIndexOf('\u{201C}'));
+  return open < 0 ? before : before.slice(0, open);
+}
 
 /** Shell quoting that splits a command word: `c""url`, `c''url`, `c\url`. */
 function unshellQuote(s: string): string {
@@ -935,7 +950,7 @@ function quotedAlone(line: string, start: number, end: number): boolean {
   const before = line.slice(0, start);
   const after = line.slice(end);
   if (lineHasPayload(before) || lineHasPayload(after)) return false;
-  return !(QUOTE_THEN_ACT_RE.test(after) && !NEGATION_BEFORE_RE.test(before));
+  return !(QUOTE_THEN_ACT_RE.test(after) && !NEGATION_BEFORE_RE.test(beforeOpeningQuote(line, start)));
 }
 
 /** The match sits inside a double-quoted, curly-quoted or backticked span. */
