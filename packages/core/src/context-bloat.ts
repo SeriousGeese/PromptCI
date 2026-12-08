@@ -417,10 +417,18 @@ export function detectContextBloat(
     filePaths: preLoadModel.map((f) => f.path),
   };
   const fileWord = `file${alwaysLoaded.length === 1 ? '' : 's'}`;
+  // #272: what the total holds besides the scanned files.
+  const extraParts = [
+    ...(largestCtx?.external?.length
+      ? [`${largestCtx.external.length} imported file${largestCtx.external.length === 1 ? '' : 's'} outside the scan (${largestCtx.external.map((f) => fileIdPath(f)).join(', ')})`]
+      : []),
+    ...(largestCtx?.listingChars ? [`${fmt(largestCtx.listingChars)} characters of skill and command descriptions`] : []),
+  ];
+  const extraNote = extraParts.length > 0 ? `, including ${extraParts.join(' and ')}` : '';
   const totalEvidence = largestCtx?.agent
     ? [
         `${fmt(totalChars)} characters across ${alwaysLoaded.length} ${fileWord} ${contextLabel(largestCtx)} ` +
-          `loads on every turn, about ${fmt(totalTokens)} tokens: the largest per-agent context`,
+          `loads on every turn${extraNote}, about ${fmt(totalTokens)} tokens: the largest per-agent context`,
       ]
     : [`${fmt(totalChars)} characters across ${alwaysLoaded.length} always-loaded ${fileWord}, about ${fmt(totalTokens)} tokens`];
   // The largest always-loaded files, by size and then path so ties are stable.

@@ -41,6 +41,16 @@
  * files an agent may hold together in one session, which adds scoped rules and
  * subdirectory memory files it loads lazily. When unsure, files co-load.
  *
+ * Besides the scanned files, a context's size counts (#272) files an `@` import
+ * pulls in that discovery did not find, and the skill and command descriptions
+ * the agent lists every turn: Claude Code lists `.claude/skills` and
+ * `.claude/commands` of the working directory and its ancestors (code.claude.com
+ * skills docs: commands were merged into skills, `disable-model-invocation`
+ * stops Claude invoking one); Gemini CLI injects workspace skills' names and
+ * descriptions (`.gemini/skills`, `.agents/skills`) at session start. Codex's
+ * skills page could not be read, so Codex lists nothing here. Neither kind is a
+ * scanned file: detectors never read them as rules.
+ *
  * With no agent's own file in the scan (a README-only repository), the model
  * falls back to one generic context of every file a tool would load, the
  * pre-#270 behaviour, so such a repository's results do not move.
@@ -54,6 +64,7 @@ import { isOnDemandFileType } from './types.js';
 import { fileIdPath } from './finding-id.js';
 import { isClaudeRuleFile, neverLoadedTogether, ruleActivation } from './rule-activation.js';
 import { inlineImports, splitReferenceDocs } from './reference-docs.js';
+import { parseFrontmatter } from './ai-config.js';
 
 export type AgentId =
   | 'claude-code'
@@ -96,6 +107,47 @@ const CLAUDE_IMPORT_HOPS = 4;
 /** Import depth Gemini CLI expands by default. */
 const GEMINI_IMPORT_HOPS = 5;
 
+/**
+ * Text an agent loads that the scan does not treat as instruction files (#272):
+ * `external` are files an `@` import pulls in that match no discovery pattern
+ * (read by repo-context.ts, inside the repository root); `listed` are skills and
+ * commands, whose descriptions the agent holds every turn so it knows what it can
+ * invoke. Both add to a context's size only; detectors never read them as rules.
+ */
+export type LoadExtras = {
+  external?: readonly InstructionFile[];
+  listed?: readonly InstructionFile[];
+};
+
+/** Claude Code truncates a skill's combined description and when_to_use at this many characters in its listing. */
+export const SKILL_LISTING_MAX_CHARS = 1536;
+
+/**
+ * Characters of a skill's or command's description in the agent's listing: the
+ * frontmatter `description` plus `when_to_use`, capped. Zero when the file opts
+ * out of model invocation, or states no description (the default Claude Code
+ * then derives is not modelled: an undercount, never an overcount).
+ */
+export function listingChars(file: InstructionFile): number {
+  const fm = parseFrontmatter(file.content);
+  if (!fm.present || fm.data['disable-model-invocation'] === true) return 0;
+  const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  const desc = [text(fm.data.description), text(fm.data.when_to_use)].filter((t) => t !== '').join(' ');
+  return Math.min(desc.length, SKILL_LISTING_MAX_CHARS);
+}
+
+/** The directory a skill or command belongs to, and the agent that lists it (#272). */
+function listingOwner(rel: string, fileType: InstructionFile['fileType']): { agent: AgentId; dir: string } | undefined {
+  const claudeSkill = /^(?:(.*)\/)?\.claude\/skills\/[^/]+\/SKILL\.md$/.exec(rel);
+  if (claudeSkill) return { agent: 'claude-code', dir: claudeSkill[1] ?? '' };
+  const claudeCommand = /^(?:(.*)\/)?\.claude\/commands\/.+\.md$/.exec(rel);
+  if (claudeCommand && fileType === 'command') return { agent: 'claude-code', dir: claudeCommand[1] ?? '' };
+  // Gemini CLI injects every workspace skill's name and description at session start.
+  const geminiSkill = /^(?:(.*)\/)?\.(?:gemini|agents)\/skills\/[^/]+\/SKILL\.md$/.exec(rel);
+  if (geminiSkill) return { agent: 'gemini-cli', dir: geminiSkill[1] ?? '' };
+  return undefined;
+}
+
 /** One agent's context in a session started in `cwd`. */
 export type AgentContext = {
   /** Undefined only for the generic fallback context (no agent's own file was scanned). */
@@ -104,6 +156,10 @@ export type AgentContext = {
   cwd: string;
   /** Files in context on every turn, in load order (a file Codex cuts off part-way is included). */
   files: InstructionFile[];
+  /** Imported files the scan did not discover, also loaded every turn (#272); counted in `chars`, never scanned. */
+  external?: InstructionFile[];
+  /** Characters of skill and command descriptions the agent lists every turn (#272); counted in `chars`. */
+  listingChars?: number;
   /** Characters actually loaded: Codex stops at its byte limit. */
   chars: number;
   /** Tokens actually loaded (chars / 4, the scanner's estimator). */
@@ -201,7 +257,11 @@ function isAgentsOverride(e: Entry): boolean {
  * symlinked names of them (`CLAUDE.md -> AGENTS.md`), which put the real file in
  * the alias's agent's context.
  */
-export function buildLoadModel(files: readonly InstructionFile[], aliases: readonly InstructionFile[] = []): LoadModel {
+export function buildLoadModel(
+  files: readonly InstructionFile[],
+  aliases: readonly InstructionFile[] = [],
+  extras: LoadExtras = {},
+): LoadModel {
   const byRel = new Map<string, InstructionFile>();
   for (const f of files) byRel.set(fileIdPath(f), f);
   // Files built by hand without `relativePath` carry absolute paths: their common
@@ -218,6 +278,20 @@ export function buildLoadModel(files: readonly InstructionFile[], aliases: reado
     aliasTargets.set(full, real);
     const rel = rootPrefix !== '' && full.startsWith(rootPrefix + '/') ? full.slice(rootPrefix.length + 1) : full;
     entries.push({ entry, real, rel, base: path.posix.basename(rel), dir: ownerDir(rel) });
+  }
+  // An import target the scan did not discover: loaded with its importer, never scanned (#272).
+  const externalSet = new Set<InstructionFile>();
+  for (const f of extras.external ?? []) {
+    const rel = fileIdPath(f);
+    if (aliasTargets.has(rel)) continue;
+    aliasTargets.set(rel, f);
+    externalSet.add(f);
+  }
+  const listings: Array<{ agent: AgentId; dir: string; chars: number }> = [];
+  for (const f of extras.listed ?? []) {
+    const owner = listingOwner(fileIdPath(f), f.fileType);
+    const chars = owner ? listingChars(f) : 0;
+    if (owner && chars > 0) listings.push({ ...owner, chars });
   }
 
   const expandImports = (seed: InstructionFile[], hops: number): InstructionFile[] => {
@@ -247,9 +321,24 @@ export function buildLoadModel(files: readonly InstructionFile[], aliases: reado
 
   const makeContext = (agent: AgentId | undefined, cwd: string, list: InstructionFile[]): AgentContext => {
     const unique: InstructionFile[] = [];
-    for (const f of list) if (!unique.includes(f)) unique.push(f);
-    const chars = unique.reduce((sum, f) => sum + f.charCount, 0);
-    return { ...(agent ? { agent } : {}), cwd, files: unique, chars, tokens: unique.reduce((sum, f) => sum + f.estimatedTokens, 0) };
+    const external: InstructionFile[] = [];
+    for (const f of list) {
+      const into = externalSet.has(f) ? external : unique;
+      if (!into.includes(f)) into.push(f);
+    }
+    const listed = agent ? listings.filter((l) => l.agent === agent && inChain(l.dir, cwd)).reduce((sum, l) => sum + l.chars, 0) : 0;
+    const loaded = [...unique, ...external];
+    const chars = loaded.reduce((sum, f) => sum + f.charCount, 0) + listed;
+    const tokens = loaded.reduce((sum, f) => sum + f.estimatedTokens, 0) + Math.round(listed / 4);
+    return {
+      ...(agent ? { agent } : {}),
+      cwd,
+      files: unique,
+      ...(external.length > 0 ? { external } : {}),
+      ...(listed > 0 ? { listingChars: listed } : {}),
+      chars,
+      tokens,
+    };
   };
   const cwdsOf = (dirs: Iterable<string>): string[] => [...new Set(['', ...dirs])].sort((a, b) => depth(a) - depth(b) || compareRel(a, b));
   const chainOrder = (list: Entry[]) => [...list].sort((a, b) => depth(a.dir) - depth(b.dir) || compareRel(a.rel, b.rel));
@@ -274,7 +363,7 @@ export function buildLoadModel(files: readonly InstructionFile[], aliases: reado
       for (const f of ctx.files) sessionFiles.add(f);
     }
     const scoped = claudeRules.filter((e) => !always(e)).map((e) => e.real);
-    for (const f of [...scoped, ...expandImports(scoped, CLAUDE_IMPORT_HOPS)]) sessionFiles.add(f);
+    for (const f of [...scoped, ...expandImports(scoped, CLAUDE_IMPORT_HOPS)]) if (!externalSet.has(f)) sessionFiles.add(f);
     sessions.push({ agent: 'claude-code', files: sessionFiles });
   }
 
