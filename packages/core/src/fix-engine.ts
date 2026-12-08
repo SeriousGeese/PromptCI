@@ -186,7 +186,7 @@ export async function applyFixRecipe(
 
   // 0b. Format migrations (pcic-k1t3.4): moves and removals the detector computed.
   if (issue.fileMigrations && issue.fileMigrations.length > 0) {
-    // Removing a copy is applied only when the caller named the finding.
+    // Removing a copy, or moving .cursorrules, is applied only when the caller named the finding.
     if (isOptInMigration(issue) && !options.optIn) return changes;
     return applyFileMigrations(issue.fileMigrations, repoRoot);
   }
@@ -318,13 +318,15 @@ export function isScriptRenameRecipe(issue: PromptCiIssue): boolean {
 }
 
 /**
- * True for a format migration that removes a copy (pcic-k1t3.4): deleting a CLAUDE.md
- * that repeats AGENTS.md. Like the mirrored-files import (pcic-1ik0.10) it is applied
- * only on an explicit opt-in: it relies on every Claude Code in use reading AGENTS.md,
- * which the scan cannot check. Keyed on the migration, not on `autoApplySafe`.
+ * True for a format migration applied only on an explicit opt-in (pcic-k1t3.4), like the
+ * mirrored-files import (pcic-1ik0.10). Each relies on something the scan cannot check:
+ * - deleting a CLAUDE.md that repeats AGENTS.md: that every Claude Code in use reads AGENTS.md;
+ * - moving the root `.cursorrules`: that nothing the team uses still reads it (the loader
+ *   table does not claim Cursor ignores it, and other tools are reported to read it).
+ * Keyed on the migration, not on `autoApplySafe`.
  */
 export function isOptInMigration(issue: PromptCiIssue): boolean {
-  return (issue.fileMigrations ?? []).some((m) => m.op === 'delete-copy');
+  return (issue.fileMigrations ?? []).some((m) => m.op === 'delete-copy' || (m.op === 'move' && m.from === '.cursorrules'));
 }
 
 /**

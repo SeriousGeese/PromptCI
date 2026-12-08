@@ -110,6 +110,41 @@ describe('runFix CLI command', () => {
     expect(await fs.readFile(claudePath, 'utf-8')).toBe('@AGENTS.md\n');
   });
 
+  // pcic-k1t3.4: the CLAUDE.md copy removal and the .cursorrules move are opt-in. A plain
+  // `fix` names them and leaves both files alone; `--issue <id>` applies one.
+  it('leaves a CLAUDE.md copy and .cursorrules alone by default and applies each migration only when named', async () => {
+    const body = '# Guide\n\nRun `npm test` before saying work is done.\n';
+    await fs.writeFile(path.join(tmpDir, 'AGENTS.md'), body, 'utf-8');
+    await fs.writeFile(path.join(tmpDir, 'CLAUDE.md'), body, 'utf-8');
+    await fs.writeFile(path.join(tmpDir, '.cursorrules'), 'Use pnpm.\n', 'utf-8');
+    await fs.writeFile(path.join(tmpDir, 'package.json'), '{"name":"x"}', 'utf-8');
+
+    const logs: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((...m) => { logs.push(m.join(' ')); });
+    try {
+      await runFix({ scanPath: tmpDir, interactive: false });
+      expect(await fs.readFile(path.join(tmpDir, 'CLAUDE.md'), 'utf-8')).toBe(body);
+      expect(await fs.readFile(path.join(tmpDir, '.cursorrules'), 'utf-8')).toBe('Use pnpm.\n');
+      const idOf = (prefix: string) => {
+        const hint = logs.find((l) => l.startsWith('Opt-in fix available') && l.includes(`--issue ${prefix}`));
+        expect(hint, prefix).toBeDefined();
+        return new RegExp(`--issue (${prefix}[0-9a-f]{12})`).exec(hint!)![1]!;
+      };
+      const mirror = idOf('migrate-claude-md-mirror-');
+      const cursorrules = idOf('migrate-cursorrules-to-mdc-');
+
+      await runFix({ scanPath: tmpDir, issueId: mirror, interactive: false });
+      await expect(fs.access(path.join(tmpDir, 'CLAUDE.md'))).rejects.toThrow();
+      expect(await fs.readFile(path.join(tmpDir, 'AGENTS.md'), 'utf-8')).toBe(body);
+
+      await runFix({ scanPath: tmpDir, issueId: cursorrules, interactive: false });
+      await expect(fs.access(path.join(tmpDir, '.cursorrules'))).rejects.toThrow();
+      expect(await fs.readFile(path.join(tmpDir, '.cursor', 'rules', 'project-rules.mdc'), 'utf-8')).toMatch(/alwaysApply: true[\s\S]*Use pnpm\.\n$/);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   // pcic-1ik0.18: a script rename is opt-in only. A plain `fix --no-interactive`
   // names it and leaves the command alone; `--issue <id>` makes the rename.
   it.each([

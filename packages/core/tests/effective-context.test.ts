@@ -181,14 +181,17 @@ describe('loader findings', () => {
 });
 
 describe('format migrations (pcic-k1t3.4)', () => {
-  it('moves .cursorrules to .cursor/rules/project-rules.mdc with alwaysApply frontmatter, and the rescan no longer offers it', async () => {
+  it('moves .cursorrules to .cursor/rules/project-rules.mdc with alwaysApply frontmatter only when named, and the rescan no longer offers it', async () => {
     const root = copyFixture('fixture-effective-context');
     const before = await scan({ repoPath: root });
     const [finding] = byIdPrefix(before, 'migrate-cursorrules-to-mdc');
-    expect(finding!.autoApplySafe).toBe(true);
+    // Opt-in: nothing says Cursor ignores .cursorrules, and other tools may still read it.
+    expect(finding!.autoApplySafe).toBe(false);
+    expect(requiresOptIn(finding!)).toBe(true);
     expect(finding!.tags).toContain(MIGRATION_TAG);
     const original = fs.readFileSync(path.join(root, '.cursorrules'), 'utf8');
-    expect(await applyAll(finding!, root)).toBe(2);
+    expect(await applyAll(finding!, root)).toBe(0);
+    expect(await applyAll(finding!, root, true)).toBe(2);
     expect(fs.existsSync(path.join(root, '.cursorrules'))).toBe(false);
     const moved = fs.readFileSync(path.join(root, CURSORRULES_MIGRATION_TARGET), 'utf8');
     expect(moved.startsWith('---\ndescription: ')).toBe(true);
@@ -203,7 +206,7 @@ describe('format migrations (pcic-k1t3.4)', () => {
     const root = repo({ '.cursorrules': '---\ndescription: House rules\nalwaysApply: true\n---\n\nUse pnpm.\n', 'package.json': '{"name":"x"}' });
     const [finding] = byIdPrefix(await scan({ repoPath: root }), 'migrate-cursorrules-to-mdc');
     expect(finding!.fileMigrations).toEqual([{ op: 'move', from: '.cursorrules', to: CURSORRULES_MIGRATION_TARGET }]);
-    await applyAll(finding!, root);
+    await applyAll(finding!, root, true);
     expect(fs.readFileSync(path.join(root, CURSORRULES_MIGRATION_TARGET), 'utf8')).toBe('---\ndescription: House rules\nalwaysApply: true\n---\n\nUse pnpm.\n');
   });
 
@@ -269,7 +272,7 @@ describe('format migrations (pcic-k1t3.4)', () => {
     const root = copyFixture('fixture-effective-context');
     const [cursorrules] = byIdPrefix(await scan({ repoPath: root }), 'migrate-cursorrules-to-mdc');
     writeFile(root, CURSORRULES_MIGRATION_TARGET, 'already here\n');
-    expect(await applyFixRecipe(cursorrules!, root)).toEqual([]);
+    expect(await applyFixRecipe(cursorrules!, root, { optIn: true })).toEqual([]);
 
     const mirror = copyFixture('fixture-claude-mirror-copy');
     const [copy] = byIdPrefix(await scan({ repoPath: mirror }), 'migrate-claude-md-mirror');
@@ -280,7 +283,7 @@ describe('format migrations (pcic-k1t3.4)', () => {
   it('refuses a move whose path escapes the repository', async () => {
     const root = repo({ '.cursorrules': 'x\n' });
     const forged = { fileMigrations: [{ op: 'move', from: '.cursorrules', to: '../outside.mdc' }] } as unknown as PromptCiIssue;
-    await expect(applyFixRecipe(forged, root)).rejects.toThrow();
+    await expect(applyFixRecipe(forged, root, { optIn: true })).rejects.toThrow();
   });
 
   it('compares copies ignoring line endings and trailing whitespace only', () => {

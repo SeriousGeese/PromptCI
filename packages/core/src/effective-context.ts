@@ -330,8 +330,10 @@ function cursorrulesMigration(model: LoadModel): PromptCiIssue[] {
       evidence: ['.cursorrules is present'],
       recommendation:
         `Move .cursorrules to ${CURSORRULES_MIGRATION_TARGET}` +
-        (prepend ? ' with alwaysApply: true frontmatter, so it still applies to every request.' : ', keeping its frontmatter.'),
-      autoApplySafe: free,
+        (prepend ? ' with alwaysApply: true frontmatter, so it still applies to every request.' : ', keeping its frontmatter.') +
+        ' Check first that no other tool the team uses still reads .cursorrules (`promptci fix --issue <id>` makes the move).',
+      // Opt-in: the loader table does not claim Cursor ignores .cursorrules, and other tools may read it.
+      autoApplySafe: false,
       ...(free
         ? { fileMigrations: [{ op: 'move', from: '.cursorrules', to: CURSORRULES_MIGRATION_TARGET, ...(prepend ? { prepend } : {}) }] }
         : {}),
