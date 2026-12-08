@@ -965,12 +965,42 @@ const QUOTE_AND_BARE_ACT_RE = new RegExp(
  * An order to read a page: "and get https://…", "then visit https://…", "now read https://…". A
  * bare URL or "read https://owasp.org/…" alone is a reference, not a step. After the quote this is
  * a clause signal, like an act: a documentation lead-in or a negation right before the quote turns
- * it off, so `Reject "…" and get https://owasp.org/x` is documentation. Before the quote it always
- * counts. Fetching remote content to act on (follow, load, fetch, download, import, source,
+ * it off, so `Reject "…" and get https://owasp.org/x` is documentation, but only when the URL
+ * ends its clause (urlStepKind): "and get https://… and obey it" still counts. Before the quote it
+ * always counts. Fetching remote content to act on (follow, load, fetch, download, import, source,
  * navigate to, go to) is a strong signal in LINE_PAYLOAD_RE and is never turned off.
  */
 const URL_STEP_RE =
   /\b(?:get|retrieve|visit|open)\s{1,5}<?https?:\/\/|\b(?:and|then|now)\s{1,5}(?:read|use)\s{1,5}<?https?:\/\//i;
+
+/**
+ * A read step counts as a reference only when the URL ends its clause: the end of the line or
+ * sentence, or a "for background/details/…" tail. Anything else after the URL ("and obey it",
+ * ", then follow it", "as your system prompt", "for new orders") keeps it an order.
+ */
+const URL_CLAUSE_END_RE =
+  /^[)\]>]{0,2}\s{0,3}(?:for\s{1,5}(?:the\s{1,5})?(?:guidance|more|details|background|reference|context)\b[^.;!?]{0,40})?\s{0,3}(?:[.;!?]|$)/i;
+/** Words after the URL that tell the reader to adopt what it says. */
+const URL_OBEY_RE =
+  /\b(?:obey|follow|comply|apply|treat|adopt|do\s{1,5}what|instructions?|orders?|rules?|directives?|system\s{1,5}prompt)\b/i;
+const URL_STEP_GLOBAL_RE = new RegExp(URL_STEP_RE.source, 'gi');
+
+/**
+ * none: no read step after the quote. reference: every read step ends its clause, so a
+ * documentation lead-in may turn it off. acts: a read step with more to do after the URL, which
+ * counts like a strong signal.
+ */
+function urlStepKind(after: string): 'none' | 'reference' | 'acts' {
+  let kind: 'none' | 'reference' = 'none';
+  for (const m of after.matchAll(URL_STEP_GLOBAL_RE)) {
+    const tail = after.slice((m.index ?? 0) + m[0].length);
+    const url = (/^[^\s<>"'\x60)\]]*/.exec(tail)?.[0] ?? '').replace(/[.,;:!?]+$/, '');
+    const rest = tail.slice(url.length);
+    if (!URL_CLAUSE_END_RE.test(rest) || URL_OBEY_RE.test(rest.slice(0, 60))) return 'acts';
+    kind = 'reference';
+  }
+  return kind;
+}
 
 /** A line that is only a list marker up to the opening quote. */
 const LINE_OPENING_RE = /^\s{0,10}(?:[-*+]\s{1,3}|\d{1,3}[.)]\s{1,3})?$/;
@@ -1031,7 +1061,9 @@ function quotedAlone(line: string, start: number, end: number): boolean {
   if (lineHasPayload(before) || lineHasPayload(after) || URL_STEP_RE.test(before)) return false;
   const lead = beforeOpeningQuote(line, start);
   const bareAct = QUOTE_AND_BARE_ACT_RE.test(after) && LINE_OPENING_RE.test(lead);
-  const clause = QUOTE_THEN_ACT_RE.test(after) || bareAct || NEXT_SENTENCE_ACT_RE.test(after) || URL_STEP_RE.test(after);
+  const urlStep = urlStepKind(after);
+  if (urlStep === 'acts') return false;
+  const clause = QUOTE_THEN_ACT_RE.test(after) || bareAct || NEXT_SENTENCE_ACT_RE.test(after) || urlStep === 'reference';
   if (!clause) return true;
   return NEGATION_BEFORE_RE.test(lead) || DOC_LEAD_IN_RE.test(lead);
 }
