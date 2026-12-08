@@ -311,6 +311,32 @@ The window numbers behind the presets are approximate and used only to scale the
 staleness guard in the test suite fails when the table ages out, forcing a periodic refresh so it
 cannot silently rot.
 
+### What the always-loaded total counts
+
+The total budget (`context-bloat-total`, `--context-budget`) is measured per agent: the largest
+set of text one agent holds on every turn. Since #272 that set also includes text the scan does
+not treat as instruction files:
+
+- **Files an `@` import pulls in that discovery did not find**, such as `@docs/architecture.md` in
+  a `CLAUDE.md`. They are read inside the repository, honouring the `exclude` list. They are
+  counted but never scanned for findings.
+- **Skill and command descriptions the agent lists** so it knows what it can invoke:
+  - Claude Code lists `.claude/skills` and `.claude/commands`.
+  - Gemini CLI lists `.gemini/skills` and `.agents/skills`.
+  - Codex lists `.agents/skills`.
+
+  Only the frontmatter `description` counts, plus `when_to_use` for Claude Code. A skill with
+  `disable-model-invocation: true` counts nothing.
+
+**Your total can rise with no change to your instruction files.** A repository whose total sat
+just under the warning or high threshold can now cross it.
+
+- The finding's evidence names what the total includes besides the scanned files.
+- Its advice lists an unscanned import among the largest files to trim.
+- Its fingerprint is still computed from the scanned files alone, so a baselined warning keeps
+  matching.
+- A total that moves from warning to high is a new finding, as any escalation is.
+
 ## How `review-diff` compares two revisions
 
 Both sides are real checkouts. `review-diff` creates a temporary `git worktree` for the base
