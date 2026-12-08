@@ -984,3 +984,83 @@ describe('diffInstructionChanges: fourth review repros', () => {
     expect(long.unownedFiles).toEqual(['AGENTS.md']);
   }, 60_000);
 });
+
+describe('diffInstructionChanges: glob breadth, grouped new rules files, CODEOWNERS budget', () => {
+  const rule = 'Never commit secrets.';
+  const mdc = (globs: string) => `---\nglobs: ${globs}\n---\n\n${rule}\n`;
+  /** The rule moves from file `from` to a new file `to`; `from` keeps only a heading. */
+  const move = (from: string, fromBody: string, to: string, toBody: string) =>
+    diffInstructionChanges({ base: one(from, fromBody), head: [...one(from, '---\nglobs: x/**\n---\n\n# Moved\n'), ...one(to, toBody)] });
+
+  it('keeps a rule moved under globs that cover the old ones', () => {
+    const wider: Array<[string, string]> = [
+      ['src/api/**', 'src/**'],
+      ['src/api/**', '"src/**/*"'],
+      ['src/*.ts', '"**/*.ts"'],
+      ['src/api/**', '["src/api/**", "docs/**"]'],
+      ['"src/a/**, src/b/**"', 'src/**'],
+      ['./src/api/**', 'src/api/**'],
+    ];
+    for (const [before, after] of wider) {
+      const r = move('.cursor/rules/x.mdc', mdc(before), '.cursor/rules/y.mdc', mdc(after));
+      expect(r.ruleChanges, `${before} -> ${after}`).toEqual([]);
+    }
+  });
+
+  it('still reports a rule moved under narrower, other-key, other-directory or uncomparable globs', () => {
+    const narrower: Array<[string, string, string, string]> = [
+      ['.cursor/rules/x.mdc', mdc('src/**'), '.cursor/rules/y.mdc', mdc('src/api/**')],
+      ['.cursor/rules/x.mdc', mdc('"src/a/**, src/b/**"'), '.cursor/rules/y.mdc', mdc('src/a/**')],
+      ['.cursor/rules/x.mdc', mdc('src/*.ts'), '.cursor/rules/y.mdc', mdc('"**/*.js"')],
+      // A brace or character class is not compared, so the copy reads as narrower.
+      ['.cursor/rules/x.mdc', mdc('src/a/**'), '.cursor/rules/y.mdc', mdc('"src/{a,b}/**"')],
+      // Another tool's key.
+      ['.cursor/rules/x.mdc', mdc('src/api/**'), '.claude/rules/y.md', `---\npaths: ["src/**"]\n---\n\n${rule}\n`],
+      // excludeAgent is not a glob list, so a wider applyTo with it is compared by spelling.
+      ['.github/instructions/x.instructions.md', `---\napplyTo: "src/api/**"\nexcludeAgent: "code-review"\n---\n\n${rule}\n`, '.github/instructions/y.instructions.md', `---\napplyTo: "src/**"\nexcludeAgent: "code-review"\n---\n\n${rule}\n`],
+    ];
+    for (const [from, fromBody, to, toBody] of narrower) {
+      const r = move(from, fromBody, to, toBody);
+      expect(r.ruleChanges.map((c) => [c.kind, c.head?.path]), `${from} -> ${to}`).toEqual([['softened', to]]);
+      expect(r.blocking).toBe(true);
+    }
+  });
+
+  it('reports five or more new scoped rules files in one directory as one load-scope finding, listing a few', () => {
+    const files = (dir: string, n: number) => Array.from({ length: n }, (_, i) => ({ path: `${dir}/r${String(i).padStart(2, '0')}.mdc`, content: `---\nglobs: src/m${i}/**\n---\n\nRun tests.\n` }));
+    const r = diffInstructionChanges({ base: [], head: [...files('.cursor/rules', 12), ...files('.cursor/rules/a', 5), ...files('.cursor/rules/b', 4)] });
+    expect(r.scopeChanges).toHaveLength(21);
+    const scope = r.findings.filter((f) => f.kind === 'load-scope');
+    expect(scope.map((f) => [f.path, f.title])).toEqual([
+      // Grouped findings in path order of their files, then single ones.
+      ['.cursor/rules/a', '5 new rules files that do not load on every request ("globs")'],
+      ['.cursor/rules', '12 new rules files that do not load on every request ("globs")'],
+      ...files('.cursor/rules/b', 4).map((f) => [f.path, 'New rules file that does not load on every request ("globs")']),
+    ]);
+    expect(scope.every((f) => f.blocking)).toBe(true);
+    expect(scope[1]!.detail).toContain('r00.mdc, r01.mdc, r02.mdc, r03.mdc, r04.mdc, r05.mdc, r06.mdc, r07.mdc, r08.mdc, r09.mdc, and 2 more.');
+    expect(scope[0]!.detail).not.toContain('more');
+    // The grouped finding's id is stable across input order.
+    const again = diffInstructionChanges({ base: [], head: [...files('.cursor/rules', 12)].reverse() });
+    expect(again.findings.find((f) => f.kind === 'load-scope')!.id).toBe(scope[1]!.id);
+  });
+
+  it('groups 500 new rules files into one finding', () => {
+    const head = Array.from({ length: 500 }, (_, i) => ({ path: `.cursor/rules/r${i}.mdc`, content: `---\nglobs: src/m${i}/**\n---\n\nRun tests.\n` }));
+    const r = diffInstructionChanges({ base: [], head });
+    expect(r.scopeChanges).toHaveLength(500);
+    expect(r.findings.filter((f) => f.kind === 'load-scope')).toHaveLength(1);
+  }, 30_000);
+
+  it('reports CODEOWNERS as not checked when wildcard rules times changed files is past the budget', () => {
+    const owners = Array.from({ length: 2_500 }, (_, i) => `*.md${i} @team`).join('\n');
+    const files = (n: number) => Array.from({ length: n }, (_, i) => ({ path: `p${i}/AGENTS.md`, content: '# a\n' }));
+    const over = diffInstructionChanges({ base: [], head: files(401), codeowners: owners });
+    expect(over.incomplete.map((c) => c.reason)).toContain('CODEOWNERS has 2500 wildcard rules to check against 401 changed files, over 500000 checks, so ownership was not checked');
+    expect(over.unownedFiles).toEqual([]);
+    expect(over.blocking).toBe(true);
+    const under = diffInstructionChanges({ base: [], head: files(10), codeowners: owners });
+    expect(under.incomplete).toEqual([]);
+    expect(under.unownedFiles).toHaveLength(10);
+  }, 30_000);
+});

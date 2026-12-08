@@ -253,6 +253,8 @@ describe('format migrations (pcic-k1t3.4)', () => {
     const before = await scan({ repoPath: root });
     const [finding] = byIdPrefix(before, 'migrate-claude-md-mirror');
     expect(finding!.fileMigrations).toEqual([{ op: 'delete-copy', path: 'CLAUDE.md', copyOf: 'AGENTS.md' }]);
+    // The check reads only scanned files for mentions of CLAUDE.md, and the recommendation says so.
+    expect(finding!.recommendation).toMatch(/reads only the scanned instruction files, so a script, CI step or doc outside them that names CLAUDE\.md would break/);
     // Opt-in, like the mirrored-files import (pcic-1ik0.10): never applied by a plain fix or an autopilot.
     expect(finding!.autoApplySafe).toBe(false);
     expect(requiresOptIn(finding!)).toBe(true);

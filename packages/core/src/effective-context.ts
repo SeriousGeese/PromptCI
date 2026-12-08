@@ -441,7 +441,9 @@ function claudeMirrorMigration(model: LoadModel): PromptCiIssue[] {
       recommendation:
         'Delete CLAUDE.md and keep AGENTS.md as the one copy, once everyone runs a Claude Code version that reads AGENTS.md ' +
         '(`promptci fix --issue <id>` makes the deletion). To keep CLAUDE.md instead, the mirrored-files finding on the same ' +
-        'pair offers an import of AGENTS.md.',
+        'pair offers an import of AGENTS.md. Before deleting, search the repository for other mentions of CLAUDE.md: ' +
+        'this check reads only the scanned instruction files, so a script, CI step or doc outside them that names ' +
+        'CLAUDE.md would break.',
       // Opt-in (`promptci fix --issue <id>`), like the mirrored-files import: whether every
       // Claude Code in use reads AGENTS.md is not something the scan can check.
       autoApplySafe: false,

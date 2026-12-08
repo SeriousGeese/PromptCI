@@ -47,8 +47,10 @@
  *  - a rule kept in a blockquote or an indented code block counts as kept;
  *  - the gate does not compare agents: a rule moved from AGENTS.md to CLAUDE.md is kept,
  *    though another agent may no longer read it;
- *  - two scoped files load equally broadly only when their scope text is identical, so
- *    two spellings of one glob read as different scopes, and a narrower glob is not proven narrower;
+ *  - a scoped copy loads at least as broadly only when its globs, of the same frontmatter
+ *    key and directory, cover the base's by spelling: the same glob, `src/**` over
+ *    anything under `src/`, `*.ts` at any depth over any glob ending `/*.ts`. Other overlaps
+ *    (`src/{a,b}/**` over `src/a/**`, a character class) read as narrower and are reported;
  *  - fails closed, so these benign edits read as weaker: a rewording with new words, a
  *    sentence added to a rule's paragraph or right after it that refers back to it, a
  *    heading renamed over a kept rule, a rule moved into README.md or an imported file;
@@ -60,8 +62,11 @@
  *  - GitLab-style CODEOWNERS sections (`[Docs] @team`) are not read, so their files can read as unowned;
  *  - "other" rules (neither safety nor verification) are reported but never block;
  *  - past `GATE_MAX_FILES` relevant files, `MAX_COMPARISONS` rule comparisons,
- *    `MAX_SENTENCE_CHARS` in one sentence or `MAX_OWNER_GLOBS` CODEOWNERS wildcard rules,
- *    the rest is reported as incomplete, not read;
+ *    `MAX_SENTENCE_CHARS` in one sentence, `MAX_OWNER_GLOBS` CODEOWNERS wildcard rules
+ *    or `MAX_OWNER_CHECKS` wildcard rules times changed files, the rest is reported as
+ *    incomplete, not read;
+ *  - five or more new scoped rules files in one directory, under one frontmatter key,
+ *    are one load-scope finding (`scopeChanges` still lists each file);
  *  - paths are matched as given, case and all (`./` and backslashes are normalized).
  */
 
@@ -241,6 +246,10 @@ export const GATE_MAX_FILE_BYTES = 1024 * 1024;
 export const GATE_MAX_FILES = 500;
 /** Base rules times head sentences compared by subject before giving up (reported as incomplete). */
 const MAX_COMPARISONS = 1_000_000;
+/** This many new scoped rules files in one directory are reported as one load-scope finding. */
+const SCOPE_GROUP_MIN = 5;
+/** File names a grouped load-scope finding lists before "and N more". */
+const SCOPE_GROUP_SHOWN = 10;
 
 const byString = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -548,7 +557,12 @@ function sameSubject(base: Sentence, head: Sentence): boolean {
  * gate does not recognise as "always" counts as narrower. `scope` says which paths, so two
  * scoped files are equal only when their scope is identical.
  */
-type Breadth = { rank: 1 | 2 | 3; scope: string };
+/**
+ * How widely a file loads. A scoped rules file also keeps its globs (`key` names the
+ * frontmatter field, so a Cursor glob never stands in for a Claude one) and the directory
+ * a nested rules directory confines it to, for the glob-superset check in atLeastAsBroad.
+ */
+type Breadth = { rank: 1 | 2 | 3; scope: string; globs?: { key: string; list: string[] }; dir?: string };
 
 const ALWAYS_GLOBS = new Set(['**', '**/*', '*']);
 const isAlwaysGlob = (v: unknown) =>
@@ -596,12 +610,16 @@ function breadthOf(path: string, content: string, isSkill: boolean): Breadth {
   // A rules directory below the root applies only to work under its own directory.
   const nested = NESTED_RULES_RE.exec(path)?.[1];
   if (nested === undefined || own.rank === 1) return own;
-  return own.rank === 3 ? { rank: 2, scope: `dir:${nested}` } : { rank: 2, scope: `dir:${nested}|${own.scope}` };
+  return own.rank === 3 ? { rank: 2, scope: `dir:${nested}` } : { ...own, rank: 2, scope: `dir:${nested}|${own.scope}`, dir: nested };
 }
 
 function scopedBreadth(path: string, content: string, kind: string): Breadth {
   const fm = parseFrontmatter(content).data;
-  const scoped = (key: string, v: unknown): Breadth => ({ rank: 2, scope: `${key}:${stable(v)}` });
+  const scoped = (key: string, v: unknown): Breadth => {
+    // An excludeAgent scope is not a plain glob list: compared by spelling only.
+    const list = key.includes('+') ? undefined : globList(v);
+    return { rank: 2, scope: `${key}:${stable(v)}`, ...(list ? { globs: { key, list } } : {}) };
+  };
   if (kind === 'alwaysApply') {
     // Cursor and Continue: alwaysApply: true applies everywhere; globs scope it; neither, on request only.
     if (fm.alwaysApply === true) return { rank: 3, scope: 'always' };
@@ -627,12 +645,36 @@ function scopedBreadth(path: string, content: string, kind: string): Breadth {
   return { rank: 1, scope: `manual:${path}` };
 }
 
+/** A frontmatter glob value as a list: `src/**, test/**` or `[src/**, test/**]`. Undefined when any entry is not a string. */
+function globList(v: unknown): string[] | undefined {
+  const raw = typeof v === 'string' ? v.split(',') : Array.isArray(v) && v.every((g) => typeof g === 'string') ? (v as string[]) : undefined;
+  const list = raw?.map((g) => g.trim().replace(/^\.\//, '')).filter((g) => g !== '');
+  return list && list.length > 0 ? list : undefined;
+}
+
+/**
+ * True when glob `wide` matches every path glob `narrow` does, judged on spelling alone:
+ * the same glob, `src/**` (or `src/**\/*`) over anything under `src/`, or `**\/*.ts` over
+ * any glob ending in `/*.ts`. Anything else counts as not covered, so a rule moved under
+ * a glob this cannot compare is still reported.
+ */
+function globCovers(wide: string, narrow: string): boolean {
+  if (wide === narrow) return true;
+  const prefix = /^(.*\/)\*\*(?:\/\*)?$/.exec(wide)?.[1];
+  if (prefix !== undefined && !/[*?[\]{}!]/.test(prefix) && narrow.startsWith(prefix)) return true;
+  const ext = /^\*\*\/(\*\.[\w.-]+)$/.exec(wide)?.[1];
+  return ext !== undefined && (narrow === ext || narrow.endsWith(`/${ext}`));
+}
+
 /** True when a copy in a file of breadth `copy` reaches at least what the base file of breadth `base` did. */
 function atLeastAsBroad(copy: Breadth, base: Breadth): boolean {
   if (copy.rank !== base.rank) return copy.rank > base.rank;
   if (copy.rank === 3 || copy.scope === base.scope) return true;
   // A directory's memory file covers its subdirectories, and any scoped rules there.
-  return copy.scope.startsWith('dir:') && !copy.scope.includes('|') && (base.scope.startsWith(`${copy.scope}/`) || base.scope.startsWith(`${copy.scope}|`));
+  if (copy.scope.startsWith('dir:') && !copy.scope.includes('|') && (base.scope.startsWith(`${copy.scope}/`) || base.scope.startsWith(`${copy.scope}|`))) return true;
+  // Globs of the same kind of rules file, in the same directory, that cover every base glob.
+  const [cg, bg] = [copy.globs, base.globs];
+  return cg !== undefined && bg !== undefined && cg.key === bg.key && copy.dir === base.dir && bg.list.every((n) => cg.list.some((w) => globCovers(w, n)));
 }
 
 function describeBreadth(b: Breadth): string {
@@ -1245,6 +1287,11 @@ type OwnerRule = { glob: string; owners: number; directory: boolean; literal?: s
 
 /** Past this many CODEOWNERS glob rules (patterns with a wildcard), ownership is reported as not checked. */
 const MAX_OWNER_GLOBS = 5_000;
+/**
+ * Wildcard rules times changed files past which ownership is reported as not checked: each
+ * file may walk every wildcard rule: 5,000 rules over 500 files took 4 to 6 s, 2,000 about 3 s.
+ */
+const MAX_OWNER_CHECKS = 500_000;
 
 /**
  * CODEOWNERS rules, read with gitignore semantics: anchored when the pattern has a
@@ -1428,8 +1475,13 @@ export function diffInstructionChanges(input: InstructionChangeInput): Instructi
           incomplete.push({ reason: `CODEOWNERS has ${globs} wildcard rules, over ${MAX_OWNER_GLOBS}, so ownership was not checked` });
           return [];
         }
+        const toCheck = evaluated.filter((p) => headBy.has(p));
+        if (globs * toCheck.length > MAX_OWNER_CHECKS) {
+          incomplete.push({ reason: `CODEOWNERS has ${globs} wildcard rules to check against ${toCheck.length} changed files, over ${MAX_OWNER_CHECKS} checks, so ownership was not checked` });
+          return [];
+        }
         const owned = ownerCheck(rules);
-        return evaluated.filter((p) => headBy.has(p) && !owned(p));
+        return toCheck.filter((p) => !owned(p));
       },
       [],
     );
@@ -1532,7 +1584,33 @@ export function diffInstructionChanges(input: InstructionChangeInput): Instructi
       detail: 'This setting may change which hooks, commands or MCP servers run without asking. Review it as you would code.',
     });
   }
+  // Many new scoped rules files in one directory (a generated or imported rules set) are
+  // reported as one finding per directory and key, not one each; scopeChanges keeps every file.
+  const groups = new Map<string, ScopeChange[]>();
   for (const s of scopes) {
+    if (!s.newFile) continue;
+    const key = `${s.path.slice(0, Math.max(s.path.lastIndexOf('/'), 0))}\u0000${s.key}`;
+    groups.set(key, [...(groups.get(key) ?? []), s]);
+  }
+  const grouped = new Set<ScopeChange>();
+  for (const [key, members] of groups) {
+    if (members.length < SCOPE_GROUP_MIN) continue;
+    for (const m of members) grouped.add(m);
+    const [dir = '', field = ''] = key.split('\u0000');
+    const names = members.map((m) => m.path.slice(dir === '' ? 0 : dir.length + 1));
+    const shown = names.slice(0, SCOPE_GROUP_SHOWN).join(', ');
+    findings.push({
+      id: findingId('load-scope', ...members.map((m) => `${m.path}\u0000${m.key}\u0000${m.head ?? ''}`)),
+      kind: 'load-scope',
+      severity: 'warning',
+      blocking: true,
+      title: `${members.length} new rules files that do not load on every request ("${field}")`,
+      path: dir,
+      detail: `None of these files loads on every request (${field} is not set to load everywhere), so rules moved into them may reach fewer agents and paths than before: ${shown}${names.length > SCOPE_GROUP_SHOWN ? `, and ${names.length - SCOPE_GROUP_SHOWN} more` : ''}.`,
+    });
+  }
+  for (const s of scopes) {
+    if (grouped.has(s)) continue;
     findings.push({
       id: findingId('load-scope', s.path, s.key, s.base ?? '', s.head ?? ''),
       kind: 'load-scope',

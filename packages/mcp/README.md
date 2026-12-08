@@ -25,6 +25,10 @@ Pin the version: an unpinned `npx` launch runs whatever is published next.
 
 `promptci-mcp --root <dir>` serves the repository at `<dir>` (default: the working directory) over stdio.
 
+Tool calls run one at a time, in the order they arrive. `ping`, `initialize` and `tools/list` are answered at
+once, even while a scan runs. A tool call that has not finished after 120 seconds gets an error result and the
+next call starts; the slow call's result is dropped.
+
 ## Status
 
 Not yet published to npm: the package stays `private` until its trusted-publishing setup exists. Build it from
