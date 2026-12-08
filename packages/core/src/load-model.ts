@@ -171,31 +171,46 @@ function foldedValue(lines: readonly string[], keyLine: number | undefined, fenc
   // A block scalar (`|`, `>`) is already joined by the parser.
   if (/^[|>]/.test(raw)) return parsed.trim();
   const quoted = /^["']/.test(raw);
+  // YAML folds a line break to a space, or, when blank lines follow it, to one newline per blank line.
+  let value = quoted ? raw : parsed.trim();
+  let blanks = 0;
+  const fold = (text: string) => {
+    value += (blanks > 0 ? '\n'.repeat(blanks) : ' ') + text;
+    blanks = 0;
+  };
   // A plain value with a comment on its first line ends there.
-  const parts = [quoted ? raw : parsed.trim()];
   if (quoted || !/\s#/.test(raw)) {
     for (let i = keyLine; i < fenceEndLine - 1; i++) {
       const line = lines[i]!;
-      if (line.trim() === '') continue;
+      if (line.trim() === '') {
+        blanks++;
+        continue;
+      }
       if (!/^\s/.test(line)) break;
       if (quoted) {
-        parts.push(line.trim());
+        fold(line.trim());
         continue;
       }
       if (line.trim().startsWith('#')) break;
       const comment = /\s#/.exec(line.trim());
-      parts.push(comment ? line.trim().slice(0, comment.index) : line.trim());
+      fold(comment ? line.trim().slice(0, comment.index) : line.trim());
       if (comment) break;
     }
   }
-  const value = parts.join(' ');
   return quoted ? quotedScalar(value) : value;
 }
 
 /** YAML double-quoted escapes that stand for another character; any other escaped character stands for itself. */
-const YAML_ESCAPES: Record<string, string> = { n: '\n', t: '\t', r: '\r', '0': '\0', a: '\x07', b: '\b', e: '\x1b', f: '\f', v: '\v', N: '\x85', _: '\xa0', L: ' ', P: ' ' };
+const YAML_ESCAPES: Record<string, string> = {
+  n: '\n', t: '\t', r: '\r', '0': '\0', a: '\x07', b: '\b', e: '\x1b', f: '\f', v: '\v', N: '\x85', _: '\xa0', L: '\u2028', P: '\u2029',
+};
+const HEX_DIGITS: Record<string, number> = { x: 2, u: 4, U: 8 };
 
-/** The content of a YAML quoted scalar that starts `value`, unescaped; undefined if it never closes or has text after it. */
+/**
+ * The content of a YAML quoted scalar that starts `value`, unescaped. Undefined, which YAML rejects too, when
+ * it never closes, has text after its closing quote other than a comment set off by whitespace, or holds a
+ * `\x` / `\u` / `\U` escape that is not a full run of hex digits naming a code point up to U+10FFFF.
+ */
 function quotedScalar(value: string): string | undefined {
   const quote = value[0]!;
   let out = '';
@@ -213,10 +228,14 @@ function quotedScalar(value: string): string | undefined {
     if (quote === '"' && c === '\\') {
       const next = value[i + 1];
       if (next === undefined) return undefined;
-      const hex = { x: 2, u: 4, U: 8 }[next as 'x' | 'u' | 'U'];
+      const hex = HEX_DIGITS[next];
       if (hex !== undefined) {
-        const code = Number.parseInt(value.slice(i + 2, i + 2 + hex), 16);
-        out += Number.isNaN(code) ? '' : String.fromCodePoint(code);
+        const digits = value.slice(i + 2, i + 2 + hex);
+        if (!new RegExp(`^[0-9a-fA-F]{${hex}}$`).test(digits)) return undefined;
+        const code = Number.parseInt(digits, 16);
+        if (code > 0x10ffff) return undefined;
+        // A lone surrogate (`\uD800`) is one UTF-16 unit: kept as is, it counts as one character.
+        out += String.fromCodePoint(code);
         i += 1 + hex;
       } else {
         out += YAML_ESCAPES[next] ?? next;
@@ -228,8 +247,8 @@ function quotedScalar(value: string): string | undefined {
     out += c;
   }
   if (i >= value.length) return undefined;
-  const rest = value.slice(i + 1).trim();
-  if (rest !== '' && !rest.startsWith('#')) return undefined;
+  const rest = value.slice(i + 1);
+  if (rest.trim() !== '' && !/^\s+#/.test(rest)) return undefined;
   return out.trim();
 }
 

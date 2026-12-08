@@ -234,6 +234,28 @@ describe('load model extras: skill and command listings (#272)', () => {
     expect(listingChars(f(skill('"Deploy # the\n  build"')))).toBe('Deploy # the build'.length);
   });
 
+  it('reads a bad hex escape as no listing instead of throwing (#330)', () => {
+    const f = (content: string) => ({ content } as InstructionFile);
+    for (const d of ['"\\U00110000"', '"\\UFFFFFFFF"', '"\\u12"', '"\\xZZ"', '"\\u12G4"']) {
+      expect(() => listingChars(f(`---\nname: x\ndescription: ${d}\n---\n`))).not.toThrow();
+      expect(listingChars(f(`---\nname: x\ndescription: ${d}\n---\n`))).toBe(0);
+    }
+    // The top of the range and a lone surrogate are one code point each.
+    expect(listingChars(f('---\nname: x\ndescription: "\\U0010FFFF"\n---\n'))).toBe(2);
+    expect(listingChars(f('---\nname: x\ndescription: "a\\uD800b"\n---\n'))).toBe(3);
+    expect(listingChars(f('---\nname: x\ndescription: "\\u00e9\\x41"\n---\n'))).toBe(2);
+  });
+
+  it('needs whitespace before a comment after the closing quote, and folds blank lines to newlines (#330)', () => {
+    const f = (content: string) => ({ content } as InstructionFile);
+    expect(listingChars(f(skill('"abc"#c')))).toBe(0);
+    expect(listingChars(f(skill('"abc" #c')))).toBe(3);
+    // One blank line folds to one newline in place of the space; two to two.
+    expect(listingChars(f(skill('"foo\n\n  bar"')))).toBe('foo\nbar'.length);
+    expect(listingChars(f(skill('"foo\n\n\n  bar"')))).toBe('foo\n\nbar'.length);
+    expect(listingChars(f(skill('foo\n\n\n  bar')))).toBe('foo\n\nbar'.length);
+  });
+
   it('counts when_to_use for Claude Code only (#319)', () => {
     const file = { content: skill('Do the thing.', 'when_to_use: When asked.\n') } as InstructionFile;
     expect(listingChars(file, 'claude-code')).toBe('Do the thing. When asked.'.length);
