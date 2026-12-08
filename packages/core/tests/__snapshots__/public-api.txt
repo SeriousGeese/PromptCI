@@ -7,6 +7,10 @@ value BUGBOT_RULE_MAX_CHARS
 type Baseline
 type BaselineEntry
 type BehaviourEvalResult
+value CHECK_COMMAND_CHECKED
+value CHECK_COMMAND_MAX_LENGTH
+value CHECK_COMMAND_NOTE
+value CHECK_COMMAND_NOT_CHECKED
 value CHECK_PROVENANCE
 value CLAUDE_MEMORY_SKIP_BYTES
 value CLOSE_MATCH_MAX_DISTANCE
@@ -15,6 +19,9 @@ value CODEX_PROJECT_DOC_MAX_BYTES
 value CURSORRULES_MIGRATION_TARGET
 value CUSTOM_RULES_FILE
 value CUSTOM_RULE_TYPES
+type CheckCommandInput
+type CheckCommandResult
+type CheckCommandStatus
 type CheckProvenance
 type CompactFileSummary
 type ContextAnalysis
@@ -106,6 +113,8 @@ value budgetForTargetModel
 value buildEffectiveContext
 value buildRepoContext
 value buildValidationIssues
+value checkCommand
+value checkCommandIn
 value closestUniqueMatch
 value computeAddressableTokens
 value computeFingerprint

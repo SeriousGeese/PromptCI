@@ -1,0 +1,49 @@
+{
+  "name": "@promptci/mcp",
+  "version": "0.4.20",
+  "private": true,
+  "description": "PromptCI as a read-only MCP server: scan instruction files, check a command before running it, and see what each coding agent loads",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "promptci-mcp": "./dist/promptci-mcp.cjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SeriousGeese/PromptCI.git",
+    "directory": "packages/mcp"
+  },
+  "homepage": "https://promptci.seriousgeese.dev/docs/checks",
+  "bugs": {
+    "url": "https://github.com/SeriousGeese/PromptCI/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "claude-md",
+    "agents-md",
+    "ai-coding-agents",
+    "instruction-files"
+  ],
+  "scripts": {
+    "build": "esbuild src/bin.ts --bundle --platform=node --format=cjs --minify --outfile=dist/promptci-mcp.cjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prepublishOnly": "pnpm run build"
+  },
+  "devDependencies": {
+    "@promptci/core": "workspace:*",
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "typescript": "*",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

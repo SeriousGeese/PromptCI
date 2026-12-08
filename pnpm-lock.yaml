@@ -85,6 +85,24 @@ importers:
         specifier: '*'
         version: 6.0.3
 
+  packages/mcp:
+    devDependencies:
+      '@promptci/core':
+        specifier: workspace:*
+        version: link:../core
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
+      typescript:
+        specifier: '*'
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2))
+
 packages:
 
   '@cacheable/memory@2.2.0':
