@@ -1,0 +1,9 @@
+{
+  "name": "fixture-effective-context",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "vitest run",
+    "lint": "eslint ."
+  }
+}

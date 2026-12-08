@@ -90,6 +90,9 @@ const unverified = (
 const READ_1115 = '2026-11-15';
 const reread = (page: Page): Page => ({ ...page, readOn: READ_1115 });
 const VERIFIED_1115 = (issue: string) => ({ date: READ_1115, by: `agent run 2026-11-15 (issue ${issue})` }) as const;
+/** Pages read on 2026-12-08 for the loader table and the effective-context findings (pcic-k1t3.2). */
+const READ_1208 = '2026-12-08';
+const VERIFIED_1208 = { date: READ_1208, by: 'agent run 2026-12-08 (pcic-k1t3.2, pcic-k1t3.4)' } as const;
 
 export const TOOL_CONFIG_PROVENANCE: readonly CheckProvenance[] = [
   // ── ai-config-skills ────────────────────────────────────────────────────────
@@ -711,6 +714,90 @@ export const TOOL_CONFIG_PROVENANCE: readonly CheckProvenance[] = [
     caveat:
       'The page does not say whether the files of a later step are read when an earlier one exists, so PromptCI scans every one it finds.',
     lastVerified: VERIFIED_FORMATS,
+  },
+
+  // ── effective-context (pcic-k1t3.2, pcic-k1t3.4) ─────────────────────────────
+  // The loader findings and format migrations. Each row of the loader table
+  // (loader-table.ts) carries its own sources too; these records are the claims
+  // the findings themselves depend on.
+  {
+    id: 'effective-context/claude-agents-md',
+    detector: 'effective-context',
+    title: 'Claude Code reads AGENTS.md only without a CLAUDE.md',
+    kind: 'tool-fact',
+    claim: 'By default Claude Code reads AGENTS.md only when there is no CLAUDE.md in the working directory or above it, unless a CLAUDE.md imports it.',
+    appliesTo: ['claude-code'],
+    sources: [
+      cite(
+        { url: 'https://code.claude.com/docs/en/memory', title: 'Claude Code: Memory', readOn: READ_1208 },
+        'supports',
+        'Says Claude reads AGENTS.md only when you have no CLAUDE.md in your working directory or above it, and that an @AGENTS.md import in a CLAUDE.md loads it.',
+      ),
+    ],
+    caveat: 'A project-instructions setting can load both files; the scan cannot see it, so the finding is info and worded as likely.',
+    lastVerified: VERIFIED_1208,
+  },
+  {
+    id: 'effective-context/cursor-md-rules',
+    detector: 'effective-context',
+    title: 'Cursor project rules need the .mdc extension',
+    kind: 'tool-fact',
+    claim: "A plain .md file in .cursor/rules is ignored by Cursor's rules system, which loads project rules only from .mdc files.",
+    appliesTo: ['cursor'],
+    sources: [
+      cite(
+        { url: 'https://docs.grok.com/build/agents-window/rules', title: 'Rules (cursor.com/docs/rules redirects here; Grok Build docs)', readOn: READ_1208 },
+        'supports',
+        'Says project rules must use the .mdc extension and a plain .md file in .cursor/rules is ignored by the rules system, while the Terminal UI reads .md rules.',
+      ),
+    ],
+    caveat: 'cursor.com/docs/rules now redirects to docs.grok.com, a Grok Build-branded page; the Terminal UI exception is part of the finding text.',
+    lastVerified: VERIFIED_1208,
+  },
+  {
+    id: 'effective-context/junie-guidelines',
+    detector: 'effective-context',
+    title: 'Junie falls back to its legacy guidelines',
+    kind: 'tool-fact',
+    claim: 'Junie looks for .junie/AGENTS.md, then the root AGENTS.md, and reads the legacy .junie/guidelines.md only as the last step of that lookup.',
+    appliesTo: ['junie'],
+    sources: [
+      cite(
+        PAGES.junieGuidelines,
+        'supports',
+        'Gives the lookup order .junie/AGENTS.md, the root AGENTS.md, then the legacy .junie/guidelines.md file or folder, which it calls still supported.',
+      ),
+    ],
+    caveat: 'The page gives an order, not an explicit "only when the earlier files are missing", so the finding says the guidelines may not reach Junie and is info.',
+    lastVerified: VERIFIED_1208,
+  },
+  {
+    id: 'effective-context/format-migrations',
+    detector: 'effective-context',
+    title: 'Format migrations: .cursorrules, .md rules, Junie guidelines, a CLAUDE.md copy',
+    kind: 'tool-fact',
+    claim:
+      "Cursor's current rules documentation describes project rules only as .mdc files under .cursor/rules, Junie reads .junie/AGENTS.md first, and Claude Code reads AGENTS.md when no CLAUDE.md exists, so each migration keeps the same text loaded.",
+    appliesTo: ['cursor', 'junie', 'claude-code'],
+    sources: [
+      cite(
+        { url: 'https://docs.grok.com/build/agents-window/rules', title: 'Rules (cursor.com/docs/rules redirects here; Grok Build docs)', readOn: READ_1208 },
+        'supports',
+        'Describes project rules as .mdc files in .cursor/rules with description, globs and alwaysApply frontmatter, and does not mention .cursorrules.',
+      ),
+      cite(
+        PAGES.junieGuidelines,
+        'supports',
+        'Reads .junie/AGENTS.md first and calls .junie/guidelines.md the legacy format.',
+      ),
+      cite(
+        { url: 'https://code.claude.com/docs/en/memory', title: 'Claude Code: Memory', readOn: READ_1208 },
+        'supports',
+        'Says Claude reads AGENTS.md when there is no CLAUDE.md in the working directory or above it.',
+      ),
+    ],
+    caveat: 'The Cursor page no longer mentions .cursorrules at all, so the migration is offered as info, never as "ignored".',
+    lastVerified: VERIFIED_1208,
   },
 
   // ── skill-supply-chain ──────────────────────────────────────────────────────

@@ -54,7 +54,7 @@ export type { ContextAnalysis } from './context-analysis.js';
 export { scan } from './scan.js';
 export { ADDRESSABLE_CATEGORIES, estimateTokens, annotateIssueTokens, computeAddressableTokens } from './token-estimates.js';
 export { computeFingerprint, createBaseline, filterNewIssues, assertValidBaseline, legacyFingerprint } from './baseline.js';
-export { applyFixRecipe, resolveSafePath, isRepairable, isOptInRecipe, isScriptRenameRecipe, requiresOptIn, planMirrorImport } from './fix-engine.js';
+export { applyFixRecipe, resolveSafePath, isRepairable, isOptInRecipe, isScriptRenameRecipe, isOptInMigration, isKnownFileMigration, requiresOptIn, planMirrorImport } from './fix-engine.js';
 export type { MirrorImportPlan } from './fix-engine.js';
 export { subsetImportCaveat } from './mirror-import.js';
 export { isReferenceDoc, splitReferenceDocs } from './reference-docs.js';
@@ -113,3 +113,26 @@ export type { ScanPathEntry, SelectScanPathsOptions, SelectScanPathsResult } fro
 
 // pcic-kvv3.1: provenance of every check family (kind, claim, sources, appliesTo, lastVerified).
 export * from './provenance/index.js';
+
+// pcic-k1t3.2: the loader table (what each agent surface loads, with sources and a
+// checked-on date) and the per-agent effective context a scan reports.
+export {
+  LOADER_TABLE,
+  LOADER_TABLE_REVISION,
+  CODEX_PROJECT_DOC_MAX_BYTES,
+  BUGBOT_RULE_MAX_CHARS,
+  CLAUDE_MEMORY_SKIP_BYTES,
+  loaderRow,
+  loaderTableDateProblems,
+} from './loader-table.js';
+export type { LoaderRow, LoaderSurface, LoaderLimit } from './loader-table.js';
+export { buildEffectiveContext, LOADER_TAG, MIGRATION_TAG, CURSORRULES_MIGRATION_TARGET } from './effective-context.js';
+export type {
+  EffectiveContext,
+  EffectiveAgentContext,
+  EffectiveWorkingDirectory,
+  EffectiveFile,
+  IgnoredInstructionFile,
+} from './effective-context.js';
+export { AGENT_IDS, AGENT_LABELS } from './load-model.js';
+export type { AgentId } from './load-model.js';

@@ -1,5 +1,5 @@
 import * as path from 'node:path';
-import { scan, applyFixRecipe, isRepairable, isScriptRenameRecipe, requiresOptIn, planMirrorImport, subsetImportCaveat } from '@promptci/core';
+import { scan, applyFixRecipe, isRepairable, isScriptRenameRecipe, isOptInMigration, requiresOptIn, planMirrorImport, subsetImportCaveat } from '@promptci/core';
 import type { PromptCiIssue } from '@promptci/core';
 import { loadConfig } from '../config.js';
 import { requireDirectoryOrExit } from '../lib/directory.js';
@@ -53,7 +53,7 @@ export async function runFix(options: FixOptions): Promise<void> {
     let target = repairable.find(issue => issue.id === options.issueId);
     if (!target) {
       const named = report.issues.find(issue => issue.id === options.issueId && requiresOptIn(issue));
-      if (named && isScriptRenameRecipe(named)) {
+      if (named && (isScriptRenameRecipe(named) || isOptInMigration(named))) {
         target = named;
         optIn = true;
       } else if (named) {

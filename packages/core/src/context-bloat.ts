@@ -24,6 +24,7 @@ import {
   CODEX_PROJECT_DOC_MAX_BYTES,
   agentLoadedFiles,
   buildLoadModel,
+  codexCutOff,
   contextLabel,
   largestContext,
 } from './load-model.js';
@@ -183,6 +184,17 @@ function totalScope(ctx: ReturnType<typeof largestContext>): string {
 }
 
 /**
+ * pcic-k1t3.2: roughly which lines of the crossing file fall past the limit, from
+ * the bytes before it. Approximate: the docs say Codex stops adding files at the
+ * limit, not where inside a file it stops. Summary text only, so the finding's
+ * fingerprint (title, evidence, files) is unchanged.
+ */
+function cutOffRange(chain: readonly InstructionFile[], crossing: InstructionFile): string {
+  const cut = codexCutOff(chain);
+  return cut && cut.file === crossing ? ` (roughly lines ${cut.line} to ${cut.lines})` : '';
+}
+
+/**
  * #270: Codex concatenates the AGENTS.md chain from the repository root down to the
  * working directory and stops adding files once the combined size reaches
  * `project_doc_max_bytes` (32 KiB by default), so the file that crosses the limit is
@@ -226,7 +238,7 @@ function codexLimitFindings(model: LoadModel): PromptCiIssue[] {
         `their combined size reaches project_doc_max_bytes, ${fmt(CODEX_PROJECT_DOC_MAX_BYTES)} bytes (32 KiB) by default. ` +
         `${rels.join(' + ')} ${rels.length === 1 ? 'is' : 'add up to'} ${fmt(bytes)} bytes, so with the default setting Codex likely ` +
         (cutOff
-          ? `cuts off the end of ${fileIdPath(crossing)}` + (droppedRels.length > 0 ? ` and never reads ${droppedRels.join(', ')}.` : '.')
+          ? `cuts off the end of ${fileIdPath(crossing)}${cutOffRange(chain, crossing)}` + (droppedRels.length > 0 ? ` and never reads ${droppedRels.join(', ')}.` : '.')
           : `reads ${fileIdPath(crossing)} to its end and never reads ${droppedRels.join(', ')}.`),
       filePaths: paths,
       locations: [{ filePath: crossing.path }],
