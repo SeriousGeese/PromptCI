@@ -1,9 +1,10 @@
 import * as path from 'node:path';
 import * as fs from 'node:fs/promises';
 import micromatch from 'micromatch';
-import type { FixEdit, PromptCiIssue } from './types.js';
+import type { FileMigration, FixEdit, PromptCiIssue } from './types.js';
+import { CURSORRULES_MIGRATION_TARGET, sameInstructionText } from './effective-context.js';
 import { renderPromptCiGitignore } from './promptci-gitignore.js';
-import { isWithinRoot, realPathWithinRoot } from './path-containment.js';
+import { isWithinRoot, realPathWithinRoot, writeTargetWithinRoot } from './path-containment.js';
 import { gitignoreLineMatchesTarget } from './security-pack.js';
 import { MIRRORED_FILES_TAG } from './duplicates.js';
 import { MIRROR_CANONICAL_BASENAME, consolidateWithImport, importRecipeTarget } from './mirror-import.js';
@@ -13,6 +14,22 @@ export interface FileChange {
   filePath: string; // Absolute path
   originalContent: string;
   newContent: string;
+  /**
+   * pcic-k1t3.4: true when the change removes the file (`newContent` is then
+   * empty). A format migration is a move: one change creating the new file
+   * (`originalContent` empty) and one deleting the old. A consumer that writes
+   * `newContent` must delete the file instead when this is set: a consumer that
+   * ignores `delete` and writes `newContent` blanks the file rather than removing
+   * it. Delete only a plain file whose text still equals `originalContent`.
+   */
+  delete?: true;
+  /**
+   * pcic-k1t3.4: true when the change creates a file that must not exist yet (the
+   * target of a format migration). A consumer must refuse to overwrite: write it with
+   * an exclusive create (Node's `wx` flag), so a file that appeared after the scan is
+   * never replaced.
+   */
+  create?: true;
 }
 
 /**
@@ -91,6 +108,85 @@ async function applyLineEdits(edits: readonly FixEdit[], repoRoot: string): Prom
   return changes;
 }
 
+/** The file's text, or undefined when it is missing, not a regular file, a symlink, or outside the root. */
+async function readPlainFile(repoRoot: string, filePath: string): Promise<string | undefined> {
+  try {
+    const st = await fs.lstat(filePath);
+    if (!st.isFile()) return undefined;
+    if (!realPathWithinRoot(path.resolve(repoRoot), filePath)) return undefined;
+    return await fs.readFile(filePath, 'utf-8');
+  } catch {
+    return undefined;
+  }
+}
+
+async function pathExists(filePath: string): Promise<boolean> {
+  try {
+    await fs.lstat(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The frontmatter the loader detector prepends to a rule it moves into .cursor/rules. */
+const MDC_FRONTMATTER = /^---\ndescription: [^\n]*\nalwaysApply: true\n---\n\n$/;
+/** A `.md` file (not a README) somewhere under a `.cursor/rules` directory, as `isCursorMdRule` matches it. */
+const CURSOR_MD_RULE = /^(?:[^/]+\/)*\.cursor\/rules\/(?:[^/]+\/)*[^/]+\.[mM][dD]$/;
+const isReadme = (p: string) => path.posix.basename(p).toLowerCase() === 'readme.md';
+
+/** A repository-relative POSIX path with no empty, `.` or `..` segment and no backslash. */
+function isPlainRelPath(p: string): boolean {
+  return !p.includes('\\') && p.split('/').every((s) => s !== '' && s !== '.' && s !== '..');
+}
+
+/**
+ * pcic-k1t3.4: true only for a migration shape the loader detector emits. The fix
+ * engine trusts nothing else in `fileMigrations`:
+ * - move `.cursorrules` to {@link CURSORRULES_MIGRATION_TARGET}, optionally prepending .mdc frontmatter;
+ * - move a `.cursor/rules/**` `.md` rule to the same path with `.mdc`, optionally prepending .mdc frontmatter;
+ * - move `.junie/guidelines.md` to `.junie/AGENTS.md`, unchanged;
+ * - remove a root `CLAUDE.md` that copies the root `AGENTS.md`.
+ */
+export function isKnownFileMigration(m: FileMigration): boolean {
+  if (m.op === 'delete-copy') return m.path === 'CLAUDE.md' && m.copyOf === 'AGENTS.md';
+  if (!isPlainRelPath(m.from) || !isPlainRelPath(m.to)) return false;
+  const cursorPrepend = m.prepend === undefined || MDC_FRONTMATTER.test(m.prepend);
+  if (m.from === '.junie/guidelines.md') return m.to === '.junie/AGENTS.md' && m.prepend === undefined;
+  if (m.from === '.cursorrules') return m.to === CURSORRULES_MIGRATION_TARGET && cursorPrepend;
+  if (CURSOR_MD_RULE.test(m.from) && !isReadme(m.from)) return m.to === m.from.replace(/\.md$/i, '.mdc') && cursorPrepend;
+  return false;
+}
+
+/**
+ * pcic-k1t3.4: a format migration's moves and removals, re-checked on disk.
+ * All or nothing: when any operation no longer holds (the target appeared, the
+ * source is gone or became a symlink, the copy drifted), no change at all.
+ */
+async function applyFileMigrations(migrations: readonly FileMigration[], repoRoot: string): Promise<FileChange[]> {
+  const changes: FileChange[] = [];
+  for (const m of migrations) {
+    if (m.op === 'move') {
+      const from = resolveSafePath(repoRoot, m.from);
+      const to = resolveSafePath(repoRoot, m.to);
+      const text = await readPlainFile(repoRoot, from);
+      if (text === undefined || (await pathExists(to))) return [];
+      // The new file's directory must resolve inside the root too (a symlinked `.cursor/rules`).
+      if (!writeTargetWithinRoot(path.resolve(repoRoot), to)) return [];
+      changes.push({ filePath: to, originalContent: '', newContent: (m.prepend ?? '') + text, create: true });
+      changes.push({ filePath: from, originalContent: text, newContent: '', delete: true });
+    } else {
+      const target = resolveSafePath(repoRoot, m.path);
+      const copyOf = resolveSafePath(repoRoot, m.copyOf);
+      const text = await readPlainFile(repoRoot, target);
+      const canonical = await readPlainFile(repoRoot, copyOf);
+      if (text === undefined || canonical === undefined || !sameInstructionText(text, canonical)) return [];
+      changes.push({ filePath: target, originalContent: text, newContent: '', delete: true });
+    }
+  }
+  return changes;
+}
+
 /**
  * Computes the proposed file changes to fix a given PromptCiIssue.
  * Returns an array of FileChanges that would be applied.
@@ -117,6 +213,15 @@ export async function applyFixRecipe(
     // finding. A caller that ignores `autoApplySafe` (an autopilot) gets no edit.
     if (isScriptRenameRecipe(issue) && !options.optIn) return changes;
     return applyLineEdits(issue.fixEdits, repoRoot);
+  }
+
+  // 0b. Format migrations (pcic-k1t3.4): moves and removals the detector computed.
+  if (issue.fileMigrations && issue.fileMigrations.length > 0) {
+    // Only the shapes the loader detector emits; a hand-edited or forged issue gets nothing.
+    if (!issue.fileMigrations.every(isKnownFileMigration)) return changes;
+    // Removing a copy, or moving a rule into .cursor/rules, is applied only when the caller named the finding.
+    if (isOptInMigration(issue) && !options.optIn) return changes;
+    return applyFileMigrations(issue.fileMigrations, repoRoot);
   }
 
   // 1. Missing .promptci/ in .gitignore
@@ -245,9 +350,29 @@ export function isScriptRenameRecipe(issue: PromptCiIssue): boolean {
   return issue.category === 'command_validity' && (issue.fixEdits?.length ?? 0) > 0;
 }
 
-/** True when the finding's recipe is applied only by naming it: {@link isOptInRecipe} or {@link isScriptRenameRecipe}. */
+/**
+ * True for a format migration applied only on an explicit opt-in (pcic-k1t3.4), like the
+ * mirrored-files import (pcic-1ik0.10). Each relies on something the scan cannot check:
+ * - deleting a CLAUDE.md that repeats AGENTS.md: that every Claude Code in use reads AGENTS.md;
+ * - moving the root `.cursorrules`: that nothing the team uses still reads it (the loader
+ *   table does not claim Cursor ignores it, and other tools are reported to read it);
+ * - renaming a `.cursor/rules` `.md` rule to `.mdc`: that the rule was meant to apply
+ *   (the frontmatter it gains says `alwaysApply: true`, and Cursor's Terminal UI reads .md rules).
+ * Only the Junie rename (same text, read by Junie alone) is applied without one.
+ * Keyed on the migration, not on `autoApplySafe`.
+ */
+export function isOptInMigration(issue: PromptCiIssue): boolean {
+  return (issue.fileMigrations ?? []).some(
+    (m) => m.op === 'delete-copy' || m.from === '.cursorrules' || /\.mdc$/i.test(m.to),
+  );
+}
+
+/**
+ * True when the finding's recipe is applied only by naming it: {@link isOptInRecipe},
+ * {@link isScriptRenameRecipe} or {@link isOptInMigration}.
+ */
 export function requiresOptIn(issue: PromptCiIssue): boolean {
-  return isOptInRecipe(issue) || isScriptRenameRecipe(issue);
+  return isOptInRecipe(issue) || isScriptRenameRecipe(issue) || isOptInMigration(issue);
 }
 
 /**

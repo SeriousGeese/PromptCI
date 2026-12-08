@@ -21,7 +21,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as readline from 'node:readline/promises';
 import type { Readable } from 'node:stream';
-import { isWithinRoot } from '@promptci/core';
+import { isWithinRoot, writeTargetWithinRoot } from '@promptci/core';
 import type { FileChange } from '@promptci/core';
 
 /** A group of file changes the user confirms and applies together. */
@@ -203,6 +203,21 @@ export async function applyChangesInteractively(
         continue;
       }
 
+      // pcic-k1t3.4: a format migration removes the file it moved, but only a plain file
+      // inside the repository still holding the text the change was computed from. Checked
+      // for every removal BEFORE anything in the unit is written, so a file edited while the
+      // prompt was open (or swapped for a link) leaves the whole unit unapplied, never half moved.
+      const blocked: string[] = [];
+      for (const change of changes) {
+        if (change.delete && !(await stillDeletable(options.repoRoot, change))) {
+          blocked.push(path.relative(options.repoRoot, path.resolve(options.repoRoot, change.filePath)));
+        }
+      }
+      if (blocked.length > 0) {
+        log(`Not applied: ${blocked.join(', ')} changed since the fix was computed. Re-run to recompute it.`);
+        continue;
+      }
+
       for (const change of changes) {
         // FileChange.filePath is absolute; resolve is a no-op that also guards
         // against a producer handing us a relative path outside the root.
@@ -210,8 +225,28 @@ export async function applyChangesInteractively(
         if (!isWithinRoot(options.repoRoot, resolvedFile)) {
           throw new Error(`Path traversal guard triggered: "${change.filePath}" is outside repo root.`);
         }
+        if (change.delete) {
+          const rel = path.relative(options.repoRoot, resolvedFile);
+          if (!(await stillDeletable(options.repoRoot, change))) {
+            throw new Error(`${rel} changed while this fix was being applied; it was not deleted.`);
+          }
+          await fs.rm(resolvedFile);
+          written.add(resolvedFile);
+          log(`Deleted ${rel}`);
+          continue;
+        }
+        // The directory chain must not lead out of the repository through a link: checked on
+        // the nearest existing ancestor BEFORE mkdir creates anything (a dangling link refuses).
+        if (!writeTargetWithinRoot(options.repoRoot, resolvedFile)) {
+          throw new Error(`Path traversal guard triggered: "${change.filePath}" resolves outside repo root.`);
+        }
         await fs.mkdir(path.dirname(resolvedFile), { recursive: true });
-        await fs.writeFile(resolvedFile, change.newContent, 'utf-8');
+        if (change.create) {
+          // pcic-k1t3.4: a migration target. An existing file is never overwritten.
+          await fs.writeFile(resolvedFile, change.newContent, { encoding: 'utf-8', flag: 'wx' });
+        } else {
+          await fs.writeFile(resolvedFile, change.newContent, 'utf-8');
+        }
         written.add(resolvedFile);
         log(`Applied change to ${path.relative(options.repoRoot, resolvedFile)}`);
       }
@@ -222,6 +257,22 @@ export async function applyChangesInteractively(
   }
 
   return { appliedCount, staleSkippedCount };
+}
+
+/**
+ * True when a `delete` change may still run: the path is inside the root, is a plain
+ * file (not a link), resolves inside the root through every parent, and holds exactly
+ * the text the change was computed from.
+ */
+async function stillDeletable(repoRoot: string, change: FileChange): Promise<boolean> {
+  const file = path.resolve(repoRoot, change.filePath);
+  if (!isWithinRoot(repoRoot, file) || !writeTargetWithinRoot(repoRoot, file)) return false;
+  try {
+    const st = await fs.lstat(file);
+    return st.isFile() && (await fs.readFile(file, 'utf-8')) === change.originalContent;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -238,7 +289,7 @@ function dedupeChangesByFile(changes: FileChange[]): FileChange[] {
     const existing = byPath.get(key);
     if (!existing) {
       byPath.set(key, change);
-    } else if (existing.newContent !== change.newContent) {
+    } else if (existing.newContent !== change.newContent || existing.delete !== change.delete) {
       throw new Error(
         `Conflicting changes for "${change.filePath}": two different rewrites of the same file ` +
           `cannot be applied sequentially. Merge them into one change before applying.`,
@@ -251,6 +302,11 @@ function dedupeChangesByFile(changes: FileChange[]): FileChange[] {
 /** Colored, minimal terminal preview of one file change. */
 function showDiffPreview(change: FileChange, repoRoot: string, log: (msg?: string) => void): void {
   const relPath = path.relative(repoRoot, change.filePath);
+
+  if (change.delete) {
+    log(`File: ${relPath} (deleted)`);
+    return;
+  }
 
   if (change.originalContent === '') {
     log(`File: ${relPath} (new file)`);

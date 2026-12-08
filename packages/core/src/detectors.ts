@@ -38,6 +38,7 @@ import type { FileType, PromptCiIssue } from './types.js';
 import type { RepoContext } from './repo-context.js';
 import { loadModelOf } from './repo-context.js';
 import { perCoverageGroup } from './load-model.js';
+import { detectEffectiveContext } from './effective-context.js';
 
 /**
  * The detectors gated by `INSTRUCTION_FILE_TYPES` read each file on its own, so a
@@ -77,6 +78,11 @@ export const DETECTORS: DetectorDefinition[] = [
   {
     id: 'competing-tech-conflicts',
     run: (context) => detectCompetingTechConflicts(context.files, loadModelOf(context)),
+  },
+  {
+    // pcic-k1t3.2/.4: files an agent will not load (precedence, ignored paths) and format migrations.
+    id: 'effective-context',
+    run: (context) => detectEffectiveContext(loadModelOf(context)),
   },
   {
     id: 'context-bloat',

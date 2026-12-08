@@ -1,3 +1,5 @@
+import type { EffectiveContext } from './effective-context.js';
+
 /** Core data types for PromptCI */
 
 // 'skill' and 'agent' are load-on-demand Claude Code config surfaces
@@ -178,6 +180,20 @@ export type FixEdit = {
   replace: string;
 };
 
+/**
+ * pcic-k1t3.4: one file operation a format-migration recipe performs. Paths are
+ * repo-relative POSIX. The emitting detector computes it; `applyFixRecipe`
+ * re-checks it on disk and refuses (no change at all) when it no longer holds.
+ *
+ * - `move`: write `to` with `from`'s text (after `prepend`, when set) and delete
+ *   `from`. Refused when `to` exists or `from` is gone or a symlink.
+ * - `delete-copy`: delete `path`, which must still have the same text as
+ *   `copyOf` (line endings and trailing whitespace aside).
+ */
+export type FileMigration =
+  | { op: 'move'; from: string; to: string; prepend?: string }
+  | { op: 'delete-copy'; path: string; copyOf: string };
+
 /** See `PromptCiIssue.fingerprintBasis`. */
 export type FingerprintBasis = {
   title: string;
@@ -226,6 +242,17 @@ export type PromptCiIssue = {
    * `isScriptRenameRecipe`).
    */
   fixEdits?: FixEdit[];
+  /**
+   * pcic-k1t3.4: the file moves and removals a format-migration recipe performs
+   * (`.cursorrules` to `.cursor/rules/*.mdc`, a CLAUDE.md copy of AGENTS.md
+   * removed); see {@link FileMigration}. `autoApplySafe` is `true` only for the
+   * `.junie/guidelines.md` rename. The other migrations are opt-in: the fix engine
+   * applies them only when the caller names the finding (`isOptInMigration`,
+   * `requiresOptIn`), and only in the shapes the loader detector emits
+   * (`isKnownFileMigration`). A consumer must honor `FileChange.delete` and
+   * `FileChange.create` on the changes they produce.
+   */
+  fileMigrations?: FileMigration[];
   confidence: number;
   /**
    * Stable identity for a finding whose evidence is a LIST of members (the
@@ -312,6 +339,13 @@ export type ScanReport = {
    * Absent when there are no suppressions.
    */
   suppressedIssues?: PromptCiIssue[];
+  /**
+   * pcic-k1t3.2: per agent, the files it loads on every turn in each working
+   * directory, where Codex stops reading, tokens per turn, and the scanned files
+   * it will not load, with the loader-table reason. Optional: absent on reports
+   * built before core 0.5.0 and on hand-built reports.
+   */
+  effectiveContext?: EffectiveContext;
 };
 
 export type ScanMetrics = {

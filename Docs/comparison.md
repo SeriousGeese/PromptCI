@@ -9,10 +9,10 @@ rely on a row. If a row here is wrong or out of date, please open an issue.
 
 ## Summary
 
-- **PromptCI** is built to gate CI. You commit a baseline, and the GitHub Action fails a pull request
-  only when it makes instruction health worse than the base branch. It also checks instructions
-  against the rest of the repository. It is deterministic, makes no LLM calls and never uploads your
-  files.
+- **PromptCI** is built to gate CI. You commit a baseline, and the GitHub Action can fail a pull
+  request when it makes instruction health worse than the base branch, while optionally applying a
+  severity threshold. It also checks instructions against the rest of the repository. It is
+  deterministic, makes no LLM calls and never uploads your files.
 - **[AgentLint][al-repo]** is ahead on breadth. It documents 51 deterministic core checks, plus opt-in
   checks that spawn AI subagents. It ships more surfaces: a CLI, a Claude Code plugin, a GitHub
   Action (its README says it is listed on the Marketplace), a free web linter and a remote MCP

@@ -6,6 +6,7 @@
 import * as path from 'node:path';
 import { buildRepoContext, loadModelOf } from './repo-context.js';
 import { buildLoadModel, largestContext } from './load-model.js';
+import { buildEffectiveContext } from './effective-context.js';
 import type { RepoContext } from './repo-context.js';
 import { runDetectors } from './detectors.js';
 import { parseSuppressions, buildValidationIssues, applySuppressions, blankFileFindingSuppressions } from './suppression.js';
@@ -24,6 +25,12 @@ function headlineFiles(context: RepoContext): InstructionFile[] {
   if (!model) return context.files.filter((file) => !(context.unloadedReferenceDocs ?? []).includes(file));
   // The fallback model has one context too, without commands, prompts or plans.
   return [...(largestContext(model)?.files ?? [])];
+}
+
+/** The effective-context view, or nothing for a hand-built context with no load model. */
+function effectiveContextOf(context: RepoContext): Pick<ScanReport, 'effectiveContext'> {
+  const model = loadModelOf(context) as ReturnType<typeof loadModelOf> | undefined;
+  return model ? { effectiveContext: buildEffectiveContext(model) } : {};
 }
 
 /**
@@ -133,6 +140,8 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
     ],
     issues: active,
     topFixes,
+    // pcic-k1t3.2: what each agent loads, per working directory, and what it ignores.
+    ...effectiveContextOf(context),
     newIssues,
     baselinedIssues,
     suppressedIssues: suppressed.length > 0 ? suppressed : undefined,
