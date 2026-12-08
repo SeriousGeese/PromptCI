@@ -425,24 +425,53 @@ const NEGATION_RE = /\b(?:not|never|don'?t|doesn'?t|do\s+not|does\s+not|avoid|no
 const CONTRACTION_BEFORE_RE = /\b(?:doesn'?t|does\s+not|won'?t|aren'?t|isn'?t|needn'?t|mustn'?t|shouldn'?t|cannot|can'?t)\b[^.;:!?\n]{0,40}$/i;
 
 /**
- * A comma that turns from one clause to the next (#332): ", so ...", ", hence ...", or a comma directly before
- * an imperative claim that closes a complete negated clause ("We can't use ESM, use CommonJS"). A negation
- * before such a comma does not govern the claim after it. A comma in a list (", or using CommonJS") or around
- * an aside ("We won't, for now, use CommonJS") is not a turn, so its negation still applies.
+ * A boundary that turns from one clause to the next (#332, #343): ", so ...", "... but use CommonJS", "... — use
+ * CommonJS", or a comma before a new clause ("We can't use ESM, we use CommonJS"). A negation before such a
+ * boundary does not govern the claim after it. A comma in a list (", or using CommonJS") or around an aside
+ * ("We won't, for now, use CommonJS") is not a turn, so its negation still applies.
  */
 const TURN_TAIL_RE = /^\s*(?:so|hence|therefore|thus|then|instead)\b[^,]*$/i;
+/** Where one comma-, dash- or "but"-delimited segment ends: a comma, an em dash, a spaced en dash or hyphen, or "but". */
+const SEGMENT_END_RE = /,|\u2014|\s\u2013\s|\s--?\s|\bbut\b/gi;
+/**
+ * The text between a boundary and a claim when it opens a new clause: an optional conjunction, an optional
+ * quote, then up to four plain words ("we", "always", "you must", "source files"), or nothing at all.
+ */
+const CLAUSE_START_RE = /^\s*(?:(?:and|so|yet|then|instead|rather|hence|thus|therefore)\s*,?\s+)?["'`\u201c]?((?:[a-z][\w'-]{0,30}\s+){0,4})["'`\u201c]?$/i;
+/** Words that keep the text after a comma inside the clause before it: lists, conditions, comparisons, prepositions. */
+const NOT_A_CLAUSE_START_RE = /\b(?:or|nor|neither|either|if|unless|whether|when|whenever|while|like|as|than|less|let|alone|for|of|from|in|on|at|by|with|without|except|until|because|since|although|though)\b/i;
+/** A claim that can open a clause by itself: an imperative ("use CommonJS", "keep CJS"). */
 const IMPERATIVE_START_RE = /^(?:use|write|prefer|stick|keep)\b/i;
-/** A negation with words after it inside one comma-delimited segment: the negated clause is complete. */
-const NEGATED_CLAUSE_RE = /\b(?:not|never|don'?t|doesn'?t|do\s+not|does\s+not|avoid|cannot|can'?t|won'?t|aren'?t|isn'?t|needn'?t|mustn'?t|shouldn'?t)\s+\S/i;
-/** The text before a match from the last clause-turning comma on, or all of it when there is none. */
+/** A claim that can follow a subject or adverb: a finite verb or the bare module name ("we use CommonJS", "always CommonJS only"). */
+const FINITE_START_RE = /^(?:use|uses|write|writes|prefer|prefers|stick|sticks|keep|keeps|is|are|CommonJS|CJS)\b/i;
+/** Any negation, for finding the segment a turn would leave behind. */
+const SEGMENT_NEGATION_RE = /\b(?:not?|never|don'?t|doesn'?t|do\s+not|does\s+not|avoid|instead\s+of|rather\s+than|no\s+longer|without|cannot|can'?t|won'?t|aren'?t|isn'?t|needn'?t|mustn'?t|shouldn'?t)\b/gi;
+/** A segment that ends on a conjunction or "to" goes on past its boundary ("Never use ESM or, worse, ..."). */
+const DANGLING_RE = /\b(?:or|nor|and|to)\s*$/i;
+
+/** True when the last negation in `segment` has words after it, so the negated clause is complete ("We can't use ESM"). */
+function completeNegation(segment: string): boolean | undefined {
+  let last: RegExpMatchArray | undefined;
+  for (const m of segment.matchAll(SEGMENT_NEGATION_RE)) last = m;
+  if (!last) return undefined;
+  return /\S/.test(segment.slice(last.index! + last[0].length)) && !DANGLING_RE.test(segment);
+}
+
+/** The text before a match from the last clause-turning boundary on, or all of it when there is none. */
 function sinceTurn(before: string, match: string): string {
-  const comma = before.lastIndexOf(',');
-  if (comma < 0) return before;
-  const tail = before.slice(comma + 1);
+  const ends = [...before.matchAll(SEGMENT_END_RE)];
+  const last = ends.at(-1);
+  if (!last) return before;
+  const tail = before.slice(last.index + last[0].length);
   if (TURN_TAIL_RE.test(tail)) return tail;
-  if (tail.trim() === '' && IMPERATIVE_START_RE.test(match)) {
-    const segment = before.slice(before.lastIndexOf(',', comma - 1) + 1, comma);
-    if (NEGATED_CLAUSE_RE.test(segment)) return tail;
+  const start = CLAUSE_START_RE.exec(tail);
+  if (!start || NOT_A_CLAUSE_START_RE.test(tail)) return before;
+  if (!(start[1] ? FINITE_START_RE : IMPERATIVE_START_RE).test(match)) return before;
+  // The nearest segment with a negation decides: a complete negated clause ends there; asides in between are skipped.
+  for (let i = ends.length - 1; i >= 0; i--) {
+    const from = i > 0 ? ends[i - 1]!.index + ends[i - 1]![0].length : 0;
+    const complete = completeNegation(before.slice(from, ends[i]!.index));
+    if (complete !== undefined) return complete ? tail : before;
   }
   return before;
 }
@@ -467,8 +496,8 @@ function clauseAround(line: string, start: number, end: number): string {
 /**
  * True when some match of `re` on the line is a positive claim (#321): every match is judged, not only the
  * first, so ".mts files must not use require; .mts files are CommonJS" is read on its second clause. A match
- * is rejected when a negation governs the text before it in its clause (a clause-turning comma ends that
- * reach, #332), when `span` is set and a negation
+ * is rejected when a negation governs the text before it in its clause (a clause-turning boundary ends that
+ * reach, #332, #343), when `span` is set and a negation
  * sits inside the match, or when `skip` holds for the match's clause.
  */
 function anyClaim(line: string, re: RegExp, opts: { span?: boolean; skip?: (clause: string) => boolean } = {}): boolean {

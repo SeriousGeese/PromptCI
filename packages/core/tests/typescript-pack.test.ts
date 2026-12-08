@@ -392,6 +392,50 @@ describe('TypeScript pack: tsconfig module and .mts / .cts (#300)', () => {
     expect(await ids(files({ module: 'nodenext' }, text))).toEqual([]);
   });
 
+  it.each([
+    "Don't use ESM, but use CommonJS.",
+    'Don\'t use ESM \u2014 use CommonJS.',
+    'Don\'t use ESM\u2014use CommonJS.',
+    "Don't use ESM - use CommonJS.",
+    "Don't use ESM but use CommonJS.",
+    "We can't use ESM, we use CommonJS.",
+    "We can't use ESM, and use CommonJS.",
+    "We can't use ESM, so, use CommonJS.",
+    "ESM isn't supported here, sadly, use CommonJS.",
+    "Don't use ESM, always use CommonJS.",
+    "Never use ESM, always use CommonJS.",
+    "Don't use ESM, source files use CommonJS.",
+    "Don't use ESM, you must use CommonJS.",
+    'Don\'t use ESM, "use CommonJS".',
+    "Don't use ESM, `use CommonJS`.",
+    "Never commit build output, and since ESM won't load, sadly, use CommonJS.",
+  ])('reads %j as a CommonJS claim: a negation does not reach past ", but", a dash or a new clause (#343)', async (text) => {
+    expect(await ids(files({ module: 'esnext' }, text))).toEqual([MODULE]);
+    expect(await ids(files({ module: 'esnext' }, text, 'module'))).toEqual([MODULE]);
+  });
+
+  it.each([
+    "Don't use CommonJS, so use ES modules.",
+    "We won't, for now, use CommonJS.",
+    "We can't use ESM, or CommonJS.",
+    'Never, ever, use CommonJS.',
+    "Don't, use CommonJS.",
+    'We don\'t \u2014 for now \u2014 use CommonJS.',
+    "Don't \u2014 use CommonJS.",
+    "We don't, and won't, use CommonJS.",
+    'Never use ESM or, worse, use CommonJS.',
+    "Don't use ESM, we never use CommonJS.",
+    "Don't use ESM, or even use CommonJS.",
+    "Don't use ESM, if you use CommonJS.",
+    "We can't use ESM, let alone use CommonJS.",
+    "We don't allow barrels, default exports using CommonJS.",
+    "Don't use require, but also never use CommonJS.",
+    'Never commit secrets, never edit generated code, and never, ever, use CommonJS.',
+  ])('still reads %j as negated (#343 clean twins)', async (text) => {
+    expect(await ids(files({ module: 'esnext' }, text))).toEqual([]);
+    expect(await ids(files({ module: 'esnext' }, text, 'module'))).toEqual([]);
+  });
+
   it('judges every match on a line, not only the first (#321)', async () => {
     expect(await ids(files({ module: 'nodenext' }, '.mts files must not use require; .mts files are CommonJS.'))).toEqual([MODULE]);
     // One finding, from the .mts check: the package-type check does not judge a clause naming a fixed-format extension.
@@ -481,7 +525,7 @@ describe('TypeScript pack: registry and fixtures', () => {
     expect(drift.find((i) => i.id === MODULE)!.locations.map((l) => l.startLine)).toEqual([10]);
     const esnext = await at('fixture-typescript-esnext-commonjs');
     expect(esnext.map((i) => i.id)).toEqual([MODULE]);
-    expect(esnext[0]!.locations.map((l) => l.startLine)).toEqual([10, 11, 12]);
+    expect(esnext[0]!.locations.map((l) => l.startLine)).toEqual([10, 11, 12, 13, 14]);
     expect(await at('fixture-typescript-module-drift-clean')).toEqual([]);
     expect(await at('fixture-typescript-esnext-commonjs-clean')).toEqual([]);
   });
