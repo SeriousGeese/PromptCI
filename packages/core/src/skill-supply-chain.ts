@@ -981,9 +981,11 @@ const URL_STEP_RE =
  */
 const URL_CLAUSE_END_RE = new RegExp(
   String.raw`^[)\]>]{0,2}\s{0,3}` +
-    // A closed form: "for (the|more) background", optionally "on|about|of|regarding" + 3 words.
-    String.raw`(?:for\s{1,5}(?:(?:the|more)\s{1,5})?(?:guidance|details|background|reference|context|information|reading)` +
-    String.raw`(?:\s{1,5}(?:on|about|of|regarding)(?:\s{1,5}[\w'-]{1,20}){1,3})?)?` +
+    // A closed form: "for more", "for (the) background", optionally "on|about" + 3 plain words.
+    String.raw`(?:for\s{1,5}(?:the\s{1,5})?` +
+    String.raw`(?:more(?:\s{1,5}(?:info|information|guidance|details|background|reading))?|` +
+    String.raw`guidance|details|background|reference|context|info|information|reading)` +
+    String.raw`(?:\s{1,5}(?:on|about)(?:\s{1,5}(?!(?:it|you|your|now|next|task|what)\b)[\w'-]{1,20}){1,3})?)?` +
     String.raw`\s{0,3}[.!?]?\s{0,3}$`,
   'i',
 );
