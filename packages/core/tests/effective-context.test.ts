@@ -315,6 +315,18 @@ describe('format migrations (pcic-k1t3.4)', () => {
     expect(isKnownFileMigration({ op: 'move', from: 'packages/web/.cursor/rules/sub/api.MD', to: 'packages/web/.cursor/rules/sub/api.mdc' })).toBe(true);
     expect(isKnownFileMigration({ op: 'move', from: '.cursorrules', to: CURSORRULES_MIGRATION_TARGET, prepend: '---\ndescription: Project rules\nalwaysApply: true\n---\n\n' })).toBe(true);
     expect(isKnownFileMigration({ op: 'delete-copy', path: 'CLAUDE.md', copyOf: 'AGENTS.md' })).toBe(true);
+    // No wider than the detector: a README under .cursor/rules, or another case of `.cursor`, is not a rule.
+    expect(isKnownFileMigration({ op: 'move', from: '.cursor/rules/README.md', to: '.cursor/rules/README.mdc' })).toBe(false);
+    expect(isKnownFileMigration({ op: 'move', from: '.CURSOR/rules/x.md', to: '.CURSOR/rules/x.mdc' })).toBe(false);
+  });
+
+  it('quotes a rule file name that is not plain words in the frontmatter it adds, and the rename still applies', async () => {
+    const root = repo({ '.cursorrules': 'Use pnpm.\n', '.cursor/rules/notes #1.md': 'Prefer named exports.\n', 'package.json': '{"name":"x"}' });
+    const [finding] = byIdPrefix(await scan({ repoPath: root }), 'loader-cursor-md-rule-ignored');
+    expect(await applyAll(finding!, root, true)).toBe(2);
+    expect(fs.readFileSync(path.join(root, '.cursor/rules/notes #1.mdc'), 'utf8')).toBe(
+      '---\ndescription: "Migrated from notes #1.md"\nalwaysApply: true\n---\n\nPrefer named exports.\n',
+    );
   });
 
   describe('links (pcic-k1t3.4)', () => {

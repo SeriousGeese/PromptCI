@@ -203,6 +203,21 @@ export async function applyChangesInteractively(
         continue;
       }
 
+      // pcic-k1t3.4: a format migration removes the file it moved, but only a plain file
+      // inside the repository still holding the text the change was computed from. Checked
+      // for every removal BEFORE anything in the unit is written, so a file edited while the
+      // prompt was open (or swapped for a link) leaves the whole unit unapplied, never half moved.
+      const blocked: string[] = [];
+      for (const change of changes) {
+        if (change.delete && !(await stillDeletable(options.repoRoot, change))) {
+          blocked.push(path.relative(options.repoRoot, path.resolve(options.repoRoot, change.filePath)));
+        }
+      }
+      if (blocked.length > 0) {
+        log(`Not applied: ${blocked.join(', ')} changed since the fix was computed. Re-run to recompute it.`);
+        continue;
+      }
+
       for (const change of changes) {
         // FileChange.filePath is absolute; resolve is a no-op that also guards
         // against a producer handing us a relative path outside the root.
@@ -211,20 +226,9 @@ export async function applyChangesInteractively(
           throw new Error(`Path traversal guard triggered: "${change.filePath}" is outside repo root.`);
         }
         if (change.delete) {
-          // pcic-k1t3.4: a format migration removes the file it moved, but only a plain
-          // file still holding the text the change was computed from: a copy edited while
-          // the prompt was open, or swapped for a link, is left alone.
           const rel = path.relative(options.repoRoot, resolvedFile);
-          let current: string | undefined;
-          try {
-            const st = await fs.lstat(resolvedFile);
-            current = st.isFile() ? await fs.readFile(resolvedFile, 'utf-8') : undefined;
-          } catch {
-            current = undefined;
-          }
-          if (current !== change.originalContent) {
-            log(`Not deleted: ${rel} changed since the fix was computed. Remove it yourself if you still want to.`);
-            continue;
+          if (!(await stillDeletable(options.repoRoot, change))) {
+            throw new Error(`${rel} changed while this fix was being applied; it was not deleted.`);
           }
           await fs.rm(resolvedFile);
           written.add(resolvedFile);
@@ -253,6 +257,22 @@ export async function applyChangesInteractively(
   }
 
   return { appliedCount, staleSkippedCount };
+}
+
+/**
+ * True when a `delete` change may still run: the path is inside the root, is a plain
+ * file (not a link), resolves inside the root through every parent, and holds exactly
+ * the text the change was computed from.
+ */
+async function stillDeletable(repoRoot: string, change: FileChange): Promise<boolean> {
+  const file = path.resolve(repoRoot, change.filePath);
+  if (!isWithinRoot(repoRoot, file) || !writeTargetWithinRoot(repoRoot, file)) return false;
+  try {
+    const st = await fs.lstat(file);
+    return st.isFile() && (await fs.readFile(file, 'utf-8')) === change.originalContent;
+  } catch {
+    return false;
+  }
 }
 
 /**

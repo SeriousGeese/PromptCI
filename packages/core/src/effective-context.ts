@@ -273,7 +273,9 @@ function claudeAgentsNotRead(model: LoadModel, ctx: EffectiveContext): PromptCiI
 
 /** Frontmatter a rule file migrated to `.mdc` gets when it has none: applied on every request, as a `.md` rule is in the Terminal UI. */
 function mdcFrontmatter(description: string): string {
-  return `---\ndescription: ${description}\nalwaysApply: true\n---\n\n`;
+  // A file name can hold `: `, `#` or a line break: quote anything but plain words (a JSON string is a YAML scalar).
+  const value = /^[\w .()-]+$/.test(description) ? description : JSON.stringify(description);
+  return `---\ndescription: ${value}\nalwaysApply: true\n---\n\n`;
 }
 
 function cursorMdRules(model: LoadModel): PromptCiIssue[] {
