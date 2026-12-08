@@ -60,7 +60,8 @@ export const TOOLS = [
     title: 'Check a command',
     description:
       'Check whether a shell command exists in this repository before running it: a package.json script (npm, pnpm, yarn, bun), ' +
-      'a make target, or a file it runs. Returns ok, missing, wrong-directory or unchecked, with what was found. Runs nothing.',
+      'a make target, or a file it runs. Returns ok, missing, wrong-directory or unchecked, with what was found. Runs nothing. ' +
+      'ok means nothing it checks appears missing; paths outside the repository and system commands are not checked.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -190,10 +191,13 @@ export async function handle(message: unknown, root: string, version: string): P
   const req = message as Request;
   const isNotification = !('id' in message);
   const id: JsonRpcId = typeof req.id === 'string' || typeof req.id === 'number' ? req.id : null;
+  // MCP request ids are strings or numbers; null or anything else is an invalid request.
+  if (!isNotification && id === null) return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request: id must be a string or number' } };
   const ok = (result: Json): Response | undefined => (isNotification ? undefined : { jsonrpc: '2.0', id, result });
   const fail = (code: number, msg: string): Response | undefined => (isNotification ? undefined : { jsonrpc: '2.0', id, error: { code, message: msg } });
-  if (req.params !== undefined && !isObject(req.params)) return fail(-32602, 'params must be an object');
-  const params = (req.params ?? {}) as Record<string, unknown>;
+  const known = ['initialize', 'ping', 'tools/list', 'tools/call'].includes(req.method);
+  if (known && req.params !== undefined && !isObject(req.params)) return fail(-32602, 'params must be an object');
+  const params = (isObject(req.params) ? req.params : {}) as Record<string, unknown>;
 
   switch (req.method) {
     case 'initialize': {
@@ -218,6 +222,12 @@ export async function handle(message: unknown, root: string, version: string): P
       if (!handler) return fail(-32602, `Unknown tool: ${String(name)}`);
       const args = params.arguments ?? {};
       if (!isObject(args)) return fail(-32602, 'arguments must be an object');
+      const tool = TOOLS.find((t) => t.name === name)!;
+      const allowed: readonly string[] = Object.keys(tool.inputSchema.properties);
+      const unknown = Object.keys(args).filter((k) => !allowed.includes(k));
+      if (unknown.length > 0) {
+        return ok({ content: [{ type: 'text', text: `unknown argument${unknown.length === 1 ? '' : 's'}: ${unknown.join(', ')}; expected ${allowed.join(', ')}` }], isError: true });
+      }
       try {
         const result = await handler(root, args);
         return ok({ content: [{ type: 'text', text: JSON.stringify(result, null, 2) }], structuredContent: result, isError: false });

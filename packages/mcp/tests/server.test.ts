@@ -9,7 +9,10 @@ import * as path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { handle, resolveInside, serve, ToolError, TOOLS, MAX_MESSAGE_BYTES } from '../src/server.js';
 import type { Response } from '../src/server.js';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from '../src/args.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let repo: string;
 let outside: string;
@@ -63,6 +66,21 @@ describe('MCP lifecycle', () => {
     expect((await handle({ jsonrpc: '2.0', id: 7, method: 'ping', params: [1] }, repo, '1'))!.error!.code).toBe(-32602);
     expect((await call(8, 'write_file'))!.error!.code).toBe(-32602);
     expect((await call(9, 'toString'))!.error!.code).toBe(-32602);
+    expect(await handle({ jsonrpc: '2.0', id: null, method: 'ping' }, repo, '1')).toMatchObject({ id: null, error: { code: -32600 } });
+    expect(await handle({ jsonrpc: '2.0', id: { a: 1 }, method: 'ping' }, repo, '1')).toMatchObject({ id: null, error: { code: -32600 } });
+    expect((await handle({ jsonrpc: '2.0', id: 10, method: 'resources/list', params: [] }, repo, '1'))!.error!.code).toBe(-32601);
+  });
+
+  it('refuses arguments a tool does not declare', async () => {
+    const r = result(await call(30, 'scan', { unknownProp: 1 }));
+    expect(r.isError).toBe(true);
+    expect(r.content[0]!.text).toBe('unknown argument: unknownProp; expected path, minSeverity');
+  });
+
+  it('versions in lockstep with the CLI and core', () => {
+    const version = (p: string) => (JSON.parse(fs.readFileSync(path.resolve(__dirname, p), 'utf8')) as { version: string }).version;
+    expect(version('../package.json')).toBe(version('../../cli/package.json'));
+    expect(version('../package.json')).toBe(version('../../core/package.json'));
   });
 });
 
