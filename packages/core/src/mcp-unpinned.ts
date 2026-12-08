@@ -241,6 +241,10 @@ function judgePython(runner: string, args: string[], valueFlags: ReadonlySet<str
   return reason ? { runner, reference: spec, reason } : undefined;
 }
 
+/** A published-port spec (`8080:80`, `127.0.0.1:8080:80`, `[::1]:53:53/udp`, `8000-8010:80-90`), never an image. */
+const PORT_SPEC_RE =
+  /^(?:(?:\d{1,3}\.){3}\d{1,3}:|\[[0-9a-f:]{2,39}\]:)?\d{1,5}(?:-\d{1,5})?(?::\d{1,5}(?:-\d{1,5})?)?(?:\/(?:tcp|udp|sctp))?$/i;
+
 function judgeDocker(runner: string, args: string[]): UnpinnedLaunch | undefined {
   let rest = afterGlobals(args, DOCKER_GLOBAL_VALUE_FLAGS);
   if (rest[0] === 'container') rest = rest.slice(1);
@@ -249,16 +253,20 @@ function judgeDocker(runner: string, args: string[]): UnpinnedLaunch | undefined
   const { positional, firstAt } = parseArgv(runArgs, DOCKER_VALUE_FLAGS, true);
   let image = positional[0];
   if (!image || image.includes('$')) return undefined;
-  // After a flag this rule does not know, a bare word may be that flag's value, not the image. When it
-  // is the last argument it must be the image; when an image-like word follows, that is the image.
+  // After a flag this rule does not know, a bare word (or a port spec) may be that flag's value, not
+  // the image. When it is the last argument, or a path follows (the container's command), it is the
+  // image; when an image-like word follows instead, that word is the image.
   const before = runArgs[firstAt - 1];
-  if (before && isUnknownDockerFlag(before) && !/[/:@]/.test(image)) {
+  if (before && isUnknownDockerFlag(before) && (!/[/:@]/.test(image) || PORT_SPEC_RE.test(image))) {
     const next = runArgs[firstAt + 1];
-    if (next !== undefined) {
-      if (next.startsWith('-') || !/[/:@]/.test(next) || next.includes('$')) return undefined;
+    if (next === undefined || /^[/.]/.test(next)) {
+      if (PORT_SPEC_RE.test(image)) return undefined;
+    } else {
+      if (next.startsWith('-') || !/[/:@]/.test(next) || next.includes('$') || PORT_SPEC_RE.test(next)) return undefined;
       image = next;
     }
   }
+  if (PORT_SPEC_RE.test(image)) return undefined;
   const reason = unpinnedImage(image);
   return reason ? { runner, reference: image, reason } : undefined;
 }

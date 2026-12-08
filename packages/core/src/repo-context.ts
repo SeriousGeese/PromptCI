@@ -12,6 +12,9 @@ import { readMakefile } from './makefile.js';
 import type { MakefileFacts } from './makefile.js';
 import { isOnDemandFileType, isSeparatelyAuditedFileType } from './types.js';
 import { AGENT_LABELS, agentLoadedFiles, alwaysLoadedFiles, buildLoadModel, largestContext } from './load-model.js';
+import type { LoadExtras } from './load-model.js';
+import { inlineImports } from './reference-docs.js';
+import { fileIdPath } from './finding-id.js';
 import { ruleActivation } from './rule-activation.js';
 import type { LoadModel } from './load-model.js';
 import { splitReferenceDocs } from './reference-docs.js';
@@ -149,11 +152,13 @@ export type RepoContext = {
    * `loadModelOf(context)` builds one for them.
    */
   loadModel?: LoadModel;
+  /** What the load model counts besides the scanned files (#272): unscanned import targets, skill and command listings. */
+  loadExtras?: LoadExtras;
 };
 
 /** The context's load model, built from its files when a hand-built context carries none. */
-export function loadModelOf(context: Pick<RepoContext, 'files' | 'aliasFiles' | 'loadModel'>): LoadModel {
-  return context.loadModel ?? buildLoadModel(context.files, context.aliasFiles ?? []);
+export function loadModelOf(context: Pick<RepoContext, 'files' | 'aliasFiles' | 'loadModel' | 'loadExtras'>): LoadModel {
+  return context.loadModel ?? buildLoadModel(context.files, context.aliasFiles ?? [], context.loadExtras ?? {});
 }
 
 const LOCKFILES = [
@@ -406,6 +411,54 @@ export function isExcludedPath(posix: string, exclude: string[]): boolean {
  * and reports oversized or binary skills on its own).
  */
 async function readSkillFile(repoRoot: string, relativePath: string, absPath: string): Promise<InstructionFile | undefined> {
+  return readTextFileAs(repoRoot, relativePath, absPath, 'skill');
+}
+
+/** How many unscanned import targets one scan reads at most (#272). */
+const MAX_EXTERNAL_IMPORTS = 100;
+/** Import hops followed from a scanned file: Gemini CLI's five, which covers Claude Code's four. */
+const EXTERNAL_IMPORT_HOPS = 5;
+
+/**
+ * #272: files an `@` import pulls in that discovery did not find (`@docs/architecture.md`),
+ * read inside the repository root under the scanner's size and binary guards and the
+ * `exclude` list. The load model decides which agent loads each; detectors never see them.
+ */
+async function readExternalImports(
+  repoRoot: string,
+  seeds: readonly InstructionFile[],
+  known: ReadonlySet<string>,
+  exclude: string[],
+): Promise<InstructionFile[]> {
+  const out: InstructionFile[] = [];
+  const seen = new Set<string>(known);
+  let frontier = [...seeds];
+  for (let hop = 1; hop <= EXTERNAL_IMPORT_HOPS && frontier.length > 0; hop++) {
+    const next: InstructionFile[] = [];
+    for (const file of frontier) {
+      for (const target of inlineImports(fileIdPath(file), file.content)) {
+        if (seen.has(target) || target.startsWith('../') || isExcludedPath(target, exclude)) continue;
+        seen.add(target);
+        if (out.length >= MAX_EXTERNAL_IMPORTS) return out;
+        // Symlink-aware: a committed link whose target leaves the repository is not read.
+        if (!resolveReadableWithinRoot(repoRoot, target)) continue;
+        const read = await readTextFileAs(repoRoot, target, path.resolve(repoRoot, target), 'unknown');
+        if (!read) continue;
+        out.push(read);
+        next.push(read);
+      }
+    }
+    frontier = next;
+  }
+  return out;
+}
+
+async function readTextFileAs(
+  repoRoot: string,
+  relativePath: string,
+  absPath: string,
+  fileType: InstructionFile['fileType'],
+): Promise<InstructionFile | undefined> {
   let buffer: Buffer;
   try {
     const stat = await fs.stat(resolveWithinRoot(repoRoot, relativePath));
@@ -421,7 +474,7 @@ async function readSkillFile(repoRoot: string, relativePath: string, absPath: st
   return {
     path: absPath,
     relativePath,
-    fileType: 'skill',
+    fileType,
     content,
     sections: parseSections(content, absPath, relativePath),
     lineCount: lines.length,
@@ -442,7 +495,8 @@ export function buildMetrics(
   model: LoadModel,
 ): ScanMetrics {
   const largest = largestContext(model);
-  const contextFiles = largest?.files ?? [];
+  // Imported files the scan did not discover are loaded every turn too (#272).
+  const contextFiles = [...(largest?.files ?? []), ...(largest?.external ?? [])];
   const metrics: ScanMetrics = {
     estimatedInstructionTokens: largest?.tokens ?? 0,
     instructionFileCount: contextFiles.length,
@@ -462,7 +516,7 @@ export function buildMetrics(
       return {
         agent: AGENT_LABELS[agent],
         ...(own.cwd !== '' ? { cwd: own.cwd } : {}),
-        fileCount: own.files.length,
+        fileCount: own.files.length + (own.external?.length ?? 0),
         estimatedTokens: own.tokens,
       };
     });
@@ -566,8 +620,15 @@ export async function buildRepoContext(input: ScanInput): Promise<RepoContext> {
 
   // A README or CONTRIBUTING no always-loaded file imports is scanned but never loaded by an agent (pcic-5rop.110): walked once per scan.
   const referenceSplit = splitReferenceDocs(files, aliasFiles);
+  // #272: import targets discovery did not find, and the skills and commands an agent lists every turn.
+  const known = new Set([...scanned, ...aliasFiles, ...onDemandFiles].map((f) => fileIdPath(f)));
+  const external = await readExternalImports(repoRoot, [...files, ...aliasFiles], known, input.exclude ?? []);
+  const loadExtras: LoadExtras = {
+    ...(external.length > 0 ? { external } : {}),
+    listed: [...files, ...onDemandFiles].filter((f) => f.fileType === 'command' || f.fileType === 'skill'),
+  };
   // Which files each agent holds in context (#270): built once, shared by every detector.
-  const loadModel = buildLoadModel(files, aliasFiles);
+  const loadModel = buildLoadModel(files, aliasFiles, loadExtras);
 
   return {
     repoRoot,
@@ -585,6 +646,7 @@ export async function buildRepoContext(input: ScanInput): Promise<RepoContext> {
     unloadedReferenceDocs: referenceSplit.reference,
     metrics: buildMetrics(files, onDemandFiles, loadModel),
     loadModel,
+    loadExtras,
     // A targetModel preset scales the context-bloat thresholds to that model's
     // window, but an explicit budget (flag or config) always wins over it.
     contextBudget: input.contextBudget ?? modelPreset?.contextBudget,
