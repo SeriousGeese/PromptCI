@@ -101,6 +101,79 @@ describe('applyChangesInteractively', () => {
     expect(await fs.readFile(from, 'utf-8')).toBe('Use pnpm.\n');
   });
 
+  it('never deletes a file whose text changed since the fix was computed, and says so', async () => {
+    const copy = path.join(dir, 'CLAUDE.md');
+    await fs.writeFile(copy, 'Same.\n\nClaude-only note.\n', 'utf-8');
+    const removal: ApplyUnit = { changes: [{ filePath: copy, originalContent: 'Same.\n', newContent: '', delete: true }] };
+    await applyChangesInteractively([removal], { repoRoot: dir, interactive: false, log });
+    expect(await fs.readFile(copy, 'utf-8')).toBe('Same.\n\nClaude-only note.\n');
+    expect(logs.join('\n')).toContain('Not deleted: CLAUDE.md changed since the fix was computed');
+  });
+
+  describe('links out of the repository (pcic-k1t3.4)', () => {
+    let outside: string;
+    beforeEach(async () => {
+      outside = await fs.mkdtemp(path.join(os.tmpdir(), 'promptci-apply-outside-'));
+    });
+    afterEach(async () => {
+      await fs.rm(outside, { recursive: true, force: true });
+    });
+    const move = (to: string, from: string): ApplyUnit => ({
+      changes: [
+        { filePath: to, originalContent: '', newContent: 'Use pnpm.\n', create: true },
+        { filePath: from, originalContent: 'Use pnpm.\n', newContent: '', delete: true },
+      ],
+    });
+
+    it('refuses a migration target under a linked .cursor directory before creating anything', async (ctx) => {
+      const from = path.join(dir, '.cursorrules');
+      await fs.writeFile(from, 'Use pnpm.\n', 'utf-8');
+      try {
+        await fs.symlink(outside, path.join(dir, '.cursor'), 'junction');
+      } catch {
+        ctx.skip(); // no permission to make links here
+        return;
+      }
+      const to = path.join(dir, '.cursor', 'rules', 'project-rules.mdc');
+      await expect(applyChangesInteractively([move(to, from)], { repoRoot: dir, interactive: false, log })).rejects.toThrow(/Path traversal/);
+      // The realpath check runs before mkdir: no `rules` directory appeared outside.
+      expect(await fs.readdir(outside)).toEqual([]);
+      expect(await fs.readFile(from, 'utf-8')).toBe('Use pnpm.\n');
+    });
+
+    it('refuses a migration target that is a dangling link', async (ctx) => {
+      const from = path.join(dir, '.cursorrules');
+      await fs.writeFile(from, 'Use pnpm.\n', 'utf-8');
+      const to = path.join(dir, '.cursor', 'rules', 'project-rules.mdc');
+      await fs.mkdir(path.dirname(to), { recursive: true });
+      try {
+        await fs.symlink(path.join(outside, 'planted.mdc'), to, 'file');
+      } catch {
+        ctx.skip(); // no permission to make links here
+        return;
+      }
+      await expect(applyChangesInteractively([move(to, from)], { repoRoot: dir, interactive: false, log })).rejects.toThrow(/Path traversal/);
+      expect(await fs.readdir(outside)).toEqual([]);
+      expect(await fs.readFile(from, 'utf-8')).toBe('Use pnpm.\n');
+    });
+
+    it('never deletes a link in place of the file the change was computed from', async (ctx) => {
+      const target = path.join(outside, 'AGENTS.md');
+      await fs.writeFile(target, 'Same.\n', 'utf-8');
+      const copy = path.join(dir, 'CLAUDE.md');
+      try {
+        await fs.symlink(target, copy, 'file');
+      } catch {
+        ctx.skip(); // no permission to make links here
+        return;
+      }
+      const removal: ApplyUnit = { changes: [{ filePath: copy, originalContent: 'Same.\n', newContent: '', delete: true }] };
+      await applyChangesInteractively([removal], { repoRoot: dir, interactive: false, log });
+      expect((await fs.lstat(copy)).isSymbolicLink()).toBe(true);
+      expect(logs.join('\n')).toContain('Not deleted');
+    });
+  });
+
   it('rejects a delete and a rewrite of the same file in one unit', async () => {
     const file = path.join(dir, 'CLAUDE.md');
     await fs.writeFile(file, 'old\n', 'utf-8');

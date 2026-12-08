@@ -21,7 +21,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as readline from 'node:readline/promises';
 import type { Readable } from 'node:stream';
-import { isWithinRoot } from '@promptci/core';
+import { isWithinRoot, writeTargetWithinRoot } from '@promptci/core';
 import type { FileChange } from '@promptci/core';
 
 /** A group of file changes the user confirms and applies together. */
@@ -211,20 +211,34 @@ export async function applyChangesInteractively(
           throw new Error(`Path traversal guard triggered: "${change.filePath}" is outside repo root.`);
         }
         if (change.delete) {
-          // pcic-k1t3.4: a format migration removes the file it moved.
-          await fs.rm(resolvedFile, { force: true });
+          // pcic-k1t3.4: a format migration removes the file it moved, but only a plain
+          // file still holding the text the change was computed from: a copy edited while
+          // the prompt was open, or swapped for a link, is left alone.
+          const rel = path.relative(options.repoRoot, resolvedFile);
+          let current: string | undefined;
+          try {
+            const st = await fs.lstat(resolvedFile);
+            current = st.isFile() ? await fs.readFile(resolvedFile, 'utf-8') : undefined;
+          } catch {
+            current = undefined;
+          }
+          if (current !== change.originalContent) {
+            log(`Not deleted: ${rel} changed since the fix was computed. Remove it yourself if you still want to.`);
+            continue;
+          }
+          await fs.rm(resolvedFile);
           written.add(resolvedFile);
-          log(`Deleted ${path.relative(options.repoRoot, resolvedFile)}`);
+          log(`Deleted ${rel}`);
           continue;
+        }
+        // The directory chain must not lead out of the repository through a link: checked on
+        // the nearest existing ancestor BEFORE mkdir creates anything (a dangling link refuses).
+        if (!writeTargetWithinRoot(options.repoRoot, resolvedFile)) {
+          throw new Error(`Path traversal guard triggered: "${change.filePath}" resolves outside repo root.`);
         }
         await fs.mkdir(path.dirname(resolvedFile), { recursive: true });
         if (change.create) {
-          // pcic-k1t3.4: a migration target. Its directory must not lead out of the
-          // repository through a link, and an existing file is never overwritten.
-          const [realDir, realRoot] = await Promise.all([fs.realpath(path.dirname(resolvedFile)), fs.realpath(options.repoRoot)]);
-          if (!isWithinRoot(realRoot, realDir)) {
-            throw new Error(`Path traversal guard triggered: "${change.filePath}" resolves outside repo root.`);
-          }
+          // pcic-k1t3.4: a migration target. An existing file is never overwritten.
           await fs.writeFile(resolvedFile, change.newContent, { encoding: 'utf-8', flag: 'wx' });
         } else {
           await fs.writeFile(resolvedFile, change.newContent, 'utf-8');

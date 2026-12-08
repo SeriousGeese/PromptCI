@@ -245,7 +245,12 @@ export type PromptCiIssue = {
   /**
    * pcic-k1t3.4: the file moves and removals a format-migration recipe performs
    * (`.cursorrules` to `.cursor/rules/*.mdc`, a CLAUDE.md copy of AGENTS.md
-   * removed). Set only with `autoApplySafe: true`; see {@link FileMigration}.
+   * removed); see {@link FileMigration}. `autoApplySafe` is `true` only for the
+   * `.junie/guidelines.md` rename. The other migrations are opt-in: the fix engine
+   * applies them only when the caller names the finding (`isOptInMigration`,
+   * `requiresOptIn`), and only in the shapes the loader detector emits
+   * (`isKnownFileMigration`). A consumer must honor `FileChange.delete` and
+   * `FileChange.create` on the changes they produce.
    */
   fileMigrations?: FileMigration[];
   confidence: number;

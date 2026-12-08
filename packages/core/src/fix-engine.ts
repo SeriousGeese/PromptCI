@@ -2,7 +2,7 @@ import * as path from 'node:path';
 import * as fs from 'node:fs/promises';
 import micromatch from 'micromatch';
 import type { FileMigration, FixEdit, PromptCiIssue } from './types.js';
-import { sameInstructionText } from './effective-context.js';
+import { CURSORRULES_MIGRATION_TARGET, sameInstructionText } from './effective-context.js';
 import { renderPromptCiGitignore } from './promptci-gitignore.js';
 import { isWithinRoot, realPathWithinRoot, writeTargetWithinRoot } from './path-containment.js';
 import { gitignoreLineMatchesTarget } from './security-pack.js';
@@ -18,7 +18,9 @@ export interface FileChange {
    * pcic-k1t3.4: true when the change removes the file (`newContent` is then
    * empty). A format migration is a move: one change creating the new file
    * (`originalContent` empty) and one deleting the old. A consumer that writes
-   * `newContent` must delete the file instead when this is set.
+   * `newContent` must delete the file instead when this is set: a consumer that
+   * ignores `delete` and writes `newContent` blanks the file rather than removing
+   * it. Delete only a plain file whose text still equals `originalContent`.
    */
   delete?: true;
   /**
@@ -127,6 +129,34 @@ async function pathExists(filePath: string): Promise<boolean> {
   }
 }
 
+/** The frontmatter the loader detector prepends to a rule it moves into .cursor/rules. */
+const MDC_FRONTMATTER = /^---\ndescription: [^\n]*\nalwaysApply: true\n---\n\n$/;
+/** A `.md` file somewhere under a `.cursor/rules` directory. */
+const CURSOR_MD_RULE = /^(?:[^/]+\/)*\.cursor\/rules\/(?:[^/]+\/)*[^/]+\.md$/i;
+
+/** A repository-relative POSIX path with no empty, `.` or `..` segment and no backslash. */
+function isPlainRelPath(p: string): boolean {
+  return !p.includes('\\') && p.split('/').every((s) => s !== '' && s !== '.' && s !== '..');
+}
+
+/**
+ * pcic-k1t3.4: true only for a migration shape the loader detector emits. The fix
+ * engine trusts nothing else in `fileMigrations`:
+ * - move `.cursorrules` to {@link CURSORRULES_MIGRATION_TARGET}, optionally prepending .mdc frontmatter;
+ * - move a `.cursor/rules/**` `.md` rule to the same path with `.mdc`, optionally prepending .mdc frontmatter;
+ * - move `.junie/guidelines.md` to `.junie/AGENTS.md`, unchanged;
+ * - remove a root `CLAUDE.md` that copies the root `AGENTS.md`.
+ */
+export function isKnownFileMigration(m: FileMigration): boolean {
+  if (m.op === 'delete-copy') return m.path === 'CLAUDE.md' && m.copyOf === 'AGENTS.md';
+  if (!isPlainRelPath(m.from) || !isPlainRelPath(m.to)) return false;
+  const cursorPrepend = m.prepend === undefined || MDC_FRONTMATTER.test(m.prepend);
+  if (m.from === '.junie/guidelines.md') return m.to === '.junie/AGENTS.md' && m.prepend === undefined;
+  if (m.from === '.cursorrules') return m.to === CURSORRULES_MIGRATION_TARGET && cursorPrepend;
+  if (CURSOR_MD_RULE.test(m.from)) return m.to === m.from.replace(/\.md$/i, '.mdc') && cursorPrepend;
+  return false;
+}
+
 /**
  * pcic-k1t3.4: a format migration's moves and removals, re-checked on disk.
  * All or nothing: when any operation no longer holds (the target appeared, the
@@ -186,7 +216,9 @@ export async function applyFixRecipe(
 
   // 0b. Format migrations (pcic-k1t3.4): moves and removals the detector computed.
   if (issue.fileMigrations && issue.fileMigrations.length > 0) {
-    // Removing a copy, or moving .cursorrules, is applied only when the caller named the finding.
+    // Only the shapes the loader detector emits; a hand-edited or forged issue gets nothing.
+    if (!issue.fileMigrations.every(isKnownFileMigration)) return changes;
+    // Removing a copy, or moving a rule into .cursor/rules, is applied only when the caller named the finding.
     if (isOptInMigration(issue) && !options.optIn) return changes;
     return applyFileMigrations(issue.fileMigrations, repoRoot);
   }
@@ -322,11 +354,16 @@ export function isScriptRenameRecipe(issue: PromptCiIssue): boolean {
  * mirrored-files import (pcic-1ik0.10). Each relies on something the scan cannot check:
  * - deleting a CLAUDE.md that repeats AGENTS.md: that every Claude Code in use reads AGENTS.md;
  * - moving the root `.cursorrules`: that nothing the team uses still reads it (the loader
- *   table does not claim Cursor ignores it, and other tools are reported to read it).
+ *   table does not claim Cursor ignores it, and other tools are reported to read it);
+ * - renaming a `.cursor/rules` `.md` rule to `.mdc`: that the rule was meant to apply
+ *   (the frontmatter it gains says `alwaysApply: true`, and Cursor's Terminal UI reads .md rules).
+ * Only the Junie rename (same text, read by Junie alone) is applied without one.
  * Keyed on the migration, not on `autoApplySafe`.
  */
 export function isOptInMigration(issue: PromptCiIssue): boolean {
-  return (issue.fileMigrations ?? []).some((m) => m.op === 'delete-copy' || (m.op === 'move' && m.from === '.cursorrules'));
+  return (issue.fileMigrations ?? []).some(
+    (m) => m.op === 'delete-copy' || m.from === '.cursorrules' || /\.mdc$/i.test(m.to),
+  );
 }
 
 /**

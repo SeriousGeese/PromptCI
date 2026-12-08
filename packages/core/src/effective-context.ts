@@ -299,8 +299,10 @@ function cursorMdRules(model: LoadModel): PromptCiIssue[] {
       evidence: [`${from} has the .md extension`],
       recommendation:
         `Rename ${from} to ${to}` + (prepend ? ' and give it frontmatter (alwaysApply: true keeps it applied on every request)' : '') + '. ' +
-        "If the rule is meant only for Cursor's Terminal UI, which reads .md rules, keep it and suppress this with a reason.",
-      autoApplySafe: free,
+        "If the rule is meant only for Cursor's Terminal UI, which reads .md rules, keep it and suppress this with a reason " +
+        '(`promptci fix --issue <id>` makes the rename).',
+      // Opt-in: the rename makes Cursor's agent start applying a rule it skipped, on every request.
+      autoApplySafe: false,
       ...(free ? { fileMigrations: migrations } : {}),
       confidence: 0.6,
       tags: tags(true),

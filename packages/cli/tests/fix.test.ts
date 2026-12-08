@@ -110,14 +110,16 @@ describe('runFix CLI command', () => {
     expect(await fs.readFile(claudePath, 'utf-8')).toBe('@AGENTS.md\n');
   });
 
-  // pcic-k1t3.4: the CLAUDE.md copy removal and the .cursorrules move are opt-in. A plain
-  // `fix` names them and leaves both files alone; `--issue <id>` applies one.
-  it('leaves a CLAUDE.md copy and .cursorrules alone by default and applies each migration only when named', async () => {
+  // pcic-k1t3.4: the CLAUDE.md copy removal, the .cursorrules move and the .md rule rename are
+  // opt-in. A plain `fix` names them and leaves the files alone; `--issue <id>` applies one.
+  it('leaves a CLAUDE.md copy, .cursorrules and a .md Cursor rule alone by default and applies each migration only when named', async () => {
     const body = '# Guide\n\nRun `npm test` before saying work is done.\n';
     await fs.writeFile(path.join(tmpDir, 'AGENTS.md'), body, 'utf-8');
     await fs.writeFile(path.join(tmpDir, 'CLAUDE.md'), body, 'utf-8');
     await fs.writeFile(path.join(tmpDir, '.cursorrules'), 'Use pnpm.\n', 'utf-8');
     await fs.writeFile(path.join(tmpDir, 'package.json'), '{"name":"x"}', 'utf-8');
+    await fs.mkdir(path.join(tmpDir, '.cursor', 'rules'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, '.cursor', 'rules', 'style.md'), 'Prefer named exports.\n', 'utf-8');
 
     const logs: string[] = [];
     const spy = vi.spyOn(console, 'log').mockImplementation((...m) => { logs.push(m.join(' ')); });
@@ -125,6 +127,7 @@ describe('runFix CLI command', () => {
       await runFix({ scanPath: tmpDir, interactive: false });
       expect(await fs.readFile(path.join(tmpDir, 'CLAUDE.md'), 'utf-8')).toBe(body);
       expect(await fs.readFile(path.join(tmpDir, '.cursorrules'), 'utf-8')).toBe('Use pnpm.\n');
+      expect(await fs.readFile(path.join(tmpDir, '.cursor', 'rules', 'style.md'), 'utf-8')).toBe('Prefer named exports.\n');
       const idOf = (prefix: string) => {
         const hint = logs.find((l) => l.startsWith('Opt-in fix available') && l.includes(`--issue ${prefix}`));
         expect(hint, prefix).toBeDefined();
@@ -132,6 +135,7 @@ describe('runFix CLI command', () => {
       };
       const mirror = idOf('migrate-claude-md-mirror-');
       const cursorrules = idOf('migrate-cursorrules-to-mdc-');
+      const mdRule = idOf('loader-cursor-md-rule-ignored-');
 
       await runFix({ scanPath: tmpDir, issueId: mirror, interactive: false });
       await expect(fs.access(path.join(tmpDir, 'CLAUDE.md'))).rejects.toThrow();
@@ -140,6 +144,10 @@ describe('runFix CLI command', () => {
       await runFix({ scanPath: tmpDir, issueId: cursorrules, interactive: false });
       await expect(fs.access(path.join(tmpDir, '.cursorrules'))).rejects.toThrow();
       expect(await fs.readFile(path.join(tmpDir, '.cursor', 'rules', 'project-rules.mdc'), 'utf-8')).toMatch(/alwaysApply: true[\s\S]*Use pnpm\.\n$/);
+
+      await runFix({ scanPath: tmpDir, issueId: mdRule, interactive: false });
+      await expect(fs.access(path.join(tmpDir, '.cursor', 'rules', 'style.md'))).rejects.toThrow();
+      expect(await fs.readFile(path.join(tmpDir, '.cursor', 'rules', 'style.mdc'), 'utf-8')).toMatch(/alwaysApply: true[\s\S]*Prefer named exports\.\n$/);
     } finally {
       spy.mockRestore();
     }
