@@ -145,7 +145,7 @@ describe("#270 Codex's 32 KiB AGENTS.md chain", () => {
     const [limit] = byTitle(report.issues, /Codex's default size limit/);
     expect(limit).toBeDefined();
     expect(limit!.severity).toBe('warning');
-    expect(limit!.summary).toMatch(/cuts off the end of packages\/api\/AGENTS\.md and never reads packages\/api\/billing\/AGENTS\.md\./);
+    expect(limit!.summary).toMatch(/cuts off the end of packages\/api\/AGENTS\.md \(roughly lines \d+ to \d+\) and never reads packages\/api\/billing\/AGENTS\.md\./);
     expect(limit!.locations.map((l) => rel(root, l.filePath))).toEqual(['packages/api/AGENTS.md']);
   });
 

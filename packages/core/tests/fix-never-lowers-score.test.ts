@@ -14,11 +14,12 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scan } from '../src/scan.js';
-import { applyFixRecipe, isOptInRecipe, isScriptRenameRecipe } from '../src/fix-engine.js';
+import { applyFixRecipe, isOptInMigration, isOptInRecipe, isScriptRenameRecipe } from '../src/fix-engine.js';
 import { parseSections } from '../src/scanner.js';
 import { sameSectionText } from '../src/same-text.js';
 import { MIRROR_CANONICAL_BASENAME, isImportOnlySection, resolvedImports } from '../src/mirror-import.js';
 import { computeFingerprint } from '../src/baseline.js';
+import type { PromptCiIssue } from '../src/types.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const EXAMPLES = path.resolve(__dirname, '../../../examples');
@@ -81,7 +82,7 @@ describe('every opt-in mirror recipe, on every fixture, loses, moves and adds no
   });
 });
 
-describe('every autoApplySafe recipe and every script rename (opt-in, pcic-1ik0.18), on every fixture, never makes the next scan worse', () => {
+describe('every autoApplySafe recipe, every script rename (opt-in, pcic-1ik0.18) and every opt-in file migration (pcic-k1t3.4), on every fixture, never makes the next scan worse', () => {
   it('has fixtures to check', () => {
     expect(FIXTURES.length).toBeGreaterThan(10);
   });
@@ -89,23 +90,49 @@ describe('every autoApplySafe recipe and every script rename (opt-in, pcic-1ik0.
   it.each(FIXTURES)('%s', async (name) => {
     const fixture = path.join(EXAMPLES, name);
     const report = await scan({ repoPath: fixture });
-    const fixable = report.issues.filter((i) => i.autoApplySafe === true || isScriptRenameRecipe(i));
+    const optIn = (i: PromptCiIssue) => isScriptRenameRecipe(i) || isOptInMigration(i);
+    const fixable = report.issues.filter((i) => i.autoApplySafe === true || optIn(i));
     for (const finding of fixable) {
       const root = fs.mkdtempSync(path.join(os.tmpdir(), `promptci-guard-${name}-`));
       try {
         fs.cpSync(fixture, root, { recursive: true });
         const before = await scan({ repoPath: root });
         const target = before.issues.find((i) => i.id === finding.id)!;
-        const changes = await applyFixRecipe(target, root, { optIn: isScriptRenameRecipe(target) });
+        const changes = await applyFixRecipe(target, root, { optIn: optIn(target) });
         expect(changes.length, `${name}: ${finding.id} produced an edit`).toBeGreaterThan(0);
-        for (const change of changes) fs.writeFileSync(change.filePath, change.newContent);
+        // pcic-k1t3.4: a format migration creates a file in a new directory and deletes the old one.
+        for (const change of changes) {
+          if (change.delete) fs.rmSync(change.filePath);
+          else {
+            fs.mkdirSync(path.dirname(change.filePath), { recursive: true });
+            fs.writeFileSync(change.filePath, change.newContent);
+          }
+        }
         const after = await scan({ repoPath: root });
 
         const label = `${name}: ${finding.id} (${finding.title})`;
         expect(after.healthScore, `${label}: score`).toBeGreaterThanOrEqual(before.healthScore);
         const beforeKeys = new Set(before.issues.map((i) => computeFingerprint(i, root)));
-        const added = after.issues.filter((i) => !beforeKeys.has(computeFingerprint(i, root)));
-        expect(added.map((i) => `${i.severity} ${i.title}`), `${label}: new findings`).toEqual([]);
+        let added = after.issues.filter((i) => !beforeKeys.has(computeFingerprint(i, root))).map((i) => `${i.severity} ${i.title}`);
+        if (target.fileMigrations) {
+          // pcic-k1t3.4: a migration moves or removes a file, so every finding that names it
+          // gets a new fingerprint. Compare by severity and title instead, with the moved
+          // file's old and new paths taken out of both: a finding whose title differs only
+          // in naming the file (a root .cursorrules is "Cursor rules file", a file under
+          // .cursor/rules is "Cursor rules file <path>") is the same finding, not a new one.
+          const moved = target.fileMigrations.flatMap((m) => (m.op === 'move' ? [m.from, m.to] : [])).sort((a, b) => b.length - a.length);
+          const unnamed = (t: string) => moved.reduce((acc, p) => acc.split(p).join(''), t).replace(/\s+/g, ' ').trim();
+          const pool = before.issues.map((i) => `${i.severity} ${unnamed(i.title)}`);
+          added = after.issues
+            .map((i) => `${i.severity} ${unnamed(i.title)}`)
+            .filter((key) => {
+              const at = pool.indexOf(key);
+              if (at === -1) return true;
+              pool.splice(at, 1);
+              return false;
+            });
+        }
+        expect(added, `${label}: new findings`).toEqual([]);
         const fixedKey = computeFingerprint(target, root);
         expect(after.issues.some((i) => computeFingerprint(i, root) === fixedKey), `${label}: still reported`).toBe(false);
       } finally {
