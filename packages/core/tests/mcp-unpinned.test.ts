@@ -219,7 +219,7 @@ describe('detectMcpConfig: unpinned launches (#280)', () => {
   it('fixture-mcp-unpinned reports every server; the clean twin reports none', async () => {
     const bad = unpinned(detectMcpConfig(await buildRepoContext({ repoPath: path.join(EXAMPLES, 'fixture-mcp-unpinned') })));
     expect(bad.map((i) => /server "([^"]+)"/.exec(i.summary)![1]).sort()).toEqual(
-      ['docker-latest', 'docker-untagged', 'fetch', 'github', 'npx-bare', 'npx-git', 'npx-latest', 'pnpm-global-flag', 'uvx-bare'],
+      ['docker-command-after-image', 'docker-latest', 'docker-untagged', 'fetch', 'github', 'npx-bare', 'npx-git', 'npx-latest', 'pnpm-global-flag', 'uvx-bare'],
     );
     const clean = detectMcpConfig(await buildRepoContext({ repoPath: path.join(EXAMPLES, 'fixture-mcp-unpinned-clean') }));
     expect(clean).toEqual([]);
@@ -287,3 +287,30 @@ describe('review follow-ups (#302)', () => {
     expect(JSON.parse(stripJsonc('{ "a": "x\\",]", }'))).toEqual({ a: 'x",]' });
   });
 });
+
+describe('docker image reference after an unknown flag (#307)', () => {
+  const ref = (args: string[]) => judgeLaunch('docker', args)?.reference;
+
+  it('keeps the first bare word as the image when a path (the container command) follows it', () => {
+    expect(ref(['run', '--newbool', 'alpine', '/bin/sh'])).toBe('alpine');
+    expect(ref(['run', '--newbool', 'alpine', './serve.sh', '--stdio'])).toBe('alpine');
+    expect(ref(['run', '--newbool', 'acme/mcp:1.0', '/bin/sh'])).toBeUndefined();
+  });
+
+  it('never takes a port spec as the image', () => {
+    expect(ref(['run', '--unknown', '8080:80', 'mcp/x'])).toBe('mcp/x');
+    expect(ref(['run', '--unknown', '127.0.0.1:8080:80', 'mcp/x:latest'])).toBe('mcp/x:latest');
+    expect(ref(['run', '--unknown', '8080:80/tcp', 'mcp/x:2.1.0'])).toBeUndefined();
+    expect(ref(['run', '--unknown', '8080:80'])).toBeUndefined();
+    expect(ref(['run', '--unknown', 'value', '8080:80'])).toBeUndefined();
+  });
+
+  it('keeps the earlier behaviour for the other shapes', () => {
+    expect(ref(['run', '--newbool', 'alpine'])).toBe('alpine');
+    expect(ref(['run', '--some-new-flag', 'value', 'acme/img'])).toBe('acme/img');
+    expect(ref(['run', '--some-new-flag', 'value', 'img'])).toBeUndefined();
+    expect(ref(['run', '-p', '8080:80', 'alpine'])).toBe('alpine');
+    expect(ref(['run', 'localhost:5000/mcp'])).toBe('localhost:5000/mcp');
+  });
+});
+

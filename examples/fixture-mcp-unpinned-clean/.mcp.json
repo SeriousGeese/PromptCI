@@ -6,6 +6,7 @@
     "docker-digest": { "command": "docker", "args": ["run", "-i", "--rm", "ghcr.io/acme/mcp@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"] },
     "npx-git": { "command": "npx", "args": ["-y", "git+https://github.com/acme/mcp.git#0123456789abcdef0123456789abcdef01234567"] },
     "docker-hardened": { "command": "docker", "args": ["run", "-i", "--rm", "--cgroupns", "host", "--pids-limit", "100", "acme/mcp:1.4.0"] },
+    "docker-port-after-unknown": { "command": "docker", "args": ["run", "-i", "--rm", "--experimental-flag", "8080:80", "acme/mcp:1.4.0"] },
     "npm-alias": { "command": "npx", "args": ["-y", "srv@npm:@acme/real-srv@3.0.1"] },
     "local": { "command": "node", "args": ["./servers/local.js"] },
     "remote": { "type": "http", "url": "https://mcp.example.com/mcp" }

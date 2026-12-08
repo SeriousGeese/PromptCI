@@ -6,6 +6,7 @@
     "docker-untagged": { "command": "docker", "args": ["run", "-i", "--rm", "-e", "TOKEN", "ghcr.io/acme/mcp"] },
     "docker-latest": { "command": "docker", "args": ["run", "-i", "--rm", "acme/mcp:latest"] },
     "npx-git": { "command": "npx", "args": ["-y", "git+https://github.com/acme/mcp.git"] },
-    "pnpm-global-flag": { "command": "pnpm", "args": ["--silent", "dlx", "some-mcp"] }
+    "pnpm-global-flag": { "command": "pnpm", "args": ["--silent", "dlx", "some-mcp"] },
+    "docker-command-after-image": { "command": "docker", "args": ["run", "-i", "--rm", "--experimental-flag", "alpine", "/bin/sh"] }
   }
 }
