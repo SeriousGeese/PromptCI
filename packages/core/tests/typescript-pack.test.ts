@@ -110,6 +110,7 @@ describe('TypeScript pack: review follow-ups', () => {
     'tsconfig.json has strict enabled.',
     'Always keep `strict` on.',
     'In tsconfig.json, strict is true.',
+    'strict is true.',
     'Run tsc with strict flag.',
   ])('reads %j as a compiler strictness claim (#306)', async (line) => {
     expect(await ids({ 'package.json': pkg(), 'tsconfig.json': tsconfig({ strict: false }), 'CLAUDE.md': md(`Run \`pnpm typecheck\`.\n${line}`) })).toEqual([STRICT]);
@@ -121,13 +122,20 @@ describe('TypeScript pack: review follow-ups', () => {
     'tsconfig.json is checked by the typescript-eslint strict-type-checked config.',
     'Keep `strict-boolean-expressions` on.',
     'ESLint: enable the `strict` rule.',
+    'tsconfig.json does not have strict enabled.',
+    'tsconfig.json: strict is false.',
+    'Use `strict` mode in JavaScript modules.',
+    'Enable the `strict` option in the build script.',
   ])('still does not read %j as compiler strictness (#306)', async (line) => {
     expect(await ids({ 'package.json': pkg(), 'tsconfig.json': tsconfig({ strict: false }), 'CLAUDE.md': md(`Run \`pnpm typecheck\`.\n${line}`) })).toEqual([]);
   });
 
-  it('reads "`strict` is off" as a strict-off claim when tsconfig enables strict (#306)', async () => {
-    expect(await ids({ 'package.json': pkg(), 'tsconfig.json': tsconfig({ strict: true }), 'CLAUDE.md': md('Run `pnpm typecheck`.\n`strict` is off for now.') })).toEqual([STRICT]);
-  });
+  it.each(['`strict` is off for now.', 'tsconfig.json: strict is false.', 'tsconfig.json does not have strict enabled.'])(
+    'reads %j as a strict-off claim when tsconfig enables strict (#306)',
+    async (line) => {
+      expect(await ids({ 'package.json': pkg(), 'tsconfig.json': tsconfig({ strict: true }), 'CLAUDE.md': md(`Run \`pnpm typecheck\`.\n${line}`) })).toEqual([STRICT]);
+    },
+  );
 
   it('reads `module.exports` guidance as CommonJS in a "type": "module" package', async () => {
     const files = { 'package.json': pkg({ type: 'module' }), 'tsconfig.json': tsconfig({ strict: true }), 'CLAUDE.md': md('Run `pnpm typecheck`. Export helpers with `module.exports`.') };
