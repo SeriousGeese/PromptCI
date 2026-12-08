@@ -194,3 +194,38 @@ describe('doctor reports unreadable config, .gitignore and .git instead of calli
     expect(stdout).toContain('Not a git repository');
   });
 });
+
+describe('badge --report reports an unreadable report file instead of calling it missing', () => {
+  let tmpDir: string;
+
+  beforeEach(async () => {
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'promptci-badge-report-test-'));
+  });
+
+  afterEach(async () => {
+    pathFailures.clear();
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  });
+
+  it('EACCES on the report keeps the real error', async () => {
+    const reportPath = path.join(tmpDir, 'report.json');
+    await fs.writeFile(reportPath, JSON.stringify({ healthScore: 90 }), 'utf-8');
+    pathFailures.set(
+      `readFile:${reportPath}`,
+      Object.assign(new Error(`EACCES: permission denied, open '${reportPath}'`), { code: 'EACCES' }),
+    );
+
+    const thrown = await runBadge({ scanPath: tmpDir, report: 'report.json' }).then(
+      () => null,
+      (err: unknown) => err,
+    );
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).message).toBe(
+      `cannot read report file "${reportPath}": EACCES: permission denied, open '${reportPath}'`,
+    );
+  });
+
+  it('a missing report is still "report file not found"', async () => {
+    await expect(runBadge({ scanPath: tmpDir, report: 'nope.json' })).rejects.toThrow(/report file not found/);
+  });
+});
