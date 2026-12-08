@@ -416,7 +416,7 @@ async function readSkillFile(repoRoot: string, relativePath: string, absPath: st
 
 /** How many unscanned import targets one scan reads at most (#272). */
 const MAX_EXTERNAL_IMPORTS = 100;
-/** Import hops followed from a scanned file: Gemini CLI's five, which covers Claude Code's four. */
+/** Import hops followed from an always-loaded file: Gemini CLI's five, which covers Claude Code's four. */
 const EXTERNAL_IMPORT_HOPS = 5;
 
 /**
@@ -622,13 +622,15 @@ export async function buildRepoContext(input: ScanInput): Promise<RepoContext> {
   const referenceSplit = splitReferenceDocs(files, aliasFiles);
   // #272: import targets discovery did not find, and the skills and commands an agent lists every turn.
   const known = new Set([...scanned, ...aliasFiles, ...onDemandFiles].map((f) => fileIdPath(f)));
-  const external = await readExternalImports(repoRoot, [...files, ...aliasFiles], known, input.exclude ?? []);
-  const loadExtras: LoadExtras = {
-    ...(external.length > 0 ? { external } : {}),
-    listed: [...files, ...onDemandFiles].filter((f) => f.fileType === 'command' || f.fileType === 'skill'),
-  };
-  // Which files each agent holds in context (#270): built once, shared by every detector.
-  const loadModel = buildLoadModel(files, aliasFiles, loadExtras);
+  const listed = [...files, ...onDemandFiles].filter((f) => f.fileType === 'command' || f.fileType === 'skill');
+  // Which files each agent holds in context (#270): built once, shared by every detector. Imports are
+  // followed only from files some agent loads on every turn (#319): a README or another tool's rule file
+  // nothing loads would spend the read cap on targets no context counts.
+  const scannedModel = buildLoadModel(files, aliasFiles, { listed });
+  const seeds = [...new Set(scannedModel.contexts.flatMap((c) => c.files))];
+  const external = await readExternalImports(repoRoot, seeds, known, input.exclude ?? []);
+  const loadExtras: LoadExtras = { ...(external.length > 0 ? { external } : {}), listed };
+  const loadModel = external.length > 0 ? buildLoadModel(files, aliasFiles, loadExtras) : scannedModel;
 
   return {
     repoRoot,

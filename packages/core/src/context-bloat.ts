@@ -398,7 +398,9 @@ export function detectContextBloat(
   const alwaysLoaded = largestCtx?.files ?? [];
   const totalChars = largestCtx?.chars ?? 0;
   const totalTokens = largestCtx?.tokens ?? 0;
-  const allPaths = alwaysLoaded.map((f) => f.path);
+  const externalFiles = largestCtx?.external ?? [];
+  // #319: an unscanned import is part of the total, so it is located and named in the advice too.
+  const allPaths = [...alwaysLoaded, ...externalFiles].map((f) => f.path);
   // Fingerprint only: the total as releases before #270 measured it (every
   // always-loaded file of every tool, an AGENTS.override.md pair counted once,
   // README nothing imports left out), so a baseline committed then still matches
@@ -431,11 +433,11 @@ export function detectContextBloat(
           `loads on every turn${extraNote}, about ${fmt(totalTokens)} tokens: the largest per-agent context`,
       ]
     : [`${fmt(totalChars)} characters across ${alwaysLoaded.length} always-loaded ${fileWord}, about ${fmt(totalTokens)} tokens`];
-  // The largest always-loaded files, by size and then path so ties are stable.
-  const largest = [...alwaysLoaded]
+  // The largest always-loaded files, imports outside the scan among them (#319), by size and then path so ties are stable.
+  const largest = [...alwaysLoaded, ...externalFiles]
     .sort((a, b) => b.charCount - a.charCount || (fileIdPath(a) < fileIdPath(b) ? -1 : fileIdPath(a) > fileIdPath(b) ? 1 : 0))
     .slice(0, LARGEST_FILES_NAMED)
-    .map((f) => `${fileIdPath(f)} (${fmt(f.charCount)} characters)`);
+    .map((f) => `${fileIdPath(f)} (${fmt(f.charCount)} characters${externalFiles.includes(f) ? ', imported, not scanned' : ''})`);
   const whose = largestCtx?.agent ? `${AGENT_LABELS[largestCtx.agent]}'s always-loaded total` : 'the always-loaded total';
   const totalAdvice =
     `Bring ${whose} under ${fmt(t.totalWarning)} characters, starting with the largest ` +

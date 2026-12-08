@@ -72,6 +72,7 @@ const PAGES = {
   },
   anthContext: { url: 'https://www.anthropic.com/research/effective-context-engineering-for-ai-agents', title: 'Anthropic engineering: Effective context engineering for AI agents', readOn: '2026-11-14' },
   codex: { url: 'https://learn.chatgpt.com/docs/agent-configuration/agents-md', title: 'Codex docs: AGENTS.md (redirect target of developers.openai.com/codex/guides/agents-md)', readOn: '2026-11-13' },
+  codexSkills: { url: 'https://learn.chatgpt.com/docs/build-skills', title: 'Codex docs: Build skills (redirect target of developers.openai.com/codex/skills)', readOn: '2026-12-07' },
   agentsMd: { url: 'https://agents.md/', title: 'agents.md: the AGENTS.md format', readOn: '2026-11-13' },
   cursor: { url: 'https://cursor.com/docs/rules', title: 'Cursor docs: Rules', readOn: '2026-11-13' },
   windsurf: { url: 'https://docs.devin.ai/desktop/devin-local/customizations', title: 'Devin Local docs: Customizations (docs.windsurf.com redirects here; Windsurf has no docs of its own to read, so this is another product\'s documentation)', readOn: '2026-11-13' },
@@ -177,6 +178,30 @@ export const INSTRUCTION_ADVICE_PROVENANCE: readonly CheckProvenance[] = [
     caveat:
       'A team that raises project_doc_max_bytes in its Codex configuration is not affected; the scan cannot see that setting, so the finding is worded as the default case (#270).',
     lastVerified: { date: '2026-12-07', by: 'agent run 2026-12-07 (issue #270)' },
+  },
+  {
+    id: 'context-bloat/codex-skill-listing',
+    detector: 'context-bloat',
+    title: "Codex's skill list counts toward its per-turn context",
+    kind: 'tool-fact',
+    claim:
+      'Codex starts each session with the name and description of every skill in `.agents/skills` from the working directory up to the repository root, within a listing budget of 8,000 characters when the context window is unknown, so those descriptions count toward what Codex holds.',
+    appliesTo: ['codex'],
+    sources: [
+      src('codexSkills', 'supports', 'Says Codex starts with each skill name and description and loads the full SKILL.md only when it uses the skill, and that it scans .agents/skills in every directory from the working directory up to the repository root.'),
+    ],
+    thresholds: [
+      {
+        name: 'CODEX_SKILL_LISTING_MAX_CHARS',
+        value: 8000,
+        unit: 'characters of skill descriptions in one Codex context',
+        where: 'load-model.ts:CODEX_SKILL_LISTING_MAX_CHARS',
+        source: src('codexSkills', 'supports', 'Says the initial list uses at most 2% of the context window, or 8,000 characters when the context window is unknown, and that Codex shortens descriptions first.'),
+      },
+    ],
+    caveat:
+      'The model counts only the description, not the name or the file path Codex also lists, and caps at the 8,000-character default; a known context window or skills.max_context_tokens allows a larger list, so the count may be low (#319).',
+    lastVerified: { date: '2026-12-07', by: 'agent run 2026-12-07 (issue #319), pending human review' },
   },
   {
     id: 'context-bloat/copilot-line-limit',

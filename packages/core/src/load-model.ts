@@ -47,9 +47,11 @@
  * `.claude/commands` of the working directory and its ancestors (code.claude.com
  * skills docs: commands were merged into skills, `disable-model-invocation`
  * stops Claude invoking one); Gemini CLI injects workspace skills' names and
- * descriptions (`.gemini/skills`, `.agents/skills`) at session start. Codex's
- * skills page could not be read, so Codex lists nothing here. Neither kind is a
- * scanned file: detectors never read them as rules.
+ * descriptions (`.gemini/skills`, `.agents/skills`) at session start; Codex
+ * starts with each `.agents/skills` skill's name and description, from the
+ * working directory up to the repository root, within a listing budget
+ * (learn.chatgpt.com/docs/build-skills, #319). Neither kind is a scanned file:
+ * detectors never read them as rules.
  *
  * With no agent's own file in the scan (a README-only repository), the model
  * falls back to one generic context of every file a tool would load, the
@@ -121,31 +123,50 @@ export type LoadExtras = {
 
 /** Claude Code truncates a skill's combined description and when_to_use at this many characters in its listing. */
 export const SKILL_LISTING_MAX_CHARS = 1536;
+/** Codex's skill-list budget when the model's context window is unknown (#319); it shortens descriptions past it. */
+export const CODEX_SKILL_LISTING_MAX_CHARS = 8000;
 
 /**
- * Characters of a skill's or command's description in the agent's listing: the
- * frontmatter `description` plus `when_to_use`, capped. Zero when the file opts
- * out of model invocation, or states no description (the default Claude Code
- * then derives is not modelled: an undercount, never an overcount).
+ * Characters of a skill's or command's description in `agent`'s listing: the
+ * frontmatter `description`, plus `when_to_use` for Claude Code (the field is
+ * Claude Code's own, #319), capped. Zero when the file opts out of model
+ * invocation (`disable-model-invocation: true`, quoted or not), states no
+ * description (the default Claude Code then derives is not modelled), or has
+ * frontmatter that does not parse: an unclosed block or an unterminated quoted
+ * string. Each is an undercount, never an overcount.
  */
-export function listingChars(file: InstructionFile): number {
+export function listingChars(file: InstructionFile, agent: AgentId = 'claude-code'): number {
   const fm = parseFrontmatter(file.content);
-  if (!fm.present || fm.data['disable-model-invocation'] === true) return 0;
+  if (!fm.present || !fm.closed) return 0;
+  const optOut = fm.data['disable-model-invocation'];
+  if (optOut === true || (typeof optOut === 'string' && optOut.trim().toLowerCase() === 'true')) return 0;
+  const fields = agent === 'claude-code' ? [fm.data.description, fm.data.when_to_use] : [fm.data.description];
+  if (fields.some(unterminatedQuote)) return 0;
   const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-  const desc = [text(fm.data.description), text(fm.data.when_to_use)].filter((t) => t !== '').join(' ');
+  const desc = fields.map(text).filter((t) => t !== '').join(' ');
   return Math.min(desc.length, SKILL_LISTING_MAX_CHARS);
 }
 
-/** The directory a skill or command belongs to, and the agent that lists it (#272). */
-function listingOwner(rel: string, fileType: InstructionFile['fileType']): { agent: AgentId; dir: string } | undefined {
+/** A value that opens a quote it never closes (`description: "Deploy the`): YAML rejects it. */
+function unterminatedQuote(v: unknown): boolean {
+  if (typeof v !== 'string') return false;
+  const t = v.trim();
+  return /^["']/.test(t) && (t.length < 2 || t[t.length - 1] !== t[0]);
+}
+
+/** The directory a skill or command belongs to, and the agents that list it (#272, #319). */
+function listingOwners(rel: string, fileType: InstructionFile['fileType']): Array<{ agent: AgentId; dir: string }> {
   const claudeSkill = /^(?:(.*)\/)?\.claude\/skills\/[^/]+\/SKILL\.md$/.exec(rel);
-  if (claudeSkill) return { agent: 'claude-code', dir: claudeSkill[1] ?? '' };
+  if (claudeSkill) return [{ agent: 'claude-code', dir: claudeSkill[1] ?? '' }];
   const claudeCommand = /^(?:(.*)\/)?\.claude\/commands\/.+\.md$/.exec(rel);
-  if (claudeCommand && fileType === 'command') return { agent: 'claude-code', dir: claudeCommand[1] ?? '' };
+  if (claudeCommand && fileType === 'command') return [{ agent: 'claude-code', dir: claudeCommand[1] ?? '' }];
   // Gemini CLI injects every workspace skill's name and description at session start.
-  const geminiSkill = /^(?:(.*)\/)?\.(?:gemini|agents)\/skills\/[^/]+\/SKILL\.md$/.exec(rel);
-  if (geminiSkill) return { agent: 'gemini-cli', dir: geminiSkill[1] ?? '' };
-  return undefined;
+  const geminiSkill = /^(?:(.*)\/)?\.gemini\/skills\/[^/]+\/SKILL\.md$/.exec(rel);
+  if (geminiSkill) return [{ agent: 'gemini-cli', dir: geminiSkill[1] ?? '' }];
+  // `.agents/skills` is read by Gemini CLI and, from the working directory up to the root, by Codex.
+  const sharedSkill = /^(?:(.*)\/)?\.agents\/skills\/[^/]+\/SKILL\.md$/.exec(rel);
+  if (sharedSkill) return (['gemini-cli', 'codex'] as const).map((agent) => ({ agent, dir: sharedSkill[1] ?? '' }));
+  return [];
 }
 
 /** One agent's context in a session started in `cwd`. */
@@ -289,10 +310,13 @@ export function buildLoadModel(
   }
   const listings: Array<{ agent: AgentId; dir: string; chars: number }> = [];
   for (const f of extras.listed ?? []) {
-    const owner = listingOwner(fileIdPath(f), f.fileType);
-    const chars = owner ? listingChars(f) : 0;
-    if (owner && chars > 0) listings.push({ ...owner, chars });
+    for (const owner of listingOwners(fileIdPath(f), f.fileType)) {
+      const chars = listingChars(f, owner.agent);
+      if (chars > 0) listings.push({ ...owner, chars });
+    }
   }
+  const listedFor = (agent: AgentId, cwd: string) =>
+    listings.filter((l) => l.agent === agent && inChain(l.dir, cwd)).reduce((sum, l) => sum + l.chars, 0);
 
   const expandImports = (seed: InstructionFile[], hops: number): InstructionFile[] => {
     const out: InstructionFile[] = [];
@@ -326,7 +350,7 @@ export function buildLoadModel(
       const into = externalSet.has(f) ? external : unique;
       if (!into.includes(f)) into.push(f);
     }
-    const listed = agent ? listings.filter((l) => l.agent === agent && inChain(l.dir, cwd)).reduce((sum, l) => sum + l.chars, 0) : 0;
+    const listed = agent ? listedFor(agent, cwd) : 0;
     const loaded = [...unique, ...external];
     const chars = loaded.reduce((sum, f) => sum + f.charCount, 0) + listed;
     const tokens = loaded.reduce((sum, f) => sum + f.estimatedTokens, 0) + Math.round(listed / 4);
@@ -390,7 +414,13 @@ export function buildLoadModel(
         chars += bytes <= remaining ? f.charCount : Math.floor((f.charCount * remaining) / Math.max(bytes, 1));
         remaining -= bytes;
       }
-      contexts.push({ agent: 'codex', cwd, files: loaded, chars, tokens: Math.round(chars / 4), chainBytes, chain });
+      // Skill descriptions Codex lists, within its default budget (#319); outside the AGENTS.md byte limit.
+      const listed = Math.min(listedFor('codex', cwd), CODEX_SKILL_LISTING_MAX_CHARS);
+      contexts.push({
+        agent: 'codex', cwd, files: loaded,
+        ...(listed > 0 ? { listingChars: listed } : {}),
+        chars: chars + listed, tokens: Math.round(chars / 4) + Math.round(listed / 4), chainBytes, chain,
+      });
       sessions.push({ agent: 'codex', files: new Set(loaded) });
     }
   }
