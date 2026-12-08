@@ -136,3 +136,7 @@ export type {
 } from './effective-context.js';
 export { AGENT_IDS, AGENT_LABELS } from './load-model.js';
 export type { AgentId } from './load-model.js';
+
+// pcic-k1t3.9: check one command against the repository (the MCP server's check_command).
+export { checkCommand, checkCommandIn, CHECK_COMMAND_MAX_LENGTH } from './check-command.js';
+export type { CheckCommandInput, CheckCommandResult, CheckCommandStatus } from './check-command.js';
