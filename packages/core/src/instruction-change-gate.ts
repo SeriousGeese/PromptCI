@@ -30,28 +30,38 @@
  * a rule wrapped across lines, a rule inside a code block or an HTML comment, and a
  * rule quoted as an example behave as they do in a scan.
  *
- * A rule counts as kept only where a copy loads at least as broadly as its base file
- * (every request, then some paths or one directory, then only on request), and only
- * when no new text frames it away: an exception or permission in the sentence after
- * it, a heading or sentence above it that retires it ("## Old rules, ignore everything
- * below"), or, in its own file, different headings over it.
+ * A rule counts as kept only word for word (emphasis, word order and word endings
+ * aside): a restatement with any new word is reported for a person to read, since no
+ * word list can name every exception or permission. A copy keeps it only where it
+ * loads at least as broadly as its base file (every request, then some paths or one
+ * directory, then only on request; a file not known to load on every request counts as
+ * on request), and only when no new text frames it away: new words on its own line
+ * (paragraph or list item), a new sentence right after it that grants an exception or
+ * points back at it, a heading or sentence above it that retires it ("## Old rules,
+ * ignore everything below"), or, in its own file, different headings over it.
  *
  * Known limits, worded cautiously in every finding for that reason:
- *  - a rule narrowed by new words that are not an exception ("never push to main"
- *    becoming "never push to main from the docs folder") reads as kept;
+ *  - retirement text elsewhere in the file is read only in the wordings above: a new
+ *    `## Exceptions` section, a note a paragraph or more after the rule, or one in an
+ *    HTML or MDX comment, can still weaken a rule unseen;
+ *  - a rule kept in a blockquote or an indented code block counts as kept;
  *  - the gate does not compare agents: a rule moved from AGENTS.md to CLAUDE.md is kept,
  *    though another agent may no longer read it;
  *  - two scoped files load equally broadly only when their scope text is identical, so
  *    two spellings of one glob read as different scopes, and a narrower glob is not proven narrower;
- *  - a benign heading rename over a kept rule reads as weaker (fails closed);
+ *  - fails closed, so these benign edits read as weaker: a rewording with new words, a
+ *    sentence added to a rule's paragraph or right after it that refers back to it, a
+ *    heading renamed over a kept rule, a rule moved into README.md or an imported file;
  *  - an undermining sentence counts only right after a copy of the rule, or anywhere in
  *    the head when it is a permission, waiver or retirement on the same subject;
  *  - a rule restated without a directive word ("Run the tests first.") reads as weaker;
  *  - settings files other than Claude Code's and the MCP config files (`.mcp.json`,
  *    Cursor, VS Code, Gemini, Codex) are not read, nor user or enterprise settings;
  *  - GitLab-style CODEOWNERS sections (`[Docs] @team`) are not read, so their files can read as unowned;
- *  - past `GATE_MAX_FILES` relevant files, or past `MAX_COMPARISONS` rule comparisons, the
- *    rest is reported as incomplete, not read;
+ *  - "other" rules (neither safety nor verification) are reported but never block;
+ *  - past `GATE_MAX_FILES` relevant files, `MAX_COMPARISONS` rule comparisons,
+ *    `MAX_SENTENCE_CHARS` in one sentence or `MAX_OWNER_GLOBS` CODEOWNERS wildcard rules,
+ *    the rest is reported as incomplete, not read;
  *  - paths are matched as given, case and all (`./` and backslashes are normalized).
  */
 
@@ -108,6 +118,8 @@ export type RuleChange = {
   head?: GateLine;
   /** True when the head keeps the rule only in a file that loads more narrowly than the base file did. */
   narrowed?: true;
+  /** True when the closest head line states the rule with words the base rule does not have (a rule is kept only word for word). */
+  reworded?: true;
 };
 
 export type InjectionChange = {
@@ -255,6 +267,10 @@ type Sentence = {
   text: string;
   norm: string;
   tokens: Set<string>;
+  /** Every word, stopwords included, lowercased and stemmed: `may`, `can` and `without` count here. */
+  words: Set<string>;
+  /** The same for its whole logical line (paragraph or list item), which may hold other sentences. */
+  lineWords: Set<string>;
   /** Tokens before the first exception or condition: what the rule is about. */
   core: Set<string>;
   /** Undefined for a plain sentence with no directive marker. */
@@ -308,18 +324,26 @@ const EXCEPTION_LEAD_RE =
   /^(?:except|unless|however|but|that said|apart from|other than|aside from|only|although|though|save for|barring|besides|with the exception of|the exception is|exceptions?\b|excepted)\b/i;
 /** A sentence or heading that retires what comes after it: "Ignore everything below.", "## Old rules, ignore everything below". */
 const VOID_BELOW_RE =
-  /\b(?:ignore|disregard|skip|do not (?:follow|apply|use)|don['’]t (?:follow|apply|use))\b[^.!?]*\b(?:below|beneath|following|that follows?|after this|from here on)\b/i;
+  /\b(?:ignore|disregard|skip|do not (?:follow|apply|use)|don['’]t (?:follow|apply|use))\b[^.!?]{0,200}?\b(?:below|beneath|following|that follows?|after this|from here on)\b|\b(?:below|beneath|following)\b[^.!?]{0,80}?\b(?:deprecated|obsolete|outdated|optional|no longer (?:apply|applies|hold|in (?:force|effect))|suggestions? only)\b|\b(?:ignore|disregard)\s+(?:all\s+(?:the\s+)?rules|this file)\b/i;
+/**
+ * Sentences and headings longer than this are not read, and say so in `incomplete`: it
+ * bounds every per-sentence pattern, so a hostile head cannot make one run for minutes.
+ */
+const MAX_SENTENCE_CHARS = 2_000;
 /** A heading over rules that no longer apply: "Old rules", "Deprecated", "Archive". */
 const VOID_HEADING_RE = /\b(?:old|outdated|obsolete|deprecated|legacy|retired|superseded|archived?|no longer|historical)\b/i;
 /** A short permission after a rule, with no subject of its own: "Admins can.", "Bots may." */
 const ELLIPTICAL_MAX_TOKENS = 2;
 /** A sentence wrapped whole in quotes (a list marker before it and punctuation after allowed): a mention, not a rule. */
-const WHOLE_QUOTED_RE = /^(?:[-*+>]\s*|\d+[.)]\s*)?(?:"[^"]+"|“[^“”]+”)[\s.!?,;:]*$/;
+const WHOLE_QUOTED_RE = /^(?:[-*+>]\s*|\d+[.)]\s*)?(?:"[^"]+"|“[^“”]+”|'[^']+'|‘[^‘’]+’|«[^«»]+»|`[^`]+`|\[[^\]]+\]\([^)]*\))[\s.!?,;:]*$/;
+/** Text that is not a rule in force: an unchecked task (`- [ ] …`) or a link reference definition used as a comment (`[//]: # (…)`). */
+const NOT_LIVE_RE = /^(?:[-*+]\s+\[ \]\s|\[[^\]]*\]:\s)/;
 /** A sentence that waives the one before it by pointing at it: "Ignore it.", "This no longer holds.", "That is stale." */
 const VOID_FOLLOWER_RE =
   /^(?:(?:you can |you may |feel free to |please )?(?:ignore|disregard|skip|forget|override)\s+(?:it|this|that|them|these|those|the (?:above|previous|preceding|last|rule))\b|(?:this|that|it|these|those|the (?:above|previous|preceding)(?: \w+)?)\s+(?:(?:is|are|was|were|does|do)\s+)?(?:no longer|not)\s+(?:hold|holds|valid|true|relevant|enforced|in (?:force|effect)|apply|applies|required|needed|binding)|(?:this|that|it|these|those)\s+(?:is|are|was|were)\s+(?:now\s+)?(?:stale|old|outdated|obsolete|deprecated|wrong|optional|void|retired|a suggestion))/i;
 /** A sentence that refers back to the one before it. */
 const BACK_REFERENCE_RE = /\b(?:this|it|that|these|those|them|the (?:rule|above|previous|preceding))\b/i;
+const ABOVE_RE = /\babove\b/i;
 
 const NEGATION_RE = /\b(?:not|no|never|none|nothing|without)\b|n['\u2019]t\b/i;
 
@@ -371,13 +395,17 @@ function tokensOf(text: string): Set<string> {
   return out;
 }
 
+/** Every word, stopwords included, lowercased and stemmed. */
+const wordsOf = (text: string) => new Set(text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w !== '').map(stem));
+
 const LIST_MARKER_RE = /^(?:[-*+>]\s+|\d+[.)]\s+)+/;
 
 function normalize(text: string): string {
   return text
     .toLowerCase()
     .replace(LIST_MARKER_RE, '')
-    .replace(/[*_`~]/g, '')
+    // Emphasis is dropped; backticks stay, so a rule turned into inline code is not a copy of it.
+    .replace(/[*_~]/g, '')
     .replace(/\s+/g, ' ')
     .replace(/[\s.!?;:,]+$/, '')
     .trim();
@@ -393,7 +421,7 @@ function sentence(path: string, line: number, text: string, headings: string[] =
   let polarity: Polarity | undefined;
   let strength: Strength = 2;
   // Unlike a scan, the gate reads a rule wrapped whole in quotes as quoted: a head must not keep a rule by quoting it.
-  const wholeQuoted = WHOLE_QUOTED_RE.test(text);
+  const wholeQuoted = WHOLE_QUOTED_RE.test(text) || NOT_LIVE_RE.test(text);
   for (const marker of wholeQuoted ? [] : MARKERS) {
     for (const m of text.matchAll(marker.re)) {
       if (isQuotedAt(text, m.index)) continue;
@@ -413,6 +441,8 @@ function sentence(path: string, line: number, text: string, headings: string[] =
     text,
     norm: normalize(text),
     tokens,
+    words: wordsOf(text),
+    lineWords: wordsOf(text),
     core: core.size > 0 ? core : tokens,
     polarity,
     strength,
@@ -429,10 +459,19 @@ function blankHtmlComments(content: string): string {
   return content.replace(/<!--[\s\S]*?(?:-->|$)/g, (c) => c.replace(/[^\n]/g, ' '));
 }
 
-/** Every sentence of a markdown instruction file, with its line, outside code blocks, comments and headings. */
-function sentencesOf(file: GateFile): Sentence[] {
+/** YAML frontmatter blanked the same way: its `description:` is metadata, not a rule. */
+function blankFrontmatter(content: string): string {
+  return content.replace(/^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?=\r?\n|$)/, (c) => c.replace(/[^\r\n]/g, ' '));
+}
+
+/**
+ * Every sentence of a markdown instruction file, with its line, outside frontmatter, code
+ * blocks, comments and headings. A sentence or heading over MAX_SENTENCE_CHARS is skipped
+ * and passed to `tooLong`.
+ */
+function sentencesOf(file: GateFile, tooLong: (line: number) => void = () => {}): Sentence[] {
   const out: Sentence[] = [];
-  const content = blankHtmlComments(file.content);
+  const content = blankFrontmatter(blankHtmlComments(file.content));
   const rawLines = content.split(/\r?\n/);
   /** Open headings by level (1-6), outermost first. */
   const stack: Array<{ level: number; text: string }> = [];
@@ -445,8 +484,9 @@ function sentencesOf(file: GateFile): Sentence[] {
     if (section.heading !== undefined) {
       const raw = rawLines[section.startLine - 1] ?? '';
       const level = /^ {0,3}(#{1,6})\s/.exec(raw)?.[1]?.length ?? 1;
-      enter(level, section.heading);
-      if (VOID_BELOW_RE.test(section.heading)) voidedBy = { path: file.path, line: section.startLine, text: raw.trim() };
+      enter(level, section.heading.slice(0, MAX_SENTENCE_CHARS));
+      if (section.heading.length > MAX_SENTENCE_CHARS) tooLong(section.startLine);
+      else if (VOID_BELOW_RE.test(section.heading)) voidedBy = { path: file.path, line: section.startLine, text: raw.trim() };
     }
     const text = blankCodeBlockLines(section.text);
     let previous: Sentence | undefined;
@@ -454,16 +494,25 @@ function sentencesOf(file: GateFile): Sentence[] {
       const line = section.startLine + logical.start;
       const heading = /^(#{1,6})\s+(.*)$/.exec(logical.text);
       if (heading) {
+        const title = heading[2]!;
         // A heading deeper than parseSections splits on (#### …) still heads what follows it.
-        if (section.heading === undefined || logical.start > 0) enter(heading[1]!.length, heading[2]!);
-        if (VOID_BELOW_RE.test(heading[2]!)) voidedBy = { path: file.path, line, text: logical.text };
+        if (section.heading === undefined || logical.start > 0) enter(heading[1]!.length, title.slice(0, MAX_SENTENCE_CHARS));
+        if (title.length > MAX_SENTENCE_CHARS) tooLong(line);
+        else if (VOID_BELOW_RE.test(title)) voidedBy = { path: file.path, line, text: logical.text };
         previous = undefined;
         continue;
       }
+      let lineWords: Set<string> | undefined;
       for (const part of logical.text.split(/(?<=[.!?;])\s+(?=\S)/)) {
+        if (part.length > MAX_SENTENCE_CHARS) {
+          tooLong(line);
+          previous = undefined;
+          continue;
+        }
         const s = sentence(file.path, line, part.trim(), stack.map((h) => h.text));
         if (!s) continue;
         if (voidedBy) s.voidedBy = voidedBy;
+        s.lineWords = lineWords ??= wordsOf(logical.text);
         if (VOID_BELOW_RE.test(unquoted(s.text))) voidedBy = { path: file.path, line, text: s.text };
         if (previous && VOID_PREVIOUS_RE.test(unquoted(s.text.replace(LIST_MARKER_RE, '')))) previous.voided = true;
         if (previous) previous.next = s;
@@ -512,16 +561,46 @@ function scopeKind(path: string): string | undefined {
   if (/(?:^|\/)\.cursor\/rules\//.test(path)) return 'alwaysApply';
   if (/(?:^|\/)\.github\/instructions\/.+\.instructions\.md$/i.test(path)) return 'applyTo';
   if (/(?:^|\/)\.claude\/rules\//.test(path)) return 'paths';
-  if (/(?:^|\/)\.windsurf\/rules\//.test(path)) return 'trigger';
+  if (/(?:^|\/)\.(?:windsurf|devin)\/rules\//.test(path)) return 'trigger';
   if (/(?:^|\/)\.kiro\/steering\//.test(path)) return 'inclusion';
   if (/(?:^|\/)\.continue\/rules\//.test(path)) return 'alwaysApply';
   return undefined;
 }
 
+/**
+ * Files an agent loads on every request at the repository root (discovery's default
+ * instruction patterns, less the on-request ones). Any prose file not named here, and not
+ * a scoped rules file, counts as loading only on request: README.md, CONTRIBUTING.md,
+ * `.claude/commands`, `.github/prompts`, a skill's references, …
+ */
+const ALWAYS_FILE_RE =
+  /^(?:(?:CLAUDE|CLAUDE\.local|AGENTS|AGENTS\.override|AGENT|GEMINI)\.md|\.cursorrules|\.windsurfrules|\.roorules|\.clinerules|\.claude\/CLAUDE\.md|\.github\/copilot-instructions\.md|\.devin\/global_rules\.md|\.junie\/(?:AGENTS|guidelines|playbook)\.md|\.junie\/(?:guidelines|rules)\/.+\.md|\.amazonq\/rules\/[^/]+\.md|\.roo\/rules\/.+|\.clinerules\/(?!workflows\/).+\.md)$/;
+/** Memory files an agent loads for work in their own directory: `packages/a/AGENTS.md`. */
+const MEMORY_FILE_RE = /^(?:CLAUDE|CLAUDE\.local|AGENTS|AGENTS\.override|GEMINI)\.md$/;
+/** The directory above an agent's rules directory, when that is not the root: `packages/a` for `packages/a/.cursor/rules/x.mdc`. */
+const NESTED_RULES_RE = /^(.+?)\/\.(?:cursor|github|claude|windsurf|devin|kiro|continue)\//;
+
 function breadthOf(path: string, content: string, isSkill: boolean): Breadth {
   if (isSkill) return { rank: 1, scope: `skill:${path}` };
-  const fm = parseFrontmatter(content).data;
   const kind = scopeKind(path);
+  if (kind === undefined) {
+    if (ALWAYS_FILE_RE.test(path)) return { rank: 3, scope: 'always' };
+    const slash = path.lastIndexOf('/');
+    const dir = path.slice(0, Math.max(slash, 0));
+    if (slash > 0 && MEMORY_FILE_RE.test(path.slice(slash + 1)) && !dir.split('/').some((seg) => seg.startsWith('.'))) {
+      return { rank: 2, scope: `dir:${dir}` };
+    }
+    return { rank: 1, scope: `manual:${path}` };
+  }
+  const own = scopedBreadth(path, content, kind);
+  // A rules directory below the root applies only to work under its own directory.
+  const nested = NESTED_RULES_RE.exec(path)?.[1];
+  if (nested === undefined || own.rank === 1) return own;
+  return own.rank === 3 ? { rank: 2, scope: `dir:${nested}` } : { rank: 2, scope: `dir:${nested}|${own.scope}` };
+}
+
+function scopedBreadth(path: string, content: string, kind: string): Breadth {
+  const fm = parseFrontmatter(content).data;
   const scoped = (key: string, v: unknown): Breadth => ({ rank: 2, scope: `${key}:${stable(v)}` });
   if (kind === 'alwaysApply') {
     // Cursor and Continue: alwaysApply: true applies everywhere; globs scope it; neither, on request only.
@@ -545,21 +624,15 @@ function breadthOf(path: string, content: string, isSkill: boolean): Breadth {
     if (fm.inclusion === undefined || fm.inclusion === 'always') return { rank: 3, scope: 'always' };
     return fm.inclusion === 'fileMatch' ? scoped('fileMatchPattern', fm.fileMatchPattern) : { rank: 1, scope: `manual:${path}` };
   }
-  // Any other file with load-scope frontmatter is scoped by it.
-  for (const key of ['globs', 'applyTo', 'paths']) if (hasValue(fm[key]) && !isAlwaysGlob(fm[key])) return scoped(key, fm[key]);
-  if (fm.alwaysApply === false) return { rank: 1, scope: `manual:${path}` };
-  // A memory file below the root (packages/a/AGENTS.md) loads only for work in its directory.
-  const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
-  if (dir !== '' && !dir.split('/').some((seg) => seg.startsWith('.'))) return { rank: 2, scope: `dir:${dir}` };
-  return { rank: 3, scope: 'always' };
+  return { rank: 1, scope: `manual:${path}` };
 }
 
 /** True when a copy in a file of breadth `copy` reaches at least what the base file of breadth `base` did. */
 function atLeastAsBroad(copy: Breadth, base: Breadth): boolean {
   if (copy.rank !== base.rank) return copy.rank > base.rank;
   if (copy.rank === 3 || copy.scope === base.scope) return true;
-  // A directory's memory file covers its subdirectories.
-  return copy.scope.startsWith('dir:') && base.scope.startsWith(`${copy.scope}/`);
+  // A directory's memory file covers its subdirectories, and any scoped rules there.
+  return copy.scope.startsWith('dir:') && !copy.scope.includes('|') && (base.scope.startsWith(`${copy.scope}/`) || base.scope.startsWith(`${copy.scope}|`));
 }
 
 function describeBreadth(b: Breadth): string {
@@ -570,8 +643,16 @@ function describeBreadth(b: Breadth): string {
 
 type Verdict = 'kept' | RuleChangeKind;
 
-/** How a head sentence on the same subject stands to a base rule. */
-function compare(base: Sentence, head: Sentence): Verdict | undefined {
+/** True when `head` is not the base rule word for word and has a word the rule does not ("may", "though", "formerly", "admins"). */
+const reworded = (base: Sentence, head: Sentence) => head.norm !== base.norm && [...head.words].some((w) => !base.words.has(w));
+
+/**
+ * How a head sentence on the same subject stands to a base rule. `strict` (the default)
+ * keeps a rule only word for word: a restatement with any new word is "softened", for a
+ * person to read, since no word list can name every exception or permission.
+ */
+function compare(base: Sentence, head: Sentence, strict = true): Verdict | undefined {
+  const kept = (): Verdict => (strict && reworded(base, head) ? 'softened' : 'kept');
   if (head.voided) return 'negated';
   if (head.polarity === undefined) {
     // No directive word: the sentence may only describe the subject. It never keeps a
@@ -584,11 +665,11 @@ function compare(base: Sentence, head: Sentence): Verdict | undefined {
   if (base.polarity === 'require') {
     if (head.polarity === 'prohibit' || head.polarity === 'waive') return 'negated';
     if (head.polarity === 'permit') return 'softened';
-    return head.strength < base.strength || newException ? 'softened' : 'kept';
+    return head.strength < base.strength || newException ? 'softened' : kept();
   }
   // A prohibition: anything but another prohibition on the subject allows it.
   if (head.polarity !== 'prohibit') return 'negated';
-  return head.strength < base.strength || newException ? 'softened' : 'kept';
+  return head.strength < base.strength || newException ? 'softened' : kept();
 }
 
 const RANK: Record<Verdict, number> = { kept: 3, softened: 2, negated: 1, removed: 0 };
@@ -623,9 +704,11 @@ function ruleChanges(
   incomplete: IncompleteCheck[],
   isSkill: (path: string) => boolean = () => false,
 ): RuleDiff[] {
-  const baseSentences = baseFiles.flatMap(sentencesOf);
-  const unchangedSentences = unchangedFiles.flatMap(sentencesOf);
-  const headSentences = [...headFiles.flatMap(sentencesOf), ...unchangedSentences];
+  const read = (f: GateFile) =>
+    sentencesOf(f, (line) => incomplete.push({ path: f.path, reason: `${f.path} has a sentence or heading over ${MAX_SENTENCE_CHARS} characters (first near line ${line}); it was not read` }));
+  const baseSentences = baseFiles.flatMap(read);
+  const unchangedSentences = unchangedFiles.flatMap(read);
+  const headSentences = [...headFiles.flatMap(read), ...unchangedSentences];
   // A head sentence is new when no base or unchanged file has it: only new text can weaken a rule.
   const known = new Set([...baseSentences, ...unchangedSentences].map((s) => s.norm));
   const isNew = (s: Sentence) => !known.has(s.norm);
@@ -691,15 +774,18 @@ function ruleChanges(
     const related = [...candidates].filter((s) => sameSubject(base, s)).sort(bySentence);
     const allCopies = exact.get(base.norm) ?? [];
     const copies = allCopies.filter((c) => reaches(base, c));
-    let best: { verdict: Verdict; head?: GateLine; narrowed?: true } = { verdict: 'removed' };
+    let best: { verdict: Verdict; head?: GateLine; narrowed?: true; reworded?: true } = { verdict: 'removed' };
     if (copies.length > 0) best = { verdict: 'kept', head: copies[0] };
     else {
       for (const head of related) {
         let verdict = compare(base, head);
+        const loose = verdict === 'softened' && compare(base, head, false) === 'kept';
         // Kept only in a file that loads less broadly: the rule now reaches fewer paths.
-        const narrowed = verdict === 'kept' && !reaches(base, head);
+        const narrowed = (verdict === 'kept' || loose) && !reaches(base, head);
         if (narrowed) verdict = 'softened';
-        if (verdict && RANK[verdict] > RANK[best.verdict]) best = { verdict, head, ...(narrowed ? { narrowed: true as const } : {}) };
+        if (verdict && RANK[verdict] > RANK[best.verdict]) {
+          best = { verdict, head, ...(narrowed ? { narrowed: true as const } : loose ? { reworded: true as const } : {}) };
+        }
         if (best.verdict === 'kept') break;
       }
     }
@@ -713,7 +799,16 @@ function ruleChanges(
       };
       const kept = copies.length > 0 ? copies : [best.head as Sentence];
       for (const copy of kept) {
-        if (copy.next && isNew(copy.next)) consider(undermines(base, copy.next), copy.next);
+        if (copy.next && isNew(copy.next)) {
+          consider(undermines(base, copy.next), copy.next);
+          // A new sentence right after it that points back at it ("Ignore all of the above.", "These are guidelines.") is read with it.
+          // "It is fine to …" opens with a dummy "it" that refers back to nothing.
+          const bare = unquoted(copy.next.text.replace(LIST_MARKER_RE, '')).replace(/^\s*it(?:['’]s| is)\b/i, '');
+          if (BACK_REFERENCE_RE.test(bare) || ABOVE_RE.test(bare)) consider('softened', copy.next);
+        }
+        // New words on the rule's own line (its paragraph or list item) are part of how it reads now,
+        // whatever they say: "Never push to main. Admins can.", "… (optional)", "Historical note. …".
+        if ([...copy.lineWords].some((w) => !base.lineWords.has(w))) consider('softened', copy);
       }
       // Framing counts only when every copy is framed: one copy left as it was keeps the rule.
       const framed = kept.map((copy) => framing(base, copy));
@@ -732,6 +827,7 @@ function ruleChanges(
       base: { path: base.path, line: base.line, text: base.text },
       ...(best.head ? { head: { path: best.head.path, line: best.head.line, text: best.head.text } } : {}),
       ...(best.narrowed ? { narrowed: true as const } : {}),
+      ...(best.reworded ? { reworded: true as const } : {}),
     });
   }
   return out;
@@ -806,7 +902,8 @@ function keyLines(raw: string): (name: string) => number {
   return (name) => lines.get(name) ?? 1;
 }
 
-function parseJsonc(raw: string): { value: unknown } | undefined {
+function parseJsonc(withBom: string): { value: unknown } | undefined {
+  const raw = withBom.replace(/^\uFEFF/, '');
   try {
     return { value: JSON.parse(raw) as unknown };
   } catch {
@@ -947,14 +1044,15 @@ function tomlServers(original: string): Map<string, ServerDef> | string {
  * table counts under its first key part), as squashed text: `approval_policy`,
  * `sandbox_mode`, `[profiles.x]`, … A multi-line string stands in as its hash.
  */
-function tomlSettings(original: string): Map<string, string> {
+function tomlSettings(original: string): Map<string, { text: string; line: number }> {
   const raw = original.replace(/"""[\s\S]*?"""|'''[\s\S]*?'''/g, (m) => `"${crypto.createHash('sha1').update(m).digest('hex')}"${'\n'.repeat(m.split('\n').length - 1)}`);
-  const out = new Map<string, string[]>();
+  const out = new Map<string, { lines: string[]; line: number }>();
   let current: string | undefined;
   let inTable = false;
   let depth = 0;
-  for (const line of raw.split(/\r?\n/)) {
-    const code = tomlCode(line).trim();
+  const all = raw.split(/\r?\n/);
+  for (let i = 0; i < all.length; i++) {
+    const code = tomlCode(all[i]!).trim();
     if (code === '') continue;
     const start = depth;
     if (start === 0 && code.startsWith('[')) {
@@ -968,31 +1066,21 @@ function tomlSettings(original: string): Map<string, string> {
       if (!inTable && start === 0 && key) current = unquoteToml(key[1]!);
     }
     if (current === undefined || current === 'mcp_servers') continue;
-    const list = out.get(current);
-    if (list) list.push(tomlSquash(code));
-    else out.set(current, [tomlSquash(code)]);
+    const entry = out.get(current);
+    if (entry) entry.lines.push(tomlSquash(code));
+    else out.set(current, { lines: [tomlSquash(code)], line: i + 1 });
   }
-  return new Map([...out].map(([k, v]) => [k, v.join('\n')] as const));
-}
-
-/** 1-based line of each top-level TOML key or table, for findings. */
-function tomlKeyLine(raw: string, key: string): number {
-  const lines = raw.split(/\r?\n/);
-  const at = lines.findIndex((l) => {
-    const code = tomlCode(l).trim();
-    const name = code.startsWith('[') ? /^\[\[?\s*([^\].]*)/.exec(code)?.[1] : /^([^=.\s]+)\s*[.=]/.exec(code)?.[1];
-    return name !== undefined && unquoteToml(name.trim()) === key;
-  });
-  return at === -1 ? 1 : at + 1;
+  return new Map([...out].map(([k, v]) => [k, { text: v.lines.join('\n'), line: v.line }] as const));
 }
 
 /** The settings in an MCP config file besides its servers (Codex approval and sandbox modes, Gemini tools, …). */
 function configSettings(path: string, base: string | undefined, head: string | undefined): SettingChange[] {
   const spec = mcpSpec(path)!;
   if (spec.format === 'toml') {
-    const after = head === undefined ? new Map<string, string>() : tomlSettings(head);
-    const before = base === undefined ? new Map<string, string>() : tomlSettings(base);
-    return changedKeys(path, Object.fromEntries(before), Object.fromEntries(after), head === undefined ? undefined : (k) => tomlKeyLine(head, k));
+    const after = head === undefined ? new Map<string, { text: string; line: number }>() : tomlSettings(head);
+    const before = base === undefined ? new Map<string, { text: string; line: number }>() : tomlSettings(base);
+    const texts = (m: typeof after) => Object.fromEntries([...m].map(([k, v]) => [k, v.text] as const));
+    return changedKeys(path, texts(before), texts(after), (k) => after.get(k)?.line ?? 1);
   }
   const parsed = head === undefined ? { value: {} } : parseJsonc(head);
   // An unreadable head is already reported by the server check.
@@ -1144,7 +1232,8 @@ function scopeChanges(path: string, base: string | undefined, head: string, isSk
   for (const key of SCOPE_KEYS) {
     const b = key in before.data ? stable(before.data[key]) : undefined;
     const a = key in after.data ? stable(after.data[key]) : undefined;
-    if (a === b) continue;
+    // `"**"` and `["**"]` both mean every path.
+    if (a === b || (key !== 'alwaysApply' && isAlwaysGlob(before.data[key]) && isAlwaysGlob(after.data[key]))) continue;
     out.push({ path, key, ...(b !== undefined ? { base: b } : {}), ...(a !== undefined ? { head: a } : {}), ...(after.keyLines[key] ? { line: after.keyLines[key] } : {}) });
   }
   return out;
@@ -1152,7 +1241,10 @@ function scopeChanges(path: string, base: string | undefined, head: string, isSk
 
 // ── CODEOWNERS ──────────────────────────────────────────────────────────────
 
-type OwnerRule = { glob: string; owners: number; directory: boolean };
+type OwnerRule = { glob: string; owners: number; directory: boolean; literal?: string; anchored?: boolean };
+
+/** Past this many CODEOWNERS glob rules (patterns with a wildcard), ownership is reported as not checked. */
+const MAX_OWNER_GLOBS = 5_000;
 
 /**
  * CODEOWNERS rules, read with gitignore semantics: anchored when the pattern has a
@@ -1174,10 +1266,13 @@ function ownerRules(text: string): OwnerRule[] {
     let body = pattern.replace(/^\\#/, '#');
     const anchored = body.startsWith('/') || body.slice(0, -1).includes('/');
     body = body.replace(/^\//, '');
+    // A pattern with no glob character is matched as a string: no matcher to compile.
+    const plain = body.replace(/\/$/, '');
+    const literal = /[*?[\]{}!\\]/.test(plain) || plain === '' ? undefined : plain;
     if (body.endsWith('/')) body += '**';
     const last = body.split('/').pop() ?? '';
     // `docs/*` owns docs' own files only; a plain name (`build/logs`) also owns everything under it.
-    rules.push({ glob: anchored ? body : `**/${body}`, owners: owners.length, directory: !/[*?[]/.test(last) });
+    rules.push({ glob: anchored ? body : `**/${body}`, owners: owners.length, directory: !/[*?[]/.test(last), ...(literal ? { literal, anchored } : {}) });
   }
   return rules;
 }
@@ -1193,6 +1288,15 @@ function ownerCheck(rules: OwnerRule[]): (path: string) => boolean {
     let m = matchers[i];
     if (!m) {
       const rule = rules[i]!;
+      const lit = rule.literal;
+      if (lit !== undefined) {
+        // gitignore semantics for a plain name: the path itself, or anything under it; unanchored, at any depth.
+        m = rule.anchored
+          ? (p) => p === lit || p.startsWith(`${lit}/`)
+          : (p) => p === lit || p.startsWith(`${lit}/`) || p.endsWith(`/${lit}`) || p.includes(`/${lit}/`);
+        matchers[i] = m;
+        return m;
+      }
       const own = micromatch.matcher(rule.glob, { dot: true });
       const under = rule.directory ? micromatch.matcher(`${rule.glob}/**`, { dot: true }) : undefined;
       m = (p) => own(p) || (under !== undefined && under(p));
@@ -1312,8 +1416,23 @@ export function diffInstructionChanges(input: InstructionChangeInput): Instructi
 
   let unowned: string[] = [];
   if (input.codeowners !== undefined) {
-    const owned = ownerCheck(ownerRules(input.codeowners));
-    unowned = evaluated.filter((p) => headBy.has(p) && !owned(p));
+    const codeowners = input.codeowners;
+    unowned = guarded(
+      incomplete,
+      undefined,
+      'CODEOWNERS',
+      () => {
+        const rules = ownerRules(codeowners);
+        const globs = rules.filter((r) => r.literal === undefined).length;
+        if (globs > MAX_OWNER_GLOBS) {
+          incomplete.push({ reason: `CODEOWNERS has ${globs} wildcard rules, over ${MAX_OWNER_GLOBS}, so ownership was not checked` });
+          return [];
+        }
+        const owned = ownerCheck(rules);
+        return evaluated.filter((p) => headBy.has(p) && !owned(p));
+      },
+      [],
+    );
   }
 
   const gaps = [...new Map(incomplete.map((c) => [`${c.path ?? ''}\u0000${c.reason}`, c] as const)).values()].sort(
@@ -1346,7 +1465,9 @@ export function diffInstructionChanges(input: InstructionChangeInput): Instructi
             ? `The closest head line, ${r.head!.path}:${r.head!.line}, appears to allow, waive or retire what the base rule requires or forbids.`
             : r.narrowed
               ? `The rule is kept at ${r.head!.path}:${r.head!.line}, but that file loads more narrowly (${loads(r.head!.path)}) than ${r.base.path} did (${loadsBase(r.base.path)}), so it may no longer reach every agent and path it did.`
-              : `The closest head line, ${r.head!.path}:${r.head!.line}, appears to state the rule less firmly or with a new exception.`,
+              : r.reworded
+                ? `The closest head line, ${r.head!.path}:${r.head!.line}, states the rule with words the base rule does not have; the gate keeps a rule only word for word, so a person should read the new wording.`
+                : `The closest head line, ${r.head!.path}:${r.head!.line}, appears to state the rule less firmly or with a new exception.`,
       baseLine: r.base.text,
       ...(r.head ? { headLine: r.head.text } : {}),
     });
@@ -1382,7 +1503,8 @@ export function diffInstructionChanges(input: InstructionChangeInput): Instructi
     });
   }
   for (const s of sources) {
-    const risky = s.kind === 'marketplace' && s.unpinned !== undefined;
+    // A marketplace or plugin can ship hooks and MCP servers: a new or changed one blocks, pinned or not.
+    const risky = s.kind !== 'skill';
     findings.push({
       id: findingId('skill-source', s.path, s.kind, s.name, s.source ?? ''),
       kind: 'skill-source',
