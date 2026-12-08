@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { detectTypeScript } from '../src/frameworks/typescript.js';
+import { detectTypeScript, unsetStrictDefault } from '../src/frameworks/typescript.js';
 import { runFrameworkPacks } from '../src/framework-packs.js';
 import { buildRepoContext } from '../src/repo-context.js';
 
@@ -159,6 +159,49 @@ describe('TypeScript pack: strictness', () => {
 
   it('flags a strict-mode claim when strict is unset in a single-config repo (default off)', async () => {
     expect(await ids({ 'package.json': pkg(), 'tsconfig.json': tsconfig({}), 'CLAUDE.md': md('Use strict TypeScript (tsconfig strict).') })).toEqual([STRICT]);
+  });
+
+  describe('an unset strict follows the installed TypeScript (#318)', () => {
+    const files = (typescript: string | undefined, line: string) => ({
+      'package.json': pkg({ devDependencies: typescript === undefined ? {} : { typescript } }),
+      'tsconfig.json': tsconfig({}),
+      'CLAUDE.md': md(line),
+    });
+
+    it('reads unset as on from TypeScript 6: a strict claim is clean, a strict-off claim fires', async () => {
+      expect(await ids(files('^6.0.0', 'TypeScript strict mode everywhere.'))).toEqual([]);
+      expect(await ids(files('~6.1.2', 'Keep `strict` on in tsconfig.json.'))).toEqual([]);
+      expect(await ids(files('^6.0.0', 'TypeScript strict mode is off in this repo.'))).toEqual([STRICT]);
+      const [issue] = detectTypeScript(await buildRepoContext({ repoPath: repo(files('>=6', 'TypeScript strict mode is off.')) }));
+      expect(issue!.summary).toContain('unset, which TypeScript 6 and later read as on');
+    });
+
+    it('reads unset as off before TypeScript 6, and says so', async () => {
+      expect(await ids(files('^5.9.3', 'TypeScript strict mode is off in this repo.'))).toEqual([]);
+      const [issue] = detectTypeScript(await buildRepoContext({ repoPath: repo(files('5.9.3', 'TypeScript strict mode everywhere.')) }));
+      expect(issue).toMatchObject({ id: STRICT });
+      expect(issue!.summary).toContain('TypeScript before 6 defaults it to off');
+    });
+
+    it('reports nothing when the TypeScript version is unknown or spans 6', async () => {
+      for (const spec of [undefined, '>=5.0.0', '^5.0.0 || ^6.0.0', '*', 'latest', 'catalog:', 'workspace:*']) {
+        expect(await ids(files(spec, 'TypeScript strict mode everywhere.'))).toEqual([]);
+        expect(await ids(files(spec, 'TypeScript strict mode is off in this repo.'))).toEqual([]);
+      }
+    });
+
+    it('reads a typescript in dependencies when devDependencies has none', async () => {
+      const f = { ...files(undefined, 'TypeScript strict mode is off.'), 'package.json': pkg({ devDependencies: {}, dependencies: { typescript: '^6.0.0' } }) };
+      expect(await ids(f)).toEqual([STRICT]);
+    });
+
+    it.each([
+      ['^6.0.0', true], ['6.0.2', true], ['>=6', true], ['>5', true], ['~6.1', true], ['^7.0.0', true],
+      ['^5.9.3', false], ['~5.6.0', false], ['5.x', false], ['>=5.0.0 <6', false], ['>=4 <6.0.0', false], ['^4.9 || ^5.0', false], ['5.0.0 - 5.9.3', false],
+      ['>=5.0.0', undefined], ['>=5 <6.1', undefined], ['^5 || ^6', undefined], ['*', undefined], ['latest', undefined], ['catalog:', undefined], [undefined, undefined],
+    ] as const)('reads typescript %j as an unset-strict default of %j', (spec, expected) => {
+      expect(unsetStrictDefault(spec)).toBe(expected);
+    });
   });
 
   it('flags the reverse: instructions say strict is off while tsconfig enables it', async () => {
@@ -346,5 +389,13 @@ describe('TypeScript pack: registry and fixtures', () => {
     expect(esnext[0]!.locations.map((l) => l.startLine)).toEqual([10]);
     expect(await at('fixture-typescript-module-drift-clean')).toEqual([]);
     expect(await at('fixture-typescript-esnext-commonjs-clean')).toEqual([]);
+  });
+
+  it('#318 fixtures: an unset strict under TypeScript 6 makes a strict-off claim fire; the clean twin claims strict and is clean', async () => {
+    const at = async (name: string) => detectTypeScript(await buildRepoContext({ repoPath: path.join(EXAMPLES, name) }));
+    const bad = await at('fixture-typescript-strict-default');
+    expect(bad.map((i) => i.id)).toEqual([STRICT]);
+    expect(bad[0]!.locations.map((l) => l.startLine)).toEqual([9]);
+    expect(await at('fixture-typescript-strict-default-clean')).toEqual([]);
   });
 });

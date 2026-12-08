@@ -1,0 +1,9 @@
+{
+  // Fixture for issue #318: `strict` is left unset. TypeScript 6 defaults it to true.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler"
+  },
+  "include": ["src"]
+}

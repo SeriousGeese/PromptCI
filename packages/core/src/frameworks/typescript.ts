@@ -10,7 +10,9 @@
  *     `any`) while `tsconfig.json` leaves `strict` off, or say strict mode is off
  *     while it is on. `extends` is followed through relative paths inside the
  *     repository; a base from a package cannot be read, so the setting is then
- *     unknown and nothing is reported.
+ *     unknown and nothing is reported. An unset `strict` is on from TypeScript 6
+ *     and off before it (#318), so it is judged only when package.json pins
+ *     `typescript` to one side of 6.
  *  3. Module-system mismatch: instructions tell the agent to write CommonJS /
  *     `require` while package.json has `"type": "module"`, or to write ES
  *     modules while it has `"type": "commonjs"`. With no `type`, CommonJS
@@ -33,6 +35,7 @@ import { treeFor } from '../repo-tree.js';
 import type { RepoTree } from '../repo-tree.js';
 import { parseJsonc } from '../dependency-staleness.js';
 import { identifyTasksInCommand, TASK_INSTRUCTION_PATTERNS } from '../ci-alignment.js';
+import { parseVersionSpec } from '../manifest-versions.js';
 
 const MAX_EXTENDS_HOPS = 5;
 const MAX_EVIDENCE = 5;
@@ -204,6 +207,47 @@ function normalize(p: string): string | undefined {
   return out.join('/');
 }
 
+/**
+ * What an unset `strict` means for the TypeScript the project installs (#318): TypeScript 6 made `true` the
+ * default, earlier versions default it to `false`. Read from package.json `typescript` (devDependencies, then
+ * dependencies): `true` when every version the spec allows is 6 or later, `false` when every one is below 6,
+ * undefined when the spec is missing, unreadable (`catalog:`, `workspace:*`, a tag) or spans 6 (`>=5`).
+ */
+export function unsetStrictDefault(spec: string | undefined): boolean | undefined {
+  if (spec === undefined) return undefined;
+  const floor = parseVersionSpec(spec, 1, 'npm')?.floor;
+  if (!floor) return undefined;
+  const lowest = floor.version[0]! + (floor.exclusive ? 1 : 0);
+  if (lowest >= 6) return true;
+  const ceiling = highestMajor(spec);
+  return ceiling !== undefined && ceiling < 6 ? false : undefined;
+}
+
+/** The highest major an npm range allows, or undefined when it has no upper bound (`>=5`, `*`) or cannot be read. */
+function highestMajor(spec: string): number | undefined {
+  let highest = -1;
+  for (const alternative of spec.trim().split(/\|\|/)) {
+    const normalized = alternative
+      .trim()
+      .replace(/^(\S+)\s+-\s+(\S+)$/, '>=$1 <=$2')
+      .replace(/(>=|<=|>|<|\^|~|=)\s+/g, '$1');
+    let ceiling = Infinity;
+    for (const comparator of normalized.split(/\s+/).filter((c) => c !== '')) {
+      const m = /^(>=|<=|>|<|\^|~|=)?v?(\d+|[xX*])(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?(?:[-+][0-9A-Za-z.+-]*)?$/.exec(comparator);
+      if (!m) return undefined;
+      const op = m[1] ?? '';
+      if (op === '>' || op === '>=' || !/^\d+$/.test(m[2]!)) continue;
+      const major = parseInt(m[2]!, 10);
+      // `<6`, `<6.0`, `<6.0.0` stop below 6; `<6.1` lets 6.0 in.
+      const below = op === '<' && [m[3], m[4]].every((p) => p === undefined || p === '0');
+      ceiling = Math.min(ceiling, below ? major - 1 : major);
+    }
+    if (ceiling === Infinity) return undefined;
+    highest = Math.max(highest, ceiling);
+  }
+  return highest < 0 ? undefined : highest;
+}
+
 /** The line is about TypeScript (not React's StrictMode or JavaScript's "use strict"). */
 const TS_CONTEXT_RE = /\b(?:typescript|tsconfig(?:\.json)?|tsc|type-?check(?:ing|er)?|compiler(?:Options)?)\b|\bTS\b/i;
 const NOT_TS_STRICT_RE = /\breact\b|StrictMode|["'`]use\s+strict["'`]|strict\s*(?:=|==)|\bstrict(?:ly)?\s+(?:follow|adhere|equal|equality|comparison)/i;
@@ -237,22 +281,31 @@ function checkStrictness(context: RepoContext, tree: RepoTree): PromptCiIssue[] 
   // Unset in a root that only points elsewhere (a solution-style config, sibling tsconfig.*.json files,
   // workspace packages): the setting that compiles the code lives in a config this check does not read.
   if (strict.value === undefined && !singleConfigRepo(context, tree)) return [];
+  // Unset: on from TypeScript 6, off before it; unknown when the installed version is (#318).
+  const tsSpec = packageJson.devDependencies.typescript ?? packageJson.dependencies.typescript;
+  const effective = strict.value ?? unsetStrictDefault(tsSpec);
+  if (effective === undefined) return [];
   const where = strict.from ? `\`${strict.from}\`` : 'tsconfig.json';
 
   const strictText = (line: string) =>
     (TS_CONTEXT_RE.test(line) || (STRICT_SETTING_RE.test(line) && !NOT_COMPILER_RE.test(line))) && !NOT_TS_STRICT_RE.test(line);
   const strictOn = (line: string) =>
     positive(line, STRICT_ON_RE) || (!LINT_RE.test(line) && positive(line, STRICT_ON_LOOSE_RE));
-  if (strict.value === true) {
+  if (effective) {
     const off = claims(files, (l) => strictText(l) && STRICT_OFF_RE.test(l));
     if (off.length === 0) return [];
+    const onState = strict.value === true
+      ? `sets \`"strict": true\``
+      : `leaves \`strict\` unset, which TypeScript 6 and later read as on (package.json: \`typescript\` ${tsSpec})`;
     return [strictnessIssue(off, repoRoot,
-      `Instructions say TypeScript strict mode is off, but ${where} sets \`"strict": true\`.`,
+      `Instructions say TypeScript strict mode is off, but ${where} ${onState}.`,
       'Update the instructions to say the project compiles with `strict` on, or change the tsconfig if strict mode is meant to be off.')];
   }
 
-  // strict is false, or unset (TypeScript's default is off).
-  const state = strict.value === false ? `sets \`"strict": false\`` : 'does not enable `strict` (TypeScript defaults it to off)';
+  // strict is false, or unset under a TypeScript before 6 (whose default is off).
+  const state = strict.value === false
+    ? `sets \`"strict": false\``
+    : `does not enable \`strict\` (TypeScript before 6 defaults it to off; package.json: \`typescript\` ${tsSpec})`;
   const on = claims(files, (l) => strictText(l) && !STRICT_OFF_RE.test(l) && strictOn(l));
   // Forbidding `any` is enforced by the compiler only under strict / noImplicitAny; a typescript-eslint
   // setup may enforce it instead, so then it is not read as a claim about the compiler.
