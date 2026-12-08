@@ -3,7 +3,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { scan } from '@promptci/core';
 import { loadConfig } from '../config.js';
-import { checkDirectory } from '../lib/directory.js';
+import { checkDirectory, errorDetail, isMissingPathError } from '../lib/directory.js';
 import { BADGE_LABEL, badgeMarkdown, buildBadge, gitignoreException } from '../badge.js';
 import type { ShieldsBadge } from '../badge.js';
 
@@ -42,8 +42,13 @@ async function scoreFromReport(reportPath: string): Promise<number> {
   let raw: string;
   try {
     raw = await fs.readFile(reportPath, 'utf-8');
-  } catch {
-    throw new Error(`report file not found: "${reportPath}". Run "promptci scan" first, or omit --report to scan now.`);
+  } catch (err) {
+    if (isMissingPathError(err)) {
+      throw new Error(`report file not found: "${reportPath}". Run "promptci scan" first, or omit --report to scan now.`, {
+        cause: err,
+      });
+    }
+    throw new Error(`cannot read report file "${reportPath}": ${errorDetail(err)}`, { cause: err });
   }
   let parsed: unknown;
   try {
