@@ -71,7 +71,7 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
   // the raw one would miss a masked file in every session (a real conflict
   // demoted to drift) and read a suppression reason as guidance.
   const masked = files.some((f, i) => f !== context.files[i]) || (aliasFiles ?? []).some((f, i) => f !== context.aliasFiles![i]);
-  const loadModel = masked && context.loadModel ? buildLoadModel(files, aliasFiles ?? []) : context.loadModel;
+  const loadModel = masked && context.loadModel ? buildLoadModel(files, aliasFiles ?? [], context.loadExtras ?? {}) : context.loadModel;
   const issues = runDetectors({ ...context, files, aliasFiles, loadModel }, context);
 
   // On-demand skill/agent bodies are held out of context.files so the prose

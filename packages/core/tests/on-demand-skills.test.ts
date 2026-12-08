@@ -101,13 +101,13 @@ describe('scan() — load-on-demand skill bodies', () => {
     expect(report.metrics?.estimatedOnDemandTokens).toBeGreaterThan(0);
   });
 
-  it('excludes on-demand skill tokens from the always-loaded instruction total', async () => {
+  it('excludes on-demand skill bodies from the always-loaded total; only the description is listed (#272)', async () => {
     const dir = makeRepo();
     write(dir, 'CLAUDE.md', '# Project\n\nRun `pnpm test` before you say a task is done.\n');
 
     const withoutSkill = await scan({ repoPath: dir });
 
-    // Add a sizeable skill body; the always-loaded total must not move.
+    // Add a sizeable skill body; the always-loaded total moves by the description Claude Code lists, not the body.
     write(
       dir,
       '.claude/skills/big/SKILL.md',
@@ -117,8 +117,9 @@ describe('scan() — load-on-demand skill bodies', () => {
 
     const withSkill = await scan({ repoPath: dir });
 
+    const description = 'A skill with a large on-demand body used on request';
     expect(withSkill.metrics?.estimatedInstructionTokens).toBe(
-      withoutSkill.metrics?.estimatedInstructionTokens,
+      (withoutSkill.metrics?.estimatedInstructionTokens ?? 0) + Math.round(description.length / 4),
     );
     expect(withSkill.metrics?.estimatedOnDemandTokens ?? 0).toBeGreaterThan(0);
   });
