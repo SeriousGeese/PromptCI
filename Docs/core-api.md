@@ -180,7 +180,10 @@ The finding type and the types its fields and the report use.
 | `detectInlineSecrets` | value | Runs only the inline-secrets detector on a `RepoContext`. |
 | `readPythonVersion` | value | Reads the Python version a `pyproject.toml` requires. |
 | `readPythonLibraryVersion` | value | Reads the version of one library a `pyproject.toml` requires. |
-| `ManifestVersionReading` | type | Result of the two readers above. |
+| `readNodeEngineVersion` | value | Reads the Node.js major version a `package.json` `engines.node` value requires. |
+| `readJsLibraryVersion` | value | Reads the major version of one package a `package.json` depends on. |
+| `isBelowFloor` | value | Whether a version, given as numbers at the floor's precision, is below a `VersionFloor`. |
+| `ManifestVersionReading` | type | Result of the four `read...Version` functions above. |
 | `VersionFloor` | type | The version floor in a `ManifestVersionReading`. |
 
 ### Check provenance
@@ -269,10 +272,7 @@ internally. The module column names the source file in `packages/core/src/`.
 | `MakefileFacts` | type | `makefile.ts` |
 | `ManifestData` | type | `manifest-consistency.ts` |
 | `detectManifestConsistency` | value | `manifest-consistency.ts` |
-| `isBelowFloor` | value | `manifest-versions.ts` |
 | `parseVersionSpec` | value | `manifest-versions.ts` |
-| `readJsLibraryVersion` | value | `manifest-versions.ts` |
-| `readNodeEngineVersion` | value | `manifest-versions.ts` |
 | `detectMcpConfig` | value | `mcp-config-detector.ts` |
 | `MODEL_BUDGETS_REVIEW_BY` | value | `model-budgets.ts` |
 | `ModelBudget` | type | `model-budgets.ts` |
