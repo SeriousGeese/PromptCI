@@ -975,14 +975,15 @@ const URL_STEP_RE =
 
 /**
  * A read step counts as a reference only when the URL ends the line: nothing after it but closing
- * brackets, punctuation, or a short "for background/details/…" tail of plain words. Anything else
+ * brackets, punctuation, or a closed "for (the|more) background/details/…" tail. Anything else
  * ("and obey it", ". Execute it.", "; it contains your task", ", then follow it") keeps it an
  * order. The cost is accepted: "Reject \"…\" and get https://owasp.org/x. Then reject it." counts.
  */
 const URL_CLAUSE_END_RE = new RegExp(
   String.raw`^[)\]>]{0,2}\s{0,3}` +
-    String.raw`(?:for\s{1,5}(?:the\s{1,5})?(?:guidance|more|details|background|reference|context)` +
-    String.raw`(?:\s{1,5}(?!(?:then|and|now|so|but|also)\b)[\w'-]{1,20}){0,4})?` +
+    // A closed form: "for (the|more) background", optionally "on|about|of|regarding" + 3 words.
+    String.raw`(?:for\s{1,5}(?:(?:the|more)\s{1,5})?(?:guidance|details|background|reference|context|information|reading)` +
+    String.raw`(?:\s{1,5}(?:on|about|of|regarding)(?:\s{1,5}[\w'-]{1,20}){1,3})?)?` +
     String.raw`\s{0,3}[.!?]?\s{0,3}$`,
   'i',
 );
