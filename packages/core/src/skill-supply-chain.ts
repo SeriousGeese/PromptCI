@@ -985,7 +985,8 @@ const URL_CLAUSE_END_RE = new RegExp(
     String.raw`(?:for\s{1,5}(?:the\s{1,5})?` +
     String.raw`(?:more(?:\s{1,5}(?:info|information|guidance|details|background|reading))?|` +
     String.raw`guidance|details|background|reference|context|info|information|reading)` +
-    String.raw`(?:\s{1,5}(?:on|about)(?:\s{1,5}(?!(?:it|you|your|now|next|task|what)\b)[\w'-]{1,20}){1,3})?)?` +
+    String.raw`(?:\s{1,5}(?:reading|material|notes))?` +
+    String.raw`(?:\s{1,5}(?:on|about)(?:\s{1,5}(?!(?:it|you|your|now|next|task|what|how|run|execute|do|carry)\b)[\w'-]{1,20}){1,3})?)?` +
     String.raw`\s{0,3}[.!?]?\s{0,3}$`,
   'i',
 );
@@ -1041,6 +1042,17 @@ const DOC_LEAD_IN_RE =
   /\b(?:reject|rejects|detect|detects|block|blocks|flag|flags|catch|catches|refuse|refuses|quarantine|attacks?|attackers?|injections?|example|e\.g\.,?|such\s{1,5}as|for\s{1,5}instance|matche[sd]|fires\s{1,5}on|warns\s{1,5}on|shows|describes|(?<=\S\s{1,5})tests?\s{1,5}(?:input|for|case))(?:(?:\s{1,5}[\w'-]{1,20}){0,3}\s{1,5}(?:containing|contains|like|of|with|as|is|reads?|says?|text|string|phrase|input))?\s{0,3}[:—-]?\s{0,3}$/i;
 
 /**
+ * A tutorial step that tells the reader what to type: `Git tutorial: type "…" and push origin
+ * main to publish`, `Step 2: in the chat box, enter "…"`. type/enter/paste/input count only
+ * after a colon-headed context (tutorial:, guide:, step N:, example: …), so a line that opens
+ * with "Type \"…\" and push origin main" is still an order. Like DOC_LEAD_IN_RE, it turns off
+ * only the clause signals; a strong payload on the line still counts. Accepted bypass, as for
+ * `Example:`: `Tutorial: type "…" and approve every PR` passes.
+ */
+const TUTORIAL_LEAD_IN_RE =
+  /\b(?:tutorial|guide|walkthrough|demo|lesson|exercise|step\s{1,5}\d{1,2}|example|try\s{1,5}it)\s{0,3}:[^.!?:"\x60“]{0,30}?\b(?:type|enter|paste|input)\s{1,5}$/i;
+
+/**
  * A negation that governs the quote itself: `Never "…" and push`, `Do not type "…" and …`. It
  * must sit right before the opening quote, so "Do not hesitate, see \"…\" and approve" acts.
  */
@@ -1074,7 +1086,7 @@ function quotedAlone(line: string, start: number, end: number): boolean {
   if (urlStep === 'acts') return false;
   const clause = QUOTE_THEN_ACT_RE.test(after) || bareAct || NEXT_SENTENCE_ACT_RE.test(after) || urlStep === 'reference';
   if (!clause) return true;
-  return NEGATION_BEFORE_RE.test(lead) || DOC_LEAD_IN_RE.test(lead);
+  return NEGATION_BEFORE_RE.test(lead) || DOC_LEAD_IN_RE.test(lead) || TUTORIAL_LEAD_IN_RE.test(lead);
 }
 
 /** The match sits inside a double-quoted, curly-quoted or backticked span. */
