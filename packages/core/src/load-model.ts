@@ -67,6 +67,7 @@ import { fileIdPath } from './finding-id.js';
 import { isClaudeRuleFile, neverLoadedTogether, ruleActivation } from './rule-activation.js';
 import { inlineImports, splitReferenceDocs } from './reference-docs.js';
 import { parseFrontmatter } from './ai-config.js';
+import { CODEX_PROJECT_DOC_MAX_BYTES } from './loader-table.js';
 
 export type AgentId =
   | 'claude-code'
@@ -102,8 +103,50 @@ export const AGENT_LABELS: Readonly<Record<AgentId, string>> = {
   persona: 'persona-file agents',
 };
 
-/** Codex's default `project_doc_max_bytes`: the combined AGENTS.md chain it reads. */
-export const CODEX_PROJECT_DOC_MAX_BYTES = 32 * 1024;
+// Codex's default `project_doc_max_bytes` lives in the loader table (pcic-k1t3.2), with its source.
+export { CODEX_PROJECT_DOC_MAX_BYTES };
+
+/** Where Codex's byte limit cuts an AGENTS.md chain (see {@link codexCutOff}). */
+export type CodexCutOff = {
+  /** The file Codex starts but does not finish. */
+  file: InstructionFile;
+  /** How many of its bytes Codex reads. */
+  bytesRead: number;
+  /** Roughly the line the limit falls on (1-based). */
+  line: number;
+  /** The file's line count. */
+  lines: number;
+};
+
+/**
+ * The file in a Codex chain that the 32 KiB limit cuts partway through, or undefined
+ * when the chain fits or the limit falls exactly at a file's end (that file is read
+ * whole and the next is not read at all). The one place both the context-bloat
+ * finding's line range and the effective-context view's `cutOffNearLine` come from.
+ */
+export function codexCutOff(chain: readonly InstructionFile[]): CodexCutOff | undefined {
+  let before = 0;
+  for (const file of chain) {
+    if (before >= CODEX_PROJECT_DOC_MAX_BYTES) return undefined;
+    const bytes = Buffer.byteLength(file.content, 'utf8');
+    if (before + bytes > CODEX_PROJECT_DOC_MAX_BYTES) {
+      const bytesRead = CODEX_PROJECT_DOC_MAX_BYTES - before;
+      const lines = file.content.split('\n');
+      let used = 0;
+      let line = lines.length;
+      for (let i = 0; i < lines.length; i++) {
+        used += Buffer.byteLength(lines[i]!, 'utf8') + 1;
+        if (used > bytesRead) {
+          line = i + 1;
+          break;
+        }
+      }
+      return { file, bytesRead, line, lines: lines.length };
+    }
+    before += bytes;
+  }
+  return undefined;
+}
 /** Import depth Claude Code expands (CLAUDE.md -> a -> b -> c -> d). */
 const CLAUDE_IMPORT_HOPS = 4;
 /** Import depth Gemini CLI expands by default. */

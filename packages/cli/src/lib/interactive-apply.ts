@@ -210,8 +210,25 @@ export async function applyChangesInteractively(
         if (!isWithinRoot(options.repoRoot, resolvedFile)) {
           throw new Error(`Path traversal guard triggered: "${change.filePath}" is outside repo root.`);
         }
+        if (change.delete) {
+          // pcic-k1t3.4: a format migration removes the file it moved.
+          await fs.rm(resolvedFile, { force: true });
+          written.add(resolvedFile);
+          log(`Deleted ${path.relative(options.repoRoot, resolvedFile)}`);
+          continue;
+        }
         await fs.mkdir(path.dirname(resolvedFile), { recursive: true });
-        await fs.writeFile(resolvedFile, change.newContent, 'utf-8');
+        if (change.create) {
+          // pcic-k1t3.4: a migration target. Its directory must not lead out of the
+          // repository through a link, and an existing file is never overwritten.
+          const [realDir, realRoot] = await Promise.all([fs.realpath(path.dirname(resolvedFile)), fs.realpath(options.repoRoot)]);
+          if (!isWithinRoot(realRoot, realDir)) {
+            throw new Error(`Path traversal guard triggered: "${change.filePath}" resolves outside repo root.`);
+          }
+          await fs.writeFile(resolvedFile, change.newContent, { encoding: 'utf-8', flag: 'wx' });
+        } else {
+          await fs.writeFile(resolvedFile, change.newContent, 'utf-8');
+        }
         written.add(resolvedFile);
         log(`Applied change to ${path.relative(options.repoRoot, resolvedFile)}`);
       }
@@ -238,7 +255,7 @@ function dedupeChangesByFile(changes: FileChange[]): FileChange[] {
     const existing = byPath.get(key);
     if (!existing) {
       byPath.set(key, change);
-    } else if (existing.newContent !== change.newContent) {
+    } else if (existing.newContent !== change.newContent || existing.delete !== change.delete) {
       throw new Error(
         `Conflicting changes for "${change.filePath}": two different rewrites of the same file ` +
           `cannot be applied sequentially. Merge them into one change before applying.`,
@@ -251,6 +268,11 @@ function dedupeChangesByFile(changes: FileChange[]): FileChange[] {
 /** Colored, minimal terminal preview of one file change. */
 function showDiffPreview(change: FileChange, repoRoot: string, log: (msg?: string) => void): void {
   const relPath = path.relative(repoRoot, change.filePath);
+
+  if (change.delete) {
+    log(`File: ${relPath} (deleted)`);
+    return;
+  }
 
   if (change.originalContent === '') {
     log(`File: ${relPath} (new file)`);

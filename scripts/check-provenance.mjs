@@ -2,8 +2,8 @@
 /**
  * The provenance expiry check (pcic-kvv3.4, issue #162).
  *
- * Fails (exit 1) when a tool-fact or opinion check was last verified more than 90
- * days ago, or a record is structurally wrong; prints a non-failing early warning
+ * Fails (exit 1) when a tool-fact or opinion check (or a loader-table row, pcic-k1t3.2)
+ * was last verified more than 90 days ago, or a record is structurally wrong; prints a non-failing early warning
  * for every record within 30 days of expiring.
  *
  * It reads the clock, so it is NOT part of `pnpm test`: a test that goes red when
@@ -20,8 +20,10 @@
 import * as fs from 'node:fs';
 import {
   CHECK_PROVENANCE,
+  LOADER_TABLE,
   PROVENANCE_MAX_AGE_DAYS,
   daysSince,
+  loaderTableDateProblems,
   provenanceDateProblems,
   provenanceExpiringSoon,
   provenanceStatus,
@@ -41,7 +43,8 @@ console.log(`Provenance on ${today}: ${CHECK_PROVENANCE.length} records`);
 for (const [key, n] of Object.entries(counts).sort()) console.log(`  ${key}: ${n}`);
 
 const structure = provenanceStructureProblems(CHECK_PROVENANCE);
-const dated = provenanceDateProblems(CHECK_PROVENANCE, today);
+// pcic-k1t3.2: the loader table's rows expire on the same 90-day clock.
+const dated = [...provenanceDateProblems(CHECK_PROVENANCE, today), ...loaderTableDateProblems(LOADER_TABLE, today)];
 for (const problem of [...structure, ...dated]) annotate('error', problem);
 
 const soon = provenanceExpiringSoon(CHECK_PROVENANCE, today).filter((r) => (daysSince(r.lastVerified.date, today) ?? 0) <= PROVENANCE_MAX_AGE_DAYS);

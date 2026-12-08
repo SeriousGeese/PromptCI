@@ -17,6 +17,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { scan } from '../src/scan.js';
 import { assertValidBaseline, computeFingerprint, filterNewIssues } from '../src/baseline.js';
+import { LOADER_TAG } from '../src/effective-context.js';
 
 const repoPath = path.resolve(__dirname, '../../../examples/fixture-reworded-findings');
 const baseline: unknown = JSON.parse(
@@ -26,7 +27,9 @@ assertValidBaseline(baseline);
 
 describe('a baseline written by 0.4.17 still matches the reworded findings', () => {
   it('reports no new and no resolved finding on the same input', async () => {
-    const report = await scan({ repoPath, contextBudget: 10_000, fileContextBudget: 3_000 });
+    const scanned = await scan({ repoPath, contextBudget: 10_000, fileContextBudget: 3_000 });
+    // Loader findings (pcic-k1t3.2) are new checks since 0.4.17, not rewordings: they are left out.
+    const report = { ...scanned, issues: scanned.issues.filter((i) => !i.tags?.includes(LOADER_TAG)) };
     // The fixture exercises the rewording: these findings read differently now.
     const reworded = report.issues.filter((i) => i.fingerprintBasis !== undefined);
     expect(reworded.map((i) => i.id).sort()).toEqual(

@@ -98,7 +98,7 @@ describe('runFix CLI command', () => {
     try {
       await runFix({ scanPath: tmpDir, interactive: false });
       expect(await fs.readFile(claudePath, 'utf-8')).toBe(duplicateBody);
-      const hint = logs.find((l) => l.startsWith('Opt-in fix available'));
+      const hint = logs.find((l) => l.startsWith('Opt-in fix available') && l.includes('--issue duplicate-'));
       expect(hint).toMatch(/promptci fix --issue (duplicate-[0-9a-f]{12})/);
       const id = /--issue (duplicate-[0-9a-f]{12})/.exec(hint!)![1]!;
 

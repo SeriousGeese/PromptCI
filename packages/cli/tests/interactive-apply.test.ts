@@ -55,6 +55,65 @@ describe('applyChangesInteractively', () => {
     expect(await fs.readFile(file, 'utf-8')).toBe('old\n');
   });
 
+  it('applies a format migration: creates the new file in a new directory and deletes the old one (pcic-k1t3.4)', async () => {
+    const from = path.join(dir, '.cursorrules');
+    const to = path.join(dir, '.cursor', 'rules', 'project-rules.mdc');
+    await fs.writeFile(from, 'Use pnpm.\n', 'utf-8');
+    const move: ApplyUnit = {
+      changes: [
+        { filePath: to, originalContent: '', newContent: '---\nalwaysApply: true\n---\n\nUse pnpm.\n', create: true },
+        { filePath: from, originalContent: 'Use pnpm.\n', newContent: '', delete: true },
+      ],
+    };
+    const { appliedCount } = await applyChangesInteractively([move], { repoRoot: dir, interactive: false, log });
+    expect(appliedCount).toBe(1);
+    expect(await fs.readFile(to, 'utf-8')).toContain('Use pnpm.');
+    await expect(fs.access(from)).rejects.toThrow();
+    expect(logs.join('\n')).toContain('Deleted .cursorrules');
+  });
+
+  it('applies a copy removal: deletes the file, and the dry run previews it as deleted (pcic-k1t3.4)', async () => {
+    const copy = path.join(dir, 'CLAUDE.md');
+    await fs.writeFile(copy, 'Same.\n', 'utf-8');
+    const removal: ApplyUnit = { changes: [{ filePath: copy, originalContent: 'Same.\n', newContent: '', delete: true }] };
+    await applyChangesInteractively([removal], { repoRoot: dir, dryRun: true, interactive: false, log });
+    expect(logs.join('\n')).toContain('CLAUDE.md (deleted)');
+    expect(await fs.readFile(copy, 'utf-8')).toBe('Same.\n');
+    const { appliedCount } = await applyChangesInteractively([removal], { repoRoot: dir, interactive: false, log });
+    expect(appliedCount).toBe(1);
+    await expect(fs.access(copy)).rejects.toThrow();
+  });
+
+  it('never overwrites a migration target that appeared after the scan, and keeps the old file', async () => {
+    const from = path.join(dir, '.cursorrules');
+    const to = path.join(dir, '.cursor', 'rules', 'project-rules.mdc');
+    await fs.writeFile(from, 'Use pnpm.\n', 'utf-8');
+    await fs.mkdir(path.dirname(to), { recursive: true });
+    await fs.writeFile(to, 'someone else\n', 'utf-8');
+    const move: ApplyUnit = {
+      changes: [
+        { filePath: to, originalContent: '', newContent: 'Use pnpm.\n', create: true },
+        { filePath: from, originalContent: 'Use pnpm.\n', newContent: '', delete: true },
+      ],
+    };
+    await expect(applyChangesInteractively([move], { repoRoot: dir, interactive: false, log })).rejects.toThrow(/EEXIST/);
+    expect(await fs.readFile(to, 'utf-8')).toBe('someone else\n');
+    expect(await fs.readFile(from, 'utf-8')).toBe('Use pnpm.\n');
+  });
+
+  it('rejects a delete and a rewrite of the same file in one unit', async () => {
+    const file = path.join(dir, 'CLAUDE.md');
+    await fs.writeFile(file, 'old\n', 'utf-8');
+    const conflicting: ApplyUnit = {
+      changes: [
+        { filePath: file, originalContent: 'old\n', newContent: '' },
+        { filePath: file, originalContent: 'old\n', newContent: '', delete: true },
+      ],
+    };
+    await expect(applyChangesInteractively([conflicting], { repoRoot: dir, interactive: false, log })).rejects.toThrow(/Conflicting changes/);
+    expect(await fs.readFile(file, 'utf-8')).toBe('old\n');
+  });
+
   it('accepts confirmations piped on stdin', async () => {
     const yes = path.join(dir, 'yes.md');
     const no = path.join(dir, 'no.md');

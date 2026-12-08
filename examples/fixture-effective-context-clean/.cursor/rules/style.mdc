@@ -1,0 +1,9 @@
+---
+description: Code style for TypeScript and React files
+globs: src/**/*.tsx
+alwaysApply: false
+---
+
+# Style
+
+Prefer named exports. Keep React components under 200 lines.

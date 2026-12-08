@@ -623,6 +623,7 @@ export function generateJsonReport(report: ScanReport, pretty = true): string {
     topFixes: report.topFixes,
     ...(report.metrics ? { metrics: report.metrics } : {}),
     ...(report.trend ? { trend: report.trend } : {}),
+    ...(report.effectiveContext ? { effectiveContext: report.effectiveContext } : {}),
     issues: report.issues.map((issue) => ({
       ...issue,
       filePaths: issue.filePaths.map(rel),
