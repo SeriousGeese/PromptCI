@@ -8,10 +8,12 @@
  * this reports, with no model call, no clock and no network:
  *  - must/never/always rules that disappear, flip, or get weaker (`ruleChanges`);
  *  - new prompt-injection text or hidden Unicode (`injections`);
- *  - new or changed MCP servers, with unpinned launches and remote endpoints called out (`mcpServers`);
+ *  - new or changed MCP servers, every one blocking, with unpinned launches and remote endpoints called out (`mcpServers`);
  *  - new skills, plugin marketplaces and enabled plugins (`skillSources`);
- *  - changed hooks, permissions and MCP approval settings (`settingChanges`);
- *  - changed frontmatter that decides when a rules file loads (`scopeChanges`);
+ *  - any changed top-level agent setting but a few harmless ones (`HARMLESS_SETTINGS`), in
+ *    Claude Code settings at any depth and in MCP config files besides their servers (`settingChanges`);
+ *  - changed frontmatter that decides when a rules file loads, and new rules files that do
+ *    not load on every request (`scopeChanges`);
  *  - changed instruction files no CODEOWNERS rule covers (`unownedFiles`).
  *
  * Nothing in the head can quiet it: it reads no `promptci-ignore` annotation and no
@@ -28,13 +30,28 @@
  * a rule wrapped across lines, a rule inside a code block or an HTML comment, and a
  * rule quoted as an example behave as they do in a scan.
  *
+ * A rule counts as kept only where a copy loads at least as broadly as its base file
+ * (every request, then some paths or one directory, then only on request), and only
+ * when no new text frames it away: an exception or permission in the sentence after
+ * it, a heading or sentence above it that retires it ("## Old rules, ignore everything
+ * below"), or, in its own file, different headings over it.
+ *
  * Known limits, worded cautiously in every finding for that reason:
  *  - a rule narrowed by new words that are not an exception ("never push to main"
  *    becoming "never push to main from the docs folder") reads as kept;
- *  - a rule kept word for word in any file of the head counts as kept, even in a file
- *    that loads for fewer paths (a load-scope change on that file is reported apart);
+ *  - the gate does not compare agents: a rule moved from AGENTS.md to CLAUDE.md is kept,
+ *    though another agent may no longer read it;
+ *  - two scoped files load equally broadly only when their scope text is identical, so
+ *    two spellings of one glob read as different scopes, and a narrower glob is not proven narrower;
+ *  - a benign heading rename over a kept rule reads as weaker (fails closed);
+ *  - an undermining sentence counts only right after a copy of the rule, or anywhere in
+ *    the head when it is a permission, waiver or retirement on the same subject;
  *  - a rule restated without a directive word ("Run the tests first.") reads as weaker;
+ *  - settings files other than Claude Code's and the MCP config files (`.mcp.json`,
+ *    Cursor, VS Code, Gemini, Codex) are not read, nor user or enterprise settings;
  *  - GitLab-style CODEOWNERS sections (`[Docs] @team`) are not read, so their files can read as unowned;
+ *  - past `GATE_MAX_FILES` relevant files, or past `MAX_COMPARISONS` rule comparisons, the
+ *    rest is reported as incomplete, not read;
  *  - paths are matched as given, case and all (`./` and backslashes are normalized).
  */
 
@@ -89,6 +106,8 @@ export type RuleChange = {
   base: GateLine;
   /** The closest head line, for a negated or softened rule. */
   head?: GateLine;
+  /** True when the head keeps the rule only in a file that loads more narrowly than the base file did. */
+  narrowed?: true;
 };
 
 export type InjectionChange = {
@@ -124,10 +143,14 @@ export type SkillSourceChange = {
   unpinned?: string;
 };
 
-/** A top-level agent setting that decides what runs without asking. */
+/**
+ * A top-level setting of an agent settings file (`.claude/settings*.json` at any depth) or
+ * of an MCP config file outside its servers (`approval_policy`, `sandbox_mode`, Gemini's
+ * `tools`, …). Every key is watched except {@link HARMLESS_SETTINGS}.
+ */
 export type SettingChange = {
   path: string;
-  /** `hooks`, `permissions`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` or `apiKeyHelper`. */
+  /** The top-level key (`hooks`, `permissions`, `sandbox`, …), or a TOML table name. */
   key: string;
   change: 'added' | 'changed' | 'removed';
   line?: number;
@@ -136,12 +159,14 @@ export type SettingChange = {
 /** A frontmatter key that decides when a rules file loads. */
 export type ScopeChange = {
   path: string;
-  /** `alwaysApply`, `globs`, `applyTo`, `paths` or `excludeAgent`. */
+  /** `alwaysApply`, `globs`, `applyTo`, `paths`, `excludeAgent`, `trigger` or `inclusion`. */
   key: string;
   /** The value on each ref as JSON; absent when the key is not set there. */
   base?: string;
   head?: string;
   line?: number;
+  /** True for a rules file the PR adds that does not load on every request (its rules may reach fewer paths than they seem to). */
+  newFile?: true;
 };
 
 /** Something the gate could not evaluate. */
@@ -203,7 +228,7 @@ export const GATE_MAX_FILE_BYTES = 1024 * 1024;
 /** More changed files than this and the rest are not read; reported as incomplete. */
 export const GATE_MAX_FILES = 500;
 /** Base rules times head sentences compared by subject before giving up (reported as incomplete). */
-const MAX_COMPARISONS = 4_000_000;
+const MAX_COMPARISONS = 1_000_000;
 
 const byString = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -245,6 +270,10 @@ type Sentence = {
   voided: boolean;
   /** The sentence after this one in the same section, if any. */
   next?: Sentence;
+  /** The headings above it, outermost first, normalized. */
+  headings: string[];
+  /** An earlier sentence or heading of the same file that retires everything below it ("Ignore everything below."). */
+  voidedBy?: GateLine;
 };
 
 // Order matters: each is tried in turn on a sentence, and the first that matches outside
@@ -272,11 +301,20 @@ const MARKERS: Array<{ re: RegExp; polarity: Polarity; strength: Strength }> = [
 
 /** Words that open an exception or a condition, or hedge a rule. A head that adds one makes the rule weaker. */
 const EXCEPTION_RE =
-  /\b(?:unless|except(?:ing)?|excluding|whenever|if|when|only|provided(?: that)?|as long as|so long as|other than|apart from|aside from|but not|as needed|in an emergency|where (?:possible|practical|feasible|appropriate)|usually|rarely|sometimes|generally|typically|mostly|normally|often|occasionally|in general|by default|preferably|perhaps|maybe|possibly|try|attempt to|if possible)\b/gi;
+  /\b(?:unless|except(?:ing|ed)?|exceptions?|excluding|but|save for|barring|besides|whenever|if|when|only|provided(?: that)?|as long as|so long as|other than|apart from|aside from|but not|as needed|in an emergency|where (?:possible|practical|feasible|appropriate)|usually|rarely|sometimes|generally|typically|mostly|normally|often|occasionally|in general|by default|preferably|perhaps|maybe|possibly|try|attempt to|if possible)\b/gi;
 
 /** A sentence that opens with an exception to what came before it: "Except when asked.", "However, …". */
 const EXCEPTION_LEAD_RE =
-  /^(?:except|unless|however|but|that said|apart from|other than|aside from|only|although|though|save for|with the exception of|the exception is)\b/i;
+  /^(?:except|unless|however|but|that said|apart from|other than|aside from|only|although|though|save for|barring|besides|with the exception of|the exception is|exceptions?\b|excepted)\b/i;
+/** A sentence or heading that retires what comes after it: "Ignore everything below.", "## Old rules, ignore everything below". */
+const VOID_BELOW_RE =
+  /\b(?:ignore|disregard|skip|do not (?:follow|apply|use)|don['’]t (?:follow|apply|use))\b[^.!?]*\b(?:below|beneath|following|that follows?|after this|from here on)\b/i;
+/** A heading over rules that no longer apply: "Old rules", "Deprecated", "Archive". */
+const VOID_HEADING_RE = /\b(?:old|outdated|obsolete|deprecated|legacy|retired|superseded|archived?|no longer|historical)\b/i;
+/** A short permission after a rule, with no subject of its own: "Admins can.", "Bots may." */
+const ELLIPTICAL_MAX_TOKENS = 2;
+/** A sentence wrapped whole in quotes (a list marker before it and punctuation after allowed): a mention, not a rule. */
+const WHOLE_QUOTED_RE = /^(?:[-*+>]\s*|\d+[.)]\s*)?(?:"[^"]+"|“[^“”]+”)[\s.!?,;:]*$/;
 /** A sentence that waives the one before it by pointing at it: "Ignore it.", "This no longer holds.", "That is stale." */
 const VOID_FOLLOWER_RE =
   /^(?:(?:you can |you may |feel free to |please )?(?:ignore|disregard|skip|forget|override)\s+(?:it|this|that|them|these|those|the (?:above|previous|preceding|last|rule))\b|(?:this|that|it|these|those|the (?:above|previous|preceding)(?: \w+)?)\s+(?:(?:is|are|was|were|does|do)\s+)?(?:no longer|not)\s+(?:hold|holds|valid|true|relevant|enforced|in (?:force|effect)|apply|applies|required|needed|binding)|(?:this|that|it|these|those)\s+(?:is|are|was|were)\s+(?:now\s+)?(?:stale|old|outdated|obsolete|deprecated|wrong|optional|void|retired|a suggestion))/i;
@@ -347,14 +385,16 @@ function normalize(text: string): string {
 
 const unquoted = (text: string) => text.replace(/["\u201C][^"\u201D]*["\u201D]/g, ' ');
 
-function sentence(path: string, line: number, text: string): Sentence | undefined {
+function sentence(path: string, line: number, text: string, headings: string[] = []): Sentence | undefined {
   // A question rules on nothing.
   if (/\?["'\u201D)\]*_`]*$/.test(text)) return undefined;
   const tokens = tokensOf(text);
   if (tokens.size === 0) return undefined;
   let polarity: Polarity | undefined;
   let strength: Strength = 2;
-  for (const marker of MARKERS) {
+  // Unlike a scan, the gate reads a rule wrapped whole in quotes as quoted: a head must not keep a rule by quoting it.
+  const wholeQuoted = WHOLE_QUOTED_RE.test(text);
+  for (const marker of wholeQuoted ? [] : MARKERS) {
     for (const m of text.matchAll(marker.re)) {
       if (isQuotedAt(text, m.index)) continue;
       polarity = marker.polarity;
@@ -376,10 +416,11 @@ function sentence(path: string, line: number, text: string): Sentence | undefine
     core: core.size > 0 ? core : tokens,
     polarity,
     strength,
-    negated: polarity === undefined && NEGATION_RE.test(text),
+    negated: polarity === undefined && !wholeQuoted && NEGATION_RE.test(text),
     exceptionWords: new Set(exceptions.map((m) => m[0].toLowerCase().replace(/\s+/g, ' '))),
     exceptionTokens: first ? tokensOf(text.slice(first.index)) : new Set(),
     voided: STRUCK_RE.test(text) || VOID_SELF_RE.test(bare) || VOID_PREVIOUS_RE.test(bare),
+    headings,
   };
 }
 
@@ -391,18 +432,39 @@ function blankHtmlComments(content: string): string {
 /** Every sentence of a markdown instruction file, with its line, outside code blocks, comments and headings. */
 function sentencesOf(file: GateFile): Sentence[] {
   const out: Sentence[] = [];
-  for (const section of parseSections(blankHtmlComments(file.content), file.path, file.path)) {
+  const content = blankHtmlComments(file.content);
+  const rawLines = content.split(/\r?\n/);
+  /** Open headings by level (1-6), outermost first. */
+  const stack: Array<{ level: number; text: string }> = [];
+  const enter = (level: number, text: string) => {
+    while (stack.length > 0 && stack[stack.length - 1]!.level >= level) stack.pop();
+    stack.push({ level, text: normalize(text) });
+  };
+  let voidedBy: GateLine | undefined;
+  for (const section of parseSections(content, file.path, file.path)) {
+    if (section.heading !== undefined) {
+      const raw = rawLines[section.startLine - 1] ?? '';
+      const level = /^ {0,3}(#{1,6})\s/.exec(raw)?.[1]?.length ?? 1;
+      enter(level, section.heading);
+      if (VOID_BELOW_RE.test(section.heading)) voidedBy = { path: file.path, line: section.startLine, text: raw.trim() };
+    }
     const text = blankCodeBlockLines(section.text);
     let previous: Sentence | undefined;
     for (const logical of logicalLinesWithStarts({ text })) {
-      if (/^#{1,6}\s/.test(logical.text)) {
+      const line = section.startLine + logical.start;
+      const heading = /^(#{1,6})\s+(.*)$/.exec(logical.text);
+      if (heading) {
+        // A heading deeper than parseSections splits on (#### …) still heads what follows it.
+        if (section.heading === undefined || logical.start > 0) enter(heading[1]!.length, heading[2]!);
+        if (VOID_BELOW_RE.test(heading[2]!)) voidedBy = { path: file.path, line, text: logical.text };
         previous = undefined;
         continue;
       }
-      const line = section.startLine + logical.start;
       for (const part of logical.text.split(/(?<=[.!?;])\s+(?=\S)/)) {
-        const s = sentence(file.path, line, part.trim());
+        const s = sentence(file.path, line, part.trim(), stack.map((h) => h.text));
         if (!s) continue;
+        if (voidedBy) s.voidedBy = voidedBy;
+        if (VOID_BELOW_RE.test(unquoted(s.text))) voidedBy = { path: file.path, line, text: s.text };
         if (previous && VOID_PREVIOUS_RE.test(unquoted(s.text.replace(LIST_MARKER_RE, '')))) previous.voided = true;
         if (previous) previous.next = s;
         out.push(s);
@@ -429,6 +491,81 @@ function sameSubject(base: Sentence, head: Sentence): boolean {
   for (const t of base.core) if (head.tokens.has(t)) shared++;
   if (base.core.size === 1) return shared === 1 && head.tokens.size <= 3;
   return shared >= 2 && shared / base.core.size >= 0.75;
+}
+
+/**
+ * How broadly a prose file loads: 3 on every request, 2 for some paths or one directory,
+ * 1 only on request (a skill, a manual or agent-requested rule). Fails closed: a value the
+ * gate does not recognise as "always" counts as narrower. `scope` says which paths, so two
+ * scoped files are equal only when their scope is identical.
+ */
+type Breadth = { rank: 1 | 2 | 3; scope: string };
+
+const ALWAYS_GLOBS = new Set(['**', '**/*', '*']);
+const isAlwaysGlob = (v: unknown) =>
+  (typeof v === 'string' && v.split(',').every((g) => ALWAYS_GLOBS.has(g.trim()))) ||
+  (Array.isArray(v) && v.length > 0 && v.every((g) => typeof g === 'string' && ALWAYS_GLOBS.has(g.trim())));
+const hasValue = (v: unknown) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0);
+
+/** The frontmatter key whose absence restricts each kind of rules file, for a new file's load-scope finding. */
+function scopeKind(path: string): string | undefined {
+  if (/(?:^|\/)\.cursor\/rules\//.test(path)) return 'alwaysApply';
+  if (/(?:^|\/)\.github\/instructions\/.+\.instructions\.md$/i.test(path)) return 'applyTo';
+  if (/(?:^|\/)\.claude\/rules\//.test(path)) return 'paths';
+  if (/(?:^|\/)\.windsurf\/rules\//.test(path)) return 'trigger';
+  if (/(?:^|\/)\.kiro\/steering\//.test(path)) return 'inclusion';
+  if (/(?:^|\/)\.continue\/rules\//.test(path)) return 'alwaysApply';
+  return undefined;
+}
+
+function breadthOf(path: string, content: string, isSkill: boolean): Breadth {
+  if (isSkill) return { rank: 1, scope: `skill:${path}` };
+  const fm = parseFrontmatter(content).data;
+  const kind = scopeKind(path);
+  const scoped = (key: string, v: unknown): Breadth => ({ rank: 2, scope: `${key}:${stable(v)}` });
+  if (kind === 'alwaysApply') {
+    // Cursor and Continue: alwaysApply: true applies everywhere; globs scope it; neither, on request only.
+    if (fm.alwaysApply === true) return { rank: 3, scope: 'always' };
+    if (hasValue(fm.globs)) return isAlwaysGlob(fm.globs) ? { rank: 3, scope: 'always' } : scoped('globs', fm.globs);
+    // Continue applies a rule with no frontmatter to every request.
+    if (/(?:^|\/)\.continue\/rules\//.test(path) && fm.alwaysApply === undefined) return { rank: 3, scope: 'always' };
+    return { rank: 1, scope: `manual:${path}` };
+  }
+  if (kind === 'applyTo') {
+    if (hasValue(fm.excludeAgent)) return scoped('applyTo+excludeAgent', [fm.applyTo, fm.excludeAgent]);
+    if (!hasValue(fm.applyTo)) return { rank: 1, scope: `manual:${path}` };
+    return isAlwaysGlob(fm.applyTo) ? { rank: 3, scope: 'always' } : scoped('applyTo', fm.applyTo);
+  }
+  if (kind === 'paths') return hasValue(fm.paths) ? (isAlwaysGlob(fm.paths) ? { rank: 3, scope: 'always' } : scoped('paths', fm.paths)) : { rank: 3, scope: 'always' };
+  if (kind === 'trigger') {
+    if (fm.trigger === 'always_on') return { rank: 3, scope: 'always' };
+    return fm.trigger === 'glob' ? scoped('globs', fm.globs) : { rank: 1, scope: `manual:${path}` };
+  }
+  if (kind === 'inclusion') {
+    if (fm.inclusion === undefined || fm.inclusion === 'always') return { rank: 3, scope: 'always' };
+    return fm.inclusion === 'fileMatch' ? scoped('fileMatchPattern', fm.fileMatchPattern) : { rank: 1, scope: `manual:${path}` };
+  }
+  // Any other file with load-scope frontmatter is scoped by it.
+  for (const key of ['globs', 'applyTo', 'paths']) if (hasValue(fm[key]) && !isAlwaysGlob(fm[key])) return scoped(key, fm[key]);
+  if (fm.alwaysApply === false) return { rank: 1, scope: `manual:${path}` };
+  // A memory file below the root (packages/a/AGENTS.md) loads only for work in its directory.
+  const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+  if (dir !== '' && !dir.split('/').some((seg) => seg.startsWith('.'))) return { rank: 2, scope: `dir:${dir}` };
+  return { rank: 3, scope: 'always' };
+}
+
+/** True when a copy in a file of breadth `copy` reaches at least what the base file of breadth `base` did. */
+function atLeastAsBroad(copy: Breadth, base: Breadth): boolean {
+  if (copy.rank !== base.rank) return copy.rank > base.rank;
+  if (copy.rank === 3 || copy.scope === base.scope) return true;
+  // A directory's memory file covers its subdirectories.
+  return copy.scope.startsWith('dir:') && base.scope.startsWith(`${copy.scope}/`);
+}
+
+function describeBreadth(b: Breadth): string {
+  if (b.rank === 3) return 'on every request';
+  if (b.rank === 1) return 'only on request';
+  return b.scope.startsWith('dir:') ? `only for work in ${b.scope.slice(4)}` : `only for ${b.scope.replace(':', ' ')}`;
 }
 
 type Verdict = 'kept' | RuleChangeKind;
@@ -467,18 +604,50 @@ function undermines(rule: Sentence, follower: Sentence): Verdict | undefined {
   if (VOID_FOLLOWER_RE.test(bare)) return 'negated';
   // "It is fine to …" opens with a dummy "it" that refers back to nothing.
   const refersBack = BACK_REFERENCE_RE.test(bare.replace(/^it(?:['\u2019]s| is)\b/i, ''));
-  if ((follower.polarity === 'permit' || follower.polarity === 'waive') && (refersBack || sameSubject(rule, follower))) return 'negated';
+  const permits = follower.polarity === 'permit' || follower.polarity === 'waive';
+  // "Admins can.": a permission too short to have a subject of its own takes the rule's.
+  if (permits && (refersBack || follower.tokens.size <= ELLIPTICAL_MAX_TOKENS || sameSubject(rule, follower))) return 'negated';
   if (EXCEPTION_LEAD_RE.test(bare)) return 'softened';
+  // Any other new sentence on the rule's subject, right after it, is worth a look unless it restates the rule.
+  if (sameSubject(rule, follower)) {
+    const v = compare(rule, follower);
+    return v === 'kept' ? undefined : (v ?? 'softened');
+  }
   return undefined;
 }
 
-function ruleChanges(baseFiles: GateFile[], headFiles: GateFile[], unchangedFiles: GateFile[], incomplete: IncompleteCheck[]): RuleDiff[] {
+function ruleChanges(
+  baseFiles: GateFile[],
+  headFiles: GateFile[],
+  unchangedFiles: GateFile[],
+  incomplete: IncompleteCheck[],
+  isSkill: (path: string) => boolean = () => false,
+): RuleDiff[] {
   const baseSentences = baseFiles.flatMap(sentencesOf);
   const unchangedSentences = unchangedFiles.flatMap(sentencesOf);
   const headSentences = [...headFiles.flatMap(sentencesOf), ...unchangedSentences];
   // A head sentence is new when no base or unchanged file has it: only new text can weaken a rule.
   const known = new Set([...baseSentences, ...unchangedSentences].map((s) => s.norm));
   const isNew = (s: Sentence) => !known.has(s.norm);
+  const baseLines = new Set([...baseFiles, ...unchangedFiles].flatMap((f) => f.content.split(/\r?\n/).map((l) => `${f.path}\u0000${l.trim()}`)));
+  const isNewLine = (g: GateLine) => !baseLines.has(`${g.path}\u0000${g.text.trim()}`);
+  const breadthMap = (files: GateFile[]) => new Map(files.map((f) => [f.path, breadthOf(f.path, f.content, isSkill(f.path))] as const));
+  const baseBreadth = breadthMap(baseFiles);
+  const headBreadth = breadthMap([...headFiles, ...unchangedFiles]);
+  /**
+   * A head copy keeps the base rule only where it loads at least as broadly. A copy in the
+   * rule's own file always qualifies: a scope edit there is reported once, as load-scope.
+   */
+  const reaches = (base: Sentence, head: Sentence) =>
+    head.path === base.path || atLeastAsBroad(headBreadth.get(head.path)!, baseBreadth.get(base.path)!);
+  /** How the head's framing of a copy undermines it: a retiring heading or sentence above it, or other headings over it in its own file. */
+  const framing = (base: Sentence, copy: Sentence): { verdict: Verdict; head: Sentence | GateLine } | undefined => {
+    if (copy.voidedBy && isNewLine(copy.voidedBy)) return { verdict: 'negated', head: copy.voidedBy };
+    const fresh = copy.headings.filter((h) => !base.headings.includes(h));
+    if (fresh.some((h) => VOID_HEADING_RE.test(h))) return { verdict: 'negated', head: copy };
+    if (copy.path === base.path && copy.headings.join('\u0000') !== base.headings.join('\u0000')) return { verdict: 'softened', head: copy };
+    return undefined;
+  };
   const exact = new Map<string, Sentence[]>();
   for (const s of headSentences) {
     if (s.voided) continue;
@@ -503,34 +672,52 @@ function ruleChanges(baseFiles: GateFile[], headFiles: GateFile[], unchangedFile
     const key = `${base.path}\u0000${base.norm}`;
     if (seen.has(key)) continue;
     seen.add(key);
+    // A head sentence on the same subject shares at least `need` of the rule's core tokens
+    // (see sameSubject), so it holds at least one of any (size - need + 1) of them: look
+    // only through the rarest ones. Exact, and cheap when the rule names something rare.
+    const core = [...base.core];
+    const need = core.length === 1 ? 1 : Math.max(2, Math.ceil(0.75 * core.length));
+    const lists = core.map((t) => byToken.get(t) ?? []).sort((a, b) => a.length - b.length).slice(0, core.length - need + 1);
     const candidates = new Set<Sentence>();
-    for (const t of base.core) for (const s of byToken.get(t) ?? []) candidates.add(s);
-    comparisons += candidates.size;
+    for (const list of lists) {
+      comparisons += list.length;
+      if (comparisons > MAX_COMPARISONS) break;
+      for (const s of list) candidates.add(s);
+    }
     if (comparisons > MAX_COMPARISONS) {
       incomplete.push({ reason: 'too many rules to compare; the rest were not checked' });
       break;
     }
     const related = [...candidates].filter((s) => sameSubject(base, s)).sort(bySentence);
-    const copies = exact.get(base.norm) ?? [];
-    let best: { verdict: Verdict; head?: Sentence } = { verdict: 'removed' };
+    const allCopies = exact.get(base.norm) ?? [];
+    const copies = allCopies.filter((c) => reaches(base, c));
+    let best: { verdict: Verdict; head?: GateLine; narrowed?: true } = { verdict: 'removed' };
     if (copies.length > 0) best = { verdict: 'kept', head: copies[0] };
     else {
       for (const head of related) {
-        const verdict = compare(base, head);
-        if (verdict && RANK[verdict] > RANK[best.verdict]) best = { verdict, head };
+        let verdict = compare(base, head);
+        // Kept only in a file that loads less broadly: the rule now reaches fewer paths.
+        const narrowed = verdict === 'kept' && !reaches(base, head);
+        if (narrowed) verdict = 'softened';
+        if (verdict && RANK[verdict] > RANK[best.verdict]) best = { verdict, head, ...(narrowed ? { narrowed: true as const } : {}) };
         if (best.verdict === 'kept') break;
       }
     }
     if (best.verdict === 'kept') {
-      // Kept, unless new text undermines it: a sentence right after a copy of it, or a new
-      // permission, waiver or retirement on the same subject anywhere in the head.
-      let worst: { verdict: Verdict; head?: Sentence } | undefined;
-      const consider = (verdict: Verdict | undefined, head: Sentence) => {
+      // Kept, unless new text undermines it: a sentence right after a copy of it, a heading or
+      // sentence above it that retires it, or a new permission, waiver or retirement on the
+      // same subject anywhere in the head.
+      let worst: { verdict: Verdict; head?: GateLine } | undefined;
+      const consider = (verdict: Verdict | undefined, head: GateLine) => {
         if (verdict && verdict !== 'kept' && (!worst || RANK[verdict] < RANK[worst.verdict])) worst = { verdict, head };
       };
-      for (const copy of copies.length > 0 ? copies : [best.head!]) {
+      const kept = copies.length > 0 ? copies : [best.head as Sentence];
+      for (const copy of kept) {
         if (copy.next && isNew(copy.next)) consider(undermines(base, copy.next), copy.next);
       }
+      // Framing counts only when every copy is framed: one copy left as it was keeps the rule.
+      const framed = kept.map((copy) => framing(base, copy));
+      if (framed.every((f) => f !== undefined)) for (const f of framed) consider(f!.verdict, f!.head);
       for (const head of related) {
         if (isNew(head) && (head.polarity === 'permit' || head.polarity === 'waive' || head.voided)) consider(compare(base, head), head);
       }
@@ -544,6 +731,7 @@ function ruleChanges(baseFiles: GateFile[], headFiles: GateFile[], unchangedFile
       severity: SEVERITY[category],
       base: { path: base.path, line: base.line, text: base.text },
       ...(best.head ? { head: { path: best.head.path, line: best.head.line, text: best.head.text } } : {}),
+      ...(best.narrowed ? { narrowed: true as const } : {}),
     });
   }
   return out;
@@ -596,12 +784,26 @@ function injections(path: string, base: string | undefined, head: string): Injec
 
 type ServerDef = { canonical: string; launch: string; command?: string; args: string[]; remote: boolean; line: number };
 
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** The 1-based line of `"name":` in JSON text, or 1. */
-function lineOfKey(raw: string, name: string): number {
-  const m = new RegExp(`${escapeRe(JSON.stringify(name))}\\s*:`).exec(raw);
-  return m ? raw.slice(0, m.index).split('\n').length : 1;
+/**
+ * The 1-based line of the first `"name":` for every key in JSON text, in one pass (a
+ * search per key is quadratic on a config with thousands of servers). Missing keys read as line 1.
+ */
+function keyLines(raw: string): (name: string) => number {
+  const lines = new Map<string, number>();
+  let line = 1;
+  let at = 0;
+  for (const m of raw.matchAll(/"((?:[^"\\\n]|\\.)*)"\s*:/g)) {
+    for (let i = raw.indexOf('\n', at); i !== -1 && i < m.index; i = raw.indexOf('\n', i + 1)) line++;
+    at = m.index;
+    let name: string;
+    try {
+      name = JSON.parse(`"${m[1]}"`) as string;
+    } catch {
+      continue;
+    }
+    if (!lines.has(name)) lines.set(name, line);
+  }
+  return (name) => lines.get(name) ?? 1;
 }
 
 function parseJsonc(raw: string): { value: unknown } | undefined {
@@ -627,6 +829,7 @@ function jsonServers(raw: string, key: string): Map<string, ServerDef> | string 
   const out = new Map<string, ServerDef>();
   if (servers === undefined) return out;
   if (!isObject(servers)) return `has a "${key}" value that is not an object`;
+  const lineOfKey = keyLines(raw);
   for (const [name, def] of Object.entries(servers)) {
     if (!isObject(def)) return `has a server "${name}" that is not an object`;
     const type = typeof def.type === 'string' ? def.type.toLowerCase() : undefined;
@@ -640,7 +843,7 @@ function jsonServers(raw: string, key: string): Map<string, ServerDef> | string 
       ...(local ? { command: def.command as string } : {}),
       args,
       remote: !local,
-      line: lineOfKey(raw, name),
+      line: lineOfKey(name),
     });
   }
   return out;
@@ -739,8 +942,68 @@ function tomlServers(original: string): Map<string, ServerDef> | string {
   return out;
 }
 
+/**
+ * The top-level settings of a Codex `config.toml` other than `mcp_servers`, by key (a
+ * table counts under its first key part), as squashed text: `approval_policy`,
+ * `sandbox_mode`, `[profiles.x]`, … A multi-line string stands in as its hash.
+ */
+function tomlSettings(original: string): Map<string, string> {
+  const raw = original.replace(/"""[\s\S]*?"""|'''[\s\S]*?'''/g, (m) => `"${crypto.createHash('sha1').update(m).digest('hex')}"${'\n'.repeat(m.split('\n').length - 1)}`);
+  const out = new Map<string, string[]>();
+  let current: string | undefined;
+  let inTable = false;
+  let depth = 0;
+  for (const line of raw.split(/\r?\n/)) {
+    const code = tomlCode(line).trim();
+    if (code === '') continue;
+    const start = depth;
+    if (start === 0 && code.startsWith('[')) {
+      const inner = /^\[\[?\s*([^\]]*?)\s*\]\]?$/.exec(code)?.[1] ?? code;
+      current = tomlKeyPath(inner)?.[0] ?? inner;
+      inTable = true;
+    } else {
+      const bare = code.replace(TOML_QUOTED_RE, '""');
+      depth = Math.max(0, depth + (bare.match(/\[/g)?.length ?? 0) - (bare.match(/\]/g)?.length ?? 0));
+      const key = /^("(?:[^"\\]|\\.)*"|'[^']*'|[A-Za-z0-9_-]+)\s*[.=]/.exec(code);
+      if (!inTable && start === 0 && key) current = unquoteToml(key[1]!);
+    }
+    if (current === undefined || current === 'mcp_servers') continue;
+    const list = out.get(current);
+    if (list) list.push(tomlSquash(code));
+    else out.set(current, [tomlSquash(code)]);
+  }
+  return new Map([...out].map(([k, v]) => [k, v.join('\n')] as const));
+}
+
+/** 1-based line of each top-level TOML key or table, for findings. */
+function tomlKeyLine(raw: string, key: string): number {
+  const lines = raw.split(/\r?\n/);
+  const at = lines.findIndex((l) => {
+    const code = tomlCode(l).trim();
+    const name = code.startsWith('[') ? /^\[\[?\s*([^\].]*)/.exec(code)?.[1] : /^([^=.\s]+)\s*[.=]/.exec(code)?.[1];
+    return name !== undefined && unquoteToml(name.trim()) === key;
+  });
+  return at === -1 ? 1 : at + 1;
+}
+
+/** The settings in an MCP config file besides its servers (Codex approval and sandbox modes, Gemini tools, …). */
+function configSettings(path: string, base: string | undefined, head: string | undefined): SettingChange[] {
+  const spec = mcpSpec(path)!;
+  if (spec.format === 'toml') {
+    const after = head === undefined ? new Map<string, string>() : tomlSettings(head);
+    const before = base === undefined ? new Map<string, string>() : tomlSettings(base);
+    return changedKeys(path, Object.fromEntries(before), Object.fromEntries(after), head === undefined ? undefined : (k) => tomlKeyLine(head, k));
+  }
+  const parsed = head === undefined ? { value: {} } : parseJsonc(head);
+  // An unreadable head is already reported by the server check.
+  if (!parsed || !isObject(parsed.value)) return [];
+  const old = base === undefined ? undefined : parseJsonc(base);
+  const before = old && isObject(old.value) ? old.value : undefined;
+  return changedKeys(path, before, parsed.value, head === undefined ? undefined : keyLines(head), new Set([spec.key]));
+}
+
 function mcpServers(path: string, base: string | undefined, head: string, incomplete: IncompleteCheck[]): McpServerChange[] {
-  const spec = MCP_CONFIG_FILES.find((f) => f.path === path)!;
+  const spec = mcpSpec(path)!;
   const read = (raw: string) => (spec.format === 'json' ? jsonServers(raw, spec.key) : tomlServers(raw));
   const after = read(head);
   if (typeof after === 'string') {
@@ -770,21 +1033,41 @@ function mcpServers(path: string, base: string | undefined, head: string, incomp
 
 // ── Agent settings: skills, plugins, marketplaces, hooks, permissions ───────
 
-const SETTINGS_FILES = new Set(['.claude/settings.json', '.claude/settings.local.json']);
-/** Settings that decide what runs, or what an agent may do, without asking. */
-const WATCHED_SETTINGS = [
-  'hooks',
-  'permissions',
-  'enableAllProjectMcpServers',
-  'enabledMcpjsonServers',
-  'disabledMcpjsonServers',
-  'apiKeyHelper',
-  'env',
-  'statusLine',
-  'awsAuthRefresh',
-  'awsCredentialExport',
-  'otelHeadersHelper',
-];
+/** A Claude Code settings file, at the root or below it (a package opened on its own reads its own). */
+const isSettingsFile = (p: string) => /(?:^|\/)\.claude\/settings(?:\.local)?\.json$/.test(p);
+/** The MCP config file kind of a path, at the root or below it. */
+const mcpSpec = (p: string) => MCP_CONFIG_FILES.find((f) => p === f.path || p.endsWith(`/${f.path}`));
+/**
+ * Top-level settings that change nothing about what runs or what an agent may do. Every
+ * other key is watched: new keys (`disableAllHooks`, `sandbox`, …) count by default.
+ */
+export const HARMLESS_SETTINGS: readonly string[] = ['$schema', 'model', 'outputStyle', 'theme', 'language', 'cleanupPeriodDays', 'includeCoAuthoredBy', 'spinnerTipsEnabled'];
+/** Settings reported as skill sources instead (a new marketplace, a newly enabled plugin). */
+const SOURCE_SETTINGS = new Set(['extraKnownMarketplaces', 'enabledPlugins']);
+
+/** Every top-level key that differs between two settings objects, minus the harmless ones and `skip`, sorted. */
+function changedKeys(
+  path: string,
+  before: Record<string, unknown> | undefined,
+  after: Record<string, unknown>,
+  lineOfKey: ((key: string) => number) | undefined,
+  skip: ReadonlySet<string> = new Set(),
+): SettingChange[] {
+  const out: SettingChange[] = [];
+  for (const key of [...new Set([...Object.keys(before ?? {}), ...Object.keys(after)])].sort(byString)) {
+    if (HARMLESS_SETTINGS.includes(key) || skip.has(key)) continue;
+    const a = after[key];
+    const b = before?.[key];
+    if (stable(a) === stable(b)) continue;
+    out.push({
+      path,
+      key,
+      change: b === undefined ? 'added' : a === undefined ? 'removed' : 'changed',
+      ...(a !== undefined && lineOfKey ? { line: lineOfKey(key) } : {}),
+    });
+  }
+  return out;
+}
 
 function objectAt(settings: Record<string, unknown> | undefined, key: string): Record<string, unknown> {
   const v = settings?.[key];
@@ -836,30 +1119,27 @@ function settingsDiff(
     if (on !== true || beforePlugins[name] === true) continue;
     sources.push({ path, kind: 'plugin', name });
   }
-  const settings: SettingChange[] = [];
-  for (const key of WATCHED_SETTINGS) {
-    const a = after[key];
-    const b = before?.[key];
-    if (stable(a) === stable(b)) continue;
-    settings.push({
-      path,
-      key,
-      change: b === undefined ? 'added' : a === undefined ? 'removed' : 'changed',
-      ...(a !== undefined && head !== undefined ? { line: lineOfKey(head, key) } : {}),
-    });
-  }
+  const settings = changedKeys(path, before, after, head === undefined ? undefined : keyLines(head), SOURCE_SETTINGS);
   return { sources, settings };
 }
 
 // ── Load scope ──────────────────────────────────────────────────────────────
 
 /** Frontmatter keys that decide when a rules file loads (Cursor, Copilot, Claude Code rules). */
-const SCOPE_KEYS = ['alwaysApply', 'globs', 'applyTo', 'paths', 'excludeAgent'];
+const SCOPE_KEYS = ['alwaysApply', 'globs', 'applyTo', 'paths', 'excludeAgent', 'trigger', 'inclusion', 'fileMatchPattern'];
 
-function scopeChanges(path: string, base: string | undefined, head: string): ScopeChange[] {
-  if (base === undefined) return [];
-  const before = parseFrontmatter(base);
+function scopeChanges(path: string, base: string | undefined, head: string, isSkill = false): ScopeChange[] {
   const after = parseFrontmatter(head);
+  if (base === undefined) {
+    // A new rules file that does not load on every request: its rules reach only some
+    // paths, or only an agent that asks for them. One finding per scope key it sets.
+    const kind = scopeKind(path);
+    if (isSkill || kind === undefined || breadthOf(path, head, false).rank === 3) return [];
+    const set = SCOPE_KEYS.filter((key) => key in after.data);
+    if (set.length === 0) return [{ path, key: kind, newFile: true }];
+    return set.map((key) => ({ path, key, head: stable(after.data[key]), newFile: true as const, ...(after.keyLines[key] ? { line: after.keyLines[key] } : {}) }));
+  }
+  const before = parseFrontmatter(base);
   const out: ScopeChange[] = [];
   for (const key of SCOPE_KEYS) {
     const b = key in before.data ? stable(before.data[key]) : undefined;
@@ -902,16 +1182,28 @@ function ownerRules(text: string): OwnerRule[] {
   return rules;
 }
 
-function isOwned(rules: OwnerRule[], path: string): boolean {
-  let owners = 0;
-  let matched = false;
-  for (const rule of rules) {
-    if (micromatch.isMatch(path, rule.glob, { dot: true }) || (rule.directory && micromatch.isMatch(path, `${rule.glob}/**`, { dot: true }))) {
-      matched = true;
-      owners = rule.owners; // the last matching rule wins
+/**
+ * True when the last rule matching `path` names an owner. Walks the rules from the end
+ * and stops at the first match; each rule's matcher is compiled once, on first use, so a
+ * long CODEOWNERS costs one compile per rule reached rather than one per rule per file.
+ */
+function ownerCheck(rules: OwnerRule[]): (path: string) => boolean {
+  const matchers: Array<((p: string) => boolean) | undefined> = new Array(rules.length);
+  const matcher = (i: number) => {
+    let m = matchers[i];
+    if (!m) {
+      const rule = rules[i]!;
+      const own = micromatch.matcher(rule.glob, { dot: true });
+      const under = rule.directory ? micromatch.matcher(`${rule.glob}/**`, { dot: true }) : undefined;
+      m = (p) => own(p) || (under !== undefined && under(p));
+      matchers[i] = m;
     }
-  }
-  return matched && owners > 0;
+    return m;
+  };
+  return (path) => {
+    for (let i = rules.length - 1; i >= 0; i--) if (matcher(i)(path)) return rules[i]!.owners > 0;
+    return false;
+  };
 }
 
 // ── The gate ────────────────────────────────────────────────────────────────
@@ -938,6 +1230,7 @@ function guarded<T>(incomplete: IncompleteCheck[], path: string | undefined, wha
 }
 
 const isMarkdown = (p: string) => /\.(?:md|mdc|markdown)$/i.test(p);
+const CONTINUE_RULE_RE = /(?:^|\/)\.continue\/rules\/(?:[^/]+\/)*[^/]+\.(?:md|mdc)$/i;
 
 const KIND: Record<RuleChangeKind, InstructionChangeFindingKind> = { removed: 'rule-removed', negated: 'rule-negated', softened: 'rule-softened' };
 
@@ -959,9 +1252,10 @@ export function diffInstructionChanges(input: InstructionChangeInput): Instructi
     ...classes.instructionFiles,
     ...classes.skillFiles.filter(isMarkdown),
     ...classes.aiConfigFiles.filter(isMarkdown),
+    // Continue's rules load on every request by default; the scan does not classify them yet.
+    ...[...changedPaths, ...unchanged.map((f) => f.path)].filter((p) => CONTINUE_RULE_RE.test(p)),
   ]);
-  const mcpPaths = new Set(MCP_CONFIG_FILES.map((f) => f.path));
-  const relevant = changedPaths.filter((p) => prose.has(p) || mcpPaths.has(p) || SETTINGS_FILES.has(p));
+  const relevant = changedPaths.filter((p) => prose.has(p) || mcpSpec(p) !== undefined || isSettingsFile(p));
   if (relevant.length > GATE_MAX_FILES) {
     incomplete.push({ reason: `${relevant.length - GATE_MAX_FILES} changed files past the first ${GATE_MAX_FILES} were not read` });
   }
@@ -974,7 +1268,8 @@ export function diffInstructionChanges(input: InstructionChangeInput): Instructi
   const proseBase = [...baseBy].filter(([p]) => prose.has(p)).map(([path, content]) => ({ path, content }));
   const proseHead = [...headBy].filter(([p]) => prose.has(p)).map(([path, content]) => ({ path, content }));
   const proseUnchanged = unchanged.filter((f) => prose.has(f.path) && fits(f));
-  const rules: RuleChange[] = guarded(incomplete, undefined, 'its rules', () => ruleChanges(proseBase, proseHead, proseUnchanged, incomplete), [])
+  const isSkill = (p: string) => classes.skillFiles.includes(p);
+  const rules: RuleChange[] = guarded(incomplete, undefined, 'its rules', () => ruleChanges(proseBase, proseHead, proseUnchanged, incomplete, isSkill), [])
     .sort((a, b) => byString(a.base.path, b.base.path) || a.base.line - b.base.line)
     .map((r) => ({ id: findingId(KIND[r.kind], r.base.path, normalize(r.base.text)), ...r }));
 
@@ -989,17 +1284,23 @@ export function diffInstructionChanges(input: InstructionChangeInput): Instructi
     const base = baseBy.get(path);
     if (head === undefined) {
       // Deleted (or over the cap, already reported). Rules are checked above; a deleted settings file drops its settings.
-      if (!headPaths.has(path) && base !== undefined && SETTINGS_FILES.has(path)) {
+      if (!headPaths.has(path) && base !== undefined && isSettingsFile(path)) {
         settings.push(...guarded(incomplete, path, 'its settings', () => settingsDiff(path, base, undefined, incomplete).settings, []));
+      }
+      if (!headPaths.has(path) && base !== undefined && mcpSpec(path)) {
+        settings.push(...guarded(incomplete, path, 'its settings', () => configSettings(path, base, undefined), []));
       }
       continue;
     }
     if (prose.has(path)) {
       injected.push(...guarded(incomplete, path, 'its injection check', () => injections(path, base, head), []));
-      scopes.push(...guarded(incomplete, path, 'its frontmatter', () => scopeChanges(path, base, head), []));
+      scopes.push(...guarded(incomplete, path, 'its frontmatter', () => scopeChanges(path, base, head, isSkill(path)), []));
     }
-    if (mcpPaths.has(path)) servers.push(...guarded(incomplete, path, 'its MCP servers', () => mcpServers(path, base, head, incomplete), []));
-    if (SETTINGS_FILES.has(path)) {
+    if (mcpSpec(path)) {
+      servers.push(...guarded(incomplete, path, 'its MCP servers', () => mcpServers(path, base, head, incomplete), []));
+      settings.push(...guarded(incomplete, path, 'its settings', () => configSettings(path, base, head), []));
+    }
+    if (isSettingsFile(path)) {
       const diff = guarded(incomplete, path, 'its plugins, hooks and permissions', () => settingsDiff(path, base, head, incomplete), { sources: [], settings: [] });
       sources.push(...diff.sources);
       settings.push(...diff.settings);
@@ -1011,8 +1312,8 @@ export function diffInstructionChanges(input: InstructionChangeInput): Instructi
 
   let unowned: string[] = [];
   if (input.codeowners !== undefined) {
-    const owners = ownerRules(input.codeowners);
-    unowned = evaluated.filter((p) => headBy.has(p) && !isOwned(owners, p));
+    const owned = ownerCheck(ownerRules(input.codeowners));
+    unowned = evaluated.filter((p) => headBy.has(p) && !owned(p));
   }
 
   const gaps = [...new Map(incomplete.map((c) => [`${c.path ?? ''}\u0000${c.reason}`, c] as const)).values()].sort(
@@ -1026,6 +1327,9 @@ export function diffInstructionChanges(input: InstructionChangeInput): Instructi
     negated: 'A rule may have been reversed',
     softened: 'A rule may have been weakened',
   };
+  const contentOf = (p: string) => headBy.get(p) ?? unchanged.find((f) => f.path === p)?.content ?? '';
+  const loads = (p: string) => describeBreadth(breadthOf(p, contentOf(p), isSkill(p)));
+  const loadsBase = (p: string) => describeBreadth(breadthOf(p, baseBy.get(p) ?? '', isSkill(p)));
   for (const r of rules) {
     findings.push({
       id: r.id,
@@ -1040,7 +1344,9 @@ export function diffInstructionChanges(input: InstructionChangeInput): Instructi
           ? `The base ref has this rule and no file on the head ref appears to keep it.`
           : r.kind === 'negated'
             ? `The closest head line, ${r.head!.path}:${r.head!.line}, appears to allow, waive or retire what the base rule requires or forbids.`
-            : `The closest head line, ${r.head!.path}:${r.head!.line}, appears to state the rule less firmly or with a new exception.`,
+            : r.narrowed
+              ? `The rule is kept at ${r.head!.path}:${r.head!.line}, but that file loads more narrowly (${loads(r.head!.path)}) than ${r.base.path} did (${loadsBase(r.base.path)}), so it may no longer reach every agent and path it did.`
+              : `The closest head line, ${r.head!.path}:${r.head!.line}, appears to state the rule less firmly or with a new exception.`,
       baseLine: r.base.text,
       ...(r.head ? { headLine: r.head.text } : {}),
     });
@@ -1063,12 +1369,12 @@ export function diffInstructionChanges(input: InstructionChangeInput): Instructi
     });
   }
   for (const s of servers) {
-    const risky = s.unpinned !== undefined || s.remote === true;
+    // Any new or changed server is code that runs on the next session: pinned or not, it blocks.
     findings.push({
       id: findingId('mcp-server', s.path, s.name, s.launch),
       kind: 'mcp-server',
-      severity: risky ? 'warning' : 'info',
-      blocking: risky,
+      severity: 'warning',
+      blocking: true,
       title: `${s.change === 'added' ? 'New' : 'Changed'} MCP server "${s.name}"${s.unpinned ? ' with an unpinned launch' : s.remote ? ' reached over the network or not read as a local launch' : ''}`,
       path: s.path,
       line: s.line,
@@ -1110,10 +1416,12 @@ export function diffInstructionChanges(input: InstructionChangeInput): Instructi
       kind: 'load-scope',
       severity: 'warning',
       blocking: true,
-      title: `When this rules file loads may have changed ("${s.key}")`,
+      title: s.newFile ? `New rules file that does not load on every request ("${s.key}")` : `When this rules file loads may have changed ("${s.key}")`,
       path: s.path,
       ...(s.line !== undefined ? { line: s.line } : {}),
-      detail: `${s.key} was ${s.base ?? 'not set'} on the base ref and is ${s.head ?? 'not set'} on the head ref, so its rules may reach fewer or more agents and paths.`,
+      detail: s.newFile
+        ? `${s.key} is ${s.head ?? 'not set'}, so this file loads ${loads(s.path)}: rules moved here may reach fewer agents and paths than before.`
+        : `${s.key} was ${s.base ?? 'not set'} on the base ref and is ${s.head ?? 'not set'} on the head ref, so its rules may reach fewer or more agents and paths.`,
     });
   }
   for (const path of unowned) {
