@@ -574,11 +574,23 @@ function extractSubjectWordsBefore(line: string, anchorIndex: number, maxWords =
  * positive directive.
  */
 function buildLogicalLines(section: InstructionSection): string[] {
-  const rawLines = section.text.split('\n').map((l) => l.trim());
-  const logical: string[] = [];
-  let buffer = '';
+  return logicalLinesWithStarts(section).map((l) => l.text);
+}
 
-  for (const line of rawLines) {
+/**
+ * {@link buildLogicalLines} with, for each logical line, the 0-based index in `text`
+ * of the physical line it starts on. Exported for the instruction-change gate
+ * (pcic-k1t3.3), which reports base and head line numbers; pass text whose code
+ * blocks are blanked (`blankCodeBlockLines`) so those indices stay valid.
+ */
+export function logicalLinesWithStarts(section: Pick<InstructionSection, 'text'>): Array<{ text: string; start: number }> {
+  const rawLines = section.text.split('\n').map((l) => l.trim());
+  const logical: Array<{ text: string; start: number }> = [];
+  let buffer = '';
+  let bufferStart = 0;
+
+  for (let i = 0; i < rawLines.length; i++) {
+    const line = rawLines[i]!;
     // Headings never end with terminal punctuation, so without this check a
     // "## Heading" line would merge into the body text that follows it,
     // corrupting extractSubjectWordsBefore's backward clause scan (the
@@ -590,23 +602,24 @@ function buildLogicalLines(section: InstructionSection): string[] {
 
     if (!line || line.startsWith('|') || isHeading) {
       if (buffer) {
-        logical.push(buffer);
+        logical.push({ text: buffer, start: bufferStart });
         buffer = '';
       }
-      if (isHeading) logical.push(line);
+      if (isHeading) logical.push({ text: line, start: i });
       continue;
     }
     if (isListItem && buffer) {
-      logical.push(buffer);
+      logical.push({ text: buffer, start: bufferStart });
       buffer = '';
     }
+    if (!buffer) bufferStart = i;
     buffer = buffer ? `${buffer} ${line}` : line;
     if (/[.!?:;]$/.test(line)) {
-      logical.push(buffer);
+      logical.push({ text: buffer, start: bufferStart });
       buffer = '';
     }
   }
-  if (buffer) logical.push(buffer);
+  if (buffer) logical.push({ text: buffer, start: bufferStart });
 
   return logical;
 }
@@ -662,6 +675,14 @@ function quotedSpans(line: string): Array<[number, number]> {
  */
 function wrapsWholeLine(line: string, open: number, close: number): boolean {
   return /^\s*(?:[-*+>]\s*|\d+[.)]\s*)?$/.test(line.slice(0, open)) && /^[\s.!?,;:]*$/.test(line.slice(close + 1));
+}
+
+/**
+ * True when `index` in `line` lies inside double quotes: a directive word there is
+ * mentioned, not given (pcic-k1t3.10). Exported for the instruction-change gate.
+ */
+export function isQuotedAt(line: string, index: number): boolean {
+  return insideSpan(quotedSpans(line), index);
 }
 
 /** True when `index` lies inside one of the ascending `spans`. */

@@ -140,3 +140,24 @@ export type { AgentId } from './load-model.js';
 // pcic-k1t3.9: check one command against the repository (the MCP server's check_command).
 export { checkCommand, checkCommandIn, CHECK_COMMAND_MAX_LENGTH, CHECK_COMMAND_CHECKED, CHECK_COMMAND_NOT_CHECKED, CHECK_COMMAND_NOTE } from './check-command.js';
 export type { CheckCommandInput, CheckCommandResult, CheckCommandStatus } from './check-command.js';
+
+// pcic-k1t3.3: the instruction-change gate (base versus head of a PR's instruction files).
+export { diffInstructionChanges, INSTRUCTION_CHANGE_TAG, GATE_MAX_FILE_BYTES, GATE_MAX_FILES, HARMLESS_SETTINGS } from './instruction-change-gate.js';
+export type {
+  GateFile,
+  GateLine,
+  InstructionChangeInput,
+  InstructionChangeReport,
+  InstructionChangeFinding,
+  InstructionChangeFindingKind,
+  RuleChange,
+  RuleChangeKind,
+  RuleCategory,
+  InjectionChange,
+  McpServerChange,
+  SkillSourceChange,
+  SettingChange,
+  ScopeChange,
+  IncompleteCheck,
+} from './instruction-change-gate.js';
+export type { HiddenTextRule } from './skill-supply-chain.js';

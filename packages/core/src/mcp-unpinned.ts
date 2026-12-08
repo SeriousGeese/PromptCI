@@ -459,7 +459,7 @@ function tomlStrings(text: string): string[] {
 }
 
 /** Drop a `#` comment that is not inside a string. */
-function tomlCode(line: string): string {
+export function tomlCode(line: string): string {
   let inStr: string | null = null;
   for (let i = 0; i < line.length; i++) {
     const c = line[i]!;
