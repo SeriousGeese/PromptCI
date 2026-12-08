@@ -41,6 +41,9 @@ function isStringArray(v: unknown): v is string[] {
   return Array.isArray(v) && v.every((x) => typeof x === 'string');
 }
 
+/** How pricing errors name the file, so a CI log says which file to fix. */
+const CONFIG_FILE_LABEL = '.promptci/config.json';
+
 const PRICING_KEYS = ['currency', 'defaultModel', 'models', 'sessionsPerMonth'];
 const RATE_KEYS = ['inputPerMTok', 'cacheReadPerMTok', 'cacheWritePerMTok'];
 
@@ -54,22 +57,22 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 
 /** #349: validate the `pricing` block. Strict about its own keys so a typo is not silently ignored. */
 export function parsePricing(raw: unknown): PricingInput {
-  if (!isPlainObject(raw)) throw new Error(`config.pricing must be an object`);
+  if (!isPlainObject(raw)) throw new Error(`${CONFIG_FILE_LABEL}: pricing must be an object`);
   for (const key of Object.keys(raw)) {
     if (!PRICING_KEYS.includes(key))
-      throw new Error(`config.pricing has an unknown key "${key}" (allowed: ${PRICING_KEYS.join(', ')})`);
+      throw new Error(`${CONFIG_FILE_LABEL}: pricing has an unknown key "${key}" (allowed: ${PRICING_KEYS.join(', ')})`);
   }
   const pricing: PricingInput = {};
   if ('currency' in raw) {
-    if (raw.currency !== 'USD') throw new Error(`config.pricing.currency must be "USD" (the only supported currency)`);
+    if (raw.currency !== 'USD') throw new Error(`${CONFIG_FILE_LABEL}: pricing.currency must be "USD" (the only supported currency)`);
     pricing.currency = 'USD';
   }
   if ('models' in raw) {
-    if (!isPlainObject(raw.models)) throw new Error(`config.pricing.models must be an object keyed by model id`);
+    if (!isPlainObject(raw.models)) throw new Error(`${CONFIG_FILE_LABEL}: pricing.models must be an object keyed by model id`);
     const models: Record<string, ConfiguredModelPrice> = {};
     for (const [id, entry] of Object.entries(raw.models)) {
-      const where = `config.pricing.models["${id}"]`;
-      if (id.trim() === '') throw new Error(`config.pricing.models keys must be non-empty model ids`);
+      const where = `${CONFIG_FILE_LABEL}: pricing.models["${id}"]`;
+      if (id.trim() === '') throw new Error(`${CONFIG_FILE_LABEL}: pricing.models keys must be non-empty model ids`);
       if (!isPlainObject(entry)) throw new Error(`${where} must be an object`);
       for (const key of Object.keys(entry)) {
         if (!RATE_KEYS.includes(key))
@@ -90,14 +93,14 @@ export function parsePricing(raw: unknown): PricingInput {
   if ('defaultModel' in raw) {
     if (typeof raw.defaultModel !== 'string' || !isPriceableModel(raw.defaultModel, pricing.models))
       throw new Error(
-        `config.pricing.defaultModel must be a model in pricing.models or one of: ${PRICED_MODELS.join(', ')}`,
+        `${CONFIG_FILE_LABEL}: pricing.defaultModel must be a model in pricing.models or one of: ${PRICED_MODELS.join(', ')}`,
       );
     pricing.defaultModel = raw.defaultModel;
   }
   if ('sessionsPerMonth' in raw) {
     const n = raw.sessionsPerMonth;
     if (typeof n !== 'number' || !Number.isInteger(n) || n <= 0)
-      throw new Error(`config.pricing.sessionsPerMonth must be a positive whole number`);
+      throw new Error(`${CONFIG_FILE_LABEL}: pricing.sessionsPerMonth must be a positive whole number`);
     pricing.sessionsPerMonth = n;
   }
   return pricing;

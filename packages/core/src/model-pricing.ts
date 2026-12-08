@@ -68,7 +68,9 @@ export type ModelPrice = {
  * column is the 30-minute write. For GPT-5.5 and earlier, OpenAI's caching guide
  * says there is "No additional cache-write charge", and for Gemini implicit
  * caching Google's says "You pay no storage fees and no cache-write surcharges",
- * so those writes cost the uncached input price and cite the caching page.
+ * so those writes cost the uncached input price and cite the caching page. That
+ * covers implicit caching only: Gemini's explicit context caching also bills an
+ * hourly storage price per million cached tokens, which a per-load figure leaves out.
  *
  * Keys are PromptCI model ids: the vendor's API id where the page lists one, and
  * otherwise the `targetModel` id model-budgets already uses for that model.
@@ -91,7 +93,7 @@ export const MODEL_PRICES = {
   'gpt-5': { name: 'gpt-5', vendor: 'OpenAI', inputPerMTok: 1.25, cacheReadPerMTok: 0.125, cacheWritePerMTok: 1.25, source: OPENAI_PRICING, cacheWriteSource: OPENAI_CACHING, readOn: '2026-12-08' },
   'gpt-5-mini': { name: 'gpt-5-mini', vendor: 'OpenAI', inputPerMTok: 0.25, cacheReadPerMTok: 0.025, cacheWritePerMTok: 0.25, source: OPENAI_PRICING, cacheWriteSource: OPENAI_CACHING, readOn: '2026-12-08' },
   // Google (implicit caching: no cache-write surcharge)
-  'gemini-3.1-pro-preview': { name: 'gemini-3.1-pro-preview', vendor: 'Google', inputPerMTok: 2, cacheReadPerMTok: 0.2, cacheWritePerMTok: 2, source: GOOGLE_PRICING, cacheWriteSource: GOOGLE_CACHING, readOn: '2026-12-08', note: 'price for prompts up to 200k tokens' },
+  'gemini-3.1-pro-preview': { name: 'gemini-3.1-pro-preview', vendor: 'Google', inputPerMTok: 2, cacheReadPerMTok: 0.2, cacheWritePerMTok: 2, source: GOOGLE_PRICING, cacheWriteSource: GOOGLE_CACHING, readOn: '2026-12-08', note: 'price for prompts up to 200k tokens; the cache write is implicit caching, and explicit context caching adds an hourly storage charge' },
 } as const satisfies Record<string, ModelPrice>;
 
 export type PricedModel = keyof typeof MODEL_PRICES;

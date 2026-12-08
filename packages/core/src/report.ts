@@ -194,12 +194,13 @@ function trendIssueKeys(issues: TrendIssueLike[], repoPath?: string): string[] {
   return issues.map((issue) => trendIssueKey(issue, repoPath));
 }
 
-/** `~$0.012`: a cost already rounded to 2 significant figures, never in exponent form. */
+/**
+ * `~$0.012`, `~$1.0`, `~$25`: a cost already rounded to 2 significant figures,
+ * always shown with exactly 2 (trailing zero kept), never in exponent form.
+ */
 function fmtUsd(n: number): string {
   if (n === 0) return '~$0';
-  if (n >= 1) return `~$${n.toLocaleString('en-US', { maximumSignificantDigits: 2 })}`;
-  const decimals = Math.max(0, 1 - Math.floor(Math.log10(n)));
-  return `~$${n.toFixed(decimals)}`;
+  return `~$${n.toLocaleString('en-US', { minimumSignificantDigits: 2, maximumSignificantDigits: 2 })}`;
 }
 
 const MODEL_SOURCE_LABEL: Record<AgentCostEstimate['modelSource'], string> = {
@@ -227,7 +228,10 @@ function renderCostSection(cost: CostEstimate): string[] {
   lines.push('');
   if (cost.contexts.length > 0) {
     const head = ['Agent', 'Model', 'Tokens', 'Per session, uncached', 'Per session, cache read'];
-    if (monthly) head.push(`Per month (${cost.sessionsPerMonth!.toLocaleString('en-US')} sessions), uncached / cache read`);
+    if (monthly) {
+      const n = cost.sessionsPerMonth!;
+      head.push(`Per month (${n.toLocaleString('en-US')} ${n === 1 ? 'session' : 'sessions'}), uncached / cache read`);
+    }
     lines.push(`| ${head.join(' | ')} |`);
     lines.push(`|${head.map(() => '---').join('|')}|`);
     for (const c of cost.contexts) {
@@ -243,6 +247,18 @@ function renderCostSection(cost: CostEstimate): string[] {
       lines.push(`| ${row.join(' | ')} |`);
     }
     lines.push('');
+    // The cache-read column assumes a warm cache on every load; the load that
+    // writes the cache costs the cache-write price instead. Say so, with the figure.
+    const writes = cost.contexts.filter((c) => c.perSession.cacheWrite !== undefined);
+    if (writes.length > 0) {
+      lines.push(
+        '**Cache reads assume a warm cache:** the cache-read column assumes every load hits a warm prompt cache. ' +
+          'The load that first writes the cache costs ' +
+          writes.map((c) => `${fmtUsd(c.perSession.cacheWrite!)} for ${c.agent}${c.cwd ? ` (${c.cwd}/)` : ''}`).join(', ') +
+          ' instead, at the cache-write price.',
+      );
+      lines.push('');
+    }
     for (const c of cost.contexts) {
       if (!c.addressable) continue;
       const a = c.addressable;

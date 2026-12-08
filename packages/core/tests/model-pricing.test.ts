@@ -15,7 +15,7 @@ import {
   roundSig2,
   scan,
 } from '../src/index.js';
-import type { ModelPrice, ScanMetrics } from '../src/index.js';
+import type { CostEstimate, ModelPrice, ScanMetrics } from '../src/index.js';
 
 const OFFICIAL_PRICING_HOSTS = ['platform.claude.com', 'developers.openai.com', 'aistudio.google.com'];
 
@@ -256,4 +256,52 @@ describe('model-pricing: scan and report', () => {
     expect(report.estimatedCost).toBeUndefined();
     expect(generateMarkdownReport(report)).not.toContain('Estimated cost');
   });
+
+describe('model-pricing: report display (#354 review nits)', () => {
+  function reportWith(cost: CostEstimate): string {
+    return generateMarkdownReport({
+      schemaVersion: '0.1',
+      generatedAt: '2026-12-08T00:00:00.000Z',
+      repoPath: '/repo',
+      projectType: 'unknown',
+      healthScore: 100,
+      filesScanned: [],
+      issues: [],
+      topFixes: [],
+      estimatedCost: cost,
+    });
+  }
+
+  function costWith(sessionsPerMonth?: number, tokens = 500_000): CostEstimate {
+    return estimateCost(
+      { ...metrics(), agentContexts: [{ agent: 'Claude Code', fileCount: 1, estimatedTokens: tokens }], estimatedInstructionTokens: tokens },
+      sessionsPerMonth === undefined ? {} : { pricing: { sessionsPerMonth } },
+    )!;
+  }
+
+  it('states the warm-cache assumption and the first cache write', () => {
+    // 500,000 tokens at the $2.50 cache-write price = $1.25, shown as ~$1.3.
+    const md = reportWith(costWith());
+    expect(md).toContain('the cache-read column assumes every load hits a warm prompt cache');
+    expect(md).toContain('The load that first writes the cache costs ~$1.3 for Claude Code instead');
+  });
+
+  it('shows every cost with exactly 2 significant figures', () => {
+    // 500,000 tokens: $1 uncached at $2/M, $0.05 cache read at $0.10/M.
+    const md = reportWith(costWith());
+    expect(md).toContain('| ~$1.0 | ~$0.050 |');
+    expect(md).not.toMatch(/~\$1 /);
+  });
+
+  it('pluralizes the monthly column header', () => {
+    expect(reportWith(costWith(1))).toContain('Per month (1 session), uncached / cache read');
+    expect(reportWith(costWith(2))).toContain('Per month (2 sessions), uncached / cache read');
+  });
+
+  it('the Gemini price note says the cache write is implicit caching only', () => {
+    const note = (MODEL_PRICES['gemini-3.1-pro-preview'] as ModelPrice).note!;
+    expect(note).toContain('implicit caching');
+    expect(note).toContain('explicit context caching adds an hourly storage charge');
+  });
+});
 });

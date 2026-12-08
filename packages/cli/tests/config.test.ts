@@ -241,7 +241,7 @@ describe('loadConfig: pricing (#349)', () => {
   });
 
   it.each([
-    ['a non-object', 'cheap', /config\.pricing must be an object/],
+    ['a non-object', 'cheap', /config\.json: pricing must be an object/],
     ['an unknown key', { sessionPerMonth: 10 }, /unknown key "sessionPerMonth"/],
     ['a currency other than USD', { currency: 'EUR' }, /currency must be "USD"/],
     ['a defaultModel nothing prices', { defaultModel: 'gemini-2.5-pro' }, /defaultModel must be a model in pricing\.models or one of: .*claude-sonnet-5-5/],
@@ -253,5 +253,12 @@ describe('loadConfig: pricing (#349)', () => {
     ['a zero sessionsPerMonth', { sessionsPerMonth: 0 }, /sessionsPerMonth must be a positive whole number/],
   ])('rejects %s', async (_label, pricing, message) => {
     await expect(load(pricing)).rejects.toThrow(message);
+  });
+
+  it('names the config file in pricing errors', async () => {
+    await expect(load({ currency: 'EUR' })).rejects.toThrow(/^\.promptci\/config\.json: pricing\.currency/);
+    await expect(load({ models: { m: { inputPerMTok: -1, cacheReadPerMTok: 0 } } })).rejects.toThrow(
+      /^\.promptci\/config\.json: pricing\.models\["m"\]/,
+    );
   });
 });
