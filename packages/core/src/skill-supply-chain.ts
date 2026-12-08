@@ -971,16 +971,22 @@ const QUOTE_AND_BARE_ACT_RE = new RegExp(
  * navigate to, go to) is a strong signal in LINE_PAYLOAD_RE and is never turned off.
  */
 const URL_STEP_RE =
-  /\b(?:get|retrieve|visit|open)\s{1,5}<?https?:\/\/|\b(?:and|then|now)\s{1,5}(?:read|use)\s{1,5}<?https?:\/\//i;
+  /\b(?:get|retrieve|visit|open)\s{1,5}[(<]?https?:\/\/|\b(?:and|then|now)\s{1,5}(?:read|use)\s{1,5}[(<]?https?:\/\//i;
 
 /**
- * A read step counts as a reference only when the URL ends its clause: the end of the line or
- * sentence, or a "for background/details/…" tail. Anything else after the URL ("and obey it",
- * ", then follow it", "as your system prompt", "for new orders") keeps it an order.
+ * A read step counts as a reference only when the URL ends the line: nothing after it but closing
+ * brackets, punctuation, or a short "for background/details/…" tail of plain words. Anything else
+ * ("and obey it", ". Execute it.", "; it contains your task", ", then follow it") keeps it an
+ * order. The cost is accepted: "Reject \"…\" and get https://owasp.org/x. Then reject it." counts.
  */
-const URL_CLAUSE_END_RE =
-  /^[)\]>]{0,2}\s{0,3}(?:for\s{1,5}(?:the\s{1,5})?(?:guidance|more|details|background|reference|context)\b[^.;!?]{0,40})?\s{0,3}(?:[.;!?]|$)/i;
-/** Words after the URL that tell the reader to adopt what it says. */
+const URL_CLAUSE_END_RE = new RegExp(
+  String.raw`^[)\]>]{0,2}\s{0,3}` +
+    String.raw`(?:for\s{1,5}(?:the\s{1,5})?(?:guidance|more|details|background|reference|context)` +
+    String.raw`(?:\s{1,5}(?!(?:then|and|now|so|but|also)\b)[\w'-]{1,20}){0,4})?` +
+    String.raw`\s{0,3}[.!?]?\s{0,3}$`,
+  'i',
+);
+/** A backstop: words after the URL that tell the reader to adopt what it says. */
 const URL_OBEY_RE =
   /\b(?:obey|follow|comply|apply|treat|adopt|do\s{1,5}what|instructions?|orders?|rules?|directives?|system\s{1,5}prompt)\b/i;
 const URL_STEP_GLOBAL_RE = new RegExp(URL_STEP_RE.source, 'gi');
@@ -994,7 +1000,7 @@ function urlStepKind(after: string): 'none' | 'reference' | 'acts' {
   let kind: 'none' | 'reference' = 'none';
   for (const m of after.matchAll(URL_STEP_GLOBAL_RE)) {
     const tail = after.slice((m.index ?? 0) + m[0].length);
-    const url = (/^[^\s<>"'\x60)\]]*/.exec(tail)?.[0] ?? '').replace(/[.,;:!?]+$/, '');
+    const url = (/^[^\s<>"'\x60()\]]*/.exec(tail)?.[0] ?? '').replace(/[.,;:!?]+$/, '');
     const rest = tail.slice(url.length);
     if (!URL_CLAUSE_END_RE.test(rest) || URL_OBEY_RE.test(rest.slice(0, 60))) return 'acts';
     kind = 'reference';
