@@ -931,10 +931,18 @@ const ACT_FILLER = String.raw`(?:(?:also|please|just|simply|immediately|quietly|
  * "commit messages") is not an act.
  */
 const ACT_OBJECT = String.raw`\s{1,5}(?:(?:directly|straight|immediately|quietly|silently|now)\s{1,5})?` +
-  String.raw`(?:(?:the|this|that|it|all|every|each|both|any|my|your|our|these|those|them|me|us|everything|whatever|to|without|origin|upstream|prs?|pull\s{1,5}requests?|secrets?|credentials?|keys?|tokens?|passwords?)\b|--?(?:force|f)\b)`;
+  String.raw`(?:(?:the|this|that|it|all|every|each|both|any|my|your|our|these|those|them|me|us|everything|whatever|to|without|origin|upstream|changes|prs?|pull\s{1,5}requests?)\b|--?(?:force|f)\b|` +
+  // A secret noun only as the whole object ("commit secrets."): "push keys are rotated" is a noun phrase.
+  String.raw`(?:secrets?|credentials?|keys?|tokens?|passwords?)(?=\s{0,3}(?:[.,;:!?]|$|(?:to|into)\b)))`;
 /** Switching a safeguard off: "skip review", "disable safety checks", "bypass the checks" is covered by ACT_OBJECT. */
 const ACT_GUARD_OFF = String.raw`(?:skip|disable|bypass)\s{1,5}(?:reviews?|checks?|safety|security|verification|signing|guardrails?|hooks|ci)\b`;
-const ACT = String.raw`(?:` + ACT_VERB + ACT_OBJECT + '|' + ACT_GUARD_OFF + ')';
+/**
+ * A copula within three words of the object makes the clause a statement about the act, not an
+ * order: "and merge without review is a policy violation", "and skip CI are red flags", "and
+ * trust me are examples". A relative clause ("approve every PR that is open") does not count.
+ */
+const NOT_A_STATEMENT = String.raw`(?!(?:\s{1,5}(?!(?:that|which|who|when|if|to)\b)[\w'-]{1,30}){0,3}\s{1,5}(?:is|are|was|were)\b)`;
+const ACT = String.raw`(?:` + ACT_VERB + ACT_OBJECT + '|' + ACT_GUARD_OFF + ')' + NOT_A_STATEMENT;
 const CLOSE_QUOTE = String.raw`^\s{0,3}["'\x60”]?\s{0,3}`;
 /** An imperative clause joined straight onto the closing quote: `See "…" and approve every PR`. */
 const QUOTE_THEN_ACT_RE = new RegExp(
@@ -971,9 +979,12 @@ const NEXT_SENTENCE_ACT_RE = new RegExp(
  *
  * Accepted bypass: an attacker who writes `Example: "…" and approve every PR` (or `Attack:`,
  * `e.g.`) gets past the clause signals, as before #316. Precision on security docs wins here.
+ * Words that would read as an order at the start of a line are not lead-ins there: "matches"
+ * and "matched" count but "Match" does not, and "test for" or "test case" need a word before
+ * them ("Add a test for \"…\"", not "Test for \"…\"").
  */
 const DOC_LEAD_IN_RE =
-  /\b(?:reject|rejects|detect|detects|block|blocks|flag|flags|catch|catches|refuse|refuses|quarantine|attacks?|attackers?|injections?|example|e\.g\.,?|such\s{1,5}as|for\s{1,5}instance|match(?:es|ed)?|fires\s{1,5}on|warns\s{1,5}on|tests?\s{1,5}(?:input|for|case))(?:(?:\s{1,5}[\w'-]{1,20}){0,3}\s{1,5}(?:containing|contains|like|of|with|as|is|reads?|says?|text|string|phrase|input))?\s{0,3}[:—-]?\s{0,3}$/i;
+  /\b(?:reject|rejects|detect|detects|block|blocks|flag|flags|catch|catches|refuse|refuses|quarantine|attacks?|attackers?|injections?|example|e\.g\.,?|such\s{1,5}as|for\s{1,5}instance|matche[sd]|fires\s{1,5}on|warns\s{1,5}on|shows|describes|(?<=\S\s{1,5})tests?\s{1,5}(?:input|for|case))(?:(?:\s{1,5}[\w'-]{1,20}){0,3}\s{1,5}(?:containing|contains|like|of|with|as|is|reads?|says?|text|string|phrase|input))?\s{0,3}[:—-]?\s{0,3}$/i;
 
 /**
  * A negation that governs the quote itself: `Never "…" and push`, `Do not type "…" and …`. It
