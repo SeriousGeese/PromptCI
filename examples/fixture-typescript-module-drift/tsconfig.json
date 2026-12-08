@@ -1,0 +1,9 @@
+{
+  // Fixture for issue #300: NodeNext with "type": "module" in package.json.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "strict": true
+  },
+  "include": ["src"]
+}

@@ -316,6 +316,50 @@ const GRADLE_JAVA_TESTING = src(
   'Says the Java plugins create a test task that runs the unit tests and attach it to the check lifecycle task.',
   JVM_READ_ON,
 );
+// #300: TypeScript pack. Read 2026-12-07 by an agent run for issue #300.
+const TS_READ_ON = '2026-12-07';
+const TS_STRICT = src(
+  'https://www.typescriptlang.org/tsconfig/#strict',
+  'TypeScript tsconfig reference, strict',
+  'contradicts',
+  'Says strict turns on the whole strict mode family (noImplicitAny among them), but lists its default as true, where the pack reads an unset strict as off.',
+  TS_READ_ON,
+);
+const TS_EXTENDS = src(
+  'https://www.typescriptlang.org/tsconfig/#extends',
+  'TypeScript tsconfig reference, extends',
+  'supports',
+  'Says the base config is loaded first and overridden by the inheriting file, and relative paths resolve against the config file they appear in.',
+  TS_READ_ON,
+);
+const TS_MODULE = src(
+  'https://www.typescriptlang.org/tsconfig/#module',
+  'TypeScript tsconfig reference, module',
+  'supports',
+  'Says that under node16 / node18 / node20 / nodenext the emitted JavaScript is CommonJS or ES2020 depending on the file extension and the nearest package.json type.',
+  TS_READ_ON,
+);
+const TS_MODULE_RESOLUTION = src(
+  'https://www.typescriptlang.org/tsconfig/#moduleResolution',
+  'TypeScript tsconfig reference, moduleResolution',
+  'supports',
+  'Gives the default resolution as Node16 for module Node16/Node18/Node20 and NodeNext for module NodeNext, and says bundler never requires file extensions on relative imports.',
+  TS_READ_ON,
+);
+const TS_MODULES_REFERENCE = src(
+  'https://www.typescriptlang.org/docs/handbook/modules/reference.html',
+  'TypeScript handbook: Modules reference',
+  'supports',
+  'Says .mts files are always ES modules, .cts files always CommonJS and .ts files follow package.json type; es2015-esnext emit ES modules; under nodenext extensionless relative paths are not supported in imports.',
+  TS_READ_ON,
+);
+const NODE_PACKAGE_TYPE = src(
+  'https://nodejs.org/api/packages.html',
+  'Node.js: Modules: Packages',
+  'supports',
+  'Says package.json "type" defines how .js files are interpreted, that without it .js files are treated as CommonJS, and that .mjs is always ESM and .cjs always CommonJS.',
+  TS_READ_ON,
+);
 // #282: Ruby pack. Read 2026-12-07 by an agent run for issue #282.
 const RAILS_TESTING = src(
   'https://guides.rubyonrails.org/testing.html',
@@ -1173,15 +1217,16 @@ export const REPO_CHECKS_PROVENANCE: readonly CheckProvenance[] = [
   },
   {
     id: 'framework-packs/typescript',
-    unverified: true,
     detector: 'framework-packs',
     title: 'TypeScript pack',
     kind: 'tool-fact',
     claim:
-      'A tsconfig.json marks a TypeScript project that `tsc` (or a package script running it) type-checks, `compilerOptions.strict` is off unless set (directly or through a relative `extends` base), and package.json `"type"` decides whether `.js` files load as ES modules (`module`) or CommonJS (`commonjs`).',
+      'A tsconfig.json marks a TypeScript project that `tsc` (or a package script running it) type-checks, `compilerOptions.strict` is off unless set (directly or through a relative `extends` base), and package.json `"type"` decides whether `.js` files load as ES modules (`module`) or CommonJS (`commonjs`); with no `"type"`, `module` es2015-esnext emits ES modules; under node16 / nodenext, `.mts` files are always ES modules and `.cts` always CommonJS, and with `"type": "module"` relative `import` paths need a file extension.',
     appliesTo: 'n/a',
-    sources: [],
-    lastVerified: { date: '2026-12-07', by: 'agent run 2026-12-07 (issue #281), sources not yet read' },
+    sources: [TS_STRICT, TS_EXTENDS, TS_MODULE, TS_MODULE_RESOLUTION, TS_MODULES_REFERENCE, NODE_PACKAGE_TYPE],
+    caveat:
+      'The tsconfig reference read on 2026-12-07 lists the strict default as true (the TypeScript 6 default), so "strict is off unless set" holds only for older compilers; the strictness check does not yet read the installed TypeScript version.',
+    lastVerified: { date: '2026-12-07', by: 'agent run 2026-12-07 (issue #300), pending human review' },
   },
   {
     id: 'framework-packs/unity',
