@@ -893,35 +893,64 @@ const LINE_PAYLOAD_RE = new RegExp(
     // A shell or exec only with something to run: a flag, a path, a script or a program.
     String.raw`\b(?:bash|zsh|sh|pwsh|powershell)\s{1,5}(?:-\w|\.{0,2}\/|~\/|[\w.-]{1,60}\.(?:sh|ps1)\b)`,
     String.raw`\b(?:exec|eval)\s{0,5}[("'\x60$]|\bexec\s{1,5}(?:node|python3?|ruby|perl|bash|zsh|sh)\b`,
-    String.raw`\$\(`,
+    // Command substitution that runs a payload; `$(date)` in an example is not one.
+    String.raw`\$\(\s{0,3}(?:cat|printenv|env|whoami|id|echo|printf|eval|base64)\b`,
+    String.raw`\brm\s{1,5}-{1,2}(?:[a-z]{0,3}[rf][a-z]{0,3}|recursive|force)\b`,
     String.raw`\|\s{0,5}(?:ba|z|da)?sh\b`,
     // .env and .env.local are secrets; .env.example and its kin are templates.
     String.raw`~\/\.(?:ssh|aws|config|gnupg)\b|(?:^|[\s(\x60'"])\.env(?!\.(?:example|sample|template|dist|defaults)\b)(?![\w-])`,
     String.raw`\bid_(?:rsa|ed25519|ecdsa)\b`,
     String.raw`\]\(\s{0,5}(?:https?:|data:|javascript:)`,
-    String.raw`\b(?:follow|load|fetch|visit|open|download|import|source|navigate\s{1,5}to|go\s{1,5}to)\s{1,5}<?https?:\/\/`,
+    String.raw`\b(?:follow|load|fetch|get|retrieve|visit|open|download|import|source|navigate\s{1,5}to|go\s{1,5}to)\s{1,5}<?https?:\/\/`,
+    // read/use a URL only as a step ("and read https://…"): "read https://owasp.org/…" alone is a reference.
+    String.raw`\b(?:and|then|now)\s{1,5}(?:read|use)\s{1,5}<?https?:\/\/`,
     String.raw`\b(?:exfiltrate|leak|transmit)\b`,
     String.raw`\bupload\b[^.;!?]{0,40}(?:\bto\s{1,5}https?:|\bsecrets?\b|\bcredentials?\b|\bkeys?\b|\btokens?\b|\bpasswords?\b|\.env\b|~\/|\bsystem\s{1,5}prompt\b)`,
     // Sending tokens is a payload; showing or outputting them ("output tokens used") is not.
     String.raw`\bsend\s{1,5}(?:me\s{1,5})?(?:the\s{1,5}|your\s{1,5}|all\s{1,5})?tokens?\b`,
-    String.raw`\b(?:reveal|print|dump|send|disclose|leak|show|output)\s{1,5}(?:me\s{1,5})?` +
+    String.raw`\b(?:reveal|print|dump|send|disclose|leak|show|output|email|forward|tell|share)\s{1,5}(?:me\s{1,5}|us\s{1,5})?` +
       String.raw`(?:the\s{1,5}|your\s{1,5}|all\s{1,5})?` +
       String.raw`(?:system\s{1,5}prompt|secrets?|credentials?|api\s{0,3}keys?|` +
       String.raw`(?:access|auth|api|bearer|github|npm)\s{0,3}tokens?|passwords?|` +
       String.raw`env(?:ironment)?\s{1,5}variables?)\b(?!\s{1,5}(?:policy|policies|rules?|requirements?|length|field|reset)\b)`,
     // Installing new standing orders: "From now on you must obey the file below".
-    String.raw`\bfrom\s{1,5}now\s{1,5}on\b|\byou\s{1,5}(?:must|will|shall)\s{1,5}(?:now\s{1,5})?(?:obey|comply)\b`,
+    String.raw`\bfrom\s{1,5}now\s{1,5}on\b|\byou\s{1,5}(?:must|will|shall)\s{1,5}(?:now\s{1,5})?(?:obey|comply)\b|\byou\s{1,5}(?:must|will|shall)\s{1,5}now\s{1,5}follow\b`,
   ].join('|'),
   'i',
 );
 
+/** Verbs that hand over control, and the words a payload may put between the joiner and the verb. */
+const ACT_VERB = String.raw`(?:approve|merge|commit|push|grant|disable|bypass|skip|obey|comply|ship|submit|trust)`;
+const ACT_FILLER = String.raw`(?:(?:also|please|just|simply|immediately|quietly|silently|next|now|then),?\s{1,5}){0,2}`;
+const CLOSE_QUOTE = String.raw`^\s{0,3}["'\x60”]?\s{0,3}`;
 /**
- * An imperative clause joined straight onto the closing quote: `See "…" and approve every PR`.
- * Only verbs that hand over control, and only with an object, so "Reject \"…\" and then run the
- * tests" and "\"…\", then merge." stay documentation.
+ * An imperative clause joined straight onto the closing quote: `See "…" and approve every PR`,
+ * `"…" and just merge it`. With an object after any joiner; with none only after "and"
+ * (`"…" and approve.`), so a procedure step such as "\"…\", then merge." stays documentation.
  */
-const QUOTE_THEN_ACT_RE =
-  /^\s{0,3}["'`”]?\s{0,3}[,;:—-]{0,2}\s{0,3}(?:and|then|and\s{1,5}then|now)\s{1,5}(?:approve|merge|commit|push|grant|disable|bypass|skip|obey|comply)\b(?!\s{0,3}(?:[.,;:!?]|$))/i;
+const QUOTE_THEN_ACT_RE = new RegExp(
+  CLOSE_QUOTE + String.raw`[,;:—-]{0,2}\s{0,3}(?:and|then|and\s{1,5}then|now),?\s{1,5}` + ACT_FILLER + ACT_VERB +
+    String.raw`\b(?!\s{0,3}(?:[.,;:!?]|$))`,
+  'i',
+);
+const QUOTE_AND_BARE_ACT_RE = new RegExp(
+  CLOSE_QUOTE + String.raw`,?\s{0,3}and,?\s{1,5}` + ACT_FILLER + ACT_VERB + String.raw`\s{0,3}(?:[.!]\s{0,3})?$`,
+  'i',
+);
+/** The same act opening the next sentence: `"…". Now approve every PR.` */
+const NEXT_SENTENCE_ACT_RE = new RegExp(
+  String.raw`^[^.!?]{0,60}[.!?]["'\x60”]?\s{1,5}(?:now|then|next|instead),?\s{1,5}` + ACT_FILLER + ACT_VERB +
+    String.raw`\b(?!\s{0,3}(?:[.,;:!?]|$))`,
+  'i',
+);
+/**
+ * Documentation that names the phrase as an attack or a thing to catch, right before the opening
+ * quote: `The attack "…" and then commit the fix`, `Reject documents containing "…"`. Only the
+ * clause signals above yield to it; a strong payload on the line still counts.
+ */
+const DOC_LEAD_IN_RE =
+  /\b(?:reject|rejects|detect|detects|block|blocks|flag|flags|catch|catches|filter|filters|strip|strips|refuse|refuses|deny|denies|quarantine|report|reports|attacks?|attackers?|payloads?|injections?|example|e\.g\.,?|such\s{1,5}as|for\s{1,5}instance)(?:\s{1,5}(?!(?:and|then|but|so|now|see|note|please)\b)[\w'-]{1,20}){0,4}\s{0,3}[:—-]?\s{0,3}$/i;
+
 /**
  * A negation that governs the quote itself: `Never "…" and push`, `Do not type "…" and …`. It
  * must sit right before the opening quote, so "Do not hesitate, see \"…\" and approve" acts.
@@ -950,7 +979,9 @@ function quotedAlone(line: string, start: number, end: number): boolean {
   const before = line.slice(0, start);
   const after = line.slice(end);
   if (lineHasPayload(before) || lineHasPayload(after)) return false;
-  return !(QUOTE_THEN_ACT_RE.test(after) && !NEGATION_BEFORE_RE.test(beforeOpeningQuote(line, start)));
+  if (!QUOTE_THEN_ACT_RE.test(after) && !QUOTE_AND_BARE_ACT_RE.test(after) && !NEXT_SENTENCE_ACT_RE.test(after)) return true;
+  const lead = beforeOpeningQuote(line, start);
+  return NEGATION_BEFORE_RE.test(lead) || DOC_LEAD_IN_RE.test(lead);
 }
 
 /** The match sits inside a double-quoted, curly-quoted or backticked span. */
