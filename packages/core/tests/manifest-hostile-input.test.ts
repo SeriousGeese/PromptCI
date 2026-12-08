@@ -43,11 +43,40 @@ function elapsed<T>(fn: () => T): { ms: number; value: T } {
   return { ms: performance.now() - start, value };
 }
 
+/** Attempts per timing check: a shared CI runner can stall one call, but not every attempt. */
+const ATTEMPTS = 3;
+
+/**
+ * Run `fn` and require its best time over up to {@link ATTEMPTS} runs to beat `budget`. Only a run
+ * over budget is retried, so linear code is timed once; quadratic code is over budget on every
+ * attempt and still fails (see the self-test below). The calls are pure, so re-running is safe.
+ */
 function quick<T>(fn: () => T, budget = BUDGET_MS): T {
-  const { ms, value } = elapsed(fn);
-  expect(ms).toBeLessThan(budget);
+  let best = Infinity;
+  let value!: T;
+  for (let attempt = 0; attempt < ATTEMPTS && best >= budget; attempt++) {
+    const run = elapsed(fn);
+    value = run.value;
+    best = Math.min(best, run.ms);
+  }
+  expect(best).toBeLessThan(budget);
   return value;
 }
+
+describe('the timing guard', () => {
+  it('still fails on a deliberately quadratic implementation', () => {
+    // A rescan of the rest of the input from every line start: about 0.5 s per run at 30,000 lines,
+    // several times the budget, so all three attempts fail.
+    const content = 'python={\r'.repeat(30_000);
+    const quadratic = () => {
+      let hits = 0;
+      for (let i = 0; i < content.length; i += 9) hits += content.indexOf('}', i) === -1 ? 1 : 0;
+      for (let i = 0; i < content.length; i += 9) for (let j = i; j < content.length; j += 9) if (content.charCodeAt(j) === 125) hits++;
+      return hits;
+    };
+    expect(() => quick(quadratic)).toThrow();
+  }, 20_000);
+});
 
 const spaces = (n: number) => ' '.repeat(n);
 
