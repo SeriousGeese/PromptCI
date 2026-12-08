@@ -63,7 +63,7 @@ For each issue in the chosen batch:
 
 ```bash
 gh issue view <n> --json state,assignees,labels,closedByPullRequestsReferences
-gh issue view <n> --json comments --jq '[.comments[] | capture("handoff-(?<op>claim|release) (?<t>[0-9a-f]{8})") as $m | $m + {author: .author.login}]'
+gh issue view <n> --json comments --jq '[.comments[] | .author.login as $a | (.body | capture("handoff-(?<op>claim|release) (?<t>[0-9a-f]{8})")?) + {author: $a}]'
 gh pr list --state open --search '<n> in:title,body' --json number,title,headRefName
 git fetch -q origin && git branch -r --list "*<n>*"
 ```
@@ -84,7 +84,7 @@ The claim comment can: it carries a random token, and the earliest unreleased to
 token=$(node -e 'console.log(require("crypto").randomBytes(4).toString("hex"))')
 gh issue comment <n> --body "Claimed for a hand-off to a fresh agent session. handoff-claim $token"
 # Every token claimed and not released, oldest first: the first one is the winner.
-gh issue view <n> --json comments --jq '[.comments[] | capture("handoff-(?<op>claim|release) (?<t>[0-9a-f]{8})") as $m | $m + {author: .author.login}] as $e
+gh issue view <n> --json comments --jq '[.comments[] | .author.login as $a | (.body | capture("handoff-(?<op>claim|release) (?<t>[0-9a-f]{8})")?) + {author: $a}] as $e
   | [$e[] | select(.op=="claim") as $c
       | select([ $e[] | select(.op=="release" and .t == $c.t and .author == $c.author)] | length == 0)
       | .t] | first'
