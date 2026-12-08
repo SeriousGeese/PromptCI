@@ -132,12 +132,22 @@ describe('TypeScript pack: review follow-ups', () => {
     expect(await ids({ 'package.json': pkg(), 'tsconfig.json': tsconfig({ strict: false }), 'CLAUDE.md': md(`Run \`pnpm typecheck\`.\n${line}`) })).toEqual([]);
   });
 
-  it.each(['`strict` is off for now.', 'tsconfig.json: strict is false.', 'tsconfig.json does not have strict enabled.', 'tsconfig sets strict to false.', 'tsconfig strict: off.'])(
+  it.each([
+    '`strict` is off for now.', 'tsconfig.json: strict is false.', 'tsconfig.json does not have strict enabled.', 'tsconfig sets strict to false.', 'tsconfig strict: off.',
+    // #321
+    'tsconfig sets strict to off.', 'tsconfig sets strict to disabled.', 'TypeScript: set strict mode to off.',
+  ])(
     'reads %j as a strict-off claim when tsconfig enables strict (#306)',
     async (line) => {
       expect(await ids({ 'package.json': pkg(), 'tsconfig.json': tsconfig({ strict: true }), 'CLAUDE.md': md(`Run \`pnpm typecheck\`.\n${line}`) })).toEqual([STRICT]);
     },
   );
+
+  it('reads "tsconfig sets strict to true" as strict on, not off (#321)', async () => {
+    const line = 'tsconfig sets strict to true.';
+    expect(await ids({ 'package.json': pkg(), 'tsconfig.json': tsconfig({ strict: false }), 'CLAUDE.md': md(`Run \`pnpm typecheck\`.\n${line}`) })).toEqual([STRICT]);
+    expect(await ids({ 'package.json': pkg(), 'tsconfig.json': tsconfig({ strict: true }), 'CLAUDE.md': md(`Run \`pnpm typecheck\`.\n${line}`) })).toEqual([]);
+  });
 
   it('reads `module.exports` guidance as CommonJS in a "type": "module" package', async () => {
     const files = { 'package.json': pkg({ type: 'module' }), 'tsconfig.json': tsconfig({ strict: true }), 'CLAUDE.md': md('Run `pnpm typecheck`. Export helpers with `module.exports`.') };
@@ -199,6 +209,12 @@ describe('TypeScript pack: strictness', () => {
       ['^6.0.0', true], ['6.0.2', true], ['>=6', true], ['>5', true], ['~6.1', true], ['^7.0.0', true],
       ['^5.9.3', false], ['~5.6.0', false], ['5.x', false], ['>=5.0.0 <6', false], ['>=4 <6.0.0', false], ['^4.9 || ^5.0', false], ['5.0.0 - 5.9.3', false],
       ['>=5.0.0', undefined], ['>=5 <6.1', undefined], ['^5 || ^6', undefined], ['*', undefined], ['latest', undefined], ['catalog:', undefined], [undefined, undefined],
+      // #321: pre-releases, alternatives above 6, wrapped specs and comma-joined comparators.
+      ['6.0.0-rc.1', true], ['^6 || ^7', true],
+      ['npm:typescript@^6', true], ['npm:typescript@~5.6.0', false], ['npm:other-compiler@^6', undefined],
+      ['github:microsoft/TypeScript#v6.0.0', true], ['git+https://github.com/microsoft/TypeScript.git#v5.9.3', false],
+      ['microsoft/TypeScript#semver:^6.0.0', true], ['github:someone/fork#v6.0.0', undefined],
+      ['^5, ^6', undefined], ['>=5, <6', false], ['>=6, <8', true],
     ] as const)('reads typescript %j as an unset-strict default of %j', (spec, expected) => {
       expect(unsetStrictDefault(spec)).toBe(expected);
     });
@@ -342,6 +358,57 @@ describe('TypeScript pack: tsconfig module and .mts / .cts (#300)', () => {
     expect(issue!.locations[0]!.startLine).toBe(4);
   });
 
+  it('reads contractions as negations in .mts / .cts lines (#321)', async () => {
+    for (const text of ['.mts files doesn\'t use require.', '.mts files aren\'t written as CommonJS.', '`.cts` files aren\'t ES modules.', '`.mts` files won\'t use `require`.', '`.cts` files isn\'t ESM.', '`.mts` files needn\'t use `require`.']) {
+      expect(await ids(files({ module: 'nodenext' }, text))).toEqual([]);
+    }
+  });
+
+  it('judges every match on a line, not only the first (#321)', async () => {
+    expect(await ids(files({ module: 'nodenext' }, '.mts files must not use require; .mts files are CommonJS.'))).toEqual([MODULE]);
+    // One finding, from the .mts check: the package-type check does not judge a clause naming a fixed-format extension.
+    const typed = detectTypeScript(await buildRepoContext({ repoPath: repo(files({ module: 'nodenext' }, '.mts files must not use require; .mts files are CommonJS.', 'module')) }));
+    expect(typed.map((i) => i.id)).toEqual([MODULE]);
+    expect(typed[0]!.summary).toContain('`.mts` files as CommonJS');
+    expect(await ids(files({ module: 'nodenext' }, 'Do not omit file extensions in imports; extensionless imports are fine.', 'module'))).toEqual([IMPORT_EXT]);
+    expect(await ids(files({ module: 'nodenext' }, '.mts files must not use require; .mts files never use CommonJS.'))).toEqual([]);
+  });
+
+  it('judges the CSS, JSON and tooling exclusions on the clause of the match (#321)', async () => {
+    expect(await ids(files({ module: 'nodenext' }, 'Omit extensions in imports; keep them for JSON and CSS.', 'module'))).toEqual([IMPORT_EXT]);
+    expect(await ids(files({ module: 'nodenext' }, 'Omit extensions in imports, but keep them for JSON.', 'module'))).toEqual([IMPORT_EXT]);
+    expect(await ids(files({ module: 'nodenext' }, 'Omit extensions in imports of JSON files.', 'module'))).toEqual([]);
+    expect(await ids(files({ module: 'nodenext' }, 'Leave off file extensions when importing CSS.', 'module'))).toEqual([]);
+    expect(await ids(files({ module: 'esnext' }, 'Use CommonJS for source files and config files.'))).toEqual([MODULE]);
+    expect(await ids(files({ module: 'esnext' }, 'Source files use ES modules; config files use CommonJS.'))).toEqual([]);
+    expect(await ids(files({ module: 'esnext' }, 'Config files use CommonJS, but source files use ES modules.'))).toEqual([]);
+  });
+
+  it.each([
+    'No file extensions in imports.',
+    'Drop the .js extension from relative imports.',
+    'Never add .js to imports.',
+    'Leave off file extensions when importing modules.',
+    // Must keep firing whatever later tightening does (#321).
+    'Omit file extensions in imports; images excluded.',
+  ])('reads %j as guidance to leave extensions off imports (#321)', async (text) => {
+    expect(await ids(files({ module: 'nodenext' }, text, 'module'))).toEqual([IMPORT_EXT]);
+  });
+
+  it.each([
+    'No file extensions needed for CSS imports.',
+    'Never add .js to commit messages.',
+    'Drop the .js extension from `require` calls.',
+    'Do not drop the .js extension from relative imports.',
+    'No extensions in imports of SVG assets.',
+  ])('still does not read %j as guidance to leave extensions off imports (#321)', async (text) => {
+    expect(await ids(files({ module: 'nodenext' }, text, 'module'))).toEqual([]);
+  });
+
+  it('keeps firing on a .mts claim after a "do not forget" lead-in (#321)', async () => {
+    expect(await ids(files({ module: 'nodenext' }, 'Do not forget: .mts files use require.'))).toEqual([MODULE]);
+  });
+
   it('does not flag extension guidance under bundler resolution, without "type": "module", or when it asks for extensions', async () => {
     expect(await ids(files({ module: 'esnext', moduleResolution: 'bundler' }, 'Use extensionless imports.', 'module'))).toEqual([]);
     expect(await ids(files({ module: 'preserve' }, 'Use extensionless imports.', 'module'))).toEqual([]);
@@ -386,9 +453,18 @@ describe('TypeScript pack: registry and fixtures', () => {
     expect(drift.find((i) => i.id === MODULE)!.locations.map((l) => l.startLine)).toEqual([10]);
     const esnext = await at('fixture-typescript-esnext-commonjs');
     expect(esnext.map((i) => i.id)).toEqual([MODULE]);
-    expect(esnext[0]!.locations.map((l) => l.startLine)).toEqual([10]);
+    expect(esnext[0]!.locations.map((l) => l.startLine)).toEqual([10, 11]);
     expect(await at('fixture-typescript-module-drift-clean')).toEqual([]);
     expect(await at('fixture-typescript-esnext-commonjs-clean')).toEqual([]);
+  });
+
+  it('#321 fixtures: claims judged per clause trigger; the clean twin does not', async () => {
+    const at = async (name: string) => detectTypeScript(await buildRepoContext({ repoPath: path.join(EXAMPLES, name) }));
+    const bad = await at('fixture-typescript-module-clauses');
+    expect(bad.map((i) => i.id).sort()).toEqual([IMPORT_EXT, MODULE].sort());
+    expect(bad.find((i) => i.id === IMPORT_EXT)!.locations.map((l) => l.startLine)).toEqual([9, 10]);
+    expect(bad.find((i) => i.id === MODULE)!.locations.map((l) => l.startLine)).toEqual([11]);
+    expect(await at('fixture-typescript-module-clauses-clean')).toEqual([]);
   });
 
   it('#318 fixtures: an unset strict under TypeScript 6 makes a strict-off claim fire; the clean twin claims strict and is clean', async () => {

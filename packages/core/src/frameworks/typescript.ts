@@ -25,6 +25,9 @@
  *  4. Import-extension mismatch (#300): instructions say to leave extensions off
  *     imports while `"type": "module"` and node16 / nodenext resolution require
  *     them on relative `import` paths.
+ *  Module-system and import-extension claims are judged one match at a time, and
+ *  a negation or an exclusion (CSS and JSON imports, config files, `.cts` /
+ *  `.mts` files) counts only within the clause of the match (#321).
  *
  * Every finding is worded as a possible mismatch. Deterministic and offline.
  */
@@ -212,15 +215,31 @@ function normalize(p: string): string | undefined {
  * default, earlier versions default it to `false`. Read from package.json `typescript` (devDependencies, then
  * dependencies): `true` when every version the spec allows is 6 or later, `false` when every one is below 6,
  * undefined when the spec is missing, unreadable (`catalog:`, `workspace:*`, a tag) or spans 6 (`>=5`).
+ * An npm alias (`npm:typescript@^6`) and a TypeScript git URL's version tag (`github:microsoft/TypeScript#v6.0.0`)
+ * are read as the spec they wrap (#321). A spec whose floor is above its ceiling (`^5, ^6`) is unreadable.
  */
-export function unsetStrictDefault(spec: string | undefined): boolean | undefined {
+export function unsetStrictDefault(raw: string | undefined): boolean | undefined {
+  const spec = unwrapTypeScriptSpec(raw);
   if (spec === undefined) return undefined;
   const floor = parseVersionSpec(spec, 1, 'npm')?.floor;
   if (!floor) return undefined;
   const lowest = floor.version[0]! + (floor.exclusive ? 1 : 0);
-  if (lowest >= 6) return true;
   const ceiling = highestMajor(spec);
+  if (ceiling !== undefined && ceiling < lowest) return undefined;
+  if (lowest >= 6) return true;
   return ceiling !== undefined && ceiling < 6 ? false : undefined;
+}
+
+/** The version spec inside an npm alias or a TypeScript git URL's `#v6.0.0` / `#semver:^6` tag; other specs as they are. */
+function unwrapTypeScriptSpec(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  const spec = raw.trim();
+  const alias = /^npm:typescript@(.+)$/i.exec(spec);
+  if (alias) return alias[1]!;
+  const git = /^(?:git\+)?(?:https?|ssh|git|github):.*\btypescript(?:\.git)?#(?:semver:)?(.+)$/i.exec(spec)
+    ?? /^microsoft\/typescript(?:\.git)?#(?:semver:)?(.+)$/i.exec(spec);
+  if (git) return git[1]!.replace(/^v(?=\d)/, '');
+  return spec;
 }
 
 /** The highest major an npm range allows, or undefined when it has no upper bound (`>=5`, `*`) or cannot be read. */
@@ -232,7 +251,8 @@ function highestMajor(spec: string): number | undefined {
       .replace(/^(\S+)\s+-\s+(\S+)$/, '>=$1 <=$2')
       .replace(/(>=|<=|>|<|\^|~|=)\s+/g, '$1');
     let ceiling = Infinity;
-    for (const comparator of normalized.split(/\s+/).filter((c) => c !== '')) {
+    // Commas join comparators, as parseVersionSpec reads them (#321).
+    for (const comparator of normalized.split(/[\s,]+/).filter((c) => c !== '')) {
       const m = /^(>=|<=|>|<|\^|~|=)?v?(\d+|[xX*])(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?(?:[-+][0-9A-Za-z.+-]*)?$/.exec(comparator);
       if (!m) return undefined;
       const op = m[1] ?? '';
@@ -366,9 +386,11 @@ function packageType(raw: string | undefined): string | undefined {
 const ESM_EMIT_MODULES = new Set(['es2015', 'es6', 'es2020', 'es2022', 'esnext']);
 /** `module` values that decide each file's format from its extension and package.json `type`. */
 const NODE_MODULES = new Set(['node16', 'node18', 'node20', 'nodenext']);
-/** Lines naming a file kind whose format is fixed by its extension are not about `.js` / `.ts` files. */
-const CJS_EXT_RE = /\.c[jt]s\b/i;
-const ESM_EXT_RE = /\.m[jt]s\b/i;
+/**
+ * A clause naming a file kind whose format its extension fixes (`.cjs`, `.cts`, `.mjs`, `.mts`) is not about
+ * `.js` / `.ts` files; 3b judges `.mts` / `.cts` claims (#321: ".mts files are CommonJS" was reported twice).
+ */
+const FIXED_EXT_RE = /\.[cm][jt]s\b/i;
 
 /** "`.mts` files use `require`", "use `module.exports` in .mts files": CommonJS in a file kind that is always ESM. */
 const MTS_AS_CJS_RE =
@@ -377,15 +399,19 @@ const MTS_AS_CJS_RE =
 const CTS_AS_ESM_RE = /\.cts`?\s+(?:files?\s+)?(?:are|is)\s+(?:(?:native|real)\s+)?(?:ESM|ES\s+modules?|ECMAScript\s+modules?)\b/i;
 
 /**
- * Guidance to leave extensions off import paths: "omit file extensions in relative imports", "extensionless
- * imports", "don't add `.js` extensions to imports", "imports without the `.js` suffix". "Extension" must name
+ * Guidance to leave extensions off import paths: "omit file extensions in relative imports", "drop the .js
+ * extension from imports", "leave off file extensions when importing", "never add .js to imports", "no file
+ * extensions in imports", "extensionless imports", "imports without the `.js` suffix". "Extension" must name
  * the import it applies to, so "no file extensions needed for CSS imports" or "don't add file extensions to
  * commit messages" are not read.
  */
 const IMPORT_TARGET = String.raw`(?:relative\s+)?(?:imports?|import\s+paths?|import\s+specifiers?|specifiers?)\b`;
+const JS_EXT = '`?' + String.raw`\.[jt]s` + '`?';
 const OMIT_EXT_RE = new RegExp(
-  String.raw`\b(?:omit|drop|leave\s+off|strip|skip)\s+(?:the\s+)?(?:file\s+)?extensions?\s+(?:from|in|on|of)\s+(?:all\s+|the\s+)?` + IMPORT_TARGET +
-    String.raw`|\b(?:don'?t|do\s+not|never)\s+(?:add|use|include|write|append)\s+(?:the\s+)?(?:` + '`?' + String.raw`\.[jt]s` + '`?' + String.raw`\s+)?(?:file\s+)?extensions?\s+(?:to|in|on)\s+(?:the\s+)?` + IMPORT_TARGET +
+  String.raw`\b(?:omit|drop|leave\s+off|strip|skip)\s+(?:the\s+)?(?:${JS_EXT}\s+)?(?:file\s+)?extensions?\s+(?:(?:from|in|on|of)\s+(?:all\s+|the\s+)?` + IMPORT_TARGET + String.raw`|when\s+importing\b)` +
+    String.raw`|\b(?:don'?t|do\s+not|never)\s+(?:add|use|include|write|append)\s+(?:the\s+)?(?:${JS_EXT}\s+)?(?:file\s+)?extensions?\s+(?:to|in|on)\s+(?:the\s+)?` + IMPORT_TARGET +
+    String.raw`|\b(?:don'?t|do\s+not|never)\s+(?:add|append)\s+${JS_EXT}\s+(?:to|in|on)\s+(?:the\s+)?` + IMPORT_TARGET +
+    String.raw`|\bno\s+(?:file\s+)?extensions?\s+(?:in|on)\s+(?:the\s+)?` + IMPORT_TARGET +
     String.raw`|\bextensionless\s+` + IMPORT_TARGET +
     String.raw`|\b(?:imports?|import\s+paths?|specifiers?)\s+without\s+(?:a\s+|the\s+|file\s+)?(?:` + '`?' + String.raw`\.[jt]s` + '`?' + String.raw`\s+)?(?:extensions?|suffix(?:es)?)\b`,
   'i',
@@ -394,16 +420,51 @@ const OMIT_EXT_RE = new RegExp(
 const NON_MODULE_IMPORT_RE = /\b(?:css|scss|sass|less|json|assets?|images?|svg|png|fonts?)\b|\.c[jt]s\b/i;
 
 /** A negation inside the match itself (".mts files must not use `require`"). */
-const NEGATION_RE = /\b(?:not|never|don'?t|do\s+not|avoid|no\s+longer|cannot|can'?t|mustn'?t|shouldn'?t)\b/i;
+const NEGATION_RE = /\b(?:not|never|don'?t|doesn'?t|do\s+not|does\s+not|avoid|no\s+longer|cannot|can'?t|mustn'?t|shouldn'?t|won'?t|aren'?t|isn'?t|needn'?t)\b/i;
+/** The contractions NEGATED_BEFORE_RE does not list, for the text before a module-system match (#321). */
+const CONTRACTION_BEFORE_RE = /\b(?:doesn'?t|does\s+not|won'?t|aren'?t|isn'?t|needn'?t|mustn'?t|shouldn'?t|cannot|can'?t)\b[^.;:!?\n]{0,40}$/i;
 
-/** Like `positive`, but also rejects a match that holds a negation between its ends. */
-function positiveSpan(line: string, re: RegExp): boolean {
-  const m = re.exec(line);
-  return m !== null && !NEGATED_BEFORE_RE.test(line.slice(0, m.index)) && !NEGATION_RE.test(m[0]);
+/** Where a clause ends: sentence punctuation before a space, a dash aside, or ", but" (#321). */
+const CLAUSE_END_RE = /[.;:!?](?=\s|$)|\s[\u2014\u2013]\s|\s--?\s|,?\s+but\b/g;
+
+/** The clause of `line` that holds the span [start, end). */
+function clauseAround(line: string, start: number, end: number): string {
+  let from = 0;
+  let to = line.length;
+  for (const m of line.matchAll(CLAUSE_END_RE)) {
+    if (m.index + m[0].length <= start) from = m.index + m[0].length;
+    else if (m.index >= end) {
+      to = m.index;
+      break;
+    }
+  }
+  return line.slice(from, to);
+}
+
+/**
+ * True when some match of `re` on the line is a positive claim (#321): every match is judged, not only the
+ * first, so ".mts files must not use require; .mts files are CommonJS" is read on its second clause. A match
+ * is rejected when a negation governs the text before it in its clause, when `span` is set and a negation
+ * sits inside the match, or when `skip` holds for the match's clause.
+ */
+function anyClaim(line: string, re: RegExp, opts: { span?: boolean; skip?: (clause: string) => boolean } = {}): boolean {
+  const global = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`);
+  for (const m of line.matchAll(global)) {
+    const before = line.slice(0, m.index);
+    if (NEGATED_BEFORE_RE.test(before) || CONTRACTION_BEFORE_RE.test(before)) continue;
+    if (opts.span && NEGATION_RE.test(m[0])) continue;
+    if (opts.skip?.(clauseAround(line, m.index, m.index + m[0].length))) continue;
+    return true;
+  }
+  return false;
 }
 
 /** Config files, scripts and tooling: without a package.json `type` their `.js` files load as CommonJS whatever tsconfig emits. */
 const TOOLING_LINE_RE = /\bconfig(?:uration)?s?\b|\.config\.|\bscripts?\b|\beslint|\bjest\b|\bprettier\b|\bwebpack\b|\bbabel\b|\brollup\b|\btooling\b/i;
+/** The compiled code itself: a clause naming it is about it even when it also names config files (#321). */
+const SOURCE_TARGET_RE = /\b(?:source|src|application|app|library|lib)\b(?:\s+(?:files?|code))?/i;
+/** A clause about tooling only: "Config files like `jest.config.js` use CommonJS", not "... for source files and config files". */
+const toolingOnly = (clause: string) => TOOLING_LINE_RE.test(clause) && !SOURCE_TARGET_RE.test(clause);
 
 function moduleIssue(found: Claim[], root: string, summary: string, evidence: string[], recommendation: string): PromptCiIssue {
   return {
@@ -430,13 +491,13 @@ function checkModuleSystem(context: RepoContext, tree: RepoTree): PromptCiIssue[
 
   // 3a. Writing CommonJS / ES modules against the format `.js` / `.ts` files get.
   if (type === 'module') {
-    const found = claims(files, (l) => !CJS_EXT_RE.test(l) && positive(l, CJS_CLAIM_RE));
+    const found = claims(files, (l) => anyClaim(l, CJS_CLAIM_RE, { skip: (c) => FIXED_EXT_RE.test(c) }));
     if (found.length > 0) issues.push(moduleIssue(found, repoRoot,
       'Instructions tell the agent to write CommonJS (`require` / `module.exports`), but package.json sets `"type": "module"`, so `.js` files load as ES modules.',
       [`package.json "type": "${type}"`],
       'Make the instructions match package.json `type` (or change `type` if the instructions are right).'));
   } else if (type === 'commonjs') {
-    const found = claims(files, (l) => !ESM_EXT_RE.test(l) && positive(l, ESM_CLAIM_RE));
+    const found = claims(files, (l) => anyClaim(l, ESM_CLAIM_RE, { skip: (c) => FIXED_EXT_RE.test(c) }));
     if (found.length > 0) issues.push(moduleIssue(found, repoRoot,
       'Instructions tell the agent to write ES modules, but package.json sets `"type": "commonjs"`, so `.js` files load as CommonJS.',
       [`package.json "type": "${type}"`],
@@ -444,8 +505,8 @@ function checkModuleSystem(context: RepoContext, tree: RepoTree): PromptCiIssue[
   } else if (module.value !== undefined && ESM_EMIT_MODULES.has(module.value)) {
     // No package.json `type`: the tsconfig `module` setting decides what the compiler emits. The other
     // direction (ES module syntax under `module: commonjs`) is normal TypeScript and is not judged.
-    // A line about config files or scripts is about files tsconfig does not compile (`jest.config.js`).
-    const found = claims(files, (l) => !CJS_EXT_RE.test(l) && !TOOLING_LINE_RE.test(l) && positive(l, CJS_CLAIM_RE));
+    // A clause about config files or scripts only is about files tsconfig does not compile (`jest.config.js`).
+    const found = claims(files, (l) => anyClaim(l, CJS_CLAIM_RE, { skip: (c) => FIXED_EXT_RE.test(c) || toolingOnly(c) }));
     if (found.length > 0) issues.push(moduleIssue(found, repoRoot,
       `Instructions tell the agent to write CommonJS (\`require\` / \`module.exports\`), but ${moduleFrom} sets \`"module": "${module.value}"\`, so the compiler emits ES modules.`,
       [`${module.from ?? 'tsconfig.json'} "module": "${module.value}"`],
@@ -455,7 +516,7 @@ function checkModuleSystem(context: RepoContext, tree: RepoTree): PromptCiIssue[
   // 3b. `.mts` / `.cts` described as the other format. Under node16 / nodenext, `.mts` files are always
   // ES modules and `.cts` files always CommonJS.
   if (module.value !== undefined && NODE_MODULES.has(module.value)) {
-    const found = claims(files, (l) => positiveSpan(l, MTS_AS_CJS_RE) || positiveSpan(l, CTS_AS_ESM_RE));
+    const found = claims(files, (l) => anyClaim(l, MTS_AS_CJS_RE, { span: true }) || anyClaim(l, CTS_AS_ESM_RE, { span: true }));
     if (found.length > 0) issues.push(moduleIssue(found, repoRoot,
       `Instructions describe \`.mts\` files as CommonJS or \`.cts\` files as ES modules, but with \`"module": "${module.value}"\` in ${moduleFrom}, \`.mts\` files are always ES modules and \`.cts\` files always CommonJS.`,
       [`${module.from ?? 'tsconfig.json'} "module": "${module.value}"`],
@@ -467,7 +528,7 @@ function checkModuleSystem(context: RepoContext, tree: RepoTree): PromptCiIssue[
     const resolution = stringOption(tree, 'moduleResolution');
     const effective = resolution.value ?? (module.value === 'nodenext' ? 'nodenext' : module.value !== undefined && NODE_MODULES.has(module.value) ? 'node16' : undefined);
     if (resolution.known && module.known && (effective === 'node16' || effective === 'nodenext')) {
-      const found = claims(files, (l) => !NON_MODULE_IMPORT_RE.test(l) && positive(l, OMIT_EXT_RE) && !/\brequire\b/i.test(l));
+      const found = claims(files, (l) => anyClaim(l, OMIT_EXT_RE, { skip: (c) => NON_MODULE_IMPORT_RE.test(c) || /\brequire\b/i.test(c) }));
       if (found.length > 0) {
         const setting = resolution.value !== undefined ? `"moduleResolution": "${resolution.value}"` : `"module": "${module.value}"`;
         const from = (resolution.value !== undefined ? resolution.from : module.from) ?? 'tsconfig.json';
