@@ -32,7 +32,7 @@ import {
   frontmatterStructureIssues,
 } from './ai-config.js';
 import type { FrontmatterSurface } from './ai-config.js';
-import { isHomeRooted } from './dead-references.js';
+import { isRuntimeRooted } from './dead-references.js';
 import { UNSCORED_TAG } from './health-score.js';
 import { createGitIgnoreChecker } from './gitignore.js';
 import type { IgnoreVerdict } from './gitignore.js';
@@ -297,8 +297,9 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
     const bodyLines = content.split(/\r?\n/);
     for (const { ref, line } of extractFileRefs(content)) {
       // Files that are not part of a checkout by nature: the reader's home
-      // directory, git internals, and "never commit `X`"-style prohibitions.
-      if (isHomeRooted(ref) || /^\/?\.git\//.test(ref)) continue;
+      // directory, run-time paths (`$RUN/session.log`, #345), git internals,
+      // and "never commit `X`"-style prohibitions.
+      if (isRuntimeRooted(ref) || /^\/?\.git\//.test(ref)) continue;
       const candidates = resolutionCandidates(skillDir, ref);
       if (!candidates) continue; // e.g. `/usr/bin/tool.sh` — a system path, not a repo file
       if (candidates.some((candidate) => isFileWithinRoot(tree, candidate))) continue;

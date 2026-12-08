@@ -532,8 +532,20 @@ function isGitignored(ref: string): boolean {
 const HOME_ROOTED_RE =
   /^(?:~(?:[/\\]|$)|\$\{?(?:HOME|USERPROFILE|XDG_CONFIG_HOME|XDG_DATA_HOME)\}?(?:[/\\]|$)|\$env:(?:HOME|USERPROFILE|APPDATA|LOCALAPPDATA)(?:[/\\]|$)|%(?:USERPROFILE|HOMEPATH|APPDATA|LOCALAPPDATA)%(?:[/\\]|$))/i;
 
-export function isHomeRooted(ref: string): boolean {
-  return HOME_ROOTED_RE.test(ref.trim());
+/**
+ * #345: Paths that start with something the shell or OS fills in at run time: a variable
+ * (`$RUN/session.log`, `${OUT}/x.json`, `$env:TEMP\x.log`, `%TEMP%\x.log`), a positional or special
+ * parameter (`$1/x.txt`), a command substitution (`$(mktemp -d)/x.log`) or another user's home
+ * (`~alice/x.md`). Where they point is decided when the command runs, not by the checkout. Only a
+ * LEADING expansion counts: `docs/$weird.md` is a literal repo path and is still checked.
+ */
+const RUNTIME_ROOTED_RE =
+  /^(?:\$[A-Za-z_][A-Za-z0-9_]*|\$[0-9@*#?!$-]|\$\{[^{}]{1,80}\}|\$\([^()]{1,200}\)|\$env:[A-Za-z_][A-Za-z0-9_]*|%[A-Za-z_][A-Za-z0-9_]*%|~[A-Za-z_][A-Za-z0-9_.-]*)(?:[/\\]|$)/;
+
+/** A path rooted in the reader's home directory or in a run-time expansion: not a file of this checkout. */
+export function isRuntimeRooted(ref: string): boolean {
+  const r = ref.trim();
+  return HOME_ROOTED_RE.test(r) || RUNTIME_ROOTED_RE.test(r);
 }
 
 function hasCheckableExtension(ref: string): boolean {
@@ -1435,8 +1447,8 @@ export function detectDeadReferences(
       // BUG-008: Skip intentionally gitignored credential/config files.
       if (isGitignored(ref)) continue;
 
-      // pcic-2b6.12: Skip home-directory paths (`~/…`, `$HOME/…`, `%USERPROFILE%\…`).
-      if (isHomeRooted(ref)) continue;
+      // pcic-2b6.12, #345: Skip home-directory and run-time paths (`~/…`, `$HOME/…`, `$RUN/…`, `%TEMP%\…`).
+      if (isRuntimeRooted(ref)) continue;
 
       // Resolve relative to the instruction file first, then repo root.
       ctx ??= {
