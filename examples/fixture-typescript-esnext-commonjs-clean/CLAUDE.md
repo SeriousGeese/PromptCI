@@ -13,6 +13,9 @@ pack reports nothing.
 - Config files use CommonJS, but source files use ES modules.
 - Our runtime doesn't use CommonJS, so use ES modules.
 - We won't, for now, use CommonJS.
+- We don't — for now — use CommonJS.
+- Never, ever, use CommonJS.
+- We can't use ESM, or CommonJS.
 
 ## Verification
 

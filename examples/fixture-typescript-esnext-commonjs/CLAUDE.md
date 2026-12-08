@@ -10,6 +10,8 @@ asks for CommonJS, so the TypeScript pack reports a module-system mismatch.
 - Export helpers with `module.exports`.
 - Use CommonJS for source files and config files.
 - ESM isn't supported here, so use CommonJS.
+- Don't use ESM, but use CommonJS.
+- Don't use ESM — use CommonJS.
 
 ## Verification
 
