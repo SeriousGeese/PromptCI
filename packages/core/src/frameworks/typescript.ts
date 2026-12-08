@@ -304,10 +304,34 @@ const MTS_AS_CJS_RE =
 /** "`.cts` files are ES modules": a file kind that is always CommonJS described as ESM. */
 const CTS_AS_ESM_RE = /\.cts`?\s+(?:files?\s+)?(?:are|is)\s+(?:(?:native|real)\s+)?(?:ESM|ES\s+modules?|ECMAScript\s+modules?)\b/i;
 
-/** "Omit file extensions in imports", "extensionless imports", "don't add `.js` to imports". */
-const OMIT_EXT_RE =
-  /\b(?:omit|drop|leave\s+off|strip|skip)\b[^.;\n]{0,30}?\bextensions?\b|\b(?:no|without|never\s+(?:add|use|include|write)|don'?t\s+(?:add|use|include|write)|do\s+not\s+(?:add|use|include|write))\b[^.;\n]{0,20}?(?:`?\.[jt]s`?\s+)?(?:file\s+)?extensions?\b|\bextensionless\s+(?:relative\s+)?(?:imports?|paths?|specifiers?)\b|\bwithout\s+(?:a\s+|the\s+)?`?\.js`?\b|\bdon'?t\s+(?:add|append|use)\s+`?\.js`?\b|\bdo\s+not\s+(?:add|append|use)\s+`?\.js`?\b/i;
-const IMPORT_WORD_RE = /\bimports?\b|\bspecifiers?\b|\bimport\s+paths?\b/i;
+/**
+ * Guidance to leave extensions off import paths: "omit file extensions in relative imports", "extensionless
+ * imports", "don't add `.js` extensions to imports", "imports without the `.js` suffix". "Extension" must name
+ * the import it applies to, so "no file extensions needed for CSS imports" or "don't add file extensions to
+ * commit messages" are not read.
+ */
+const IMPORT_TARGET = String.raw`(?:relative\s+)?(?:imports?|import\s+paths?|import\s+specifiers?|specifiers?)\b`;
+const OMIT_EXT_RE = new RegExp(
+  String.raw`\b(?:omit|drop|leave\s+off|strip|skip)\s+(?:the\s+)?(?:file\s+)?extensions?\s+(?:from|in|on|of)\s+(?:all\s+|the\s+)?` + IMPORT_TARGET +
+    String.raw`|\b(?:don'?t|do\s+not|never)\s+(?:add|use|include|write|append)\s+(?:the\s+)?(?:` + '`?' + String.raw`\.[jt]s` + '`?' + String.raw`\s+)?(?:file\s+)?extensions?\s+(?:to|in|on)\s+(?:the\s+)?` + IMPORT_TARGET +
+    String.raw`|\bextensionless\s+` + IMPORT_TARGET +
+    String.raw`|\b(?:imports?|import\s+paths?|specifiers?)\s+without\s+(?:a\s+|the\s+|file\s+)?(?:` + '`?' + String.raw`\.[jt]s` + '`?' + String.raw`\s+)?(?:extensions?|suffix(?:es)?)\b`,
+  'i',
+);
+/** Imports that are not relative TS/JS modules: stylesheets, JSON, assets, and the fixed-format `.cts` / `.cjs`. */
+const NON_MODULE_IMPORT_RE = /\b(?:css|scss|sass|less|json|assets?|images?|svg|png|fonts?)\b|\.c[jt]s\b/i;
+
+/** A negation inside the match itself (".mts files must not use `require`"). */
+const NEGATION_RE = /\b(?:not|never|don'?t|do\s+not|avoid|no\s+longer|cannot|can'?t|mustn'?t|shouldn'?t)\b/i;
+
+/** Like `positive`, but also rejects a match that holds a negation between its ends. */
+function positiveSpan(line: string, re: RegExp): boolean {
+  const m = re.exec(line);
+  return m !== null && !NEGATED_BEFORE_RE.test(line.slice(0, m.index)) && !NEGATION_RE.test(m[0]);
+}
+
+/** Config files, scripts and tooling: without a package.json `type` their `.js` files load as CommonJS whatever tsconfig emits. */
+const TOOLING_LINE_RE = /\bconfig(?:uration)?s?\b|\.config\.|\bscripts?\b|\beslint|\bjest\b|\bprettier\b|\bwebpack\b|\bbabel\b|\brollup\b|\btooling\b/i;
 
 function moduleIssue(found: Claim[], root: string, summary: string, evidence: string[], recommendation: string): PromptCiIssue {
   return {
@@ -348,7 +372,8 @@ function checkModuleSystem(context: RepoContext, tree: RepoTree): PromptCiIssue[
   } else if (module.value !== undefined && ESM_EMIT_MODULES.has(module.value)) {
     // No package.json `type`: the tsconfig `module` setting decides what the compiler emits. The other
     // direction (ES module syntax under `module: commonjs`) is normal TypeScript and is not judged.
-    const found = claims(files, (l) => !CJS_EXT_RE.test(l) && positive(l, CJS_CLAIM_RE));
+    // A line about config files or scripts is about files tsconfig does not compile (`jest.config.js`).
+    const found = claims(files, (l) => !CJS_EXT_RE.test(l) && !TOOLING_LINE_RE.test(l) && positive(l, CJS_CLAIM_RE));
     if (found.length > 0) issues.push(moduleIssue(found, repoRoot,
       `Instructions tell the agent to write CommonJS (\`require\` / \`module.exports\`), but ${moduleFrom} sets \`"module": "${module.value}"\`, so the compiler emits ES modules.`,
       [`${module.from ?? 'tsconfig.json'} "module": "${module.value}"`],
@@ -358,7 +383,7 @@ function checkModuleSystem(context: RepoContext, tree: RepoTree): PromptCiIssue[
   // 3b. `.mts` / `.cts` described as the other format. Under node16 / nodenext, `.mts` files are always
   // ES modules and `.cts` files always CommonJS.
   if (module.value !== undefined && NODE_MODULES.has(module.value)) {
-    const found = claims(files, (l) => positive(l, MTS_AS_CJS_RE) || positive(l, CTS_AS_ESM_RE));
+    const found = claims(files, (l) => positiveSpan(l, MTS_AS_CJS_RE) || positiveSpan(l, CTS_AS_ESM_RE));
     if (found.length > 0) issues.push(moduleIssue(found, repoRoot,
       `Instructions describe \`.mts\` files as CommonJS or \`.cts\` files as ES modules, but with \`"module": "${module.value}"\` in ${moduleFrom}, \`.mts\` files are always ES modules and \`.cts\` files always CommonJS.`,
       [`${module.from ?? 'tsconfig.json'} "module": "${module.value}"`],
@@ -370,7 +395,7 @@ function checkModuleSystem(context: RepoContext, tree: RepoTree): PromptCiIssue[
     const resolution = stringOption(tree, 'moduleResolution');
     const effective = resolution.value ?? (module.value === 'nodenext' ? 'nodenext' : module.value !== undefined && NODE_MODULES.has(module.value) ? 'node16' : undefined);
     if (resolution.known && module.known && (effective === 'node16' || effective === 'nodenext')) {
-      const found = claims(files, (l) => IMPORT_WORD_RE.test(l) && positive(l, OMIT_EXT_RE) && !/\brequire\b/i.test(l));
+      const found = claims(files, (l) => !NON_MODULE_IMPORT_RE.test(l) && positive(l, OMIT_EXT_RE) && !/\brequire\b/i.test(l));
       if (found.length > 0) {
         const setting = resolution.value !== undefined ? `"moduleResolution": "${resolution.value}"` : `"module": "${module.value}"`;
         const from = (resolution.value !== undefined ? resolution.from : module.from) ?? 'tsconfig.json';

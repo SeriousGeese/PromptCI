@@ -209,6 +209,13 @@ describe('TypeScript pack: tsconfig module and .mts / .cts (#300)', () => {
     expect(await ids(files({ module: 'esnext' }, 'Export helpers with `module.exports`.'))).toEqual([MODULE]);
   });
 
+  it('does not read CommonJS guidance for config files and scripts as source guidance under module esnext', async () => {
+    for (const text of ['Config files like `jest.config.js` use CommonJS.', 'Use CommonJS for the eslint config.', 'Build scripts use `require()` for helpers.', 'Prettier config uses `module.exports`.']) {
+      expect(await ids(files({ module: 'esnext' }, text))).toEqual([]);
+    }
+    expect(await ids(files({ module: 'esnext' }, 'Use CommonJS for new source files.'))).toEqual([MODULE]);
+  });
+
   it('does not judge ES module guidance under module commonjs, nor CommonJS guidance under commonjs / nodenext without a type', async () => {
     expect(await ids(files({ module: 'commonjs' }, 'Use ES modules.'))).toEqual([]);
     expect(await ids(files({ module: 'commonjs' }, 'Use `require()` for new helpers.'))).toEqual([]);
@@ -232,7 +239,14 @@ describe('TypeScript pack: tsconfig module and .mts / .cts (#300)', () => {
   });
 
   it('accepts correct .mts / .cts guidance, and does not read a .cts line as CommonJS guidance for .js files', async () => {
-    for (const text of ['`.mts` files are ES modules; `.cts` files use `require`.', 'Never use `require` in `.mts` files.', 'Use ESM everywhere except `.cts` files.']) {
+    for (const text of [
+      '`.mts` files are ES modules; `.cts` files use `require`.',
+      'Never use `require` in `.mts` files.',
+      'Use ESM everywhere except `.cts` files.',
+      '`.mts` files must not use `require`.',
+      '`.mts` files never use `module.exports`.',
+      '`.cts` files are not ES modules.',
+    ]) {
       expect(await ids(files({ module: 'nodenext' }, text))).toEqual([]);
     }
     expect(await ids(files({ module: 'nodenext' }, 'Use `require()` for config loaders in `.cts` files.', 'module'))).toEqual([]);
@@ -256,7 +270,17 @@ describe('TypeScript pack: tsconfig module and .mts / .cts (#300)', () => {
     expect(await ids(files({ module: 'preserve' }, 'Use extensionless imports.', 'module'))).toEqual([]);
     expect(await ids(files({ module: 'nodenext' }, 'Use extensionless imports.'))).toEqual([]);
     expect(await ids(files({ module: 'nodenext' }, 'Use extensionless imports.', 'commonjs'))).toEqual([]);
-    for (const text of ['Never omit file extensions in imports.', 'Do not use extensionless imports; write `./util.js`.', 'Always add the `.js` extension to relative imports.', 'Omit extensions in `require` calls.']) {
+    for (const text of [
+      'Never omit file extensions in imports.',
+      'Do not use extensionless imports; write `./util.js`.',
+      'Always add the `.js` extension to relative imports.',
+      'Omit extensions in `require` calls.',
+      'No file extensions needed for CSS imports.',
+      'Omit extensions in imports of .cts files.',
+      "No file extension problems for JSON imports; don't add file extensions to commit messages.",
+      "Don't add file extensions to commit messages.",
+      'Imports of images need no extension handling.',
+    ]) {
       expect(await ids(files({ module: 'nodenext' }, text, 'module'))).toEqual([]);
     }
   });

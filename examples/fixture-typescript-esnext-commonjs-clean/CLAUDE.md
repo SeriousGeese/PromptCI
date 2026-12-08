@@ -8,6 +8,7 @@ pack reports nothing.
 
 - Language: TypeScript, strict mode.
 - Use ES modules (`import` / `export`); never use `module.exports`.
+- Config files like `jest.config.js` use CommonJS.
 
 ## Verification
 
