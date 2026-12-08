@@ -22,7 +22,7 @@ input. It runs entirely on your machine; your files never leave it. The only net
 the package ever makes is a once-a-day, best-effort npm version check (see
 [Network access](#network-access) for how to disable it).
 
-## Why
+## Why PromptCI
 
 AI coding workflows accumulate rot:
 
@@ -32,7 +32,25 @@ AI coding workflows accumulate rot:
 - Nobody knows which guidance is helping, hurting, ignored, or stale
 <!-- promptci-ignore-end -->
 
-PromptCI treats instruction files like maintainable engineering artifacts.
+PromptCI treats instruction files like maintainable engineering artifacts. **It fails the pull
+request that makes your instruction files worse.**
+
+- **A CI ratchet, not just a score.** Commit a baseline and gate on new findings
+  (`--fail-on-new`), or compare each PR with its base branch
+  (`review-diff --fail-on-regression`, the GitHub Action's default). Existing debt doesn't block
+  you, and new debt doesn't get in.
+- **Checked against the repository, not just the prose.** Instructions are compared with
+  `package.json` and `pyproject.toml`, your GitHub Actions workflows, the files they mention, and
+  the MCP servers, hooks, skills and subagents you actually have configured.
+- **Your own rules in the same pass.** `.promptci/custom-rules.json` adds repo-specific checks
+  without code, and they join the baseline like built-in ones.
+- **Budgets sized to your model.** Set `targetModel` and token budgets follow that model's context
+  window.
+- **Deterministic and offline.** No LLM calls, and your files never leave your machine. `promptci
+  fix` applies only deterministic recipes and refuses to write outside the repository.
+
+Other linters cover this ground too, and some are ahead on the number of checks and the places they
+run. See [How PromptCI compares](Docs/comparison.md) for a dated, sourced comparison.
 
 ## Quickstart
 
