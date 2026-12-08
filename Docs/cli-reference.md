@@ -325,13 +325,16 @@ not treat as instruction files:
 - **Skill and command descriptions the agent lists** so it knows what it can invoke:
   - Claude Code lists `.claude/skills` and `.claude/commands`, each entry capped at 1,536
     characters.
-  - Gemini CLI lists `.gemini/skills` and `.agents/skills`.
+  - Gemini CLI lists `.gemini/skills` and `.agents/skills`, each description counted in full.
   - Codex lists `.agents/skills`. The whole Codex listing is capped at 8,000 characters, its
-    default budget when the model's context window is unknown.
+    default budget when the model's context window is unknown. Codex documents no cap per entry,
+    so each description counts in full up to that budget.
 
   Only the frontmatter `description` counts, plus `when_to_use` for Claude Code. A value folded
-  over indented continuation lines counts in full. These count nothing, for all three agents:
-  - a skill or command with `disable-model-invocation` set to `true` (or `yes` / `on`);
+  over indented continuation lines counts in full, up to a comment that ends it. Escapes in a
+  quoted value (`\"`, `''`) count as one character. These count nothing, for all three agents:
+  - a skill or command with `disable-model-invocation` set to `true`, `yes`, `on` or `1`, in any
+    letter case;
   - one with no `description`;
   - one whose frontmatter does not parse: a block with no closing `---`, or a quoted value that
     never closes.

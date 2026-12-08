@@ -200,14 +200,38 @@ describe('load model extras: skill and command listings (#272)', () => {
     expect(listingChars(f(skill('Do the thing.')))).toBe('Do the thing.'.length);
   });
 
-  it('reads YAML 1.1 yes / on as an opt-out of model invocation (#330)', () => {
+  it('reads yes / on / 1 in any letter case as an opt-out of model invocation (#330)', () => {
     const f = (content: string) => ({ content } as InstructionFile);
-    for (const v of ['yes', 'Yes', 'on', '"yes"', "'ON'"]) {
+    for (const v of ['yes', 'Yes', 'YES', 'on', 'On', '"yes"', "'ON'", '1', '"1"', 'TRUE', 'True']) {
       expect(listingChars(f(skill('Do the thing.', `disable-model-invocation: ${v}\n`)))).toBe(0);
     }
-    for (const v of ['no', 'off', 'false']) {
+    for (const v of ['no', 'off', 'false', '0', 'No', 'OFF']) {
       expect(listingChars(f(skill('Do the thing.', `disable-model-invocation: ${v}\n`)))).toBe('Do the thing.'.length);
     }
+  });
+
+  it('caps each entry at 1,536 characters for Claude Code only (#330)', () => {
+    const file = { content: skill('d'.repeat(2000)) } as InstructionFile;
+    expect(listingChars(file, 'claude-code')).toBe(SKILL_LISTING_MAX_CHARS);
+    expect(listingChars(file, 'codex')).toBe(2000);
+    expect(listingChars(file, 'gemini-cli')).toBe(2000);
+  });
+
+  it('reads quoted-scalar escapes, a comment after the closing quote, and a comment that ends a plain value (#330)', () => {
+    const f = (content: string) => ({ content } as InstructionFile);
+    expect(listingChars(f(skill('"a \\"q\\" b"')))).toBe('a "q" b'.length);
+    expect(listingChars(f(skill("'it''s here'")))).toBe("it's here".length);
+    expect(listingChars(f(skill('"tab\\there \\u00e9"')))).toBe('tab\there \u00e9'.length);
+    expect(listingChars(f(skill('"abc" # a comment')))).toBe(3);
+    expect(listingChars(f(skill("'abc'   # a comment")))).toBe(3);
+    expect(listingChars(f(skill('"abc" trailing text')))).toBe(0);
+    expect(listingChars(f(skill('"ends in an escaped quote\\"')))).toBe(0);
+    // A comment line or an inline comment ends a plain multi-line value.
+    expect(listingChars(f(skill('Deploy the build\n  # not part of it\n  nor this')))).toBe('Deploy the build'.length);
+    expect(listingChars(f(skill('Deploy the build\n  when asked # note\n  nor this')))).toBe('Deploy the build when asked'.length);
+    expect(listingChars(f(skill('Deploy the build # note\n  nor this')))).toBe('Deploy the build'.length);
+    // Inside quotes a # is text.
+    expect(listingChars(f(skill('"Deploy # the\n  build"')))).toBe('Deploy # the build'.length);
   });
 
   it('counts when_to_use for Claude Code only (#319)', () => {

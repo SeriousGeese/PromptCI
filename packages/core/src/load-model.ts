@@ -129,10 +129,11 @@ export const CODEX_SKILL_LISTING_MAX_CHARS = 8000;
 /**
  * Characters of a skill's or command's description in `agent`'s listing: the
  * frontmatter `description`, plus `when_to_use` for Claude Code (the field is
- * Claude Code's own, #319), capped. Zero when the file opts out of model
- * invocation (`disable-model-invocation` set to `true`, or YAML 1.1's `yes` /
- * `on`, quoted or not: reading one of those as an opt-out only lowers the
- * count), states no description (the default Claude Code then derives is not
+ * Claude Code's own, #319), capped per entry for Claude Code only (Codex
+ * documents a budget for the whole list, applied by its context). Zero when the
+ * file opts out of model invocation (`disable-model-invocation` set to `true`,
+ * `yes`, `on` or `1` in any letter case, quoted or not: the boolean values
+ * Claude Code's skills docs list), states no description (the default Claude Code then derives is not
  * modelled), or has frontmatter that does not parse: an unclosed block or an
  * unterminated quoted string. Each is an undercount, never an overcount. A
  * value folded over indented continuation lines, quoted or plain, is read in
@@ -142,42 +143,94 @@ export function listingChars(file: InstructionFile, agent: AgentId = 'claude-cod
   const fm = parseFrontmatter(file.content);
   if (!fm.present || !fm.closed) return 0;
   const optOut = fm.data['disable-model-invocation'];
-  if (optOut === true || (typeof optOut === 'string' && OPT_OUT_VALUES.has(optOut.trim().toLowerCase()))) return 0;
+  if (optOut === true || optOut === 1 || (typeof optOut === 'string' && OPT_OUT_VALUES.has(optOut.trim().toLowerCase()))) return 0;
   const keys = agent === 'claude-code' ? ['description', 'when_to_use'] : ['description'];
   const lines = file.content.replace(/^\uFEFF/, '').split(/\r?\n/);
   const fields = keys.map((key) => foldedValue(lines, fm.keyLines[key], fm.fenceEndLine, fm.data[key]));
   if (fields.some((v) => v === undefined)) return 0;
   const desc = fields.filter((t) => t !== '').join(' ');
-  return Math.min(desc.length, SKILL_LISTING_MAX_CHARS);
+  // The per-entry cap is Claude Code's; Codex documents only a budget for the whole list (#330).
+  return agent === 'claude-code' ? Math.min(desc.length, SKILL_LISTING_MAX_CHARS) : desc.length;
 }
 
 /** `disable-model-invocation` values read as an opt-out. */
-const OPT_OUT_VALUES = new Set(['true', 'yes', 'on']);
+const OPT_OUT_VALUES = new Set(['true', 'yes', 'on', '1']);
 
 /**
  * A frontmatter string value with its folded continuation lines (#330): YAML joins the indented lines after
  * `description: Deploy the staging build` (plain) or `description: "Deploy the` (quoted, closed on a later
- * line) with single spaces. `parsed` is the parser's one-line value. Undefined when a quoted value never
- * closes, which YAML rejects; '' when there is no string value.
+ * line) with single spaces. A plain value ends at a comment (` # note`, or a `# note` line); a quoted one
+ * may carry a comment after its closing quote, and its escapes (`\"`, `''`) count as one character each.
+ * `parsed` is the parser's one-line value. Undefined when a quoted value never closes, or has text after
+ * its closing quote, which YAML rejects; '' when there is no string value.
  */
 function foldedValue(lines: readonly string[], keyLine: number | undefined, fenceEndLine: number, parsed: unknown): string | undefined {
   if (typeof parsed !== 'string' || keyLine === undefined) return '';
   const first = lines[keyLine - 1] ?? '';
   const raw = first.slice(first.indexOf(':') + 1).trim();
-  // A block scalar (`|`, `>`) is already joined by the parser; a value quoted on one line has no continuation.
-  if (/^[|>]/.test(raw) || (/^["']/.test(raw) && raw.length >= 2 && raw.endsWith(raw[0]!))) return parsed.trim();
-  const parts = [/^["']/.test(raw) ? raw : parsed.trim()];
-  for (let i = keyLine; i < fenceEndLine - 1; i++) {
-    const line = lines[i]!;
-    if (line.trim() === '') continue;
-    if (!/^\s/.test(line)) break;
-    parts.push(line.trim());
+  // A block scalar (`|`, `>`) is already joined by the parser.
+  if (/^[|>]/.test(raw)) return parsed.trim();
+  const quoted = /^["']/.test(raw);
+  // A plain value with a comment on its first line ends there.
+  const parts = [quoted ? raw : parsed.trim()];
+  if (quoted || !/\s#/.test(raw)) {
+    for (let i = keyLine; i < fenceEndLine - 1; i++) {
+      const line = lines[i]!;
+      if (line.trim() === '') continue;
+      if (!/^\s/.test(line)) break;
+      if (quoted) {
+        parts.push(line.trim());
+        continue;
+      }
+      if (line.trim().startsWith('#')) break;
+      const comment = /\s#/.exec(line.trim());
+      parts.push(comment ? line.trim().slice(0, comment.index) : line.trim());
+      if (comment) break;
+    }
   }
   const value = parts.join(' ');
-  if (!/^["']/.test(value)) return value;
+  return quoted ? quotedScalar(value) : value;
+}
+
+/** YAML double-quoted escapes that stand for another character; any other escaped character stands for itself. */
+const YAML_ESCAPES: Record<string, string> = { n: '\n', t: '\t', r: '\r', '0': '\0', a: '\x07', b: '\b', e: '\x1b', f: '\f', v: '\v', N: '\x85', _: '\xa0', L: ' ', P: ' ' };
+
+/** The content of a YAML quoted scalar that starts `value`, unescaped; undefined if it never closes or has text after it. */
+function quotedScalar(value: string): string | undefined {
   const quote = value[0]!;
-  if (value.length < 2 || !value.endsWith(quote)) return undefined;
-  return value.slice(1, -1).trim();
+  let out = '';
+  let i = 1;
+  for (; i < value.length; i++) {
+    const c = value[i]!;
+    if (quote === "'" && c === "'") {
+      if (value[i + 1] === "'") {
+        out += "'";
+        i++;
+        continue;
+      }
+      break;
+    }
+    if (quote === '"' && c === '\\') {
+      const next = value[i + 1];
+      if (next === undefined) return undefined;
+      const hex = { x: 2, u: 4, U: 8 }[next as 'x' | 'u' | 'U'];
+      if (hex !== undefined) {
+        const code = Number.parseInt(value.slice(i + 2, i + 2 + hex), 16);
+        out += Number.isNaN(code) ? '' : String.fromCodePoint(code);
+        i += 1 + hex;
+      } else {
+        out += YAML_ESCAPES[next] ?? next;
+        i++;
+      }
+      continue;
+    }
+    if (quote === '"' && c === '"') break;
+    out += c;
+  }
+  if (i >= value.length) return undefined;
+  const rest = value.slice(i + 1).trim();
+  if (rest !== '' && !rest.startsWith('#')) return undefined;
+  return out.trim();
 }
 
 /**
