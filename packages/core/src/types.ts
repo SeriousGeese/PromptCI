@@ -1,4 +1,5 @@
 import type { EffectiveContext } from './effective-context.js';
+import type { CostEstimate, PricingInput } from './model-pricing.js';
 
 /** Core data types for PromptCI */
 
@@ -346,6 +347,13 @@ export type ScanReport = {
    * built before core 0.5.0 and on hand-built reports.
    */
   effectiveContext?: EffectiveContext;
+  /**
+   * #349: the API-equivalent cost of each agent's always-loaded context, priced
+   * from the bundled snapshot or the repository's `pricing` config. Estimates
+   * only, rounded to 2 significant figures; informational, never a gate.
+   * Absent when nothing could be priced.
+   */
+  estimatedCost?: CostEstimate;
 };
 
 export type ScanMetrics = {
@@ -449,6 +457,16 @@ export type ScanInput = {
    * `vagueGuidanceSeverity` config key.
    */
   vagueGuidanceSeverity?: 'info' | 'warning';
+  /**
+   * #349: the `pricing` block of `.promptci/config.json` (default model, the
+   * repository's own rates, sessions per month) for the estimated-cost section.
+   */
+  pricing?: PricingInput;
+  /**
+   * #349: the `--model` flag, pricing every agent's context at this model for
+   * one run. Overrides `pricing.defaultModel`.
+   */
+  pricingModel?: string;
   /**
    * pcic-csf: the repo-relative POSIX paths the repository holds, as a file
    * inventory the scan consults BEFORE the filesystem for every existence

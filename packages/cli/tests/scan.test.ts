@@ -577,4 +577,60 @@ describe('runScan — baseline behaviour', () => {
     const exists = await fs.access(customPath).then(() => true).catch(() => false);
     expect(exists).toBe(true);
   });
+
+  describe('estimated cost (#349)', () => {
+    const CLAUDE_MD = '# Project\n\nRun `npm test` before every commit.\n'.repeat(20);
+
+    it('writes the cost section with the agent default, and no monthly figure by default', async () => {
+      await writeFile(tmpDir, 'CLAUDE.md', CLAUDE_MD);
+      const { runScan } = await import('../src/commands/scan.js');
+      await runScan({ scanPath: tmpDir });
+      const md = await fs.readFile(path.join(tmpDir, '.promptci', 'latest.md'), 'utf-8');
+      expect(md).toContain('## Estimated cost (API-equivalent)');
+      expect(md).toContain('`claude-sonnet-5-5` (agent default)');
+      expect(md).not.toContain('Per month');
+    });
+
+    it('--model and --sessions-per-month override the config', async () => {
+      await writeFile(tmpDir, 'CLAUDE.md', CLAUDE_MD);
+      await writeConfig(tmpDir, { pricing: { defaultModel: 'claude-opus-5', sessionsPerMonth: 10 } });
+      const { runScan } = await import('../src/commands/scan.js');
+      await runScan({ scanPath: tmpDir, model: 'gpt-5', sessionsPerMonth: 500 });
+      const report = JSON.parse(await fs.readFile(path.join(tmpDir, '.promptci', 'report.json'), 'utf-8')) as {
+        estimatedCost: { sessionsPerMonth: number; contexts: Array<{ model: string; modelSource: string; perMonth?: unknown }> };
+      };
+      expect(report.estimatedCost.sessionsPerMonth).toBe(500);
+      expect(report.estimatedCost.contexts[0]).toMatchObject({ model: 'gpt-5', modelSource: 'cli' });
+      expect(report.estimatedCost.contexts[0]!.perMonth).toBeDefined();
+    });
+
+    it('pricing.defaultModel from the config is used without flags', async () => {
+      await writeFile(tmpDir, 'CLAUDE.md', CLAUDE_MD);
+      await writeConfig(tmpDir, { pricing: { defaultModel: 'claude-opus-5' } });
+      const { runScan } = await import('../src/commands/scan.js');
+      await runScan({ scanPath: tmpDir });
+      const report = JSON.parse(await fs.readFile(path.join(tmpDir, '.promptci', 'report.json'), 'utf-8')) as { estimatedCost: { contexts: Array<{ model: string; modelSource: string }> } };
+      expect(report.estimatedCost.contexts[0]).toMatchObject({ model: 'claude-opus-5', modelSource: 'pricing.defaultModel' });
+    });
+
+    it('exits non-zero on an unknown --model', async () => {
+      const { runScan } = await import('../src/commands/scan.js');
+      await expect(runScan({ scanPath: tmpDir, model: 'gpt-9-turbo' })).rejects.toThrow('process.exit(1)');
+      expect(exitCode).toBe(1);
+      expect(stderrOutput).toContain('invalid --model value "gpt-9-turbo"');
+    });
+
+    it('exits non-zero on a bad --sessions-per-month', async () => {
+      const { runScan } = await import('../src/commands/scan.js');
+      await expect(runScan({ scanPath: tmpDir, sessionsPerMonth: Number('lots') })).rejects.toThrow('process.exit(1)');
+      expect(stderrOutput).toContain('invalid --sessions-per-month value');
+    });
+
+    it('cost never fails the build: a huge monthly figure still exits 0', async () => {
+      await writeFile(tmpDir, 'CLAUDE.md', CLAUDE_MD);
+      const { runScan } = await import('../src/commands/scan.js');
+      await runScan({ scanPath: tmpDir, sessionsPerMonth: 1_000_000_000 });
+      expect(exitCode).toBeUndefined();
+    });
+  });
 });

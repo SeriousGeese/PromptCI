@@ -14,7 +14,20 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
-Nothing yet.
+- **Estimated cost (#349).** The scan report has a new **Estimated cost (API-equivalent)**
+  section, with matching `estimatedCost` fields in `report.json`. It prices each agent's
+  always-loaded instruction context per session, uncached and with cache reads, along with the
+  addressable savings from the current findings. A monthly figure appears when
+  `pricing.sessionsPerMonth` is set. Prices come from a bundled, dated table of vendor list prices,
+  each citing its official pricing page (snapshot of 2026-12-08), or from your own rates in the
+  new `pricing` block of `.promptci/config.json`. The model is `--model`, then
+  `pricing.defaultModel`, then a priced `targetModel`, then one default per agent: Claude Code →
+  `claude-sonnet-5-5`, Codex → `gpt-6.2-sol`, Gemini CLI → `gemini-3.1-pro-preview`. New `scan`
+  flags: `--model` and `--sessions-per-month`. The figures are estimates (characters ÷ 4, rounded
+  to 2 significant figures). They are informational only: they never fail a build or change the
+  health score, and there is no network lookup. See
+  [Docs/cli-reference.md](Docs/cli-reference.md#estimated-cost-and-the-pricing-config-key).
+  A config with an invalid `pricing` block, which earlier versions ignored, is now an error.
 
 ## 0.5.0
 

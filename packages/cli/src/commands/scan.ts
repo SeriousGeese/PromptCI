@@ -12,6 +12,8 @@ import {
   writeTargetWithinRoot,
   resolveTargetModel,
   TARGET_MODELS,
+  PRICED_MODELS,
+  isPriceableModel,
 } from '@promptci/core';
 
 import type { IssueSeverity, PromptCiIssue, Baseline } from '@promptci/core';
@@ -39,6 +41,10 @@ export type ScanOptions = {
   contextBudget?: number;
   fileContextBudget?: number;
   targetModel?: string;
+  /** #349: price the estimated-cost section at this model (overrides pricing.defaultModel). */
+  model?: string;
+  /** #349: add a monthly figure to the estimated-cost section (overrides pricing.sessionsPerMonth). */
+  sessionsPerMonth?: number;
 };
 
 const SEVERITY_VALUES: IssueSeverity[] = ['info', 'warning', 'high', 'critical'];
@@ -77,6 +83,25 @@ export async function runScan(options: ScanOptions): Promise<void> {
     );
     process.exit(1);
   }
+
+  if (options.model !== undefined && !isPriceableModel(options.model, config.pricing?.models)) {
+    console.error(
+      `Error: invalid --model value "${options.model}". ` +
+        `Must be a model in pricing.models in .promptci/config.json or one of: ${PRICED_MODELS.join(', ')}.`,
+    );
+    process.exit(1);
+  }
+  if (
+    options.sessionsPerMonth !== undefined &&
+    (!Number.isInteger(options.sessionsPerMonth) || options.sessionsPerMonth <= 0)
+  ) {
+    console.error('Error: invalid --sessions-per-month value. Must be a positive whole number.');
+    process.exit(1);
+  }
+  const pricing =
+    options.sessionsPerMonth !== undefined
+      ? { ...config.pricing, sessionsPerMonth: options.sessionsPerMonth }
+      : config.pricing;
 
   const effectiveFailOn: IssueSeverity | undefined =
     options.failOn ?? config.severityThreshold;
@@ -171,6 +196,8 @@ export async function runScan(options: ScanOptions): Promise<void> {
     fileContextBudget: options.fileContextBudget ?? config.fileContextBudget,
     targetModel: effectiveTargetModel,
     vagueGuidanceSeverity: config.vagueGuidanceSeverity,
+    pricing,
+    pricingModel: options.model,
   });
 
   // Write markdown and JSON files.

@@ -207,3 +207,51 @@ describe('loadConfig symlink containment', () => {
     expect(await loadConfig(await repoWithPromptciLink('inside'))).toEqual({ severityThreshold: 'high' });
   });
 });
+
+describe('loadConfig: pricing (#349)', () => {
+  let tmpDir: string;
+
+  beforeEach(async () => {
+    tmpDir = await makeTempDir();
+    await fs.mkdir(path.join(tmpDir, '.promptci'), { recursive: true });
+  });
+
+  afterEach(async () => {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  });
+
+  async function load(pricing: unknown) {
+    await fs.writeFile(path.join(tmpDir, '.promptci', 'config.json'), JSON.stringify({ pricing }), 'utf-8');
+    return loadConfig(tmpDir);
+  }
+
+  it('accepts a full pricing block', async () => {
+    const pricing = {
+      currency: 'USD',
+      defaultModel: 'claude-sonnet-5-5',
+      models: { 'claude-sonnet-5-5': { inputPerMTok: 3, cacheReadPerMTok: 0.3, cacheWritePerMTok: 3.75 } },
+      sessionsPerMonth: 2000,
+    };
+    expect((await load(pricing)).pricing).toEqual(pricing);
+  });
+
+  it('accepts a defaultModel that only pricing.models defines', async () => {
+    const pricing = { defaultModel: 'in-house-model', models: { 'in-house-model': { inputPerMTok: 1, cacheReadPerMTok: 0.1 } } };
+    expect((await load(pricing)).pricing).toEqual(pricing);
+  });
+
+  it.each([
+    ['a non-object', 'cheap', /config\.pricing must be an object/],
+    ['an unknown key', { sessionPerMonth: 10 }, /unknown key "sessionPerMonth"/],
+    ['a currency other than USD', { currency: 'EUR' }, /currency must be "USD"/],
+    ['a defaultModel nothing prices', { defaultModel: 'gemini-2.5-pro' }, /defaultModel must be a model in pricing\.models or one of: .*claude-sonnet-5-5/],
+    ['a negative rate', { models: { m: { inputPerMTok: -1, cacheReadPerMTok: 0 } } }, /needs inputPerMTok and cacheReadPerMTok/],
+    ['a missing cache-read rate', { models: { m: { inputPerMTok: 1 } } }, /needs inputPerMTok and cacheReadPerMTok/],
+    ['a bad cache-write rate', { models: { m: { inputPerMTok: 1, cacheReadPerMTok: 0.1, cacheWritePerMTok: 'x' } } }, /cacheWritePerMTok must be a non-negative number/],
+    ['an unknown rate key', { models: { m: { inputPerMTok: 1, cacheReadPerMTok: 0.1, outputPerMTok: 5 } } }, /unknown key "outputPerMTok"/],
+    ['a fractional sessionsPerMonth', { sessionsPerMonth: 2.5 }, /sessionsPerMonth must be a positive whole number/],
+    ['a zero sessionsPerMonth', { sessionsPerMonth: 0 }, /sessionsPerMonth must be a positive whole number/],
+  ])('rejects %s', async (_label, pricing, message) => {
+    await expect(load(pricing)).rejects.toThrow(message);
+  });
+});

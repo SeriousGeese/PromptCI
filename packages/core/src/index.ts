@@ -89,6 +89,27 @@ export {
 } from './model-budgets.js';
 export type { TargetModel, ModelBudget } from './model-budgets.js';
 export {
+  MODEL_PRICING_REVIEW_BY,
+  PRICE_SNAPSHOT_DATE,
+  MODEL_PRICES,
+  PRICED_MODELS,
+  AGENT_DEFAULT_MODELS,
+  resolvePricedModel,
+  isPriceableModel,
+  estimateCost,
+  roundSig2,
+} from './model-pricing.js';
+export type {
+  ModelPrice,
+  PricedModel,
+  ConfiguredModelPrice,
+  PricingInput,
+  CostFigures,
+  AgentCostEstimate,
+  CostEstimate,
+  EstimateCostOptions,
+} from './model-pricing.js';
+export {
   loadCustomRules,
   parseCustomRules,
   runCustomRules,

@@ -8,6 +8,8 @@ import type { IssueSeverity, PromptCiIssue, ScanReport, ScanReportJson, ScanTren
 import { computeFingerprint } from './baseline.js';
 import { writeTargetWithinRoot } from './path-containment.js';
 import { snippet, visibleText } from './evidence.js';
+import { roundSig2 } from './model-pricing.js';
+import type { AgentCostEstimate, CostEstimate } from './model-pricing.js';
 
 export type WriteReportOptions = {
   /** Override path for the markdown report (default: <repoPath>/.promptci/latest.md) */
@@ -190,6 +192,98 @@ function trendIssueKey(issue: TrendIssueLike, repoPath?: string): string {
  */
 function trendIssueKeys(issues: TrendIssueLike[], repoPath?: string): string[] {
   return issues.map((issue) => trendIssueKey(issue, repoPath));
+}
+
+/** `~$0.012`: a cost already rounded to 2 significant figures, never in exponent form. */
+function fmtUsd(n: number): string {
+  if (n === 0) return '~$0';
+  if (n >= 1) return `~$${n.toLocaleString('en-US', { maximumSignificantDigits: 2 })}`;
+  const decimals = Math.max(0, 1 - Math.floor(Math.log10(n)));
+  return `~$${n.toFixed(decimals)}`;
+}
+
+const MODEL_SOURCE_LABEL: Record<AgentCostEstimate['modelSource'], string> = {
+  cli: '--model',
+  'pricing.defaultModel': 'pricing.defaultModel',
+  targetModel: 'targetModel',
+  'agent-default': 'agent default',
+};
+
+/**
+ * #349: the "Estimated cost" section. API-equivalent list or configured prices
+ * for each agent's always-loaded context; informational only.
+ */
+function renderCostSection(cost: CostEstimate): string[] {
+  const lines: string[] = [];
+  const monthly = cost.sessionsPerMonth !== undefined;
+  lines.push('## Estimated cost (API-equivalent)');
+  lines.push('');
+  lines.push(
+    'API-equivalent cost: what the always-loaded instruction context would cost at per-token API prices, ' +
+      'each time an agent sends it. Users on a flat-rate subscription pay no per-token cost. ' +
+      'All figures are estimates: tokens are counted as characters ÷ 4, and every figure is rounded to 2 significant figures. ' +
+      'This is informational and never fails a build.',
+  );
+  lines.push('');
+  if (cost.contexts.length > 0) {
+    const head = ['Agent', 'Model', 'Tokens', 'Per session, uncached', 'Per session, cache read'];
+    if (monthly) head.push(`Per month (${cost.sessionsPerMonth!.toLocaleString('en-US')} sessions), uncached / cache read`);
+    lines.push(`| ${head.join(' | ')} |`);
+    lines.push(`|${head.map(() => '---').join('|')}|`);
+    for (const c of cost.contexts) {
+      const where = c.cwd ? ` (${c.cwd}/)` : '';
+      const row = [
+        `${c.agent}${where}`,
+        `\`${c.model}\` (${MODEL_SOURCE_LABEL[c.modelSource]})`,
+        `~${fmt(roundSig2(c.estimatedTokens))}`,
+        fmtUsd(c.perSession.uncached),
+        fmtUsd(c.perSession.cacheRead),
+      ];
+      if (monthly) row.push(c.perMonth ? `${fmtUsd(c.perMonth.uncached)} / ${fmtUsd(c.perMonth.cacheRead)}` : '');
+      lines.push(`| ${row.join(' | ')} |`);
+    }
+    lines.push('');
+    for (const c of cost.contexts) {
+      if (!c.addressable) continue;
+      const a = c.addressable;
+      if (a.estimatedTokens === 0) {
+        lines.push(`**Addressable savings:** none estimated: no findings flag removable text in ${c.agent}'s context.`);
+        lines.push('');
+        continue;
+      }
+      let text =
+        `**Addressable savings:** the flagged sections of ${c.agent}'s context (~${fmt(roundSig2(a.estimatedTokens))} tokens) ` +
+        `come to ${fmtUsd(a.perSession.uncached)} per session uncached, ${fmtUsd(a.perSession.cacheRead)} with cache reads`;
+      if (a.perMonth) text += `, or ${fmtUsd(a.perMonth.uncached)} / ${fmtUsd(a.perMonth.cacheRead)} a month`;
+      lines.push(`${text}.`);
+      lines.push('');
+    }
+    lines.push('**Prices (USD per million tokens):**');
+    lines.push('');
+    const seen = new Set<string>();
+    for (const c of cost.contexts) {
+      const key = `${c.model}|${c.priceSource}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const rates =
+        `input $${c.inputPerMTok}, cache read $${c.cacheReadPerMTok}` +
+        (c.cacheWritePerMTok !== undefined ? `, cache write $${c.cacheWritePerMTok}` : '');
+      if (c.priceSource === 'config') {
+        lines.push(`- \`${c.model}\`: ${rates}. Source: your configured rates (\`pricing.models\` in .promptci/config.json).`);
+      } else {
+        const write = c.cacheWritePriceUrl ? `; cache write: <${c.cacheWritePriceUrl}>` : '';
+        const note = c.priceNote ? ` (${c.priceNote})` : '';
+        lines.push(`- \`${c.model}\`: ${rates}${note}. Source: list price as of ${c.pricesAsOf}, <${c.priceUrl}>${write}.`);
+      }
+    }
+    lines.push('');
+  }
+  for (const u of cost.unpriced ?? []) {
+    lines.push(`- Not priced: ${u.agent}: ${u.reason}.`);
+  }
+  for (const n of cost.notes ?? []) lines.push(`- ${n}`);
+  if ((cost.unpriced?.length ?? 0) + (cost.notes?.length ?? 0) > 0) lines.push('');
+  return lines;
 }
 
 /** A count written for a reader, with a fixed locale so the report is the same on every machine. */
@@ -498,6 +592,8 @@ export function generateMarkdownReport(report: ScanReport): string {
   }
   lines.push('');
 
+  if (report.estimatedCost) lines.push(...renderCostSection(report.estimatedCost));
+
   // Top fixes
   if (topFixes.length > 0) {
     lines.push('## Top Fixes');
@@ -624,6 +720,7 @@ export function generateJsonReport(report: ScanReport, pretty = true): string {
     ...(report.metrics ? { metrics: report.metrics } : {}),
     ...(report.trend ? { trend: report.trend } : {}),
     ...(report.effectiveContext ? { effectiveContext: report.effectiveContext } : {}),
+    ...(report.estimatedCost ? { estimatedCost: report.estimatedCost } : {}),
     issues: report.issues.map((issue) => ({
       ...issue,
       filePaths: issue.filePaths.map(rel),

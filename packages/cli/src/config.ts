@@ -1,7 +1,14 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { PROJECT_TYPES, TARGET_MODELS, resolveReadableWithinRoot, resolveTargetModel } from '@promptci/core';
-import type { IssueSeverity, ProjectType } from '@promptci/core';
+import {
+  PROJECT_TYPES,
+  PRICED_MODELS,
+  TARGET_MODELS,
+  isPriceableModel,
+  resolveReadableWithinRoot,
+  resolveTargetModel,
+} from '@promptci/core';
+import type { ConfiguredModelPrice, IssueSeverity, PricingInput, ProjectType } from '@promptci/core';
 
 export type CliConfig = {
   include?: string[];
@@ -12,6 +19,7 @@ export type CliConfig = {
   fileContextBudget?: number;
   targetModel?: string;
   vagueGuidanceSeverity?: 'info' | 'warning';
+  pricing?: PricingInput;
 };
 
 const CONFIG_FILE = path.join('.promptci', 'config.json');
@@ -31,6 +39,68 @@ function isProjectType(v: unknown): v is ProjectType {
 
 function isStringArray(v: unknown): v is string[] {
   return Array.isArray(v) && v.every((x) => typeof x === 'string');
+}
+
+const PRICING_KEYS = ['currency', 'defaultModel', 'models', 'sessionsPerMonth'];
+const RATE_KEYS = ['inputPerMTok', 'cacheReadPerMTok', 'cacheWritePerMTok'];
+
+function isRate(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0;
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+/** #349: validate the `pricing` block. Strict about its own keys so a typo is not silently ignored. */
+export function parsePricing(raw: unknown): PricingInput {
+  if (!isPlainObject(raw)) throw new Error(`config.pricing must be an object`);
+  for (const key of Object.keys(raw)) {
+    if (!PRICING_KEYS.includes(key))
+      throw new Error(`config.pricing has an unknown key "${key}" (allowed: ${PRICING_KEYS.join(', ')})`);
+  }
+  const pricing: PricingInput = {};
+  if ('currency' in raw) {
+    if (raw.currency !== 'USD') throw new Error(`config.pricing.currency must be "USD" (the only supported currency)`);
+    pricing.currency = 'USD';
+  }
+  if ('models' in raw) {
+    if (!isPlainObject(raw.models)) throw new Error(`config.pricing.models must be an object keyed by model id`);
+    const models: Record<string, ConfiguredModelPrice> = {};
+    for (const [id, entry] of Object.entries(raw.models)) {
+      const where = `config.pricing.models["${id}"]`;
+      if (id.trim() === '') throw new Error(`config.pricing.models keys must be non-empty model ids`);
+      if (!isPlainObject(entry)) throw new Error(`${where} must be an object`);
+      for (const key of Object.keys(entry)) {
+        if (!RATE_KEYS.includes(key))
+          throw new Error(`${where} has an unknown key "${key}" (allowed: ${RATE_KEYS.join(', ')})`);
+      }
+      if (!isRate(entry.inputPerMTok) || !isRate(entry.cacheReadPerMTok))
+        throw new Error(`${where} needs inputPerMTok and cacheReadPerMTok as non-negative numbers (USD per million tokens)`);
+      if ('cacheWritePerMTok' in entry && !isRate(entry.cacheWritePerMTok))
+        throw new Error(`${where}.cacheWritePerMTok must be a non-negative number (USD per million tokens)`);
+      models[id] = {
+        inputPerMTok: entry.inputPerMTok,
+        cacheReadPerMTok: entry.cacheReadPerMTok,
+        ...(isRate(entry.cacheWritePerMTok) ? { cacheWritePerMTok: entry.cacheWritePerMTok } : {}),
+      };
+    }
+    pricing.models = models;
+  }
+  if ('defaultModel' in raw) {
+    if (typeof raw.defaultModel !== 'string' || !isPriceableModel(raw.defaultModel, pricing.models))
+      throw new Error(
+        `config.pricing.defaultModel must be a model in pricing.models or one of: ${PRICED_MODELS.join(', ')}`,
+      );
+    pricing.defaultModel = raw.defaultModel;
+  }
+  if ('sessionsPerMonth' in raw) {
+    const n = raw.sessionsPerMonth;
+    if (typeof n !== 'number' || !Number.isInteger(n) || n <= 0)
+      throw new Error(`config.pricing.sessionsPerMonth must be a positive whole number`);
+    pricing.sessionsPerMonth = n;
+  }
+  return pricing;
 }
 
 export async function loadConfig(scanPath: string): Promise<CliConfig> {
@@ -116,6 +186,7 @@ export async function loadConfig(scanPath: string): Promise<CliConfig> {
       throw new Error(`config.vagueGuidanceSeverity must be one of: info, warning`);
     config.vagueGuidanceSeverity = obj.vagueGuidanceSeverity;
   }
+  if ('pricing' in obj) config.pricing = parsePricing(obj.pricing);
 
   return config;
 }
