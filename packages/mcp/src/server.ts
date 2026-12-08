@@ -28,6 +28,22 @@ export const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] as c
 export const MAX_FINDINGS = 200;
 /** A request line longer than this is refused unread. */
 export const MAX_MESSAGE_BYTES = 1024 * 1024;
+/**
+ * A tool call that has not answered after this long gets an error result, and the next
+ * queued call starts. The slow call is not stopped (a scan cannot be interrupted midway);
+ * its result is dropped.
+ */
+export const TOOL_TIMEOUT_MS = 120_000;
+
+export type ServeOptions = {
+  toolTimeoutMs?: number;
+  /**
+   * Tools whose last call timed out and is still running. serve() keeps one per session:
+   * another call to such a tool is refused until the slow one ends, so a client that
+   * retries after each timeout cannot stack up scans.
+   */
+  running?: Set<string>;
+};
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type JsonRpcId = string | number | null;
@@ -235,7 +251,7 @@ const HANDLERS: Record<string, (root: string, args: Record<string, unknown>) => 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** One message's response, or undefined for a notification. Never throws. */
-export async function handle(message: unknown, root: string, version: string): Promise<Response | undefined> {
+export async function handle(message: unknown, root: string, version: string, options: ServeOptions = {}): Promise<Response | undefined> {
   if (!isObject(message) || message.jsonrpc !== '2.0' || typeof message.method !== 'string') {
     const id = isObject(message) && (typeof message.id === 'string' || typeof message.id === 'number') ? message.id : null;
     return { jsonrpc: '2.0', id, error: { code: -32600, message: 'Invalid Request' } };
@@ -281,12 +297,38 @@ export async function handle(message: unknown, root: string, version: string): P
       if (unknown.length > 0) {
         return ok({ content: [{ type: 'text', text: `unknown argument${unknown.length === 1 ? '' : 's'}: ${unknown.join(', ')}; expected ${allowed.join(', ')}` }], isError: true });
       }
+      const running = options.running;
+      if (running?.has(name as string)) {
+        return ok({ content: [{ type: 'text', text: `the last ${String(name)} call timed out and is still running; try again when it finishes` }], isError: true });
+      }
+      const timeoutMs = options.toolTimeoutMs ?? TOOL_TIMEOUT_MS;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const work = handler(root, args);
+      const timedOut = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(
+          () => {
+            // The call keeps running: hold the tool until it ends.
+            if (running) {
+              running.add(name as string);
+              void work.then(
+                () => running.delete(name as string),
+                () => running.delete(name as string),
+              );
+            }
+            reject(new ToolError(`${String(name)} did not finish within ${timeoutMs >= 1000 ? `${Math.round(timeoutMs / 1000)} s` : `${timeoutMs} ms`}; try a narrower path, or run the promptci CLI directly`));
+          },
+          timeoutMs,
+        );
+        timer.unref?.();
+      });
       try {
-        const result = await handler(root, args);
+        const result = await Promise.race([work, timedOut]);
         return ok({ content: [{ type: 'text', text: JSON.stringify(result, null, 2) }], structuredContent: result, isError: false });
       } catch (err) {
         const text = err instanceof ToolError ? err.message : `PromptCI failed: ${err instanceof Error ? err.message : String(err)}`;
         return ok({ content: [{ type: 'text', text }], isError: true });
+      } finally {
+        clearTimeout(timer);
       }
     }
     default:
@@ -295,19 +337,25 @@ export async function handle(message: unknown, root: string, version: string): P
   }
 }
 
-/** Serve on the given streams until input ends. Responses are written in request order. */
-export function serve(input: Readable, output: Writable, root: string, version: string): Promise<void> {
+/**
+ * Serve on the given streams until input ends. Tool calls (and batches) run one at a time
+ * and are answered in order, each within `toolTimeoutMs`; every other request (`ping`,
+ * `initialize`, `tools/list`) is answered at once, so a slow scan never holds it back.
+ */
+export function serve(input: Readable, output: Writable, root: string, version: string, serveOptions: ServeOptions = {}): Promise<void> {
+  const options: ServeOptions = { ...serveOptions, running: serveOptions.running ?? new Set() };
   return new Promise((resolve) => {
     let buffer = '';
     let skipping = false;
     let finished = false;
     let broken = false;
     let queue: Promise<void> = Promise.resolve();
+    let immediate: Promise<void> = Promise.resolve();
     // Input over: answer what is queued, then resolve.
     const finish = () => {
       if (finished) return;
       finished = true;
-      void queue.then(() => resolve());
+      void Promise.all([queue, immediate]).then(() => resolve());
     };
     // A client that goes away (EPIPE on stdout, a broken stdin) ends the server; it never crashes it.
     output.on('error', () => {
@@ -321,23 +369,29 @@ export function serve(input: Readable, output: Writable, root: string, version: 
     };
     const onLine = (line: string) => {
       if (broken || line.trim() === '') return;
+      let message: unknown;
+      try {
+        message = JSON.parse(line);
+      } catch {
+        send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } });
+        return;
+      }
+      if (!Array.isArray(message) && !(isObject(message) && message.method === 'tools/call')) {
+        // Not a tool call: answer now, ahead of any tool call still running.
+        const now = handle(message, root, version, options).then(send).catch(() => undefined);
+        immediate = Promise.all([immediate, now]).then(() => undefined);
+        return;
+      }
       const run = async () => {
-        let message: unknown;
-        try {
-          message = JSON.parse(line);
-        } catch {
-          send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } });
-          return;
-        }
         if (Array.isArray(message)) {
           if (message.length === 0) return send({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request' } });
           const out: Response[] = [];
           for (const m of message) {
-            const r = await handle(m, root, version);
+            const r = await handle(m, root, version, options);
             if (r) out.push(r);
           }
           send(out);
-        } else send(await handle(message, root, version));
+        } else send(await handle(message, root, version, options));
       };
       // One line that fails (a throw while writing) must not stop the lines after it.
       queue = queue.then(run).catch(() => undefined);

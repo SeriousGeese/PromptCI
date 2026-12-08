@@ -7,7 +7,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { PassThrough } from 'node:stream';
-import { handle, resolveInside, serve, ToolError, TOOLS, MAX_MESSAGE_BYTES } from '../src/server.js';
+import { handle, resolveInside, serve, ToolError, TOOLS, MAX_MESSAGE_BYTES, TOOL_TIMEOUT_MS } from '../src/server.js';
 import type { Response } from '../src/server.js';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from '../src/args.js';
@@ -219,6 +219,49 @@ describe('stdio transport', () => {
       { jsonrpc: '2.0', id: 4, result: {} },
     ]);
   });
+
+  it('answers a ping sent after a scan before the scan, and still answers tool calls in order', async () => {
+    const out = await exchange([
+      '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"scan","arguments":{}}}\n',
+      '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"check_command","arguments":{"command":"ls"}}}\n',
+      '{"jsonrpc":"2.0","id":3,"method":"ping"}\n',
+    ]);
+    expect(out.map((r) => (r as { id: number }).id)).toEqual([3, 1, 2]);
+  });
+
+  it('gives a tool call that runs past the timeout an error result, and moves on', async () => {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    let text = '';
+    output.on('data', (c: Buffer) => (text += c.toString('utf8')));
+    const done = serve(input, output, repo, '1', { toolTimeoutMs: 1 });
+    input.write('{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"scan","arguments":{}}}\n');
+    input.write('{"jsonrpc":"2.0","id":2,"method":"ping"}\n');
+    input.end();
+    await done;
+    const out = text.trim().split('\n').map((l) => JSON.parse(l) as { id: number; result: { isError?: boolean; content?: Array<{ text: string }> } });
+    const scan = out.find((r) => r.id === 1)!;
+    expect(scan.result.isError).toBe(true);
+    expect(scan.result.content![0]!.text).toMatch(/did not finish within 1 ms/);
+    expect(out.find((r) => r.id === 2)!.result).toEqual({});
+    expect(TOOL_TIMEOUT_MS).toBe(120_000);
+  });
+
+  it('refuses another call to a tool whose timed-out call is still running, until it ends', async () => {
+    const running = new Set<string>();
+    const call = (id: number, name: string, args: Record<string, unknown> = {}) =>
+      handle({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } }, repo, '1', { toolTimeoutMs: 1, running }) as Promise<{ result: { isError: boolean; content: Array<{ text: string }> } }>;
+    const first = await call(1, 'scan');
+    expect(first.result.content[0]!.text).toMatch(/did not finish within 1 ms/);
+    expect([...running]).toEqual(['scan']);
+    const again = await call(2, 'scan');
+    expect(again.result.isError).toBe(true);
+    expect(again.result.content[0]!.text).toBe('the last scan call timed out and is still running; try again when it finishes');
+    // Other tools are not held.
+    expect((await call(3, 'check_command', { command: 'ls' })).result.content[0]!.text).not.toMatch(/still running/);
+    await expect.poll(() => running.size, { timeout: 30_000 }).toBe(0);
+    expect((await call(4, 'scan')).result.content[0]!.text).not.toMatch(/still running/);
+  }, 60_000);
 
   it('joins a message split across chunks, and reads CRLF line endings', async () => {
     const out = await exchange(['{"jsonrpc":"2.0",', '"id":1,"meth', 'od":"ping"}\r\n{"jsonrpc":"2.0","id":2,"method":"ping"}\r', '\n']);
