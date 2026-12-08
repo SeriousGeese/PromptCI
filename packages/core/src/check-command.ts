@@ -23,7 +23,7 @@ export type CheckCommandInput = {
 };
 
 /**
- * - `ok`: nothing PromptCI checks in the command appears to be missing (`scripts` lists the
+ * - `ok`: nothing PromptCI checks in the command appears to be missing (NOT a safety verdict) (`scripts` lists the
  *   package scripts it judged; a command with nothing it checks, such as `ls`, is `ok` with none);
  * - `missing`: a script, make target or file the command needs does not appear to exist;
  * - `wrong-directory`: it appears to exist, but not where the command would run;
@@ -37,12 +37,29 @@ export type CheckCommandResult = {
   cwd: string;
   /** Package scripts the check judged, by name. */
   scripts: string[];
+  /** What the check looks at: {@link CHECK_COMMAND_CHECKED}. */
+  checked: string[];
+  /** What it never looks at, whatever the status: {@link CHECK_COMMAND_NOT_CHECKED}. */
+  notChecked: string[];
+  /** What `ok` means, in one sentence, for a caller that reads only the status. */
+  note: string;
   /** What it found, worded as a scan words it. Empty when `ok`. */
   findings: Array<{ title: string; summary: string; recommendation: string }>;
 };
 
 /** Longer commands are refused. */
 export const CHECK_COMMAND_MAX_LENGTH = 2000;
+/** What `checkCommand` checks: that these exist where the command would run. */
+export const CHECK_COMMAND_CHECKED = ['package-scripts', 'make-targets', 'repository-files'] as const;
+/**
+ * What it never checks. `ok` is not a safety verdict: `rm -rf /`, `sudo …`,
+ * `curl … | sh` and `git push --force` are `ok` when nothing they name is missing.
+ */
+export const CHECK_COMMAND_NOT_CHECKED = ['safety', 'side-effects', 'system-commands', 'paths-outside-repository', 'arguments'] as const;
+/** The `note` on every result. */
+export const CHECK_COMMAND_NOTE =
+  'ok means the scripts, make targets and repository files the command names exist where it would run. ' +
+  'It is not a safety check: a destructive or untrusted command is ok when nothing it names is missing.';
 
 /** The name the command is checked under. Nothing is written. */
 const PROBE_FILE = '.promptci-check-command.md';
@@ -78,13 +95,16 @@ export function checkCommandIn(context: RepoContext, command: string, cwd = '.')
   if (text === '') throw new TypeError('command must not be empty');
   if (text.length > CHECK_COMMAND_MAX_LENGTH) throw new TypeError(`command is longer than ${CHECK_COMMAND_MAX_LENGTH} characters`);
   if (/[\r\n]/.test(text)) throw new TypeError('command must be one line');
+  // Three backticks or tildes could end the probe's fence early and hide the command from the check.
+  if (/`{3}|~{3}/.test(text)) throw new TypeError('command must not contain a code fence (``` or ~~~)');
   const dir = path.posix.normalize(cwd.replace(/\\/g, '/')).replace(/\/+$/, '') || '.';
   if (path.posix.isAbsolute(dir) || dir === '..' || dir.startsWith('../') || /^[A-Za-z]:/.test(dir)) {
     throw new TypeError('cwd must be a directory inside the repository');
   }
-  if (/[\s'"`$;&|<>()*?[\]{}~!#]/.test(dir)) throw new TypeError('cwd must be a plain relative path');
+  // Spaces are allowed (the directory is quoted below); other whitespace and shell syntax are not.
+  if (/[^\S ]|['"`$;&|<>()*?[\]{}~!#%]/.test(dir)) throw new TypeError('cwd must be a plain relative path');
   // One line in a closed shell fence: read exactly as a documented command is.
-  const line = dir === '.' ? text : `cd ${dir} && ${text}`;
+  const line = dir === '.' ? text : `cd '${dir}' && ${text}`;
   const probe = probeFile(context, `\`\`\`bash\n${line}\n\`\`\`\n`);
   const analysis = analyzeCommands({ ...context, files: [probe] });
   const judged = analysis.evaluatedScripts.get(probe.path) ?? new Set<string>();
@@ -94,6 +114,9 @@ export function checkCommandIn(context: RepoContext, command: string, cwd = '.')
     command: text,
     cwd: dir,
     scripts,
+    checked: [...CHECK_COMMAND_CHECKED],
+    notChecked: [...CHECK_COMMAND_NOT_CHECKED],
+    note: CHECK_COMMAND_NOTE,
     findings: analysis.issues.map((i) => ({ title: i.title, summary: i.summary, recommendation: i.recommendation })),
   };
 }

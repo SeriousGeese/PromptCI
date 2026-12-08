@@ -50,6 +50,10 @@ describe('promptci-mcp binary', () => {
     expect(lines[1]!.result.structuredContent).toMatchObject({ status: 'missing' });
   });
 
+  it('starts with a node shebang, so the npm bin runs it directly', () => {
+    expect(fs.readFileSync(BIN, 'utf8').split('\n')[0]).toBe('#!/usr/bin/env node');
+  });
+
   it('exits 2 on a bad argument or a root that is not a directory', () => {
     expect(run(['--nope']).status).toBe(2);
     expect(run(['--root', path.join(repo, 'AGENTS.md')]).status).toBe(2);

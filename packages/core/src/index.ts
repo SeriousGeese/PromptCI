@@ -138,5 +138,5 @@ export { AGENT_IDS, AGENT_LABELS } from './load-model.js';
 export type { AgentId } from './load-model.js';
 
 // pcic-k1t3.9: check one command against the repository (the MCP server's check_command).
-export { checkCommand, checkCommandIn, CHECK_COMMAND_MAX_LENGTH } from './check-command.js';
+export { checkCommand, checkCommandIn, CHECK_COMMAND_MAX_LENGTH, CHECK_COMMAND_CHECKED, CHECK_COMMAND_NOT_CHECKED, CHECK_COMMAND_NOTE } from './check-command.js';
 export type { CheckCommandInput, CheckCommandResult, CheckCommandStatus } from './check-command.js';

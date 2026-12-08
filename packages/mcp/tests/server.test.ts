@@ -108,6 +108,39 @@ describe('MCP tools', () => {
     expect(result(await call(16, 'effective_context', { agent: 'nope' })).isError).toBe(true);
   });
 
+  it('check_command says ok is not a safety verdict, in the result and the server instructions', async () => {
+    const r = result(await call(30, 'check_command', { command: 'rm -rf /' })).structuredContent!;
+    expect(r).toMatchObject({ status: 'ok', notChecked: expect.arrayContaining(['safety']) });
+    expect(r.note).toMatch(/not a safety check/);
+    const init = await handle({ jsonrpc: '2.0', id: 31, method: 'initialize', params: {} }, repo, '1');
+    expect((init!.result as { instructions: string }).instructions).toMatch(/NOT a safety check/);
+    expect(TOOLS.find((t) => t.name === 'check_command')!.description).toMatch(/NOT a safety check/);
+  });
+
+  it('scans from the root and keeps only the findings under a path', async () => {
+    write('docs/AGENTS.md', '# Docs guide\n\nRun `pnpm run docs:build`.\n');
+    try {
+      const all = result(await call(32, 'scan')).structuredContent as { findings: Array<{ file: string | null }>; files: string[]; healthScore: number };
+      const docs = result(await call(33, 'scan', { path: 'docs' })).structuredContent as typeof all;
+      expect(docs.files).toEqual(['docs/AGENTS.md']);
+      expect(docs.findings.length).toBeGreaterThan(0);
+      expect(docs.findings.every((f) => f.file?.startsWith('docs/'))).toBe(true);
+      expect(docs.healthScore).toBe(all.healthScore);
+    } finally {
+      fs.rmSync(path.join(repo, 'docs/AGENTS.md'));
+    }
+  });
+
+  it('effective_context for a subdirectory includes the files above it', async () => {
+    const out = result(await call(34, 'effective_context', { path: 'docs', agent: 'claude-code' })).structuredContent as {
+      path: string;
+      agents: Array<{ contexts: Array<{ cwd: string; files: Array<{ path: string }> }> }>;
+    };
+    expect(out.path).toBe('docs');
+    const files = out.agents[0]!.contexts.flatMap((c) => c.files.map((f) => f.path));
+    expect(files).toContain('CLAUDE.md');
+  });
+
   it('reports bad arguments as tool errors, not protocol errors', async () => {
     const bad = result(await call(17, 'scan', { minSeverity: 'loud' }));
     expect(bad.isError).toBe(true);
@@ -123,10 +156,23 @@ describe('paths stay inside the root', () => {
     expect(resolveInside(repo, 'docs')).toBe(fs.realpathSync(path.join(repo, 'docs')));
     expect(resolveInside(repo, undefined)).toBe(fs.realpathSync(repo));
     expect(() => resolveInside(repo, '..')).toThrow(ToolError);
-    expect(() => resolveInside(repo, '../..')).toThrow('outside the repository');
-    expect(() => resolveInside(repo, outside)).toThrow('outside the repository');
+    expect(() => resolveInside(repo, '../..')).toThrow('no such directory in the repository');
+    expect(() => resolveInside(repo, outside)).toThrow('no such directory in the repository');
     expect(() => resolveInside(repo, 'AGENTS.md')).toThrow('not a directory');
     expect(() => resolveInside(repo, 'missing')).toThrow('no such directory');
+  });
+
+  it('answers a missing path and a path outside the root alike, so nothing outside can be probed', () => {
+    const message = (p: string) => {
+      try {
+        resolveInside(repo, p);
+      } catch (e) {
+        return (e as Error).message.replace(p, '<p>');
+      }
+      return 'resolved';
+    };
+    expect(message(outside)).toBe(message(path.join(outside, 'does-not-exist')));
+    expect(message('../no-such-sibling')).toBe(message(path.relative(repo, outside)));
   });
 
   it('refuses a link that leads out of the root', (ctx) => {
@@ -136,11 +182,11 @@ describe('paths stay inside the root', () => {
       ctx.skip(); // no permission to make links here
       return;
     }
-    expect(() => resolveInside(repo, 'escape')).toThrow('outside the repository');
+    expect(() => resolveInside(repo, 'escape')).toThrow('no such directory in the repository');
   });
 
   it('refuses a scan or a check outside the root through the tools', async () => {
-    expect(result(await call(21, 'scan', { path: '..' })).content[0]!.text).toMatch(/outside the repository/);
+    expect(result(await call(21, 'scan', { path: '..' })).content[0]!.text).toMatch(/no such directory in the repository/);
     expect(result(await call(22, 'check_command', { command: 'ls', cwd: '../..' })).isError).toBe(true);
   });
 });
@@ -172,6 +218,44 @@ describe('stdio transport', () => {
       [{ jsonrpc: '2.0', id: 3, result: {} }],
       { jsonrpc: '2.0', id: 4, result: {} },
     ]);
+  });
+
+  it('joins a message split across chunks, and reads CRLF line endings', async () => {
+    const out = await exchange(['{"jsonrpc":"2.0",', '"id":1,"meth', 'od":"ping"}\r\n{"jsonrpc":"2.0","id":2,"method":"ping"}\r', '\n']);
+    expect(out).toEqual([{ jsonrpc: '2.0', id: 1, result: {} }, { jsonrpc: '2.0', id: 2, result: {} }]);
+  });
+
+  it('refuses id null, and answers nothing to a tools/call sent as a notification', async () => {
+    const out = await exchange([
+      '{"jsonrpc":"2.0","id":null,"method":"ping"}\n',
+      '{"jsonrpc":"2.0","method":"tools/call","params":{"name":"scan","arguments":{}}}\n',
+      '{"jsonrpc":"2.0","id":3,"method":"ping"}\n',
+    ]);
+    expect(out).toEqual([
+      { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request: id must be a string or number' } },
+      { jsonrpc: '2.0', id: 3, result: {} },
+    ]);
+  });
+
+  it('keeps serving after a write throws, and ends quietly when the output breaks', async () => {
+    const input = new PassThrough();
+    const written: string[] = [];
+    let calls = 0;
+    const output = new PassThrough();
+    output.write = ((chunk: string) => {
+      calls++;
+      if (calls === 1) throw new Error('write failed');
+      written.push(chunk);
+      return true;
+    }) as typeof output.write;
+    const done = serve(input, output, repo, '1');
+    input.write('{"jsonrpc":"2.0","id":1,"method":"ping"}\n{"jsonrpc":"2.0","id":2,"method":"ping"}\n');
+    await new Promise((r) => setTimeout(r, 20));
+    output.emit('error', Object.assign(new Error('EPIPE'), { code: 'EPIPE' }));
+    input.write('{"jsonrpc":"2.0","id":3,"method":"ping"}\n');
+    input.end();
+    await done; // resolves: no crash, no unhandled rejection
+    expect(written.map((w) => (JSON.parse(w) as { id: number }).id)).toEqual([2]);
   });
 
   it('answers a line that is not JSON with a parse error and keeps serving', async () => {

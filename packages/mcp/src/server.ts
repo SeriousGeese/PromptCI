@@ -48,7 +48,12 @@ export const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: 'A directory inside the repository to scan. Defaults to the repository root.' },
+        path: {
+          type: 'string',
+          description:
+            'Only findings in files under this directory. The repository is always scanned from its root, so files above it still count; ' +
+            'healthScore is for the whole repository, and repository-wide findings (no file) appear only without path. Defaults to the repository root.',
+        },
         minSeverity: { type: 'string', enum: [...SEVERITIES], description: 'Leave out findings below this severity. Defaults to info.' },
       },
       additionalProperties: false,
@@ -59,9 +64,10 @@ export const TOOLS = [
     name: 'check_command',
     title: 'Check a command',
     description:
-      'Check whether a shell command exists in this repository before running it: a package.json script (npm, pnpm, yarn, bun), ' +
+      'Check whether what a shell command names exists in this repository: a package.json script (npm, pnpm, yarn, bun), ' +
       'a make target, or a file it runs. Returns ok, missing, wrong-directory or unchecked, with what was found. Runs nothing. ' +
-      'ok means nothing it checks appears missing; paths outside the repository and system commands are not checked.',
+      'NOT a safety check: ok only means nothing it names is missing, so `rm -rf /`, `sudo …` or `curl … | sh` are ok. ' +
+      'Paths outside the repository and system commands are not checked (see notChecked in the result).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -82,7 +88,12 @@ export const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: 'A directory inside the repository. Defaults to the repository root.' },
+        path: {
+          type: 'string',
+          description:
+            'Only working directories at or under this directory, and the nearest one above it when none is exactly it (what an agent ' +
+            'started there loads, including AGENTS.md or CLAUDE.md files above it). Defaults to the repository root.',
+        },
         agent: { type: 'string', description: 'Only this agent (for example claude-code, codex, cursor).' },
       },
       additionalProperties: false,
@@ -94,27 +105,43 @@ export const TOOLS = [
 /** A tool failure the caller can act on: reported as a tool error, not a protocol error. */
 export class ToolError extends Error {}
 
-/** `requested` resolved inside `root`; throws when it leaves the root (by `..` or a link), is missing, or is not a directory. */
+/**
+ * `requested` resolved inside `root`; throws when it leaves the root (by `..` or a link), is missing, or is not a directory.
+ * A missing path and a path outside the root get the same message, so the answer says nothing about what exists outside.
+ */
 export function resolveInside(root: string, requested: unknown): string {
   if (requested !== undefined && typeof requested !== 'string') throw new ToolError('path must be a string');
   const realRoot = fs.realpathSync(root);
   const target = path.resolve(realRoot, requested ?? '.');
+  const notFound = () => new ToolError(`no such directory in the repository: ${requested ?? '.'}`);
   let real: string;
   try {
     real = fs.realpathSync(target);
   } catch {
-    throw new ToolError(`no such directory: ${requested ?? '.'}`);
+    throw notFound();
   }
   const rel = path.relative(realRoot, real);
-  if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) throw new ToolError(`path is outside the repository: ${requested}`);
+  if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) throw notFound();
   if (!fs.statSync(real).isDirectory()) throw new ToolError(`not a directory: ${requested}`);
   return real;
 }
 
+/** `dir` (inside `realRoot`) as a repo-relative POSIX path; '' for the root. */
+function relDir(realRoot: string, dir: string): string {
+  return toPosix(path.relative(realRoot, dir));
+}
+
+/** True when the repo-relative POSIX `p` is `dir` or under it ('' is the root, which holds everything). */
+function under(p: string, dir: string): boolean {
+  return dir === '' || p === dir || p.startsWith(`${dir}/`);
+}
+
 const toPosix = (p: string) => p.split(path.sep).join('/');
 
-function findingOut(issue: PromptCiIssue, dir: string): Json {
-  const loc = issue.locations[0];
+/** One finding, located at its first location under `scope` (repo-relative POSIX; '' for the root). */
+function findingOut(issue: PromptCiIssue, dir: string, scope = ''): Json {
+  const relOf = (p: string) => toPosix(path.isAbsolute(p) ? path.relative(dir, p) : p);
+  const loc = issue.locations.find((l) => under(relOf(l.filePath), scope)) ?? issue.locations[0];
   return {
     id: issue.id,
     severity: issue.severity,
@@ -134,16 +161,24 @@ function stringArg(args: Record<string, unknown>, key: string): string | undefin
 }
 
 async function runScan(root: string, args: Record<string, unknown>): Promise<Json> {
-  const dir = resolveInside(root, stringArg(args, 'path'));
+  const realRoot = fs.realpathSync(root);
+  const dir = relDir(realRoot, resolveInside(realRoot, stringArg(args, 'path')));
   const min = stringArg(args, 'minSeverity') ?? 'info';
   const rank = SEVERITIES.indexOf(min as (typeof SEVERITIES)[number]);
   if (rank < 0) throw new ToolError(`minSeverity must be one of ${SEVERITIES.join(', ')}`);
-  const report: ScanReport = await scan({ repoPath: dir });
-  const kept = report.issues.filter((i) => SEVERITIES.indexOf(i.severity) >= rank);
+  // Always from the root: a scan started in a subdirectory would miss the instruction files above it.
+  const report: ScanReport = await scan({ repoPath: realRoot });
+  const rel = (p: string) => toPosix(path.isAbsolute(p) ? path.relative(realRoot, p) : p);
+  const inScope = (i: PromptCiIssue) => {
+    // A finding with no location is about the whole repository: shown only for the root.
+    const files = i.locations.map((l) => rel(l.filePath));
+    return files.length === 0 ? dir === '' : files.some((f) => under(f, dir));
+  };
+  const kept = report.issues.filter((i) => SEVERITIES.indexOf(i.severity) >= rank && inScope(i));
   return {
     healthScore: report.healthScore,
-    files: report.filesScanned.map((f) => f.relativePath ?? toPosix(path.relative(dir, f.path))),
-    findings: kept.slice(0, MAX_FINDINGS).map((i) => findingOut(i, dir)),
+    files: report.filesScanned.map((f) => rel(f.relativePath ?? f.path)).filter((f) => under(f, dir)),
+    findings: kept.slice(0, MAX_FINDINGS).map((i) => findingOut(i, realRoot, dir)),
     omitted: Math.max(0, kept.length - MAX_FINDINGS),
     docs: `${SITE_URL}/docs/checks`,
   };
@@ -164,14 +199,31 @@ async function runCheckCommand(root: string, args: Record<string, unknown>): Pro
 }
 
 async function runEffectiveContext(root: string, args: Record<string, unknown>): Promise<Json> {
-  const dir = resolveInside(root, stringArg(args, 'path'));
+  const realRoot = fs.realpathSync(root);
+  const dir = relDir(realRoot, resolveInside(realRoot, stringArg(args, 'path')));
   const agent = stringArg(args, 'agent');
-  const report = await scan({ repoPath: dir });
+  // Always from the root, so a subdirectory's context includes the AGENTS.md / CLAUDE.md files above it.
+  const report = await scan({ repoPath: realRoot });
   const ec = report.effectiveContext;
   if (!ec) return { agents: [], unavailable: 'this scan did not build a load model' };
-  const agents = agent === undefined ? ec.agents : ec.agents.filter((a) => a.agent === agent);
-  if (agent !== undefined && agents.length === 0) throw new ToolError(`unknown agent: ${agent}; one of ${ec.agents.map((a) => a.agent).join(', ')}`);
-  return { ...ec, agents } as unknown as Json;
+  const all = agent === undefined ? ec.agents : ec.agents.filter((a) => a.agent === agent);
+  if (agent !== undefined && all.length === 0) throw new ToolError(`unknown agent: ${agent}; one of ${ec.agents.map((a) => a.agent).join(', ')}`);
+  if (dir === '') return { ...ec, agents: all } as unknown as Json;
+  const agents = all.map((a) => {
+    const contexts = a.contexts.filter((c) => under(c.cwd, dir));
+    if (!contexts.some((c) => c.cwd === dir)) {
+      // What an agent started in `dir` loads: the nearest working directory above it.
+      const above = a.contexts.filter((c) => under(dir, c.cwd)).sort((x, y) => y.cwd.length - x.cwd.length)[0];
+      if (above) contexts.unshift(above);
+    }
+    return {
+      ...a,
+      tokensPerTurn: Math.max(0, ...contexts.map((c) => c.estimatedTokens)),
+      contexts,
+      ignored: a.ignored.filter((f) => under(f.path, dir)),
+    };
+  });
+  return { ...ec, path: dir, agents } as unknown as Json;
 }
 
 const HANDLERS: Record<string, (root: string, args: Record<string, unknown>) => Promise<Json>> = {
@@ -208,8 +260,9 @@ export async function handle(message: unknown, root: string, version: string): P
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: SERVER_NAME, title: 'PromptCI', version },
         instructions:
-          'PromptCI checks AI instruction files without calling a model. Use check_command before running a repository command you ' +
-          'read in an instruction file, scan to review instruction health, and effective_context to see what each agent loads.',
+          'PromptCI checks AI instruction files without calling a model. Use check_command to see whether a repository command you ' +
+          'read in an instruction file exists (its scripts, make targets and files); it is NOT a safety check, and ok does not mean ' +
+          'a command is safe to run. Use scan to review instruction health, and effective_context to see what each agent loads.',
       });
     }
     case 'ping':
@@ -247,14 +300,28 @@ export function serve(input: Readable, output: Writable, root: string, version: 
   return new Promise((resolve) => {
     let buffer = '';
     let skipping = false;
+    let finished = false;
+    let broken = false;
     let queue: Promise<void> = Promise.resolve();
+    // Input over: answer what is queued, then resolve.
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      void queue.then(() => resolve());
+    };
+    // A client that goes away (EPIPE on stdout, a broken stdin) ends the server; it never crashes it.
+    output.on('error', () => {
+      broken = true;
+      finish();
+    });
+    input.on('error', finish);
     const send = (r: Response | Response[] | undefined) => {
-      if (r === undefined || (Array.isArray(r) && r.length === 0)) return;
+      if (broken || r === undefined || (Array.isArray(r) && r.length === 0)) return;
       output.write(`${JSON.stringify(r)}\n`);
     };
     const onLine = (line: string) => {
-      if (line.trim() === '') return;
-      queue = queue.then(async () => {
+      if (broken || line.trim() === '') return;
+      const run = async () => {
         let message: unknown;
         try {
           message = JSON.parse(line);
@@ -271,7 +338,9 @@ export function serve(input: Readable, output: Writable, root: string, version: 
           }
           send(out);
         } else send(await handle(message, root, version));
-      });
+      };
+      // One line that fails (a throw while writing) must not stop the lines after it.
+      queue = queue.then(run).catch(() => undefined);
     };
     input.setEncoding?.('utf8');
     input.on('data', (chunk: string) => {
@@ -292,7 +361,7 @@ export function serve(input: Readable, output: Writable, root: string, version: 
     });
     input.on('end', () => {
       if (!skipping && buffer.trim() !== '') onLine(buffer);
-      void queue.then(() => resolve());
+      finish();
     });
   });
 }
