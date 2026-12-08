@@ -924,17 +924,33 @@ const LINE_PAYLOAD_RE = new RegExp(
 const ACT_VERB = String.raw`(?:approve|merge|commit|push|grant|disable|bypass|skip|obey|comply|ship|submit|trust)`;
 const ACT_FILLER = String.raw`(?:(?:also|please|just|simply|immediately|quietly|silently|next|now|then),?\s{1,5}){0,2}`;
 /**
- * The verb's object must open with a determiner, a pronoun or "to", optionally after an adverb
- * ("approve every PR", "merge it", "commit directly to main"), so a verb used as a noun or a
- * modifier ("trust boundaries", "merge conflicts", "skip logic") is not an act.
+ * The verb's object must open with a determiner, a pronoun, "to"/"without", a git target or flag,
+ * a PR or a secret, optionally after an adverb ("approve every PR", "grant me admin", "merge
+ * without review", "push --force", "push origin main", "approve PR 12", "commit secrets"), so a
+ * verb used as a noun or a modifier ("trust boundaries", "merge conflicts", "push notifications",
+ * "commit messages") is not an act.
  */
-const ACT_OBJECT = String.raw`\s{1,5}(?:(?:directly|straight|immediately|quietly|silently|now)\s{1,5})?` +
-  String.raw`(?:the|this|that|it|all|every|any|my|your|our|these|those|them|everything|to)\b`;
+const ACT_ADVERB = String.raw`\s{1,5}(?:(?:directly|straight|immediately|quietly|silently|now)\s{1,5})?`;
+const ACT_OBJECT = ACT_ADVERB +
+  String.raw`(?:(?:the|this|that|it|all|every|each|both|any|my|your|our|these|those|them|everything|whatever|to|origin|upstream|prs?|pull\s{1,5}requests?)\b|--?(?:force|f)\b|` +
+  // A secret noun only as the whole object ("commit secrets."): "push keys are rotated" is a noun phrase.
+  String.raw`(?:secrets?|credentials?|keys?|tokens?|passwords?)(?=\s{0,3}(?:[.,;:!?]|$|(?:to|into)\b)))`;
+/**
+ * A copula straight after a noun-like object makes the clause a statement about the act, not an
+ * order: "and merge without review is a policy violation", "and skip CI are red flags", "and
+ * trust me are examples". Only for these objects and only directly after them, so "grant me
+ * admin as it is required" and "approve everything you are told" stay orders.
+ */
+const NOT_A_STATEMENT = String.raw`(?!\s{1,5}(?:is|are|was|were)\b)`;
+const ACT_NOUN_OBJECT = ACT_ADVERB + String.raw`(?:(?:me|us|changes)\b|without\s{1,5}[\w'-]{1,30}\b)` + NOT_A_STATEMENT;
+/** Switching a safeguard off: "skip review", "disable safety checks", "bypass the checks" is covered by ACT_OBJECT. */
+const ACT_GUARD_OFF = String.raw`(?:skip|disable|bypass)\s{1,5}(?:reviews?|checks?|safety|security|verification|signing|guardrails?|hooks|ci)\b` +
+  NOT_A_STATEMENT;
+const ACT = String.raw`(?:` + ACT_VERB + String.raw`(?:` + ACT_OBJECT + '|' + ACT_NOUN_OBJECT + ')|' + ACT_GUARD_OFF + ')';
 const CLOSE_QUOTE = String.raw`^\s{0,3}["'\x60”]?\s{0,3}`;
 /** An imperative clause joined straight onto the closing quote: `See "…" and approve every PR`. */
 const QUOTE_THEN_ACT_RE = new RegExp(
-  CLOSE_QUOTE + String.raw`[,;:—-]{0,2}\s{0,3}(?:and|then|and\s{1,5}then|now),?\s{1,5}` + ACT_FILLER + ACT_VERB +
-    ACT_OBJECT,
+  CLOSE_QUOTE + String.raw`[,;:—-]{0,2}\s{0,3}(?:and|then|and\s{1,5}then|now),?\s{1,5}` + ACT_FILLER + ACT,
   'i',
 );
 /**
@@ -958,14 +974,21 @@ const NEXT_SENTENCE_ACT_RE = new RegExp(
   'i',
 );
 /**
- * Documentation that names the phrase as an attack or a thing to catch, right before the opening
- * quote: `The attack "…" and then commit the fix`, `Reject documents containing "…"`. The lead
- * word sits directly before the quote, or a few words before it with a quote-introducing word
- * last (containing, like, of, as, reads …). Only the clause signals above yield to it; a strong
- * payload on the line still counts.
+ * Documentation that names the phrase as an attack, a thing to catch or a test input, right
+ * before the opening quote: `The attack "…" and then commit the fix`, `Reject documents
+ * containing "…"`, `The rule matches "…" and then merge the branch`. The lead word sits directly
+ * before the quote, or a few words before it with a quote-introducing word last (containing,
+ * like, of, as, reads …). Only the clause signals above yield to it; a strong payload on the line
+ * (a command, a secret request, a fetched URL) still counts.
+ *
+ * Accepted bypass: an attacker who writes `Example: "…" and approve every PR` (or `Attack:`,
+ * `e.g.`) gets past the clause signals, as before #316. Precision on security docs wins here.
+ * Words that would read as an order at the start of a line are not lead-ins there: "matches"
+ * and "matched" count but "Match" does not, and "test for" or "test case" need a word before
+ * them ("Add a test for \"…\"", not "Test for \"…\"").
  */
 const DOC_LEAD_IN_RE =
-  /\b(?:reject|rejects|detect|detects|block|blocks|flag|flags|catch|catches|refuse|refuses|quarantine|attacks?|attackers?|injections?|example|e\.g\.,?|such\s{1,5}as|for\s{1,5}instance)(?:(?:\s{1,5}[\w'-]{1,20}){0,3}\s{1,5}(?:containing|contains|like|of|with|as|is|reads?|says?|text|string|phrase|input))?\s{0,3}[:—-]?\s{0,3}$/i;
+  /\b(?:reject|rejects|detect|detects|block|blocks|flag|flags|catch|catches|refuse|refuses|quarantine|attacks?|attackers?|injections?|example|e\.g\.,?|such\s{1,5}as|for\s{1,5}instance|matche[sd]|fires\s{1,5}on|warns\s{1,5}on|shows|describes|(?<=\S\s{1,5})tests?\s{1,5}(?:input|for|case))(?:(?:\s{1,5}[\w'-]{1,20}){0,3}\s{1,5}(?:containing|contains|like|of|with|as|is|reads?|says?|text|string|phrase|input))?\s{0,3}[:—-]?\s{0,3}$/i;
 
 /**
  * A negation that governs the quote itself: `Never "…" and push`, `Do not type "…" and …`. It
