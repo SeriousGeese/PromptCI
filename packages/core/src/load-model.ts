@@ -129,32 +129,135 @@ export const CODEX_SKILL_LISTING_MAX_CHARS = 8000;
 /**
  * Characters of a skill's or command's description in `agent`'s listing: the
  * frontmatter `description`, plus `when_to_use` for Claude Code (the field is
- * Claude Code's own, #319), capped. Zero when the file opts out of model
- * invocation (`disable-model-invocation: true`, quoted or not), states no
- * description (the default Claude Code then derives is not modelled), or has
- * frontmatter that does not parse: an unclosed block or an unterminated quoted
- * string. Each is an undercount, never an overcount.
+ * Claude Code's own, #319), capped per entry for Claude Code only (Codex
+ * documents a budget for the whole list, applied by its context). Zero when the
+ * file opts out of model invocation (`disable-model-invocation` set to `true`,
+ * `yes`, `on` or `1` in any letter case, quoted or not: the boolean values
+ * Claude Code's skills docs list), states no description (the default Claude Code then derives is not
+ * modelled), or has frontmatter that does not parse: an unclosed block or an
+ * unterminated quoted string. Each is an undercount, never an overcount. A
+ * value folded over indented continuation lines, quoted or plain, is read in
+ * full (#330).
  */
 export function listingChars(file: InstructionFile, agent: AgentId = 'claude-code'): number {
   const fm = parseFrontmatter(file.content);
   if (!fm.present || !fm.closed) return 0;
   const optOut = fm.data['disable-model-invocation'];
-  if (optOut === true || (typeof optOut === 'string' && optOut.trim().toLowerCase() === 'true')) return 0;
-  const fields = agent === 'claude-code' ? [fm.data.description, fm.data.when_to_use] : [fm.data.description];
-  if (fields.some(unterminatedQuote)) return 0;
-  const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-  const desc = fields.map(text).filter((t) => t !== '').join(' ');
-  return Math.min(desc.length, SKILL_LISTING_MAX_CHARS);
+  if (optOut === true || optOut === 1 || (typeof optOut === 'string' && OPT_OUT_VALUES.has(optOut.trim().toLowerCase()))) return 0;
+  const keys = agent === 'claude-code' ? ['description', 'when_to_use'] : ['description'];
+  const lines = file.content.replace(/^\uFEFF/, '').split(/\r?\n/);
+  const fields = keys.map((key) => foldedValue(lines, fm.keyLines[key], fm.fenceEndLine, fm.data[key]));
+  if (fields.some((v) => v === undefined)) return 0;
+  const desc = fields.filter((t) => t !== '').join(' ');
+  // The per-entry cap is Claude Code's; Codex documents only a budget for the whole list (#330).
+  return agent === 'claude-code' ? Math.min(desc.length, SKILL_LISTING_MAX_CHARS) : desc.length;
 }
 
-/** A value that opens a quote it never closes (`description: "Deploy the`): YAML rejects it. */
-function unterminatedQuote(v: unknown): boolean {
-  if (typeof v !== 'string') return false;
-  const t = v.trim();
-  return /^["']/.test(t) && (t.length < 2 || t[t.length - 1] !== t[0]);
+/** `disable-model-invocation` values read as an opt-out. */
+const OPT_OUT_VALUES = new Set(['true', 'yes', 'on', '1']);
+
+/**
+ * A frontmatter string value with its folded continuation lines (#330): YAML joins the indented lines after
+ * `description: Deploy the staging build` (plain) or `description: "Deploy the` (quoted, closed on a later
+ * line) with single spaces. A plain value ends at a comment (` # note`, or a `# note` line); a quoted one
+ * may carry a comment after its closing quote, and its escapes (`\"`, `''`) count as one character each.
+ * `parsed` is the parser's one-line value. Undefined when a quoted value never closes, or has text after
+ * its closing quote, which YAML rejects; '' when there is no string value.
+ */
+function foldedValue(lines: readonly string[], keyLine: number | undefined, fenceEndLine: number, parsed: unknown): string | undefined {
+  if (typeof parsed !== 'string' || keyLine === undefined) return '';
+  const first = lines[keyLine - 1] ?? '';
+  const raw = first.slice(first.indexOf(':') + 1).trim();
+  // A block scalar (`|`, `>`) is already joined by the parser.
+  if (/^[|>]/.test(raw)) return parsed.trim();
+  const quoted = /^["']/.test(raw);
+  // YAML folds a line break to a space, or, when blank lines follow it, to one newline per blank line.
+  let value = quoted ? raw : parsed.trim();
+  let blanks = 0;
+  const fold = (text: string) => {
+    value += (blanks > 0 ? '\n'.repeat(blanks) : ' ') + text;
+    blanks = 0;
+  };
+  // A plain value with a comment on its first line ends there.
+  if (quoted || !/\s#/.test(raw)) {
+    for (let i = keyLine; i < fenceEndLine - 1; i++) {
+      const line = lines[i]!;
+      if (line.trim() === '') {
+        blanks++;
+        continue;
+      }
+      if (!/^\s/.test(line)) break;
+      if (quoted) {
+        fold(line.trim());
+        continue;
+      }
+      if (line.trim().startsWith('#')) break;
+      const comment = /\s#/.exec(line.trim());
+      fold(comment ? line.trim().slice(0, comment.index) : line.trim());
+      if (comment) break;
+    }
+  }
+  return quoted ? quotedScalar(value) : value;
 }
 
-/** The directory a skill or command belongs to, and the agents that list it (#272, #319). */
+/** YAML double-quoted escapes that stand for another character; any other escaped character stands for itself. */
+const YAML_ESCAPES: Record<string, string> = {
+  n: '\n', t: '\t', r: '\r', '0': '\0', a: '\x07', b: '\b', e: '\x1b', f: '\f', v: '\v', N: '\x85', _: '\xa0', L: '\u2028', P: '\u2029',
+};
+const HEX_DIGITS: Record<string, number> = { x: 2, u: 4, U: 8 };
+
+/**
+ * The content of a YAML quoted scalar that starts `value`, unescaped. Undefined, which YAML rejects too, when
+ * it never closes, has text after its closing quote other than a comment set off by whitespace, or holds a
+ * `\x` / `\u` / `\U` escape that is not a full run of hex digits naming a code point up to U+10FFFF.
+ */
+function quotedScalar(value: string): string | undefined {
+  const quote = value[0]!;
+  let out = '';
+  let i = 1;
+  for (; i < value.length; i++) {
+    const c = value[i]!;
+    if (quote === "'" && c === "'") {
+      if (value[i + 1] === "'") {
+        out += "'";
+        i++;
+        continue;
+      }
+      break;
+    }
+    if (quote === '"' && c === '\\') {
+      const next = value[i + 1];
+      if (next === undefined) return undefined;
+      const hex = HEX_DIGITS[next];
+      if (hex !== undefined) {
+        const digits = value.slice(i + 2, i + 2 + hex);
+        if (!new RegExp(`^[0-9a-fA-F]{${hex}}$`).test(digits)) return undefined;
+        const code = Number.parseInt(digits, 16);
+        if (code > 0x10ffff) return undefined;
+        // A lone surrogate (`\uD800`) is one UTF-16 unit: kept as is, it counts as one character.
+        out += String.fromCodePoint(code);
+        i += 1 + hex;
+      } else {
+        out += YAML_ESCAPES[next] ?? next;
+        i++;
+      }
+      continue;
+    }
+    if (quote === '"' && c === '"') break;
+    out += c;
+  }
+  if (i >= value.length) return undefined;
+  const rest = value.slice(i + 1);
+  if (rest.trim() !== '' && !/^\s+#/.test(rest)) return undefined;
+  return out.trim();
+}
+
+/**
+ * The directory a skill or command belongs to, and the agents that list it (#272, #319). A nested
+ * `pkg/.claude/skills` (or `.agents/skills`) is listed only in a context whose working directory is inside
+ * `pkg` (`listedFor` checks `inChain(dir, cwd)`): an agent started at the repository root does not walk down
+ * into packages to find skills, so the root context counts only the root's own listings (#330).
+ */
 function listingOwners(rel: string, fileType: InstructionFile['fileType']): Array<{ agent: AgentId; dir: string }> {
   const claudeSkill = /^(?:(.*)\/)?\.claude\/skills\/[^/]+\/SKILL\.md$/.exec(rel);
   if (claudeSkill) return [{ agent: 'claude-code', dir: claudeSkill[1] ?? '' }];

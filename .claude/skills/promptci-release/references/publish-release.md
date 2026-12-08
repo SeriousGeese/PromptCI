@@ -45,6 +45,11 @@ CI gates merge on a green `ci` check, so the PR cannot go green (and cannot merg
 is bumped in the same change. Bundle it here. (Confirmed on the first real release, v0.1.0 /
 PR #95, 2026-08-20.)
 
+**Release notes:** in the same PR, move the **Unreleased** entries in CHANGELOG.md under a
+`## X.Y.Z` heading. When the GitHub release is created, paste those entries above the
+auto-generated notes. The auto-generated notes list pull request titles only, so they miss
+changes in behaviour that users should know about.
+
 ## 2. Open the PR and get it merged
 
 ```bash

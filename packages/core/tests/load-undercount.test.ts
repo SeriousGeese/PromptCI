@@ -15,6 +15,7 @@ import { CODEX_SKILL_LISTING_MAX_CHARS, largestContext, listingChars, SKILL_LIST
 import type { AgentContext } from '../src/load-model.js';
 import { fileIdPath } from '../src/finding-id.js';
 import { scan } from '../src/scan.js';
+import { generateSarifReport } from '../src/sarif.js';
 import type { InstructionFile } from '../src/types.js';
 
 const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples');
@@ -84,6 +85,26 @@ describe('load model extras: fixtures (#272)', () => {
     expect(total.recommendation).toMatch(/starting with the largest files: docs\/big\.md \([\d,]+ characters, imported, not scanned\), CLAUDE\.md/);
     expect(total.filePaths.map((p) => path.basename(p)).sort()).toEqual(['CLAUDE.md', 'big.md']);
   });
+
+  it('locates an unscanned import in SARIF and still lets the scanned file suppress the total (#330)', async () => {
+    const big = 'Keep request handlers thin and test every branch. '.repeat(1200);
+    const files = { 'CLAUDE.md': '# X\n\nRun `pnpm test`.\n\n@docs/big.md\n', 'docs/big.md': big };
+    const report = await scan({ repoPath: repo(files) });
+    const sarif = JSON.parse(generateSarifReport(report, '0.0.0')) as {
+      runs: Array<{ results: Array<{ ruleId: string; message: { text: string }; locations: Array<{ physicalLocation: { artifactLocation: { uri: string } } }> }> }>;
+    };
+    const result = sarif.runs[0]!.results.find((r) => r.ruleId === 'context_bloat' && r.message.text.startsWith('Total is'))!;
+    expect(result.locations.map((l) => l.physicalLocation.artifactLocation.uri).sort()).toEqual(['CLAUDE.md', 'docs/big.md']);
+    // An annotation in the scanned importer suppresses it; the unscanned file is never read for annotations.
+    const suppressed = await scan({
+      repoPath: repo({ ...files, 'CLAUDE.md': '<!-- promptci-ignore: context_bloat reason: the imported notes are intentional -->\n' + files['CLAUDE.md'] }),
+    });
+    expect(suppressed.issues.find((i) => i.id === 'context-bloat-total')).toBeUndefined();
+    const inImport = await scan({
+      repoPath: repo({ ...files, 'docs/big.md': '<!-- promptci-ignore: context_bloat reason: intentional -->\n' + big }),
+    });
+    expect(inImport.issues.find((i) => i.id === 'context-bloat-total')).toBeDefined();
+  });
 });
 
 describe('load model extras: imports outside discovery (#272)', () => {
@@ -101,6 +122,22 @@ describe('load model extras: imports outside discovery (#272)', () => {
     chain.forEach((n, i) => (files[`docs/${n}.md`] = `# ${n}\n${i + 1 < chain.length ? `@${chain[i + 1]}.md\n` : ''}`));
     const claude = (await contextsOf(repo(files))).find((c) => c.agent === 'claude-code')!;
     expect(claude.external!.map(fileIdPath)).toEqual(['docs/a.md', 'docs/b.md', 'docs/c.md', 'docs/d.md']);
+  });
+
+  it('follows the imports of a scanned file the chain reaches, in the same hop count (#330)', async () => {
+    const contexts = await contextsOf(
+      repo({
+        'CLAUDE.md': '# X\n\n@docs/a.md\n',
+        'docs/a.md': '# a\n@b.md\n',
+        'docs/b.md': '# b\n@../README.md\n',
+        'README.md': '# Readme\n\n@docs/c.md\n',
+        'docs/c.md': '# c\n@d.md\n',
+        'docs/d.md': '# d, hop 5: past Claude Code\'s four\n',
+      }),
+    );
+    const claude = contexts.find((c) => c.agent === 'claude-code')!;
+    expect(claude.external!.map(fileIdPath)).toEqual(['docs/a.md', 'docs/b.md', 'docs/c.md']);
+    expect(claude.files.map(fileIdPath)).toContain('README.md');
   });
 
   it('reads nothing outside the root, under an excluded path, or that is not a file', async () => {
@@ -137,6 +174,86 @@ describe('load model extras: skill and command listings (#272)', () => {
     expect(listingChars(f('---\nname: s\ndescription: Do the thing.\n\nBody text.\n'))).toBe(0);
     expect(listingChars(f(skill('"Do the thing.')))).toBe(0);
     expect(listingChars(f(skill('"Do the thing."')))).toBe('Do the thing.'.length);
+  });
+
+  it('reads CRLF and BOM skill files like LF ones (#330)', () => {
+    const f = (content: string) => ({ content } as InstructionFile);
+    const lf = skill('Do the thing.', 'when_to_use: When asked.\n');
+    const expected = 'Do the thing. When asked.'.length;
+    expect(listingChars(f(lf.replace(/\n/g, '\r\n')))).toBe(expected);
+    expect(listingChars(f('\uFEFF' + lf))).toBe(expected);
+    expect(listingChars(f('\uFEFF' + lf.replace(/\n/g, '\r\n')))).toBe(expected);
+    expect(listingChars(f(skill('Do the thing.', 'disable-model-invocation: true\n').replace(/\n/g, '\r\n')))).toBe(0);
+  });
+
+  it('reads a description folded over continuation lines, quoted or plain (#330)', () => {
+    const f = (content: string) => ({ content } as InstructionFile);
+    const full = 'Deploy the staging build when the user asks to ship.';
+    expect(listingChars(f(skill('"Deploy the staging build\n  when the user asks to ship."')))).toBe(full.length);
+    expect(listingChars(f(skill("'Deploy the staging build\n  when the user asks to ship.'")))).toBe(full.length);
+    expect(listingChars(f(skill('Deploy the staging build\n  when the user asks to ship.')))).toBe(full.length);
+    expect(listingChars(f(skill('Deploy the staging build\n  when the user asks to ship.', 'when_to_use: Ship\n  requests.\n')))).toBe(`${full} Ship requests.`.length);
+    // Still unterminated after its continuation lines: YAML rejects it.
+    expect(listingChars(f(skill('"Deploy the staging build\n  when the user asks to ship.')))).toBe(0);
+    // A block scalar and a one-line value are read as before.
+    expect(listingChars(f(skill('>\n  Deploy the staging build\n  when the user asks to ship.')))).toBe(full.length);
+    expect(listingChars(f(skill('Do the thing.')))).toBe('Do the thing.'.length);
+  });
+
+  it('reads yes / on / 1 in any letter case as an opt-out of model invocation (#330)', () => {
+    const f = (content: string) => ({ content } as InstructionFile);
+    for (const v of ['yes', 'Yes', 'YES', 'on', 'On', '"yes"', "'ON'", '1', '"1"', 'TRUE', 'True']) {
+      expect(listingChars(f(skill('Do the thing.', `disable-model-invocation: ${v}\n`)))).toBe(0);
+    }
+    for (const v of ['no', 'off', 'false', '0', 'No', 'OFF']) {
+      expect(listingChars(f(skill('Do the thing.', `disable-model-invocation: ${v}\n`)))).toBe('Do the thing.'.length);
+    }
+  });
+
+  it('caps each entry at 1,536 characters for Claude Code only (#330)', () => {
+    const file = { content: skill('d'.repeat(2000)) } as InstructionFile;
+    expect(listingChars(file, 'claude-code')).toBe(SKILL_LISTING_MAX_CHARS);
+    expect(listingChars(file, 'codex')).toBe(2000);
+    expect(listingChars(file, 'gemini-cli')).toBe(2000);
+  });
+
+  it('reads quoted-scalar escapes, a comment after the closing quote, and a comment that ends a plain value (#330)', () => {
+    const f = (content: string) => ({ content } as InstructionFile);
+    expect(listingChars(f(skill('"a \\"q\\" b"')))).toBe('a "q" b'.length);
+    expect(listingChars(f(skill("'it''s here'")))).toBe("it's here".length);
+    expect(listingChars(f(skill('"tab\\there \\u00e9"')))).toBe('tab\there \u00e9'.length);
+    expect(listingChars(f(skill('"abc" # a comment')))).toBe(3);
+    expect(listingChars(f(skill("'abc'   # a comment")))).toBe(3);
+    expect(listingChars(f(skill('"abc" trailing text')))).toBe(0);
+    expect(listingChars(f(skill('"ends in an escaped quote\\"')))).toBe(0);
+    // A comment line or an inline comment ends a plain multi-line value.
+    expect(listingChars(f(skill('Deploy the build\n  # not part of it\n  nor this')))).toBe('Deploy the build'.length);
+    expect(listingChars(f(skill('Deploy the build\n  when asked # note\n  nor this')))).toBe('Deploy the build when asked'.length);
+    expect(listingChars(f(skill('Deploy the build # note\n  nor this')))).toBe('Deploy the build'.length);
+    // Inside quotes a # is text.
+    expect(listingChars(f(skill('"Deploy # the\n  build"')))).toBe('Deploy # the build'.length);
+  });
+
+  it('reads a bad hex escape as no listing instead of throwing (#330)', () => {
+    const f = (content: string) => ({ content } as InstructionFile);
+    for (const d of ['"\\U00110000"', '"\\UFFFFFFFF"', '"\\u12"', '"\\xZZ"', '"\\u12G4"']) {
+      expect(() => listingChars(f(`---\nname: x\ndescription: ${d}\n---\n`))).not.toThrow();
+      expect(listingChars(f(`---\nname: x\ndescription: ${d}\n---\n`))).toBe(0);
+    }
+    // The top of the range and a lone surrogate are one code point each.
+    expect(listingChars(f('---\nname: x\ndescription: "\\U0010FFFF"\n---\n'))).toBe(2);
+    expect(listingChars(f('---\nname: x\ndescription: "a\\uD800b"\n---\n'))).toBe(3);
+    expect(listingChars(f('---\nname: x\ndescription: "\\u00e9\\x41"\n---\n'))).toBe(2);
+  });
+
+  it('needs whitespace before a comment after the closing quote, and folds blank lines to newlines (#330)', () => {
+    const f = (content: string) => ({ content } as InstructionFile);
+    expect(listingChars(f(skill('"abc"#c')))).toBe(0);
+    expect(listingChars(f(skill('"abc" #c')))).toBe(3);
+    // One blank line folds to one newline in place of the space; two to two.
+    expect(listingChars(f(skill('"foo\n\n  bar"')))).toBe('foo\nbar'.length);
+    expect(listingChars(f(skill('"foo\n\n\n  bar"')))).toBe('foo\n\nbar'.length);
+    expect(listingChars(f(skill('foo\n\n\n  bar')))).toBe('foo\n\nbar'.length);
   });
 
   it('counts when_to_use for Claude Code only (#319)', () => {
