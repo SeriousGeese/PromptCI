@@ -1,0 +1,326 @@
+# @promptci/core public API
+
+`@promptci/core` exports everything from one entry point, `@promptci/core`. This page splits
+those exports into two groups:
+
+- **Supported exports** are the contract. The CLI and the hosted dashboard are built on them, and
+  they change only under the [versioning policy](#versioning-policy) below.
+- **Internal exports** are exported only because the CLI, the tests or an older consumer reached
+  them once. They can change or disappear in any release. Do not build on them.
+
+Nothing is exported from a subpath, and deep imports (`@promptci/core/dist/...`) are not part
+of the API: the package's `exports` map does not allow them.
+
+`packages/core/tests/public-api.test.ts` reads the built package's root entry and fails when its
+exports differ from the two tables on this page. Adding, removing or renaming an export therefore
+means updating this page in the same change, and choosing which table the name belongs in. After
+`pnpm build`, refresh the snapshot with
+`pnpm vitest run packages/core/tests/public-api.test.ts -u` and review its diff.
+
+## Versioning policy
+
+Before 1.0:
+
+- **Removing a supported export, or changing it incompatibly** (a renamed or removed parameter or
+  field, a narrower return type, different behaviour a caller relies on) bumps the **minor**
+  version, for example 0.4.x to 0.5.0. The CHANGELOG entry for that release names the symbol and
+  says what to use instead.
+- **Adding a supported export, or a compatible change** (a new optional parameter or field) can
+  ship in a patch release.
+- **Internal exports carry no guarantee.** They can change or go in any release, but the
+  CHANGELOG still notes a removal so a consumer that reached one is not surprised.
+
+After 1.0 the usual semver rules apply: removing or breaking a supported export is a major
+release.
+
+A supported type covers its fields. A type named only inside a supported signature is covered
+through that signature even when it is not listed here.
+
+## Supported exports
+
+Kind is `value` for anything that exists at runtime (functions, constants, classes) and `type`
+for type-only exports.
+
+### Scanning
+
+Run a scan, or build the context and run the detectors yourself.
+
+| Export | Kind | What it is |
+| --- | --- | --- |
+| `scan` | value | Scans a repository and returns a `ScanReport`. The main entry point. |
+| `ScanInput` | type | What `scan`, `buildRepoContext`, `scanFiles` and `analyzeContext` take. |
+| `ScanReport` | type | What `scan` returns. |
+| `ScanReportJson` | type | The shape `generateJsonReport` writes. |
+| `buildRepoContext` | value | Reads a repository into the context `runDetectors` takes. |
+| `RepoContext` | type | The context `buildRepoContext` returns. Pass it to `runDetectors`; its fields are not supported (see below). |
+| `runDetectors` | value | Runs every built-in detector on a `RepoContext` and returns the raw findings (no suppressions or scoring). |
+| `scanFiles` | value | Finds and reads the instruction files `scan` would scan. |
+| `ScanFilesResult` | type | Result type of the scanner's file discovery. |
+| `normalizeKnownPath` | value | Normalizes one path for a `ScanInput.knownPaths` list, the way the scan does. |
+| `KnownPaths` | type | The shape of `ScanInput.knownPaths`. |
+| `selectScanPaths` | value | Chooses which paths of a file inventory a scan should read. |
+| `ScanPathEntry` | type | One inventory entry for `selectScanPaths`. |
+| `SelectScanPathsOptions` | type | Options for `selectScanPaths`. |
+| `SelectScanPathsResult` | type | Result of `selectScanPaths`. |
+| `detectProjectType` | value | Detects the project type of a repository. |
+| `PROJECT_TYPES` | value | Every `ProjectType` value. |
+| `ProjectType` | type | A project type (`typescript`, `python`, `go`, ...). |
+
+### Findings
+
+The finding type and the types its fields and the report use.
+
+| Export | Kind | What it is |
+| --- | --- | --- |
+| `PromptCiIssue` | type | One finding. |
+| `IssueCategory` | type | A finding's category. |
+| `IssueSeverity` | type | A finding's severity: `info`, `warning`, `high` or `critical`. |
+| `FixEdit` | type | One edit of a finding's fix. |
+| `FileMigration` | type | A file move or rename a fix proposes. |
+| `FingerprintBasis` | type | What a finding's fingerprint is computed from, when it differs from what is shown. |
+| `TopFix` | type | One entry of a report's top fixes. |
+| `ScanMetrics` | type | A report's metrics. |
+| `ScanTrend` | type | A report's change since the previous scan. |
+| `InstructionFile` | type | One scanned instruction file. |
+| `InstructionSection` | type | One section of an instruction file. |
+| `FileType` | type | The kind of an instruction file. |
+| `CompactFileSummary` | type | The per-file summary in `ScanReportJson`. |
+| `EffectiveContext` | type | What each agent loads, as reported in `ScanReport`. |
+| `EffectiveAgentContext` | type | One agent's part of `EffectiveContext`. |
+| `EffectiveWorkingDirectory` | type | One working directory in `EffectiveAgentContext`. |
+| `EffectiveFile` | type | One loaded file in `EffectiveContext`. |
+| `IgnoredInstructionFile` | type | A file an agent does not load, with the reason. |
+
+### Scoring
+
+| Export | Kind | What it is |
+| --- | --- | --- |
+| `computeHealthScore` | value | The 0-100 health score for a list of findings. |
+| `selectTopFixes` | value | The top fixes for a list of findings. |
+| `UNSCORED_TAG` | value | The tag on a finding that does not count toward the score. |
+| `scoreLabel` | value | The label for a score: `Healthy`, `Fair`, `Needs attention` or `Unhealthy`. |
+
+### Reports
+
+| Export | Kind | What it is |
+| --- | --- | --- |
+| `generateMarkdownReport` | value | Renders a report as Markdown. |
+| `generateJsonReport` | value | Renders a report as JSON. |
+| `generateSarifReport` | value | Renders a report as SARIF 2.1.0. |
+| `writeReport` | value | Writes the Markdown and JSON reports under `.promptci/`, archiving the previous ones. |
+| `WriteReportOptions` | type | Options for `writeReport`. |
+| `HistoryEntry` | type | One entry of the report history index. |
+
+### Baselines
+
+| Export | Kind | What it is |
+| --- | --- | --- |
+| `createBaseline` | value | Builds a baseline from findings. |
+| `filterNewIssues` | value | Splits findings into new and baselined against a baseline. |
+| `computeFingerprint` | value | A finding's fingerprint. |
+| `assertValidBaseline` | value | Throws unless a parsed value is a valid baseline. |
+| `Baseline` | type | A baseline file's contents. |
+| `BaselineEntry` | type | One baseline entry. |
+
+### Fixes
+
+| Export | Kind | What it is |
+| --- | --- | --- |
+| `applyFixRecipe` | value | Applies a finding's fix recipe and returns the file changes. |
+| `isRepairable` | value | Whether a finding has a fix recipe. |
+| `isOptInRecipe` | value | Whether a finding's recipe runs only on request. |
+| `isScriptRenameRecipe` | value | Whether a finding's recipe renames a script. |
+| `isOptInMigration` | value | Whether a finding's recipe is an opt-in file migration. |
+| `requiresOptIn` | value | Whether a finding's fix needs an explicit opt-in. |
+| `planMirrorImport` | value | Plans the edits that replace a mirrored copy of `AGENTS.md` with an import. For a finding the user picked. |
+| `MirrorImportPlan` | type | Result of `planMirrorImport`. |
+| `subsetImportCaveat` | value | The caveat text for an import that covers only part of a file. |
+| `FileChange` | type | One file change a fix makes. |
+
+### Custom rules
+
+| Export | Kind | What it is |
+| --- | --- | --- |
+| `loadCustomRules` | value | Loads `.promptci/custom-rules.json` from a repository. |
+| `parseCustomRules` | value | Validates parsed custom-rules JSON. |
+| `runCustomRules` | value | Runs custom rules over instruction files. Its optional `model` argument is internal. |
+| `CustomRulesError` | value | The error a malformed rules file throws. |
+| `CUSTOM_RULES_FILE` | value | The rules file path. |
+| `CUSTOM_RULE_TYPES` | value | Every custom rule type. |
+| `CustomRule` | type | One custom rule. |
+| `CustomRuleType` | type | A custom rule type. |
+
+### Context analysis
+
+| Export | Kind | What it is |
+| --- | --- | --- |
+| `analyzeContext` | value | Summarizes a repository's instruction context (`promptci context`). |
+| `ContextAnalysis` | type | Result of `analyzeContext`. |
+| `optimizeContext` | value | Proposes splitting volatile or large sections out of instruction files (`promptci context optimize`). |
+| `OptimizeOptions` | type | Options for `optimizeContext`. |
+| `OptimizeResult` | type | Result of `optimizeContext`. |
+| `TARGET_MODELS` | value | Every `TargetModel` name. |
+| `TargetModel` | type | A target model name for budget presets. |
+| `resolveTargetModel` | value | Resolves a target model name, or `undefined`. |
+
+### Paths and files
+
+| Export | Kind | What it is |
+| --- | --- | --- |
+| `isWithinRoot` | value | Whether a path stays inside a root. |
+| `resolveReadableWithinRoot` | value | Resolves a path to read inside a root, following symlinks, or `null`. |
+| `writeTargetWithinRoot` | value | Whether a write target stays inside a root. |
+| `PROMPTCI_GITIGNORE_BLOCK` | value | The `.gitignore` block for PromptCI's report output. |
+| `renderPromptCiGitignore` | value | That block with a given line ending. |
+
+### Single detectors and manifest readers
+
+| Export | Kind | What it is |
+| --- | --- | --- |
+| `detectInlineSecrets` | value | Runs only the inline-secrets detector on a `RepoContext`. |
+| `readPythonVersion` | value | Reads the Python version a `pyproject.toml` requires. |
+| `readPythonLibraryVersion` | value | Reads the version of one library a `pyproject.toml` requires. |
+| `ManifestVersionReading` | type | Result of the two readers above. |
+| `VersionFloor` | type | The version floor in a `ManifestVersionReading`. |
+
+### Check provenance
+
+Where each check's claims come from.
+
+| Export | Kind | What it is |
+| --- | --- | --- |
+| `CHECK_PROVENANCE` | value | Every provenance record. |
+| `provenanceFor` | value | The provenance records of one detector. |
+| `provenanceStatus` | value | What a record stands on: `repo-fact`, `sourced`, `unverified`, `contested` or `refuted`. |
+| `CheckProvenance` | type | One provenance record. |
+| `ProvenanceStatus` | type | Result of `provenanceStatus`. |
+| `ProvenanceKind` | type | A record's kind. |
+| `ProvenanceSource` | type | One source a record cites. |
+| `ProvenanceThreshold` | type | One threshold a record documents. |
+| `ProvenanceTool` | type | A tool a record applies to. |
+| `SourceStance` | type | How a source bears on a claim: `supports`, `contradicts` or `context`. |
+
+`RepoContext` is supported as a value you pass from `buildRepoContext` to `runDetectors` or
+`detectInlineSecrets`. Its fields are how the detectors see a repository and change whenever a
+detector needs something new, so reading them is not supported.
+
+## Internal exports
+
+Exported, with no stability promise. Most are single detectors, parsers and tables the scan uses
+internally. The module column names the source file in `packages/core/src/`.
+
+| Export | Kind | Module |
+| --- | --- | --- |
+| `detectActionPinning` | value | `action-pinning.ts` |
+| `extractActionUses` | value | `action-pinning.ts` |
+| `detectAgentPermissions` | value | `agent-permissions.ts` |
+| `MISSING_PRACTICES_ISSUE_ID` | value | `agent-practices.ts` |
+| `detectAgentPractices` | value | `agent-practices.ts` |
+| `AiConfigFiles` | type | `ai-config.ts` |
+| `Frontmatter` | type | `ai-config.ts` |
+| `FrontmatterValue` | type | `ai-config.ts` |
+| `discoverAiConfigFiles` | value | `ai-config.ts` |
+| `emptyAiConfigFiles` | value | `ai-config.ts` |
+| `parseFrontmatter` | value | `ai-config.ts` |
+| `legacyFingerprint` | value | `baseline.ts` |
+| `detectBuriedCriticalInstructions` | value | `buried-critical.ts` |
+| `CLOSE_MATCH_MAX_DISTANCE` | value | `close-match.ts` |
+| `CLOSE_MATCH_MIN_LENGTH` | value | `close-match.ts` |
+| `MECHANICAL_SEGMENT_MIN_LENGTH` | value | `close-match.ts` |
+| `MECHANICAL_TWO_EDIT_MIN_LENGTH` | value | `close-match.ts` |
+| `closestUniqueMatch` | value | `close-match.ts` |
+| `damerauLevenshtein` | value | `close-match.ts` |
+| `isMechanicalRename` | value | `close-match.ts` |
+| `detectCompetingTechConflicts` | value | `conflicts.ts` |
+| `detectConflicts` | value | `conflicts.ts` |
+| `detectVersionConflicts` | value | `conflicts.ts` |
+| `detectCopilotInstructions` | value | `copilot-instructions-detector.ts` |
+| `detectCrossToolParity` | value | `cross-tool-parity.ts` |
+| `detectCursorRules` | value | `cursor-rules-detector.ts` |
+| `detectDeadReferences` | value | `dead-references.ts` |
+| `detectDependencyStaleness` | value | `dependency-staleness.ts` |
+| `DetectorDefinition` | type | `detectors.ts` |
+| `detectDuplicateHeadings` | value | `duplicates.ts` |
+| `detectDuplicates` | value | `duplicates.ts` |
+| `normalizeSection` | value | `duplicates.ts` |
+| `CURSORRULES_MIGRATION_TARGET` | value | `effective-context.ts` |
+| `LOADER_TAG` | value | `effective-context.ts` |
+| `MIGRATION_TAG` | value | `effective-context.ts` |
+| `buildEffectiveContext` | value | `effective-context.ts` |
+| `isKnownFileMigration` | value | `fix-engine.ts` |
+| `resolveSafePath` | value | `fix-engine.ts` |
+| `NO_CHANGE_TAG` | value | `health-score.ts` |
+| `isScored` | value | `health-score.ts` |
+| `detectHooksSettings` | value | `hooks-settings-detector.ts` |
+| `detectInstructionHiddenText` | value | `instruction-hidden-text.ts` |
+| `AGENT_IDS` | value | `load-model.ts` |
+| `AGENT_LABELS` | value | `load-model.ts` |
+| `AgentId` | type | `load-model.ts` |
+| `BUGBOT_RULE_MAX_CHARS` | value | `loader-table.ts` |
+| `CLAUDE_MEMORY_SKIP_BYTES` | value | `loader-table.ts` |
+| `CODEX_PROJECT_DOC_MAX_BYTES` | value | `loader-table.ts` |
+| `LOADER_TABLE` | value | `loader-table.ts` |
+| `LOADER_TABLE_REVISION` | value | `loader-table.ts` |
+| `LoaderLimit` | type | `loader-table.ts` |
+| `LoaderRow` | type | `loader-table.ts` |
+| `LoaderSurface` | type | `loader-table.ts` |
+| `loaderRow` | value | `loader-table.ts` |
+| `loaderTableDateProblems` | value | `loader-table.ts` |
+| `MakefileFacts` | type | `makefile.ts` |
+| `ManifestData` | type | `manifest-consistency.ts` |
+| `detectManifestConsistency` | value | `manifest-consistency.ts` |
+| `isBelowFloor` | value | `manifest-versions.ts` |
+| `parseVersionSpec` | value | `manifest-versions.ts` |
+| `readJsLibraryVersion` | value | `manifest-versions.ts` |
+| `readNodeEngineVersion` | value | `manifest-versions.ts` |
+| `detectMcpConfig` | value | `mcp-config-detector.ts` |
+| `MODEL_BUDGETS_REVIEW_BY` | value | `model-budgets.ts` |
+| `ModelBudget` | type | `model-budgets.ts` |
+| `budgetForTargetModel` | value | `model-budgets.ts` |
+| `modelBudget` | value | `model-budgets.ts` |
+| `detectNegativeInstructionOverload` | value | `negative-instructions.ts` |
+| `realPathWithinRoot` | value | `path-containment.ts` |
+| `resolveWithinRoot` | value | `path-containment.ts` |
+| `detectProjectTypeFromContent` | value | `project-type.ts` |
+| `PROMPTCI_GITIGNORE_LINES` | value | `promptci-gitignore.ts` |
+| `PROVENANCE_MAX_AGE_DAYS` | value | `provenance/check.ts` |
+| `daysSince` | value | `provenance/check.ts` |
+| `provenanceDateProblems` | value | `provenance/check.ts` |
+| `provenanceExpiringSoon` | value | `provenance/check.ts` |
+| `provenanceProblems` | value | `provenance/check.ts` |
+| `provenanceStructureProblems` | value | `provenance/check.ts` |
+| `BehaviourEvalResult` | type | `provenance/types.ts` |
+| `PROVENANCE_TOOLS` | value | `provenance/types.ts` |
+| `isReferenceDoc` | value | `reference-docs.ts` |
+| `splitReferenceDocs` | value | `reference-docs.ts` |
+| `PackageJsonFacts` | type | `repo-context.ts` |
+| `WorkflowCommand` | type | `repo-context.ts` |
+| `WorkflowFacts` | type | `repo-context.ts` |
+| `WorkflowSource` | type | `repo-context.ts` |
+| `parsePackageJsonFacts` | value | `repo-context.ts` |
+| `archiveExistingReport` | value | `report.ts` |
+| `historyIndexPath` | value | `report.ts` |
+| `readHistoryIndex` | value | `report.ts` |
+| `detectRuleActivation` | value | `rule-activation-detector.ts` |
+| `RuleActivation` | type | `rule-activation.ts` |
+| `ruleActivation` | value | `rule-activation.ts` |
+| `parseSections` | value | `scanner.ts` |
+| `scanFilesWithAliases` | value | `scanner.ts` |
+| `SkillSupplyChainRule` | type | `skill-supply-chain.ts` |
+| `detectSkillSupplyChain` | value | `skill-supply-chain.ts` |
+| `detectSkills` | value | `skills-detector.ts` |
+| `detectSubagents` | value | `subagents-detector.ts` |
+| `SuppressionAnnotation` | type | `suppression.ts` |
+| `applySuppressions` | value | `suppression.ts` |
+| `buildValidationIssues` | value | `suppression.ts` |
+| `formatFileFindingSuppression` | value | `suppression.ts` |
+| `parseSuppressions` | value | `suppression.ts` |
+| `ADDRESSABLE_CATEGORIES` | value | `token-estimates.ts` |
+| `annotateIssueTokens` | value | `token-estimates.ts` |
+| `computeAddressableTokens` | value | `token-estimates.ts` |
+| `estimateTokens` | value | `token-estimates.ts` |
+| `INSTRUCTION_FILE_TYPES` | value | `types.ts` |
+| `isOnDemandFileType` | value | `types.ts` |
+| `isSeparatelyAuditedFileType` | value | `types.ts` |
+| `detectWindsurfRules` | value | `windsurf-detector.ts` |
+| `detectWithinSectionDedup` | value | `within-section-dedup.ts` |

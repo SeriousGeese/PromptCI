@@ -22,6 +22,13 @@ Most consumers want the CLI instead:
 npx @promptci/cli scan
 ```
 
+## Supported API
+
+Only the exports listed as supported in
+[Docs/core-api.md](https://github.com/SeriousGeese/PromptCI/blob/main/Docs/core-api.md) are
+covered by the versioning policy there. Everything else the package exports is internal and can
+change in any release.
+
 Full documentation: https://github.com/SeriousGeese/PromptCI
 
 ## License
