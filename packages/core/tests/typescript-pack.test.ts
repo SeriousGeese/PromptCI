@@ -190,6 +190,78 @@ describe('TypeScript pack: module system', () => {
   });
 });
 
+const IMPORT_EXT = 'typescript-import-extension-mismatch';
+
+describe('TypeScript pack: tsconfig module and .mts / .cts (#300)', () => {
+  const files = (opts: Record<string, unknown>, text: string, type?: string) => ({
+    'package.json': pkg(type ? { type } : {}),
+    'tsconfig.json': tsconfig({ strict: true, ...opts }),
+    'CLAUDE.md': `# X\n\nRun \`pnpm typecheck\`.\n${text}\n`,
+  });
+
+  it('with no package.json type, compares CommonJS guidance with a tsconfig module that emits ES modules', async () => {
+    for (const m of ['ESNext', 'es2022', 'ES2020', 'es2015']) {
+      const [issue] = detectTypeScript(await buildRepoContext({ repoPath: repo(files({ module: m }, 'Use `require()` for new helpers.')) }));
+      expect(issue!.id).toBe(MODULE);
+      expect(issue!.summary).toContain(`"module": "${m.toLowerCase()}"`);
+      expect(issue!.locations[0]!.startLine).toBe(4);
+    }
+    expect(await ids(files({ module: 'esnext' }, 'Export helpers with `module.exports`.'))).toEqual([MODULE]);
+  });
+
+  it('does not judge ES module guidance under module commonjs, nor CommonJS guidance under commonjs / nodenext without a type', async () => {
+    expect(await ids(files({ module: 'commonjs' }, 'Use ES modules.'))).toEqual([]);
+    expect(await ids(files({ module: 'commonjs' }, 'Use `require()` for new helpers.'))).toEqual([]);
+    expect(await ids(files({ module: 'nodenext' }, 'Use `require()` for new helpers.'))).toEqual([]);
+    expect(await ids(files({ module: 'preserve' }, 'Use `require()` for new helpers.'))).toEqual([]);
+    expect(await ids(files({}, 'Use `require()` for new helpers.'))).toEqual([]);
+  });
+
+  it('reads module through a relative extends base, and not through a package base', async () => {
+    const base = { 'package.json': pkg(), 'CLAUDE.md': '# X\n\nRun `pnpm typecheck`.\nUse CommonJS for new files.\n' };
+    expect(await ids({ ...base, 'tsconfig.base.json': tsconfig({ module: 'esnext' }), 'tsconfig.json': tsconfig({ strict: true }, { extends: './tsconfig.base.json' }) })).toEqual([MODULE]);
+    expect(await ids({ ...base, 'tsconfig.json': tsconfig({ strict: true }, { extends: '@tsconfig/node20/tsconfig.json' }) })).toEqual([]);
+  });
+
+  it('flags .mts described as CommonJS and .cts described as ES modules under node16 / nodenext', async () => {
+    for (const text of ['`.mts` files use `require`.', 'Use `module.exports` in `.mts` files.', '`.cts` files are ES modules.']) {
+      expect(await ids(files({ module: 'nodenext' }, text))).toEqual([MODULE]);
+      expect(await ids(files({ module: 'node16' }, text))).toEqual([MODULE]);
+      expect(await ids(files({ module: 'commonjs' }, text))).toEqual([]);
+    }
+  });
+
+  it('accepts correct .mts / .cts guidance, and does not read a .cts line as CommonJS guidance for .js files', async () => {
+    for (const text of ['`.mts` files are ES modules; `.cts` files use `require`.', 'Never use `require` in `.mts` files.', 'Use ESM everywhere except `.cts` files.']) {
+      expect(await ids(files({ module: 'nodenext' }, text))).toEqual([]);
+    }
+    expect(await ids(files({ module: 'nodenext' }, 'Use `require()` for config loaders in `.cts` files.', 'module'))).toEqual([]);
+    expect(await ids(files({ module: 'nodenext' }, 'Write ES modules in `.mts` files.', 'commonjs'))).toEqual([]);
+  });
+
+  it('flags guidance to leave extensions off imports under nodenext / node16 resolution in a "type": "module" package', async () => {
+    for (const text of ['Omit file extensions in relative imports.', 'Use extensionless imports.', "Don't add `.js` extensions to imports.", 'Write imports without the `.js` suffix.']) {
+      expect(await ids(files({ module: 'nodenext' }, text, 'module'))).toEqual([IMPORT_EXT]);
+    }
+    expect(await ids(files({ module: 'node16' }, 'Use extensionless imports.', 'module'))).toEqual([IMPORT_EXT]);
+    expect(await ids(files({ module: 'node20' }, 'Use extensionless imports.', 'module'))).toEqual([IMPORT_EXT]);
+    expect(await ids(files({ module: 'nodenext', moduleResolution: 'NodeNext' }, 'Use extensionless imports.', 'module'))).toEqual([IMPORT_EXT]);
+    const [issue] = detectTypeScript(await buildRepoContext({ repoPath: repo(files({ module: 'nodenext' }, 'Use extensionless imports.', 'module')) }));
+    expect(issue!.summary).toContain('"module": "nodenext"');
+    expect(issue!.locations[0]!.startLine).toBe(4);
+  });
+
+  it('does not flag extension guidance under bundler resolution, without "type": "module", or when it asks for extensions', async () => {
+    expect(await ids(files({ module: 'esnext', moduleResolution: 'bundler' }, 'Use extensionless imports.', 'module'))).toEqual([]);
+    expect(await ids(files({ module: 'preserve' }, 'Use extensionless imports.', 'module'))).toEqual([]);
+    expect(await ids(files({ module: 'nodenext' }, 'Use extensionless imports.'))).toEqual([]);
+    expect(await ids(files({ module: 'nodenext' }, 'Use extensionless imports.', 'commonjs'))).toEqual([]);
+    for (const text of ['Never omit file extensions in imports.', 'Do not use extensionless imports; write `./util.js`.', 'Always add the `.js` extension to relative imports.', 'Omit extensions in `require` calls.']) {
+      expect(await ids(files({ module: 'nodenext' }, text, 'module'))).toEqual([]);
+    }
+  });
+});
+
 describe('TypeScript pack: registry and fixtures', () => {
   it('runs through runFrameworkPacks', async () => {
     const context = await buildRepoContext({ repoPath: path.join(EXAMPLES, 'fixture-typescript-pack') });
@@ -201,5 +273,18 @@ describe('TypeScript pack: registry and fixtures', () => {
     expect(bad.map((i) => i.id).sort()).toEqual([MODULE, TYPECHECK, STRICT].sort());
     const clean = detectTypeScript(await buildRepoContext({ repoPath: path.join(EXAMPLES, 'fixture-typescript-pack-clean') }));
     expect(clean).toEqual([]);
+  });
+
+  it('#300 fixtures: module drift and esnext-vs-CommonJS trigger; their clean twins do not', async () => {
+    const at = async (name: string) => detectTypeScript(await buildRepoContext({ repoPath: path.join(EXAMPLES, name) }));
+    const drift = await at('fixture-typescript-module-drift');
+    expect(drift.map((i) => i.id).sort()).toEqual([IMPORT_EXT, MODULE].sort());
+    expect(drift.find((i) => i.id === IMPORT_EXT)!.locations.map((l) => l.startLine)).toEqual([9]);
+    expect(drift.find((i) => i.id === MODULE)!.locations.map((l) => l.startLine)).toEqual([10]);
+    const esnext = await at('fixture-typescript-esnext-commonjs');
+    expect(esnext.map((i) => i.id)).toEqual([MODULE]);
+    expect(esnext[0]!.locations.map((l) => l.startLine)).toEqual([10]);
+    expect(await at('fixture-typescript-module-drift-clean')).toEqual([]);
+    expect(await at('fixture-typescript-esnext-commonjs-clean')).toEqual([]);
   });
 });

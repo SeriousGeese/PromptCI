@@ -1,0 +1,9 @@
+{
+  // Fixture for issue #300: no package.json "type"; tsconfig emits ES modules.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "strict": true
+  },
+  "include": ["src"]
+}
