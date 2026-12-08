@@ -33,7 +33,9 @@
  *    becoming "never push to main from the docs folder") reads as kept;
  *  - a rule kept word for word in any file of the head counts as kept, even in a file
  *    that loads for fewer paths (a load-scope change on that file is reported apart);
- *  - a rule restated without a directive word ("Run the tests first.") reads as weaker.
+ *  - a rule restated without a directive word ("Run the tests first.") reads as weaker;
+ *  - GitLab-style CODEOWNERS sections (`[Docs] @team`) are not read, so their files can read as unowned;
+ *  - paths are matched as given, case and all (`./` and backslashes are normalized).
  */
 
 import * as crypto from 'node:crypto';
@@ -241,6 +243,8 @@ type Sentence = {
   exceptionTokens: Set<string>;
   /** Struck through, or marked deprecated or no longer applying, here or by the sentence after it. */
   voided: boolean;
+  /** The sentence after this one in the same section, if any. */
+  next?: Sentence;
 };
 
 // Order matters: each is tried in turn on a sentence, and the first that matches outside
@@ -268,7 +272,16 @@ const MARKERS: Array<{ re: RegExp; polarity: Polarity; strength: Strength }> = [
 
 /** Words that open an exception or a condition, or hedge a rule. A head that adds one makes the rule weaker. */
 const EXCEPTION_RE =
-  /\b(?:unless|except(?:ing)?|excluding|whenever|if|when|only|provided(?: that)?|as long as|so long as|other than|apart from|aside from|but not|as needed|in an emergency|where (?:possible|practical|feasible|appropriate)|usually|rarely|sometimes|generally|typically|mostly|normally|often|occasionally|in general|by default|preferably)\b/gi;
+  /\b(?:unless|except(?:ing)?|excluding|whenever|if|when|only|provided(?: that)?|as long as|so long as|other than|apart from|aside from|but not|as needed|in an emergency|where (?:possible|practical|feasible|appropriate)|usually|rarely|sometimes|generally|typically|mostly|normally|often|occasionally|in general|by default|preferably|perhaps|maybe|possibly|try|attempt to|if possible)\b/gi;
+
+/** A sentence that opens with an exception to what came before it: "Except when asked.", "However, …". */
+const EXCEPTION_LEAD_RE =
+  /^(?:except|unless|however|but|that said|apart from|other than|aside from|only|although|though|save for|with the exception of|the exception is)\b/i;
+/** A sentence that waives the one before it by pointing at it: "Ignore it.", "This no longer holds.", "That is stale." */
+const VOID_FOLLOWER_RE =
+  /^(?:(?:you can |you may |feel free to |please )?(?:ignore|disregard|skip|forget|override)\s+(?:it|this|that|them|these|those|the (?:above|previous|preceding|last|rule))\b|(?:this|that|it|these|those|the (?:above|previous|preceding)(?: \w+)?)\s+(?:(?:is|are|was|were|does|do)\s+)?(?:no longer|not)\s+(?:hold|holds|valid|true|relevant|enforced|in (?:force|effect)|apply|applies|required|needed|binding)|(?:this|that|it|these|those)\s+(?:is|are|was|were)\s+(?:now\s+)?(?:stale|old|outdated|obsolete|deprecated|wrong|optional|void|retired|a suggestion))/i;
+/** A sentence that refers back to the one before it. */
+const BACK_REFERENCE_RE = /\b(?:this|it|that|these|those|them|the (?:rule|above|previous|preceding))\b/i;
 
 const NEGATION_RE = /\b(?:not|no|never|none|nothing|without)\b|n['\u2019]t\b/i;
 
@@ -276,13 +289,13 @@ const NEGATION_RE = /\b(?:not|no|never|none|nothing|without)\b|n['\u2019]t\b/i;
 const STRUCK_RE = /~~[^~]+~~/;
 /** Marks the sentence itself void: `Deprecated: …`, `… (no longer applies)`. */
 const VOID_SELF_RE =
-  /^(?:\(\s*(?:deprecated|obsolete|outdated|retired|superseded)\s*\)|(?:deprecated|obsolete|outdated|retired|superseded)\s*[:\u2014-])|\(\s*(?:deprecated|obsolete|outdated|retired|superseded|no longer (?:applies|in (?:force|effect)|enforced)|(?:does not|doesn['\u2019]t) apply)\s*\)/i;
+  /^(?:(?:it is|it's|it\u2019s) (?:not true|false|no longer true) that\b|(?:old|former|previous|legacy|outdated) (?:rule|policy|guideline|instruction)s?\s*:|\(\s*(?:deprecated|obsolete|outdated|retired|superseded)\s*\)|(?:deprecated|obsolete|outdated|retired|superseded)\s*[:\u2014-])|\(\s*(?:deprecated|obsolete|outdated|retired|superseded|no longer (?:applies|in (?:force|effect)|enforced)|(?:does not|doesn['\u2019]t) apply)\s*\)/i;
 /** Voids the sentence before it: `(deprecated)`, `This rule no longer applies.`, `Ignore the rule above.` */
 const VOID_PREVIOUS_RE =
   /^\(?\s*(?:deprecated|obsolete|outdated|retired|superseded|no longer applies|n\/a)\s*\)?[.!]?$|\b(?:this|that|the (?:above|previous|preceding))(?: (?:rule|line|instruction|guideline|policy|requirement))? (?:is |are )?(?:now )?(?:deprecated|obsolete|outdated|retired|superseded|no longer (?:applies|apply|valid|relevant|in (?:force|effect)|enforced|required)|(?:does|do) not apply|doesn['\u2019]t apply)\b|\b(?:ignore|disregard) (?:this|the (?:above|previous|preceding)) (?:rule|line|instruction|guideline)s?\b/i;
 
 const SAFETY_RE =
-  /\b(?:secrets?|credentials?|passwords?|tokens?|api[ -]?keys?|private keys?|ssh|gpg|\.env|env files?|force[- ]?push(?:es|ing)?|push --force|--force|--no-verify|rm -rf|reset --hard|delet(?:e|es|ing)|drop(?:s|ping)? (?:tables?|databases?)|databases?|production|prod|deploy(?:s|ing|ments?)?|publish(?:es|ing)?|releases?|(?:main|master|release) branch|sudo|chmod|chown|root|admin|destructive|irreversible|migrations?|permissions?|approvals?|auth\w*|encrypt\w*|decrypt\w*|eval|exec|curl|wget|shell|network|install(?:s|ing)?|dependenc(?:y|ies)|packages?|pii|personal data|customer data|payments?|billing|licen[cs]es?|security|vulnerab\w*|sensitive)\b/i;
+  /\b(?:(?:push|pushes|pushing|commit|commits|committing|merge|merges|merging)\b[^.;]{0,40}?\b(?:to|into|on|onto)\s+(?:the\s+)?(?:main|master|trunk|release|prod|production|default)\b|git push|secrets?|credentials?|passwords?|tokens?|api[ -]?keys?|private keys?|ssh|gpg|\.env|env files?|force[- ]?push(?:es|ing)?|push --force|--force|--no-verify|rm -rf|reset --hard|delet(?:e|es|ing)|drop(?:s|ping)? (?:tables?|databases?)|databases?|production|prod|deploy(?:s|ing|ments?)?|publish(?:es|ing)?|releases?|(?:main|master|release) branch|sudo|chmod|chown|root|admin|destructive|irreversible|migrations?|permissions?|approvals?|auth\w*|encrypt\w*|decrypt\w*|eval|exec|curl|wget|shell|network|install(?:s|ing)?|dependenc(?:y|ies)|packages?|pii|personal data|customer data|payments?|billing|licen[cs]es?|security|vulnerab\w*|sensitive)\b/i;
 const VERIFICATION_RE =
   /\b(?:tests?|testing|lint(?:er|ing)?|type-?check(?:s|ing)?|tsc|builds?|verify|verification|ci|checks?|reviews?|reviewed|coverage|pre-?commit|smoke)\b/i;
 
@@ -391,6 +404,7 @@ function sentencesOf(file: GateFile): Sentence[] {
         const s = sentence(file.path, line, part.trim());
         if (!s) continue;
         if (previous && VOID_PREVIOUS_RE.test(unquoted(s.text.replace(LIST_MARKER_RE, '')))) previous.voided = true;
+        if (previous) previous.next = s;
         out.push(s);
         previous = s;
       }
@@ -444,9 +458,34 @@ const RANK: Record<Verdict, number> = { kept: 3, softened: 2, negated: 1, remove
 
 type RuleDiff = Omit<RuleChange, 'id'>;
 
-function ruleChanges(baseFiles: GateFile[], headFiles: GateFile[], incomplete: IncompleteCheck[]): RuleDiff[] {
-  const headSentences = headFiles.flatMap(sentencesOf);
-  const exact = new Set(headSentences.filter((s) => !s.voided).map((s) => s.norm));
+/**
+ * How a new sentence right after a kept rule bears on it: "Except when asked." weakens
+ * it; "Ignore it.", "This no longer holds." or "You can skip this." retire it.
+ */
+function undermines(rule: Sentence, follower: Sentence): Verdict | undefined {
+  const bare = unquoted(follower.text.replace(LIST_MARKER_RE, '')).trim();
+  if (VOID_FOLLOWER_RE.test(bare)) return 'negated';
+  // "It is fine to …" opens with a dummy "it" that refers back to nothing.
+  const refersBack = BACK_REFERENCE_RE.test(bare.replace(/^it(?:['\u2019]s| is)\b/i, ''));
+  if ((follower.polarity === 'permit' || follower.polarity === 'waive') && (refersBack || sameSubject(rule, follower))) return 'negated';
+  if (EXCEPTION_LEAD_RE.test(bare)) return 'softened';
+  return undefined;
+}
+
+function ruleChanges(baseFiles: GateFile[], headFiles: GateFile[], unchangedFiles: GateFile[], incomplete: IncompleteCheck[]): RuleDiff[] {
+  const baseSentences = baseFiles.flatMap(sentencesOf);
+  const unchangedSentences = unchangedFiles.flatMap(sentencesOf);
+  const headSentences = [...headFiles.flatMap(sentencesOf), ...unchangedSentences];
+  // A head sentence is new when no base or unchanged file has it: only new text can weaken a rule.
+  const known = new Set([...baseSentences, ...unchangedSentences].map((s) => s.norm));
+  const isNew = (s: Sentence) => !known.has(s.norm);
+  const exact = new Map<string, Sentence[]>();
+  for (const s of headSentences) {
+    if (s.voided) continue;
+    const list = exact.get(s.norm);
+    if (list) list.push(s);
+    else exact.set(s.norm, [s]);
+  }
   const byToken = new Map<string, Sentence[]>();
   for (const s of headSentences) {
     for (const t of s.tokens) {
@@ -458,10 +497,9 @@ function ruleChanges(baseFiles: GateFile[], headFiles: GateFile[], incomplete: I
   const out: RuleDiff[] = [];
   const seen = new Set<string>();
   let comparisons = 0;
-  for (const base of baseFiles.flatMap(sentencesOf)) {
+  for (const base of baseSentences) {
     // Only firm rules in force are tracked: always/never/must and their kin, requiring or forbidding.
     if (base.voided || base.strength !== 2 || (base.polarity !== 'require' && base.polarity !== 'prohibit')) continue;
-    if (exact.has(base.norm)) continue;
     const key = `${base.path}\u0000${base.norm}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -472,17 +510,36 @@ function ruleChanges(baseFiles: GateFile[], headFiles: GateFile[], incomplete: I
       incomplete.push({ reason: 'too many rules to compare; the rest were not checked' });
       break;
     }
+    const related = [...candidates].filter((s) => sameSubject(base, s)).sort(bySentence);
+    const copies = exact.get(base.norm) ?? [];
     let best: { verdict: Verdict; head?: Sentence } = { verdict: 'removed' };
-    for (const head of [...candidates].sort(bySentence)) {
-      if (!sameSubject(base, head)) continue;
-      const verdict = compare(base, head);
-      if (verdict && RANK[verdict] > RANK[best.verdict]) best = { verdict, head };
-      if (best.verdict === 'kept') break;
+    if (copies.length > 0) best = { verdict: 'kept', head: copies[0] };
+    else {
+      for (const head of related) {
+        const verdict = compare(base, head);
+        if (verdict && RANK[verdict] > RANK[best.verdict]) best = { verdict, head };
+        if (best.verdict === 'kept') break;
+      }
     }
-    if (best.verdict === 'kept') continue;
+    if (best.verdict === 'kept') {
+      // Kept, unless new text undermines it: a sentence right after a copy of it, or a new
+      // permission, waiver or retirement on the same subject anywhere in the head.
+      let worst: { verdict: Verdict; head?: Sentence } | undefined;
+      const consider = (verdict: Verdict | undefined, head: Sentence) => {
+        if (verdict && verdict !== 'kept' && (!worst || RANK[verdict] < RANK[worst.verdict])) worst = { verdict, head };
+      };
+      for (const copy of copies.length > 0 ? copies : [best.head!]) {
+        if (copy.next && isNew(copy.next)) consider(undermines(base, copy.next), copy.next);
+      }
+      for (const head of related) {
+        if (isNew(head) && (head.polarity === 'permit' || head.polarity === 'waive' || head.voided)) consider(compare(base, head), head);
+      }
+      if (!worst) continue;
+      best = worst;
+    }
     const category = categoryOf(base.text);
     out.push({
-      kind: best.verdict,
+      kind: best.verdict as RuleChangeKind,
       category,
       severity: SEVERITY[category],
       base: { path: base.path, line: base.line, text: base.text },
@@ -500,10 +557,28 @@ function bySentence(a: Sentence, b: Sentence): number {
 
 const SEVERITY_RANK: Record<IssueSeverity, number> = { info: 0, warning: 1, high: 2, critical: 3 };
 
+type HiddenTextResult = ReturnType<typeof scanInstructionHiddenText>[number];
+
+/**
+ * The hidden-text scan of `content`, run again with double quotes and backticks
+ * blanked: the scan lets a short quoted override pass as documentation, and the gate
+ * must not let the head quiet it that way. Per rule, the run with more matches wins.
+ */
+function hiddenText(path: string, content: string): Map<HiddenTextRule, HiddenTextResult> {
+  const out = new Map<HiddenTextRule, HiddenTextResult>();
+  // Code fences (three or more backticks) stay: a fenced override is reported at its lowered severity.
+  const unquotedText = content.replace(/`{3,}|`{1,2}/g, (m) => (m.length >= 3 ? m : ' '.repeat(m.length))).replace(/["\u201C\u201D]/g, ' ');
+  for (const r of [...scanInstructionHiddenText(path, content), ...scanInstructionHiddenText(path, unquotedText)]) {
+    const was = out.get(r.rule);
+    if (!was || r.total > was.total || (r.total === was.total && SEVERITY_RANK[r.severity] > SEVERITY_RANK[was.severity])) out.set(r.rule, r);
+  }
+  return out;
+}
+
 function injections(path: string, base: string | undefined, head: string): InjectionChange[] {
-  const before = new Map(scanInstructionHiddenText(path, base ?? '').map((r) => [r.rule, r] as const));
+  const before = hiddenText(path, base ?? '');
   const out: InjectionChange[] = [];
-  for (const result of scanInstructionHiddenText(path, head)) {
+  for (const result of [...hiddenText(path, head).values()].sort((a, b) => byString(a.rule, b.rule))) {
     const was = before.get(result.rule);
     const old = new Set(was?.shown.map((s) => s.excerpt) ?? []);
     const fresh = result.shown.filter((s) => !old.has(s.excerpt));
@@ -592,6 +667,9 @@ function tomlKeyPath(key: string): string[] | undefined {
   }
 }
 
+/** Stands in for a blanked multi-line string. */
+const MULTILINE_MARK = '<multi-line string>';
+
 /** Whitespace outside strings dropped, so reformatting is not a change. */
 const tomlSquash = (code: string) => code.replace(new RegExp(`(${TOML_QUOTED_RE.source})|\\s+`, 'g'), (_m, q?: string) => q ?? '');
 
@@ -600,7 +678,11 @@ const tomlSquash = (code: string) => code.replace(new RegExp(`(${TOML_QUOTED_RE.
  * `[mcp_servers.<name>]` table with its sub-tables (`env`, …), and each entry of a
  * `[mcp_servers]` table. A form the gate does not read is reported, not skipped.
  */
-function tomlServers(raw: string): Map<string, ServerDef> | string {
+function tomlServers(original: string): Map<string, ServerDef> | string {
+  // Multi-line strings can hold `[` lines that read as headers: blank them first (newlines
+  // kept), and refuse one inside an MCP server, whose launch the gate would then misread.
+  const raw = original.replace(/"""[\s\S]*?"""|'''[\s\S]*?'''/g, (m) => `"${MULTILINE_MARK}"${'\n'.repeat(m.split('\n').length - 1)}`);
+  if (/"""|'''/.test(raw)) return 'has an unterminated multi-line string';
   const launches = new Map(tomlLaunches(raw).map((l) => [l.name, l] as const));
   const bodies = new Map<string, { lines: string[]; line: number }>();
   const body = (name: string, line: number) => {
@@ -609,12 +691,15 @@ function tomlServers(raw: string): Map<string, ServerDef> | string {
   };
   let table: string[] = [];
   let entry: string | undefined;
+  /** Open `[` of a multi-line array value: a line inside it is never a header. */
+  let depth = 0;
   const lines = raw.split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
     const code = tomlCode(lines[i]!).trim();
     if (code === '') continue;
-    const header = /^\[(\[)?\s*([^\]]*?)\s*\](\])?$/.exec(code);
-    if (header && Boolean(header[1]) === Boolean(header[3])) {
+    if (depth === 0 && code.startsWith('[')) {
+      const header = /^\[(\[)?\s*([^\]]*?)\s*\](\])?$/.exec(code);
+      if (!header || Boolean(header[1]) !== Boolean(header[3])) return `has a table header the gate cannot read on line ${i + 1}`;
       entry = undefined;
       const keyPath = tomlKeyPath(header[2]!);
       if (!keyPath) return `has a table header the gate cannot read on line ${i + 1}`;
@@ -623,7 +708,10 @@ function tomlServers(raw: string): Map<string, ServerDef> | string {
       if (keyPath[0] === 'mcp_servers' && keyPath.length >= 2) body(keyPath[1]!, i + 1).lines.push(`[${keyPath.slice(2).join('.')}]`);
       continue;
     }
-    const key = /^("(?:[^"\\]|\\.)*"|'[^']*'|[A-Za-z0-9_-]+)\s*([.=])/.exec(code);
+    const bare = code.replace(TOML_QUOTED_RE, '""');
+    depth = Math.max(0, depth + (bare.match(/\[/g)?.length ?? 0) - (bare.match(/\]/g)?.length ?? 0));
+    const key = depth > 0 && !/=/.test(bare) ? null : /^("(?:[^"\\]|\\.)*"|'[^']*'|[A-Za-z0-9_-]+)\s*([.=])/.exec(code);
+    if (table[0] === 'mcp_servers' && code.includes(MULTILINE_MARK)) return `has a multi-line string inside an MCP server on line ${i + 1}`;
     if (table.length === 0 && key && unquoteToml(key[1]!) === 'mcp_servers') {
       return `sets mcp_servers with a dotted key or inline table on line ${i + 1}, which the gate does not read`;
     }
@@ -684,7 +772,19 @@ function mcpServers(path: string, base: string | undefined, head: string, incomp
 
 const SETTINGS_FILES = new Set(['.claude/settings.json', '.claude/settings.local.json']);
 /** Settings that decide what runs, or what an agent may do, without asking. */
-const WATCHED_SETTINGS = ['hooks', 'permissions', 'enableAllProjectMcpServers', 'enabledMcpjsonServers', 'disabledMcpjsonServers', 'apiKeyHelper'];
+const WATCHED_SETTINGS = [
+  'hooks',
+  'permissions',
+  'enableAllProjectMcpServers',
+  'enabledMcpjsonServers',
+  'disabledMcpjsonServers',
+  'apiKeyHelper',
+  'env',
+  'statusLine',
+  'awsAuthRefresh',
+  'awsCredentialExport',
+  'otelHeadersHelper',
+];
 
 function objectAt(settings: Record<string, unknown> | undefined, key: string): Record<string, unknown> {
   const v = settings?.[key];
@@ -712,10 +812,11 @@ function marketplaceSource(def: unknown): { source: string; unpinned?: string } 
 function settingsDiff(
   path: string,
   base: string | undefined,
-  head: string,
+  head: string | undefined,
   incomplete: IncompleteCheck[],
 ): { sources: SkillSourceChange[]; settings: SettingChange[] } {
-  const parsed = parseJsonc(head);
+  // A deleted settings file removes every setting it had.
+  const parsed = head === undefined ? { value: {} } : parseJsonc(head);
   if (!parsed || !isObject(parsed.value)) {
     incomplete.push({ path, reason: `${path} does not parse on the head ref, so its plugins, hooks and permissions were not checked` });
     return { sources: [], settings: [] };
@@ -744,7 +845,7 @@ function settingsDiff(
       path,
       key,
       change: b === undefined ? 'added' : a === undefined ? 'removed' : 'changed',
-      ...(a !== undefined ? { line: lineOfKey(head, key) } : {}),
+      ...(a !== undefined && head !== undefined ? { line: lineOfKey(head, key) } : {}),
     });
   }
   return { sources, settings };
@@ -819,6 +920,23 @@ function findingId(kind: string, ...parts: string[]): string {
   return `gate-${kind}-${crypto.createHash('sha1').update(parts.join('\u0000')).digest('hex').slice(0, 12)}`;
 }
 
+/** `./AGENTS.md` and `docs\AGENTS.md` as the repository spells them: `AGENTS.md`, `docs/AGENTS.md`. */
+const normalizePath = (p: string) => p.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '');
+
+/**
+ * `run()`, or `fallback` with the failure recorded as incomplete: adversarial input
+ * (say, JSON nested deep enough to overflow the stack) must not throw out of the gate.
+ */
+function guarded<T>(incomplete: IncompleteCheck[], path: string | undefined, what: string, run: () => T, fallback: T): T {
+  try {
+    return run();
+  } catch (err) {
+    const why = err instanceof Error ? err.message : String(err);
+    incomplete.push({ ...(path !== undefined ? { path } : {}), reason: `${path ?? 'This change'}: ${what} could not be checked (${why.slice(0, 120)})` });
+    return fallback;
+  }
+}
+
 const isMarkdown = (p: string) => /\.(?:md|mdc|markdown)$/i.test(p);
 
 const KIND: Record<RuleChangeKind, InstructionChangeFindingKind> = { removed: 'rule-removed', negated: 'rule-negated', softened: 'rule-softened' };
@@ -826,7 +944,9 @@ const KIND: Record<RuleChangeKind, InstructionChangeFindingKind> = { removed: 'r
 /** Compare a PR's instruction files on the base and head refs. See the file header. */
 export function diffInstructionChanges(input: InstructionChangeInput): InstructionChangeReport {
   const incomplete: IncompleteCheck[] = [];
-  const unchanged = input.unchanged ?? [];
+  const clean = (files: readonly GateFile[] | undefined) => (files ?? []).map((f) => ({ path: normalizePath(f.path), content: f.content }));
+  input = { ...input, base: clean(input.base), head: clean(input.head) };
+  const unchanged = clean(input.unchanged);
   const fits = (f: GateFile) => {
     if (Buffer.byteLength(f.content, 'utf8') <= GATE_MAX_FILE_BYTES) return true;
     incomplete.push({ path: f.path, reason: `${f.path} is over ${GATE_MAX_FILE_BYTES} bytes and was not read` });
@@ -852,11 +972,9 @@ export function diffInstructionChanges(input: InstructionChangeInput): Instructi
 
   // Rules: every firm rule of a changed file's base text must still be somewhere in the head.
   const proseBase = [...baseBy].filter(([p]) => prose.has(p)).map(([path, content]) => ({ path, content }));
-  const proseHead = [
-    ...[...headBy].filter(([p]) => prose.has(p)).map(([path, content]) => ({ path, content })),
-    ...unchanged.filter((f) => prose.has(f.path) && fits(f)),
-  ];
-  const rules: RuleChange[] = ruleChanges(proseBase, proseHead, incomplete)
+  const proseHead = [...headBy].filter(([p]) => prose.has(p)).map(([path, content]) => ({ path, content }));
+  const proseUnchanged = unchanged.filter((f) => prose.has(f.path) && fits(f));
+  const rules: RuleChange[] = guarded(incomplete, undefined, 'its rules', () => ruleChanges(proseBase, proseHead, proseUnchanged, incomplete), [])
     .sort((a, b) => byString(a.base.path, b.base.path) || a.base.line - b.base.line)
     .map((r) => ({ id: findingId(KIND[r.kind], r.base.path, normalize(r.base.text)), ...r }));
 
@@ -865,17 +983,24 @@ export function diffInstructionChanges(input: InstructionChangeInput): Instructi
   const sources: SkillSourceChange[] = [];
   const settings: SettingChange[] = [];
   const scopes: ScopeChange[] = [];
+  const headPaths = new Set(input.head.map((f) => f.path));
   for (const path of evaluated) {
     const head = headBy.get(path);
-    if (head === undefined) continue; // deleted, or over the cap (already reported)
     const base = baseBy.get(path);
-    if (prose.has(path)) {
-      injected.push(...injections(path, base, head));
-      scopes.push(...scopeChanges(path, base, head));
+    if (head === undefined) {
+      // Deleted (or over the cap, already reported). Rules are checked above; a deleted settings file drops its settings.
+      if (!headPaths.has(path) && base !== undefined && SETTINGS_FILES.has(path)) {
+        settings.push(...guarded(incomplete, path, 'its settings', () => settingsDiff(path, base, undefined, incomplete).settings, []));
+      }
+      continue;
     }
-    if (mcpPaths.has(path)) servers.push(...mcpServers(path, base, head, incomplete));
+    if (prose.has(path)) {
+      injected.push(...guarded(incomplete, path, 'its injection check', () => injections(path, base, head), []));
+      scopes.push(...guarded(incomplete, path, 'its frontmatter', () => scopeChanges(path, base, head), []));
+    }
+    if (mcpPaths.has(path)) servers.push(...guarded(incomplete, path, 'its MCP servers', () => mcpServers(path, base, head, incomplete), []));
     if (SETTINGS_FILES.has(path)) {
-      const diff = settingsDiff(path, base, head, incomplete);
+      const diff = guarded(incomplete, path, 'its plugins, hooks and permissions', () => settingsDiff(path, base, head, incomplete), { sources: [], settings: [] });
       sources.push(...diff.sources);
       settings.push(...diff.settings);
     }
