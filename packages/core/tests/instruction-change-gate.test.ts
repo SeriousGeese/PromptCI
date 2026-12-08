@@ -1017,6 +1017,8 @@ describe('diffInstructionChanges: glob breadth, grouped new rules files, CODEOWN
       // A negated or escaping base glob reaches paths outside its spelling.
       ['.cursor/rules/x.mdc', mdc('"!src/*.ts"'), '.cursor/rules/y.mdc', mdc('"**/*.ts"')],
       ['.cursor/rules/x.mdc', mdc('src/../docs/**'), '.cursor/rules/y.mdc', mdc('src/**')],
+      // A brace alternative hides a `..`: it expands to src/../docs/**.
+      ['.cursor/rules/x.mdc', mdc('["src/{a,../docs}/**"]'), '.cursor/rules/y.mdc', mdc('src/**')],
       // A negated glob in the copy takes the base's paths away again.
       ['.cursor/rules/x.mdc', mdc('src/api/**'), '.cursor/rules/y.mdc', mdc('["src/**", "!src/api/**"]')],
       // Another tool's key.

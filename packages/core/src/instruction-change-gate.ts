@@ -657,12 +657,12 @@ function globList(v: unknown): string[] | undefined {
  * the same glob, `src/**` (or `src/**\/*`) over anything under `src/`, or `**\/*.ts` over
  * any glob ending in `/*.ts`. Anything else counts as not covered, so a rule moved under
  * a glob this cannot compare is still reported. A `narrow` with a negation, an extglob,
- * an escape or a `..` segment (`!src/*.ts`, `src/../docs/**`) can match paths outside its
- * spelling, so only the same glob covers it.
+ * an escape, a brace or any `..` (`!src/*.ts`, `src/../docs/**`, `src/{a,../docs}/**`)
+ * can match paths outside its spelling, so only the same glob covers it.
  */
 function globCovers(wide: string, narrow: string): boolean {
   if (wide === narrow) return true;
-  if (/[!()|+@\\]|(?:^|\/)\.\.(?:\/|$)/.test(narrow)) return false;
+  if (/[!()|+@\\{}]|\.\./.test(narrow)) return false;
   const prefix = /^(.*\/)\*\*(?:\/\*)?$/.exec(wide)?.[1];
   if (prefix !== undefined && !/[*?[\]{}!]/.test(prefix) && narrow.startsWith(prefix)) return true;
   const ext = /^\*\*\/(\*\.[\w.-]+)$/.exec(wide)?.[1];
