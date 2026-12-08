@@ -4,7 +4,21 @@ Notable changes that a release's auto-generated notes (built from pull request t
 [.github/release.yml](.github/release.yml)) would not make clear. Copy the **Unreleased** entries
 into the GitHub release notes when you publish, then move them under that version's heading.
 
+## Versioning of `@promptci/core`
+
+[Docs/core-api.md](Docs/core-api.md) lists the supported exports of `@promptci/core`. Before 1.0:
+
+- Removing a supported export, or changing it incompatibly, bumps the minor version. The entry for
+  that release names the symbol and says what to use instead.
+- Internal exports carry no guarantee, but their removals are noted here too.
+
 ## Unreleased
+
+### Added
+
+- **`Docs/core-api.md` documents the `@promptci/core` API (#105).** It splits the exports into
+  supported ones, covered by the versioning policy above, and internal ones. No export was
+  removed or moved. A test pins the export list, so a change to it must update that page.
 
 ### Changed
 
