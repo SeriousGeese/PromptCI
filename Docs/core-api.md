@@ -224,6 +224,15 @@ internally. The module column names the source file in `packages/core/src/`.
 | `parseFrontmatter` | value | `ai-config.ts` |
 | `legacyFingerprint` | value | `baseline.ts` |
 | `detectBuriedCriticalInstructions` | value | `buried-critical.ts` |
+| `CHECK_COMMAND_CHECKED` | value | `check-command.ts` |
+| `CHECK_COMMAND_MAX_LENGTH` | value | `check-command.ts` |
+| `CHECK_COMMAND_NOTE` | value | `check-command.ts` |
+| `CHECK_COMMAND_NOT_CHECKED` | value | `check-command.ts` |
+| `CheckCommandInput` | type | `check-command.ts` |
+| `CheckCommandResult` | type | `check-command.ts` |
+| `CheckCommandStatus` | type | `check-command.ts` |
+| `checkCommand` | value | `check-command.ts` |
+| `checkCommandIn` | value | `check-command.ts` |
 | `CLOSE_MATCH_MAX_DISTANCE` | value | `close-match.ts` |
 | `CLOSE_MATCH_MIN_LENGTH` | value | `close-match.ts` |
 | `MECHANICAL_SEGMENT_MIN_LENGTH` | value | `close-match.ts` |
