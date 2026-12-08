@@ -321,8 +321,16 @@ const TS_READ_ON = '2026-12-07';
 const TS_STRICT = src(
   'https://www.typescriptlang.org/tsconfig/#strict',
   'TypeScript tsconfig reference, strict',
-  'contradicts',
-  'Says strict turns on the whole strict mode family (noImplicitAny among them), but lists its default as true, where the pack reads an unset strict as off.',
+  'supports',
+  'Says strict turns on the whole strict mode family (noImplicitAny among them) and lists its default as true, the TypeScript 6 default the pack applies to an unset strict (#318).',
+  TS_READ_ON,
+);
+// #318: read 2026-12-07 by an agent run for issue #318.
+const TS_6_ANNOUNCEMENT = src(
+  'https://devblogs.microsoft.com/typescript/announcing-typescript-6-0/',
+  'Announcing TypeScript 6.0',
+  'supports',
+  'Lists strict as now true by default under its default changes, and says a project that relied on the previous default of false must now set it explicitly.',
   TS_READ_ON,
 );
 const TS_EXTENDS = src(
@@ -1221,12 +1229,10 @@ export const REPO_CHECKS_PROVENANCE: readonly CheckProvenance[] = [
     title: 'TypeScript pack',
     kind: 'tool-fact',
     claim:
-      'A tsconfig.json marks a TypeScript project that `tsc` (or a package script running it) type-checks, `compilerOptions.strict` is off unless set (directly or through a relative `extends` base), and package.json `"type"` decides whether `.js` files load as ES modules (`module`) or CommonJS (`commonjs`); with no `"type"`, `module` es2015-esnext emits ES modules; under node16 / nodenext, `.mts` files are always ES modules and `.cts` always CommonJS, and with `"type": "module"` relative `import` paths need a file extension.',
+      'A tsconfig.json marks a TypeScript project that `tsc` (or a package script running it) type-checks, an unset `compilerOptions.strict` (directly or through a relative `extends` base) is on from TypeScript 6 and off before it, and package.json `"type"` decides whether `.js` files load as ES modules (`module`) or CommonJS (`commonjs`); with no `"type"`, `module` es2015-esnext emits ES modules; under node16 / nodenext, `.mts` files are always ES modules and `.cts` always CommonJS, and with `"type": "module"` relative `import` paths need a file extension.',
     appliesTo: 'n/a',
-    sources: [TS_STRICT, TS_EXTENDS, TS_MODULE, TS_MODULE_RESOLUTION, TS_MODULES_REFERENCE, NODE_PACKAGE_TYPE],
-    caveat:
-      'The tsconfig reference read on 2026-12-07 lists the strict default as true (the TypeScript 6 default), so "strict is off unless set" holds only for older compilers; the strictness check does not yet read the installed TypeScript version.',
-    lastVerified: { date: '2026-12-07', by: 'agent run 2026-12-07 (issue #300), pending human review' },
+    sources: [TS_STRICT, TS_6_ANNOUNCEMENT, TS_EXTENDS, TS_MODULE, TS_MODULE_RESOLUTION, TS_MODULES_REFERENCE, NODE_PACKAGE_TYPE],
+    lastVerified: { date: '2026-12-07', by: 'agent run 2026-12-07 (issues #300 and #318), pending human review' },
   },
   {
     id: 'framework-packs/unity',
