@@ -26,6 +26,8 @@ promptci scan --fail-on-budget              # exit 1 if any context bloat issues
 promptci scan --context-budget <chars>      # override total context budget (in characters)
 promptci scan --file-context-budget <chars> # override per-file context budget (in characters)
 promptci scan --target-model <model>        # scale context-bloat thresholds to a model preset (e.g. claude-opus-5)
+promptci scan --model <model>               # price the estimated-cost section at this model (overrides pricing.defaultModel)
+promptci scan --sessions-per-month <n>      # add a monthly figure to the estimated-cost section
 
 # Context Analysis
 promptci context analyze                    # print context analysis without writing scan reports
@@ -350,6 +352,112 @@ just under the warning or high threshold can now cross it.
 - Its fingerprint is still computed from the scanned files alone, so a baselined warning keeps
   matching.
 - A total that moves from warning to high is a new finding, as any escalation is.
+
+## Estimated cost and the `pricing` config key
+
+The scan report has an **Estimated cost (API-equivalent)** section, with the same figures under
+`estimatedCost` in `report.json`. It prices each agent's always-loaded instruction context, the
+same token figures as the report header:
+
+- **Per session, uncached:** the context's tokens at the model's input price.
+- **Per session, cache read:** the same tokens read from the prompt cache. `report.json` also
+  carries `cacheWrite`, the first, cache-writing load.
+- **Addressable savings:** the flagged sections of the headline agent's context
+  (`estimatedAddressableTokens`), priced the same two ways.
+- **Per month:** only when `pricing.sessionsPerMonth` or `--sessions-per-month` is set. It is the
+  per-session figure times the number of sessions.
+
+It is the cost at per-token API prices. **Users on a flat-rate subscription pay no per-token cost.**
+Every figure is an estimate: tokens are counted as characters ÷ 4 (the scan's usual estimate), and
+each figure is rounded to 2 significant figures and shown with `~`. The section is informational.
+It never fails a build, never changes the health score, and recommends no model. Prices are never
+looked up over the network, so the same input and the same PromptCI version give the same figures.
+
+### Which model each agent is priced at
+
+The first match wins:
+
+1. `--model <model>` on the command line.
+2. `pricing.defaultModel` in `.promptci/config.json`.
+3. `targetModel` (the [context-budget preset](#targetmodel-config-key)), when the price table or
+   `pricing.models` prices it. If it is unpriced (`gemini-2.5-pro`, for example), the report says
+   so and falls back to step 4.
+4. The agent's default, one per vendor:
+
+| Agent | Default model | Why |
+| --- | --- | --- |
+| Claude Code | `claude-sonnet-5-5` | A current Claude Sonnet. |
+| Codex | `gpt-6.2-sol` | A current GPT model: the one the [Codex models page](https://learn.chatgpt.com/docs/models) selects in its configuration example. |
+| Gemini CLI | `gemini-3.1-pro-preview` | A current Gemini Pro: the only Pro model on Google's pricing page. |
+
+Other agents (Copilot, Cursor and the other multi-model tools) have no default. The report lists
+them as not priced until `pricing.defaultModel` or `--model` names a model.
+
+### The price table
+
+PromptCI bundles a hand-maintained table of USD list prices per million tokens. Each entry holds an
+input price, a cache-read price and a cache-write price. Each cites the vendor's official pricing
+page and the date it was read, and the report prints that source next to every price it uses
+("list price as of 2026-12-08"). The table lives in `packages/core/src/model-pricing.ts`, next to
+the model budgets. Like them, it has a review-by date (`MODEL_PRICING_REVIEW_BY`), and a test fails
+once that date passes, so the prices are re-read rather than left to drift. A model whose price
+could not be confirmed on its vendor's page is left out rather than guessed.
+
+Snapshot of 2026-12-08:
+
+| Model | Input | Cache read | Cache write | Source |
+| --- | --- | --- | --- | --- |
+| `claude-fable-5-2` | $8 | $0.20 | $10 | [Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing) |
+| `claude-fable-5` | $10 | $1 | $12.50 | Anthropic pricing |
+| `claude-opus-5-5` | $4 | $0.20 | $5 | Anthropic pricing |
+| `claude-opus-5` | $5 | $0.50 | $6.25 | Anthropic pricing |
+| `claude-opus-4-8` | $5 | $0.50 | $6.25 | Anthropic pricing |
+| `claude-sonnet-5-5` | $2 | $0.10 | $2.50 | Anthropic pricing |
+| `claude-sonnet-5` | $2 | $0.20 | $2.50 | Anthropic pricing |
+| `claude-sonnet-4-6` | $3 | $0.30 | $3.75 | Anthropic pricing |
+| `claude-haiku-5-5` | $0.10 | $0.01 | $0.125 | Anthropic pricing (prompts up to 100,000 tokens) |
+| `claude-haiku-4-5` | $1 | $0.10 | $1.25 | Anthropic pricing |
+| `gpt-6.2-astra` | $8 | $0.40 | $10 | [OpenAI pricing](https://developers.openai.com/api/docs/pricing) (up to 272K input tokens) |
+| `gpt-6.2-sol` | $2 | $0.10 | $2.50 | OpenAI pricing (up to 272K input tokens) |
+| `gpt-5` | $1.25 | $0.125 | $1.25 | OpenAI pricing; write: [prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching) |
+| `gpt-5-mini` | $0.25 | $0.025 | $0.25 | OpenAI pricing; write: prompt caching |
+| `gemini-3.1-pro-preview` | $2 | $0.20 | $2 | [Gemini pricing](https://aistudio.google.com/docs/pricing) (prompts up to 200k tokens); write: [caching](https://aistudio.google.com/docs/caching) |
+
+Anthropic's cache write is the 5-minute cache, and OpenAI's GPT-6.x write is the 30-minute cache.
+For GPT-5.5 and earlier, OpenAI's caching guide lists no additional cache-write charge. For Gemini
+implicit caching, Google's guide lists no cache-write surcharge. Those writes are therefore priced
+at the input price.
+
+### The `pricing` config key
+
+Many teams pay discounted or committed-use rates. Set your own in `.promptci/config.json`. They
+override the table for that model, live in the repository, and stay just as deterministic:
+
+```json
+{
+  "pricing": {
+    "currency": "USD",
+    "defaultModel": "claude-sonnet-5-5",
+    "models": {
+      "claude-sonnet-5-5": { "inputPerMTok": 1.5, "cacheReadPerMTok": 0.08, "cacheWritePerMTok": 1.9 }
+    },
+    "sessionsPerMonth": 2000
+  }
+}
+```
+
+(Example rates only.)
+
+- `currency`: optional. Only `"USD"` is accepted.
+- `defaultModel`: prices every agent's context at this model. It must be a model in the table or in
+  `pricing.models`.
+- `models`: your rates in USD per million tokens, keyed by model id. `inputPerMTok` and
+  `cacheReadPerMTok` are required, and `cacheWritePerMTok` is optional. A model listed here need
+  not be in the table. The report labels these rates "your configured rates".
+- `sessionsPerMonth`: a positive whole number. It adds the monthly figure.
+- `--model <model>` and `--sessions-per-month <n>` override `defaultModel` and `sessionsPerMonth`
+  for one run.
+- An unknown key, a negative rate or an unpriced `defaultModel` is a hard error that names the key.
 
 ## How `review-diff` compares two revisions
 

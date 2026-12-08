@@ -65,6 +65,14 @@ program
     '--target-model <model>',
     'scale context-bloat thresholds to a model preset (e.g. claude-opus-5, gpt-5, gemini-2.5-pro); --context-budget overrides it',
   )
+  .option(
+    '--model <model>',
+    'price the estimated-cost section at this model (e.g. claude-sonnet-5-5); overrides pricing.defaultModel',
+  )
+  .option(
+    '--sessions-per-month <n>',
+    'add a monthly figure to the estimated-cost section; overrides pricing.sessionsPerMonth',
+  )
   .action(async (opts: {
     path?: string;
     json?: boolean;
@@ -78,6 +86,8 @@ program
     contextBudget?: string;
     fileContextBudget?: string;
     targetModel?: string;
+    model?: string;
+    sessionsPerMonth?: string;
   }) => {
     await runScan({
       scanPath: opts.path,
@@ -93,6 +103,8 @@ program
       contextBudget: opts.contextBudget ? parseInt(opts.contextBudget, 10) : undefined,
       fileContextBudget: opts.fileContextBudget ? parseInt(opts.fileContextBudget, 10) : undefined,
       targetModel: opts.targetModel,
+      model: opts.model,
+      sessionsPerMonth: opts.sessionsPerMonth !== undefined ? Number(opts.sessionsPerMonth) : undefined,
     });
   });
 

@@ -16,6 +16,7 @@ import { computeHealthScore, selectTopFixes } from './health-score.js';
 import { filterNewIssues } from './baseline.js';
 import { annotateIssueTokens, computeAddressableTokens } from './token-estimates.js';
 import { SKILL_SUPPLY_CHAIN_TAG } from './skill-supply-chain.js';
+import { estimateCost } from './model-pricing.js';
 import type { InstructionFile, PromptCiIssue, ScanInput, ScanReport } from './types.js';
 
 /** The files the headline token count covers: the largest per-agent context (#270). */
@@ -107,22 +108,29 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
     baselinedIssues = filtered.baselinedIssues;
   }
 
+  const metrics = {
+    ...context.metrics,
+    // #270: flagged text in the same context the headline counts. Capped at the
+    // headline: Codex may load only the start of the file that crosses its
+    // 32 KiB limit, while a flagged section is counted whole.
+    estimatedAddressableTokens: Math.min(
+      computeAddressableTokens(active, headlineFiles(context), context.aliasFiles),
+      context.metrics.estimatedInstructionTokens,
+    ),
+  };
+  const estimatedCost = estimateCost(metrics, {
+    pricing: input.pricing,
+    model: input.pricingModel,
+    targetModel: input.targetModel,
+  });
+
   return {
     schemaVersion: '0.1',
     generatedAt: new Date().toISOString(),
     repoPath: context.repoRoot,
     projectType: context.projectType,
     healthScore,
-    metrics: {
-      ...context.metrics,
-      // #270: flagged text in the same context the headline counts. Capped at the
-      // headline: Codex may load only the start of the file that crosses its
-      // 32 KiB limit, while a flagged section is counted whole.
-      estimatedAddressableTokens: Math.min(
-        computeAddressableTokens(active, headlineFiles(context), context.aliasFiles),
-        context.metrics.estimatedInstructionTokens,
-      ),
-    },
+    metrics,
     // Symlink aliases are inventory only (see RepoContext.aliasFiles): they are
     // not scanned, so they carry no annotations to parse above. Their content and
     // counts are zeroed so a consumer summing filesScanned does not count the
@@ -142,6 +150,7 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
     topFixes,
     // pcic-k1t3.2: what each agent loads, per working directory, and what it ignores.
     ...effectiveContextOf(context),
+    ...(estimatedCost ? { estimatedCost } : {}),
     newIssues,
     baselinedIssues,
     suppressedIssues: suppressed.length > 0 ? suppressed : undefined,

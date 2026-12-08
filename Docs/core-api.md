@@ -163,6 +163,29 @@ The finding type and the types its fields and the report use.
 | `TargetModel` | type | A target model name for budget presets. |
 | `resolveTargetModel` | value | Resolves a target model name, or `undefined`. |
 
+### Estimated cost
+
+The API-equivalent cost of each agent's always-loaded context (#349). `scan` sets it as
+`ScanReport.estimatedCost`; these exports let a caller price metrics itself.
+
+| Export | Kind | What it is |
+| --- | --- | --- |
+| `estimateCost` | value | Prices each agent context in `ScanMetrics`, or `undefined` when nothing can be priced. |
+| `EstimateCostOptions` | type | Options for `estimateCost`: pricing config, `--model`, `targetModel`. |
+| `CostEstimate` | type | Result of `estimateCost`; `ScanReport.estimatedCost`. |
+| `AgentCostEstimate` | type | One agent context's model, rates, price source and costs. |
+| `CostFigures` | type | A cost uncached and with cache reads, in USD. |
+| `PricingInput` | type | The `pricing` block of `.promptci/config.json`. |
+| `ConfiguredModelPrice` | type | A repository's own rates for one model. |
+| `MODEL_PRICES` | value | The bundled price snapshot, each entry citing its vendor page. |
+| `ModelPrice` | type | One snapshot entry. |
+| `PricedModel` | type | A model id the snapshot prices. |
+| `PRICED_MODELS` | value | Every `PricedModel` id. |
+| `PRICE_SNAPSHOT_DATE` | value | The date the snapshot prices were read. |
+| `AGENT_DEFAULT_MODELS` | value | The model each agent is priced at when nothing is configured. |
+| `isPriceableModel` | value | Whether the snapshot or the configured rates price a model. |
+| `resolvePricedModel` | value | Resolves a snapshot model id, or `undefined`. |
+
 ### Paths and files
 
 | Export | Kind | What it is |
@@ -307,6 +330,8 @@ internally. The module column names the source file in `packages/core/src/`.
 | `ModelBudget` | type | `model-budgets.ts` |
 | `budgetForTargetModel` | value | `model-budgets.ts` |
 | `modelBudget` | value | `model-budgets.ts` |
+| `MODEL_PRICING_REVIEW_BY` | value | `model-pricing.ts` |
+| `roundSig2` | value | `model-pricing.ts` |
 | `detectNegativeInstructionOverload` | value | `negative-instructions.ts` |
 | `realPathWithinRoot` | value | `path-containment.ts` |
 | `resolveWithinRoot` | value | `path-containment.ts` |
