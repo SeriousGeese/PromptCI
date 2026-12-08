@@ -163,6 +163,33 @@ describe('paths that are not part of a checkout are not dead references', () => 
     expect(deadRefs(dir)).toEqual([]);
   });
 
+  it('skips a path under a shell variable, the issue repro (#345)', () => {
+    const dir = repo();
+    skill(dir, ['Set `RUN=$(mktemp -d)` first, then tail the log at `$RUN/session.log`.'], '.agents/skills/demo/SKILL.md');
+    expect(deadRefs(dir)).toEqual([]);
+  });
+
+  it.each([
+    '`$RUN/session.log`',
+    '`$OUT_DIR/report.json`',
+    '`$1/input.txt`',
+    '`$(pwd)/build.log`',
+    '`$env:TEMP/run.log`',
+    '`%TEMP%/run.log`',
+    '`~alice/notes/todo.md`',
+    '[the log]($RUN/session.md)',
+  ])('skips a path that starts with a run-time expansion: %s (#345)', (ref) => {
+    const dir = repo();
+    skill(dir, [`Then read ${ref}.`]);
+    expect(deadRefs(dir)).toEqual([]);
+  });
+
+  it('still flags literal misses beside a run-time path, including a `$` that does not lead (#345)', () => {
+    const dir = repo();
+    skill(dir, ['Tail `$RUN/session.log`, run `scripts/run.sh` and read `docs/$weird.md`.']);
+    expect(deadRefs(dir)).toEqual(['docs/$weird.md', 'scripts/run.sh']);
+  });
+
   it('skips files the repository ignores (root and nested .gitignore)', () => {
     const dir = repo();
     writeFile(dir, '.gitignore', '*.db\n/data/\n');

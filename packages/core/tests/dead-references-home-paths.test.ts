@@ -47,6 +47,25 @@ describe('detectDeadReferences: home-directory paths', () => {
     expect(detectDeadReferences([makeFile(content)], tmpDir)).toEqual([]);
   });
 
+  it.each([
+    ['a markdown link under $RUN', 'See [the log]($RUN/session.md) after the run.'],
+    ['a positional parameter', 'The script writes `$1/output.txt`.'],
+    ['a command substitution', 'Logs go to `$(pwd)/build.log`.'],
+    ['%TEMP%', 'Logs go to `%TEMP%/run.log`.'],
+    ['$env:TEMP', 'Logs go to `$env:TEMP/run.log`.'],
+    ["another user's home", 'Shared notes are in `~alice/notes/todo.md`.'],
+  ])('does not flag %s (#345)', (_label, content) => {
+    expect(detectDeadReferences([makeFile(content)], tmpDir)).toEqual([]);
+  });
+
+  it('still flags literal repo paths, including one with a `$` that does not lead (#345)', () => {
+    const issues = detectDeadReferences(
+      [makeFile('Tail [the log]($RUN/session.md), run `scripts/run.sh` and read `docs/$weird.md`.')],
+      tmpDir,
+    );
+    expect(issues.map((i) => i.title).sort()).toEqual(['Broken file reference: $weird.md', 'Broken file reference: run.sh']);
+  });
+
   it('still flags a broken repo-relative path on the same line as a home path', () => {
     const issues = detectDeadReferences(
       [makeFile('Copy `docs/missing-guide.md` over `~/.config/x/settings.json`.')],

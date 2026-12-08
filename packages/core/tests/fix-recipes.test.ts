@@ -957,7 +957,8 @@ describe('applyFixRecipe — line-anchored edits are all-or-nothing', () => {
   it('writes a replacement containing $ literally', async () => {
     const repo = repoWith({
       'package.json': MANIFEST,
-      'AGENTS.md': '# Agents\n\nSee [the notes]($tmp/notes.md).\n',
+      // A non-leading `$`: a leading `$tmp/…` is a run-time path and is not checked (#345).
+      'AGENTS.md': '# Agents\n\nSee [the notes](old$tmp/notes.md).\n',
       'cash$dir/notes.md': '# Notes\n',
     });
     const issues = brokenRefIssues(await issuesIn(repo));
