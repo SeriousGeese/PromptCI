@@ -19,6 +19,9 @@ into the GitHub release notes when you publish, then move them under that versio
 - **`Docs/core-api.md` documents the `@promptci/core` API (#105).** It splits the exports into
   supported ones, covered by the versioning policy above, and internal ones. No export was
   removed or moved. A test pins the export list, so a change to it must update that page.
+- **`readNodeEngineVersion`, `readJsLibraryVersion` and `isBelowFloor` joined the supported
+  exports (#105).** The private dashboard imports them, so they are contract in practice. They
+  were listed as internal when the page was first published.
 
 ### Changed
 

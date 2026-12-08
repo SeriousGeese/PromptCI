@@ -108,6 +108,7 @@ describe('@promptci/core public API (#105)', () => {
       'computeHealthScore', 'selectTopFixes', 'UNSCORED_TAG', 'detectInlineSecrets', 'provenanceFor',
       'provenanceStatus', 'CHECK_PROVENANCE', 'CheckProvenance', 'ProvenanceStatus', 'selectScanPaths',
       'PROMPTCI_GITIGNORE_BLOCK', 'readPythonVersion', 'readPythonLibraryVersion', 'ManifestVersionReading',
+      'readNodeEngineVersion', 'readJsLibraryVersion', 'isBelowFloor', 'subsetImportCaveat',
       'IssueCategory', 'IssueSeverity', 'FileChange', 'PromptCiIssue', 'ScanReport',
     ];
     // The CLI's imports, read from its source so a new one cannot skip this list.
