@@ -1,0 +1,7 @@
+{
+  "name": "@fixture/other",
+  "private": true,
+  "scripts": {
+    "lint:other": "echo lint"
+  }
+}

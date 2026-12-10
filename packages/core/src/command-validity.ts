@@ -831,6 +831,48 @@ function extractCommands(content: string): ExtractedCommand[] {
   return commands.sort((a, b) => a.line - b.line);
 }
 
+/**
+ * #388: the output directories that this file's own `cargo build` lines run from the
+ * repository root write to, keyed by that cwd (`.`). Cargo's documented layout puts a
+ * build's binaries in `target/<profile-dir>/` (`--target <triple>` adds
+ * `<triple>/`): `debug` for the default `dev` profile, `release` for `--release`,
+ * and the profile's own name for `--profile <name>`. Only a fenced shell line counts
+ * (a prose mention like "use `cargo check` instead of `cargo build`" runs nothing),
+ * and a build that moves the target directory (`--target-dir`, `--out-dir`,
+ * `--artifact-dir`) records nothing.
+ */
+function cargoBuildOutputs(commands: readonly ExtractedCommand[]): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const cmd of commands) {
+    // From the repository root only: in a Cargo workspace member, target/ is the workspace root's.
+    if (cmd.fenced !== true || cmd.cwd !== '.') continue;
+    const parts = cmd.text.split(/\s+/);
+    if (parts[0] !== 'cargo' || (parts[1] !== 'build' && parts[1] !== 'b')) continue;
+    let profile = 'debug';
+    let triple = '';
+    let moved = false;
+    for (let i = 2; i < parts.length; i++) {
+      const p = parts[i]!;
+      const [flag, inline] = p.split('=', 2) as [string, string | undefined];
+      const value = inline ?? parts[i + 1];
+      if (p === '--release' || p === '-r') profile = 'release';
+      else if (flag === '--profile' && value) profile = value === 'dev' || value === 'test' ? 'debug' : value === 'bench' ? 'release' : value;
+      else if (flag === '--target' && value) triple = `${value}/`;
+      else if (flag === '--target-dir' || flag === '--out-dir' || flag === '--artifact-dir') moved = true;
+    }
+    if (moved || (triple !== '' && !/^[\w.-]+\/$/.test(triple)) || !/^[\w-]+$/.test(profile)) continue;
+    let dirs = out.get(cmd.cwd);
+    if (!dirs) out.set(cmd.cwd, (dirs = new Set()));
+    dirs.add(`target/${triple}${profile}`);
+  }
+  return out;
+}
+
+/** `./target/debug/deno` -> `target/debug`: the directory a direct invocation runs a binary from. */
+function binaryDir(tool: string): string {
+  return path.posix.dirname(tool.replace(/^\.\//, ''));
+}
+
 // ── Command validation ────────────────────────────────────────────────────────
 
 /** Placeholder patterns that indicate a command is intentionally abstract. */
@@ -1367,6 +1409,8 @@ function validateSegment(
     suggestScript?: (rewrite: ScriptRewrite) => void;
     /** pcic-1ik0.2: what the text around the command says about where its script lives. */
     scope?: ScriptScope;
+    /** #388: `target/<profile>` directories a `cargo build` in the same file writes to, from this command's cwd. */
+    cargoOutputs?: ReadonlySet<string>;
   } = {},
 ): Verdict {
   if (PLACEHOLDER_RE.test(seg)) return null;
@@ -1448,6 +1492,16 @@ function validateSegment(
     if (parts.length === 1 && path.extname(tool.replace(/\/+$/, '')) === '') {
       if (found.state === 'found' && found.isDir) return null;
       if (!opts.fenced || tool.endsWith('/')) return null;
+    }
+    // #388: `./target/debug/<bin>` after the same file's `cargo build` is that build's
+    // output, beside the Cargo.toml it builds: not a file a checkout is meant to hold.
+    if (
+      found.state === 'missing' &&
+      tool.startsWith('./') &&
+      opts.cargoOutputs?.has(binaryDir(tool)) === true &&
+      locate(tree, baseDir, 'Cargo.toml').state === 'found'
+    ) {
+      return null;
     }
     const verdict = missingUnless(found, `Script "${tool}" does not appear to exist in the repository`);
     if (verdict !== null) return verdict;
@@ -1545,8 +1599,12 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
     return makefiles.get(dir);
   };
 
+  const workspaceDirs = new Set((context.workspaces ?? []).map((ws) => ws.dir).filter((dir) => dir !== '.'));
+
   for (const file of context.files) {
     const commands = extractCommands(file.content);
+    // #388: the cargo profiles this file's own `cargo build` commands write to.
+    const cargoOutputs = cargoBuildOutputs(commands);
     // pcic-oonz: the file's own lines, to confirm a rewrite's `find` text is
     // unambiguous there before the finding claims to be auto-applicable.
     const contentLines = file.content.split(/\r?\n/);
@@ -1591,6 +1649,7 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
         makefileFor,
         fileDir: nearDir,
         tree,
+        ...(cwd !== null && cargoOutputs.has(cwd) ? { cargoOutputs: cargoOutputs.get(cwd)! } : {}),
         suggestScript: (r) => { rewrite = r; },
         scope: {
           // Only a command run from the repo root is placed by the text around it.
@@ -1653,6 +1712,10 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
           : '';
 
       if (elsewhere) {
+        // #388: "run `pnpm build:watch` in the package folder" places the command in a
+        // workspace package without naming one; when a declared workspace package
+        // defines the script, the text already says where it runs.
+        if (framingOf().inPackageDir && elsewhere.dirs.some((dir) => workspaceDirs.has(dir))) continue;
         // pcic-1ik0.2: the script exists, in a package the text does not point at.
         const named = elsewhere.dirs.slice(0, 3).map((d) => `${d}/package.json`);
         const more = elsewhere.dirs.length - named.length;

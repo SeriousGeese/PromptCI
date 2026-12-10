@@ -145,6 +145,12 @@ export type CommandContext = {
    * A directory named in the same sentence wins over a root phrase.
    */
   explicitRoot: boolean;
+  /**
+   * #388: the command's own sentence, or the sentence that introduces its block,
+   * list or table, says un-negated that it runs inside a workspace package without
+   * naming which one ("run `pnpm build` in the package folder").
+   */
+  inPackageDir: boolean;
 };
 
 const ROOT_RE =
@@ -193,6 +199,32 @@ function ancestorListItems(s: LineStructure, from: number): string[] {
   }
   return out;
 }
+
+/**
+ * #388: the sentence that introduces a table, the way one introduces a fenced block:
+ * the paragraph just above the table's first row (blank lines between them do not
+ * break the link). Never a heading, a fence or another table.
+ */
+const TABLE_DELIMITER_RE = /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$/;
+function tableLeadIn(s: LineStructure, line: number): string[] {
+  let first = line;
+  while (first > 1 && line - first < 60 && s.lines[first - 2]!.includes('|') && !s.inFence[first - 2]) first--;
+  // Only a real table: its second line is the delimiter row (`| --- | :-: |`).
+  if (!TABLE_DELIMITER_RE.test(s.lines[first] ?? '')) return [];
+  let n = first - 1;
+  while (n >= 1 && s.lines[n - 1]!.trim() === '') n--;
+  const paragraph = paragraphEndingAt(s, n, 3);
+  return paragraph.some((text) => text.includes('|')) ? [] : paragraph;
+}
+
+/**
+ * #388: the sentence says the command runs inside a package of the workspace without
+ * naming one ("in the package folder", "from within a package directory"; not "the workspace
+ * folder", which often means the repository root): a script
+ * that only workspace packages define is where the text says it is.
+ */
+const PACKAGE_DIR_RE =
+  /\b(?:in|from|inside|within|under)\s+(?:within\s+|inside\s+)?(?:the|a|an|each|any|every|its|your|that|this)\s+(?:(?:individual|specific|relevant|respective|corresponding|target|given|own)\s+)?(?:package|sub-?package)(?:'s)?\s+(?:folder|directory|dir)\b/i;
 
 /** Contiguous lines around `line` that satisfy `keep`, up to 60 each way (a table, a blockquote). */
 function runOfLines(s: LineStructure, line: number, keep: (text: string) => boolean): string[] {
@@ -297,13 +329,23 @@ export function commandContext(
   text.push(...introduction);
   // What encloses the command: the list items it sits under, a <details> summary, a table's header row.
   const around: string[] = [...ancestorListItems(s, anchor), ...enclosingSummary(s, anchor)];
+  // Sentences that may say "in the package folder": never a heading.
+  const placing: string[] = rootCandidates.slice();
   if (own.includes('|') && open === undefined) {
     const table = runOfLines(s, line, (t) => t.includes('|'));
     around.push(...table.slice(0, 2));
+    // #388: "Run these from within `packages/x`:" above a table places every row.
+    const leadIn = tableLeadIn(s, line);
+    around.push(...leadIn);
+    const leadSentence = sentencesOf(leadIn.join(' ')).pop();
+    if (leadSentence) placing.push(leadSentence);
   }
   text.push(...around);
   const lastIntroSentence = sentencesOf(introduction.join(' ')).pop();
-  if (lastIntroSentence) rootCandidates.push(lastIntroSentence);
+  if (lastIntroSentence) {
+    rootCandidates.push(lastIntroSentence);
+    placing.push(lastIntroSentence);
+  }
 
   const headingLines = headingChain(s, anchor);
   const nearest = headingLines[0];
@@ -348,7 +390,15 @@ export function commandContext(
     const plain = normalizeQuotes(sentence);
     return ROOT_RE.test(plain) && !NEGATION_RE.test(plain) && !namesDirectory(sentence);
   });
-  return { text, cautionary, explicitRoot };
+  // A negation anywhere on the command's own line counts: the sentence split cuts at
+  // the colon inside a script name (`lint:other`), which would drop a leading "Never".
+  const inPackageDir =
+    !NEGATION_RE.test(normalizeQuotes(own)) &&
+    placing.some((sentence) => {
+      const plain = normalizeQuotes(sentence);
+      return PACKAGE_DIR_RE.test(plain) && !NEGATION_RE.test(plain);
+    });
+  return { text, cautionary, explicitRoot, inPackageDir };
 }
 
 /**

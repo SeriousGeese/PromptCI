@@ -1,0 +1,7 @@
+{
+  "name": "gen-tools",
+  "private": true,
+  "scripts": {
+    "gen:docs": "echo docs"
+  }
+}

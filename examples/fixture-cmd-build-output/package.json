@@ -1,0 +1,7 @@
+{
+  "name": "cmd-build-output-fixture",
+  "private": true,
+  "scripts": {
+    "build": "echo root build"
+  }
+}
