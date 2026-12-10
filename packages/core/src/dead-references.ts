@@ -17,7 +17,10 @@
  * paths describing some other project stay silent); one three or more levels
  * below its first segment also needs its second segment to exist. A bare
  * filename in a code span (`ci.yml`) resolves against any committed file of
- * that name in the repository.
+ * that name in the repository, and a longer code-span path also against the
+ * package roots and `src/` trees it may be written relative to (#378, see
+ * resolvesAsPackagePath). `@scope/name/...` is read inside the workspace
+ * package of that name.
  *
  * Every lookup stays inside the scan root and matches names with exact case
  * (pcic-xhzb, see RepoTree): references that leave the root are not checked,
@@ -55,6 +58,7 @@ import {
   isLinkLabelWithTarget,
   linkLabels,
   namesUnderTemplatedDir,
+  statedAbsentNames,
 } from './reference-context.js';
 
 // ── Patterns ──────────────────────────────────────────────────────────────────
@@ -179,9 +183,13 @@ export function linkReferenceDefinitions(content: string): Array<{ index: number
 /**
  * Matches @-file references: @AGENTS.md, @./path/file.ts, @docs/guide.md
  * Only captures paths that have a recognisable file extension.
+ *
+ * #378: an `@` inside a path (`packages/@scope/db/AGENTS.md`, an npm scope
+ * directory) does not start a reference, and the extension must end the
+ * name, so `en.json` is never read as `en.js`.
  */
 const AT_FILE_RE =
-  /(?<!\w)@((?:\.{1,2}\/)?[\w./\\-]+\.(?:md|ts|js|mjs|cjs|tsx|jsx|json|yml|yaml|toml|txt|sh|py|cs|go|rs))/g;
+  /(?<![\w/\\.-])@((?:\.{1,2}\/)?[\w./\\-]+\.(?:md|ts|js|mjs|cjs|tsx|jsx|json|yml|yaml|toml|txt|sh|py|cs|go|rs))(?![\w-])/g;
 
 /**
  * Matches backtick-enclosed file paths: `scripts/setup-dev.sh`, `Assets/Scripts/Foo.cs`
@@ -280,6 +288,8 @@ type CollectedRef = {
    * nowhere else, so it is judged only there: no repository-root fallback.
    */
   importLine?: boolean;
+  /** Found by the @-file pattern: `ref` is the text after the `@`. */
+  atRef?: boolean;
   /**
    * The other bare names a line offers in the same "the `a`, `b`, or `c` file"
    * list. The reference is not reported when one of them resolves: the line
@@ -883,7 +893,7 @@ function collectRefs(
     const ref = m[1] ?? '';
     if (importLineNumbers.has(lineForOffset(lineOffsets, m.index))) continue;
     if (ref && !isExternalRef(ref)) {
-      found.push({ ref, evidence: `@${ref}`, line: lineForOffset(lineOffsets, m.index), kind: 'file' });
+      found.push({ ref, evidence: `@${ref}`, line: lineForOffset(lineOffsets, m.index), kind: 'file', atRef: true });
     }
   }
 
@@ -999,8 +1009,18 @@ function collectRefs(
     // `x.toml`): a list of config names for one tool, not of separate files.
     if (group && hasDotTwin(item.ref, group)) item.alternatives = group.filter((name) => name !== item.ref);
   }
-  return found.filter(({ ref, line }) => {
+  // #378: "the repo has no `CLAUDE.md`" says the file is absent; read once per line.
+  const absentByLine = new Map<number, string[]>();
+  return found.filter(({ ref, line, codeSpan }) => {
     if (templatedOutputs.has(ref)) return false;
+    if (codeSpan) {
+      let absent = absentByLine.get(line);
+      if (absent === undefined) {
+        absent = statedAbsentNames(contentLines[line - 1] ?? '');
+        absentByLine.set(line, absent);
+      }
+      if (absent.includes(ref.replace(/^\.\//, ''))) return false;
+    }
     if (!creationTargets.has(line)) {
       const lineText = contentLines[line - 1] ?? '';
       // "add a file named\n  `X.md` to the change": a wrapped paragraph puts the
@@ -1107,6 +1127,130 @@ function existsAsSuffix(
 }
 
 /**
+ * #378: package manifests. A directory holding one is a package root that its
+ * own documentation writes paths relative to (npm/pnpm/yarn workspaces,
+ * Python projects, Cargo crates, Go modules).
+ */
+const PACKAGE_MANIFESTS = ['package.json', 'pyproject.toml', 'setup.py', 'setup.cfg', 'Cargo.toml', 'go.mod'];
+
+/** Repo-relative directories ('' = root) holding a package manifest, from the name index. */
+function buildManifestDirs(index: NameIndex): Set<string> {
+  const dirs = new Set<string>();
+  for (const name of PACKAGE_MANIFESTS) {
+    for (const rel of index.paths.get(name) ?? []) dirs.add(rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '');
+  }
+  return dirs;
+}
+
+/**
+ * #378: whether a multi-segment code-span file path is written relative to the
+ * instruction file's OWN package rather than to the file or the repository
+ * root. The package is the nearest directory at or above the file with a
+ * manifest (the root when there is none). The path resolves when the
+ * repository commits `<base>/<path>`, `<base>` belongs to that same package
+ * (no nested package lies between them), and `<base>` is:
+ *
+ *  - the instruction file's directory or one directory below it, or the
+ *    package root or one directory below it (the import package of a flat
+ *    layout): `plugins/loader.py` in `pkg/AGENTS.md` for
+ *    `pkg/pkg/plugins/loader.py`;
+ *  - the package's `src/` directory, or, for a package below the root, any
+ *    directory inside it (namespace packages): `log/x.py` in
+ *    `providers/es/AGENTS.md` for `providers/es/src/ns/es/log/x.py`;
+ *  - the `src/` directory of a Python project the package's own
+ *    pyproject.toml declares as a uv workspace member: `airflow/cli/parser.py`
+ *    in the root AGENTS.md for `core/src/airflow/cli/parser.py`.
+ *
+ * A file in a sibling package, or one found only by searching the whole tree
+ * (`scripts/deploy.sh` for `tools/scripts/deploy.sh`), is not one of these: it
+ * is still reported, with its hint when it is the only candidate. The WHOLE
+ * written path must match, so `tests/x.py` is never resolved by
+ * `tests/pax/x.py`. A copy under a fixture, test, example or vendor tree the
+ * path does not name, or an ignored one, does not count. Read from the name
+ * index: one walk per scan, not one per reference. A walk that could not list
+ * everything only loses this leniency: the path as written was already looked
+ * up directly, so the reference is judged as before rather than left unchecked.
+ */
+function resolvesAsPackagePath(ref: string, fileDir: string, ctx: JudgeContext): boolean {
+  const raw = ref.replace(/\\/g, '/');
+  if (raw.startsWith('./') || raw.startsWith('../')) return false;
+  const segments = segmentsOf(raw);
+  if (segments.length < 2 || segments.includes('..')) return false;
+  const fileRel = path.relative(ctx.tree.root, fileDir).split(path.sep).join('/');
+  if (fileRel.startsWith('..') || path.isAbsolute(fileRel)) return false;
+  const written = segments.join('/');
+  // Per written path, not per occurrence: a common name (`index.ts`) can carry many files.
+  let hits = ctx.packagePathHits.get(written);
+  if (hits === undefined) {
+    hits = (ctx.nameIndex().paths.get(segments[segments.length - 1]!) ?? []).filter(
+      (rel) => rel.endsWith(`/${written}`) && isCandidatePath(rel, raw, ctx, false),
+    );
+    ctx.packagePathHits.set(written, hits);
+  }
+  if (hits.length === 0) return false;
+  const manifestDirs = ctx.manifestDirs();
+  /** The nearest directory at or above `dir` holding a manifest; '' (the root) when none. */
+  const packageOf = (dir: string): string => {
+    for (let d = dir; d !== '' && d !== '.'; d = path.posix.dirname(d)) if (manifestDirs.has(d)) return d;
+    return '';
+  };
+  const below = (dir: string, scope: string): boolean => scope === '' || dir === scope || dir.startsWith(`${scope}/`);
+  const own = packageOf(fileRel);
+  const ownSrc = own === '' ? 'src' : `${own}/src`;
+  for (const rel of hits) {
+    const base = rel.slice(0, rel.length - written.length - 1);
+    const pkg = packageOf(base);
+    if (pkg === own) {
+      const near = (scope: string): boolean => base === scope || path.posix.dirname(base) === scope;
+      if (fileRel !== '' && near(fileRel)) return true;
+      if (own !== '' && near(own)) return true;
+      if (base === ownSrc || (own !== '' && below(base, ownSrc))) return true;
+    } else if (below(pkg, own) && base === `${pkg}/src` && ctx.declaredMembers(own).has(pkg)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * #378: the Python projects a package's pyproject.toml declares as uv workspace
+ * members (`[tool.uv.workspace] members = [...]`), as repo-relative directories
+ * holding a manifest. A `*` matches one path segment. Read once per package.
+ */
+function readDeclaredMembers(tree: RepoTree, pkg: string, manifestDirs: ReadonlySet<string>): Set<string> {
+  const members = new Set<string>();
+  const read = tree.readText(path.join(tree.root, pkg, 'pyproject.toml'), { maxBytes: 1024 * 1024 });
+  if (read.state !== 'found') return members;
+  const section = /^\[tool\.uv\.workspace\][^\n]*\n([\s\S]*?)(?=^\[|$(?![\s\S]))/m.exec(read.content)?.[1] ?? '';
+  const list = /^\s*members\s*=\s*\[([^\]]*)\]/m.exec(section)?.[1] ?? '';
+  const globs = [...list.matchAll(/["']([^"'\n]+)["']/g)].map((m) => m[1]!.replace(/^\.\//, '').replace(/\/+$/, ''));
+  const patterns = globs
+    .filter((g) => g !== '.' && g !== '' && !g.includes('..'))
+    .map((g) => {
+      const full = pkg === '' ? g : `${pkg}/${g}`;
+      return new RegExp(`^${full.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]+')}$`);
+    });
+  if (patterns.length === 0) return members;
+  for (const dir of manifestDirs) if (dir !== pkg && patterns.some((re) => re.test(dir))) members.add(dir);
+  return members;
+}
+
+/**
+ * #378: `@scope/name/rest` split at a workspace package named `@scope/name`:
+ * that package's repo-relative directory and the rest of the path, or
+ * `undefined` when no workspace package has that name or the rest climbs out.
+ */
+function workspacePackagePath(
+  ref: string,
+  packageDirs: ReadonlyMap<string, string>,
+): { dir: string; rest: string } | undefined {
+  const segments = segmentsOf(ref);
+  if (segments.length < 3 || !segments[0]!.startsWith('@') || segments.includes('..')) return undefined;
+  const dir = packageDirs.get(`${segments[0]}/${segments[1]}`);
+  return dir === undefined ? undefined : { dir, rest: segments.slice(2).join('/') };
+}
+
+/**
  * pcic-mh72: every file name in the repository, mapped to the repo-relative
  * paths that carry it. Built from one walk (same ignore list as the suffix
  * search), only when a bare filename does not resolve directly, so a scan pays
@@ -1138,6 +1282,12 @@ type JudgeContext = {
   nameIndex: () => NameIndex;
   /** pcic-1ik0.4: directory name -> repo-relative directories of that name (built from the name index). */
   dirIndex: () => Map<string, string[]>;
+  /** #378: repo-relative directories holding a package manifest (built from the name index). */
+  manifestDirs: () => Set<string>;
+  /** #378: written path -> the candidate files that end with it (resolvesAsPackagePath). */
+  packagePathHits: Map<string, string[]>;
+  /** #378: the uv workspace members a package's pyproject.toml declares (read once per package). */
+  declaredMembers: (pkg: string) => Set<string>;
 };
 
 /**
@@ -1260,6 +1410,11 @@ function judgeReference(
       // pcic-xhzb: a walk that could not list everything is no evidence of absence.
       if (!index.complete) return UNJUDGED;
     }
+    // #378: a code-span path written relative to a package, not to the file or
+    // the root: `plugins/loader.py` in a nested AGENTS.md for
+    // `<pkg>/<import_pkg>/plugins/loader.py`, `airflow/cli/parser.py` for a
+    // `src/` layout's `<project>/src/airflow/cli/parser.py`.
+    if (codeSpan && resolvesAsPackagePath(target, fileDir, ctx)) return null;
     // BUG-C1: Source-code paths whose parent directory exists → lower confidence
     // (likely documentation references, not broken links).
     const ext = path.extname(ref.split('#')[0] ?? '').toLowerCase();
@@ -1478,7 +1633,15 @@ export function detectDeadReferences(
    * detector; omitted, a plain filesystem-backed tree over `repoRoot` is used.
    */
   sharedTree?: RepoTree,
+  /**
+   * #378: the workspace packages the scan found (npm/yarn `workspaces`,
+   * `pnpm-workspace.yaml`), so `@scope/name/src/x.ts` is read inside the
+   * package of that name. Omitted, scope-qualified paths are judged as written.
+   */
+  workspaces?: ReadonlyArray<{ dir: string; name?: string }>,
 ): PromptCiIssue[] {
+  const packageDirs = new Map<string, string>();
+  for (const pkg of workspaces ?? []) if (pkg.name?.startsWith('@') && !packageDirs.has(pkg.name)) packageDirs.set(pkg.name, pkg.dir);
   // normRef → { displayRef, filePaths, fileLines, evidenceLines, minConfidence }
   const byRef = new Map<string, {
     displayRef: string;
@@ -1504,6 +1667,8 @@ export function detectDeadReferences(
   let nameIndexCache: NameIndex | undefined;
   const nameIndex = (): NameIndex => (nameIndexCache ??= buildNameIndex(tree));
   let dirIndexCache: Map<string, string[]> | undefined;
+  let manifestDirsCache: Set<string> | undefined;
+  const declaredMembersCache = new Map<string, Set<string>>();
   // pcic-xhzb: references left unjudged because part of the tree could not be listed.
   const unjudged = new Map<string, { filePaths: Set<string>; fileLines: Map<string, number>; evidence: string }>();
 
@@ -1517,7 +1682,7 @@ export function detectDeadReferences(
     // unambiguous on the line it would edit.
     const fileLineTexts = file.content.split(/\r?\n/);
 
-    for (const { ref, evidence, line, kind, codeSpan, linkRaw, inCodeContext, importLine, alternatives } of refs) {
+    for (const { ref, evidence, line, kind, codeSpan, linkRaw, inCodeContext, importLine, atRef, alternatives } of refs) {
       // BUG-009: Skip obvious placeholder/example filenames (foo.ts, bar.go, etc.)
       if (isPlaceholderRef(ref)) continue;
 
@@ -1527,6 +1692,19 @@ export function detectDeadReferences(
       // pcic-2b6.12, #345: Skip home-directory and run-time paths (`~/…`, `$HOME/…`, `$RUN/…`, `%TEMP%\…`).
       if (isRuntimeRooted(ref)) continue;
 
+      // #378: `@scope/name/...` where `@scope/name` is a workspace package of this
+      // repository. An extension-less tail (`@scope/ui/legacy`) is an import
+      // specifier or a lint rule name, not a path; a file or a directory
+      // (`@scope/ui/src/x.ts`, `@scope/ui/src/parts/`) is read inside that
+      // package and still reported when the package does not have it.
+      if (atRef || (kind === 'rootedPath' && ref.startsWith('@'))) {
+        const scoped = workspacePackagePath(atRef ? `@${ref}` : ref, packageDirs);
+        if (scoped !== undefined) {
+          if (kind === 'rootedPath' && !ref.endsWith('/')) continue;
+          if (tree.lookup(path.resolve(tree.root, scoped.dir, scoped.rest)).state === 'found') continue;
+        }
+      }
+
       // Resolve relative to the instruction file first, then repo root.
       ctx ??= {
         tree,
@@ -1534,6 +1712,16 @@ export function detectDeadReferences(
         suffixCache: new Map(),
         nameIndex,
         dirIndex: () => (dirIndexCache ??= buildDirIndex(nameIndex())),
+        manifestDirs: () => (manifestDirsCache ??= buildManifestDirs(nameIndex())),
+        packagePathHits: new Map(),
+        declaredMembers: (pkg) => {
+          let members = declaredMembersCache.get(pkg);
+          if (members === undefined) {
+            members = readDeclaredMembers(tree, pkg, manifestDirsCache ??= buildManifestDirs(nameIndex()));
+            declaredMembersCache.set(pkg, members);
+          }
+          return members;
+        },
       };
       const confidence = judgeReference(ref, kind, codeSpan ?? false, fileDir, ctx, importLine === true);
       if (confidence === null) continue;

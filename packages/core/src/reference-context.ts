@@ -79,6 +79,27 @@ export function imperativeRemovalTarget(line: string): string | undefined {
   return m?.[1];
 }
 
+/**
+ * #378: code spans a line says are NOT there: "the repo has no `CLAUDE.md`",
+ * "there is no `docs/old.md` any more". Only a span written directly after
+ * "has no", "have no", "there is no" or "there are no", and ending the clause
+ * (or followed by "file", "yet", "any more"), counts, so "check that
+ * `docs/x.md` has no broken links", "`a.md` has no `b.md` section" and "no
+ * longer edit `docs/x.md`" still read the span as a reference.
+ */
+export function statedAbsentNames(line: string): string[] {
+  const names = [
+    ...line.matchAll(
+      /\b(?:has|have|there\s+is|there\s+are)\s+no\s+`([^`\s]+)`(?=\s*(?:$|[.,;:)!]|(?:file|directory|folder|yet|any\s*more)\b))/gi,
+    ),
+  ].map((m) => m[1]!);
+  // A name the same line also cites in another code span ("has no `x.md`; see `x.md`") is
+  // read as a reference there, so it is not dropped.
+  return names
+    .filter((name) => line.split(`\`${name}\``).length === 2)
+    .map((name) => name.replace(/^\.\//, ''));
+}
+
 /** Most names {@link alternativeFileNames} reads as one choice. */
 const MAX_ALTERNATIVES = 6;
 
@@ -216,17 +237,42 @@ const TEMPLATE_TOKENS: ReadonlySet<string> = new Set([
 /** Example project roots, only as a path's first segment: `./my_project/pyproject.toml`. */
 const EXAMPLE_ROOT_RE = /^(?:my|your)[-_]?(?:project|repo|workspace)$/i;
 
+/**
+ * #378: a fill-in-the-blank name segment in a "create your own" template:
+ * `nodes/YourService/`, `src/YourWidget.ts`. `Your` must be followed by an
+ * upper-case word, so `Yourls/` and `yours/` are real names.
+ */
+const YOUR_NAME_RE = /^Your[A-Z][a-z][A-Za-z0-9]*$/;
+
+/**
+ * #378: a kebab or snake "<kind>-name" stand-in for one item of a collection:
+ * `skills/skill-name/SKILL.md`, `packages/package_name/`. Only these generic
+ * kinds count, in lower case and as a directory, so `display-name/`,
+ * `Package-Name/` and a file `app_name.py` are still real names.
+ */
+const KIND_NAME_RE =
+  /^(?:skill|package|plugin|project|component|module|feature|service|app|crate|command|agent|rule|node)[-_]name$/;
+
+/** A template token, alone or after a `v` version prefix (`vYYYY_MM_DD.py`). */
+function isTemplateToken(token: string): boolean {
+  return TEMPLATE_TOKENS.has(token) || (token.startsWith('v') && TEMPLATE_TOKENS.has(token.slice(1)));
+}
+
 /** True when a path is a fill-in-the-blank template rather than a real name. */
 export function hasTemplateSegment(ref: string): boolean {
   const segments = ref.replace(/\\/g, '/').split('/').filter((s) => s !== '' && s !== '.');
   if (segments.length > 1 && EXAMPLE_ROOT_RE.test(segments[0]!)) return true;
+  // #378: `path/to/file.ts`, the conventional "some path" placeholder.
+  if (segments.length > 2 && segments[0] === 'path' && segments[1] === 'to') return true;
   return segments.some((segment, i) => {
     const stem = i === segments.length - 1 ? segment.replace(/\.[A-Za-z0-9]+$/, '') : segment;
+    if (YOUR_NAME_RE.test(stem)) return true;
+    if (i < segments.length - 1 && KIND_NAME_RE.test(segment)) return true;
     const tokens = stem.split(/[._-]/).filter(Boolean);
     return (
       tokens.length >= 2 &&
-      tokens.some((t) => TEMPLATE_TOKENS.has(t)) &&
-      tokens.every((t) => TEMPLATE_TOKENS.has(t) || /^\d+$/.test(t) || /^[a-z]$/.test(t))
+      tokens.some(isTemplateToken) &&
+      tokens.every((t) => isTemplateToken(t) || /^\d+$/.test(t) || /^[a-z]$/.test(t))
     );
   });
 }

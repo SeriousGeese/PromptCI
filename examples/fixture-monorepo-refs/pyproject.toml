@@ -1,0 +1,6 @@
+[project]
+name = "fixture-monorepo-refs"
+version = "0.1.0"
+
+[tool.uv.workspace]
+members = ["core", "py/*"]

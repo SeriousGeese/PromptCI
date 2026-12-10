@@ -1,0 +1,7 @@
+{
+  "name": "@acme/widgets",
+  "private": true,
+  "scripts": {
+    "test:unit": "node --test"
+  }
+}
