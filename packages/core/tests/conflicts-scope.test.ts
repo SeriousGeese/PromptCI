@@ -56,8 +56,36 @@ describe('directive conflicts (#371)', () => {
     }
   });
 
+  it('still reports a prohibition whose purpose the positive phrases another way, at high', () => {
+    for (const positive of [
+      'Use npm for installing deps.',
+      'Use npm in order to install deps.',
+      'Use npm when installing deps.',
+      'Use npm so as to install deps.',
+      'Use npm, to install deps.',
+      'Use npm (to install deps).',
+      'Use npm to install deps.',
+    ]) {
+      expect(conflicts(positive, 'Never use npm to install deps.').map((i) => i.severity), positive).toEqual(['high']);
+    }
+  });
+
+  it('compares a purpose past its simple inflections, not its synonyms', () => {
+    expect(conflicts('Use pnpm to install deps.', 'Never use pnpm to installing deps.').map((i) => i.severity)).toEqual(['high']);
+    expect(conflicts('Use pnpm to installs deps.', 'Never use pnpm to installed deps.').map((i) => i.severity)).toEqual(['high']);
+    expect(conflicts('Use pnpm to run tests.', 'Never use pnpm to execute tests.')).toEqual([]);
+  });
+
   it('does not pair prohibitions and uses for different purposes', () => {
     expect(conflicts('Use Larkspur formatter to lint templates.', "Don't use Larkspur formatter to rewrite generated files.")).toEqual([]);
+  });
+
+  it('keeps "always use X" against a purpose-scoped "never use X" at warning, as it does for "for Y"', () => {
+    // "always" covers the purpose the prohibition rules out; a bare "use X" does not.
+    expect(conflicts('Always use pnpm.', 'Never use pnpm to install.').map((i) => i.severity)).toEqual(['warning']);
+    expect(conflicts('Always use pnpm.', 'Never use pnpm for installing.').map((i) => i.severity)).toEqual(['warning']);
+    expect(conflicts('Use pnpm.', 'Never use pnpm to install.')).toEqual([]);
+    expect(conflicts('Use pnpm.', 'Never use pnpm for installing.')).toEqual([]);
   });
 
   it('still reports an absolute prohibition against a use, once and at high', () => {

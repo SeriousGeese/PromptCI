@@ -442,6 +442,8 @@ interface DirectiveMatch {
   hasQualifier?: boolean;
   /** #371: the "to <verb>" purpose after a "use" subject once purposeOf has worked it out; null when there is none. */
   purpose?: string | null;
+  /** #371: verb stems in the sentence after the anchor, once verbStemsAfterAnchor has worked them out. */
+  stemsAfter?: Set<string>;
 }
 
 /**
@@ -530,7 +532,35 @@ function purposeOf(d: DirectiveMatch): string | undefined {
 function scopedAgainst(neg: DirectiveMatch, pos: DirectiveMatch): boolean {
   if (neg.hasQualifier) return true;
   const purpose = purposeOf(neg);
-  return purpose !== undefined && purpose !== purposeOf(pos);
+  return purpose !== undefined && !verbStemsAfterAnchor(pos).has(verbStem(purpose));
+}
+
+/**
+ * A verb reduced past its simple inflections, so "install", "installs", "installed" and
+ * "installing" compare equal (and "update" / "updating", "run" / "running"). Synonyms are not
+ * matched: "run tests" and "execute tests" stay different purposes.
+ */
+function verbStem(word: string): string {
+  return word
+    .toLowerCase()
+    .replace(/(?:ing|ed|es|s)$/, '')
+    .replace(/([b-df-hj-np-tv-z])\1$/, '$1')
+    .replace(/e$/, '');
+}
+
+/**
+ * The stems of the words a positive directive's sentence carries after its anchor, worked out
+ * once and only when compared. A positive that names the negative's purpose anywhere in that
+ * sentence, however it phrases it ("use X to install", "for installing", "in order to install",
+ * "when installing", "X, to install", "X (to install)"), is the same purpose (#371 review).
+ */
+function verbStemsAfterAnchor(d: DirectiveMatch): Set<string> {
+  if (d.stemsAfter === undefined) {
+    const from = d.anchorEnd ?? 0;
+    const sentence = d.matchedLine.slice(from, from + SUBJECT_WINDOW).replace(/[.!?](?:\s|$)[\s\S]*$/, '');
+    d.stemsAfter = new Set((sentence.match(/[a-zA-Z]+/g) ?? []).map(verbStem));
+  }
+  return d.stemsAfter;
 }
 
 function normalizeSubject(s: string): string {
