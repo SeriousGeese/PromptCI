@@ -1051,7 +1051,7 @@ function collectRefs(
     if (templatedOutputs.has(ref)) return false;
     // A file under a "Do Not Modify" / "Out of scope" heading is one to leave
     // alone; when it is absent, no agent is sent to look for it.
-    if (denyLines.has(line)) return false;
+    if (codeSpan && denyLines.has(line)) return false;
     // A bare list of tool instruction-file names says which files a tool reads.
     if (codeSpan && recognisedNames.has(`${line}:${ref.replace(/^\.\//, '')}`)) return false;
     if (codeSpan) {
@@ -1371,14 +1371,15 @@ function buildDirIndex(index: NameIndex): Map<string, string[]> {
 
 /**
  * #387: whether a directory a sentence names exists only after install or a
- * build: it has a `node_modules` segment, or the repository's own ignore rules
- * cover it (read from the instruction file's directory and from the root). A
- * committed directory, or one that climbs out of the tree, is not one.
+ * build: it has a `node_modules` segment, or it is written as a directory
+ * (trailing `/`) that the repository's own ignore rules cover (read from the
+ * instruction file's directory and from the root). A committed directory, a
+ * file path, or one that climbs out of the tree, is not one.
  */
 function isInstallTimeDir(dir: string, fileDir: string, ctx: JudgeContext): boolean {
   const segments = segmentsOf(dir);
   if (segments.includes('node_modules')) return true;
-  if (segments.length === 0 || segments.includes('..') || isAbsoluteAnywhere(dir) || dir.startsWith('~')) return false;
+  if (!dir.endsWith('/') || segments.length === 0 || segments.includes('..') || isAbsoluteAnywhere(dir) || dir.startsWith('~')) return false;
   for (const base of new Set([fileDir, ctx.tree.root])) {
     const abs = path.resolve(base, ...segments);
     if (!isWithinRoot(ctx.tree.root, abs)) continue;

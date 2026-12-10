@@ -35,6 +35,7 @@ A table of contents entry looks like this:
 
 - `HISTORY.md` and `LICENSE-NOTES.md` at the repository root
 - `CLAUDE.md`, `GEMINI.md`, or other tool instruction files
+- Regenerate the reference pages with `scripts/regen-pages.sh` instead.
 
 ## Resolves: recognised instruction files
 

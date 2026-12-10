@@ -313,10 +313,12 @@ const DENY_HEADING_RE =
 
 /**
  * 1-based numbers of the list-item lines inside a section whose heading is a
- * deny list ({@link DENY_HEADING_RE}). A file such a list names is one an agent
- * must not edit; when it does not exist, nothing sends an agent looking for it.
- * The section runs to the next heading of the same or a higher level. Prose
- * lines in the section and lists under any other heading are not included.
+ * deny list ({@link DENY_HEADING_RE}) that open with a code span: "- `X.md`,
+ * `Y.md` at the root". A file such an item names is one an agent must not
+ * edit; when it does not exist, nothing sends an agent looking for it. The
+ * section runs to the next heading of the same or a higher level. An item that
+ * opens with words ("- Regenerate with `scripts/gen.sh`"), prose lines, and
+ * lists under any other heading are not included.
  * `inFence[i]` is true when line i+1 is inside a fenced block.
  */
 export function denyListLines(lines: readonly string[], inFence: readonly boolean[]): Set<number> {
@@ -331,7 +333,7 @@ export function denyListLines(lines: readonly string[], inFence: readonly boolea
       if (denyLevel === 0 && DENY_HEADING_RE.test(heading[2]!)) denyLevel = level;
       continue;
     }
-    if (denyLevel !== 0 && LIST_ITEM_RE.test(lines[i]!)) out.add(i + 1);
+    if (denyLevel !== 0 && /^\s*(?:[-*+]|\d+[.)])\s+`/.test(lines[i]!)) out.add(i + 1);
   }
   return out;
 }

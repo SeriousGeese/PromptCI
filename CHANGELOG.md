@@ -51,8 +51,10 @@ into the GitHub release notes when you publish, then move them under that versio
     whole in a code span (`` `[Panel](./panel.md)` ``), is example syntax for another page, whose
     directory the file does not say. A target that spells out directories (`./docs/guide.md`), and
     a link in any other fence or in prose, is still checked;
-  - a list item under a heading such as "Do Not Modify" or "Out of scope" names a file to leave
-    alone. The same wording in a body sentence ("a manual edit is overwritten") is not a deny list;
+  - a list item that opens with a code span under a heading such as "Do Not Modify" or "Out of
+    scope" names a file to leave alone. An item there that opens with words ("Regenerate with
+    `scripts/gen.sh`"), and the same wording in a body sentence ("a manual edit is overwritten"),
+    is still checked;
   - a bare list of four or more AI tool instruction-file names (`AGENT.md`, `GEMINI.md`, ...) says
     which files a tool reads. A list whose items describe the repository's own files is checked;
   - a bare file name in the same sentence as a `node_modules/` or gitignored directory ("read the
