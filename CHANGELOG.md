@@ -52,11 +52,13 @@ into the GitHub release notes when you publish, then move them under that versio
   script that copies the environment into a child process it starts, and only talks to
   `localhost`, `127.0.0.0/8`, `::1` or `0.0.0.0`, was reported at `high` as a possible
   credential-exfiltration path. It is now skipped, but only when the file shows that it reaches
-  loopback alone: at least one loopback destination, no other URL or quoted host anywhere in the
-  file, every `curl`/`nc`/`scp`/socket/SMTP call aimed at loopback, and no network call that takes
-  its destination from argv or the environment. A file that also sends to a remote host, a
-  lookalike host such as `localhost.evil.example`, or a destination held in `$1` or an unset
-  variable is still reported. The check still looks at one file at a time.
+  loopback alone: at least one loopback destination, no other URL or quoted host name anywhere in
+  the file (quoted file names such as `"server.js"` aside), every `curl`/`nc`/`scp`/socket/SMTP
+  call aimed at loopback, no command-line parsing in a Python/JS/Ruby script, and no network call
+  that takes its destination from the environment on the same line. A file that also sends to a
+  remote host, a lookalike host such as `localhost.evil.example`, a URL built from a host
+  variable, or a destination held in `$1` or an unset variable is still reported. The check still
+  looks at one file at a time.
 
 - **Fewer false conflict findings.** The detector precision audit found every conflict finding
   on the audited repositories misread (#371). The conflict checks now:

@@ -2391,25 +2391,33 @@ const EXTERNAL_DEST_RE = /\b(?:sys\.argv|process\.argv|ARGV|os\.environ|os\.gete
 
 type Reach = 'loopback' | 'none' | 'other';
 
+/** `://` after something other than a literal scheme (`f"{SCHEME}://{HOST}"`): the host is not in the file. */
+const BUILT_URL_RE = /(?<![a-z0-9+.-]):\/\//i;
 /**
- * Host literals on a line, `other` as soon as one is not loopback: every URL,
- * and on a call line a quoted bare host (elsewhere `"server.js"` is a file name).
+ * File extensions that are not also top-level domains, so `"server.js"` reads
+ * as a file name. `.sh`, `.py`, `.md`, `.io`, `.ai`, `.zip` are TLDs and stay hosts.
  */
-function literalReach(text: string, callLine: boolean): Reach {
+const FILE_NAME_RE = /\.(?:[cm]?js|jsx|tsx?|jsonl?|txt|log|lock|ya?ml|toml|cfg|ini|csv|html?|css|xml|tmp|bak|pid)$/i;
+
+/** Host literals on a line, `other` as soon as one is not loopback: every URL and every quoted host. */
+function literalReach(text: string): Reach {
   let reach: Reach = 'none';
   for (const m of text.matchAll(URL_LITERAL_RE)) {
     if (m[1]!.toLowerCase() === 'file') continue;
     if (!isLoopbackHost(authorityHost(m[2]!))) return 'other';
     reach = 'loopback';
   }
-  if (!callLine) return reach;
+  if (BUILT_URL_RE.test(text)) return 'other';
   for (const m of text.matchAll(QUOTED_HOST_RE)) {
     const host = m[2]!;
     if (isLoopbackHost(host)) reach = 'loopback';
-    else if (host.includes('.')) return 'other';
+    else if (host.includes('.') && !FILE_NAME_RE.test(host)) return 'other';
   }
   return reach;
 }
+
+/** A script that reads its command line can be handed any destination. */
+const READS_ARGV_RE = /\b(?:sys\.argv|process\.argv|ARGV|argparse|optparse|getopt|commander|yargs)\b/;
 
 /** A shell/socket call line reaches only loopback: a loopback host, no other host, no expanded argument. */
 function directLineIsLoopback(text: string): boolean {
@@ -2436,17 +2444,20 @@ function directLineIsLoopback(text: string): boolean {
 /**
  * True only when the file proves it talks to this machine alone: at least one
  * loopback destination, no other URL or quoted host anywhere in it, every
- * shell/socket call aimed at loopback, and no network call on a line that takes
- * its destination from argv or the environment. A partial read never qualifies.
+ * shell/socket call (continuations joined) aimed at loopback, no command-line
+ * parsing in a language script, and no network call on a line that takes its
+ * destination from the environment. A partial read never qualifies.
  */
 function reachesOnlyLoopback(doc: SkillDoc): boolean {
   if (doc.tail || Buffer.byteLength(doc.content) >= MAX_FILE_SIZE) return false;
+  if (doc.lang !== 'sh' && READS_ARGV_RE.test(doc.content)) return false;
+  const { lines, capped } = logicalLines(doc);
+  if (capped.length > 0) return false;
   let loopback = false;
-  for (const i of doc.active) {
-    const text = doc.lines[i]!;
+  for (const { text } of lines) {
     const direct = DIRECT_DEST_RE.test(text);
     const network = direct || NETWORK_RE.test(text);
-    const reach = literalReach(text, network);
+    const reach = literalReach(text);
     if (reach === 'other') return false;
     if (reach === 'loopback') loopback = true;
     if (direct) {
