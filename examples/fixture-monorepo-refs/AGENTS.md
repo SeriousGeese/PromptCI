@@ -25,6 +25,8 @@ reported.
 - The helpers are in `lib/helpers.py`.
 - Deploy with `scripts/deploy.sh`.
 - The helper module is `util/helper.py`.
+- The guide is `docs/guide.md` (only a workspace package has one).
+- The old utilities are in `utils/old.ts` (only under a package's `src/`).
 - The renderer is `@acme/widgets/src/gone.ts`.
 - Read `docs/missing-notes.md`; it has no index.
 - The old node is in `nodes/Yourls/`.

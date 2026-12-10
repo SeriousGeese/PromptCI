@@ -833,11 +833,17 @@ function extractCommands(content: string): ExtractedCommand[] {
 
 // ── Command validation ────────────────────────────────────────────────────────
 
+/** Placeholder patterns that indicate a command is intentionally abstract. */
+const PLACEHOLDER_RE = /[<{]|\.{3,}|your-file|your-script|example|placeholder/i;
+
 /**
- * Placeholder patterns that indicate a command is intentionally abstract. An
- * ellipsis counts typed as dots or as the one character `…` (#378).
+ * #378: a standalone `…` stands for arguments left out (`yarn …`). It is
+ * dropped and the rest is judged, so `pnpm run nope …` still names a missing
+ * script; a `…` inside a word (`build:…`) is not dropped.
  */
-const PLACEHOLDER_RE = /[<{…]|\.{3,}|your-file|your-script|example|placeholder/i;
+function withoutElidedArgs(seg: string): string {
+  return seg.replace(/(^|\s)…(?=\s|$)/g, '$1').trim();
+}
 
 /**
  * CV3/CV5: CLI flags that take a following value argument, keyed by the flag
@@ -1365,9 +1371,10 @@ function validateSegment(
 ): Verdict {
   if (PLACEHOLDER_RE.test(seg)) return null;
 
-  const parts = seg.trim().split(/\s+/);
+  const parts = withoutElidedArgs(seg).split(/\s+/);
   if (parts.length === 0) return null;
   const tool = parts[0]!;
+  if (tool === '') return null;
   const tree = opts.tree ?? treeFor(context);
 
   // Base directory for file-existence checks — respects a `cd`-established cwd.

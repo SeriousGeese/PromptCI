@@ -48,15 +48,20 @@ import {
 } from './reference-context.js';
 
 /**
- * #378: metasyntactic file names (`scripts/foo.py`) are illustrations in
- * authoring guidance, wherever they sit. `food.py` or `bar_chart.py` is real.
+ * #378: metasyntactic file names (`src/foo.py`) are illustrations in authoring
+ * guidance. Not under the skill's own bundle directories (`scripts/foo.py`,
+ * `references/baz.md`): there the name may be a real bundled file, so it is
+ * checked. `food.py` or `bar_chart.py` is a real name anywhere.
  */
 const METASYNTACTIC_STEM_RE = /^(?:foo|bar|baz|qux)$/i;
 
 /** A skill reference that is a fill-in-the-blank example, not a file of the skill or the repo. */
 function isIllustrativeRef(ref: string): boolean {
+  if (hasTemplateSegment(ref)) return true;
+  const firstSegment = ref.replace(/^\.?\//, '').split('/')[0]!.toLowerCase();
+  if (BUNDLE_DIRS.has(firstSegment)) return false;
   const base = ref.slice(ref.lastIndexOf('/') + 1);
-  return hasTemplateSegment(ref) || METASYNTACTIC_STEM_RE.test(base.replace(/\.[^.]*$/, ''));
+  return METASYNTACTIC_STEM_RE.test(base.replace(/\.[^.]*$/, ''));
 }
 
 /** A description shorter than this (after trimming) is treated as effectively empty. */

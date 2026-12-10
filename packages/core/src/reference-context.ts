@@ -82,14 +82,22 @@ export function imperativeRemovalTarget(line: string): string | undefined {
 /**
  * #378: code spans a line says are NOT there: "the repo has no `CLAUDE.md`",
  * "there is no `docs/old.md` any more". Only a span written directly after
- * "has no", "have no", "there is no" or "there are no" counts, so "check that
- * `docs/x.md` has no broken links" and "no longer edit `docs/x.md`" still read
- * the span as a reference.
+ * "has no", "have no", "there is no" or "there are no", and ending the clause
+ * (or followed by "file", "yet", "any more"), counts, so "check that
+ * `docs/x.md` has no broken links", "`a.md` has no `b.md` section" and "no
+ * longer edit `docs/x.md`" still read the span as a reference.
  */
 export function statedAbsentNames(line: string): string[] {
-  return [...line.matchAll(/\b(?:has|have|there\s+is|there\s+are)\s+no\s+`([^`\s]+)`/gi)].map((m) =>
-    m[1]!.replace(/^\.\//, ''),
-  );
+  const names = [
+    ...line.matchAll(
+      /\b(?:has|have|there\s+is|there\s+are)\s+no\s+`([^`\s]+)`(?=\s*(?:$|[.,;:)!]|(?:file|directory|folder|yet|any\s*more)\b))/gi,
+    ),
+  ].map((m) => m[1]!);
+  // A name the same line also cites in another code span ("has no `x.md`; see `x.md`") is
+  // read as a reference there, so it is not dropped.
+  return names
+    .filter((name) => line.split(`\`${name}\``).length === 2)
+    .map((name) => name.replace(/^\.\//, ''));
 }
 
 /** Most names {@link alternativeFileNames} reads as one choice. */

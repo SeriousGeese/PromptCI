@@ -21,6 +21,10 @@ describe('reference-context helpers (#378)', () => {
     expect(statedAbsentNames('There is no `docs/old.md` any more.')).toEqual(['docs/old.md']);
     expect(statedAbsentNames('Read `docs/x.md`; it has no index.')).toEqual([]);
     expect(statedAbsentNames('Check that `docs/x.md` has no broken links.')).toEqual([]);
+    // Second-pass review: the span must end the clause, and must not be cited again on the line.
+    expect(statedAbsentNames('The `docs/a.md` has no `docs/b.md` section.')).toEqual([]);
+    expect(statedAbsentNames('The repo has no `docs/s.md`; see also `docs/s.md` for steps.')).toEqual([]);
+    expect(statedAbsentNames('If the repo has no `docs/s.md`, create it.')).toEqual(['docs/s.md']);
   });
 
   it('treats Your-names, <kind>-name stand-ins, v-prefixed dates and path/to/ as templates', () => {
@@ -50,6 +54,7 @@ describe('fixture-monorepo-refs', () => {
     expect(deadRefs).toEqual([
       'AGENTS.md: Reference: @acme/widgets/src/gone.ts',
       'AGENTS.md: Reference: `acmelib/cli/gone.py`',
+      'AGENTS.md: Reference: `docs/guide.md`',
       'AGENTS.md: Reference: `docs/missing-notes.md`',
       'AGENTS.md: Reference: `lib/helpers.py`',
       'AGENTS.md: Reference: `nodes/Yourls/`',
@@ -57,17 +62,36 @@ describe('fixture-monorepo-refs', () => {
       'AGENTS.md: Reference: `skills/display-name/SKILL.md`',
       'AGENTS.md: Reference: `tests/runner_script.py`',
       'AGENTS.md: Reference: `util/helper.py`',
+      'AGENTS.md: Reference: `utils/old.ts`',
       'AGENTS.md: Reference: `versions/v2020_01_01.py`',
+      'py/sample_pkg/AGENTS.md: Reference: `log/handler.py`',
       'py/sample_pkg/AGENTS.md: Reference: `plugins/discovery.py`',
     ]);
   });
 
-  it('reads skill placeholders as examples and still reports a missing bundled file', async () => {
+  it('never resolves a path into a sibling package, from the root or from a nested package', async () => {
+    const report = await scan({ repoPath: FIXTURE });
+    const guide = report.issues.find((i) => i.id.startsWith('dead-ref-') && i.evidence[0] === 'Reference: `docs/guide.md`');
+    // `docs/guide.md` exists only in packages/widgets-lib/docs/ and py/other_pkg/docs/.
+    expect(guide?.filePaths.map((p) => path.relative(FIXTURE, p).replace(/\\/g, '/')).sort()).toEqual([
+      'AGENTS.md',
+      'py/sample_pkg/AGENTS.md',
+    ]);
+    // The same `log/handler.py` resolves in its own package (py/other_pkg/AGENTS.md, src tree)
+    // and is reported from the sibling py/sample_pkg/AGENTS.md.
+    const handler = report.issues.find((i) => i.evidence[0] === 'Reference: `log/handler.py`');
+    expect(handler?.filePaths.map((p) => path.relative(FIXTURE, p).replace(/\\/g, '/'))).toEqual([
+      'py/sample_pkg/AGENTS.md',
+    ]);
+  });
+
+  it('reads skill placeholders as examples, except under the skill\'s own bundle directories', async () => {
     const report = await scan({ repoPath: FIXTURE });
     const skillRefs = report.issues
       .filter((i) => i.id.startsWith('ai-config-skill-dead-ref-'))
-      .map((i) => i.evidence[0]);
-    expect(skillRefs).toEqual(['Reference: scripts/food.py']);
+      .map((i) => i.evidence[0])
+      .sort();
+    expect(skillRefs).toEqual(['Reference: scripts/foo.py', 'Reference: scripts/food.py']);
   });
 
   it('places commands in the enclosing package and still reports the broken ones', async () => {
@@ -79,6 +103,7 @@ describe('fixture-monorepo-refs', () => {
     expect(commands).toEqual([
       'packages/widgets-lib/tests/bench/AGENTS.md: Command may need a working directory: `npm run lint:only`',
       'packages/widgets-lib/tests/bench/AGENTS.md: Possible reference to missing command or file: `./gone-notes.ts`',
+      'packages/widgets-lib/tests/bench/AGENTS.md: Possible reference to missing command or file: `npm run no-such-script`',
     ]);
   });
 });

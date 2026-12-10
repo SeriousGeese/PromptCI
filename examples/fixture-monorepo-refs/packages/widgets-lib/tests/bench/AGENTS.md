@@ -12,4 +12,5 @@ npm run lint:only
 
 The helper types are in `./bench-notes.ts`; the old ones were in `./gone-notes.ts`.
 
-Use `npm`, not `yarn`, here: `yarn …` is blocked.
+Use `npm`, not `yarn`, here: `yarn …` is blocked. An elided argument does not hide
+a missing script: `npm run no-such-script …` must still be reported.
