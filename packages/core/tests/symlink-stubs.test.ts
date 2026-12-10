@@ -166,22 +166,42 @@ describe('per-file behavior checks and symlinked memory files', () => {
     expect(ids(files, aliases)).toEqual(['No behavioral guidance in docs/CLAUDE.md | Some behavioral guidance appears in AGENTS.md.']);
   });
 
-  it('does not measure a root file against a subdirectory memory file', () => {
+  // Repositories without links keep main's behaviour (second-pass review of #383).
+  it('still measures a root CLAUDE.md against a subdirectory AGENTS.md with the rules', () => {
     const files = [synthetic('CLAUDE.md', NOTES, 'claude'), synthetic('pkg/AGENTS.md', GUIDANCE, 'agents')];
-    expect(ids(files)).toEqual([]);
+    expect(ids(files)).toEqual(['No behavioral guidance in CLAUDE.md | Some behavioral guidance appears in pkg/AGENTS.md.']);
   });
 
-  it('measures a file inside that subdirectory against it (near miss)', () => {
-    const files = [synthetic('pkg/CLAUDE.md', NOTES, 'claude'), synthetic('pkg/AGENTS.md', GUIDANCE, 'agents')];
-    expect(ids(files)).toEqual(['No behavioral guidance in pkg/CLAUDE.md | Some behavioral guidance appears in pkg/AGENTS.md.']);
-  });
-
-  it('does not take a README as the source of a rule, but takes a rules file (near miss)', () => {
-    const claude = synthetic('CLAUDE.md', GUIDANCE, 'claude');
+  it('still takes a README as the source of a rule a root CLAUDE.md lacks', () => {
     const unsure = 'If in doubt, ask before editing.\n';
-    expect(ids([claude, synthetic('README.md', unsure, 'readme')])).toEqual([]);
-    expect(ids([claude, synthetic('.github/copilot-instructions.md', GUIDANCE + unsure, 'copilot')])).toEqual([
-      'No change suggested: "ask when unsure" is not in CLAUDE.md | Guidance defined in .github/copilot-instructions.md.',
-    ]);
+    const files = [synthetic('CLAUDE.md', GUIDANCE, 'claude'), synthetic('README.md', unsure, 'readme')];
+    expect(ids(files)).toEqual(['No change suggested: "ask when unsure" is not in CLAUDE.md | Guidance defined in README.md.']);
+  });
+});
+
+describe('a file is a link stub only when an index read in full says so', () => {
+  const SKILLS = { '.agents/skills/tidy/SKILL.md': '---\nname: tidy\n---\n', '.claude/skills/todo/SKILL.md': 'TODO' };
+  const STUB = { '.claude/skills/tidy/SKILL.md': '../../../.agents/skills/tidy/SKILL.md' };
+
+  it('reads a version 4 index git wrote', () => {
+    const repo = repoWith(SKILLS, STUB);
+    git(repo, 'update-index', '--index-version', '4');
+    expect(discoverAiConfigFiles(repo).skills).toEqual(['.agents/skills/tidy/SKILL.md', '.claude/skills/todo/SKILL.md']);
+  });
+
+  it.each([
+    ['a version 4 index', (repo: string) => git(repo, 'update-index', '--index-version', '4')],
+    ['a split index', (repo: string) => git(repo, 'update-index', '--split-index')],
+    ['no index', (repo: string) => fs.rmSync(path.join(repo, '.git', 'index'))],
+  ])('keeps a one-line real SKILL.md with core.symlinks = false and %s', (_label, alter) => {
+    const repo = repoWith(SKILLS);
+    alter(repo);
+    expect(discoverAiConfigFiles(repo).skills).toEqual(['.agents/skills/tidy/SKILL.md', '.claude/skills/todo/SKILL.md']);
+  });
+
+  it('treats a stub as a plain file when the index is split (unread), rather than guess', () => {
+    const repo = repoWith(SKILLS, STUB);
+    git(repo, 'update-index', '--split-index');
+    expect(discoverAiConfigFiles(repo).skills).toContain('.claude/skills/tidy/SKILL.md');
   });
 });

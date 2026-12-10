@@ -285,8 +285,12 @@ export class RepoTree {
     if (INVENTORY_ENTRIES.has(entry) || typeof entry.isFile !== 'function' || !entry.isFile()) return undefined;
     const target = readLinkStub(entryPath);
     if (target === undefined) return undefined;
-    this.symlinks ??= createGitSymlinkOracle(this.root);
-    return this.symlinks.isSymlink(this.relative(entryPath)) ? target : undefined;
+    return this.gitSymlinks().isSymlink(this.relative(entryPath)) ? target : undefined;
+  }
+
+  /** Which plain files git's index records as symlinks, read once for the whole scan (git-symlinks.ts). */
+  gitSymlinks(): GitSymlinkOracle {
+    return (this.symlinks ??= createGitSymlinkOracle(this.root));
   }
 
   lookup(candidate: string): Lookup {

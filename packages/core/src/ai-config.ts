@@ -21,6 +21,7 @@ import { MAX_FILE_SIZE, BINARY_CHECK_BYTES, isBinary } from './scanner.js';
 import { resolveReadableWithinRoot, resolveWithinRoot } from './path-containment.js';
 import { RepoTree } from './repo-tree.js';
 import { createGitSymlinkOracle, readLinkStub } from './git-symlinks.js';
+import type { GitSymlinkOracle } from './git-symlinks.js';
 import type { PromptCiIssue, ScanInput } from './types.js';
 import {
   SKILL_GLOBS,
@@ -346,14 +347,15 @@ function passesScanGuards(repoRoot: string, relativePath: string): boolean {
 export function discoverAiConfigFiles(
   repoRoot: string,
   policy: Pick<ScanInput, 'include' | 'exclude'> = {},
+  /** The scan's view of git's index (`RepoTree.gitSymlinks`), so it is read once per scan. */
+  symlinks: GitSymlinkOracle = createGitSymlinkOracle(repoRoot),
 ): AiConfigFiles {
   const ignore = [...DISCOVERY_IGNORE, ...(policy.exclude ?? [])];
   const include = policy.include && policy.include.length > 0 ? policy.include : undefined;
   // A committed symlink is not listed (fast-glob, links not followed). On a checkout
   // without symlink support git writes the link as a small file holding its target;
   // that file is not listed either, so both checkouts audit the same files.
-  // The shape is checked first, so git's metadata is read only when some file looks like a stub.
-  const symlinks = createGitSymlinkOracle(repoRoot);
+  // The shape is checked first, so git's index is read only when some file looks like a stub.
   const isLinkStub = (rel: string): boolean =>
     readLinkStub(path.join(repoRoot, rel)) !== undefined && symlinks.isSymlink(rel);
   /** include/exclude and link stubs only — no other file I/O. */

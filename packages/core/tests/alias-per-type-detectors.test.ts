@@ -17,7 +17,7 @@ import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
 import { foldTextSymlinks, parseSections, scanFilesWithAliases } from '../src/scanner.js';
-import { configDisablesSymlinks, symlinkPathsInIndex } from '../src/git-symlinks.js';
+import { symlinkPathsInIndex } from '../src/git-symlinks.js';
 import type { GitSymlinkOracle } from '../src/git-symlinks.js';
 import { detectAgentPractices } from '../src/agent-practices.js';
 import { detectWindsurfRules } from '../src/windsurf-detector.js';
@@ -39,10 +39,15 @@ function tempRepo(files: Record<string, string>): string {
   return repo;
 }
 
-/** A repo whose own git config says symlinks are off: how a Windows checkout without link support looks. */
+/**
+ * How a Windows checkout without link support looks: symlinks off in the repo config, and an
+ * index that records every file as a link, so only the file's own content decides (#379: the
+ * index is the only evidence that counts).
+ */
 function noLinkRepo(files: Record<string, string>): string {
   const repo = tempRepo(files);
   writeFile(repo, '.git/config', '[core]\n\trepositoryformatversion = 0\n\tsymlinks = false\n');
+  fs.writeFileSync(path.join(repo, '.git', 'index'), indexBuffer(Object.keys(files).sort().map((p) => ({ path: p, mode: LINK }))));
   return repo;
 }
 
@@ -386,45 +391,54 @@ describe.skipIf(!canSymlink)('Windows and Linux checkouts of the same links scan
 
 // \u2500\u2500 review round \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
 
-/** A git index (version 2 or 3) with the given entries: enough of the format for the reader. */
-function indexBuffer(entries: Array<{ path: string; mode: number }>, version = 2): Buffer {
+/** git's offset varint (varint.c `encode_varint`), as index version 4 writes the strip count. */
+function gitVarint(value: number): Buffer {
+  const bytes = [value & 127];
+  while ((value >>= 7)) bytes.unshift(128 | (--value & 127));
+  return Buffer.from(bytes);
+}
+
+/** A git index (version 2, 3 or 4) with the given entries: enough of the format for the reader. */
+function indexBuffer(entries: Array<{ path: string; mode: number }>, version = 2, extensions: Buffer[] = []): Buffer {
   const header = Buffer.alloc(12);
   header.write('DIRC', 0, 'latin1');
   header.writeUInt32BE(version, 4);
   header.writeUInt32BE(entries.length, 8);
   const parts: Buffer[] = [header];
+  let previous = Buffer.alloc(0);
   for (const entry of entries) {
     const name = Buffer.from(entry.path, 'utf8');
+    if (version === 4) {
+      let common = 0;
+      while (common < previous.length && common < name.length && previous[common] === name[common]) common++;
+      const fixed = Buffer.alloc(62);
+      fixed.writeUInt32BE(entry.mode, 24);
+      fixed.writeUInt16BE(Math.min(name.length, 0xfff), 60);
+      parts.push(fixed, gitVarint(previous.length - common), name.subarray(common), Buffer.alloc(1));
+      previous = name;
+      continue;
+    }
     const body = Buffer.alloc(Math.ceil((62 + name.length + 1) / 8) * 8);
     body.writeUInt32BE(entry.mode, 24);
     body.writeUInt16BE(Math.min(name.length, 0xfff), 60);
     name.copy(body, 62);
     parts.push(body);
   }
+  parts.push(...extensions);
   parts.push(Buffer.alloc(20)); // trailing checksum
   return Buffer.concat(parts);
 }
 
+/** An index extension: signature, size, payload. */
+function extension(signature: string, payload: Buffer): Buffer {
+  const head = Buffer.alloc(8);
+  head.write(signature, 0, 'latin1');
+  head.writeUInt32BE(payload.length, 4);
+  return Buffer.concat([head, payload]);
+}
+
 const LINK = 0o120000;
 const FILE = 0o100644;
-
-describe('configDisablesSymlinks', () => {
-  it.each([
-    ['core.symlinks = false', '[core]\n\tsymlinks = false\n', true],
-    ['no / off / 0, any case', '[core]\n\tSymlinks = NO\n', true],
-    ['a trailing comment', '[core]\n\tsymlinks = false ; autodetected\n', true],
-    ['CRLF line endings', '[core]\r\n\tsymlinks = false\r\n', true],
-    ['the last value wins', '[core]\n\tsymlinks = false\n\tsymlinks = true\n', false],
-    ['true', '[core]\n\tsymlinks = true\n', false],
-    ['a bare key (true by git rules)', '[core]\n\tsymlinks\n', false],
-    ['unset', '[core]\n\tfilemode = false\n', false],
-    ['another section', '[remote "origin"]\n\tsymlinks = false\n', false],
-    ['a commented line', '[core]\n\t# symlinks = false\n', false],
-    ['a core subsection', '[core "x"]\n\tsymlinks = false\n', false],
-  ])('%s', (_label, config, expected) => {
-    expect(configDisablesSymlinks(config)).toBe(expected);
-  });
-});
 
 describe('symlinkPathsInIndex', () => {
   it('lists the paths whose mode is a symlink', () => {
@@ -437,10 +451,31 @@ describe('symlinkPathsInIndex', () => {
     expect([...symlinkPathsInIndex(indexBuffer([{ path: long, mode: LINK }], 3))!]).toEqual([long]);
   });
 
+  it('reads version 4 (prefix-compressed names)', () => {
+    const entries = [
+      { path: 'AGENTS.md', mode: FILE },
+      { path: 'docs/AGENTS.md', mode: FILE },
+      { path: 'docs/CLAUDE.md', mode: LINK },
+      { path: 'docs/deep/CLAUDE.md', mode: LINK },
+      { path: `${'x/'.repeat(80)}CLAUDE.md`, mode: LINK },
+      { path: 'z.md', mode: FILE },
+    ];
+    expect([...symlinkPathsInIndex(indexBuffer(entries, 4))!].sort()).toEqual(
+      [`${'x/'.repeat(80)}CLAUDE.md`, 'docs/CLAUDE.md', 'docs/deep/CLAUDE.md'].sort(),
+    );
+  });
+
+  it('reads an index past its extensions, and refuses a split index (`link`)', () => {
+    const entries = [{ path: 'CLAUDE.md', mode: LINK }];
+    expect([...symlinkPathsInIndex(indexBuffer(entries, 2, [extension('TREE', Buffer.alloc(6))]))!]).toEqual(['CLAUDE.md']);
+    expect(symlinkPathsInIndex(indexBuffer(entries, 2, [extension('link', Buffer.alloc(20))]))).toBeUndefined();
+  });
+
   it('answers undefined for another version, another file, or a truncated index', () => {
-    expect(symlinkPathsInIndex(indexBuffer([{ path: 'a', mode: LINK }], 4))).toBeUndefined();
+    expect(symlinkPathsInIndex(indexBuffer([{ path: 'a', mode: LINK }], 5))).toBeUndefined();
     expect(symlinkPathsInIndex(Buffer.from('not an index at all'))).toBeUndefined();
     expect(symlinkPathsInIndex(indexBuffer([{ path: 'a', mode: LINK }, { path: 'b', mode: LINK }]).subarray(0, 90))).toBeUndefined();
+    expect(symlinkPathsInIndex(indexBuffer([{ path: 'a/b', mode: LINK }, { path: 'a/c', mode: LINK }], 4).subarray(0, 80))).toBeUndefined();
   });
 });
 
@@ -461,8 +496,10 @@ describe('a text file is a link only when the repository says so', () => {
     expect(await aliasesOf(repo)).toEqual([]);
   });
 
-  it('folds it with core.symlinks = false in the repo config', async () => {
-    expect(await aliasesOf(noLinkRepo(files))).toEqual(['CLAUDE.md']);
+  it('leaves it alone with core.symlinks = false and no index (#379: the config alone is no evidence)', async () => {
+    const repo = tempRepo(files);
+    writeFile(repo, '.git/config', '[core]\n\tsymlinks = false\n');
+    expect(await aliasesOf(repo)).toEqual([]);
   });
 
   it('folds it when the index records mode 120000, with no config', async () => {
@@ -478,21 +515,29 @@ describe('a text file is a link only when the repository says so', () => {
     expect(await aliasesOf(repo)).toEqual([]);
   });
 
-  it('falls back to the config when the index is a version it does not read', async () => {
+  it('folds it from a version 4 index', async () => {
     const repo = noLinkRepo(files);
-    fs.writeFileSync(path.join(repo, '.git', 'index'), indexBuffer([{ path: 'CLAUDE.md', mode: FILE }], 4));
+    fs.writeFileSync(path.join(repo, '.git', 'index'), indexBuffer([{ path: 'AGENTS.md', mode: FILE }, { path: 'CLAUDE.md', mode: LINK }], 4));
     expect(await aliasesOf(repo)).toEqual(['CLAUDE.md']);
   });
 
-  it('reads the config of a linked worktree through .git/commondir', async () => {
+  it.each([
+    ['a version it does not read', indexBuffer([{ path: 'CLAUDE.md', mode: LINK }], 5)],
+    ['a split index', indexBuffer([{ path: 'CLAUDE.md', mode: LINK }], 2, [extension('link', Buffer.alloc(20))])],
+  ])('leaves it alone with %s, even with core.symlinks = false', async (_label, index) => {
+    const repo = noLinkRepo(files);
+    fs.writeFileSync(path.join(repo, '.git', 'index'), index);
+    expect(await aliasesOf(repo)).toEqual([]);
+  });
+
+  it('reads the index of a linked worktree from its own git dir', async () => {
     const repo = tempRepo(files);
-    const common = path.join(repo, 'common.git');
-    fs.mkdirSync(path.join(common, 'worktrees', 'w'), { recursive: true });
-    fs.writeFileSync(path.join(common, 'config'), '[core]\n\tsymlinks = false\n');
-    fs.writeFileSync(path.join(common, 'worktrees', 'w', 'commondir'), '../..\n');
+    const gitDir = path.join(repo, 'common.git', 'worktrees', 'w');
+    fs.mkdirSync(gitDir, { recursive: true });
+    fs.writeFileSync(path.join(gitDir, 'index'), indexBuffer([{ path: 'CLAUDE.md', mode: LINK }]));
     const work = path.join(repo, 'work');
     for (const [rel, content] of Object.entries(files)) writeFile(work, rel, content);
-    fs.writeFileSync(path.join(work, '.git'), `gitdir: ${path.join(common, 'worktrees', 'w')}\n`);
+    fs.writeFileSync(path.join(work, '.git'), `gitdir: ${gitDir}\n`);
     expect(await aliasesOf(work)).toEqual(['CLAUDE.md']);
   });
 

@@ -580,7 +580,7 @@ export async function buildRepoContext(input: ScanInput): Promise<RepoContext> {
   // `skills/<name>/`) still belong in the report inventory. Load-on-demand, so
   // never in `files`. (Inline annotations inside a skill directory do NOT
   // suppress skill-supply-chain findings — see scan.ts.)
-  const aiConfig = discoverAiConfigFiles(repoRoot, input);
+  const aiConfig = discoverAiConfigFiles(repoRoot, input, tree.gitSymlinks());
   const scannedPaths = new Set(scanned.map((file) => file.path));
   for (const rel of aiConfig.allSkills ?? []) {
     const abs = path.resolve(repoRoot, rel);

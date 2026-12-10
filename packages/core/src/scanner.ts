@@ -5,7 +5,6 @@ import * as path from 'node:path';
 import type { FileType, InstructionFile, InstructionSection, ScanInput } from './types.js';
 import { scanFencedLines } from './markdown-fences.js';
 import { isWithinRoot, realPath, realPathWithinRoot } from './path-containment.js';
-import { createGitSymlinkOracle } from './git-symlinks.js';
 import { RepoTree } from './repo-tree.js';
 import type { GitSymlinkOracle } from './git-symlinks.js';
 import {
@@ -354,7 +353,7 @@ const MAX_TEXT_SYMLINK_HOPS = 8;
  *    target (`../AGENTS.md` from `docs/CLAUDE.md`, `./AGENTS.md` from the root), is EXACTLY the
  *    repo-relative path of another discovered file;
  *  - the repository itself says the file is a symlink (see git-symlinks.ts): its index entry has
- *    mode 120000, or, with no readable index, its own config has `core.symlinks = false`.
+ *    mode 120000 in an index that could be read in full; nothing else makes it one.
  *    A hand-written one-line pointer file in a repository that tracks it as a regular file
  *    stays a real file.
  */
@@ -577,7 +576,7 @@ export async function scanFilesWithAliases(input: ScanInput, tree?: RepoTree): P
     if (real !== null) canonicalByReal.set(real, file);
   }
 
-  const linked = foldTextSymlinks(files, aliases, createGitSymlinkOracle(repoRoot));
+  const linked = foldTextSymlinks(files, aliases, repoTree.gitSymlinks());
   linked.files.sort((a, b) => a.path.localeCompare(b.path));
   linked.aliases.sort((a, b) => a.path.localeCompare(b.path));
   return linked;
