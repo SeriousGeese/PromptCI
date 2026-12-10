@@ -1,0 +1,9 @@
+{
+  "name": "fixture-monorepo-refs",
+  "private": true,
+  "packageManager": "npm@10.8.0",
+  "workspaces": ["packages/*", "packages/@acme/*"],
+  "scripts": {
+    "test": "node --test"
+  }
+}

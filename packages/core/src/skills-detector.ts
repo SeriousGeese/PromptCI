@@ -39,12 +39,25 @@ import type { IgnoreVerdict } from './gitignore.js';
 import { treeFor } from './repo-tree.js';
 import type { RepoTree } from './repo-tree.js';
 import {
+  hasTemplateSegment,
   imperativeCreationTarget,
   imperativeRemovalTarget,
   isLinkLabelWithTarget,
   linkLabels,
   runtimeRootedPaths,
 } from './reference-context.js';
+
+/**
+ * #378: metasyntactic file names (`scripts/foo.py`) are illustrations in
+ * authoring guidance, wherever they sit. `food.py` or `bar_chart.py` is real.
+ */
+const METASYNTACTIC_STEM_RE = /^(?:foo|bar|baz|qux)$/i;
+
+/** A skill reference that is a fill-in-the-blank example, not a file of the skill or the repo. */
+function isIllustrativeRef(ref: string): boolean {
+  const base = ref.slice(ref.lastIndexOf('/') + 1);
+  return hasTemplateSegment(ref) || METASYNTACTIC_STEM_RE.test(base.replace(/\.[^.]*$/, ''));
+}
 
 /** A description shorter than this (after trimming) is treated as effectively empty. */
 const MIN_DESCRIPTION_CHARS = 12;
@@ -390,6 +403,8 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
       // directory, run-time paths (`$RUN/session.log`, #345), git internals,
       // and "never commit `X`"-style prohibitions.
       if (isRuntimeRooted(ref) || /^\/?\.git\//.test(ref)) continue;
+      // `path/to/file.ts`, `scripts/foo.py`: an example of the form, not a file.
+      if (isIllustrativeRef(ref)) continue;
       const candidates = resolutionCandidates(skillDir, ref);
       if (!candidates) continue; // e.g. `/usr/bin/tool.sh` — a system path, not a repo file
       if (candidates.some((candidate) => isFileWithinRoot(tree, candidate))) continue;

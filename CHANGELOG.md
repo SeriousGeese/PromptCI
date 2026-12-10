@@ -82,6 +82,29 @@ into the GitHub release notes when you publish, then move them under that versio
   `localhost.evil.example`, a URL built from a host variable, `$1` or an unset variable, a
   dotless host after `nc`. The check still looks at one file at a time.
 
+- **Monorepo paths are read the way they are written (#378).** A held-out precision check found
+  most broken-reference findings on monorepos were package-relative paths. The checks now:
+  - resolve a multi-segment code-span path (`plugins/loader.py`, `airflow/cli/parser.py`) against
+    the instruction file's own directory and enclosing package (or one directory below either),
+    any package root (a directory with `package.json`, `pyproject.toml`, `setup.py`, `setup.cfg`,
+    `Cargo.toml` or `go.mod`), any `src/` directory, and the `src/` tree of a nested package. The
+    whole written path must match there: a path that lost a
+    directory (`tests/x.py` for `tests/pax/x.py`) is still reported, and so is a file found only
+    elsewhere in the tree (`scripts/deploy.sh` for `tools/scripts/deploy.sh`), with its hint. A
+    copy under a fixture, test, example or vendor tree does not count;
+  - read `@scope/name/src/x.ts` inside the workspace package named `@scope/name`, and treat an
+    extension-less `@scope/name/sub` (no trailing slash) as an import specifier. A file the
+    package does not have is still reported;
+  - no longer read an `@` inside a path (`packages/@scope/db/AGENTS.md`) as an @-file reference,
+    or `en.json` as `en.js`;
+  - skip a code span the line says is absent ("the repo has no `CLAUDE.md`"), `Your<Name>` and
+    `<kind>-name` stand-ins (`nodes/YourService/`, `skills/skill-name/SKILL.md`), `v`-prefixed
+    date templates (`vYYYY_MM_DD.py`), and, in skills, `path/to/...` and `foo`, `bar`, `baz` or
+    `qux` file names;
+  - place a script in the package.json nearest above a nested instruction file, read a lone
+    `./x.ts` code span beside the file that names it, and treat a command containing `…` as
+    elided, as `...` already was.
+
 - **Fewer false conflict findings.** The detector precision audit found every conflict finding
   on the audited repositories misread (#371). The conflict checks now:
   - treat "don't use X to do Y" as a prohibition for that purpose, like "don't use X for Y", so

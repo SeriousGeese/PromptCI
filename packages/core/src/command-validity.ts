@@ -441,6 +441,16 @@ function singlePackageRepo(context: RepoContext, tree: RepoTree): boolean {
   return single;
 }
 
+/**
+ * #378: the nearest directory at or above `fileDir` (repo-relative, never the
+ * root itself) that holds a package.json, as a one-element list, or none.
+ */
+function enclosingPackageDir(fileDir: string, tree: RepoTree): string[] {
+  for (let dir = fileDir; dir !== '.' && dir !== '' && !dir.startsWith('..'); dir = path.posix.dirname(dir)) {
+    if (tree.isFile(path.join(tree.root, dir, 'package.json'))) return [dir];
+  }
+  return [];
+}
 
 /**
  * The existing directories among the tokens the text around a command names,
@@ -823,8 +833,11 @@ function extractCommands(content: string): ExtractedCommand[] {
 
 // ── Command validation ────────────────────────────────────────────────────────
 
-/** Placeholder patterns that indicate a command is intentionally abstract. */
-const PLACEHOLDER_RE = /[<{]|\.{3,}|your-file|your-script|example|placeholder/i;
+/**
+ * Placeholder patterns that indicate a command is intentionally abstract. An
+ * ellipsis counts typed as dots or as the one character `…` (#378).
+ */
+const PLACEHOLDER_RE = /[<{…]|\.{3,}|your-file|your-script|example|placeholder/i;
 
 /**
  * CV3/CV5: CLI flags that take a following value argument, keyed by the flag
@@ -1407,6 +1420,19 @@ function validateSegment(
   if (baseDir && (tool.startsWith('./') || tool.startsWith('../'))) {
     // `./my_project/pyproject.toml`: an example project's file, not one of this checkout.
     if (hasTemplateSegment(tool)) return null;
+    // #378: a lone `./types.ts` in a prose code span of a nested instruction
+    // file names the file beside it, the way a relative link would; a fenced
+    // line, or one with arguments, is still run from the working directory.
+    if (
+      !opts.fenced &&
+      parts.length === 1 &&
+      cwd === '.' &&
+      opts.fileDir !== undefined &&
+      opts.fileDir !== '.' &&
+      locate(tree, path.join(tree.root, opts.fileDir), tool).state === 'found'
+    ) {
+      return null;
+    }
     const found = locate(tree, baseDir, tool);
     // pcic-2b6.8: a bare `./src` or `./docs/` in an inline code span is a
     // directory mention, not a script invocation — it is dead-references' to
@@ -1545,7 +1571,9 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
       // A nested instruction file (`packages/x/AGENTS.md`) documents the package
       // it sits in, so its own directory places a script as a named one would,
       // the way the `make` check reads the Makefile beside it.
-      const ownDir = nearDir !== '.' ? [nearDir] : [];
+      // #378: so does the package it sits deeper inside (`<pkg>/tests/x/AGENTS.md`):
+      // the nearest directory above it with a package.json, below the root.
+      const ownDir = nearDir !== '.' ? [...new Set([nearDir, ...enclosingPackageDir(nearDir, tree)])] : [];
       const hintDirs = (): string[] =>
         (hints ??=
           cwd === '.'

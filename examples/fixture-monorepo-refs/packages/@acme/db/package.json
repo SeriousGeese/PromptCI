@@ -1,0 +1,7 @@
+{
+  "name": "@acme/db",
+  "private": true,
+  "scripts": {
+    "lint:only": "node --check index.js"
+  }
+}

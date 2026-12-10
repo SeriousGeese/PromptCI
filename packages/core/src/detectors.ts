@@ -127,7 +127,7 @@ export const DETECTORS: DetectorDefinition[] = [
   },
   {
     id: 'dead-references',
-    run: (context) => detectDeadReferences(context.files, context.repoRoot, context.tree),
+    run: (context) => detectDeadReferences(context.files, context.repoRoot, context.tree, context.workspaces),
   },
   {
     id: 'agent-practices',
