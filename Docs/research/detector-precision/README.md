@@ -58,10 +58,10 @@ as a precision estimate. Detectors with fewer than five findings are examples on
 |---|---:|---:|---:|---:|
 | Agent instruction files, skills, agent config | 99 | 38 | 48 | 13 |
 | `README.md` / `CONTRIBUTING.md` | 43 | 6 | 25 | 12 |
-| CI workflow files (Actions pinning) | 54 | 0 | 0 | 54 |
+| CI files (Actions pinning) | 54 | 0 | 0 | 54 |
 | **All** | **196** | **44** | **73** | **79** |
 
-10 of the 13 `off_topic` findings in agent files are the `.promptci/` gitignore finding. It fires on
+All 10 `off_topic` findings in agent files include the `.promptci/` gitignore finding. It fires on
 every repo because PromptCI wants its own report folder ignored.
 
 **Severity.**
