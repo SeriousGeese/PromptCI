@@ -273,6 +273,33 @@ describe('runReviewDiff CLI command', () => {
     expect(report.resolvedIssuesCount).toBe(0);
   });
 
+  // #370: action-pinning is opt-in, and the GitHub Action runs review-diff, so the
+  // `actionPinning` config key must reach both of its scans.
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])('honours actionPinning = %s from the project config', async (actionPinning, expected) => {
+    await initRepo(tmpDir);
+    await writeFiles(tmpDir, {
+      '.promptci/config.json': JSON.stringify({ actionPinning }),
+      'CLAUDE.md': '## Rules\nRun the tests before saying done.\n',
+    });
+    commitAll(tmpDir, 'base');
+    git(['branch', 'base-branch'], tmpDir);
+
+    await writeFiles(tmpDir, {
+      '.github/workflows/ci.yml':
+        'on: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: some-org/some-action@v1\n',
+    });
+    commitAll(tmpDir, 'head');
+
+    await runReviewDiff({ baseBranch: 'base-branch', scanPath: tmpDir, json: true, failOnRegression: false });
+
+    const report = JSON.parse(stdoutOutput);
+    const pins = report.newIssues.filter((i: { id: string }) => i.id.startsWith('action-pin-'));
+    expect(pins).toHaveLength(expected);
+  });
+
   // BUG-13c: the head side scanned the working tree, so uncommitted edits were
   // reported as regressions the branch introduced.
   it('ignores uncommitted working-tree edits by default', async () => {
