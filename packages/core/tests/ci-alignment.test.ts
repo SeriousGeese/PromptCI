@@ -517,11 +517,20 @@ describe('detectCiAlignment — #372 gating workflows', () => {
     expect(missingFormat(context)).toEqual([]);
   });
 
-  it('ignores a deploy that runs on push to main only', () => {
+  it('ignores a release workflow and a push of tags only', () => {
+    for (const content of ['on:\n  release:\n    types: [published]\n', 'on:\n  push:\n    tags:\n      - "v*"\n']) {
+      const context = makeContext([file], withSources([
+        { filePath: '.github/workflows/publish.yml', command: 'pnpm format', content },
+      ]));
+      expect(missingFormat(context)).toEqual([]);
+    }
+  });
+
+  it('still reports a push to main only, which may be the only CI a repository has', () => {
     const context = makeContext([file], withSources([
-      { filePath: '.github/workflows/deploy.yml', command: 'pnpm format', content: 'on:\n  push:\n    branches: [main]\n    paths:\n      - "site/**"\n' },
+      { filePath: '.github/workflows/ci.yml', command: 'pnpm format', content: 'on:\n  push:\n    branches: [main]\n' },
     ]));
-    expect(missingFormat(context)).toEqual([]);
+    expect(missingFormat(context)).toHaveLength(1);
   });
 
   it('ignores a reusable workflow that only a release workflow calls', () => {

@@ -96,10 +96,10 @@ into the GitHub release notes when you publish, then move them under that versio
   - missing context: `bun` setup commands; a `## Security` heading now counts as security
     guidance; file names (`AI_POLICY.md`) and name families (`APP_*`) are not environment
     variables; "JWT" alone no longer marks a project as holding keys to rotate;
-  - CI alignment: steps of workflows that do not run on a proposed change (comment-triggered or
-    manual, release, schedule, or `push` to named branches only, and reusable workflows only
-    those call) are not counted as checks the instructions must name; "an npm monorepo" is not
-    a script, and a script run after `cd <dir> &&` belongs to that directory.
+  - CI alignment: steps of workflows that run on neither a pull request nor a push
+    (comment-triggered, manual, release, schedule, a push of tags only, and reusable workflows
+    only those call) are not counted as checks the instructions must name; "an npm monorepo" is
+    not a script, and a script run after `cd <dir> &&` belongs to that directory.
 
   Two checks are now unscored `info` hints, shown but left out of the health score:
   - **vague guidance**: none of its six findings on ten repositories was a real problem. Set

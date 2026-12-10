@@ -217,14 +217,14 @@ function workflowTriggers(content: string): Triggers | undefined {
   return events.size > 0 ? { events } : undefined;
 }
 
-const PR_EVENTS = ['pull_request', 'pull_request_target', 'merge_group'];
+const GATE_EVENTS = ['pull_request', 'pull_request_target', 'merge_group'];
 
 /**
- * #372: whether a workflow runs on a proposed change, so its steps are checks an agent's
- * work must pass. A deploy after merge (`push` to named branches only, or tags only), a
- * release, a schedule, a manual dispatch or a comment-triggered autofix is not. A
- * reusable workflow (`workflow_call`) gates when a gating workflow calls it. Anything
- * this cannot read counts as a gate, which keeps the old behaviour.
+ * #372: whether a workflow runs on a proposed change or a push, so its steps are checks an
+ * agent's work must pass. A release (a published release, or a push of tags only), a
+ * schedule, a manual dispatch or a comment-triggered autofix is not. A reusable workflow
+ * (`workflow_call`) gates when a gating workflow calls it. Anything this cannot read
+ * counts as a gate, which keeps the old behaviour.
  */
 function gatingWorkflows(workflows: RepoContext['workflows']): (filePath: string) => boolean {
   const norm = (p: string) => p.replace(/\\/g, '/');
@@ -234,12 +234,12 @@ function gatingWorkflows(workflows: RepoContext['workflows']): (filePath: string
     const triggers = workflowTriggers(content);
     if (!triggers) { verdict.set(file, true); continue; }
     const { events } = triggers;
-    let gate = PR_EVENTS.some((e) => events.has(e));
+    let gate = GATE_EVENTS.some((e) => events.has(e));
     const push = events.get('push');
     if (!gate && push) {
-      const branches = blockValues(push, 'branches');
-      const tagsOnly = !branches && !blockValues(push, 'branches-ignore') && blockValues(push, 'tags') !== undefined;
-      gate = !tagsOnly && (branches === undefined || branches.some((b) => b.includes('*')));
+      // A push of tags only is a release; a push to branches (even only `main`) may be a repo's only CI.
+      const tagsOnly = !blockValues(push, 'branches') && !blockValues(push, 'branches-ignore') && blockValues(push, 'tags') !== undefined;
+      gate = !tagsOnly;
     }
     verdict.set(file, gate || (events.has('workflow_call') ? 'called' : false));
   }

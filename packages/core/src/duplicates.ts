@@ -308,10 +308,6 @@ export function detectDuplicates(files: InstructionFile[], model: LoadModel = bu
         // BUG-001: within-file near-duplicates use a lower Jaccard threshold because
         // a repeated (possibly condensed) section in the same file is almost certainly
         // an accidental duplicate, not intentional.
-        // #372: parallel pointers ("for the parser, see <its page>"; "for the formatter, see
-        // <its page>") share their sentence frame, not their content.
-        if (areParallelPointers(a, b)) continue;
-
         const jaccardThreshold = sameFile
           ? WITHIN_FILE_JACCARD_THRESHOLD
           : CROSS_FILE_JACCARD_THRESHOLD;
@@ -325,6 +321,9 @@ export function detectDuplicates(files: InstructionFile[], model: LoadModel = bu
           severity = 'info';
           confidence = 0.5;
         }
+        // #372: parallel pointers ("for the parser, see <its page>"; "for the formatter, see
+        // <its page>") share their sentence frame, not their content.
+        if (severity !== null && areParallelPointers(a, b)) continue;
       }
 
       if (severity === null) continue;
