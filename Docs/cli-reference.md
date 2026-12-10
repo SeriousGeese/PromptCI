@@ -123,7 +123,7 @@ The recipes it can apply today (one of them only when you name the finding):
 
 | Finding | What it does | Only when |
 | --- | --- | --- |
-| `security-pack-no-promptci-gitignore` | Appends the baseline-preserving `.promptci/` stanza to `.gitignore` | No active line already covers `.promptci` (reported only where a `.promptci/` directory exists) |
+| `security-pack-no-promptci-gitignore` | Appends the baseline-preserving `.promptci/` stanza to `.gitignore` | No active line already covers `.promptci` (reported only where `.promptci/` holds a `config.json`, `baseline.json` or `custom-rules.json`) |
 | `security-pack-unignored-dirs` | Appends each flagged build/dependency directory to `.gitignore` | No active line already covers that directory |
 | `cmd-validity-*` | **Opt-in only:** rewrites a **misspelled** package-manager script name to the one the manifest defines | You name the finding (`promptci fix --issue <id>`), exactly one defined script is a close match **and** the difference is a misspelling rather than a different script (see below). The command must name a single script, and the text to replace must appear once on its line |
 | `manifest-package-manager-mismatch` | Switches each counted command to the manager the repository uses: `npm run build` becomes `pnpm run build`, a bare `npm install` becomes `pnpm install` | **Every** counted mention is a run of a script some manifest in the repository defines, with no flag after the script, or an install with no package and no flag (an install that names a package is a README telling a consumer how to install it, and is never rewritten). `add`, `exec` and `dlx` are never rewritten, nor is a mention in an HTML comment, in a fenced block that is not a shell session (a Dockerfile, a workflow, a package.json), on a line holding a link, run from another directory (`cd site &&`, `(cd docs)`, "Inside `website/`", `--prefix`), or that would still name the old manager after the swap (`npm install && npm test`), or where the line, the lines that introduce it or any heading above it names the old manager or reads as a fallback, legacy path or consumer instruction ("if pnpm is unavailable", "Windows users", "## Using npm", "in your own project", "end users"). One mention that does not qualify keeps the whole finding advisory |
@@ -296,10 +296,11 @@ The override changes only the severity; each finding's confidence still reflects
 action-pinning check: one `info` finding per GitHub Actions workflow or composite action that
 references an action by a tag or branch rather than a full commit SHA. It is off by default
 because it reads CI configuration, not the instruction files an agent loads. Its findings are
-unscored either way, so turning it on does not change the health score. `scan`, `score`,
-`badge`, `fix` and `review-diff` (which the GitHub Action runs) all read the key, so a committed
-config turns the check on for the Action too. Library callers pass `actionPinning: true` to
-`scan()`.
+unscored either way, so turning it on does not change the health score. The `scan`, `score`,
+`badge`, `fix` and `review-diff` commands read the key; `review-diff` is what the GitHub Action
+runs, so a committed config turns the check on for the Action too. The MCP server does not read
+`.promptci/config.json`, so it never runs this check. Library callers pass `actionPinning: true`
+to `scan()`.
 
 ```json
 { "actionPinning": true }

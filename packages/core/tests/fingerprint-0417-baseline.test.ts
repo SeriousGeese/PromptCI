@@ -51,8 +51,11 @@ describe('a baseline written by 0.4.17 still matches the reworded findings', () 
     const { newIssues } = filterNewIssues(report.issues, baseline, repoPath);
     expect(newIssues.map((i) => `${i.id} ${i.title}`)).toEqual([]);
 
-    // #370: the .promptci gitignore finding now needs a `.promptci/` directory in the
-    // scanned tree, which this fixture does not have. A narrowed check, not a rewording.
+    // #370: 0.4.17 reported "Missing .promptci/ ignore in .gitignore" on every repository
+    // without the entry, so its baseline holds `security-pack-no-promptci-gitignore`. The
+    // check now fires only where `.promptci/` holds a config, baseline or custom rules,
+    // and fixture-reworded-findings has none, so the finding is gone for a narrowed
+    // rule, not reworded. It is the one entry left out; every other entry must still match.
     const expected = baseline.filter((entry) => entry.id !== 'security-pack-no-promptci-gitignore');
     expect(expected).toHaveLength(baseline.length - 1);
     const current = new Set(report.issues.map((i) => computeFingerprint(i, repoPath)));

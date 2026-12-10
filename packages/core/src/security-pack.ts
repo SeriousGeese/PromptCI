@@ -7,7 +7,7 @@ import type { RepoContext } from './repo-context.js';
 import { matchEvidence } from './evidence.js';
 import { inOrderOnOneLine } from './linear-text.js';
 import type { LocatingMatcher, TextMatcher } from './linear-text.js';
-import { PROMPTCI_GITIGNORE_BLOCK, PROMPTCI_GITIGNORE_LINES } from './promptci-gitignore.js';
+import { PROMPTCI_GITIGNORE_BLOCK, PROMPTCI_GITIGNORE_LINES, PROMPTCI_USER_FILES } from './promptci-gitignore.js';
 import { fileIdPath } from './finding-id.js';
 import { treeFor } from './repo-tree.js';
 
@@ -616,10 +616,13 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
 
   const hasPromptCiGitignore = gitignoreLines.some((line) => gitignoreLineMatchesTarget(line, '.promptci'));
 
-  // #370: only where a `.promptci/` directory is in the scanned tree. A repository
-  // that has never run PromptCI has no reports to commit, so a missing entry there
-  // says nothing about it.
-  if (!hasPromptCiGitignore && !gitignoreUnknown && tree.isDir('.promptci')) {
+  // #370: only where the repository keeps PromptCI files of its own (a config, a
+  // baseline or custom rules). A repository that has never set PromptCI up has nothing
+  // of PromptCI's to commit, and the reports a `promptci scan` writes into
+  // `.promptci/` do not count: otherwise a second scan would report what the first
+  // one wrote.
+  const usesPromptCi = PROMPTCI_USER_FILES.some((name) => tree.exists(`.promptci/${name}`));
+  if (!hasPromptCiGitignore && !gitignoreUnknown && usesPromptCi) {
     issues.push({
       id: 'security-pack-no-promptci-gitignore',
       severity: 'info',

@@ -29,20 +29,26 @@ into the GitHub release notes when you publish, then move them under that versio
   A skill's own `scripts/`, `references/` or `assets/` files are still checked where they should
   be. A copy inside another skill never counts.
 
-- **Two checks that are not about agent instructions leave the default scan (#370).**
-  - The GitHub Actions pinning check (`action-pin-*` findings) is now **off by default**. It reads
-    CI configuration, not the instruction files an agent loads. To keep it, set
-    `"actionPinning": true` in `.promptci/config.json`; `scan`, `score`, `badge`, `fix` and
-    `review-diff` (which the GitHub Action runs) all honour it, and `scan()` takes
-    `actionPinning: true`. Its findings were already unscored, so the health score does not move.
-    See [Docs/cli-reference.md](Docs/cli-reference.md#actionpinning-config-key).
-  - "Missing .promptci/ ignore in .gitignore" is now reported only where a `.promptci/` directory
-    exists in the scanned tree. A repository that has never run PromptCI has nothing of
-    PromptCI's to commit. This finding is scored, so such repositories may see a slightly
-    higher health score.
+- **Behaviour change: the GitHub Actions pinning check is off by default (#370).** The
+  `action-pin-*` findings (unpinned `uses:` references in workflows and composite actions) read
+  CI configuration, not the instruction files an agent loads, so the default scan no longer
+  reports them.
+  - **Upgrading:** to keep these findings, add `"actionPinning": true` to
+    `.promptci/config.json`. The `scan`, `score`, `badge`, `fix` and `review-diff` commands read
+    it; `review-diff` is what the GitHub Action runs, so a committed config covers the Action.
+    The MCP server does not read `.promptci/config.json` and runs without the check.
+  - **Library callers** of `scan()` from `@promptci/core` must pass `actionPinning: true` to keep
+    the check. See [Docs/cli-reference.md](Docs/cli-reference.md#actionpinning-config-key).
+  - The findings were already unscored, so the health score does not move, and a baseline that
+    holds them sees them as resolved, never as new.
 
-  A baseline that holds these findings sees them as resolved, never as new, so
-  `--fail-on-new` stays green.
+- **"Missing .promptci/ ignore in .gitignore" only where the repository uses PromptCI (#370).**
+  It is now reported only where `.promptci/` holds a file a repository keeps on purpose
+  (`config.json`, `baseline.json` or `custom-rules.json`). A repository that has never set
+  PromptCI up has nothing of PromptCI's to commit, and the reports a `promptci scan` writes there
+  do not count, so a second scan reports the same as the first. This finding is scored, so such
+  repositories may see a slightly higher health score; a baseline that holds it sees it as
+  resolved.
 
 - **Estimated cost (#349).** The scan report has a new **Estimated cost (API-equivalent)**
   section, with matching `estimatedCost` fields in `report.json`. It prices each agent's
