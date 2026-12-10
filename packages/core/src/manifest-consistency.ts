@@ -31,6 +31,7 @@ import { collectCiPackageManagers } from './ci-alignment.js';
 import type { RepoTree } from './repo-tree.js';
 import { MAX_RECIPE_EDITS, packageManagerSwapEdits, pipToPoetryEdits, versionMentionEdits } from './manifest-fix-edits.js';
 import { forwardExec, forwardIndexOf, lineNumberIndex, lineStartIndex } from './linear-text.js';
+import { isReleaseFact, numberInSamePhrase } from './version-mention.js';
 import type { PackageManagerHit, PipRequirementsHit } from './manifest-fix-edits.js';
 import {
   formatVersion,
@@ -1000,6 +1001,13 @@ function checkNodeVersionMismatch(context: RepoContext): PromptCiIssue[] {
   const reported = new Set<string>();
 
   const NODE_VERSION_RE = /\bNode(?:\.js)?\s*(?:v)?(\d+)\b/gi;
+  /**
+   * #380: a mention this check judges, read as the conflict checks read one: the number on the
+   * name's line or one hard wrap below it, never a list item's "1." under a heading ending in
+   * "Node"; and not a fact about the release ("built into Node 24", "added in Node 18").
+   */
+  const states = (content: string, mm: RegExpExecArray): boolean =>
+    numberInSamePhrase(content, mm) && !isReleaseFact(content, mm.index);
 
   const mayPlanRecipe = recipeBudget();
   for (const file of files) {
@@ -1011,6 +1019,7 @@ function checkNodeVersionMismatch(context: RepoContext): PromptCiIssue[] {
       // MF3: no sibling check fires on a negated mention ("Do not use Node
       // 14") — this one did, since it had no negation-context guard at all.
       if (negated(match.index)) continue;
+      if (!states(file.content, match)) continue;
       if (isBelowFloor([instrVersion], reading.floor)) {
         const dedupeKey = `${file.path}:${instrVersion}`;
         if (reported.has(dedupeKey)) continue;
@@ -1020,7 +1029,7 @@ function checkNodeVersionMismatch(context: RepoContext): PromptCiIssue[] {
         const mentionsOf = (content: string) => {
           const negatedIn = content === file.content ? negated : negationTester(content);
           return [...content.matchAll(NODE_VERSION_RE)].filter(
-            (mm) => !negatedIn(mm.index) && parseInt(mm[1]!, 10) === instrVersion,
+            (mm) => !negatedIn(mm.index) && parseInt(mm[1]!, 10) === instrVersion && states(content, mm),
           );
         };
         const fixEdits =

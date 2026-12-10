@@ -141,6 +141,15 @@ describe('Node.js version recipe', () => {
     expect((await scan({ repoPath: repo })).issues.some(isNode)).toBe(false);
   });
 
+  it('leaves a release fact and a list number under a heading out of the rewrite (#380)', async () => {
+    const repo = nodeRepo('# Repo\n\nRequires Node.js 18+.\n\nThe test runner is built into Node 18.\n\n### Adding a Node\n1. Create it.\n');
+    const issue = await finding(repo, isNode);
+    expect(issue.fixEdits).toHaveLength(1);
+    expect(await applied(repo, issue)).toBe(
+      '# Repo\n\nRequires Node.js 22+.\n\nThe test runner is built into Node 18.\n\n### Adding a Node\n1. Create it.\n',
+    );
+  });
+
   it.each([
     ['a range', 'Supported: Node 18 or 20.'],
     ['a dash range', 'Supported: Node 16-18.'],

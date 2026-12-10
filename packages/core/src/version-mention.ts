@@ -1,0 +1,49 @@
+/**
+ * How a version is read from prose next to a runtime or framework name, shared by the conflict
+ * checks (conflicts.ts) and the manifest checks (manifest-consistency.ts) so the two read a
+ * mention the same way (#371, #380).
+ */
+
+/**
+ * #371: whether the number a version pattern read belongs to the name before it. The patterns
+ * allow any whitespace between the two, so a heading ending in "to Python" (or "a New Node")
+ * followed by a numbered list item "1. Add ..." read as "Python 1". The name and number may sit
+ * on one line, or across a single hard wrap inside a paragraph ("requires Python\n3.12"); not
+ * across a blank line, out of a heading, or onto a number that starts a list item.
+ *
+ * A wrapped line that opens with "18." or "18)" is a list item only when the marker is followed by
+ * text and, as CommonMark has it, an ordered list may start there: it interrupts a paragraph only
+ * when it starts at 1, unless the line above is itself a list item. So "Requires Node\n18." and
+ * "Requires Node\n16.\nThen run." still read a version; "Add a Node\n1. Create it." does not.
+ *
+ * `m[1]` must be the captured version number.
+ */
+export function numberInSamePhrase(content: string, m: RegExpExecArray): boolean {
+  const at = m[0].indexOf(m[1]!);
+  const gap = m[0].slice(0, at);
+  const breaks = gap.split('\n').length - 1;
+  if (breaks === 0) return true;
+  if (breaks > 1) return false;
+  const lineStart = content.lastIndexOf('\n', m.index - 1) + 1;
+  const nameLine = content.slice(lineStart, m.index + 1);
+  if (/^ {0,3}#/.test(nameLine)) return false;
+  const marker = /^(\d+)[.)][ \t]+\S/.exec(content.slice(m.index + at, m.index + at + 14));
+  if (!marker) return true;
+  return !(marker[1] === '1' || /^\s*(?:[-*+]|\d+[.)])\s/.test(nameLine));
+}
+
+/**
+ * BUG-009, #380: whether the mention at `index` names the release a feature arrived in or left,
+ * a fact about that release rather than the version the project targets: "deprecated in Go 1.16",
+ * "added in Node 18", "`node:sqlite` is built into Node 24". Only these phrases directly before the
+ * name; "built on Node 18", "built with Node 18" and "the image ships with Node 18" still state
+ * the version in use. After "deprecated / removed / introduced / added in" the name may be one
+ * token away ("added in `Node 18`"), as before #380, but not across the end of a sentence or
+ * clause: "removed in March. Node 18 is required." still states a version. "Built into" takes the
+ * name right after it, so "built into a Node 16 image" still does. Case-insensitive. Reads a
+ * bounded window, so a long line costs nothing extra.
+ */
+export function isReleaseFact(content: string, index: number): boolean {
+  const preceding = content.slice(Math.max(0, index - 50), index).toLowerCase();
+  return /\b(?:deprecated|removed|introduced|added)\s+in\s+[^\s.!?;:,]*\s*$|\bbuilt\s+into\s+$/.test(preceding);
+}

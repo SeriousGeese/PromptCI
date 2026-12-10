@@ -634,6 +634,61 @@ describe('detectManifestConsistency — JS/TS specific detectors', () => {
     expect(issues.some(i => i.id.startsWith('manifest-node-version-mismatch'))).toBe(false);
   });
 
+  describe('#380: reads a Node.js version the way the conflict checks do', () => {
+    const nodeMismatches = (text: string) =>
+      detectManifestConsistency(makeContext([makeFile(text)], { packageJson: JSON.stringify({ engines: { node: '>=20.0.0' } }) }))
+        .filter(i => i.id.startsWith('manifest-node-version-mismatch'))
+        .map(i => i.title);
+
+    it('does not read a numbered list item under a heading ending in "Node" as Node 1', () => {
+      expect(nodeMismatches('### Creating a New Node\n1. Create the directory.\n2. Register it.')).toEqual([]);
+      expect(nodeMismatches('Each worker is a Node\n\n1 more step is needed.')).toEqual([]);
+      expect(nodeMismatches('Add a Node\n  1) Create the directory.')).toEqual([]);
+    });
+
+    it('does not read a fact about a release as the version the project needs', () => {
+      expect(nodeMismatches('No dependencies: `node:sqlite` is built into Node 18.')).toEqual([]);
+      expect(nodeMismatches('The `fetch` global was added in Node 18.')).toEqual([]);
+    });
+
+    it('still reports a version on the same line or across one hard wrap', () => {
+      const says18 = ['Node.js version mismatch: instruction says 18, project requires ≥20'];
+      expect(nodeMismatches('This project requires Node 18.')).toEqual(says18);
+      expect(nodeMismatches('The service and its workers require Node\n18 on every host.')).toEqual(says18);
+      expect(nodeMismatches('Build with `--target=node18`.')).toEqual(says18);
+    });
+
+    it('still reports a hard-wrapped sentence that ends in the version (no list item starts there)', () => {
+      const says = (v: number) => [`Node.js version mismatch: instruction says ${v}, project requires ≥20`];
+      expect(nodeMismatches('Requires Node\n18.')).toEqual(says(18));
+      expect(nodeMismatches('Requires Node\n16.\nThen run.')).toEqual(says(16));
+      expect(nodeMismatches('Runs on Node\n18)')).toEqual(says(18));
+      expect(nodeMismatches('Requires Node\n18. Then run.')).toEqual(says(18));
+      // A list item under a list item is still a list item.
+      expect(nodeMismatches('1. Add a Node\n2. Register it.')).toEqual([]);
+    });
+
+    it('reads "built into" only directly before the name, and any case of "added in"', () => {
+      const says16 = ['Node.js version mismatch: instruction says 16, project requires ≥20'];
+      expect(nodeMismatches('The app is built into a Node 16 image.')).toEqual(says16);
+      expect(nodeMismatches('Runs in a container built into the Node 16 base image.')).toEqual(says16);
+      expect(nodeMismatches('Added in Node 16, so no polyfill.')).toEqual([]);
+    });
+
+    it('still reports a version the project is built on, with or ships with', () => {
+      const says18 = ['Node.js version mismatch: instruction says 18, project requires ≥20'];
+      expect(nodeMismatches('The release image is built on Node 18.')).toEqual(says18);
+      expect(nodeMismatches('The release image is built with Node 18.')).toEqual(says18);
+      expect(nodeMismatches('The release image ships with Node 18.')).toEqual(says18);
+      // A release-fact phrase in the sentence before does not reach the next one.
+      expect(nodeMismatches('The flag was removed in March. Node 18 is required.')).toEqual(says18);
+      expect(nodeMismatches('Caching was added in v2.\nNode 18 is required.')).toEqual(says18);
+      expect(nodeMismatches('Logging was added in 2024; Node 18 is required.')).toEqual(says18);
+      // Unchanged: a fact the release states after the version is still read (no preceding phrase).
+      expect(nodeMismatches('Node 18 added native fetch, so no polyfill is needed.')).toEqual(says18);
+    });
+  });
+
   it('MF3/B2: emits only ONE issue when the same old Node version is mentioned twice in one file', () => {
     const file = makeFile('This project requires Node 12. We still support Node 12 in CI.');
     const packageJson = JSON.stringify({ engines: { node: '>=20.0.0' } });

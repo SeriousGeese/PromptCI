@@ -125,6 +125,37 @@ describe('version conflicts (#371)', () => {
     ]);
   });
 
+  it('does not read a fact about a release as a Node.js version (#380)', () => {
+    expect(versions('No dependencies: `node:sqlite` is built into Node 18.', '- Node 20 on every host.')).toEqual([]);
+    expect(versions('### Adding a Node\n1. Create the directory.', '- Node 20 on every host.')).toEqual([]);
+  });
+
+  it('still reports Node 18 against Node 20 across files, including "built on" and "ships with" (#380)', () => {
+    for (const a of ['Use Node 18.', 'The release image is built on Node 18.', 'The release image ships with Node 18.']) {
+      expect(versions(a, '- Node 20 on every host.').map((i) => i.title), a).toEqual(['Version conflict: Node.js (18 vs 20)']);
+    }
+  });
+
+  it('still reports a hard-wrapped sentence that ends in the version (#380 review)', () => {
+    for (const a of ['Requires Node\n18.', 'Requires Node\n18.\nThen run.', 'Runs on Node\n18)']) {
+      expect(versions(a, '- Node 20 on every host.').map((i) => i.title), a).toEqual(['Version conflict: Node.js (18 vs 20)']);
+    }
+    expect(versions('Bindings for Python\n1. Add the binding.', '- Python 3.12 on every host.')).toEqual([]);
+  });
+
+  it('reads "built into" only directly before the name (#380 review)', () => {
+    expect(versions('The app is built into a Node 18 image.', '- Node 20 on every host.').map((i) => i.title)).toEqual([
+      'Version conflict: Node.js (18 vs 20)',
+    ]);
+  });
+
+  it('reads "Added in" in any case as a release fact, and stops its one-token gap at punctuation (#380)', () => {
+    expect(versions('Added in Python 2.7, kept for reference.', '- Python 3.12 on every host.')).toEqual([]);
+    expect(versions('The flag was added in v2.0, Python 2.7 is required.', '- Python 3.12 on every host.').map((i) => i.title)).toEqual([
+      'Version conflict: Python (2 vs 3)',
+    ]);
+  });
+
   it('compares major versions only, so Python 3.10 and 3.12 do not conflict (unchanged)', () => {
     expect(versions('Target Python 3.10.', 'Target Python 3.12.')).toEqual([]);
   });
@@ -140,6 +171,22 @@ describe('conflict scope fixtures (#371)', () => {
 
   it('fixture-conflict-scope-clean: no conflict', async () => {
     expect(await conflictTitles('fixture-conflict-scope-clean')).toEqual([]);
+  });
+
+  it('fixture-node-version-phrase: the Node.js near misses are reported (#380)', async () => {
+    const issues = (await scan({ repoPath: fixture('fixture-node-version-phrase') })).issues;
+    expect(issues.filter((i) => i.category === 'conflict').map((i) => `${i.severity} ${i.title}`)).toEqual([
+      'high Version conflict: Node.js (18 vs 16 vs 20)',
+    ]);
+    expect(issues.filter((i) => i.id.startsWith('manifest-node-version-mismatch')).map((i) => i.id).sort()).toEqual([
+      'manifest-node-version-mismatch:AGENTS.md:16',
+      'manifest-node-version-mismatch:AGENTS.md:18',
+    ]);
+  });
+
+  it('fixture-node-version-phrase-clean: no Node.js version finding (#380)', async () => {
+    const issues = (await scan({ repoPath: fixture('fixture-node-version-phrase-clean') })).issues;
+    expect(issues.filter((i) => i.category === 'conflict' || i.id.startsWith('manifest-node-version-mismatch'))).toEqual([]);
   });
 
   it('fixture-mirrored-drift: the drifted rule is reported once, not again by a second pair', async () => {

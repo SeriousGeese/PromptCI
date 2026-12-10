@@ -25,6 +25,7 @@ import { agentList, agentsReading, buildLoadModel, coLoaded } from './load-model
 import type { LoadModel } from './load-model.js';
 import { isOnDemandFileType } from './types.js';
 import { UNSCORED_TAG } from './health-score.js';
+import { isReleaseFact, numberInSamePhrase } from './version-mention.js';
 
 /**
  * #270: why two files that disagree are not a contradiction one agent sees, or
@@ -1390,6 +1391,7 @@ const VERSION_EXTRACT_PATTERNS: VersionExtractPattern[] = [
  *   - "removed in Go 1.16"    — same
  *   - "introduced in Go 1.16" — same
  *   - "added in Go 1.16"      — same
+ *   - "built into Node 24"    — same (#380); see isReleaseFact
  *
  * BUG-009 fix: extend the window to 50 chars and add historical-context patterns.
  */
@@ -1399,7 +1401,7 @@ function isPrecededByNegation(content: string, index: number): boolean {
     /\bnot\s+$|\bnot\s*\($|\(not\s/.test(preceding)
     || preceding.trimEnd().endsWith('not')
     // BUG-009: historical version anchors — "deprecated in X 1.16" is a fact, not a target
-    || /\b(?:deprecated|removed|introduced|added)\s+in\s+\S*\s*$/.test(preceding)
+    || isReleaseFact(content, index)
   );
 }
 
@@ -1417,24 +1419,6 @@ function isVersionFloor(content: string, index: number, end: number): boolean {
     /^(?:\.\d+)*(?:\.x)?(?:\+|\s+or\s+(?:newer|later|higher|above|greater)\b|\s+and\s+(?:up|above|newer|later|higher)\b)/i.test(after)
     || /(?:>=|≥|\bat\s+least|\bminimum(?:\s+of)?|\bmin\.?)\s*$/i.test(before)
   );
-}
-
-/**
- * #371: whether the number a version pattern read belongs to the name before it. The patterns
- * allow any whitespace between the two, so a heading ending in "to Python" followed by a numbered
- * list item "1. Add ..." read as "Python 1". The name and number may sit on one line, or across a
- * single hard wrap inside a paragraph ("requires Python\n3.12"); not across a blank line, out of a
- * heading, or onto a number that starts a list item.
- */
-function numberInSamePhrase(content: string, m: RegExpExecArray): boolean {
-  const at = m[0].indexOf(m[1]!);
-  const gap = m[0].slice(0, at);
-  const breaks = gap.split('\n').length - 1;
-  if (breaks === 0) return true;
-  if (breaks > 1) return false;
-  const lineStart = content.lastIndexOf('\n', m.index - 1) + 1;
-  if (/^ {0,3}#/.test(content.slice(lineStart, m.index + 1))) return false;
-  return !/^\d+[.)](?:\s|$)/.test(content.slice(m.index + at, m.index + at + 12));
 }
 
 /** Numeric order of two normalized versions ("22" < "24", "1.70" < "1.82"), segment by segment. */
