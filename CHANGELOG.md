@@ -14,6 +14,21 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Fewer false "broken file reference" findings.** The dead-reference and skill checks no
+  longer report several shapes that the detector precision audit
+  ([Docs/research/detector-precision](Docs/research/detector-precision/README.md)) found misread
+  on real repositories:
+  - a code span used as a link label (the link target is checked instead);
+  - template names such as `0.MINOR.x.md`, `YYYY-MM-DD.md` and `./my_project/...`;
+  - a file the text asks the reader to create, including "Create `x.yml`:" steps and a name
+    wrapped onto the next line;
+  - per-run output listed under a templated directory ("Artifacts in `runs/<run>/`: `run.json`");
+  - a model id such as `provider/model-5.3` in a skill;
+  - a skill path that shortens a file the repository has elsewhere, such as `reactivity/batch.js`.
+
+  A skill's own `scripts/`, `references/` or `assets/` files are still checked where they should
+  be. A copy inside another skill never counts.
+
 - **Estimated cost (#349).** The scan report has a new **Estimated cost (API-equivalent)**
   section, with matching `estimatedCost` fields in `report.json`. It prices each agent's
   always-loaded instruction context per session, uncached and with cache reads, along with the

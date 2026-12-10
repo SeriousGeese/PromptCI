@@ -32,11 +32,13 @@ import {
   frontmatterStructureIssues,
 } from './ai-config.js';
 import type { FrontmatterSurface } from './ai-config.js';
-import { isRuntimeRooted } from './dead-references.js';
+import { creationTarget, isRuntimeRooted, walk } from './dead-references.js';
 import { UNSCORED_TAG } from './health-score.js';
 import { createGitIgnoreChecker } from './gitignore.js';
 import type { IgnoreVerdict } from './gitignore.js';
 import { treeFor } from './repo-tree.js';
+import type { RepoTree } from './repo-tree.js';
+import { imperativeCreationTarget, isLinkLabelWithTarget, linkLabels } from './reference-context.js';
 
 /** A description shorter than this (after trimming) is treated as effectively empty. */
 const MIN_DESCRIPTION_CHARS = 12;
@@ -105,7 +107,8 @@ function isBundledFileRef(ref: string): boolean {
   if (r.includes('..')) return false; // don't chase parent escapes
   const withoutAnchor = r.split('#')[0]!;
   const hasSlash = withoutAnchor.includes('/');
-  const hasExt = /\.[a-z0-9]{1,6}$/i.test(withoutAnchor);
+  // A letter in the extension: `openrouter/z-ai/glm-5.3` is a model id, not a file.
+  const hasExt = /\.(?=[a-z0-9]{0,5}[a-z])[a-z0-9]{1,6}$/i.test(withoutAnchor);
   // Require a directory segment AND an extension — high-confidence file paths only.
   return hasSlash && hasExt;
 }
@@ -130,7 +133,11 @@ export function extractFileRefs(content: string): Array<{ ref: string; line: num
       record(m[1]!.split(/\s+/)[0]!.replace(/^<|>$/g, ''), i + 1);
     }
     // Inline code paths: `scripts/foo.py`
+    const labels = linkLabels(line);
     for (const m of line.matchAll(/`([^`]+)`/g)) {
+      // `[`crates/x/NOTES.md`](../../../crates/x/NOTES.md)`: the label is display
+      // text; the link target above is the reference.
+      if (isLinkLabelWithTarget(line, m.index, labels)) continue;
       record(m[1]!.trim(), i + 1);
     }
   }
@@ -157,6 +164,45 @@ function resolutionCandidates(skillDir: string, ref: string): string[] | undefin
   const isPlugin = pluginRoot && pluginRoot !== '.claude' && pluginRoot !== '.agents';
   const bases = [skillDir, ...(isPlugin ? [pluginRoot] : []), '.'];
   return [...new Set(bases.map((b) => (b === '.' || b === '' ? ref : `${b}/${ref}`)))];
+}
+
+/**
+ * First segments of a skill's own bundled resources. A missing
+ * `scripts/run.py` is the skill's own file gone, so it is never resolved
+ * against some other directory that happens to end the same way.
+ */
+const BUNDLE_DIRS: ReadonlySet<string> = new Set([
+  'scripts', 'script', 'references', 'reference', 'assets', 'templates', 'template', 'examples', 'resources', 'bin',
+]);
+
+/**
+ * Whether a skill reference names a file this repository has under a longer
+ * path (`reactivity/batch.js` for `packages/x/src/reactivity/batch.js`).
+ * `'unknown'` when the walk could not list everything. A copy inside any
+ * skill directory does not count: one skill's bundled file never stands in
+ * for another's.
+ */
+function resolvesAsRepoSuffix(
+  files: () => { paths: readonly string[]; complete: boolean },
+  ref: string,
+  skillDirs: readonly string[],
+): boolean | 'unknown' {
+  if (ref.startsWith('/')) return false;
+  const segments = ref.split('/').filter((s) => s !== '' && s !== '.');
+  if (segments.length < 2 || BUNDLE_DIRS.has(segments[0]!.toLowerCase())) return false;
+  const suffix = `/${segments.join('/')}`;
+  const { paths, complete } = files();
+  const outsideSkills = paths.some(
+    (rel) => rel.endsWith(suffix) && !skillDirs.some((dir) => rel.startsWith(`${dir}/`)),
+  );
+  if (outsideSkills) return true;
+  return complete ? false : 'unknown';
+}
+
+/** Every file in the repository, from one walk (same ignore list as the dead-reference search). */
+function repoFiles(tree: RepoTree): { paths: string[]; complete: boolean } {
+  const { entries, complete } = walk(tree, ['**/*'], true);
+  return { paths: entries.map((e) => `/${toPosix(e)}`), complete };
 }
 
 // ── Detector ──────────────────────────────────────────────────────────────────
@@ -200,6 +246,11 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
   // skill cannot point the scan outside the repository through a committed link
   // and a caller's file inventory answers first (pcic-csf).
   const tree = treeFor(context);
+  // Leading `/` on both sides so `a/b.js` never matches `xa/b.js`.
+  const skillDirs = context.aiConfig.skills.map((f) => `/${toPosix(path.dirname(f))}`);
+  // One walk, and only when some reference does not resolve directly.
+  let fileList: { paths: string[]; complete: boolean } | undefined;
+  const files = () => (fileList ??= repoFiles(tree));
 
   for (const filePath of context.aiConfig.skills) {
     const content = readTextWithinRoot(context.repoRoot, filePath);
@@ -309,7 +360,15 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
       // the scan does not have — the reference may be ignored local state, so
       // say nothing rather than report it broken on unread rules.
       if (candidates.some((candidate) => isIgnored!(candidate) !== false)) continue;
-      if (isCommitProhibition(bodyLines[line - 1] ?? '', ref)) continue;
+      const lineText = bodyLines[line - 1] ?? '';
+      if (isCommitProhibition(lineText, ref)) continue;
+      // "Create `.github/workflows/security.yml`:" — a file the skill has the agent write.
+      const created = imperativeCreationTarget(lineText) ?? creationTarget(lineText);
+      if (created !== undefined && created.replace(/^\.\//, '') === ref.replace(/^\.\//, '')) continue;
+      // `reactivity/batch.js` for `packages/x/src/internal/reactivity/batch.js`: a
+      // shortened path to a file this repository has, not a missing one.
+      const suffix = resolvesAsRepoSuffix(files, ref, skillDirs);
+      if (suffix !== false) continue;
       const leadingSlash = ref.startsWith('/');
       issues.push(base({
         id: id('dead-ref', filePath, ref),

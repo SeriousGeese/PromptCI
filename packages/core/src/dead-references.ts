@@ -46,6 +46,13 @@ import { liveImportLines, importingToolFor } from './mirror-import.js';
 import { RepoTree, errorCode, incompleteCheckIssue, isAbsoluteAnywhere } from './repo-tree.js';
 import type { Lookup } from './repo-tree.js';
 import { forwardIndexOf } from './linear-text.js';
+import {
+  hasTemplateSegment,
+  imperativeCreationTarget,
+  isLinkLabelWithTarget,
+  linkLabels,
+  namesUnderTemplatedDir,
+} from './reference-context.js';
 
 // ── Patterns ──────────────────────────────────────────────────────────────────
 
@@ -460,6 +467,9 @@ function isPlaceholderRef(ref: string): boolean {
   // BUG-006 (eval): Ellipsis segments ("...") are glob placeholders, not real path components.
   // e.g. "src/test/java/.../unit/" is a structural description, not a literal path.
   if (ref.split('/').includes('...')) return true;
+
+  // `changelogs/0.MINOR.x.md`, `notes/YYYY-MM-DD.md`, `./my_project/pyproject.toml`.
+  if (hasTemplateSegment(stripFragment(ref))) return true;
 
   const base = path.basename(stripFragment(ref));
   // "Real" directory means a path segment beyond a bare `./` or `.\` prefix.
@@ -877,11 +887,23 @@ function collectRefs(
   // first-segment rule (`rootedSource`). Shell (.sh), Python (.py), and JS files are
   // checked like any other file because they are usually real script refs.
   const btRe = new RegExp(BACKTICK_PATH_RE.source, BACKTICK_PATH_RE.flags);
+  // Link labels per line, read once however many code spans the line holds.
+  const labelsByLine = new Map<number, ReturnType<typeof linkLabels>>();
   while ((m = btRe.exec(content)) !== null) {
     // #204: `@AGENTS.md` in a code span is the import syntax written down; the
     // file it names is what exists or not, so the leading `@` is not part of it.
     const written = m[1] ?? '';
     const ref = written.startsWith('@') ? written.slice(1) : written;
+    // `[`x.py`](https://…)`: the link target is the reference, and the link pass judges it.
+    const spanLine = lineForOffset(lineOffsets, m.index);
+    const spanLineStart = lineOffsets[spanLine - 1] ?? 0;
+    let labels = labelsByLine.get(spanLine);
+    if (labels === undefined) {
+      const spanLineText = content.slice(spanLineStart, lineOffsets[spanLine] ?? content.length);
+      labels = linkLabels(spanLineText);
+      labelsByLine.set(spanLine, labels);
+    }
+    if (isLinkLabelWithTarget('', m.index - spanLineStart, labels)) continue;
     if (ref && !isExternalRef(ref) && !ref.includes('*') && !ref.includes('?') && !RUNTIME_ENV_ACCESSOR_RE.test(ref)) {
       const ext = path.extname(ref).toLowerCase();
       const rooted =
@@ -940,10 +962,33 @@ function collectRefs(
   // BUG-D1: Drop only the reference the line instructs the reader to CREATE
   // (a template for their repo), not every ref that happens to share the line.
   const contentLines = content.split('\n');
+  // Bare names a line lists under a templated directory ("Artifacts in
+  // `runs/<run-name>/`: `run.json`") are per-run output; the same bare name
+  // elsewhere in the file ("check `run.json`") is that output too.
+  const templatedOutputs = new Set<string>();
+  for (const lineText of contentLines) {
+    for (const name of namesUnderTemplatedDir(lineText)) templatedOutputs.add(name);
+  }
   // One reading per line, not per reference on it (pcic-1ik0.25).
   const creationTargets = new Map<number, string | undefined>();
   return found.filter(({ ref, line }) => {
-    if (!creationTargets.has(line)) creationTargets.set(line, creationTarget(contentLines[line - 1] ?? ''));
+    if (templatedOutputs.has(ref)) return false;
+    if (!creationTargets.has(line)) {
+      const lineText = contentLines[line - 1] ?? '';
+      // "add a file named\n  `X.md` to the change": a wrapped paragraph puts the
+      // name on the line after the verb, so the previous line is read with it.
+      // Only a true continuation counts: the previous line stops on the connector
+      // ("named", "called", "at"…) and this line opens with the code span.
+      const prev = contentLines[line - 2] ?? '';
+      const wrapped =
+        /\b(?:named|called|at|as|in|to|like)\s*$/i.test(prev) && /^\s*`/.test(lineText)
+          ? `${prev.trimEnd()} ${lineText.trimStart()}`
+          : undefined;
+      creationTargets.set(
+        line,
+        creationTarget(lineText) ?? imperativeCreationTarget(lineText) ?? (wrapped ? creationTarget(wrapped) : undefined),
+      );
+    }
     const created = creationTargets.get(line);
     if (created === undefined) return true;
     const target = normalizeRefPath(created);
