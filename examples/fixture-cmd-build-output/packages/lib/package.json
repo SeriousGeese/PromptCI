@@ -1,0 +1,10 @@
+{
+  "name": "@fixture/lib",
+  "private": true,
+  "scripts": {
+    "build:watch": "echo watch",
+    "test:node": "echo node tests",
+    "test:unit": "echo unit tests",
+    "dev:lib": "echo dev"
+  }
+}
