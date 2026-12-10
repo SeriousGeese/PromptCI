@@ -62,27 +62,31 @@ export function imperativeCreationTarget(line: string): string | undefined {
 }
 
 /**
- * Tokens that mark a path as a template the reader fills in, when they stand
- * as one of several dot-, dash- or underscore-separated parts of a name:
- * `changelogs/0.MINOR.x.md`, `notes/YYYY-MM-DD.md`, `SKILL_NAME.md`. Upper case
- * only, and never a name's only part, so `CLAUDE.local.md` or `NAME.md` is a
- * real file name.
+ * Version and date placeholders: `changelogs/0.MINOR.x.md`,
+ * `notes/YYYY-MM-DD.md`. A name counts only when it has several dot-, dash- or
+ * underscore-separated parts and EVERY part is one of these tokens, a number
+ * or a single lower-case letter, so `PATCH-NOTES.md`, `VERSION_HISTORY.md`,
+ * `NAME.md` and `CLAUDE.local.md` are real names and still checked.
  */
 const TEMPLATE_TOKENS: ReadonlySet<string> = new Set([
-  'MAJOR', 'MINOR', 'PATCH', 'VERSION', 'LATEST', 'YYYY', 'MM', 'DD', 'DATE', 'NAME',
+  'MAJOR', 'MINOR', 'PATCH', 'LATEST', 'YYYY', 'MM', 'DD',
 ]);
 
-/** Directory names that only ever appear in examples: `./my_project/pyproject.toml`. */
-const EXAMPLE_DIR_RE = /^(?:my|your)[-_]?(?:project|app|repo|package|module|dir|folder|workspace)$/i;
+/** Example project roots, only as a path's first segment: `./my_project/pyproject.toml`. */
+const EXAMPLE_ROOT_RE = /^(?:my|your)[-_]?(?:project|repo|workspace)$/i;
 
-/** True when a path segment is a fill-in-the-blank template rather than a real name. */
+/** True when a path is a fill-in-the-blank template rather than a real name. */
 export function hasTemplateSegment(ref: string): boolean {
   const segments = ref.replace(/\\/g, '/').split('/').filter((s) => s !== '' && s !== '.');
+  if (segments.length > 1 && EXAMPLE_ROOT_RE.test(segments[0]!)) return true;
   return segments.some((segment, i) => {
-    if (i < segments.length - 1 && EXAMPLE_DIR_RE.test(segment)) return true;
     const stem = i === segments.length - 1 ? segment.replace(/\.[A-Za-z0-9]+$/, '') : segment;
     const tokens = stem.split(/[._-]/).filter(Boolean);
-    return tokens.length >= 2 && tokens.some((t) => TEMPLATE_TOKENS.has(t));
+    return (
+      tokens.length >= 2 &&
+      tokens.some((t) => TEMPLATE_TOKENS.has(t)) &&
+      tokens.every((t) => TEMPLATE_TOKENS.has(t) || /^\d+$/.test(t) || /^[a-z]$/.test(t))
+    );
   });
 }
 

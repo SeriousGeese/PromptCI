@@ -977,8 +977,13 @@ function collectRefs(
       const lineText = contentLines[line - 1] ?? '';
       // "add a file named\n  `X.md` to the change": a wrapped paragraph puts the
       // name on the line after the verb, so the previous line is read with it.
+      // Only a true continuation counts: the previous line stops on the connector
+      // ("named", "called", "at"…) and this line opens with the code span.
       const prev = contentLines[line - 2] ?? '';
-      const wrapped = prev.trim() !== '' && !/[.:!?]\s*$/.test(prev) ? `${prev.trimEnd()} ${lineText.trimStart()}` : undefined;
+      const wrapped =
+        /\b(?:named|called|at|as|in|to|like)\s*$/i.test(prev) && /^\s*`/.test(lineText)
+          ? `${prev.trimEnd()} ${lineText.trimStart()}`
+          : undefined;
       creationTargets.set(
         line,
         creationTarget(lineText) ?? imperativeCreationTarget(lineText) ?? (wrapped ? creationTarget(wrapped) : undefined),

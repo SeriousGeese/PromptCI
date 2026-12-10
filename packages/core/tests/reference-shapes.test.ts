@@ -44,6 +44,10 @@ describe('reference-context helpers', () => {
     expect(hasTemplateSegment('CLAUDE.local.md')).toBe(false);
     expect(hasTemplateSegment('builds/1.2.x.md')).toBe(false);
     expect(hasTemplateSegment('my_project.md')).toBe(false);
+    // Second-pass review: real names that carry a token, and a real example directory.
+    expect(hasTemplateSegment('docs/PATCH-NOTES.md')).toBe(false);
+    expect(hasTemplateSegment('docs/VERSION_HISTORY.md')).toBe(false);
+    expect(hasTemplateSegment('examples/my-app/src/index.ts')).toBe(false);
   });
 
   it('lists bare names written after a templated directory', () => {
@@ -67,7 +71,7 @@ describe('fixture-reference-shapes', () => {
       .filter((i) => i.title.includes('bundled file'))
       .flatMap((i) => i.evidence.filter((e) => e.startsWith('Reference: ')).map((e) => e.slice('Reference: '.length)))
       .sort();
-    expect(deadRefs).toEqual(['1.2.x.md', 'NAME.md', 'gone.md', 'missing-guide.md']);
+    expect(deadRefs).toEqual(['1.2.x.md', 'NAME.md', 'PATCH-NOTES.md', 'base.md', 'gone.md', 'missing-guide.md', 'missing.json']);
     expect(skillRefs).toEqual(['reactivity/removed.js', 'scripts/collect.py', 'support/helper.py']);
   });
 });

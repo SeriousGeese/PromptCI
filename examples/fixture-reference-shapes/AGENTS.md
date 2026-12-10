@@ -23,3 +23,11 @@ reported.
 - The template lives at `docs/NAME.md`.
 - See [`docs/gone.md`](#setup) for setup.
 - Build from `builds/1.2.x.md`.
+- Read `docs/PATCH-NOTES.md` first.
+
+### Add a new template
+
+Copy the layout in `templates/base.md` first.
+
+- Create a new config
+- Mirror it in `config/missing.json`
