@@ -155,7 +155,9 @@ export const DETECTORS: DetectorDefinition[] = [
   },
   {
     id: 'action-pinning',
-    run: (context) => detectActionPinning(context),
+    // #370: opt-in (`actionPinning` config key). Unpinned `uses:` refs are CI
+    // configuration, not instruction health, so the default scan leaves them out.
+    run: (context) => (context.actionPinning === true ? detectActionPinning(context) : []),
   },
   {
     id: 'framework-packs',

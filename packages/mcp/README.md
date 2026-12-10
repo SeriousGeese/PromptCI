@@ -11,6 +11,9 @@ deterministic checks as the `promptci` CLI (no model call, no network) and gives
 
 Every path is resolved inside the repository root the server starts in and refused if it leaves it.
 
+The server does not read `.promptci/config.json`: its `scan` runs with the defaults, so `include`, `exclude`,
+budgets and opt-in checks such as `actionPinning` (GitHub Actions pinning) do not apply to it.
+
 ## Use
 
 ```json

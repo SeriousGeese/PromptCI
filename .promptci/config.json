@@ -1,3 +1,4 @@
 {
-  "projectType": "typescript"
+  "projectType": "typescript",
+  "actionPinning": true
 }

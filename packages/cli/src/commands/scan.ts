@@ -196,6 +196,7 @@ export async function runScan(options: ScanOptions): Promise<void> {
     fileContextBudget: options.fileContextBudget ?? config.fileContextBudget,
     targetModel: effectiveTargetModel,
     vagueGuidanceSeverity: config.vagueGuidanceSeverity,
+    actionPinning: config.actionPinning,
     pricing,
     pricingModel: options.model,
   });

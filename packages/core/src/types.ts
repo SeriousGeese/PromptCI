@@ -458,6 +458,12 @@ export type ScanInput = {
    */
   vagueGuidanceSeverity?: 'info' | 'warning';
   /**
+   * #370: run the `action-pinning` check (GitHub Actions `uses:` refs not
+   * pinned to a commit SHA). Off by default: it reads CI configuration, not the
+   * instruction files an agent loads. Surfaced as the `actionPinning` config key.
+   */
+  actionPinning?: boolean;
+  /**
    * #349: the `pricing` block of `.promptci/config.json` (default model, the
    * repository's own rates, sessions per month) for the estimated-cost section.
    */

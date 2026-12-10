@@ -41,3 +41,10 @@ export const PROMPTCI_GITIGNORE_BLOCK: string = `${PROMPTCI_GITIGNORE_LINES.join
 export function renderPromptCiGitignore(lineEnding: string): string {
   return `${PROMPTCI_GITIGNORE_LINES.join(lineEnding)}${lineEnding}`;
 }
+
+/**
+ * #370: the files under `.promptci/` a repository keeps on purpose, the same ones the
+ * stanza above carves out. Their presence is what says a repository uses PromptCI; the
+ * reports a scan writes beside them (`latest.md`, `report.json`, `history/`) do not.
+ */
+export const PROMPTCI_USER_FILES: readonly string[] = ['config.json', 'baseline.json', 'custom-rules.json'];

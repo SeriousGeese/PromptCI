@@ -125,6 +125,18 @@ describe('loadConfig', () => {
     await expect(loadConfig(tmpDir)).rejects.toThrow('vagueGuidanceSeverity');
   });
 
+  // #370: the action-pinning check is opt-in
+  it.each([true, false])('accepts actionPinning = %s', async (value) => {
+    await fs.writeFile(path.join(tmpDir, '.promptci', 'config.json'), JSON.stringify({ actionPinning: value }), 'utf-8');
+    const config = await loadConfig(tmpDir);
+    expect(config.actionPinning).toBe(value);
+  });
+
+  it('throws on a non-boolean actionPinning (e.g. "yes")', async () => {
+    await fs.writeFile(path.join(tmpDir, '.promptci', 'config.json'), JSON.stringify({ actionPinning: 'yes' }), 'utf-8');
+    await expect(loadConfig(tmpDir)).rejects.toThrow('actionPinning');
+  });
+
   // FEAT-012: targetModel preset
   it.each(['claude-opus-5', 'gpt-5', 'gemini-2.5-pro', 'claude'])(
     'accepts a valid targetModel (%s)',
