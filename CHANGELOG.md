@@ -48,6 +48,16 @@ into the GitHub release notes when you publish, then move them under that versio
     `core.symlinks = false` no longer counts on its own, and neither does a missing, split
     or unreadable index. A one-line file such as a `TODO` SKILL.md is read as written.
 
+- **Credential exfiltration: loopback-only scripts are no longer reported (#381).** A skill
+  script that copies the environment into a child process it starts, and only talks to
+  `localhost`, `127.0.0.0/8`, `::1` or `0.0.0.0`, was reported at `high` as a possible
+  credential-exfiltration path. It is now skipped, but only when the file shows that it reaches
+  loopback alone: at least one loopback destination, no other URL or quoted host anywhere in the
+  file, every `curl`/`nc`/`scp`/socket/SMTP call aimed at loopback, and no network call that takes
+  its destination from argv or the environment. A file that also sends to a remote host, a
+  lookalike host such as `localhost.evil.example`, or a destination held in `$1` or an unset
+  variable is still reported. The check still looks at one file at a time.
+
 - **Fewer false conflict findings.** The detector precision audit found every conflict finding
   on the audited repositories misread (#371). The conflict checks now:
   - treat "don't use X to do Y" as a prohibition for that purpose, like "don't use X for Y", so
