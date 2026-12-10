@@ -84,6 +84,8 @@ const RUN_A_CHECK = inOrderOnOneLine(
   /\b(?:re-?)?run\b|\bexecute\b/i,
   /\b(?:lint(?:s|er|ers|ing)?|tests?|format(?:s|ter|ters|ting)?|type-?check(?:s|er|ing)?|build)\b/i,
 );
+/** "Don't run the tests before pushing" is the opposite of a verification loop. */
+const NOT_RUN_RE = /\b(?:don(?:'|’)?t|do\s+not|never|no\s+need\s+to)\s+(?:\w+\s+)?(?:re-?)?run\b/i;
 /** Before a hand-off: committing or pushing, or opening a pull/merge request. */
 const HANDOFF_RE =
   /\bbefore\s+(?:you\s+)?(?:commit(?:ting)?|push(?:ing)?|(?:creat|open|submit|send|request)\w*\s+(?:a\s+|an\s+|the\s+|your\s+)?(?:pull\s+request|pr|merge\s+request|mr|patch))\b/i;
@@ -96,7 +98,7 @@ const HANDOFF_RE =
  */
 const RUN_CHECKS_BEFORE_HANDOFF: TextMatcher = {
   test: (text) =>
-    leadInUnits(text).some((unit) => HANDOFF_RE.test(unit) && RUN_A_CHECK.test(unit)),
+    leadInUnits(text).some((unit) => HANDOFF_RE.test(unit) && RUN_A_CHECK.test(unit) && !NOT_RUN_RE.test(unit)),
 };
 
 interface PracticeCheck {
@@ -279,7 +281,7 @@ const CHECKS: PracticeCheck[] = [
       /\bprefer\s+(?:smaller|small|focused|minimal|narrow)\b[\s,]*(?:(?:and\s+)?(?:focused|minimal|small|scoped)\b[\s,]*)?(?:diffs?|changes?|edits?|prs?|pull\s+requests?|commits?|patch(?:es)?|updates?)\b/i,
       /\bone\s+(?:logical\s+|focused\s+|single\s+)?(?:change|concern|fix)\s+per\s+(?:pr|pull\s+request|commit|patch|merge\s+request)\b/i,
       /\b(?:no|avoid|(?:don(?:'|’)?t|do\s+not|never)\s+(?:do|make))\s+(?:any\s+)?drive-?by\s+(?:changes?|edits?|fix(?:es)?|refactor\w*)\b/i,
-      /\b(?:never|don(?:'|’)?t|do\s+not|avoid)\b[^.!?\n]{0,80}\bunrelated\s+(?:to\s+[^.!?\n]{0,40}?\b(?:change|task|pr|pull\s+request|issue|fix)\b|changes?\b|code\b|edits?\b|fix(?:es)?\b|refactor\w*|files?\b)/i,
+      /\b(?:never|don(?:'|’)?t|do\s+not|avoid)\s+["'“‘]?(?:touch|chang|edit|modif|fix|refactor|includ|bundl|fold|mix|add|improv|drop|remov|delet|rewrit|reformat)\w*["'”’]?[^.!?\n]{0,80}\bunrelated\s+(?:to\s+[^.!?\n]{0,40}?\b(?:change|task|pr|pull\s+request|issue|fix)\b|changes?\b|code\b|edits?\b|fix(?:es)?\b|refactor\w*|files?\b)/i,
     ],
     recommendation:
       'Add a rule such as: "Prefer focused, minimal diffs. Do not rewrite or refactor code unrelated to the current task."',

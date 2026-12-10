@@ -85,7 +85,7 @@ describe('#389: plain-language practices', () => {
       'Before committing, write a commit message that says why.',
       'Run these before you open a pull request:\n\nSome prose.\n\n- `make lint`',
       '```sh\n# run make lint before committing\n```',
-      'Before committing, write tests and run the app.',
+      "Don't run the full test suite before committing.",
     ]) {
       expect(notFound(content), content).toContain('verification loop');
     }
@@ -104,6 +104,8 @@ describe('#389: plain-language practices', () => {
     }
     for (const content of [
       'Do not worry about unrelated test failures on the nightly job.',
+      "Don't worry about unrelated changes in `git status`.",
+      'Do not be surprised by unrelated code in the diff.',
       'Unrelated modules live in `legacy/`.',
       'Keep a small helper next to the code it serves.',
     ]) {
@@ -159,6 +161,17 @@ describe('#389: exact-case file names', () => {
     expect(hasExactCase(dir, 'TOOLS.md')).toBe(false);
     expect(hasExactCase(dir, '.github/copilot-instructions.md')).toBe(true);
     expect(hasExactCase(dir, '.GitHub/copilot-instructions.md')).toBe(false);
+  });
+
+  it('rejects a name a case-insensitive filesystem would answer, judged on the listing alone', () => {
+    // The listing is what a case-insensitive filesystem returns for a directory holding tools.md;
+    // a stat of TOOLS.md would succeed there, the listing does not carry that spelling.
+    const root = path.resolve('/repo');
+    const listings = new Map([[root, new Set(['tools.md', '.github'])], [path.join(root, '.github'), new Set(['copilot-instructions.md'])]]);
+    expect(hasExactCase(root, 'TOOLS.md', listings)).toBe(false);
+    expect(hasExactCase(root, 'tools.md', listings)).toBe(true);
+    expect(hasExactCase(root, '.github/Copilot-Instructions.md', listings)).toBe(false);
+    expect(hasExactCase(root, '.github/copilot-instructions.md', listings)).toBe(true);
   });
 
   it('does not scan a lower-case tools.md as the TOOLS.md persona file', async () => {

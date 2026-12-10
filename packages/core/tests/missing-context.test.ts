@@ -385,6 +385,8 @@ describe('detectMissingContext — #372', () => {
     for (const content of [
       '- Read the security notes on the wiki.\n\nRun `pnpm test`.',
       '- **Security**: TBD\n\nRun `pnpm test`.',
+      '- Security: see the wiki page.\n\nRun `pnpm test`.',
+      '- **Security**: not applicable here.\n\nRun `pnpm test`.',
       '- Security\n\nRun `pnpm test`.',
       '```md\n- Security: escape every value that reaches a shell command.\n```\n\nRun `pnpm test`.',
     ]) {

@@ -286,7 +286,13 @@ function hasSecurityListItem(content: string): boolean {
       body.push(lines[j]!.trim());
     }
     const text = body.join(' ').trim();
-    if (text.split(/\s+/).length >= 3 && !/^(?:none|tbd|todo|n\/a|coming soon)\b/i.test(text)) return true;
+    // A pointer ("see the wiki") or a placeholder is a mention, not guidance.
+    if (
+      text.split(/\s+/).length >= 3 &&
+      !/^(?:none|tbd|todo|n\/a|not\s+applicable|coming\s+soon|see\b|refer\s+to\b|read\b)/i.test(text)
+    ) {
+      return true;
+    }
   }
   return false;
 }
