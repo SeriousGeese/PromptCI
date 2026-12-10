@@ -658,6 +658,23 @@ describe('detectManifestConsistency — JS/TS specific detectors', () => {
       expect(nodeMismatches('Build with `--target=node18`.')).toEqual(says18);
     });
 
+    it('still reports a hard-wrapped sentence that ends in the version (no list item starts there)', () => {
+      const says = (v: number) => [`Node.js version mismatch: instruction says ${v}, project requires ≥20`];
+      expect(nodeMismatches('Requires Node\n18.')).toEqual(says(18));
+      expect(nodeMismatches('Requires Node\n16.\nThen run.')).toEqual(says(16));
+      expect(nodeMismatches('Runs on Node\n18)')).toEqual(says(18));
+      expect(nodeMismatches('Requires Node\n18. Then run.')).toEqual(says(18));
+      // A list item under a list item is still a list item.
+      expect(nodeMismatches('1. Add a Node\n2. Register it.')).toEqual([]);
+    });
+
+    it('reads "built into" only directly before the name, and any case of "added in"', () => {
+      const says16 = ['Node.js version mismatch: instruction says 16, project requires ≥20'];
+      expect(nodeMismatches('The app is built into a Node 16 image.')).toEqual(says16);
+      expect(nodeMismatches('Runs in a container built into the Node 16 base image.')).toEqual(says16);
+      expect(nodeMismatches('Added in Node 16, so no polyfill.')).toEqual([]);
+    });
+
     it('still reports a version the project is built on, with or ships with', () => {
       const says18 = ['Node.js version mismatch: instruction says 18, project requires ≥20'];
       expect(nodeMismatches('The release image is built on Node 18.')).toEqual(says18);

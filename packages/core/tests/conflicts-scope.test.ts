@@ -136,6 +136,26 @@ describe('version conflicts (#371)', () => {
     }
   });
 
+  it('still reports a hard-wrapped sentence that ends in the version (#380 review)', () => {
+    for (const a of ['Requires Node\n18.', 'Requires Node\n18.\nThen run.', 'Runs on Node\n18)']) {
+      expect(versions(a, '- Node 20 on every host.').map((i) => i.title), a).toEqual(['Version conflict: Node.js (18 vs 20)']);
+    }
+    expect(versions('Bindings for Python\n1. Add the binding.', '- Python 3.12 on every host.')).toEqual([]);
+  });
+
+  it('reads "built into" only directly before the name (#380 review)', () => {
+    expect(versions('The app is built into a Node 18 image.', '- Node 20 on every host.').map((i) => i.title)).toEqual([
+      'Version conflict: Node.js (18 vs 20)',
+    ]);
+  });
+
+  it('reads "Added in" in any case as a release fact, and stops its one-token gap at punctuation (#380)', () => {
+    expect(versions('Added in Python 2.7, kept for reference.', '- Python 3.12 on every host.')).toEqual([]);
+    expect(versions('The flag was added in v2.0, Python 2.7 is required.', '- Python 3.12 on every host.').map((i) => i.title)).toEqual([
+      'Version conflict: Python (2 vs 3)',
+    ]);
+  });
+
   it('compares major versions only, so Python 3.10 and 3.12 do not conflict (unchanged)', () => {
     expect(versions('Target Python 3.10.', 'Target Python 3.12.')).toEqual([]);
   });
