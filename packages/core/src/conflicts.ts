@@ -100,6 +100,8 @@ const STOP_WORDS = new Set([
  * Deliberately narrow: "for", "when", "if", "unless", "except".
  * "in" is NOT included — "never use Jest in this project" is an absolute
  * prohibition ("in this project" = the whole scope, not a sub-context).
+ * "to <verb>" after the verb "use" is a purpose ("don't use X to benchmark Y", #371), scoped
+ * unless the positive names the same purpose; see scopedAgainst.
  */
 const QUALIFIER_STOP_WORDS = new Set(['for', 'when', 'if', 'unless', 'except']);
 
@@ -438,6 +440,10 @@ interface DirectiveMatch {
   /** BUG-011: true when the negative directive is scoped ("don't use X for Y").
    *  Scoped prohibitions are complementary to positive directives, not contradictions. */
   hasQualifier?: boolean;
+  /** #371: the "to <verb>" purpose after a "use" subject once purposeOf has worked it out; null when there is none. */
+  purpose?: string | null;
+  /** #371: verb stems in the sentence after the anchor, once verbStemsAfterAnchor has worked them out. */
+  stemsAfter?: Set<string>;
 }
 
 /**
@@ -454,12 +460,33 @@ function detectQualifierAfterSubject(
   subject: string,
   skipLeadingVerb: boolean,
 ): boolean {
+  return wordsAfterSubject(line, anchorIndex, subject, skipLeadingVerb).scoped;
+}
+
+/**
+ * #371: the purpose a "use" directive names after its subject, "benchmark" in "don't use X to
+ * benchmark Y" or "install" in "use X to install Y", or undefined. Only after the verb "use":
+ * "never push directly to main" is about where, not what for.
+ */
+function purposeAfterSubject(line: string, anchorIndex: number, subject: string, skipLeadingVerb: boolean): string | undefined {
+  return wordsAfterSubject(line, anchorIndex, subject, skipLeadingVerb).purpose;
+}
+
+/** The words that ended a subject: whether they scope it (BUG-011), and a "to <verb>" purpose after "use". */
+function wordsAfterSubject(
+  line: string,
+  anchorIndex: number,
+  subject: string,
+  skipLeadingVerb: boolean,
+): { scoped: boolean; purpose?: string } {
   let rest = textAfterAnchor(line, anchorIndex);
+  let afterUse = /\buses?\s*$/i.test(line.slice(Math.max(0, anchorIndex - 8), anchorIndex));
 
   if (skipLeadingVerb) {
     const fw = /^([a-zA-Z]+)\s+/.exec(rest);
     if (fw && LEADING_DIRECTIVE_VERBS.has(fw[1]!.toLowerCase())) {
       rest = rest.slice(fw[0].length);
+      afterUse = fw[1]!.toLowerCase() === 'use';
     }
   }
 
@@ -475,14 +502,65 @@ function detectQualifierAfterSubject(
   // Consume the subject tokens from remaining
   for (const tok of tokens) {
     const idx = remaining.toLowerCase().indexOf(tok);
-    if (idx < 0) return false;
+    if (idx < 0) return { scoped: false };
     remaining = remaining.slice(idx + tok.length).trimStart();
   }
   remaining = remaining.replace(/^[^a-zA-Z]+/, '');
 
   // The next word is whatever terminated the subject extraction
-  const nextWord = /^([a-zA-Z]+)/.exec(remaining)?.[1]?.toLowerCase() ?? '';
-  return QUALIFIER_STOP_WORDS.has(nextWord);
+  const next = /^([a-zA-Z]+)(?:\s+([a-zA-Z]+))?/.exec(remaining);
+  const nextWord = next?.[1]?.toLowerCase() ?? '';
+  const verb = next?.[2]?.toLowerCase();
+  const purpose = afterUse && nextWord === 'to' && verb !== undefined && !STOP_WORDS.has(verb) ? verb : undefined;
+  return { scoped: QUALIFIER_STOP_WORDS.has(nextWord), purpose };
+}
+
+/** The directive's purpose (purposeAfterSubject), worked out once and only when compared. */
+function purposeOf(d: DirectiveMatch): string | undefined {
+  if (d.purpose === undefined) {
+    d.purpose = d.anchorEnd === undefined ? null : (purposeAfterSubject(d.matchedLine, d.anchorEnd, d.subject, d.skip) ?? null);
+  }
+  return d.purpose ?? undefined;
+}
+
+/**
+ * Whether a negative directive is scoped against this positive: "don't use X for Y" (BUG-011),
+ * or "don't use X to <do Y>" (#371) unless the positive names the same purpose ("use X to <do
+ * Y>"), which is a direct contradiction. A purpose rules X out for that job, not altogether, so
+ * "use X in automated workflows" does not contradict "don't use X to benchmark models".
+ */
+function scopedAgainst(neg: DirectiveMatch, pos: DirectiveMatch): boolean {
+  if (neg.hasQualifier) return true;
+  const purpose = purposeOf(neg);
+  return purpose !== undefined && !verbStemsAfterAnchor(pos).has(verbStem(purpose));
+}
+
+/**
+ * A verb reduced past its simple inflections, so "install", "installs", "installed" and
+ * "installing" compare equal (and "update" / "updating", "run" / "running"). Synonyms are not
+ * matched: "run tests" and "execute tests" stay different purposes.
+ */
+function verbStem(word: string): string {
+  return word
+    .toLowerCase()
+    .replace(/(?:ing|ed|es|s)$/, '')
+    .replace(/([b-df-hj-np-tv-z])\1$/, '$1')
+    .replace(/e$/, '');
+}
+
+/**
+ * The stems of the words a positive directive's sentence carries after its anchor, worked out
+ * once and only when compared. A positive that names the negative's purpose anywhere in that
+ * sentence, however it phrases it ("use X to install", "for installing", "in order to install",
+ * "when installing", "X, to install", "X (to install)"), is the same purpose (#371 review).
+ */
+function verbStemsAfterAnchor(d: DirectiveMatch): Set<string> {
+  if (d.stemsAfter === undefined) {
+    const from = d.anchorEnd ?? 0;
+    const sentence = d.matchedLine.slice(from, from + SUBJECT_WINDOW).replace(/[.!?](?:\s|$)[\s\S]*$/, '');
+    d.stemsAfter = new Set((sentence.match(/[a-zA-Z]+/g) ?? []).map(verbStem));
+  }
+  return d.stemsAfter;
 }
 
 function normalizeSubject(s: string): string {
@@ -806,6 +884,8 @@ function conflictId(
 const MAX_DIRECTIVE_COMPARISONS = 250_000;
 /** And on conflict findings per scan: past a few hundred, more of them tell the reader nothing new. */
 const MAX_CONFLICT_FINDINGS = 500;
+/** The reported-group key for "some pair already reported these two sections on this subject" (#371). */
+const ANY_PAIR = -2;
 
 /** The first position in an ascending list whose value is above `value`. */
 function firstAbove(list: readonly number[], value: number): number {
@@ -924,6 +1004,8 @@ export function detectConflicts(files: InstructionFile[], model: LoadModel = bui
 
       // Both sides must be about the same subject (sameSubject); this only vetoes.
       if (!sameSubject(pos, neg)) continue;
+      // Scoped ("for Y", or "to <do Y>" that the positive does not share): not absolute (BUG-011, #371).
+      const scoped = scopedAgainst(neg, pos);
       const sim = pos.subject === neg.subject ? 1 : subjectSimilarity(pos.subject, neg.subject);
       let confidence: number;
 
@@ -952,10 +1034,10 @@ export function detectConflicts(files: InstructionFile[], model: LoadModel = bui
         );
         const pair = DIRECTIVE_PAIRS[a.pairIndex]!;
         const scopedButPositiveIsAbsoluteAlways =
-          neg.hasQualifier && lineHas(pos.matchedLine, 'always', () => /\balways\b/i.test(pos.matchedLine)) && pair.label.includes('always');
+          scoped && lineHas(pos.matchedLine, 'always', () => /\balways\b/i.test(pos.matchedLine)) && pair.label.includes('always');
         confidence = scopedButPositiveIsAbsoluteAlways
           ? 0.5
-          : (neg.hasQualifier ? 0.35 : (truncatedByMethodCall ? 0.5 : 0.8));
+          : (scoped ? 0.35 : (truncatedByMethodCall ? 0.5 : 0.8));
       } else if (sim >= 0.5) {
         const pair = DIRECTIVE_PAIRS[a.pairIndex]!;
         const posWords = pos.subject.split(' ').filter(Boolean);
@@ -973,7 +1055,7 @@ export function detectConflicts(files: InstructionFile[], model: LoadModel = bui
           const longerSubject = posWords.length > negWords.length ? pos.subject : neg.subject;
           if (!longerSubject.startsWith(shorter)) continue;
         }
-        confidence = neg.hasQualifier ? 0.3 : 0.5;
+        confidence = scoped ? 0.3 : 0.5;
       } else {
         continue;
       }
@@ -981,6 +1063,9 @@ export function detectConflicts(files: InstructionFile[], model: LoadModel = bui
       // Below actionable threshold — skip
       if (confidence < 0.4) continue;
       if (alreadyReported(pos.section, neg.section, a.pairIndex, pos.subject)) continue;
+      // #371: "Always use X" / "Never use X" match both "always / never" and "use / do not use";
+      // one finding per pair of sections and subject.
+      if (alreadyReported(pos.section, neg.section, ANY_PAIR, pos.subject)) continue;
 
       const id = conflictId(
         sectionIdPath(pos.section),
@@ -995,6 +1080,9 @@ export function detectConflicts(files: InstructionFile[], model: LoadModel = bui
       if (reported.has(id)) continue;
       reported.add(id);
       markReported(pos.section, neg.section, a.pairIndex, pos.subject);
+      // #371: the same two sentences match more than one pair ("use X" is in three, "do not use
+      // X" in two), so the cross-pair pass below would report this pair again at warning.
+      markReported(pos.section, neg.section, ANY_PAIR, pos.subject);
 
       const severity: PromptCiIssue['severity'] = confidence >= 0.7 ? 'high' : 'warning';
       const pair = DIRECTIVE_PAIRS[a.pairIndex];
@@ -1086,12 +1174,14 @@ export function detectConflicts(files: InstructionFile[], model: LoadModel = bui
           if (posWords < 2 || negWords < 2) continue;
         }
         // BUG-011: scoped negatives are complementary — skip cross-pair too
-        if (neg.hasQualifier) continue;
+        if (scopedAgainst(neg, pos)) continue;
         // Two different commands that normalise alike (`npm run dev:authoring`, `npm run dev`).
         if (!sameSubject(pos, neg)) continue;
         if (apartScopes(pos, neg)) continue;
 
         if (alreadyReported(pos.section, neg.section, -1, subject)) continue;
+        // #371: these two sections were already reported on this subject by one pair above.
+        if (alreadyReported(pos.section, neg.section, ANY_PAIR, subject)) continue;
         // Use -1 as pairIndex sentinel to distinguish cross-pair IDs from within-pair IDs
         const id = conflictId(
           sectionIdPath(pos.section),
@@ -1329,6 +1419,24 @@ function isVersionFloor(content: string, index: number, end: number): boolean {
   );
 }
 
+/**
+ * #371: whether the number a version pattern read belongs to the name before it. The patterns
+ * allow any whitespace between the two, so a heading ending in "to Python" followed by a numbered
+ * list item "1. Add ..." read as "Python 1". The name and number may sit on one line, or across a
+ * single hard wrap inside a paragraph ("requires Python\n3.12"); not across a blank line, out of a
+ * heading, or onto a number that starts a list item.
+ */
+function numberInSamePhrase(content: string, m: RegExpExecArray): boolean {
+  const at = m[0].indexOf(m[1]!);
+  const gap = m[0].slice(0, at);
+  const breaks = gap.split('\n').length - 1;
+  if (breaks === 0) return true;
+  if (breaks > 1) return false;
+  const lineStart = content.lastIndexOf('\n', m.index - 1) + 1;
+  if (/^ {0,3}#/.test(content.slice(lineStart, m.index + 1))) return false;
+  return !/^\d+[.)](?:\s|$)/.test(content.slice(m.index + at, m.index + at + 12));
+}
+
 /** Numeric order of two normalized versions ("22" < "24", "1.70" < "1.82"), segment by segment. */
 function compareVersions(a: string, b: string): number {
   const pa = a.split('.').map(Number);
@@ -1372,6 +1480,7 @@ function extractVersionDeclarations(content: string): Map<string, Map<string, Ve
     let m: RegExpExecArray | null;
     while ((m = cloned.exec(content)) !== null) {
       if (isPrecededByNegation(content, m.index)) continue;
+      if (!numberInSamePhrase(content, m)) continue;
       const version = normalize(m[1]!);
       const floor = isVersionFloor(content, m.index, m.index + m[0].length);
       if (!result.has(name)) result.set(name, new Map());
