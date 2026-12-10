@@ -85,6 +85,41 @@ into the GitHub release notes when you publish, then move them under that versio
   repositories may see a slightly higher health score; a baseline that holds it sees it as
   resolved.
 
+- **Heuristic checks: fewer misreads, and two now hints (#372).** On the same audit the scored
+  heuristic checks were mostly wrong. These shapes are no longer reported:
+  - duplicates: short pointer sections (at most two lines, each with a link) that link to
+    different pages and say different things ("for the parser, see its guide"; "for the
+    formatter, see its guide"), and a heading that is a prefix of another at a different level
+    (a `# Name` title and its `## Name Overview`). The same paragraph pasted twice with only its
+    link swapped is still reported;
+  - stale instructions: a rule against workarounds or hacks ("prefer fixing the cause over adding
+    a workaround"), "hack" as a verb, and a year that is part of a listed link (a talk or post
+    title, or its address). A workaround marked temporary or tied to a bug ("workaround until …",
+    "workaround for the upstream bug", "workaround for #12"), "a hack", "HACK:", "(temporary)"
+    and "remove when …" are still cleanup markers;
+  - missing context: `bun` setup commands; a security heading over some guidance now counts as
+    security guidance (an empty one or "TBD" does not); file names (`AI_POLICY.md`) and name
+    families (`APP_*`) are not environment variables; "JWT" alone no longer marks a project as
+    holding keys to rotate (a JWT secret or key, a JWT signed with a shared secret, or HS256
+    still does);
+  - CI alignment: steps of workflows that run on neither a pull request, a push nor another
+    workflow's run (comment-triggered, manual, release, schedule, a push of tags only, and
+    reusable workflows that only such workflows call) are not counted as checks the instructions
+    must name. A reusable workflow nothing in the repository calls still counts, since another
+    repository may run it. "An npm monorepo" is not a script, and a script run after
+    `cd <dir> &&` belongs to that directory. A finding that stays keeps its baseline
+    fingerprint: its evidence still lists every step that runs the task.
+
+  Two checks are now unscored `info` hints, shown but left out of the health score:
+  - **vague guidance**: none of its six findings on ten repositories was a real problem.
+    **Behaviour change:** set `vagueGuidanceSeverity` to `warning` in `.promptci/config.json` to
+    enforce it as a scored warning, as before. `info`, the old way to quiet it, still means a
+    hint;
+  - **duplicate headings** ("Duplicate section heading in one file", "Overlapping section
+    headings"): a heading name says nothing about the text under it. The content-based
+    duplicate checks stay scored. **Upgrade note:** as `info`, these no longer fail a
+    `--fail-on warning` gate.
+
 - **Estimated cost (#349).** The scan report has a new **Estimated cost (API-equivalent)**
   section, with matching `estimatedCost` fields in `report.json`. It prices each agent's
   always-loaded instruction context per session, uncached and with cache reads, along with the

@@ -497,3 +497,115 @@ describe('detectCiAlignment — issue field correctness', () => {
     expect(issue!.locations[0]!.startLine).toBe(10);
   });
 });
+
+// ── #372: which workflows gate a change; prose and subdirectory script mentions ──
+
+describe('detectCiAlignment — #372 gating workflows', () => {
+  const withSources = (sources: Array<{ filePath: string; content: string; command: string }>) => ({
+    files: sources.map((s) => s.filePath),
+    commands: sources.map((s) => ({ filePath: s.filePath, command: s.command, line: 10 })),
+    sources: sources.map(({ filePath, content }) => ({ filePath, content })),
+  });
+  const file = makeFile('Run `pnpm test` before committing.');
+  const missingFormat = (context: RepoContext) =>
+    detectCiAlignment(context).filter((i) => i.title.startsWith('CI runs `format`'));
+
+  it('ignores a comment-triggered or manual autofix workflow', () => {
+    const context = makeContext([file], withSources([
+      { filePath: '.github/workflows/autofix.yml', command: 'pnpm format', content: 'name: Autofix\non:\n  issue_comment:\n    types: [created]\n  workflow_dispatch:\n' },
+    ]));
+    expect(missingFormat(context)).toEqual([]);
+  });
+
+  it('ignores a release workflow and a push of tags only', () => {
+    for (const content of ['on:\n  release:\n    types: [published]\n', 'on:\n  push:\n    tags:\n      - "v*"\n']) {
+      const context = makeContext([file], withSources([
+        { filePath: '.github/workflows/publish.yml', command: 'pnpm format', content },
+      ]));
+      expect(missingFormat(context)).toEqual([]);
+    }
+  });
+
+  it('still reports a push to main only, which may be the only CI a repository has', () => {
+    const context = makeContext([file], withSources([
+      { filePath: '.github/workflows/ci.yml', command: 'pnpm format', content: 'on:\n  push:\n    branches: [main]\n' },
+    ]));
+    expect(missingFormat(context)).toHaveLength(1);
+  });
+
+  it('ignores a reusable workflow that only a release workflow calls', () => {
+    const context = makeContext([file], withSources([
+      { filePath: '.github/workflows/build-site.yml', command: 'pnpm format', content: 'on:\n  workflow_call:\n' },
+      { filePath: '.github/workflows/release.yml', command: 'echo release', content: 'on:\n  release:\n    types: [published]\njobs:\n  site:\n    uses: ./.github/workflows/build-site.yml\n' },
+    ]));
+    expect(missingFormat(context)).toEqual([]);
+  });
+
+  it('still reports a step of a pull-request workflow', () => {
+    const context = makeContext([file], withSources([
+      { filePath: '.github/workflows/ci.yml', command: 'pnpm format', content: 'on:\n  push:\n  pull_request:\n' },
+    ]));
+    expect(missingFormat(context)).toHaveLength(1);
+  });
+
+  it('still reports a workflow_run follow-up and a reusable workflow no workflow here calls', () => {
+    for (const content of ['on:\n  workflow_run:\n    workflows: [CI]\n    types: [completed]\n', 'on:\n  workflow_call:\n']) {
+      const context = makeContext([file], withSources([
+        { filePath: '.github/workflows/checks.yml', command: 'pnpm format', content },
+      ]));
+      expect(missingFormat(context), content).toHaveLength(1);
+    }
+  });
+
+  it('reads callers from real `uses:` lines only, not comments', () => {
+    const context = makeContext([file], withSources([
+      { filePath: '.github/workflows/build-site.yml', command: 'pnpm format', content: 'on:\n  workflow_call:\n' },
+      { filePath: '.github/workflows/release.yml', command: 'echo release', content: 'on:\n  release:\n    types: [published]\njobs:\n  site:\n    uses: ./.github/workflows/build-site.yml\n' },
+      { filePath: '.github/workflows/ci.yml', command: 'echo ci', content: 'on: [pull_request]\n# see ./.github/workflows/build-site.yml for the site build\n' },
+    ]));
+    expect(missingFormat(context)).toEqual([]);
+  });
+
+  it('keeps listing every step that runs the task, so the finding keeps its fingerprint', () => {
+    const context = makeContext([file], withSources([
+      { filePath: '.github/workflows/ci.yml', command: 'pnpm format', content: 'on: [pull_request]\n' },
+      { filePath: '.github/workflows/autofix.yml', command: 'pnpm format', content: 'on:\n  workflow_dispatch:\n' },
+    ]));
+    expect(missingFormat(context)[0]?.evidence).toHaveLength(2);
+  });
+
+  it('still reports a step of a reusable workflow that a pull-request workflow calls', () => {
+    const context = makeContext([file], withSources([
+      { filePath: '.github/workflows/checks.yml', command: 'pnpm format', content: 'on: workflow_call\n' },
+      { filePath: '.github/workflows/ci.yml', command: 'echo ci', content: 'on: [pull_request]\njobs:\n  checks:\n    uses: ./.github/workflows/checks.yml\n' },
+    ]));
+    expect(missingFormat(context)).toHaveLength(1);
+  });
+
+  it('still reports a step of a push workflow on every branch, or one whose triggers it cannot read', () => {
+    for (const content of ['on: push\n', 'on:\n  push:\n    branches: ["**"]\n', 'name: no triggers here\n']) {
+      const context = makeContext([file], withSources([
+        { filePath: '.github/workflows/ci.yml', command: 'pnpm format', content },
+      ]));
+      expect(missingFormat(context)).toHaveLength(1);
+    }
+  });
+});
+
+describe('detectCiAlignment — #372 orphan-script mentions', () => {
+  const ci = makeWorkflow([{ filePath: '.github/workflows/ci.yml', command: 'pnpm test', line: 5 }]);
+  const orphans = (content: string) =>
+    detectCiAlignment(makeContext([makeFile(content)], ci)).filter((i) => i.title.includes('missing script'));
+
+  it('does not read "an npm monorepo" as a script named monorepo', () => {
+    expect(orphans('In an npm monorepo, each package.json adds its own dependencies.')).toEqual([]);
+  });
+
+  it('does not read a script run after `cd <dir> &&` as a root script', () => {
+    expect(orphans('Preview the docs: `cd website && pnpm run docs:preview`')).toEqual([]);
+  });
+
+  it('still reports a script run from the root that nothing defines', () => {
+    expect(orphans('Preview the docs: `pnpm run docs:preview`')).toHaveLength(1);
+  });
+});

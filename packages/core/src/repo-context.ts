@@ -113,9 +113,8 @@ export type RepoContext = {
   contextBudget?: number;
   fileContextBudget?: number;
   /**
-   * FEAT-004: config override forcing every vague-guidance finding to this
-   * severity (`vagueGuidanceSeverity` config key). Undefined = use the
-   * detector's high-signal/soft tiering.
+   * FEAT-004: `vagueGuidanceSeverity` config key. `warning` = every vague-guidance
+   * finding is a scored warning; undefined or `info` = unscored info hints (#372).
    */
   vagueGuidanceSeverity?: 'info' | 'warning';
   /** #370: the opt-in `action-pinning` check runs only when this is true (`actionPinning` config key). */

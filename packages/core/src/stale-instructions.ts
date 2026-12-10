@@ -68,9 +68,48 @@ function staleYearPattern(): RegExp {
 const HISTORY_SECTION_RE =
   /\b(?:history|changelog|change\s*log|release\s+notes?|releases?|versions?|what.?s\s+new|for\s+reference)\b/i;
 
-/** Explicit cleanup markers. */
+/**
+ * Explicit cleanup markers. #372: a bare "workaround" is not one. "Prefer fixing the cause
+ * over adding a workaround" is a standing rule; a workaround the text ties to something
+ * that ends ("temporary workaround", "workaround until …", "workaround for the upstream
+ * bug", a "Workaround:" label), "a hack" or a "HACK:" label (not the verb: "go hack on
+ * it"), a "(temporary)" note or "remove when …" is.
+ * {@link isStandingRuleContext} drops a marker that a rule against it introduces.
+ */
 const CLEANUP_KEYWORD_RE =
-  /\b(TODO\s*:?\s*remove|remove\s+later|temporary\s+fix|workaround)\b/gi;
+  /\b(TODO\s*:?\s*remove\b|remove\s+(?:later|(?:this\s+|it\s+)?(?:when|once))\b|temporary\s+(?:fix|workaround|hack)\b|workaround(?:\s*:|\s+until\b|\s+for\s+now\b|\s+for\s+(?:(?:the|an?)\s+)?(?:upstream|bug|issue|regression)\b|\s+for\s+#\d+)|(?:a|an|the|this|that)\s+hack\b|hack\s*:)|\(temporary\)/gi;
+
+/** "avoid a hack", "prefer X over adding a workaround": a rule against the thing, not a marker. */
+function isStandingRuleContext(text: string, index: number): boolean {
+  const before = text.slice(Math.max(0, index - 60), index).toLowerCase();
+  return /\b(?:avoid|don['’]?t|do\s+not|never|no|over|instead\s+of|rather\s+than)\s+(?:[\w-]+\s+){0,3}$/.test(before);
+}
+
+/**
+ * #372: a list item that carries a link: a talk, post or release listed with its date
+ * ("- [Conference talk, October 2023](https://…)"). Its year dates a past event, not an
+ * instruction that rotted.
+ */
+function withoutLinkedListItems(text: string): string {
+  return text
+    .split('\n')
+    .filter((line) => !isDatedCitation(line))
+    .join('\n');
+}
+
+/**
+ * A list item whose every stale-looking year is part of a link's text or its address: the
+ * year dates the linked talk, post or release ("- [Talk, March 2023](…)", "- Conf 2023:
+ * [Title](https://conf.org/2023/…)"). "- As of 2023 run [the script](scripts/migrate.sh)"
+ * is not: its year belongs to the instruction.
+ */
+function isDatedCitation(line: string): boolean {
+  if (!/^[ \t]*(?:[-*+]|\d+[.)])[ \t]/.test(line)) return false;
+  const linked = [...line.matchAll(/\[([^\]\n]{0,300})\]\(([^)\s]{0,500})(?:\s[^)\n]{0,200})?\)/g)].map((m) => `${m[1]} ${m[2]}`).join(' ');
+  if (!linked) return false;
+  const years = line.match(staleYearPattern()) ?? [];
+  return years.length > 0 && years.every((year) => linked.includes(year));
+}
 
 /**
  * BUG-004: Dated TODO/FIXME/WORKAROUND markers inside HTML comments.
@@ -271,14 +310,16 @@ export function detectStaleInstructions(files: InstructionFile[]): PromptCiIssue
       const sectionKey = `${file.path}:${section.startLine}`;
 
       // 1. Stale years — only in prose, not inside code blocks (confidence 0.6)
-      const yearMatches = collectMatches(textNoCode, staleYearPattern());
+      const yearMatches = collectMatches(withoutLinkedListItems(textNoCode), staleYearPattern());
       if (yearMatches.length > 0) {
         evidence.push(`Year reference(s) that may be outdated: ${[...new Set(yearMatches)].join(', ')}`);
         confidence = Math.max(confidence, 0.6);
       }
 
       // 2. Cleanup keywords (confidence 0.6)
-      const cleanupMatches = collectMatches(textNoFencedCode, CLEANUP_KEYWORD_RE);
+      const cleanupMatches = collectMatchesWithIndex(textNoFencedCode, CLEANUP_KEYWORD_RE)
+        .filter(({ index }) => !isStandingRuleContext(textNoFencedCode, index))
+        .map(({ match }) => match);
       if (cleanupMatches.length > 0) {
         evidence.push(
           `Cleanup keyword(s): ${[...new Set(cleanupMatches.map((m) => m.trim()))].join(', ')}`,

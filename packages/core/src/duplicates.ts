@@ -140,6 +140,57 @@ function isBoilerplateHeading(heading: string | undefined): boolean {
   return false;
 }
 
+const LINK_TARGET_RE = /\]\(\s*<?([^)\s>]+)(?:>|\s[^)]*)?\)|\bhttps?:\/\/[^\s)>\]]+/g;
+
+/**
+ * The link targets of a section whose every body line carries a link (a pointer section),
+ * or undefined when some body line is plain text, or the body is empty.
+ */
+function pointerBody(section: InstructionSection): string[] {
+  return section.text.split(/\r?\n/).slice(section.heading !== undefined ? 1 : 0).map((l) => l.trim()).filter(Boolean);
+}
+
+/** The text of a pointer body with every link (label and target) removed, lowercased. */
+function proseWithoutLinks(body: string[]): string {
+  return body
+    .join(' ')
+    .replace(/\[[^\]\n]{0,300}\]\([^)\n]{0,500}\)/g, ' ')
+    .replace(/\bhttps?:\/\/[^\s)>\]]+/g, ' ')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function pointerTargets(section: InstructionSection): Set<string> | undefined {
+  const body = pointerBody(section);
+  // Only short, link-dominated sections are pointers: at most two lines, each with a link.
+  if (body.length === 0 || body.length > 2) return undefined;
+  const targets = new Set<string>();
+  for (const line of body) {
+    const found = [...line.matchAll(LINK_TARGET_RE)].map((m) => (m[1] ?? m[0]).toLowerCase());
+    if (found.length === 0) return undefined;
+    for (const target of found) targets.add(target);
+  }
+  return targets;
+}
+
+/**
+ * #372: two pointer sections that link to different places. Sections like "To learn how the
+ * parser works, see [its page](…/parser.md)" and the same sentence for the formatter score as
+ * near-duplicates on shared words, but each points the reader somewhere else. Both must be
+ * short (at most two lines, each carrying a link), link to disjoint targets, and differ in
+ * their own words once the links are removed: the same paragraph pasted twice with only the
+ * link swapped is still a copy. Exact copies are not affected: this is consulted only for
+ * near-duplicates.
+ */
+function areParallelPointers(a: InstructionSection, b: InstructionSection): boolean {
+  const targetsA = pointerTargets(a);
+  const targetsB = pointerTargets(b);
+  if (!targetsA || !targetsB) return false;
+  for (const target of targetsA) if (targetsB.has(target)) return false;
+  return proseWithoutLinks(pointerBody(a)) !== proseWithoutLinks(pointerBody(b));
+}
+
 /** True when every section in the list has the same text (see {@link sameSectionText}). */
 function allSameText(sections: Array<Pick<InstructionSection, 'text'>>): boolean {
   return new Set(sections.map(sameSectionText)).size === 1;
@@ -289,6 +340,9 @@ export function detectDuplicates(files: InstructionFile[], model: LoadModel = bu
           severity = 'info';
           confidence = 0.5;
         }
+        // #372: parallel pointers ("for the parser, see <its page>"; "for the formatter, see
+        // <its page>") share their sentence frame, not their content.
+        if (severity !== null && areParallelPointers(a, b)) continue;
       }
 
       if (severity === null) continue;
@@ -789,6 +843,12 @@ function mirrorIssue(
 
 // ── BUG-004: Same-heading duplicate within a single file ─────────────────────
 
+/** Markdown level of a section's heading line (1 for `#`), or 0 for a section without one. */
+function headingLevel(section: InstructionSection): number {
+  const m = /^ {0,3}(#{1,6})\s/.exec(section.text);
+  return m ? m[1]!.length : 0;
+}
+
 /**
  * Detect when the same section heading appears more than once in a single
  * instruction file. This is almost always a structural mistake — accidental
@@ -798,7 +858,12 @@ function mirrorIssue(
  * Unlike the Jaccard-based detector above, this fires on heading identity alone
  * (case-insensitive, markdown stripped) regardless of content similarity.
  *
- * Severity: warning, confidence 0.85.
+ * Severity: info, unscored (#372). A heading name says nothing about the text
+ * under it: the detector precision audit (#368) found the same heading under
+ * two different parents ("Testing" under Commands and again under Pitfalls)
+ * was usually deliberate, and no rule on parents or word overlap separated
+ * those from the genuine repeats. The finding stays as a hint; the
+ * content-based duplicate checks above stay scored.
  */
 export function detectDuplicateHeadings(files: InstructionFile[]): PromptCiIssue[] {
   const issues: PromptCiIssue[] = [];
@@ -829,10 +894,7 @@ export function detectDuplicateHeadings(files: InstructionFile[]): PromptCiIssue
 
       // Don't flag headings that appear at different nesting levels (e.g. "## Troubleshooting"
       // and "### Troubleshooting" in the same file are in distinct structural contexts).
-      const levels = new Set(sections.map((s) => {
-        const m = /^(#{1,6})\s/.exec(s.text);
-        return m ? m[1].length : 0;
-      }));
+      const levels = new Set(sections.map(headingLevel));
       if (levels.size > 1) continue;
 
       const keys = sections.map((s) => `${fileIdPath(file)}:${s.startLine}`);
@@ -841,12 +903,14 @@ export function detectDuplicateHeadings(files: InstructionFile[]): PromptCiIssue
       const headingLabel = sections[0]!.heading ?? '(untitled)';
       issues.push({
         id,
-        severity: 'warning',
+        severity: 'info',
+        tags: [UNSCORED_TAG],
         category: 'duplicate',
         title: `Duplicate section heading in one file: "${headingLabel}"`,
         summary:
           `The heading "${headingLabel}" appears ${sections.length} times in this file. ` +
-          `This is likely an accidental duplicate — consider consolidating into one section.`,
+          'This may be an accidental duplicate, or the same subsection name under different parents: ' +
+          'check whether the sections say the same thing.',
         filePaths: [file.path],
         locations: sections.map((s) => ({ filePath: file.path, startLine: s.startLine, endLine: s.endLine })),
         evidence: [`Heading "${headingLabel}" found at lines: ${sections.map((s) => s.startLine).join(', ')}`],
@@ -905,17 +969,21 @@ export function detectDuplicateHeadings(files: InstructionFile[]): PromptCiIssue
 
         const secA = headingMap.get(keyA)!;
         const secB = headingMap.get(keyB)!;
+        // #372: as for identical headings above, a prefix at another heading level is a
+        // different structural slot, such as a "# Name" title and its "## Name Overview".
+        if (new Set([...secA, ...secB].map(headingLevel)).size > 1) continue;
         const allSections = [...secA, ...secB].sort((a, b) => a.startLine - b.startLine);
         const allKeys = allSections.map((s) => `${fileIdPath(file)}:${s.startLine}`);
 
         issues.push({
           id: clusterIssueId(allKeys),
-          severity: 'warning',
+          severity: 'info',
+          tags: [UNSCORED_TAG],
           category: 'duplicate',
           title: `Overlapping section headings in one file: "${secA[0]!.heading}" / "${secB[0]!.heading}"`,
           summary:
-            `These section headings appear to cover the same topic — one is a prefix/subset of the other. ` +
-            `This is likely an accidental split. Consider merging into one canonical section.`,
+            'One of these section headings is a prefix of the other, so they may cover the same topic. ' +
+            'The names alone do not show it: check whether the sections overlap before merging them.',
           filePaths: [file.path],
           locations: allSections.map((s) => ({ filePath: file.path, startLine: s.startLine, endLine: s.endLine })),
           evidence: [

@@ -282,13 +282,15 @@ silent surprise.
 
 ## `vagueGuidanceSeverity` config key
 
-`.promptci/config.json` may set `vagueGuidanceSeverity` (`info` | `warning`) to force **every**
-vague-guidance finding to that severity. By default the detector tiers its own output: high-signal
-platitudes ("write clean code", "best practices", "SOLID principles", "clean architecture",
-"be careful", …) are reported at `warning`, while softer style/UX/paradigm phrases ("great user
-experience", "user-friendly", …) are `info`. Set the key to `warning` to hold all vague guidance
-to the stricter tier, or to `info` to demote every vague-guidance finding below a `warning` gate.
-The override changes only the severity; each finding's confidence still reflects its matched tier.
+`.promptci/config.json` may set `vagueGuidanceSeverity` (`info` | `warning`). By default every
+vague-guidance finding is an `info` hint that does not count toward the health score: a phrase
+list ("write clean code", "best practices", "user-friendly", …) cannot tell a platitude from a
+"Best practices:" label over concrete bullets, and on ten real repositories none of its findings
+was a real problem (#372). Set the key to `warning` to enforce the check: every vague-guidance
+finding is then a `warning` that counts in the score and trips a `warning` gate. `info` is the
+default, so a config that set it to quiet the check stays quiet. Each finding's confidence still
+reflects its matched tier: 0.80 for high-signal platitudes, 0.75 for softer style, UX and
+paradigm phrases.
 
 ## `actionPinning` config key
 

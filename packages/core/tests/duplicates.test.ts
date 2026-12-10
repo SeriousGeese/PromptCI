@@ -513,6 +513,70 @@ describe('detectDuplicates — fixture-conflicts', () => {
   });
 });
 
+// ── #372: parallel pointer sections ─────────────────────────────────────────────
+
+describe('detectDuplicates — #372 parallel pointers', () => {
+  const pointer = (name: string, startLine: number, target: string) =>
+    makeSection({
+      filePath: '/repo/CONTRIBUTING.md',
+      heading: name,
+      startLine,
+      endLine: startLine + 2,
+      text: `### ${name}\n\nTo learn how the ${name.toLowerCase()} works and how to write tests for it, read the [${name.toLowerCase()} guide](${target}).`,
+    });
+
+  it('does not report pointer sections that link to different pages', () => {
+    const file = makeFile('/repo/CONTRIBUTING.md', [
+      pointer('Parser', 10, 'https://example.com/crates/parser/GUIDE.md'),
+      pointer('Formatter', 14, 'https://example.com/crates/formatter/GUIDE.md'),
+    ]);
+    expect(detectDuplicates([file]).filter((i) => i.title.startsWith('Possible duplicate'))).toEqual([]);
+  });
+
+  it('still reports the same paragraph pasted twice with only the link swapped', () => {
+    const deploy = (name: string, startLine: number, runbook: string) =>
+      makeSection({
+        filePath: '/repo/CONTRIBUTING.md',
+        heading: name,
+        startLine,
+        endLine: startLine + 2,
+        text: `### ${name}\n\nDeploy only from a green main build, announce it in the release channel first, and follow the [runbook](${runbook}).`,
+      });
+    const file = makeFile('/repo/CONTRIBUTING.md', [
+      deploy('Deploy staging', 10, 'https://example.com/runbooks/staging.md'),
+      deploy('Deploy production', 14, 'https://example.com/runbooks/production.md'),
+    ]);
+    expect(detectDuplicates([file]).filter((i) => i.title.startsWith('Possible duplicate'))).toHaveLength(1);
+  });
+
+  it('still reports longer near-copies whose every line carries a different link', () => {
+    const section = (name: string, startLine: number, host: string) =>
+      makeSection({
+        filePath: '/repo/CONTRIBUTING.md',
+        heading: name,
+        startLine,
+        endLine: startLine + 4,
+        text:
+          `### ${name}\n\nBuild the ${name.toLowerCase()} image with [the build guide](https://${host}/build).\n` +
+          `Tag it with the release version, see [tagging](https://${host}/tags).\n` +
+          `Push it to the registry, see [publishing](https://${host}/publish).`,
+      });
+    const file = makeFile('/repo/CONTRIBUTING.md', [
+      section('Server', 10, 'server.example.com'),
+      section('Worker', 16, 'worker.example.com'),
+    ]);
+    expect(detectDuplicates([file]).filter((i) => i.title.startsWith('Possible duplicate'))).toHaveLength(1);
+  });
+
+  it('still reports pointer sections that link to the same page', () => {
+    const file = makeFile('/repo/CONTRIBUTING.md', [
+      pointer('Parser', 10, 'https://example.com/crates/GUIDE.md'),
+      pointer('Formatter', 14, 'https://example.com/crates/GUIDE.md'),
+    ]);
+    expect(detectDuplicates([file]).filter((i) => i.title.startsWith('Possible duplicate'))).toHaveLength(1);
+  });
+});
+
 // ── BUG-004: Same-heading duplicate within one file ───────────────────────────
 
 import { detectDuplicateHeadings } from '../src/duplicates.js';
@@ -553,7 +617,9 @@ describe('detectDuplicateHeadings — BUG-004', () => {
     const issues = detectDuplicateHeadings([file]);
     expect(issues).toHaveLength(1);
     expect(issues[0].category).toBe('duplicate');
-    expect(issues[0].severity).toBe('warning');
+    // #372: a heading-name match is an unscored hint, not a scored warning.
+    expect(issues[0].severity).toBe('info');
+    expect(issues[0].tags).toEqual(['unscored']);
     expect(issues[0].title).toMatch(/Error Handling/i);
     expect(issues[0].filePaths).toHaveLength(1);
     expect(issues[0].locations).toHaveLength(2);
@@ -738,6 +804,28 @@ describe('detectDuplicateHeadings — BUG-006 prefix heading similarity', () => 
     ]);
     const issues = detectDuplicateHeadings([file]);
     expect(issues.some((i) => i.title.toLowerCase().includes('overlapping'))).toBe(true);
+  });
+
+  it('#372: does NOT flag a "# Name" title and its "## Name Overview" section (different levels)', () => {
+    const file = makeFile('/repo/README.md', [
+      makeSection({ filePath: '/repo/README.md', heading: 'Widget', startLine: 1, endLine: 5,
+        text: '# Widget\nA small tool that formats widget manifests.' }),
+      makeSection({ filePath: '/repo/README.md', heading: 'Widget Overview', startLine: 6, endLine: 12,
+        text: '## Widget Overview\nWidget reads a manifest and rewrites it in canonical order.' }),
+    ]);
+    expect(detectDuplicateHeadings([file])).toHaveLength(0);
+  });
+
+  it('#372: reports an overlapping pair as an unscored info hint', () => {
+    const file = makeFile('/repo/CLAUDE.md', [
+      makeSection({ filePath: '/repo/CLAUDE.md', heading: 'Accessibility', startLine: 1, endLine: 5,
+        text: '## Accessibility\nComponents should be accessible and usable by keyboard users.' }),
+      makeSection({ filePath: '/repo/CLAUDE.md', heading: 'Accessibility Standards', startLine: 10, endLine: 15,
+        text: '## Accessibility Standards\nAll interactive elements must meet WCAG 2.1 AA contrast ratio.' }),
+    ]);
+    const overlap = detectDuplicateHeadings([file]).find((i) => i.title.includes('Overlapping'));
+    expect(overlap?.severity).toBe('info');
+    expect(overlap?.tags).toEqual(['unscored']);
   });
 });
 

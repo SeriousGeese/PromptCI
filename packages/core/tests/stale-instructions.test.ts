@@ -369,3 +369,63 @@ describe('detectStaleInstructions — stale-year window is derived from the cloc
     ).toBe(false);
   });
 });
+
+// ── #372: standing "workaround" rules and dated link lists ──────────────────────
+
+describe('detectStaleInstructions — #372', () => {
+  it('does not read a rule against workarounds as a cleanup marker', () => {
+    const file = makeFile('## Style\nPrefer fixing the underlying cause over adding a local workaround.');
+    expect(detectStaleInstructions([file])).toEqual([]);
+  });
+
+  it('still flags a workaround the text marks as temporary', () => {
+    for (const text of [
+      '## Build\nTemporary workaround: pin the bundler until the upstream fix ships.',
+      '## Build\nWorkaround until the plugin is released: copy the shim into vendor/.',
+    ]) {
+      const issues = detectStaleInstructions([makeFile(text)]);
+      expect(issues.some((i) => i.evidence.some((e) => /workaround/i.test(e)))).toBe(true);
+    }
+  });
+
+  it('still flags a workaround for a named bug, a "remove when" note, a "(temporary)" note and a hack', () => {
+    for (const text of [
+      '## Build\nThis flag is a workaround for the upstream bug in the bundler.',
+      '## Build\nWe skip the cache step. Remove this when the runner image is updated.',
+      '## Build\nPin the parser to 2.x (temporary).',
+      '## Build\nThe retry loop in the deploy script is a hack around flaky DNS.',
+      '## Build\nKeep the shim in vendor/: it is a workaround for #412.',
+    ]) {
+      const issues = detectStaleInstructions([makeFile(text)]);
+      expect(issues.length, text).toBeGreaterThan(0);
+    }
+  });
+
+  it('does not flag a rule against hacks or workarounds, or "hack" as a verb', () => {
+    for (const text of [
+      '## Setup\nInstall the toolchain and you are ready to hack on the compiler.',
+      '## Style\nAvoid a hack when the type system can express the constraint.',
+      '## Style\nPrefer the real fix over adding a workaround for the upstream bug.',
+    ]) {
+      expect(detectStaleInstructions([makeFile(text)]), text).toEqual([]);
+    }
+  });
+
+  it('still flags a year in a linked list item when the year is not part of the link', () => {
+    const file = makeFile(`## Setup\n- As of ${yearsAgo(3)} you must run [the migration](scripts/migrate.sh) first.`);
+    expect(detectStaleInstructions([file]).length).toBeGreaterThan(0);
+  });
+
+  it('does not flag the year of a talk listed with its link', () => {
+    const file = makeFile(
+      `## Talks\n- [Building the scanner, March ${yearsAgo(3)}](https://example.com/talks/scanner)\n` +
+      `- Devconf ${yearsAgo(2)} (video): [Rules as code](https://example.com/devconf/${yearsAgo(2)}/rules)`,
+    );
+    expect(detectStaleInstructions([file])).toEqual([]);
+  });
+
+  it('still flags a year in a list item without a link', () => {
+    const file = makeFile(`## Setup\n- As of ${yearsAgo(3)}, run the migration script before every deploy.`);
+    expect(detectStaleInstructions([file]).length).toBeGreaterThan(0);
+  });
+});

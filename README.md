@@ -67,8 +67,8 @@ npx @promptci/cli
 PromptCI instruction health: 80/100 (Fair)
 
 Top 3 findings (of 9):
-  1. [warning] Vague guidance detected (AGENTS.md:11)
-     Fix: Replace vague guidance with concrete constraints — specific commands, forbidden patterns, or measurable criteria. For example, replace "write clean code" with…
+  1. [warning] CI runs `lint` but no instruction file appears to include it (.github/workflows/ci.yml:24)
+     Fix: Consider adding `lint` to the verification loop in the relevant instruction file (e.g., AGENTS.md or CLAUDE.md) so agents run the same checks as CI.
   2. [warning] No "read before edit" instruction (AGENTS.md)
      Fix: Add a rule such as: "Always read a file fully before editing it."
   3. [warning] No "ask when unsure" instruction (AGENTS.md)
