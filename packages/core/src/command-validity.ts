@@ -188,12 +188,12 @@ function locate(tree: RepoTree, baseDir: string, rel: string): Lookup {
 const ignoreCheckers = new WeakMap<RepoTree, (repoRelativePath: string) => IgnoreVerdict>();
 
 /**
- * True when the repository's `.gitignore` rules cover a path a command runs, or
- * when rules that apply could not be read (the dead-reference and skill checks
- * stay silent there too): a build output such as `dist/cli.js` is absent from
- * every clean checkout by design.
+ * Whether the repository's `.gitignore` rules cover a path a command runs: a
+ * build output such as `dist/cli.js` is absent from every clean checkout by
+ * design. `'unreadable'` / `'unfetched'` when rules that apply were not read,
+ * answered the way the dead-reference check answers them.
  */
-function ignoredOutput(tree: RepoTree, baseDir: string, rel: string): boolean {
+function ignoredOutput(tree: RepoTree, baseDir: string, rel: string): IgnoreVerdict {
   const abs = withinRoot(tree, baseDir, rel);
   if (abs === null) return false;
   const repoRel = path.relative(tree.root, abs).replace(/\\/g, '/');
@@ -203,7 +203,7 @@ function ignoredOutput(tree: RepoTree, baseDir: string, rel: string): boolean {
     isIgnored = createGitIgnoreChecker(tree);
     ignoreCheckers.set(tree, isIgnored);
   }
-  return isIgnored(repoRel) !== false;
+  return isIgnored(repoRel);
 }
 
 /**
@@ -1365,7 +1365,11 @@ function validateSegment(
       const found = locate(tree, baseDir, filePart);
       // `node dist/cli.js` after a build: the repository's own ignore rules say
       // the file is generated, so a checkout without it is not missing anything.
-      if (found.state === 'missing' && ignoredOutput(tree, baseDir, filePart)) return null;
+      if (found.state === 'missing') {
+        const ignored = ignoredOutput(tree, baseDir, filePart);
+        if (ignored === true || ignored === 'unfetched') return null;
+        if (ignored === 'unreadable') return UNJUDGED;
+      }
       const verdict = missingUnless(
         found,
         `File "${filePart}" referenced by "${tool}" does not appear to exist in the repository`,

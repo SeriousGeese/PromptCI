@@ -14,9 +14,9 @@ import {
   imperativeCreationTarget,
   imperativeRemovalTarget,
   isLinkLabelWithTarget,
-  isSuffixOfAny,
   namesUnderTemplatedDir,
   runtimeRootedPaths,
+  segmentSuffixes,
 } from '../src/reference-context.js';
 
 const FIXTURE = path.resolve(
@@ -86,10 +86,16 @@ describe('reference-context helpers', () => {
   it('reads paths written under a shell variable', () => {
     const paths = runtimeRootedPaths('Unzip into `$out/bundle`, then open `${out}/bundle/diff.json`.');
     expect(paths).toEqual(['bundle', 'bundle/diff.json']);
-    expect(isSuffixOfAny('bundle/diff.json', paths)).toBe(true);
-    expect(isSuffixOfAny('diff.json', paths)).toBe(true);
-    expect(isSuffixOfAny('bundle/other.json', paths)).toBe(false);
-    expect(isSuffixOfAny('le/diff.json', paths)).toBe(false);
+    const suffixes = segmentSuffixes(paths);
+    expect(suffixes.has('bundle/diff.json')).toBe(true);
+    expect(suffixes.has('diff.json')).toBe(true);
+    expect(suffixes.has('bundle/other.json')).toBe(false);
+    expect(suffixes.has('le/diff.json')).toBe(false);
+    // Variables that name the checkout, a plugin or skill, or home point at real files.
+    expect(
+      runtimeRootedPaths('$REPO_ROOT/a.md ${CLAUDE_PLUGIN_ROOT}/b.md $GITHUB_WORKSPACE/c.md $projectDir/d.md $HOME/e.md'),
+    ).toEqual([]);
+    expect(runtimeRootedPaths('$report_dir/x.json')).toEqual(['x.json']);
   });
 });
 
@@ -121,6 +127,7 @@ describe('fixture-reference-shapes', () => {
       'reactivity/removed.js',
       'report-bundle/baseline.json',
       'scripts/collect.py',
+      'scripts/prepare.py',
       'support/helper.py',
     ]);
   });
@@ -135,6 +142,7 @@ describe('fixture-reference-shapes', () => {
       'AGENTS.md: Possible reference to missing command or file: `./scripts/missing-setup.sh`',
       'AGENTS.md: Possible reference to missing command or file: `node tools/missing-watch.js`',
       'packages/widget/AGENTS.md: Command may need a working directory: `npm run lint:assets`',
+      'packages/widget/AGENTS.md: Possible reference to missing command or file: `npm run build:assets`',
     ]);
   });
 });

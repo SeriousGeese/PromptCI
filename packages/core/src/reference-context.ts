@@ -126,17 +126,49 @@ export function alternativeFileNames(line: string): string[][] {
  */
 export function runtimeRootedPaths(text: string): string[] {
   const out: string[] = [];
-  for (const m of text.matchAll(/(?:\$\{[A-Za-z_]\w*\}|\$[A-Za-z_]\w*)\/([\w.\-/]+)/g)) {
-    const rel = m[1]!.replace(/[./]+$/, '');
+  for (const m of text.matchAll(/\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))\/([\w.\-/]+)/g)) {
+    // `$REPO_ROOT/docs/x.md`, `$CLAUDE_PLUGIN_ROOT/scripts/x.py`, `$HOME/...`:
+    // a variable that names the checkout, the skill or a home directory points
+    // at files that should exist, not at a run-time download.
+    if (namesCheckout(m[1] ?? m[2]!)) continue;
+    const rel = m[3]!.replace(/[./]+$/, '');
     if (rel) out.push(rel);
+    if (out.length >= MAX_RUNTIME_PATHS) break;
   }
   return out;
 }
 
-/** True when `ref` is one of `paths` or ends one of them at a segment boundary. */
-export function isSuffixOfAny(ref: string, paths: readonly string[]): boolean {
-  const r = ref.replace(/^\.\//, '');
-  return paths.some((p) => p === r || p.endsWith(`/${r}`));
+/** Words in a variable name that stand for the checkout, a plugin or skill directory, or a home directory. */
+const CHECKOUT_VAR_WORDS: ReadonlySet<string> = new Set([
+  'root', 'repo', 'repository', 'project', 'workspace', 'checkout', 'plugin', 'skill', 'skills', 'home', 'pwd', 'cwd',
+]);
+
+/** True for `REPO_ROOT`, `CLAUDE_PLUGIN_ROOT`, `GITHUB_WORKSPACE`, `projectDir`, `HOME`; false for `report_dir`. */
+function namesCheckout(variable: string): boolean {
+  return variable
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .toLowerCase()
+    .split('_')
+    .some((word) => CHECKOUT_VAR_WORDS.has(word));
+}
+
+/** Most run-time paths read from one text: bounds the suffix set a hostile file can build. */
+const MAX_RUNTIME_PATHS = 200;
+
+/**
+ * Every segment-boundary suffix of `paths`: `a/b/c.json` gives `a/b/c.json`,
+ * `b/c.json` and `c.json`. A reference in the set ends one of the paths.
+ */
+export function segmentSuffixes(paths: readonly string[]): Set<string> {
+  const out = new Set<string>();
+  for (const p of paths) {
+    for (let at = -1; ; at = p.indexOf('/', at + 1)) {
+      const suffix = p.slice(at + 1);
+      if (suffix) out.add(suffix);
+      if (p.indexOf('/', at + 1) === -1) break;
+    }
+  }
+  return out;
 }
 
 /**

@@ -42,9 +42,9 @@ import {
   imperativeCreationTarget,
   imperativeRemovalTarget,
   isLinkLabelWithTarget,
-  isSuffixOfAny,
   linkLabels,
   runtimeRootedPaths,
+  segmentSuffixes,
 } from './reference-context.js';
 
 /** A description shorter than this (after trimming) is treated as effectively empty. */
@@ -215,7 +215,7 @@ const MAX_LINKED_DOC_BYTES = 256 * 1024;
  * gives `report/x.json`), from SKILL.md and the markdown files it links inside
  * its own directory, where a skill usually keeps its download steps.
  */
-function skillRuntimePaths(tree: RepoTree, skillDir: string, content: string): string[] {
+function skillRuntimePaths(tree: RepoTree, skillDir: string, content: string): Set<string> {
   const texts = [content];
   const linked = new Set<string>();
   for (const m of content.matchAll(/\]\(<?([^()\s<>#]+\.md)(?:#[^()\s]*)?>?\)/gi)) {
@@ -229,7 +229,7 @@ function skillRuntimePaths(tree: RepoTree, skillDir: string, content: string): s
     const read = tree.readText(doc, { maxBytes: MAX_LINKED_DOC_BYTES });
     if (read.state === 'found') texts.push(read.content);
   }
-  return texts.flatMap((t) => runtimeRootedPaths(t));
+  return segmentSuffixes(texts.flatMap((t) => runtimeRootedPaths(t)));
 }
 
 /** Every file in the repository, from one walk (same ignore list as the dead-reference search). */
@@ -381,8 +381,8 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
     const bodyLines = content.split(/\r?\n/);
     // Paths the skill's own text writes under a shell variable, read only when a
     // reference would otherwise be reported.
-    let runtimePaths: string[] | undefined;
-    const runtimePathsOf = (): string[] => (runtimePaths ??= skillRuntimePaths(tree, skillDir, content));
+    let runtimePaths: Set<string> | undefined;
+    const runtimePathsOf = (): Set<string> => (runtimePaths ??= skillRuntimePaths(tree, skillDir, content));
     for (const { ref, line } of extractFileRefs(content)) {
       // Files that are not part of a checkout by nature: the reader's home
       // directory, run-time paths (`$RUN/session.log`, #345), git internals,
@@ -404,8 +404,10 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
       const created = imperativeCreationTarget(lineText) ?? creationTarget(lineText) ?? imperativeRemovalTarget(lineText);
       if (created !== undefined && created.replace(/^\.\//, '') === ref.replace(/^\.\//, '')) continue;
       // `report/diff.json` where the skill downloads into `$work_dir/report`: the
-      // run-time copy, not a bundled file.
-      if (isSuffixOfAny(ref, runtimePathsOf())) continue;
+      // run-time copy, not a bundled file. The skill's own `scripts/`,
+      // `references/`… files are always checked, whatever a variable points at.
+      const firstSegment = ref.replace(/^\.\//, '').split('/')[0]!.toLowerCase();
+      if (!BUNDLE_DIRS.has(firstSegment) && runtimePathsOf().has(ref.replace(/^\.\//, ''))) continue;
       // `reactivity/batch.js` for `packages/x/src/internal/reactivity/batch.js`: a
       // shortened path to a file this repository has, not a missing one.
       const suffix = resolvesAsRepoSuffix(files, ref, skillDirs);

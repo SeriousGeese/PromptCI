@@ -9,3 +9,7 @@ npm run build:assets
 # Defined only in a sibling package: must still be reported.
 npm run lint:assets
 ```
+
+From the repository root, run `npm run build:assets`.
+
+The line above must still be reported: it places the command at the root.

@@ -37,7 +37,9 @@ into the GitHub release notes when you publish, then move them under that versio
     name is not reported when another of the names exists; a list where none exists still is;
   - a skill path the skill's own text writes under a shell variable (`$work_dir/report/diff.json`,
     in SKILL.md or a markdown file it links in its directory) is a run-time download, not a
-    bundled file;
+    bundled file. The skill's own `scripts/`, `references/`… files are still checked, and a
+    variable that names the checkout, plugin, skill or home directory (`$REPO_ROOT`,
+    `$CLAUDE_PLUGIN_ROOT`, `$HOME`) does not count;
   - `node dist/cli.js` and similar: a file the repository's `.gitignore` covers is build output,
     not a missing file (the dead-reference check already read it this way);
   - `./my_project/pyproject.toml` is no longer read as a missing script either;
