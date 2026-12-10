@@ -100,6 +100,8 @@ const STOP_WORDS = new Set([
  * Deliberately narrow: "for", "when", "if", "unless", "except".
  * "in" is NOT included — "never use Jest in this project" is an absolute
  * prohibition ("in this project" = the whole scope, not a sub-context).
+ * "to" counts only as a purpose after the verb "use" ("don't use X to benchmark Y", #371);
+ * see detectQualifierAfterSubject.
  */
 const QUALIFIER_STOP_WORDS = new Set(['for', 'when', 'if', 'unless', 'except']);
 
@@ -453,13 +455,16 @@ function detectQualifierAfterSubject(
   anchorIndex: number,
   subject: string,
   skipLeadingVerb: boolean,
+  anchorIsUse = false,
 ): boolean {
   let rest = textAfterAnchor(line, anchorIndex);
+  let afterUse = anchorIsUse;
 
   if (skipLeadingVerb) {
     const fw = /^([a-zA-Z]+)\s+/.exec(rest);
     if (fw && LEADING_DIRECTIVE_VERBS.has(fw[1]!.toLowerCase())) {
       rest = rest.slice(fw[0].length);
+      afterUse = fw[1]!.toLowerCase() === 'use';
     }
   }
 
@@ -481,8 +486,13 @@ function detectQualifierAfterSubject(
   remaining = remaining.replace(/^[^a-zA-Z]+/, '');
 
   // The next word is whatever terminated the subject extraction
-  const nextWord = /^([a-zA-Z]+)/.exec(remaining)?.[1]?.toLowerCase() ?? '';
-  return QUALIFIER_STOP_WORDS.has(nextWord);
+  const next = /^([a-zA-Z]+)(?:\s+([a-zA-Z]+))?/.exec(remaining);
+  const nextWord = next?.[1]?.toLowerCase() ?? '';
+  if (QUALIFIER_STOP_WORDS.has(nextWord)) return true;
+  // #371: "don't use X to <do Y>" names a purpose, like "don't use X for Y": it rules X out for
+  // that job, not altogether, so "use X in automated workflows" does not contradict it. Only after
+  // the verb "use": "never push directly to main" is about where, and stays absolute.
+  return afterUse && nextWord === 'to' && next?.[2] !== undefined && !STOP_WORDS.has(next[2].toLowerCase());
 }
 
 function normalizeSubject(s: string): string {
@@ -743,7 +753,8 @@ function extractDirectives(section: InstructionSection): DirectiveMatch[] {
           : normalizeSubject(extractSubjectWords(line, anchorEnd, 3, skip));
         if (subject.length >= 2 && !isGenericSubject(subject)) {
           // BUG-011: detect scoped prohibition ("don't use X for Y")
-          const hasQualifier = !negBefore && detectQualifierAfterSubject(line, anchorEnd, subject, skip);
+          const hasQualifier =
+            !negBefore && detectQualifierAfterSubject(line, anchorEnd, subject, skip, /\buse\s+$/i.test(negMatch.text));
           results.push({
             section, pairIndex: pi, polarity: 'negative', subject, matchedLine: line, hasQualifier,
             anchorEnd: negBefore ? undefined : anchorEnd, skip,
@@ -806,6 +817,8 @@ function conflictId(
 const MAX_DIRECTIVE_COMPARISONS = 250_000;
 /** And on conflict findings per scan: past a few hundred, more of them tell the reader nothing new. */
 const MAX_CONFLICT_FINDINGS = 500;
+/** The reported-group key for "some pair already reported these two sections on this subject" (#371). */
+const ANY_PAIR = -2;
 
 /** The first position in an ascending list whose value is above `value`. */
 function firstAbove(list: readonly number[], value: number): number {
@@ -995,6 +1008,9 @@ export function detectConflicts(files: InstructionFile[], model: LoadModel = bui
       if (reported.has(id)) continue;
       reported.add(id);
       markReported(pos.section, neg.section, a.pairIndex, pos.subject);
+      // #371: the same two sentences match more than one pair ("use X" is in three, "do not use
+      // X" in two), so the cross-pair pass below would report this pair again at warning.
+      markReported(pos.section, neg.section, ANY_PAIR, pos.subject);
 
       const severity: PromptCiIssue['severity'] = confidence >= 0.7 ? 'high' : 'warning';
       const pair = DIRECTIVE_PAIRS[a.pairIndex];
@@ -1092,6 +1108,8 @@ export function detectConflicts(files: InstructionFile[], model: LoadModel = bui
         if (apartScopes(pos, neg)) continue;
 
         if (alreadyReported(pos.section, neg.section, -1, subject)) continue;
+        // #371: these two sections were already reported on this subject by one pair above.
+        if (alreadyReported(pos.section, neg.section, ANY_PAIR, subject)) continue;
         // Use -1 as pairIndex sentinel to distinguish cross-pair IDs from within-pair IDs
         const id = conflictId(
           sectionIdPath(pos.section),
@@ -1329,6 +1347,24 @@ function isVersionFloor(content: string, index: number, end: number): boolean {
   );
 }
 
+/**
+ * #371: whether the number a version pattern read belongs to the name before it. The patterns
+ * allow any whitespace between the two, so a heading ending in "to Python" followed by a numbered
+ * list item "1. Add ..." read as "Python 1". The name and number may sit on one line, or across a
+ * single hard wrap inside a paragraph ("requires Python\n3.12"); not across a blank line, out of a
+ * heading, or onto a number that starts a list item.
+ */
+function numberInSamePhrase(content: string, m: RegExpExecArray): boolean {
+  const at = m[0].indexOf(m[1]!);
+  const gap = m[0].slice(0, at);
+  const breaks = gap.split('\n').length - 1;
+  if (breaks === 0) return true;
+  if (breaks > 1) return false;
+  const lineStart = content.lastIndexOf('\n', m.index - 1) + 1;
+  if (/^ {0,3}#/.test(content.slice(lineStart, m.index + 1))) return false;
+  return !/^\d+[.)](?:\s|$)/.test(content.slice(m.index + at, m.index + at + 12));
+}
+
 /** Numeric order of two normalized versions ("22" < "24", "1.70" < "1.82"), segment by segment. */
 function compareVersions(a: string, b: string): number {
   const pa = a.split('.').map(Number);
@@ -1372,6 +1408,7 @@ function extractVersionDeclarations(content: string): Map<string, Map<string, Ve
     let m: RegExpExecArray | null;
     while ((m = cloned.exec(content)) !== null) {
       if (isPrecededByNegation(content, m.index)) continue;
+      if (!numberInSamePhrase(content, m)) continue;
       const version = normalize(m[1]!);
       const floor = isVersionFloor(content, m.index, m.index + m[0].length);
       if (!result.has(name)) result.set(name, new Map());
