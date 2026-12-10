@@ -20,6 +20,7 @@ import micromatch from 'micromatch';
 import { MAX_FILE_SIZE, BINARY_CHECK_BYTES, isBinary } from './scanner.js';
 import { resolveReadableWithinRoot, resolveWithinRoot } from './path-containment.js';
 import { RepoTree } from './repo-tree.js';
+import { hasExactCase } from './exact-case.js';
 import { createGitSymlinkOracle, readLinkStub } from './git-symlinks.js';
 import type { GitSymlinkOracle } from './git-symlinks.js';
 import type { PromptCiIssue, ScanInput } from './types.js';
@@ -108,7 +109,13 @@ export function listFiles(repoRoot: string, patterns: string[], ignore: string[]
   } catch {
     return [];
   }
-  return matches.map(toPosix).sort();
+  const found = matches.map(toPosix);
+  // #389: a fixed name or directory prefix (`.mcp.json`, `.claude/settings.json`) is
+  // matched only with the case the directory records. A walk from the root
+  // (`**/*`) reads every name from a listing already, so it is not checked again.
+  if (!patterns.some((p) => !p.startsWith('**') && !p.startsWith('!'))) return found.sort();
+  const listings = new Map();
+  return found.filter((rel) => hasExactCase(repoRoot, rel, listings)).sort();
 }
 
 // ── Config-file discovery ─────────────────────────────────────────────────────

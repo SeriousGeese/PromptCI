@@ -371,6 +371,27 @@ describe('detectMissingContext — #372', () => {
     );
   });
 
+  it('#389: counts a list item labelled Security over guidance as security guidance', () => {
+    for (const content of [
+      'Review priorities:\n\n1. **Correctness** — logic errors\n2. **Security** — unchecked casts, unescaped values\n   reaching the shell\n\nRun `pnpm test`.',
+      '- Security: escape every value that reaches a shell command.\n\nRun `pnpm test`.',
+      '- **Security:** escape every value that reaches a shell command.\n\nRun `pnpm test`.',
+    ]) {
+      expect(titles(content), content).not.toContain('No security or secret-handling rules found');
+    }
+  });
+
+  it('#389: still reports a Security list item that is only a mention, a placeholder or inside code', () => {
+    for (const content of [
+      '- Read the security notes on the wiki.\n\nRun `pnpm test`.',
+      '- **Security**: TBD\n\nRun `pnpm test`.',
+      '- Security\n\nRun `pnpm test`.',
+      '```md\n- Security: escape every value that reaches a shell command.\n```\n\nRun `pnpm test`.',
+    ]) {
+      expect(titles(content), content).toContain('No security or secret-handling rules found');
+    }
+  });
+
   it('does not count a security heading with nothing or a placeholder under it', () => {
     for (const content of [
       '## Security\n\n## Testing\nRun `pnpm test`.',
