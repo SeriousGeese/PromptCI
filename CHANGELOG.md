@@ -17,9 +17,11 @@ into the GitHub release notes when you publish, then move them under that versio
 - **Fewer false conflict findings.** The detector precision audit found every conflict finding
   on the audited repositories misread (#371). The conflict checks now:
   - treat "don't use X to do Y" as a prohibition for that purpose, like "don't use X for Y", so
-    it is no longer paired with an ordinary "use X";
+    it is no longer paired with an ordinary "use X". "Use X to do Y" against "don't use X to do
+    Y" is still reported;
   - report a pair of opposite directives once. Two sentences that matched more than one pair
-    definition were reported again at `warning` next to the `high` finding;
+    definition ("Always use X" / "Never use X") were reported once per definition, the second
+    time often at `warning`;
   - read a version only when the number belongs to the name: on the same line, or across one
     hard wrap inside a paragraph. A heading ending in "to Python" followed by a numbered list
     item `1.` no longer reads as "Python 1".

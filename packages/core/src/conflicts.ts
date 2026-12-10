@@ -100,8 +100,8 @@ const STOP_WORDS = new Set([
  * Deliberately narrow: "for", "when", "if", "unless", "except".
  * "in" is NOT included — "never use Jest in this project" is an absolute
  * prohibition ("in this project" = the whole scope, not a sub-context).
- * "to" counts only as a purpose after the verb "use" ("don't use X to benchmark Y", #371);
- * see detectQualifierAfterSubject.
+ * "to <verb>" after the verb "use" is a purpose ("don't use X to benchmark Y", #371), scoped
+ * unless the positive names the same purpose; see scopedAgainst.
  */
 const QUALIFIER_STOP_WORDS = new Set(['for', 'when', 'if', 'unless', 'except']);
 
@@ -440,6 +440,8 @@ interface DirectiveMatch {
   /** BUG-011: true when the negative directive is scoped ("don't use X for Y").
    *  Scoped prohibitions are complementary to positive directives, not contradictions. */
   hasQualifier?: boolean;
+  /** #371: the "to <verb>" purpose after a "use" subject once purposeOf has worked it out; null when there is none. */
+  purpose?: string | null;
 }
 
 /**
@@ -455,10 +457,28 @@ function detectQualifierAfterSubject(
   anchorIndex: number,
   subject: string,
   skipLeadingVerb: boolean,
-  anchorIsUse = false,
 ): boolean {
+  return wordsAfterSubject(line, anchorIndex, subject, skipLeadingVerb).scoped;
+}
+
+/**
+ * #371: the purpose a "use" directive names after its subject, "benchmark" in "don't use X to
+ * benchmark Y" or "install" in "use X to install Y", or undefined. Only after the verb "use":
+ * "never push directly to main" is about where, not what for.
+ */
+function purposeAfterSubject(line: string, anchorIndex: number, subject: string, skipLeadingVerb: boolean): string | undefined {
+  return wordsAfterSubject(line, anchorIndex, subject, skipLeadingVerb).purpose;
+}
+
+/** The words that ended a subject: whether they scope it (BUG-011), and a "to <verb>" purpose after "use". */
+function wordsAfterSubject(
+  line: string,
+  anchorIndex: number,
+  subject: string,
+  skipLeadingVerb: boolean,
+): { scoped: boolean; purpose?: string } {
   let rest = textAfterAnchor(line, anchorIndex);
-  let afterUse = anchorIsUse;
+  let afterUse = /\buses?\s*$/i.test(line.slice(Math.max(0, anchorIndex - 8), anchorIndex));
 
   if (skipLeadingVerb) {
     const fw = /^([a-zA-Z]+)\s+/.exec(rest);
@@ -480,7 +500,7 @@ function detectQualifierAfterSubject(
   // Consume the subject tokens from remaining
   for (const tok of tokens) {
     const idx = remaining.toLowerCase().indexOf(tok);
-    if (idx < 0) return false;
+    if (idx < 0) return { scoped: false };
     remaining = remaining.slice(idx + tok.length).trimStart();
   }
   remaining = remaining.replace(/^[^a-zA-Z]+/, '');
@@ -488,11 +508,29 @@ function detectQualifierAfterSubject(
   // The next word is whatever terminated the subject extraction
   const next = /^([a-zA-Z]+)(?:\s+([a-zA-Z]+))?/.exec(remaining);
   const nextWord = next?.[1]?.toLowerCase() ?? '';
-  if (QUALIFIER_STOP_WORDS.has(nextWord)) return true;
-  // #371: "don't use X to <do Y>" names a purpose, like "don't use X for Y": it rules X out for
-  // that job, not altogether, so "use X in automated workflows" does not contradict it. Only after
-  // the verb "use": "never push directly to main" is about where, and stays absolute.
-  return afterUse && nextWord === 'to' && next?.[2] !== undefined && !STOP_WORDS.has(next[2].toLowerCase());
+  const verb = next?.[2]?.toLowerCase();
+  const purpose = afterUse && nextWord === 'to' && verb !== undefined && !STOP_WORDS.has(verb) ? verb : undefined;
+  return { scoped: QUALIFIER_STOP_WORDS.has(nextWord), purpose };
+}
+
+/** The directive's purpose (purposeAfterSubject), worked out once and only when compared. */
+function purposeOf(d: DirectiveMatch): string | undefined {
+  if (d.purpose === undefined) {
+    d.purpose = d.anchorEnd === undefined ? null : (purposeAfterSubject(d.matchedLine, d.anchorEnd, d.subject, d.skip) ?? null);
+  }
+  return d.purpose ?? undefined;
+}
+
+/**
+ * Whether a negative directive is scoped against this positive: "don't use X for Y" (BUG-011),
+ * or "don't use X to <do Y>" (#371) unless the positive names the same purpose ("use X to <do
+ * Y>"), which is a direct contradiction. A purpose rules X out for that job, not altogether, so
+ * "use X in automated workflows" does not contradict "don't use X to benchmark models".
+ */
+function scopedAgainst(neg: DirectiveMatch, pos: DirectiveMatch): boolean {
+  if (neg.hasQualifier) return true;
+  const purpose = purposeOf(neg);
+  return purpose !== undefined && purpose !== purposeOf(pos);
 }
 
 function normalizeSubject(s: string): string {
@@ -753,8 +791,7 @@ function extractDirectives(section: InstructionSection): DirectiveMatch[] {
           : normalizeSubject(extractSubjectWords(line, anchorEnd, 3, skip));
         if (subject.length >= 2 && !isGenericSubject(subject)) {
           // BUG-011: detect scoped prohibition ("don't use X for Y")
-          const hasQualifier =
-            !negBefore && detectQualifierAfterSubject(line, anchorEnd, subject, skip, /\buse\s+$/i.test(negMatch.text));
+          const hasQualifier = !negBefore && detectQualifierAfterSubject(line, anchorEnd, subject, skip);
           results.push({
             section, pairIndex: pi, polarity: 'negative', subject, matchedLine: line, hasQualifier,
             anchorEnd: negBefore ? undefined : anchorEnd, skip,
@@ -937,6 +974,8 @@ export function detectConflicts(files: InstructionFile[], model: LoadModel = bui
 
       // Both sides must be about the same subject (sameSubject); this only vetoes.
       if (!sameSubject(pos, neg)) continue;
+      // Scoped ("for Y", or "to <do Y>" that the positive does not share): not absolute (BUG-011, #371).
+      const scoped = scopedAgainst(neg, pos);
       const sim = pos.subject === neg.subject ? 1 : subjectSimilarity(pos.subject, neg.subject);
       let confidence: number;
 
@@ -965,10 +1004,10 @@ export function detectConflicts(files: InstructionFile[], model: LoadModel = bui
         );
         const pair = DIRECTIVE_PAIRS[a.pairIndex]!;
         const scopedButPositiveIsAbsoluteAlways =
-          neg.hasQualifier && lineHas(pos.matchedLine, 'always', () => /\balways\b/i.test(pos.matchedLine)) && pair.label.includes('always');
+          scoped && lineHas(pos.matchedLine, 'always', () => /\balways\b/i.test(pos.matchedLine)) && pair.label.includes('always');
         confidence = scopedButPositiveIsAbsoluteAlways
           ? 0.5
-          : (neg.hasQualifier ? 0.35 : (truncatedByMethodCall ? 0.5 : 0.8));
+          : (scoped ? 0.35 : (truncatedByMethodCall ? 0.5 : 0.8));
       } else if (sim >= 0.5) {
         const pair = DIRECTIVE_PAIRS[a.pairIndex]!;
         const posWords = pos.subject.split(' ').filter(Boolean);
@@ -986,7 +1025,7 @@ export function detectConflicts(files: InstructionFile[], model: LoadModel = bui
           const longerSubject = posWords.length > negWords.length ? pos.subject : neg.subject;
           if (!longerSubject.startsWith(shorter)) continue;
         }
-        confidence = neg.hasQualifier ? 0.3 : 0.5;
+        confidence = scoped ? 0.3 : 0.5;
       } else {
         continue;
       }
@@ -994,6 +1033,9 @@ export function detectConflicts(files: InstructionFile[], model: LoadModel = bui
       // Below actionable threshold — skip
       if (confidence < 0.4) continue;
       if (alreadyReported(pos.section, neg.section, a.pairIndex, pos.subject)) continue;
+      // #371: "Always use X" / "Never use X" match both "always / never" and "use / do not use";
+      // one finding per pair of sections and subject.
+      if (alreadyReported(pos.section, neg.section, ANY_PAIR, pos.subject)) continue;
 
       const id = conflictId(
         sectionIdPath(pos.section),
@@ -1102,7 +1144,7 @@ export function detectConflicts(files: InstructionFile[], model: LoadModel = bui
           if (posWords < 2 || negWords < 2) continue;
         }
         // BUG-011: scoped negatives are complementary — skip cross-pair too
-        if (neg.hasQualifier) continue;
+        if (scopedAgainst(neg, pos)) continue;
         // Two different commands that normalise alike (`npm run dev:authoring`, `npm run dev`).
         if (!sameSubject(pos, neg)) continue;
         if (apartScopes(pos, neg)) continue;

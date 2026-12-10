@@ -46,6 +46,20 @@ describe('directive conflicts (#371)', () => {
     expect(conflicts('Explain how to use Larkspur formatter.', 'Never use Larkspur formatter to rewrite generated files.')).toEqual([]);
   });
 
+  it('still reports a prohibition for the same purpose the other rule uses it for, at high', () => {
+    for (const [a, b] of [
+      ['Use pnpm to install dependencies.', "Don't use pnpm to install dependencies."],
+      ['Always use pnpm to install dependencies.', 'Never use pnpm to install dependencies.'],
+    ] as const) {
+      const issues = conflicts(a, b);
+      expect(issues.map((i) => i.severity), `${a} / ${b}`).toEqual(['high']);
+    }
+  });
+
+  it('does not pair prohibitions and uses for different purposes', () => {
+    expect(conflicts('Use Larkspur formatter to lint templates.', "Don't use Larkspur formatter to rewrite generated files.")).toEqual([]);
+  });
+
   it('still reports an absolute prohibition against a use, once and at high', () => {
     const issues = conflicts('- Use Larkspur formatter on every changed file.', "- Don't use Larkspur formatter.");
     expect(issues.map((i) => `${i.severity} ${i.title}`)).toEqual(['high Possible conflicting instruction: Larkspur formatter']);
