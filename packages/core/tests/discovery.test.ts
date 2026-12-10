@@ -21,20 +21,29 @@ import {
   buildRepoContext,
 } from '../src/index.js';
 import type { ScanPathEntry } from '../src/index.js';
+import { createGitSymlinkOracle, readLinkStub } from '../src/git-symlinks.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const examplesRoot = path.resolve(here, '../../../examples');
 
-/** Every file under `root`, as sorted repo-relative POSIX paths with real byte sizes (skips `.git`). */
-function listRepoFiles(root: string): Array<{ path: string; size: number }> {
-  const out: Array<{ path: string; size: number }> = [];
+/**
+ * Every file under `root`, as sorted repo-relative POSIX paths with real byte sizes (skips `.git`).
+ * A committed link is listed with `symlink: true`, as a GitHub tree listing marks it: a real link,
+ * or the stub a checkout without symlink support writes in its place (#379).
+ */
+function listRepoFiles(root: string): Array<{ path: string; size: number; symlink?: boolean }> {
+  const out: Array<{ path: string; size: number; symlink?: boolean }> = [];
+  const links = createGitSymlinkOracle(root);
   const walk = (dir: string): void => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (entry.name === '.git') continue;
       const abs = path.join(dir, entry.name);
+      const rel = path.relative(root, abs).replace(/\\/g, '/');
       if (entry.isDirectory()) walk(abs);
+      else if (entry.isSymbolicLink()) out.push({ path: rel, size: 0, symlink: true });
       else if (entry.isFile()) {
-        out.push({ path: path.relative(root, abs).replace(/\\/g, '/'), size: fs.statSync(abs).size });
+        const stub = readLinkStub(abs) !== undefined && links.isSymlink(rel);
+        out.push({ path: rel, size: fs.statSync(abs).size, ...(stub ? { symlink: true } : {}) });
       }
     }
   };

@@ -16,6 +16,8 @@ import type { IssueCategory, PromptCiIssue } from './types.js';
 import { isWithinRoot, realPath, realPathWithinRoot } from './path-containment.js';
 import { PathInventory, buildInventory } from './known-paths.js';
 import type { KnownPaths } from './known-paths.js';
+import { createGitSymlinkOracle, readLinkStub } from './git-symlinks.js';
+import type { GitSymlinkOracle } from './git-symlinks.js';
 
 /**
  * True for a path that is absolute on ANY platform: POSIX (`/x`), Windows drive
@@ -60,14 +62,19 @@ export type ReadResult =
   | { state: 'found'; content: string }
   | { state: 'missing' | 'outside' | 'unreadable' | 'unfetched' | 'too-large' };
 
+/** Entries made from a caller's inventory: nothing on disk stands behind them. */
+const INVENTORY_ENTRIES = new WeakSet<TreeEntry>();
+
 /** A {@link TreeEntry} for an inventory entry: a plain file or directory, never a link. */
 function inventoryEntry(name: string, kind: 'file' | 'dir'): TreeEntry {
-  return {
+  const entry: TreeEntry = {
     name,
     isFile: () => kind === 'file',
     isDirectory: () => kind === 'dir',
     isSymbolicLink: () => false,
   };
+  INVENTORY_ENTRIES.add(entry);
+  return entry;
 }
 
 /**
@@ -138,6 +145,8 @@ export class RepoTree {
   readonly inventory: PathInventory | undefined;
   /** What could not be read, as shown in the report (`dir/` or a link's path) → why. */
   readonly unreadable = new Map<string, string>();
+  /** Which plain files git records as symlinks; built on the first file a lookup could follow. */
+  private symlinks: GitSymlinkOracle | undefined;
 
   constructor(repoRoot: string, options: RepoTreeOptions = {}) {
     this.root = path.resolve(repoRoot);
@@ -262,6 +271,28 @@ export class RepoTree {
     return path.join(this.root, ...parts);
   }
 
+  /**
+   * The target of a link stub: a regular file on disk that git records as a
+   * symlink (see git-symlinks.ts), which a checkout without symlink support
+   * (Windows without `core.symlinks`) writes in place of the link. A path
+   * through it is followed exactly like the link it stands for, so a path
+   * through a linked directory (`skills/x -> ../../.agents/skills/x`) resolves
+   * on that checkout as it does on Linux. The file's shape is checked first
+   * (one small in-root file), so git's metadata is read only for a file that
+   * looks like a stub. An entry from a caller's inventory is never a stub.
+   */
+  private linkStub(entry: TreeEntry, entryPath: string): string | undefined {
+    if (INVENTORY_ENTRIES.has(entry) || typeof entry.isFile !== 'function' || !entry.isFile()) return undefined;
+    const target = readLinkStub(entryPath);
+    if (target === undefined) return undefined;
+    return this.gitSymlinks().isSymlink(this.relative(entryPath)) ? target : undefined;
+  }
+
+  /** Which plain files git's index records as symlinks, read once for the whole scan (git-symlinks.ts). */
+  gitSymlinks(): GitSymlinkOracle {
+    return (this.symlinks ??= createGitSymlinkOracle(this.root));
+  }
+
   lookup(candidate: string): Lookup {
     let target = path.resolve(this.root, candidate);
     let lastLink = '';
@@ -281,10 +312,13 @@ export class RepoTree {
         const entry = listing.get(name);
         if (!entry) return { state: 'missing' };
         const entryPath = path.join(dir, name);
-        if (entry.isSymbolicLink()) {
+        // A committed link checked out without symlink support is a small file holding its target.
+        // Only asked where the path goes on below the file, which would otherwise be missing.
+        const stub = i < parts.length - 1 && !entry.isSymbolicLink() ? this.linkStub(entry, entryPath) : undefined;
+        if (entry.isSymbolicLink() || stub !== undefined) {
           let link: string;
           try {
-            link = fs.readlinkSync(entryPath);
+            link = stub ?? fs.readlinkSync(entryPath);
           } catch (err) {
             this.noteUnreadable(entryPath, errorCode(err) ?? 'unreadable link', 'link');
             return { state: 'unreadable' };

@@ -911,7 +911,9 @@ export function detectAgentPractices(
   if (files.length === 0) return [];
   // Files the per-agent checks run over: every scanned file plus the symlink aliases that are a different tool's file.
   // #277: minus subdirectory memory files, which their agent always reads after an ancestor one, never alone.
-  const targetFiles = [...files, ...aliasesWithNewTarget(files, aliases)].filter((f) => !inheritsAncestorMemory(f, files));
+  // The ancestor may be a symlink (`CLAUDE.md -> AGENTS.md`): the agent loads it under its own name all the same.
+  const memoryFiles = [...files, ...aliases];
+  const targetFiles = [...files, ...aliasesWithNewTarget(files, aliases)].filter((f) => !inheritsAncestorMemory(f, memoryFiles));
 
   const issues: PromptCiIssue[] = [];
   // ── Per-practice checks (scan combined content) ───────────────────────────
