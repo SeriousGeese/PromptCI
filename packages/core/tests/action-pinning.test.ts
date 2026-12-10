@@ -175,9 +175,21 @@ describe('detectActionPinning — fixture-agent-formats', () => {
   });
 
   it('never lists workflow YAML among the scanned instruction files', async () => {
-    const report = await scan({ repoPath: FIXTURE });
+    const report = await scan({ repoPath: FIXTURE, actionPinning: true });
     expect(report.filesScanned.some((f) => f.path.endsWith('.yml'))).toBe(false);
     expect(report.issues.some((i) => i.id.startsWith('action-pin-'))).toBe(true);
+  });
+
+  // #370: unpinned `uses:` refs are CI configuration, not instruction health.
+  it('is off in the default scan and runs only when opted in', async () => {
+    const off = await scan({ repoPath: FIXTURE });
+    expect(off.issues.some((i) => i.id.startsWith('action-pin-'))).toBe(false);
+    const explicitOff = await scan({ repoPath: FIXTURE, actionPinning: false });
+    expect(explicitOff.issues.some((i) => i.id.startsWith('action-pin-'))).toBe(false);
+    const on = await scan({ repoPath: FIXTURE, actionPinning: true });
+    expect(on.issues.filter((i) => i.id.startsWith('action-pin-'))).toHaveLength(1);
+    // Unscored either way, so opting in does not move the health score.
+    expect(on.healthScore).toBe(off.healthScore);
   });
 });
 

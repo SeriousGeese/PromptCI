@@ -51,9 +51,13 @@ describe('a baseline written by 0.4.17 still matches the reworded findings', () 
     const { newIssues } = filterNewIssues(report.issues, baseline, repoPath);
     expect(newIssues.map((i) => `${i.id} ${i.title}`)).toEqual([]);
 
+    // #370: the .promptci gitignore finding now needs a `.promptci/` directory in the
+    // scanned tree, which this fixture does not have. A narrowed check, not a rewording.
+    const expected = baseline.filter((entry) => entry.id !== 'security-pack-no-promptci-gitignore');
+    expect(expected).toHaveLength(baseline.length - 1);
     const current = new Set(report.issues.map((i) => computeFingerprint(i, repoPath)));
-    const resolved = baseline.filter((entry) => !current.has(entry.fingerprint));
+    const resolved = expected.filter((entry) => !current.has(entry.fingerprint));
     expect(resolved.map((e) => `${e.id} ${e.title}`)).toEqual([]);
-    expect(report.issues).toHaveLength(baseline.length);
+    expect(report.issues).toHaveLength(expected.length);
   });
 });

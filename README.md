@@ -199,9 +199,11 @@ The score is self-reported by your own scan; regenerate the file in CI to keep i
   a verification loop or "ask when unsure" that no instruction file mentions are listed in one
   info finding per repository that does not count toward the health score)
 - Prompt-cache-hostile content that inflates the cost of every agent turn
-- GitHub Actions `uses:` references (in workflows and composite actions) pinned to a tag or
-  branch instead of a full commit SHA — detect-only, never rewritten; one info finding per
-  workflow file lists its unpinned actions and does not count toward the health score
+- Opt-in: GitHub Actions `uses:` references (in workflows and composite actions) pinned to a
+  tag or branch instead of a full commit SHA. Off by default, because it reads CI configuration
+  rather than instruction files; set `"actionPinning": true` in `.promptci/config.json` to turn
+  it on. Detect-only, never rewritten; one info finding per workflow file lists its unpinned
+  actions and does not count toward the health score
 <!-- promptci-ignore-start: structure
      reason: `.mcp.json` here names the config file the ai_config detectors audit,
      not a file this repo ships — PromptCI itself intentionally has no MCP config. -->
@@ -226,7 +228,7 @@ and a confidence value. Finding `id`s are derived from repo-relative paths, so t
 wherever the repo is checked out — upgrading from a release that hashed absolute paths changes
 path-based ids once (baselines match on fingerprints, not ids, and are unaffected).
 
-Findings tagged `unscored` (agent-practice gaps, unpinned actions) are reported but cost no
+Findings tagged `unscored` (agent-practice gaps, and unpinned actions when that check is on) are reported but cost no
 health-score points; see [Docs/cli-reference.md](Docs/cli-reference.md#unscored-findings).
 
 ## Configuration

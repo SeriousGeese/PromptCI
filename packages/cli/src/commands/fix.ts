@@ -41,6 +41,7 @@ export async function runFix(options: FixOptions): Promise<void> {
     include: config.include,
     exclude: config.exclude,
     vagueGuidanceSeverity: config.vagueGuidanceSeverity,
+    actionPinning: config.actionPinning,
   });
 
   let repairable = report.issues.filter(issue => isRepairable(issue));
@@ -148,6 +149,7 @@ export async function runFix(options: FixOptions): Promise<void> {
       include: config.include,
       exclude: config.exclude,
       vagueGuidanceSeverity: config.vagueGuidanceSeverity,
+      actionPinning: config.actionPinning,
     });
     console.log(`\nFixes complete. Initial score: ${report.healthScore}/100 -> New score: ${finalReport.healthScore}/100`);
     if (staleSkippedCount > 0) {

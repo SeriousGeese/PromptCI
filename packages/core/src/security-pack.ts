@@ -616,7 +616,10 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
 
   const hasPromptCiGitignore = gitignoreLines.some((line) => gitignoreLineMatchesTarget(line, '.promptci'));
 
-  if (!hasPromptCiGitignore && !gitignoreUnknown) {
+  // #370: only where a `.promptci/` directory is in the scanned tree. A repository
+  // that has never run PromptCI has no reports to commit, so a missing entry there
+  // says nothing about it.
+  if (!hasPromptCiGitignore && !gitignoreUnknown && tree.isDir('.promptci')) {
     issues.push({
       id: 'security-pack-no-promptci-gitignore',
       severity: 'info',

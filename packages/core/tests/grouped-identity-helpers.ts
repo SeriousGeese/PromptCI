@@ -41,9 +41,9 @@ export async function expectGroupKeepsIdentity(
   change: Record<string, string>,
   select: (issue: PromptCiIssue) => boolean,
 ): Promise<void> {
-  const before = await scan({ repoPath: root });
+  const before = await scan({ repoPath: root, actionPinning: true });
   writeFiles(root, change);
-  const after = await scan({ repoPath: root });
+  const after = await scan({ repoPath: root, actionPinning: true });
 
   const only = (report: ScanReport): ScanReport => ({ ...report, issues: report.issues.filter(select) });
   const [b, a] = [only(before), only(after)];

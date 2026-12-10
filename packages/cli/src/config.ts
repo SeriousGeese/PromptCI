@@ -19,6 +19,7 @@ export type CliConfig = {
   fileContextBudget?: number;
   targetModel?: string;
   vagueGuidanceSeverity?: 'info' | 'warning';
+  actionPinning?: boolean;
   pricing?: PricingInput;
 };
 
@@ -188,6 +189,10 @@ export async function loadConfig(scanPath: string): Promise<CliConfig> {
     if (obj.vagueGuidanceSeverity !== 'info' && obj.vagueGuidanceSeverity !== 'warning')
       throw new Error(`config.vagueGuidanceSeverity must be one of: info, warning`);
     config.vagueGuidanceSeverity = obj.vagueGuidanceSeverity;
+  }
+  if ('actionPinning' in obj) {
+    if (typeof obj.actionPinning !== 'boolean') throw new Error(`config.actionPinning must be true or false`);
+    config.actionPinning = obj.actionPinning;
   }
   if ('pricing' in obj) config.pricing = parsePricing(obj.pricing);
 

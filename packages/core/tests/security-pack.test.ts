@@ -218,7 +218,7 @@ describe('detectSecurityPack', () => {
     it('flags missing .promptci/ in .gitignore', () => {
       const context = {
         ...mockContext,
-        tree: repo({ '.gitignore': 'node_modules/' }),
+        tree: repo({ '.gitignore': 'node_modules/', '.promptci/': '' }),
         files: [makeFile('# Rules\nUse TypeScript.')],
       };
       const issues = detectSecurityPack(context);
@@ -228,7 +228,28 @@ describe('detectSecurityPack', () => {
     it('does not flag when .promptci/ is ignored in .gitignore', () => {
       const context = {
         ...mockContext,
-        tree: repo({ '.gitignore': '.promptci/\nnode_modules/' }),
+        tree: repo({ '.gitignore': '.promptci/\nnode_modules/', '.promptci/': '' }),
+        files: [makeFile('# Rules\nUse TypeScript.')],
+      };
+      const issues = detectSecurityPack(context);
+      expect(issues.some(i => i.id === 'security-pack-no-promptci-gitignore')).toBe(false);
+    });
+
+    // #370: a repository that has never run PromptCI has no reports to commit.
+    it('does not flag a missing .gitignore entry when there is no .promptci/ directory', () => {
+      const context = {
+        ...mockContext,
+        tree: repo({ '.gitignore': 'node_modules/' }),
+        files: [makeFile('# Rules\nUse TypeScript.')],
+      };
+      const issues = detectSecurityPack(context);
+      expect(issues.some(i => i.id === 'security-pack-no-promptci-gitignore')).toBe(false);
+    });
+
+    it('does not flag when .promptci is a file rather than a directory', () => {
+      const context = {
+        ...mockContext,
+        tree: repo({ '.gitignore': 'node_modules/', '.promptci': 'x' }),
         files: [makeFile('# Rules\nUse TypeScript.')],
       };
       const issues = detectSecurityPack(context);
@@ -240,7 +261,7 @@ describe('detectSecurityPack', () => {
     it('accepts the baseline-preserving .promptci/* carve-out', () => {
       const context = {
         ...mockContext,
-        tree: repo({ '.gitignore': '**/.promptci/*\n!**/.promptci/baseline.json\n!**/.promptci/config.json\nnode_modules/' }),
+        tree: repo({ '.gitignore': '**/.promptci/*\n!**/.promptci/baseline.json\n!**/.promptci/config.json\nnode_modules/', '.promptci/': '' }),
         files: [makeFile('# Rules\nUse TypeScript.')],
       };
       const issues = detectSecurityPack(context);
@@ -250,7 +271,7 @@ describe('detectSecurityPack', () => {
     it('recommends carving out baseline.json rather than ignoring .promptci wholesale', () => {
       const context = {
         ...mockContext,
-        tree: repo({ '.gitignore': 'node_modules/' }),
+        tree: repo({ '.gitignore': 'node_modules/', '.promptci/': '' }),
         files: [makeFile('# Rules\nUse TypeScript.')],
       };
       const issue = detectSecurityPack(context).find(
@@ -351,7 +372,7 @@ describe('detectSecurityPack', () => {
 
   describe('SP3: .gitignore substring-matching fixes', () => {
     it('does NOT treat a negation line ("!.promptci/") as ignoring .promptci', () => {
-      const context = { ...mockContext, tree: repo({ '.gitignore': '!.promptci/\nnode_modules/' }), files: [makeFile('# Rules\nUse TypeScript.')] };
+      const context = { ...mockContext, tree: repo({ '.gitignore': '!.promptci/\nnode_modules/', '.promptci/': '' }), files: [makeFile('# Rules\nUse TypeScript.')] };
       const issues = detectSecurityPack(context);
       expect(issues.some((i) => i.id === 'security-pack-no-promptci-gitignore')).toBe(true);
     });

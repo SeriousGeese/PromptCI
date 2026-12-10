@@ -47,10 +47,10 @@ const grouped = (issues: PromptCiIssue[]) =>
 
 /** Scan, change the repo, scan again: what `--fail-on-new` would see as new. */
 async function newAfter(root: string, change: Record<string, string>): Promise<PromptCiIssue[]> {
-  const before = await scan({ repoPath: root });
+  const before = await scan({ repoPath: root, actionPinning: true });
   const baseline = createBaseline(before.issues, root);
   write(root, change);
-  const after = await scan({ repoPath: root });
+  const after = await scan({ repoPath: root, actionPinning: true });
   return filterNewIssues(after.issues, baseline, root).newIssues;
 }
 
@@ -98,7 +98,7 @@ describe('grouped findings keep their identity when their list changes (baseline
   it('a grouped finding that grows (one more unpinned action): info and unscored, so not new either', async () => {
     const root = repoFrom({ 'AGENTS.md': '# Rules\n', '.github/workflows/ci.yml': workflow('a/one@v1') });
     await expectGroupKeepsIdentity(root, { '.github/workflows/ci.yml': workflow('a/one@v1', 'c/three@v3') }, isPin);
-    const report = await scan({ repoPath: root });
+    const report = await scan({ repoPath: root, actionPinning: true });
     const pin = report.issues.find((i) => i.id.startsWith('action-pin-'))!;
     expect(pin.severity).toBe('info');
     expect(isScored(pin)).toBe(false);
@@ -123,7 +123,7 @@ describe('grouped findings keep their identity when their list changes (baseline
 
   it('keys each workflow file separately', async () => {
     const root = repoFrom({ '.github/workflows/a.yml': workflow('x/y@v1'), '.github/workflows/b.yml': workflow('x/y@v1') });
-    const pins = (await scan({ repoPath: root })).issues.filter((i) => i.id.startsWith('action-pin-'));
+    const pins = (await scan({ repoPath: root, actionPinning: true })).issues.filter((i) => i.id.startsWith('action-pin-'));
     expect(pins.map((i) => i.fingerprintKey)).toEqual(['action-pin:.github/workflows/a.yml', 'action-pin:.github/workflows/b.yml']);
     expect(new Set(pins.map((i) => computeFingerprint(i, root))).size).toBe(2);
   });
@@ -147,7 +147,7 @@ describe('computeFingerprint for every other finding is unchanged', () => {
   });
 
   it('only the two grouped families set fingerprintKey on the fixture corpus', async () => {
-    const report = await scan({ repoPath: TRIGGER });
+    const report = await scan({ repoPath: TRIGGER, actionPinning: true });
     const keyed = report.issues.filter((i) => i.fingerprintKey !== undefined).map((i) => i.id.replace(/-[0-9a-f]{12}$/, ''));
     expect([...new Set(keyed)].sort()).toEqual(['action-pin', 'agent-practice']);
   });
@@ -155,7 +155,7 @@ describe('computeFingerprint for every other finding is unchanged', () => {
 
 describe('fixture-grouped-findings and its clean twin', () => {
   it('the triggering fixture yields one finding per family, both info and unscored', async () => {
-    const report = await scan({ repoPath: TRIGGER });
+    const report = await scan({ repoPath: TRIGGER, actionPinning: true });
     const practice = report.issues.filter((i) => i.id.startsWith('agent-practice-'));
     const pins = report.issues.filter((i) => i.id.startsWith('action-pin-'));
     expect(practice).toHaveLength(1);
@@ -174,7 +174,7 @@ describe('fixture-grouped-findings and its clean twin', () => {
   });
 
   it('the clean twin yields neither', async () => {
-    const report = await scan({ repoPath: CLEAN });
+    const report = await scan({ repoPath: CLEAN, actionPinning: true });
     expect(grouped(report.issues)).toEqual([]);
   });
 });
@@ -183,7 +183,7 @@ describe('action-pin summary length', () => {
   it('names at most ten refs in the summary and lists every one in the evidence', async () => {
     const refs = Array.from({ length: 12 }, (_, i) => `org/action-${String(i).padStart(2, '0')}@v1`);
     const root = repoFrom({ '.github/workflows/ci.yml': workflow(...refs) });
-    const [pin] = (await scan({ repoPath: root })).issues.filter((i) => i.id.startsWith('action-pin-'));
+    const [pin] = (await scan({ repoPath: root, actionPinning: true })).issues.filter((i) => i.id.startsWith('action-pin-'));
     expect(pin!.summary).toContain('`org/action-09@v1` and 2 more (see the evidence)');
     expect(pin!.summary).not.toContain('org/action-10@v1');
     expect(pin!.evidence).toHaveLength(12);

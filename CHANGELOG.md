@@ -29,6 +29,21 @@ into the GitHub release notes when you publish, then move them under that versio
   A skill's own `scripts/`, `references/` or `assets/` files are still checked where they should
   be. A copy inside another skill never counts.
 
+- **Two checks that are not about agent instructions leave the default scan (#370).**
+  - The GitHub Actions pinning check (`action-pin-*` findings) is now **off by default**. It reads
+    CI configuration, not the instruction files an agent loads. To keep it, set
+    `"actionPinning": true` in `.promptci/config.json`; `scan`, `score`, `badge`, `fix` and
+    `review-diff` (which the GitHub Action runs) all honour it, and `scan()` takes
+    `actionPinning: true`. Its findings were already unscored, so the health score does not move.
+    See [Docs/cli-reference.md](Docs/cli-reference.md#actionpinning-config-key).
+  - "Missing .promptci/ ignore in .gitignore" is now reported only where a `.promptci/` directory
+    exists in the scanned tree. A repository that has never run PromptCI has nothing of
+    PromptCI's to commit. This finding is scored, so such repositories may see a slightly
+    higher health score.
+
+  A baseline that holds these findings sees them as resolved, never as new, so
+  `--fail-on-new` stays green.
+
 - **Estimated cost (#349).** The scan report has a new **Estimated cost (API-equivalent)**
   section, with matching `estimatedCost` fields in `report.json`. It prices each agent's
   always-loaded instruction context per session, uncached and with cache reads, along with the
