@@ -368,11 +368,11 @@ describe('detectVagueGuidance — FEAT-004 severityOverride config', () => {
     expect(issues[0].confidence).toBe(0.75);
   });
 
-  it('reports a high-signal finding at info, scored, when overridden to "info"', () => {
+  it('keeps the unscored info hint when overridden to "info", so a config that quieted the check stays quiet', () => {
     const file = makeFile('## Style\nWrite clean code and follow best practices at all times.');
     const issues = detectVagueGuidance([file], { severityOverride: 'info' });
     expect(issues[0].severity).toBe('info');
-    expect(issues[0].tags).toBeUndefined();
+    expect(issues[0].tags).toEqual(['unscored']);
     expect(issues[0].confidence).toBe(0.8);
   });
 

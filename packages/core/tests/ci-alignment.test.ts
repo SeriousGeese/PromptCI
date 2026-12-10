@@ -548,6 +548,32 @@ describe('detectCiAlignment — #372 gating workflows', () => {
     expect(missingFormat(context)).toHaveLength(1);
   });
 
+  it('still reports a workflow_run follow-up and a reusable workflow no workflow here calls', () => {
+    for (const content of ['on:\n  workflow_run:\n    workflows: [CI]\n    types: [completed]\n', 'on:\n  workflow_call:\n']) {
+      const context = makeContext([file], withSources([
+        { filePath: '.github/workflows/checks.yml', command: 'pnpm format', content },
+      ]));
+      expect(missingFormat(context), content).toHaveLength(1);
+    }
+  });
+
+  it('reads callers from real `uses:` lines only, not comments', () => {
+    const context = makeContext([file], withSources([
+      { filePath: '.github/workflows/build-site.yml', command: 'pnpm format', content: 'on:\n  workflow_call:\n' },
+      { filePath: '.github/workflows/release.yml', command: 'echo release', content: 'on:\n  release:\n    types: [published]\njobs:\n  site:\n    uses: ./.github/workflows/build-site.yml\n' },
+      { filePath: '.github/workflows/ci.yml', command: 'echo ci', content: 'on: [pull_request]\n# see ./.github/workflows/build-site.yml for the site build\n' },
+    ]));
+    expect(missingFormat(context)).toEqual([]);
+  });
+
+  it('keeps listing every step that runs the task, so the finding keeps its fingerprint', () => {
+    const context = makeContext([file], withSources([
+      { filePath: '.github/workflows/ci.yml', command: 'pnpm format', content: 'on: [pull_request]\n' },
+      { filePath: '.github/workflows/autofix.yml', command: 'pnpm format', content: 'on:\n  workflow_dispatch:\n' },
+    ]));
+    expect(missingFormat(context)[0]?.evidence).toHaveLength(2);
+  });
+
   it('still reports a step of a reusable workflow that a pull-request workflow calls', () => {
     const context = makeContext([file], withSources([
       { filePath: '.github/workflows/checks.yml', command: 'pnpm format', content: 'on: workflow_call\n' },

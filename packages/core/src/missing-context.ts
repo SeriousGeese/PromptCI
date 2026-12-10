@@ -245,14 +245,28 @@ function checkCredentialSurface(files: InstructionFile[]): PromptCiIssue | null 
 }
 
 /**
- * #372: a heading that names security ("## Security", "## Security Policy") is a security
- * section, whatever words its body uses (a pointer to the vulnerability-reporting policy, say).
+ * #372: a heading that names security ("## Security", "## Security Policy") over some
+ * guidance is a security section, whatever words its body uses (a pointer to the
+ * vulnerability-reporting policy, say). A heading with nothing under it, or only a
+ * placeholder ("TBD", "None"), is not.
  */
-const SECURITY_HEADING_RE = /^ {0,3}#{1,6}[ \t][^\n]*\bsecurity\b/im;
+function hasSecuritySection(content: string): boolean {
+  const lines = content.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^ {0,3}#{1,6}[ \t]/.test(lines[i]!) || !/\bsecurity\b/i.test(lines[i]!)) continue;
+    const body: string[] = [];
+    for (let j = i + 1; j < lines.length && !/^ {0,3}#{1,6}[ \t]/.test(lines[j]!); j++) {
+      if (lines[j]!.trim()) body.push(lines[j]!.trim());
+    }
+    const text = body.join(' ').replace(/^[-*+]\s+/, '');
+    if (text.split(/\s+/).length >= 2 &&!/^(?:none|tbd|todo|n\/a|coming soon)\b/i.test(text)) return true;
+  }
+  return false;
+}
 
 function checkSecurityRules(files: InstructionFile[]): PromptCiIssue | null {
   const combined = files.map((f) => f.content).join('\n');
-  const hasSecurity = SECURITY_HEADING_RE.test(combined) || SECURITY_PATTERNS.some((p) => p.test(combined));
+  const hasSecurity = hasSecuritySection(combined) || SECURITY_PATTERNS.some((p) => p.test(combined));
   if (hasSecurity) return null;
 
   return {
@@ -283,6 +297,9 @@ const SECURITY_SENSITIVE_PATTERNS = [
   // #372: "JWT" alone names a topic ("JWT attacks" in a security tool's feature list); the
   // project holds something to rotate only when a JWT secret or key is named.
   /\b(?:jwt|json\s+web\s+token)s?\s+(?:secret|(?:signing\s+|private\s+)?key)s?\b/i,
+  // A JWT signed with a shared secret or an HMAC algorithm holds a secret to rotate.
+  /\b(?:jwt|json\s+web\s+token)s?\b[^.\n]{0,80}\b(?:signed\s+with|hs(?:256|384|512)|shared\s+secret)\b/i,
+  /\b(?:hs(?:256|384|512)|shared\s+secret)\b[^.\n]{0,80}\b(?:jwt|json\s+web\s+token)s?\b/i,
   /\bjwks\b/i,
   /\b(?:tls|ssl)\s+(?:cert(?:ificate)?|key)\b/i,
   /\bsigning\s+key\b/i,

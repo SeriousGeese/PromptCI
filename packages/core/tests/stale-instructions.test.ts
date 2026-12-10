@@ -388,10 +388,37 @@ describe('detectStaleInstructions — #372', () => {
     }
   });
 
+  it('still flags a workaround for a named bug, a "remove when" note, a "(temporary)" note and a hack', () => {
+    for (const text of [
+      '## Build\nThis flag is a workaround for the upstream bug in the bundler.',
+      '## Build\nWe skip the cache step. Remove this when the runner image is updated.',
+      '## Build\nPin the parser to 2.x (temporary).',
+      '## Build\nThe retry loop in the deploy script is a hack around flaky DNS.',
+      '## Build\nKeep the shim in vendor/: it is a workaround for #412.',
+    ]) {
+      const issues = detectStaleInstructions([makeFile(text)]);
+      expect(issues.length, text).toBeGreaterThan(0);
+    }
+  });
+
+  it('does not flag a rule against hacks or workarounds', () => {
+    for (const text of [
+      '## Style\nAvoid a hack when the type system can express the constraint.',
+      '## Style\nPrefer the real fix over adding a workaround for the upstream bug.',
+    ]) {
+      expect(detectStaleInstructions([makeFile(text)]), text).toEqual([]);
+    }
+  });
+
+  it('still flags a year in a linked list item when the year is not part of the link', () => {
+    const file = makeFile(`## Setup\n- As of ${yearsAgo(3)} you must run [the migration](scripts/migrate.sh) first.`);
+    expect(detectStaleInstructions([file]).length).toBeGreaterThan(0);
+  });
+
   it('does not flag the year of a talk listed with its link', () => {
     const file = makeFile(
       `## Talks\n- [Building the scanner, March ${yearsAgo(3)}](https://example.com/talks/scanner)\n` +
-      `- Devconf ${yearsAgo(2)} (video): [Rules as code](https://example.com/devconf/rules)`,
+      `- Devconf ${yearsAgo(2)} (video): [Rules as code](https://example.com/devconf/${yearsAgo(2)}/rules)`,
     );
     expect(detectStaleInstructions([file])).toEqual([]);
   });

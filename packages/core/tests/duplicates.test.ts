@@ -533,6 +533,41 @@ describe('detectDuplicates — #372 parallel pointers', () => {
     expect(detectDuplicates([file]).filter((i) => i.title.startsWith('Possible duplicate'))).toEqual([]);
   });
 
+  it('still reports the same paragraph pasted twice with only the link swapped', () => {
+    const deploy = (name: string, startLine: number, runbook: string) =>
+      makeSection({
+        filePath: '/repo/CONTRIBUTING.md',
+        heading: name,
+        startLine,
+        endLine: startLine + 2,
+        text: `### ${name}\n\nDeploy only from a green main build, announce it in the release channel first, and follow the [runbook](${runbook}).`,
+      });
+    const file = makeFile('/repo/CONTRIBUTING.md', [
+      deploy('Deploy staging', 10, 'https://example.com/runbooks/staging.md'),
+      deploy('Deploy production', 14, 'https://example.com/runbooks/production.md'),
+    ]);
+    expect(detectDuplicates([file]).filter((i) => i.title.startsWith('Possible duplicate'))).toHaveLength(1);
+  });
+
+  it('still reports longer near-copies whose every line carries a different link', () => {
+    const section = (name: string, startLine: number, host: string) =>
+      makeSection({
+        filePath: '/repo/CONTRIBUTING.md',
+        heading: name,
+        startLine,
+        endLine: startLine + 4,
+        text:
+          `### ${name}\n\nBuild the ${name.toLowerCase()} image with [the build guide](https://${host}/build).\n` +
+          `Tag it with the release version, see [tagging](https://${host}/tags).\n` +
+          `Push it to the registry, see [publishing](https://${host}/publish).`,
+      });
+    const file = makeFile('/repo/CONTRIBUTING.md', [
+      section('Server', 10, 'server.example.com'),
+      section('Worker', 16, 'worker.example.com'),
+    ]);
+    expect(detectDuplicates([file]).filter((i) => i.title.startsWith('Possible duplicate'))).toHaveLength(1);
+  });
+
   it('still reports pointer sections that link to the same page', () => {
     const file = makeFile('/repo/CONTRIBUTING.md', [
       pointer('Parser', 10, 'https://example.com/crates/GUIDE.md'),

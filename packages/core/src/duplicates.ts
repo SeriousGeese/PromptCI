@@ -146,9 +146,25 @@ const LINK_TARGET_RE = /\]\(\s*<?([^)\s>]+)(?:>|\s[^)]*)?\)|\bhttps?:\/\/[^\s)>\
  * The link targets of a section whose every body line carries a link (a pointer section),
  * or undefined when some body line is plain text, or the body is empty.
  */
+function pointerBody(section: InstructionSection): string[] {
+  return section.text.split(/\r?\n/).slice(section.heading !== undefined ? 1 : 0).map((l) => l.trim()).filter(Boolean);
+}
+
+/** The text of a pointer body with every link (label and target) removed, lowercased. */
+function proseWithoutLinks(body: string[]): string {
+  return body
+    .join(' ')
+    .replace(/\[[^\]\n]{0,300}\]\([^)\n]{0,500}\)/g, ' ')
+    .replace(/\bhttps?:\/\/[^\s)>\]]+/g, ' ')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function pointerTargets(section: InstructionSection): Set<string> | undefined {
-  const body = section.text.split(/\r?\n/).slice(section.heading !== undefined ? 1 : 0).map((l) => l.trim()).filter(Boolean);
-  if (body.length === 0) return undefined;
+  const body = pointerBody(section);
+  // Only short, link-dominated sections are pointers: at most two lines, each with a link.
+  if (body.length === 0 || body.length > 2) return undefined;
   const targets = new Set<string>();
   for (const line of body) {
     const found = [...line.matchAll(LINK_TARGET_RE)].map((m) => (m[1] ?? m[0]).toLowerCase());
@@ -161,15 +177,18 @@ function pointerTargets(section: InstructionSection): Set<string> | undefined {
 /**
  * #372: two pointer sections that link to different places. Sections like "To learn how the
  * parser works, see [its page](…/parser.md)" and the same sentence for the formatter score as
- * near-duplicates on shared words, but each points the reader somewhere else. Exact copies
- * are not affected: this is consulted only for near-duplicates.
+ * near-duplicates on shared words, but each points the reader somewhere else. Both must be
+ * short (at most two lines, each carrying a link), link to disjoint targets, and differ in
+ * their own words once the links are removed: the same paragraph pasted twice with only the
+ * link swapped is still a copy. Exact copies are not affected: this is consulted only for
+ * near-duplicates.
  */
 function areParallelPointers(a: InstructionSection, b: InstructionSection): boolean {
   const targetsA = pointerTargets(a);
   const targetsB = pointerTargets(b);
   if (!targetsA || !targetsB) return false;
   for (const target of targetsA) if (targetsB.has(target)) return false;
-  return true;
+  return proseWithoutLinks(pointerBody(a)) !== proseWithoutLinks(pointerBody(b));
 }
 
 /** True when every section in the list has the same text (see {@link sameSectionText}). */

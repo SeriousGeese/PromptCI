@@ -217,14 +217,15 @@ function workflowTriggers(content: string): Triggers | undefined {
   return events.size > 0 ? { events } : undefined;
 }
 
-const GATE_EVENTS = ['pull_request', 'pull_request_target', 'merge_group'];
+const GATE_EVENTS = ['pull_request', 'pull_request_target', 'merge_group', 'workflow_run'];
 
 /**
  * #372: whether a workflow runs on a proposed change or a push, so its steps are checks an
  * agent's work must pass. A release (a published release, or a push of tags only), a
- * schedule, a manual dispatch or a comment-triggered autofix is not. A reusable workflow
- * (`workflow_call`) gates when a gating workflow calls it. Anything this cannot read
- * counts as a gate, which keeps the old behaviour.
+ * schedule, a manual dispatch or a comment-triggered autofix is not. A `workflow_run`
+ * follow-up counts. A reusable workflow (`workflow_call`) gates unless every workflow here
+ * that calls it is a non-gate. Anything this cannot read counts as a gate, which keeps the
+ * old behaviour.
  */
 function gatingWorkflows(workflows: RepoContext['workflows']): (filePath: string) => boolean {
   const norm = (p: string) => p.replace(/\\/g, '/');
@@ -243,15 +244,28 @@ function gatingWorkflows(workflows: RepoContext['workflows']): (filePath: string
     }
     verdict.set(file, gate || (events.has('workflow_call') ? 'called' : false));
   }
-  // A called workflow gates when a gating workflow calls it; repeat for chains of calls.
+  // Local callers of each workflow: real `uses: ./.github/workflows/<name>` lines, never comments.
+  const callersOf = new Map<string, string[]>();
+  for (const [other, content] of sources) {
+    for (const line of content.split(/\r?\n/)) {
+      const target = /^\s*(?:-\s*)?uses:\s*['"]?\.\/\.github\/workflows\/([\w.-]+)/.exec(line)?.[1];
+      if (!target) continue;
+      const list = callersOf.get(target) ?? [];
+      list.push(other);
+      callersOf.set(target, list);
+    }
+  }
+  // A called workflow gates when a gating workflow calls it, or when nothing here calls it (another
+  // repository may: it can be that repository's only CI). Repeat for chains of calls.
   for (let changed = true; changed; ) {
     changed = false;
     for (const [file, v] of verdict) {
       if (v !== 'called') continue;
-      const base = file.split('/').pop()!;
-      const caller = [...sources].some(([other, content]) =>
-        verdict.get(other) === true && content.includes(`.github/workflows/${base}`));
-      if (caller) { verdict.set(file, true); changed = true; }
+      const callers = callersOf.get(file.split('/').pop()!) ?? [];
+      const next = callers.length === 0 || callers.some((c) => verdict.get(c) === true)
+        ? true
+        : callers.every((c) => verdict.get(c) === false) ? false : 'called';
+      if (next !== 'called') { verdict.set(file, next); changed = true; }
     }
   }
   return (filePath) => {
@@ -273,18 +287,22 @@ function checkMissingCiTasks(context: RepoContext): PromptCiIssue[] {
   if (workflows.files.length === 0) return [];
 
   // Collect tasks from ALL CI commands, handling && and multi-line blocks.
+  // #372: a task counts only when a gating workflow runs it, but the evidence still lists every
+  // workflow step that runs it, so a finding that stays keeps its baseline fingerprint.
   const ciTasks = new Map<CommonTask, WorkflowCommand[]>();
+  const gatedTasks = new Set<CommonTask>();
   const gates = gatingWorkflows(workflows);
   for (const wc of workflows.commands) {
-    if (!gates(wc.filePath)) continue;
     for (const task of identifyTasksInCommand(wc.command)) {
       if (!ciTasks.has(task)) ciTasks.set(task, []);
       ciTasks.get(task)!.push(wc);
+      if (gates(wc.filePath)) gatedTasks.add(task);
     }
   }
 
   const issues: PromptCiIssue[] = [];
   for (const [task, wcs] of ciTasks.entries()) {
+    if (!gatedTasks.has(task)) continue;
     if (isTaskInstructed(task, files)) continue;
 
     const sourceFiles = [...new Set(wcs.map((wc) => wc.filePath))];

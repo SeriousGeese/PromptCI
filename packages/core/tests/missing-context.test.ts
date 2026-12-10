@@ -371,6 +371,27 @@ describe('detectMissingContext — #372', () => {
     );
   });
 
+  it('does not count a security heading with nothing or a placeholder under it', () => {
+    for (const content of [
+      '## Security\n\n## Testing\nRun `pnpm test`.',
+      '## Security\nTBD\n\n## Testing\nRun `pnpm test`.',
+      '## Security\nNone yet.\n\n## Testing\nRun `pnpm test`.',
+    ]) {
+      expect(titles(content), content).toContain('No security or secret-handling rules found');
+    }
+  });
+
+  it('still asks for rotation guidance for a JWT signed with a shared secret or HS256', () => {
+    for (const content of [
+      '## Auth\nSessions use a JWT signed with a shared secret from the deploy environment. Run `pnpm test`.',
+      '## Auth\nThe API issues HS256 JWTs for the mobile client. Run `pnpm test`.',
+    ]) {
+      expect(titles(content), content).toContain(
+        'Security-sensitive project missing secret rotation / incident response guidance',
+      );
+    }
+  });
+
   it('does not count file names or name families as environment variables', () => {
     const content =
       'Read [AI_USAGE_POLICY.md](AI_USAGE_POLICY.md) and fill in PULL_REQUEST_TEMPLATE.md. ' +

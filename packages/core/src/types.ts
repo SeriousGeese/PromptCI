@@ -452,9 +452,9 @@ export type ScanInput = {
    */
   targetModel?: string;
   /**
-   * FEAT-004: force every vague-guidance finding to this severity and count it
-   * in the health score. Without it, vague guidance is an unscored info hint
-   * (#372). Surfaced as the `vagueGuidanceSeverity` config key.
+   * FEAT-004: `warning` reports every vague-guidance finding as a scored warning.
+   * Unset or `info`, vague guidance is an unscored info hint (#372). Surfaced as
+   * the `vagueGuidanceSeverity` config key.
    */
   vagueGuidanceSeverity?: 'info' | 'warning';
   /**

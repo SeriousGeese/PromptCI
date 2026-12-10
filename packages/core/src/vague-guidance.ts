@@ -14,8 +14,9 @@
  * platitudes 0.80, softer style/UX/paradigm phrases 0.75.
  *
  * A team that wants vague guidance enforced sets the `severityOverride` option
- * (the `vagueGuidanceSeverity` config key): every finding then gets that
- * severity and counts toward the health score.
+ * (the `vagueGuidanceSeverity` config key) to `warning`: every finding is then a
+ * scored warning. `info` keeps the default, an unscored info hint, so a config
+ * that set `info` to quiet the check stays quiet.
  */
 
 import * as crypto from 'node:crypto';
@@ -205,10 +206,9 @@ function issueId(section: InstructionSection): string {
 
 export type VagueGuidanceOptions = {
   /**
-   * FEAT-004: force every vague-guidance finding to this severity. Wired to the
-   * `vagueGuidanceSeverity` config key. Without it, findings are unscored info
-   * hints (#372); with it, they are scored at the chosen severity. Confidence
-   * still reflects the matched tier.
+   * FEAT-004: wired to the `vagueGuidanceSeverity` config key. `warning` reports
+   * every vague-guidance finding as a scored warning; unset or `info`, findings are
+   * unscored info hints (#372). Confidence still reflects the matched tier.
    */
   severityOverride?: 'info' | 'warning';
 };
@@ -262,7 +262,7 @@ export function detectVagueGuidance(
       issues.push({
         id: issueId(section),
         severity,
-        ...(options.severityOverride === undefined ? { tags: [UNSCORED_TAG] } : {}),
+        ...(options.severityOverride === 'warning' ? {} : { tags: [UNSCORED_TAG] }),
         category: 'vague_guidance',
         title: 'Vague guidance detected',
         summary: `This section contains guidance that may be too vague to be actionable: ${phraseList}.`,
