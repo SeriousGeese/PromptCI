@@ -32,16 +32,19 @@ into the GitHub release notes when you publish, then move them under that versio
 - **More path and command misreads removed (#373).** Following the precision audit's remaining
   rows:
   - a file a step says to remove ("**Remove `DRAFT.md` before opening the PR**") is not reported
-    as missing; "Do not remove `x.md`" still is;
-  - "the `a.toml`, `b.toml`, or `.b.toml` file" names one file by its alternatives, so a missing
-    name is not reported when another of the names exists; a list where none exists still is;
-  - a skill path the skill's own text writes under a shell variable (`$work_dir/report/diff.json`,
-    in SKILL.md or a markdown file it links in its directory) is a run-time download, not a
-    bundled file. The skill's own `scripts/`, `references/`… files are still checked, and a
-    variable that names the checkout, plugin, skill or home directory (`$REPO_ROOT`,
-    `$CLAUDE_PLUGIN_ROOT`, `$HOME`) does not count;
-  - `node dist/cli.js` and similar: a file the repository's `.gitignore` covers is build output,
-    not a missing file (the dead-reference check already read it this way);
+    as missing; "Do not remove `x.md`" and "Remove `x.md` from the index" still are;
+  - a tool's config names listed as alternatives, "the `a.toml`, `b.toml`, or `.b.toml` file":
+    a missing name whose hidden-file twin is in the list is not reported when another name in
+    the list exists beside the instruction file or at the root. Lists with mixed extensions, a
+    path, or no twin are judged name by name as before;
+  - a skill path under a run-time directory the skill's own text creates (`work_dir="$(mktemp
+    -d)"`, then `$work_dir/report/diff.json`, in SKILL.md or a markdown file it links in its
+    directory) is a download, not a bundled file. A variable the text never creates, one that
+    names the checkout, plugin, skill or home directory, and the skill's own `scripts/`,
+    `references/`… files are still checked;
+  - `node dist/cli.js` and similar: a file inside a build-output directory (`dist`, `build`,
+    `out`, `target`, `.next`, …) that `.gitignore` ignores is build output, not a missing file.
+    A rule such as `*.js` or `/scripts/` does not count;
   - `./my_project/pyproject.toml` is no longer read as a missing script either;
   - a nested instruction file such as `packages/x/AGENTS.md` places its scripts in its own
     package, so `npm run build:x` defined there no longer asks for a working directory.

@@ -32,6 +32,10 @@ reported.
 - Older releases read the `legacy.toml` or `.legacy.toml` file instead.
 - Start the watcher with `node tools/missing-watch.js`.
 - Run `./scripts/missing-setup.sh` once.
+- Remove `docs/listed.md` from the index.
+- See the `AGENTS.md`, `GUIDE.md`, or `missing-real.md` file.
+- Edit `src/ok.ts`, `gone.ts`, or `demo.toml` file.
+- Run `node tools/missing-tool.js` and `node tasks/jobs/missing-job.js`.
 
 ### Add a new template
 

@@ -44,7 +44,6 @@ import {
   isLinkLabelWithTarget,
   linkLabels,
   runtimeRootedPaths,
-  segmentSuffixes,
 } from './reference-context.js';
 
 /** A description shorter than this (after trimming) is treated as effectively empty. */
@@ -211,9 +210,11 @@ const MAX_LINKED_DOCS = 20;
 const MAX_LINKED_DOC_BYTES = 256 * 1024;
 
 /**
- * Paths the skill's text writes under a shell variable (`$work_dir/report/x.json`
- * gives `report/x.json`), from SKILL.md and the markdown files it links inside
- * its own directory, where a skill usually keeps its download steps.
+ * Paths the skill's text writes under a run-time directory it creates
+ * (`work_dir="$(mktemp -d)"` … `$work_dir/report/x.json` gives
+ * `report/x.json`), from SKILL.md and the markdown files it links inside its
+ * own directory, where a skill usually keeps its download steps. Matched
+ * whole, never as a suffix.
  */
 function skillRuntimePaths(tree: RepoTree, skillDir: string, content: string): Set<string> {
   const texts = [content];
@@ -229,7 +230,8 @@ function skillRuntimePaths(tree: RepoTree, skillDir: string, content: string): S
     const read = tree.readText(doc, { maxBytes: MAX_LINKED_DOC_BYTES });
     if (read.state === 'found') texts.push(read.content);
   }
-  return segmentSuffixes(texts.flatMap((t) => runtimeRootedPaths(t)));
+  // Read as one text: one file may create the directory another one reads from.
+  return new Set(runtimeRootedPaths(texts.join('\n')));
 }
 
 /** Every file in the repository, from one walk (same ignore list as the dead-reference search). */

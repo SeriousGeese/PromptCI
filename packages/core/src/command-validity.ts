@@ -187,23 +187,37 @@ function locate(tree: RepoTree, baseDir: string, rel: string): Lookup {
 /** One ignore checker per tree, built on first use. */
 const ignoreCheckers = new WeakMap<RepoTree, (repoRelativePath: string) => IgnoreVerdict>();
 
+/** Directory names build tools write their output to. */
+const OUTPUT_DIR_NAMES: ReadonlySet<string> = new Set([
+  'dist', 'build', 'out', 'target', '.next', '.nuxt', '.output', '.svelte-kit', '.turbo', 'coverage',
+]);
+
+/** A file name no ignore pattern for source files (`*.js`, `*.py`) matches: asks about the directory alone. */
+const DIR_PROBE = '__promptci_dir_probe__';
+
 /**
- * Whether the repository's `.gitignore` rules cover a path a command runs: a
- * build output such as `dist/cli.js` is absent from every clean checkout by
- * design. `'unreadable'` / `'unfetched'` when rules that apply were not read,
- * answered the way the dead-reference check answers them.
+ * Whether a path a command runs lies in a build-output directory that the
+ * repository's `.gitignore` rules ignore AS A DIRECTORY: `node dist/cli.js`
+ * with `dist/` ignored is absent from every clean checkout by design. A rule
+ * that matches the file another way (`*.js`, `/scripts/`) says nothing about
+ * build output, so a missing `scripts/x.js` is still reported. `'unreadable'` /
+ * `'unfetched'` when rules that apply were not read, answered the way the
+ * dead-reference check answers them.
  */
 function ignoredOutput(tree: RepoTree, baseDir: string, rel: string): IgnoreVerdict {
   const abs = withinRoot(tree, baseDir, rel);
   if (abs === null) return false;
   const repoRel = path.relative(tree.root, abs).replace(/\\/g, '/');
   if (!repoRel || repoRel.startsWith('..')) return false;
+  const segments = repoRel.split('/');
+  const outputAt = segments.slice(0, -1).findIndex((s) => OUTPUT_DIR_NAMES.has(s));
+  if (outputAt === -1) return false;
   let isIgnored = ignoreCheckers.get(tree);
   if (!isIgnored) {
     isIgnored = createGitIgnoreChecker(tree);
     ignoreCheckers.set(tree, isIgnored);
   }
-  return isIgnored(repoRel);
+  return isIgnored(`${segments.slice(0, outputAt + 1).join('/')}/${DIR_PROBE}`);
 }
 
 /**

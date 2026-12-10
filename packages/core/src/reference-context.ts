@@ -66,23 +66,35 @@ export function imperativeCreationTarget(line: string): string | undefined {
  * opening the PR**", "2. Delete `notes.tmp.md`.". The file is meant to be
  * absent, so its absence is not a broken reference. Only a code span that
  * directly follows the verb at the start of the line (after a list marker or
- * bold) counts, so "Do not remove `docs/x.md`" and "Remove the entry from
- * `docs/x.md`" are still read as references.
+ * bold) counts, and only when the instruction ends there or goes on with a
+ * time or condition clause ("before ...", "after ...", "when ..."). So "Do not
+ * remove `docs/x.md`", "Remove the entry from `docs/x.md`" and "Remove `x.md`
+ * from the index" are still read as references.
  */
 export function imperativeRemovalTarget(line: string): string | undefined {
-  const m = /^\s*(?:(?:\d+[.)]|[-*+])\s+)?(?:\*\*|__)?(?:remove|delete)\s+(?:the\s+)?`([^`\s]+)`/i.exec(line);
+  const m =
+    /^\s*(?:(?:\d+[.)]|[-*+])\s+)?(?:\*\*|__)?(?:remove|delete)\s+(?:the\s+)?`([^`\s]+)`(?:\*\*|__)?(?=\s*(?:$|[.,;:!]|-\s|(?:before|after|when|once|until|if|unless)\b))/i.exec(
+      line,
+    );
   return m?.[1];
 }
 
 /** Most names {@link alternativeFileNames} reads as one choice. */
 const MAX_ALTERNATIVES = 6;
 
+/** The extension of a bare name, `.ruff.toml` and `ruff.toml` alike: `.toml`; `''` when it has none. */
+function extensionOf(name: string): string {
+  const dot = name.replace(/^\./, '').lastIndexOf('.');
+  return dot === -1 ? '' : name.replace(/^\./, '').slice(dot).toLowerCase();
+}
+
 /**
  * Bare file names offered as alternatives for one file: "the `pyproject.toml`,
  * `tool.toml`, or `.tool.toml` file". The sentence describes whichever of the
  * names a project uses, not one file per name, so each group is returned for
- * the caller to judge as a whole. Only bare names (no directory) joined by "or"
- * and followed by the word "file" count.
+ * the caller to judge as a whole. Only bare names (no directory, so all in the
+ * same place) with one shared extension, joined by "or" and followed by the
+ * word "file", count.
  */
 export function alternativeFileNames(line: string): string[][] {
   const groups: string[][] = [];
@@ -101,11 +113,16 @@ export function alternativeFileNames(line: string): string[][] {
     }
     // A choice of names for one file is short; a longer run is a list of
     // something else, and the cap keeps the caller's per-name lookups bounded.
+    let broken = false;
     while (end > 0 && line[end - 1] === '`' && names.length <= MAX_ALTERNATIVES) {
       const open = line.lastIndexOf('`', end - 2);
       if (open < 0) break;
       const name = line.slice(open + 1, end - 1);
-      if (!/^[^`\s/\\]+$/.test(name)) break;
+      // A path in the list (`src/ok.ts`, `x.ts`, or `y.ts` file): not one place.
+      if (!/^[^`\s/\\]+$/.test(name)) {
+        broken = true;
+        break;
+      }
       names.push(name); // read backwards; reversed below
       end = open;
       skipSpace();
@@ -113,28 +130,58 @@ export function alternativeFileNames(line: string): string[][] {
       end--;
       skipSpace();
     }
-    if (names.length >= 2 && names.length <= MAX_ALTERNATIVES) groups.push(names.reverse());
+    if (broken || names.length < 2 || names.length > MAX_ALTERNATIVES) continue;
+    const ext = extensionOf(names[0]!);
+    if (names.every((n) => extensionOf(n) === ext)) groups.push(names.reverse());
   }
   return groups;
 }
 
 /**
- * Paths a text writes under a shell variable: `$work_dir/report/diff.json`
- * yields `report/diff.json`. A skill that downloads a bundle into
- * `$work_dir/report` and later says "read `report/diff.json`" means the
- * run-time copy, not a file bundled with the skill.
+ * The hidden-file twin of a bare name in its own list: `.tool.toml` for
+ * `tool.toml` and the other way round. A list that offers both forms is a
+ * tool's config file names, the one shape {@link alternativeFileNames} groups
+ * are trusted for.
+ */
+export function hasDotTwin(name: string, group: readonly string[]): boolean {
+  const twin = name.startsWith('.') ? name.slice(1) : `.${name}`;
+  return group.includes(twin);
+}
+
+/**
+ * Paths a skill's text writes under a run-time directory it creates: with
+ * `work_dir="$(mktemp -d)"` or `mkdir -p "$work_dir"` in the same text,
+ * `$work_dir/report/diff.json` yields `report/diff.json`. A skill that
+ * downloads into that directory and later says "read `report/diff.json`" means
+ * the run-time copy, not a file bundled with the skill. A variable the text
+ * never creates (`$APP_DIR/src/x.ts`) may point anywhere, the checkout
+ * included, so its paths are not returned.
  */
 export function runtimeRootedPaths(text: string): string[] {
+  const created = createdDirVariables(text);
+  if (created.size === 0) return [];
   const out: string[] = [];
   for (const m of text.matchAll(/\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))\/([\w.\-/]+)/g)) {
+    const variable = m[1] ?? m[2]!;
     // `$REPO_ROOT/docs/x.md`, `$CLAUDE_PLUGIN_ROOT/scripts/x.py`, `$HOME/...`:
     // a variable that names the checkout, the skill or a home directory points
     // at files that should exist, not at a run-time download.
-    if (namesCheckout(m[1] ?? m[2]!)) continue;
+    if (!created.has(variable) || namesCheckout(variable)) continue;
     const rel = m[3]!.replace(/[./]+$/, '');
     if (rel) out.push(rel);
     if (out.length >= MAX_RUNTIME_PATHS) break;
   }
+  return out;
+}
+
+/**
+ * Variables a text sets to a new directory: `name="$(mktemp -d ...)"`,
+ * `name=$(mktemp ...)`, `mkdir [-p] "$name"`.
+ */
+function createdDirVariables(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const m of text.matchAll(/\b([A-Za-z_]\w*)=["']?\$\(\s*mktemp\b/g)) out.add(m[1]!);
+  for (const m of text.matchAll(/\bmkdir\s+(?:-[A-Za-z]+\s+)*["']?\$\{?([A-Za-z_]\w*)\}?["']?(?=[\s;&|)]|$)/gm)) out.add(m[1]!);
   return out;
 }
 
@@ -152,24 +199,8 @@ function namesCheckout(variable: string): boolean {
     .some((word) => CHECKOUT_VAR_WORDS.has(word));
 }
 
-/** Most run-time paths read from one text: bounds the suffix set a hostile file can build. */
+/** Most run-time paths read from one text: bounds what a hostile file can build. */
 const MAX_RUNTIME_PATHS = 200;
-
-/**
- * Every segment-boundary suffix of `paths`: `a/b/c.json` gives `a/b/c.json`,
- * `b/c.json` and `c.json`. A reference in the set ends one of the paths.
- */
-export function segmentSuffixes(paths: readonly string[]): Set<string> {
-  const out = new Set<string>();
-  for (const p of paths) {
-    for (let at = -1; ; at = p.indexOf('/', at + 1)) {
-      const suffix = p.slice(at + 1);
-      if (suffix) out.add(suffix);
-      if (p.indexOf('/', at + 1) === -1) break;
-    }
-  }
-  return out;
-}
 
 /**
  * Version and date placeholders: `changelogs/0.MINOR.x.md`,

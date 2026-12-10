@@ -10,13 +10,13 @@ import { describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
 import {
   alternativeFileNames,
+  hasDotTwin,
   hasTemplateSegment,
   imperativeCreationTarget,
   imperativeRemovalTarget,
   isLinkLabelWithTarget,
   namesUnderTemplatedDir,
   runtimeRootedPaths,
-  segmentSuffixes,
 } from '../src/reference-context.js';
 
 const FIXTURE = path.resolve(
@@ -68,6 +68,11 @@ describe('reference-context helpers', () => {
     expect(imperativeRemovalTarget('2. Delete the `notes/tmp.md`.')).toBe('notes/tmp.md');
     expect(imperativeRemovalTarget('Do not remove `docs/keep.md`.')).toBeUndefined();
     expect(imperativeRemovalTarget('Remove the entry from `docs/list.md`.')).toBeUndefined();
+    // Second-pass review: the instruction must end at the span or go on with a time or condition.
+    expect(imperativeRemovalTarget('1. Remove `f.md` from the index, it must exist.')).toBeUndefined();
+    expect(imperativeRemovalTarget('- Remove `a.md` and read `b.md`.')).toBeUndefined();
+    expect(imperativeRemovalTarget('Delete `c.md`, then see `d.md`.')).toBe('c.md');
+    expect(imperativeRemovalTarget('Remove `g.md` after copying it.')).toBe('g.md');
   });
 
   it('groups bare names offered as alternatives for one file', () => {
@@ -75,6 +80,14 @@ describe('reference-context helpers', () => {
       ['a.toml', 'b.toml', '.b.toml'],
     ]);
     expect(alternativeFileNames('Use a `x.toml` or `y.toml` file.')).toEqual([['x.toml', 'y.toml']]);
+    // Second-pass review: mixed extensions, or a path anywhere in the list, is no group.
+    expect(alternativeFileNames('Read `package.json` or `needs-this.md` file.')).toEqual([]);
+    expect(alternativeFileNames('Edit `src/ok.ts`, `gone.ts`, or `package.json` file.')).toEqual([]);
+    expect(alternativeFileNames('Edit `src/ok.ts`, `gone.ts`, or `other.ts` file.')).toEqual([]);
+    // Only a name whose hidden-file twin is listed is judged against the others.
+    expect(hasDotTwin('.b.toml', ['a.toml', 'b.toml', '.b.toml'])).toBe(true);
+    expect(hasDotTwin('b.toml', ['a.toml', 'b.toml', '.b.toml'])).toBe(true);
+    expect(hasDotTwin('missing-real.md', ['README.md', 'CONTRIBUTING.md', 'missing-real.md'])).toBe(false);
     // Not a choice of names for one file: no "or", no "file", or a path.
     expect(alternativeFileNames('Read `a.md` or `b.md` first.')).toEqual([]);
     expect(alternativeFileNames('The `a.toml` and `b.toml` file pair.')).toEqual([]);
@@ -83,19 +96,15 @@ describe('reference-context helpers', () => {
     expect(alternativeFileNames(`${'`a.toml`, '.repeat(10)}or \`b.toml\` file`)).toEqual([]);
   });
 
-  it('reads paths written under a shell variable', () => {
-    const paths = runtimeRootedPaths('Unzip into `$out/bundle`, then open `${out}/bundle/diff.json`.');
-    expect(paths).toEqual(['bundle', 'bundle/diff.json']);
-    const suffixes = segmentSuffixes(paths);
-    expect(suffixes.has('bundle/diff.json')).toBe(true);
-    expect(suffixes.has('diff.json')).toBe(true);
-    expect(suffixes.has('bundle/other.json')).toBe(false);
-    expect(suffixes.has('le/diff.json')).toBe(false);
-    // Variables that name the checkout, a plugin or skill, or home point at real files.
-    expect(
-      runtimeRootedPaths('$REPO_ROOT/a.md ${CLAUDE_PLUGIN_ROOT}/b.md $GITHUB_WORKSPACE/c.md $projectDir/d.md $HOME/e.md'),
-    ).toEqual([]);
-    expect(runtimeRootedPaths('$report_dir/x.json')).toEqual(['x.json']);
+  it('reads paths only under a run-time directory the text creates', () => {
+    const made = 'out="$(mktemp -d)"\nUnzip into `$out/bundle`, then open `${out}/bundle/diff.json`.';
+    expect(runtimeRootedPaths(made)).toEqual(['bundle', 'bundle/diff.json']);
+    expect(runtimeRootedPaths('mkdir -p "$stage"\ncp x "$stage/a/b.json"')).toEqual(['a/b.json']);
+    // Second-pass review: a variable nothing creates may be the checkout.
+    expect(runtimeRootedPaths('Read `$APP_DIR/src/gone.ts`.')).toEqual([]);
+    expect(runtimeRootedPaths('out=$(mktemp -d)\n$other/x.json')).toEqual([]);
+    // Variables that name the checkout, a plugin or skill, or home point at real files, created or not.
+    expect(runtimeRootedPaths('REPO_ROOT=$(mktemp -d)\n$REPO_ROOT/a.md')).toEqual([]);
   });
 });
 
@@ -113,21 +122,26 @@ describe('fixture-reference-shapes', () => {
     expect(deadRefs).toEqual([
       '.legacy.toml',
       '1.2.x.md',
+      'GUIDE.md',
       'NAME.md',
       'PATCH-NOTES.md',
       'base.md',
       'gone.md',
       'keep-me.md',
       'legacy.toml',
+      'listed.md',
       'missing-guide.md',
+      'missing-real.md',
       'missing-setup.sh',
       'missing.json',
+      'ok.ts',
     ]);
     expect(skillRefs).toEqual([
       'reactivity/removed.js',
       'report-bundle/baseline.json',
       'scripts/collect.py',
       'scripts/prepare.py',
+      'src/gone.ts',
       'support/helper.py',
     ]);
   });
@@ -140,6 +154,8 @@ describe('fixture-reference-shapes', () => {
       .sort();
     expect(commands).toEqual([
       'AGENTS.md: Possible reference to missing command or file: `./scripts/missing-setup.sh`',
+      'AGENTS.md: Possible reference to missing command or file: `node tasks/jobs/missing-job.js`',
+      'AGENTS.md: Possible reference to missing command or file: `node tools/missing-tool.js`',
       'AGENTS.md: Possible reference to missing command or file: `node tools/missing-watch.js`',
       'packages/widget/AGENTS.md: Command may need a working directory: `npm run lint:assets`',
       'packages/widget/AGENTS.md: Possible reference to missing command or file: `npm run build:assets`',

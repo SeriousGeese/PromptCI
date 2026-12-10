@@ -48,6 +48,7 @@ import type { Lookup } from './repo-tree.js';
 import { forwardIndexOf } from './linear-text.js';
 import {
   alternativeFileNames,
+  hasDotTwin,
   hasTemplateSegment,
   imperativeCreationTarget,
   imperativeRemovalTarget,
@@ -994,7 +995,9 @@ function collectRefs(
       alternativesByLine.set(item.line, byName);
     }
     const group = byName.get(item.ref);
-    if (group) item.alternatives = group.filter((name) => name !== item.ref);
+    // Only a name whose hidden-file twin is in the same list (`.x.toml` beside
+    // `x.toml`): a list of config names for one tool, not of separate files.
+    if (group && hasDotTwin(item.ref, group)) item.alternatives = group.filter((name) => name !== item.ref);
   }
   return found.filter(({ ref, line }) => {
     if (templatedOutputs.has(ref)) return false;
@@ -1534,11 +1537,13 @@ export function detectDeadReferences(
       };
       const confidence = judgeReference(ref, kind, codeSpan ?? false, fileDir, ctx, importLine === true);
       if (confidence === null) continue;
-      // A name the line offers in its place exists: the line describes a kind of
-      // file, not each of these. A list where no name resolves is still reported.
+      // A name the line offers in its place exists where this one would be (the
+      // file's directory or the root, never "anywhere by name": not a code span
+      // to the judge): the line describes one file. A list where no name
+      // resolves there is still reported.
       if (
         confidence !== UNJUDGED &&
-        alternatives?.some((alt) => judgeReference(alt, 'file', true, fileDir, ctx!) === null)
+        alternatives?.some((alt) => judgeReference(alt, 'file', false, fileDir, ctx!) === null)
       ) {
         continue;
       }

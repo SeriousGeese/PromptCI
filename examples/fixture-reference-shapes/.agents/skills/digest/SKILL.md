@@ -13,3 +13,4 @@ Still broken (must be reported):
 - Compare it with `report-bundle/baseline.json`.
 - Prepare the bundle with `scripts/prepare.py`, which the skill ships as
   `$CLAUDE_SKILL_DIR/scripts/prepare.py`.
+- Read `src/gone.ts` for the parser.
