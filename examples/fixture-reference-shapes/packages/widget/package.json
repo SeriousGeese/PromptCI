@@ -1,0 +1,7 @@
+{
+  "name": "widget",
+  "private": true,
+  "scripts": {
+    "build:assets": "node build-assets.js"
+  }
+}

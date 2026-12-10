@@ -38,7 +38,13 @@ import { createGitIgnoreChecker } from './gitignore.js';
 import type { IgnoreVerdict } from './gitignore.js';
 import { treeFor } from './repo-tree.js';
 import type { RepoTree } from './repo-tree.js';
-import { imperativeCreationTarget, isLinkLabelWithTarget, linkLabels } from './reference-context.js';
+import {
+  imperativeCreationTarget,
+  imperativeRemovalTarget,
+  isLinkLabelWithTarget,
+  linkLabels,
+  runtimeRootedPaths,
+} from './reference-context.js';
 
 /** A description shorter than this (after trimming) is treated as effectively empty. */
 const MIN_DESCRIPTION_CHARS = 12;
@@ -199,6 +205,35 @@ function resolvesAsRepoSuffix(
   return complete ? false : 'unknown';
 }
 
+/** Linked documents read per skill when looking for run-time paths: bounded so a skill cannot fan a scan out. */
+const MAX_LINKED_DOCS = 20;
+const MAX_LINKED_DOC_BYTES = 256 * 1024;
+
+/**
+ * Paths the skill's text writes under a run-time directory it creates
+ * (`work_dir="$(mktemp -d)"` … `$work_dir/report/x.json` gives
+ * `report/x.json`), from SKILL.md and the markdown files it links inside its
+ * own directory, where a skill usually keeps its download steps. Matched
+ * whole, never as a suffix.
+ */
+function skillRuntimePaths(tree: RepoTree, skillDir: string, content: string): Set<string> {
+  const texts = [content];
+  const linked = new Set<string>();
+  for (const m of content.matchAll(/\]\(<?([^()\s<>#]+\.md)(?:#[^()\s]*)?>?\)/gi)) {
+    const target = m[1]!;
+    if (target.startsWith('/') || target.includes('..') || /^[a-z][a-z0-9+.-]*:/i.test(target)) continue;
+    linked.add(path.posix.join(skillDir, target.replace(/^\.\//, '')));
+    if (linked.size >= MAX_LINKED_DOCS) break;
+  }
+  for (const doc of linked) {
+    // Through the scan's tree: size-capped, and a link out of the repository is not followed.
+    const read = tree.readText(doc, { maxBytes: MAX_LINKED_DOC_BYTES });
+    if (read.state === 'found') texts.push(read.content);
+  }
+  // Read as one text: one file may create the directory another one reads from.
+  return new Set(runtimeRootedPaths(texts.join('\n')));
+}
+
 /** Every file in the repository, from one walk (same ignore list as the dead-reference search). */
 function repoFiles(tree: RepoTree): { paths: string[]; complete: boolean } {
   const { entries, complete } = walk(tree, ['**/*'], true);
@@ -346,6 +381,10 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
     // repo root. A leading slash (`/Docs/contract.md`) means repo root.
     const skillDir = toPosix(path.dirname(filePath));
     const bodyLines = content.split(/\r?\n/);
+    // Paths the skill's own text writes under a shell variable, read only when a
+    // reference would otherwise be reported.
+    let runtimePaths: Set<string> | undefined;
+    const runtimePathsOf = (): Set<string> => (runtimePaths ??= skillRuntimePaths(tree, skillDir, content));
     for (const { ref, line } of extractFileRefs(content)) {
       // Files that are not part of a checkout by nature: the reader's home
       // directory, run-time paths (`$RUN/session.log`, #345), git internals,
@@ -363,8 +402,14 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
       const lineText = bodyLines[line - 1] ?? '';
       if (isCommitProhibition(lineText, ref)) continue;
       // "Create `.github/workflows/security.yml`:" — a file the skill has the agent write.
-      const created = imperativeCreationTarget(lineText) ?? creationTarget(lineText);
+      // "Remove `notes/draft.md` before you finish" — a file the skill wants gone.
+      const created = imperativeCreationTarget(lineText) ?? creationTarget(lineText) ?? imperativeRemovalTarget(lineText);
       if (created !== undefined && created.replace(/^\.\//, '') === ref.replace(/^\.\//, '')) continue;
+      // `report/diff.json` where the skill downloads into `$work_dir/report`: the
+      // run-time copy, not a bundled file. The skill's own `scripts/`,
+      // `references/`… files are always checked, whatever a variable points at.
+      const firstSegment = ref.replace(/^\.\//, '').split('/')[0]!.toLowerCase();
+      if (!BUNDLE_DIRS.has(firstSegment) && runtimePathsOf().has(ref.replace(/^\.\//, ''))) continue;
       // `reactivity/batch.js` for `packages/x/src/internal/reactivity/batch.js`: a
       // shortened path to a file this repository has, not a missing one.
       const suffix = resolvesAsRepoSuffix(files, ref, skillDirs);

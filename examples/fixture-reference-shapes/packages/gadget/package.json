@@ -1,0 +1,7 @@
+{
+  "name": "gadget",
+  "private": true,
+  "scripts": {
+    "lint:assets": "node lint-assets.js"
+  }
+}
