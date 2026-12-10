@@ -125,6 +125,17 @@ describe('version conflicts (#371)', () => {
     ]);
   });
 
+  it('does not read a fact about a release as a Node.js version (#380)', () => {
+    expect(versions('No dependencies: `node:sqlite` is built into Node 18.', '- Node 20 on every host.')).toEqual([]);
+    expect(versions('### Adding a Node\n1. Create the directory.', '- Node 20 on every host.')).toEqual([]);
+  });
+
+  it('still reports Node 18 against Node 20 across files, including "built on" and "ships with" (#380)', () => {
+    for (const a of ['Use Node 18.', 'The release image is built on Node 18.', 'The release image ships with Node 18.']) {
+      expect(versions(a, '- Node 20 on every host.').map((i) => i.title), a).toEqual(['Version conflict: Node.js (18 vs 20)']);
+    }
+  });
+
   it('compares major versions only, so Python 3.10 and 3.12 do not conflict (unchanged)', () => {
     expect(versions('Target Python 3.10.', 'Target Python 3.12.')).toEqual([]);
   });
@@ -140,6 +151,21 @@ describe('conflict scope fixtures (#371)', () => {
 
   it('fixture-conflict-scope-clean: no conflict', async () => {
     expect(await conflictTitles('fixture-conflict-scope-clean')).toEqual([]);
+  });
+
+  it('fixture-node-version-phrase: the Node.js near misses are reported (#380)', async () => {
+    const issues = (await scan({ repoPath: fixture('fixture-node-version-phrase') })).issues;
+    expect(issues.filter((i) => i.category === 'conflict').map((i) => `${i.severity} ${i.title}`)).toEqual([
+      'high Version conflict: Node.js (18 vs 20)',
+    ]);
+    expect(issues.filter((i) => i.id.startsWith('manifest-node-version-mismatch')).map((i) => i.id)).toEqual([
+      'manifest-node-version-mismatch:AGENTS.md:18',
+    ]);
+  });
+
+  it('fixture-node-version-phrase-clean: no Node.js version finding (#380)', async () => {
+    const issues = (await scan({ repoPath: fixture('fixture-node-version-phrase-clean') })).issues;
+    expect(issues.filter((i) => i.category === 'conflict' || i.id.startsWith('manifest-node-version-mismatch'))).toEqual([]);
   });
 
   it('fixture-mirrored-drift: the drifted rule is reported once, not again by a second pair', async () => {

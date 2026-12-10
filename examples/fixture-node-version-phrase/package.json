@@ -1,0 +1,8 @@
+{
+  "name": "node-version-phrase-fixture",
+  "version": "0.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}

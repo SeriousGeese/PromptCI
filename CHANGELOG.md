@@ -14,6 +14,19 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Fewer false Node.js version findings (#380).** The `engines.node` check and the Node.js rows of
+  the version-conflict check now read a version the same way:
+  - the `engines.node` check takes the #371 rule from the conflict checks: the number belongs to
+    "Node" only on the same line or across one hard wrap inside a paragraph. A heading ending in
+    "a New Node" followed by a numbered list item `1.` no longer reads as "Node 1";
+  - both checks treat "built into Node 24", like "added in Node 18", as a fact about that release,
+    not the version the project needs. "Built on Node 18", "built with Node 18" and "ships with
+    Node 18" are still read as versions;
+  - the `promptci fix` rewrite leaves those mentions alone too.
+
+  A Node.js version below `engines.node` on its line or across a hard wrap, and two files naming
+  different Node.js majors, are still reported.
+
 - **Fewer false conflict findings.** The detector precision audit found every conflict finding
   on the audited repositories misread (#371). The conflict checks now:
   - treat "don't use X to do Y" as a prohibition for that purpose, like "don't use X for Y", so
