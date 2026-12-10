@@ -29,9 +29,11 @@ export function numberInSamePhrase(content: string, m: RegExpExecArray): boolean
  * a fact about that release rather than the version the project targets: "deprecated in Go 1.16",
  * "added in Node 18", "`node:sqlite` is built into Node 24". Only these phrases directly before the
  * name; "built on Node 18", "built with Node 18" and "the image ships with Node 18" still state
- * the version in use. Reads a bounded window, so a long line costs nothing extra.
+ * the version in use. The phrase may be one token away ("added in `Node 18`"), but not across the
+ * end of a sentence or clause: "removed in March. Node 18 is required." still states a version.
+ * Reads a bounded window, so a long line costs nothing extra.
  */
 export function isReleaseFact(content: string, index: number): boolean {
   const preceding = content.slice(Math.max(0, index - 50), index).toLowerCase();
-  return /\b(?:(?:deprecated|removed|introduced|added)\s+in|built\s+into)\s+\S*\s*$/.test(preceding);
+  return /\b(?:(?:deprecated|removed|introduced|added)\s+in|built\s+into)\s+[^\s.!?;:,]*\s*$/.test(preceding);
 }

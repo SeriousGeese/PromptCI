@@ -663,6 +663,10 @@ describe('detectManifestConsistency — JS/TS specific detectors', () => {
       expect(nodeMismatches('The release image is built on Node 18.')).toEqual(says18);
       expect(nodeMismatches('The release image is built with Node 18.')).toEqual(says18);
       expect(nodeMismatches('The release image ships with Node 18.')).toEqual(says18);
+      // A release-fact phrase in the sentence before does not reach the next one.
+      expect(nodeMismatches('The flag was removed in March. Node 18 is required.')).toEqual(says18);
+      expect(nodeMismatches('Caching was added in v2.\nNode 18 is required.')).toEqual(says18);
+      expect(nodeMismatches('Logging was added in 2024; Node 18 is required.')).toEqual(says18);
       // Unchanged: a fact the release states after the version is still read (no preceding phrase).
       expect(nodeMismatches('Node 18 added native fetch, so no polyfill is needed.')).toEqual(says18);
     });
