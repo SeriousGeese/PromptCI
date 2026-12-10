@@ -60,6 +60,28 @@ into the GitHub release notes when you publish, then move them under that versio
   variable, or a destination held in `$1` or an unset variable is still reported. The check still
   looks at one file at a time.
 
+- **Credential exfiltration: loopback-only scripts drop to `warning` (#381).** A skill script
+  that copies the environment into a child process it starts, and only talks to `localhost`,
+  `127.0.0.0/8`, `::1` or `0.0.0.0`, was reported at `high` as a possible credential-exfiltration
+  path. It is still reported, but at `warning`, with evidence saying every destination found is
+  local and asking you to confirm nothing else is reached. This is a downgrade, not a removal: a
+  destination the checks cannot read (a URL in a variable, read from a file or config) can sit
+  beside a loopback call.
+
+  The downgrade applies only when the file shows it reaches loopback alone:
+  - at least one loopback destination;
+  - no other URL, scheme-relative URL or quoted host name anywhere in the file (quoted file names
+    such as `"server.js"` aside);
+  - every `curl`/`nc`/`scp`/`ssh`/socket/SMTP call aimed at loopback, checked per command segment;
+  - no DNS lookup, decoder (`base64`, hex, `chr`, a reversed string), proxy setting, publish or
+    push (`git push`, `npm publish`, `gh gist`);
+  - no command-line parsing in a Python/JS/Ruby script;
+  - no network call that takes its destination from the environment on the same line.
+
+  Everything else stays `high`: a remote send next to a localhost call, a lookalike host such as
+  `localhost.evil.example`, a URL built from a host variable, `$1` or an unset variable, a
+  dotless host after `nc`. The check still looks at one file at a time.
+
 - **Fewer false conflict findings.** The detector precision audit found every conflict finding
   on the audited repositories misread (#371). The conflict checks now:
   - treat "don't use X to do Y" as a prohibition for that purpose, like "don't use X for Y", so
