@@ -13,6 +13,9 @@ import { htmlCommentLines } from './sample-text.js';
 import { commandContext, directoryTokens, lineStructure } from './command-context.js';
 import type { CommandContext, LineStructure } from './command-context.js';
 import type { Lookup, UncheckedRef } from './repo-tree.js';
+import { createGitIgnoreChecker } from './gitignore.js';
+import type { IgnoreVerdict } from './gitignore.js';
+import { hasTemplateSegment } from './reference-context.js';
 
 /**
  * Command Validity Detector
@@ -179,6 +182,28 @@ function withinRoot(tree: RepoTree, fromDir: string, rel: string): string | null
 function locate(tree: RepoTree, baseDir: string, rel: string): Lookup {
   const abs = withinRoot(tree, baseDir, rel);
   return abs === null ? { state: 'outside' } : tree.lookup(abs);
+}
+
+/** One ignore checker per tree, built on first use. */
+const ignoreCheckers = new WeakMap<RepoTree, (repoRelativePath: string) => IgnoreVerdict>();
+
+/**
+ * True when the repository's `.gitignore` rules cover a path a command runs, or
+ * when rules that apply could not be read (the dead-reference and skill checks
+ * stay silent there too): a build output such as `dist/cli.js` is absent from
+ * every clean checkout by design.
+ */
+function ignoredOutput(tree: RepoTree, baseDir: string, rel: string): boolean {
+  const abs = withinRoot(tree, baseDir, rel);
+  if (abs === null) return false;
+  const repoRel = path.relative(tree.root, abs).replace(/\\/g, '/');
+  if (!repoRel || repoRel.startsWith('..')) return false;
+  let isIgnored = ignoreCheckers.get(tree);
+  if (!isIgnored) {
+    isIgnored = createGitIgnoreChecker(tree);
+    ignoreCheckers.set(tree, isIgnored);
+  }
+  return isIgnored(repoRel) !== false;
 }
 
 /**
@@ -1337,8 +1362,12 @@ function validateSegment(
     // find the actual script/file argument.
     const filePart = parts[firstNonFlagArgIndex(parts)];
     if (filePart && isLikelyFilePath(filePart)) {
+      const found = locate(tree, baseDir, filePart);
+      // `node dist/cli.js` after a build: the repository's own ignore rules say
+      // the file is generated, so a checkout without it is not missing anything.
+      if (found.state === 'missing' && ignoredOutput(tree, baseDir, filePart)) return null;
       const verdict = missingUnless(
-        locate(tree, baseDir, filePart),
+        found,
         `File "${filePart}" referenced by "${tool}" does not appear to exist in the repository`,
       );
       if (verdict !== null) return verdict;
@@ -1358,6 +1387,8 @@ function validateSegment(
 
   // ── Direct script invocations: ./scripts/foo.sh ───────────────────────────
   if (baseDir && (tool.startsWith('./') || tool.startsWith('../'))) {
+    // `./my_project/pyproject.toml`: an example project's file, not one of this checkout.
+    if (hasTemplateSegment(tool)) return null;
     const found = locate(tree, baseDir, tool);
     // pcic-2b6.8: a bare `./src` or `./docs/` in an inline code span is a
     // directory mention, not a script invocation — it is dead-references' to
@@ -1493,10 +1524,14 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
       const blockDirs = (): string[] =>
         blockCd.dir !== null && blockCd.dir !== '.' ? resolveHintDirs([blockCd.dir], nearDir, tree) : [];
       let hints: string[] | undefined;
+      // A nested instruction file (`packages/x/AGENTS.md`) documents the package
+      // it sits in, so its own directory places a script as a named one would,
+      // the way the `make` check reads the Makefile beside it.
+      const ownDir = nearDir !== '.' ? [nearDir] : [];
       const hintDirs = (): string[] =>
         (hints ??=
           cwd === '.'
-            ? [...new Set([...blockDirs(), ...resolveHintDirs(directoryTokens(framingOf().text), nearDir, tree)])]
+            ? [...new Set([...ownDir, ...blockDirs(), ...resolveHintDirs(directoryTokens(framingOf().text), nearDir, tree)])]
             : []);
       const error = validateSegment(cmd.text, context, cwd, (name) => evaluated.add(`${cmd.line}:${name}`), {
         fenced: cmd.fenced === true,

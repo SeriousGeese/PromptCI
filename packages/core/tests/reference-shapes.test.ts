@@ -9,10 +9,14 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
 import {
+  alternativeFileNames,
   hasTemplateSegment,
   imperativeCreationTarget,
+  imperativeRemovalTarget,
   isLinkLabelWithTarget,
+  isSuffixOfAny,
   namesUnderTemplatedDir,
+  runtimeRootedPaths,
 } from '../src/reference-context.js';
 
 const FIXTURE = path.resolve(
@@ -58,6 +62,35 @@ describe('reference-context helpers', () => {
     expect(namesUnderTemplatedDir('Before `runs/<run>/`? no: `a.md` first')).toEqual(['a.md']);
     expect(namesUnderTemplatedDir('`report.md` is written to `runs/`')).toEqual([]);
   });
+
+  it('finds a file a step asks the reader to remove, only right after the verb', () => {
+    expect(imperativeRemovalTarget('- **Remove `DRAFT.md` before opening the PR** - then push.')).toBe('DRAFT.md');
+    expect(imperativeRemovalTarget('2. Delete the `notes/tmp.md`.')).toBe('notes/tmp.md');
+    expect(imperativeRemovalTarget('Do not remove `docs/keep.md`.')).toBeUndefined();
+    expect(imperativeRemovalTarget('Remove the entry from `docs/list.md`.')).toBeUndefined();
+  });
+
+  it('groups bare names offered as alternatives for one file', () => {
+    expect(alternativeFileNames('Read the `a.toml`, `b.toml`, or `.b.toml` file nearest the source.')).toEqual([
+      ['a.toml', 'b.toml', '.b.toml'],
+    ]);
+    expect(alternativeFileNames('Use a `x.toml` or `y.toml` file.')).toEqual([['x.toml', 'y.toml']]);
+    // Not a choice of names for one file: no "or", no "file", or a path.
+    expect(alternativeFileNames('Read `a.md` or `b.md` first.')).toEqual([]);
+    expect(alternativeFileNames('The `a.toml` and `b.toml` file pair.')).toEqual([]);
+    expect(alternativeFileNames('The `docs/a.md` or `docs/b.md` file.')).toEqual([]);
+    // A long run is a list of something else, not one file's names.
+    expect(alternativeFileNames(`${'`a.toml`, '.repeat(10)}or \`b.toml\` file`)).toEqual([]);
+  });
+
+  it('reads paths written under a shell variable', () => {
+    const paths = runtimeRootedPaths('Unzip into `$out/bundle`, then open `${out}/bundle/diff.json`.');
+    expect(paths).toEqual(['bundle', 'bundle/diff.json']);
+    expect(isSuffixOfAny('bundle/diff.json', paths)).toBe(true);
+    expect(isSuffixOfAny('diff.json', paths)).toBe(true);
+    expect(isSuffixOfAny('bundle/other.json', paths)).toBe(false);
+    expect(isSuffixOfAny('le/diff.json', paths)).toBe(false);
+  });
 });
 
 describe('fixture-reference-shapes', () => {
@@ -71,7 +104,37 @@ describe('fixture-reference-shapes', () => {
       .filter((i) => i.title.includes('bundled file'))
       .flatMap((i) => i.evidence.filter((e) => e.startsWith('Reference: ')).map((e) => e.slice('Reference: '.length)))
       .sort();
-    expect(deadRefs).toEqual(['1.2.x.md', 'NAME.md', 'PATCH-NOTES.md', 'base.md', 'gone.md', 'missing-guide.md', 'missing.json']);
-    expect(skillRefs).toEqual(['reactivity/removed.js', 'scripts/collect.py', 'support/helper.py']);
+    expect(deadRefs).toEqual([
+      '.legacy.toml',
+      '1.2.x.md',
+      'NAME.md',
+      'PATCH-NOTES.md',
+      'base.md',
+      'gone.md',
+      'keep-me.md',
+      'legacy.toml',
+      'missing-guide.md',
+      'missing-setup.sh',
+      'missing.json',
+    ]);
+    expect(skillRefs).toEqual([
+      'reactivity/removed.js',
+      'report-bundle/baseline.json',
+      'scripts/collect.py',
+      'support/helper.py',
+    ]);
+  });
+
+  it('reports only the genuinely broken commands', async () => {
+    const report = await scan({ repoPath: FIXTURE });
+    const commands = report.issues
+      .filter((i) => i.id.startsWith('cmd-validity-'))
+      .map((i) => `${path.relative(FIXTURE, i.locations?.[0]?.filePath ?? '').replace(/\\/g, '/')}: ${i.title}`)
+      .sort();
+    expect(commands).toEqual([
+      'AGENTS.md: Possible reference to missing command or file: `./scripts/missing-setup.sh`',
+      'AGENTS.md: Possible reference to missing command or file: `node tools/missing-watch.js`',
+      'packages/widget/AGENTS.md: Command may need a working directory: `npm run lint:assets`',
+    ]);
   });
 });

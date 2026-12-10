@@ -62,6 +62,84 @@ export function imperativeCreationTarget(line: string): string | undefined {
 }
 
 /**
+ * The file a step tells the reader to remove: "**Remove `DRAFT.md` before
+ * opening the PR**", "2. Delete `notes.tmp.md`.". The file is meant to be
+ * absent, so its absence is not a broken reference. Only a code span that
+ * directly follows the verb at the start of the line (after a list marker or
+ * bold) counts, so "Do not remove `docs/x.md`" and "Remove the entry from
+ * `docs/x.md`" are still read as references.
+ */
+export function imperativeRemovalTarget(line: string): string | undefined {
+  const m = /^\s*(?:(?:\d+[.)]|[-*+])\s+)?(?:\*\*|__)?(?:remove|delete)\s+(?:the\s+)?`([^`\s]+)`/i.exec(line);
+  return m?.[1];
+}
+
+/** Most names {@link alternativeFileNames} reads as one choice. */
+const MAX_ALTERNATIVES = 6;
+
+/**
+ * Bare file names offered as alternatives for one file: "the `pyproject.toml`,
+ * `tool.toml`, or `.tool.toml` file". The sentence describes whichever of the
+ * names a project uses, not one file per name, so each group is returned for
+ * the caller to judge as a whole. Only bare names (no directory) joined by "or"
+ * and followed by the word "file" count.
+ */
+export function alternativeFileNames(line: string): string[][] {
+  const groups: string[][] = [];
+  // Find "or `last` file", then walk back over "`a`, `b`," by index: linear on
+  // a hostile line of thousands of comma-joined code spans.
+  for (const m of line.matchAll(/\bor\s+`([^`\s/\\]+)`\s+file\b/gi)) {
+    const names = [m[1]!];
+    let end = m.index; // exclusive end of the text still to read, backwards
+    const skipSpace = (): void => {
+      while (end > 0 && /\s/.test(line[end - 1]!)) end--;
+    };
+    skipSpace();
+    if (line[end - 1] === ',') {
+      end--;
+      skipSpace();
+    }
+    // A choice of names for one file is short; a longer run is a list of
+    // something else, and the cap keeps the caller's per-name lookups bounded.
+    while (end > 0 && line[end - 1] === '`' && names.length <= MAX_ALTERNATIVES) {
+      const open = line.lastIndexOf('`', end - 2);
+      if (open < 0) break;
+      const name = line.slice(open + 1, end - 1);
+      if (!/^[^`\s/\\]+$/.test(name)) break;
+      names.push(name); // read backwards; reversed below
+      end = open;
+      skipSpace();
+      if (line[end - 1] !== ',') break;
+      end--;
+      skipSpace();
+    }
+    if (names.length >= 2 && names.length <= MAX_ALTERNATIVES) groups.push(names.reverse());
+  }
+  return groups;
+}
+
+/**
+ * Paths a text writes under a shell variable: `$work_dir/report/diff.json`
+ * yields `report/diff.json`. A skill that downloads a bundle into
+ * `$work_dir/report` and later says "read `report/diff.json`" means the
+ * run-time copy, not a file bundled with the skill.
+ */
+export function runtimeRootedPaths(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(/(?:\$\{[A-Za-z_]\w*\}|\$[A-Za-z_]\w*)\/([\w.\-/]+)/g)) {
+    const rel = m[1]!.replace(/[./]+$/, '');
+    if (rel) out.push(rel);
+  }
+  return out;
+}
+
+/** True when `ref` is one of `paths` or ends one of them at a segment boundary. */
+export function isSuffixOfAny(ref: string, paths: readonly string[]): boolean {
+  const r = ref.replace(/^\.\//, '');
+  return paths.some((p) => p === r || p.endsWith(`/${r}`));
+}
+
+/**
  * Version and date placeholders: `changelogs/0.MINOR.x.md`,
  * `notes/YYYY-MM-DD.md`. A name counts only when it has several dot-, dash- or
  * underscore-separated parts and EVERY part is one of these tokens, a number

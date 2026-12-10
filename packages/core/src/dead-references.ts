@@ -47,8 +47,10 @@ import { RepoTree, errorCode, incompleteCheckIssue, isAbsoluteAnywhere } from '.
 import type { Lookup } from './repo-tree.js';
 import { forwardIndexOf } from './linear-text.js';
 import {
+  alternativeFileNames,
   hasTemplateSegment,
   imperativeCreationTarget,
+  imperativeRemovalTarget,
   isLinkLabelWithTarget,
   linkLabels,
   namesUnderTemplatedDir,
@@ -277,6 +279,12 @@ type CollectedRef = {
    * nowhere else, so it is judged only there: no repository-root fallback.
    */
   importLine?: boolean;
+  /**
+   * The other bare names a line offers in the same "the `a`, `b`, or `c` file"
+   * list. The reference is not reported when one of them resolves: the line
+   * describes whichever name a project uses.
+   */
+  alternatives?: string[];
 };
 
 /**
@@ -971,6 +979,23 @@ function collectRefs(
   }
   // One reading per line, not per reference on it (pcic-1ik0.25).
   const creationTargets = new Map<number, string | undefined>();
+  // "The `a.toml`, `b.toml`, or `.b.toml` file": each bare code-span name in the
+  // list carries the others, judged together at resolution.
+  // Keyed by name, so a line of many lists is one lookup per reference.
+  const alternativesByLine = new Map<number, Map<string, string[]>>();
+  for (const item of found) {
+    if (!item.codeSpan || /[\\/]/.test(item.ref)) continue;
+    let byName = alternativesByLine.get(item.line);
+    if (byName === undefined) {
+      byName = new Map();
+      for (const group of alternativeFileNames(contentLines[item.line - 1] ?? '')) {
+        for (const name of group) if (!byName.has(name)) byName.set(name, group);
+      }
+      alternativesByLine.set(item.line, byName);
+    }
+    const group = byName.get(item.ref);
+    if (group) item.alternatives = group.filter((name) => name !== item.ref);
+  }
   return found.filter(({ ref, line }) => {
     if (templatedOutputs.has(ref)) return false;
     if (!creationTargets.has(line)) {
@@ -986,7 +1011,11 @@ function collectRefs(
           : undefined;
       creationTargets.set(
         line,
-        creationTarget(lineText) ?? imperativeCreationTarget(lineText) ?? (wrapped ? creationTarget(wrapped) : undefined),
+        creationTarget(lineText) ??
+          imperativeCreationTarget(lineText) ??
+          // "Remove `DRAFT.md` before opening the PR": the file is meant to be gone.
+          imperativeRemovalTarget(lineText) ??
+          (wrapped ? creationTarget(wrapped) : undefined),
       );
     }
     const created = creationTargets.get(line);
@@ -1485,7 +1514,7 @@ export function detectDeadReferences(
     // unambiguous on the line it would edit.
     const fileLineTexts = file.content.split(/\r?\n/);
 
-    for (const { ref, evidence, line, kind, codeSpan, linkRaw, inCodeContext, importLine } of refs) {
+    for (const { ref, evidence, line, kind, codeSpan, linkRaw, inCodeContext, importLine, alternatives } of refs) {
       // BUG-009: Skip obvious placeholder/example filenames (foo.ts, bar.go, etc.)
       if (isPlaceholderRef(ref)) continue;
 
@@ -1505,6 +1534,14 @@ export function detectDeadReferences(
       };
       const confidence = judgeReference(ref, kind, codeSpan ?? false, fileDir, ctx, importLine === true);
       if (confidence === null) continue;
+      // A name the line offers in its place exists: the line describes a kind of
+      // file, not each of these. A list where no name resolves is still reported.
+      if (
+        confidence !== UNJUDGED &&
+        alternatives?.some((alt) => judgeReference(alt, 'file', true, fileDir, ctx!) === null)
+      ) {
+        continue;
+      }
       if (confidence === UNJUDGED) {
         const evidenceText = `Not checked: ${evidence}`;
         const entry = unjudged.get(evidenceText) ?? { filePaths: new Set(), fileLines: new Map(), evidence: evidenceText };

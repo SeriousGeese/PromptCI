@@ -1,0 +1,7 @@
+{
+  "name": "fixture-reference-shapes",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}

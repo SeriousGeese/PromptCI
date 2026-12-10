@@ -16,6 +16,10 @@ reported.
 - Create `docs/new-page.md`:
 - Run the scanner headless. Before calling a run clean, check `summary.json`.
 - Artifacts in `scan_runs/<run-name>/`: `findings_report.md`, `summary.json`.
+- **Remove `DRAFT_NOTICE.md` before opening the PR** - it marks unreviewed work.
+- Settings are read from the `demo.toml`, `democonf.toml`, or `.democonf.toml` file
+  closest to the source file.
+- After a build, start the server with `node out/server.js`.
 
 ## Still broken
 
@@ -24,6 +28,10 @@ reported.
 - See [`docs/gone.md`](#setup) for setup.
 - Build from `builds/1.2.x.md`.
 - Read `docs/PATCH-NOTES.md` first.
+- Do not remove `docs/keep-me.md`; other guides link to it.
+- Older releases read the `legacy.toml` or `.legacy.toml` file instead.
+- Start the watcher with `node tools/missing-watch.js`.
+- Run `./scripts/missing-setup.sh` once.
 
 ### Add a new template
 
