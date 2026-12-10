@@ -68,9 +68,25 @@ function staleYearPattern(): RegExp {
 const HISTORY_SECTION_RE =
   /\b(?:history|changelog|change\s*log|release\s+notes?|releases?|versions?|what.?s\s+new|for\s+reference)\b/i;
 
-/** Explicit cleanup markers. */
+/**
+ * Explicit cleanup markers. #372: a bare "workaround" is not one. "Prefer fixing the cause
+ * over adding a workaround" is a standing rule; only a workaround the text marks as
+ * temporary ("temporary workaround", "workaround until …", a "Workaround:" label) is.
+ */
 const CLEANUP_KEYWORD_RE =
-  /\b(TODO\s*:?\s*remove|remove\s+later|temporary\s+fix|workaround)\b/gi;
+  /\b(TODO\s*:?\s*remove\b|remove\s+later\b|temporary\s+(?:fix|workaround)\b|workaround(?:\s*:|\s+until\b|\s+for\s+now\b))/gi;
+
+/**
+ * #372: a list item that carries a link: a talk, post or release listed with its date
+ * ("- [Conference talk, October 2023](https://…)"). Its year dates a past event, not an
+ * instruction that rotted.
+ */
+function withoutLinkedListItems(text: string): string {
+  return text
+    .split('\n')
+    .filter((line) => !(/^[ \t]*(?:[-*+]|\d+[.)])[ \t]/.test(line) && /\]\([^)\s]|https?:\/\//.test(line)))
+    .join('\n');
+}
 
 /**
  * BUG-004: Dated TODO/FIXME/WORKAROUND markers inside HTML comments.
@@ -271,7 +287,7 @@ export function detectStaleInstructions(files: InstructionFile[]): PromptCiIssue
       const sectionKey = `${file.path}:${section.startLine}`;
 
       // 1. Stale years — only in prose, not inside code blocks (confidence 0.6)
-      const yearMatches = collectMatches(textNoCode, staleYearPattern());
+      const yearMatches = collectMatches(withoutLinkedListItems(textNoCode), staleYearPattern());
       if (yearMatches.length > 0) {
         evidence.push(`Year reference(s) that may be outdated: ${[...new Set(yearMatches)].join(', ')}`);
         confidence = Math.max(confidence, 0.6);

@@ -369,3 +369,35 @@ describe('detectStaleInstructions — stale-year window is derived from the cloc
     ).toBe(false);
   });
 });
+
+// ── #372: standing "workaround" rules and dated link lists ──────────────────────
+
+describe('detectStaleInstructions — #372', () => {
+  it('does not read a rule against workarounds as a cleanup marker', () => {
+    const file = makeFile('## Style\nPrefer fixing the underlying cause over adding a local workaround.');
+    expect(detectStaleInstructions([file])).toEqual([]);
+  });
+
+  it('still flags a workaround the text marks as temporary', () => {
+    for (const text of [
+      '## Build\nTemporary workaround: pin the bundler until the upstream fix ships.',
+      '## Build\nWorkaround until the plugin is released: copy the shim into vendor/.',
+    ]) {
+      const issues = detectStaleInstructions([makeFile(text)]);
+      expect(issues.some((i) => i.evidence.some((e) => /workaround/i.test(e)))).toBe(true);
+    }
+  });
+
+  it('does not flag the year of a talk listed with its link', () => {
+    const file = makeFile(
+      `## Talks\n- [Building the scanner, March ${yearsAgo(3)}](https://example.com/talks/scanner)\n` +
+      `- Devconf ${yearsAgo(2)} (video): [Rules as code](https://example.com/devconf/rules)`,
+    );
+    expect(detectStaleInstructions([file])).toEqual([]);
+  });
+
+  it('still flags a year in a list item without a link', () => {
+    const file = makeFile(`## Setup\n- As of ${yearsAgo(3)}, run the migration script before every deploy.`);
+    expect(detectStaleInstructions([file]).length).toBeGreaterThan(0);
+  });
+});

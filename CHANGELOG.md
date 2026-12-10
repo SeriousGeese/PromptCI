@@ -85,6 +85,29 @@ into the GitHub release notes when you publish, then move them under that versio
   repositories may see a slightly higher health score; a baseline that holds it sees it as
   resolved.
 
+- **Heuristic checks: fewer misreads, and two now hints (#372).** On the same audit the scored
+  heuristic checks were mostly wrong. These shapes are no longer reported:
+  - duplicates: pointer sections that link to different pages ("for the parser, see its guide";
+    "for the formatter, see its guide"), and a heading that is a prefix of another at a different
+    level (a `# Name` title and its `## Name Overview`);
+  - stale instructions: a rule against workarounds (only a workaround marked temporary, as in
+    "temporary workaround" or "workaround until …", is a cleanup marker), and the year of a talk
+    or post listed with its link;
+  - missing context: `bun` setup commands; a `## Security` heading now counts as security
+    guidance; file names (`AI_POLICY.md`) and name families (`APP_*`) are not environment
+    variables; "JWT" alone no longer marks a project as holding keys to rotate;
+  - CI alignment: steps of workflows that do not run on a proposed change (comment-triggered or
+    manual, release, schedule, or `push` to named branches only, and reusable workflows only
+    those call) are not counted as checks the instructions must name; "an npm monorepo" is not
+    a script, and a script run after `cd <dir> &&` belongs to that directory.
+
+  Two checks are now unscored `info` hints, shown but left out of the health score:
+  - **vague guidance**: none of its six findings on ten repositories was a real problem. Set
+    `vagueGuidanceSeverity` in `.promptci/config.json` to score it again at that severity;
+  - **duplicate headings** ("Duplicate section heading in one file", "Overlapping section
+    headings"): a heading name says nothing about the text under it. The content-based
+    duplicate checks stay scored.
+
 - **Estimated cost (#349).** The scan report has a new **Estimated cost (API-equivalent)**
   section, with matching `estimatedCost` fields in `report.json`. It prices each agent's
   always-loaded instruction context per session, uncached and with cache reads, along with the

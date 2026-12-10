@@ -88,7 +88,7 @@ function keywordPresent(content: string, keyword: string): boolean {
 
 /** Patterns that only count when found INSIDE a fenced code block's content. */
 const FENCED_SETUP_COMMAND_PATTERNS = [
-  /(npm|pnpm|yarn|uv)\s+(install|ci|run|sync|test|build|lint|add)/,
+  /(npm|pnpm|yarn|bun|uv)\s+(install|ci|run|sync|test|build|lint|add)/,
   /dotnet\s+(build|test|restore)/,
   /make\s+(build|test|install)/,
   /cargo\s+(build|test)/,
@@ -109,7 +109,7 @@ const FENCED_SETUP_COMMAND_PATTERNS = [
  */
 const PROSE_SETUP_COMMAND_PATTERNS = [
   // Inline backtick commands: `npm run build`, `pnpm test`, `uv sync`, etc.
-  /`(npm|pnpm|yarn)\s+(run\s+)?(build|test|lint|install)/,
+  /`(npm|pnpm|yarn|bun)\s+(run\s+)?(build|test|lint|install)/,
   /`(uv|dotnet)\s+(run|sync|install|test|build)/,
   // BUG-011: Python — inline backtick
   /`pip\s+(install|sync)/,
@@ -118,8 +118,8 @@ const PROSE_SETUP_COMMAND_PATTERNS = [
   // BUG-011: Go — inline backtick (fenced block pattern exists above but not inline)
   /`go\s+(build|test|run|install)\b/,
   // Plain prose with explicit command names
-  /(npm|pnpm|yarn)\s+run\s+(build|test|lint)/i,
-  /pnpm\s+(build|test|install|lint)/i,
+  /(npm|pnpm|yarn|bun)\s+run\s+(build|test|lint)/i,
+  /\b(?:pnpm|bun)\s+(build|test|install|lint)/i,
   /\buv\s+(run|sync|install|add)\b/i,
   /\b(install|build|test)\s+(command|step|instruction)/i,
   /how\s+to\s+(install|build|run|test)/i,
@@ -244,9 +244,15 @@ function checkCredentialSurface(files: InstructionFile[]): PromptCiIssue | null 
   };
 }
 
+/**
+ * #372: a heading that names security ("## Security", "## Security Policy") is a security
+ * section, whatever words its body uses (a pointer to the vulnerability-reporting policy, say).
+ */
+const SECURITY_HEADING_RE = /^ {0,3}#{1,6}[ \t][^\n]*\bsecurity\b/im;
+
 function checkSecurityRules(files: InstructionFile[]): PromptCiIssue | null {
   const combined = files.map((f) => f.content).join('\n');
-  const hasSecurity = SECURITY_PATTERNS.some((p) => p.test(combined));
+  const hasSecurity = SECURITY_HEADING_RE.test(combined) || SECURITY_PATTERNS.some((p) => p.test(combined));
   if (hasSecurity) return null;
 
   return {
@@ -274,7 +280,10 @@ function checkSecurityRules(files: InstructionFile[]): PromptCiIssue | null {
  * (JWT, TLS, API signing keys, etc.) that require rotation procedures.
  */
 const SECURITY_SENSITIVE_PATTERNS = [
-  /\b(?:jwt|jwks|json\s+web\s+token)\b/i,
+  // #372: "JWT" alone names a topic ("JWT attacks" in a security tool's feature list); the
+  // project holds something to rotate only when a JWT secret or key is named.
+  /\b(?:jwt|json\s+web\s+token)s?\s+(?:secret|(?:signing\s+|private\s+)?key)s?\b/i,
+  /\bjwks\b/i,
   /\b(?:tls|ssl)\s+(?:cert(?:ificate)?|key)\b/i,
   /\bsigning\s+key\b/i,
   /\b(?:private|secret)\s+key\b/i,
@@ -364,6 +373,9 @@ function checkEnvVarList(files: InstructionFile[]): PromptCiIssue | null {
   const re = new RegExp(ENV_VAR_NAME_RE.source, ENV_VAR_NAME_RE.flags);
   while ((m = re.exec(combined)) !== null) {
     const name = m[1]!;
+    // #372: `AI_POLICY.md` and `PULL_REQUEST_TEMPLATE.md` are file names, and `COMPOSE_*`
+    // is a family of names, not one variable to document.
+    if (name.endsWith('_') || /^\.[A-Za-z]/.test(combined.slice(m.index + name.length, m.index + name.length + 2))) continue;
     if (!ENV_VAR_STOP_WORDS.has(name) && name.includes('_')) {
       // Must contain an underscore — distinguishes real env vars from acronyms
       envVarNames.add(name);

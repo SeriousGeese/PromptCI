@@ -341,3 +341,57 @@ describe('detectMissingContext — MC2 fenced-block command scope', () => {
     expect(issues.some((i) => i.title.includes('No setup or validation commands found'))).toBe(false);
   });
 });
+
+// ── #372: misreads found by the detector precision audit ────────────────────────
+
+describe('detectMissingContext — #372', () => {
+  const titles = (content: string) => detectMissingContext([makeFile(content)], 'unknown').map((i) => i.title);
+
+  it('counts bun commands as setup commands', () => {
+    expect(titles('## Setup\nRun `bun install`, then `bun test` before a pull request.')).not.toContain(
+      'No setup or validation commands found',
+    );
+  });
+
+  it('still reports instructions with no command at all', () => {
+    expect(titles('## Style\nKeep functions small and name things clearly.')).toContain(
+      'No setup or validation commands found',
+    );
+  });
+
+  it('counts a security heading as security guidance', () => {
+    expect(titles('## Security Policy\nSee the repository security policy page.\n\nRun `pnpm test`.')).not.toContain(
+      'No security or secret-handling rules found',
+    );
+  });
+
+  it('still reports security guidance missing when only a non-heading line says "security"', () => {
+    expect(titles('## Style\nKeep security in mind.\n\nRun `pnpm test`.')).toContain(
+      'No security or secret-handling rules found',
+    );
+  });
+
+  it('does not count file names or name families as environment variables', () => {
+    const content =
+      'Read [AI_USAGE_POLICY.md](AI_USAGE_POLICY.md) and fill in PULL_REQUEST_TEMPLATE.md. ' +
+      'The tool reads `APP_*` keys and `DEBUG_TRACE=1` turns on tracing. Run `pnpm test`.';
+    expect(titles(content)).not.toContain('Environment variables referenced but no comprehensive list documented');
+  });
+
+  it('still reports three variable names with no list', () => {
+    const content = 'Set DATABASE_URL, REDIS_URL and SESSION_SECRET_KEY before `pnpm test`.';
+    expect(titles(content)).toContain('Environment variables referenced but no comprehensive list documented');
+  });
+
+  it('does not treat "JWT" as a topic name as holding keys to rotate', () => {
+    expect(titles('## Coverage\nThe scanner tests for JWT attacks and session fixation. Run `pnpm test`.')).not.toContain(
+      'Security-sensitive project missing secret rotation / incident response guidance',
+    );
+  });
+
+  it('still asks for rotation guidance when a JWT secret is named', () => {
+    expect(titles('## Auth\nThe JWT secret lives in the deploy environment. Run `pnpm test`.')).toContain(
+      'Security-sensitive project missing secret rotation / incident response guidance',
+    );
+  });
+});
