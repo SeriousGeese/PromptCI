@@ -205,9 +205,12 @@ function ancestorListItems(s: LineStructure, from: number): string[] {
  * the paragraph just above the table's first row (blank lines between them do not
  * break the link). Never a heading, a fence or another table.
  */
+const TABLE_DELIMITER_RE = /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$/;
 function tableLeadIn(s: LineStructure, line: number): string[] {
   let first = line;
   while (first > 1 && line - first < 60 && s.lines[first - 2]!.includes('|') && !s.inFence[first - 2]) first--;
+  // Only a real table: its second line is the delimiter row (`| --- | :-: |`).
+  if (!TABLE_DELIMITER_RE.test(s.lines[first] ?? '')) return [];
   let n = first - 1;
   while (n >= 1 && s.lines[n - 1]!.trim() === '') n--;
   const paragraph = paragraphEndingAt(s, n, 3);
@@ -216,11 +219,12 @@ function tableLeadIn(s: LineStructure, line: number): string[] {
 
 /**
  * #388: the sentence says the command runs inside a package of the workspace without
- * naming one ("in the package folder", "from within a package directory"): a script
+ * naming one ("in the package folder", "from within a package directory"; not "the workspace
+ * folder", which often means the repository root): a script
  * that only workspace packages define is where the text says it is.
  */
 const PACKAGE_DIR_RE =
-  /\b(?:in|from|inside|within|under)\s+(?:within\s+|inside\s+)?(?:the|a|an|each|any|every|its|your|that|this)\s+(?:(?:individual|specific|relevant|respective|corresponding|target|given|own)\s+)?(?:package|workspace|sub-?package)(?:'s)?\s+(?:folder|directory|dir)\b/i;
+  /\b(?:in|from|inside|within|under)\s+(?:within\s+|inside\s+)?(?:the|a|an|each|any|every|its|your|that|this)\s+(?:(?:individual|specific|relevant|respective|corresponding|target|given|own)\s+)?(?:package|sub-?package)(?:'s)?\s+(?:folder|directory|dir)\b/i;
 
 /** Contiguous lines around `line` that satisfy `keep`, up to 60 each way (a table, a blockquote). */
 function runOfLines(s: LineStructure, line: number, keep: (text: string) => boolean): string[] {
@@ -386,10 +390,14 @@ export function commandContext(
     const plain = normalizeQuotes(sentence);
     return ROOT_RE.test(plain) && !NEGATION_RE.test(plain) && !namesDirectory(sentence);
   });
-  const inPackageDir = placing.some((sentence) => {
-    const plain = normalizeQuotes(sentence);
-    return PACKAGE_DIR_RE.test(plain) && !NEGATION_RE.test(plain);
-  });
+  // A negation anywhere on the command's own line counts: the sentence split cuts at
+  // the colon inside a script name (`lint:other`), which would drop a leading "Never".
+  const inPackageDir =
+    !NEGATION_RE.test(normalizeQuotes(own)) &&
+    placing.some((sentence) => {
+      const plain = normalizeQuotes(sentence);
+      return PACKAGE_DIR_RE.test(plain) && !NEGATION_RE.test(plain);
+    });
   return { text, cautionary, explicitRoot, inPackageDir };
 }
 

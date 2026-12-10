@@ -24,7 +24,11 @@ describe('commandContext: package-folder wording and table lead-ins (#388)', () 
     expect(contextOf('Run `pnpm x` from within a package directory.', 1, 'pnpm x').inPackageDir).toBe(true);
     // Near misses: negated, or a folder that is not a package's.
     expect(contextOf('Do not run `pnpm x` in the package folder.', 1, 'pnpm x').inPackageDir).toBe(false);
+    // The colon in a script name must not split the negation off its sentence.
+    expect(contextOf('Never run `pnpm a:b` in the package folder.', 1, 'pnpm a:b').inPackageDir).toBe(false);
     expect(contextOf('Run `pnpm x` in the docs folder.', 1, 'pnpm x').inPackageDir).toBe(false);
+    // "The workspace folder" usually means the repository root.
+    expect(contextOf('Run `pnpm x` in the workspace folder.', 1, 'pnpm x').inPackageDir).toBe(false);
     // A heading alone does not place the command.
     expect(contextOf('# In the package folder\n\nRun `pnpm x`.', 3, 'pnpm x').inPackageDir).toBe(false);
   });
@@ -35,6 +39,9 @@ describe('commandContext: package-folder wording and table lead-ins (#388)', () 
     // A table straight under a heading has no lead-in paragraph.
     const bare = ['## Commands', '', '| Command | What |', '| --- | --- |', '| `pnpm x` | x |'].join('\n');
     expect(contextOf(bare, 5, 'pnpm x').text).not.toContain('Run these from within `packages/a`:');
+    // A `|` in prose is not a table: the paragraph above does not introduce it.
+    const prose = ['Run these from within `packages/a`:', '', 'Pipe it: `pnpm x | tee log`.'].join('\n');
+    expect(contextOf(prose, 3, 'pnpm x').text).not.toContain('Run these from within `packages/a`:');
   });
 });
 
@@ -46,7 +53,7 @@ describe('fixture-cmd-build-output (#388)', () => {
       .map((i) => `${path.relative(FIXTURE, i.locations?.[0]?.filePath ?? '').replace(/\\/g, '/')}: ${i.title}`)
       .sort();
     expect(found).toEqual([
-      // No `cargo build` anywhere in this file: the binary is still unaccounted for.
+      // No fenced `cargo build` in this file (only a prose mention): still unaccounted for.
       '.github/copilot-instructions.md: Possible reference to missing command or file: `./target/debug/tool --version`',
       // The file builds the debug profile only; nothing writes target/release.
       'AGENTS.md: Possible reference to missing command or file: `./target/release/tool --version`',
@@ -54,6 +61,8 @@ describe('fixture-cmd-build-output (#388)', () => {
       'AGENTS.md: Command may need a working directory: `pnpm test:unit`',
       // tools/gen defines it, but it is not a workspace package.
       'AGENTS.md: Command may need a working directory: `pnpm gen:docs`',
+      // Negated: the sentence says where not to run it.
+      'AGENTS.md: Command may need a working directory: `pnpm lint:other`',
     ].sort());
   });
 });

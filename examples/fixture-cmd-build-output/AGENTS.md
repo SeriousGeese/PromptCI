@@ -7,6 +7,13 @@ cargo build --bin tool
 ./target/debug/tool --version
 ```
 
+A custom profile writes to its own directory:
+
+```bash
+cargo build --profile ci
+./target/ci/tool --help
+```
+
 Run the optimised binary:
 
 ```bash
@@ -31,3 +38,5 @@ Run these from within `packages/other`:
 To work on a package, run `pnpm dev:lib` in the package folder.
 
 To refresh the docs, run `pnpm gen:docs` in the package folder.
+
+Never run `pnpm lint:other` in the package folder.

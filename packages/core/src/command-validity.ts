@@ -832,8 +832,8 @@ function extractCommands(content: string): ExtractedCommand[] {
 }
 
 /**
- * #388: the output directories that this file's own `cargo build` lines write to,
- * keyed by the directory each one runs from. Cargo's documented layout puts a
+ * #388: the output directories that this file's own `cargo build` lines run from the
+ * repository root write to, keyed by that cwd (`.`). Cargo's documented layout puts a
  * build's binaries in `target/<profile-dir>/` (`--target <triple>` adds
  * `<triple>/`): `debug` for the default `dev` profile, `release` for `--release`,
  * and the profile's own name for `--profile <name>`. Only a fenced shell line counts
@@ -844,7 +844,8 @@ function extractCommands(content: string): ExtractedCommand[] {
 function cargoBuildOutputs(commands: readonly ExtractedCommand[]): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
   for (const cmd of commands) {
-    if (cmd.fenced !== true || cmd.cwd === null || cmd.cwd === undefined) continue;
+    // From the repository root only: in a Cargo workspace member, target/ is the workspace root's.
+    if (cmd.fenced !== true || cmd.cwd !== '.') continue;
     const parts = cmd.text.split(/\s+/);
     if (parts[0] !== 'cargo' || (parts[1] !== 'build' && parts[1] !== 'b')) continue;
     let profile = 'debug';

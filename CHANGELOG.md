@@ -17,11 +17,12 @@ into the GitHub release notes when you publish, then move them under that versio
 - **Fewer false command-validity findings (#388).**
   - A `./target/<profile>/<bin>` command is no longer reported missing when the same instruction
     file runs a fenced `cargo build` that writes that profile (`debug` by default, `release` for
-    `--release`, the profile name for `--profile`), from the same directory, beside a `Cargo.toml`.
+    `--release`, the profile name for `--profile`) from the repository root, beside a `Cargo.toml`.
     The same path in a file with no such build, or a profile the file never builds, is still
     reported.
   - The paragraph just above a Markdown table now introduces every row, as one introduces a fenced
-    block: "Run these from within `packages/x`:" places the table's commands there. A named
+    block: "Run these from within `packages/x`:" places the table's commands there (a real table
+    only, with a delimiter row). A named
     directory that does not define the script still gets the working-directory note.
   - "Run `pnpm build:watch` in the package folder" (or "from within a package directory") no longer
     gets the working-directory note when a declared workspace package defines the script. A
