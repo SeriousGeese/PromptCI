@@ -5,11 +5,17 @@
  * Emits at most one issue per section regardless of how many vague phrases
  * appear in it.
  *
- * Heuristic detector. Findings are tiered (FEAT-004): high-signal platitudes
- * ("write clean code", "best practices", "SOLID principles", …) are
- * warning 0.80; soft style/UX/paradigm phrases are info 0.75. A team can force
- * one severity for every finding via the `severityOverride` option (wired to
- * the `vagueGuidanceSeverity` config key).
+ * Heuristic detector. By default every finding is an unscored info hint (#372):
+ * the detector precision audit (#368) found none of six findings on ten real
+ * repositories was a real problem. A phrase list cannot tell "follow best
+ * practices" from a "Best practices:" label over concrete bullets, a forum
+ * described as a place to discuss best practices, or "idiomatic Rust: prefer
+ * iterators". Confidence still reflects the phrase tier (FEAT-004): high-signal
+ * platitudes 0.80, softer style/UX/paradigm phrases 0.75.
+ *
+ * A team that wants vague guidance enforced sets the `severityOverride` option
+ * (the `vagueGuidanceSeverity` config key): every finding then gets that
+ * severity and counts toward the health score.
  */
 
 import * as crypto from 'node:crypto';
@@ -17,6 +23,7 @@ import type { InstructionFile, InstructionSection, IssueSeverity, PromptCiIssue 
 import { isOnDemandFileType } from './types.js';
 import { stripCodeBlocks } from './markdown-fences.js';
 import { sectionIdPath } from './finding-id.js';
+import { UNSCORED_TAG } from './health-score.js';
 
 const VAGUE_PHRASES = [
   'write clean code',
@@ -198,10 +205,10 @@ function issueId(section: InstructionSection): string {
 
 export type VagueGuidanceOptions = {
   /**
-   * FEAT-004: force every vague-guidance finding to this severity, overriding
-   * the per-section high-signal/soft tiering. Wired to the `vagueGuidanceSeverity`
-   * config key so teams can enforce a stricter (all-warning) or looser
-   * (all-info) posture. Confidence still reflects the matched tier.
+   * FEAT-004: force every vague-guidance finding to this severity. Wired to the
+   * `vagueGuidanceSeverity` config key. Without it, findings are unscored info
+   * hints (#372); with it, they are scored at the chosen severity. Confidence
+   * still reflects the matched tier.
    */
   severityOverride?: 'info' | 'warning';
 };
@@ -246,17 +253,16 @@ export function detectVagueGuidance(
 
       const phraseList = matchedPhrases.map((p) => `"${p}"`).join(', ');
 
-      // FEAT-004: tier by the strongest phrase in the section. Any high-signal
-      // platitude escalates the whole finding to warning; a config override,
-      // when set, wins over the derived tier (but not the tier-based confidence).
+      // FEAT-004: confidence follows the strongest phrase in the section. #372: the
+      // severity is info and unscored unless the config override asks for enforcement.
       const isHighSignal = matchedPhrases.some((p) => HIGH_SIGNAL_PHRASES.has(p));
-      const tierSeverity: IssueSeverity = isHighSignal ? 'warning' : 'info';
-      const severity = options.severityOverride ?? tierSeverity;
+      const severity: IssueSeverity = options.severityOverride ?? 'info';
       const confidence = isHighSignal ? 0.8 : 0.75;
 
       issues.push({
         id: issueId(section),
         severity,
+        ...(options.severityOverride === undefined ? { tags: [UNSCORED_TAG] } : {}),
         category: 'vague_guidance',
         title: 'Vague guidance detected',
         summary: `This section contains guidance that may be too vague to be actionable: ${phraseList}.`,
