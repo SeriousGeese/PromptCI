@@ -72,11 +72,12 @@ const HISTORY_SECTION_RE =
  * Explicit cleanup markers. #372: a bare "workaround" is not one. "Prefer fixing the cause
  * over adding a workaround" is a standing rule; a workaround the text ties to something
  * that ends ("temporary workaround", "workaround until …", "workaround for the upstream
- * bug", a "Workaround:" label), a "hack", a "(temporary)" note or "remove when …" is.
+ * bug", a "Workaround:" label), "a hack" or a "HACK:" label (not the verb: "go hack on
+ * it"), a "(temporary)" note or "remove when …" is.
  * {@link isStandingRuleContext} drops a marker that a rule against it introduces.
  */
 const CLEANUP_KEYWORD_RE =
-  /\b(TODO\s*:?\s*remove\b|remove\s+(?:later|(?:this\s+|it\s+)?(?:when|once))\b|temporary\s+(?:fix|workaround|hack)\b|workaround(?:\s*:|\s+until\b|\s+for\s+now\b|\s+for\s+(?:(?:the|an?)\s+)?(?:upstream|bug|issue|regression)\b|\s+for\s+#\d+)|hack\b)|\(temporary\)/gi;
+  /\b(TODO\s*:?\s*remove\b|remove\s+(?:later|(?:this\s+|it\s+)?(?:when|once))\b|temporary\s+(?:fix|workaround|hack)\b|workaround(?:\s*:|\s+until\b|\s+for\s+now\b|\s+for\s+(?:(?:the|an?)\s+)?(?:upstream|bug|issue|regression)\b|\s+for\s+#\d+)|(?:a|an|the|this|that)\s+hack\b|hack\s*:)|\(temporary\)/gi;
 
 /** "avoid a hack", "prefer X over adding a workaround": a rule against the thing, not a marker. */
 function isStandingRuleContext(text: string, index: number): boolean {

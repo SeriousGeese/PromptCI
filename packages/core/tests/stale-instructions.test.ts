@@ -401,8 +401,9 @@ describe('detectStaleInstructions — #372', () => {
     }
   });
 
-  it('does not flag a rule against hacks or workarounds', () => {
+  it('does not flag a rule against hacks or workarounds, or "hack" as a verb', () => {
     for (const text of [
+      '## Setup\nInstall the toolchain and you are ready to hack on the compiler.',
       '## Style\nAvoid a hack when the type system can express the constraint.',
       '## Style\nPrefer the real fix over adding a workaround for the upstream bug.',
     ]) {
