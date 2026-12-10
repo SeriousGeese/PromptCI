@@ -1,0 +1,107 @@
+/**
+ * Line-level context that decides whether a path-shaped code span is a claim
+ * that a file exists in this checkout. Shared by the dead-reference and skill
+ * detectors so both read a line the same way.
+ *
+ * Each rule was added for a shape seen on real repositories (the detector
+ * precision audit, Docs/research/detector-precision/), and each is narrow: it
+ * drops only the span the shape describes, never every reference on the line.
+ */
+
+/**
+ * The target of the markdown link whose LABEL contains `index` on `line`, or
+ * `undefined` when `index` is not inside a link label.
+ *
+ * `[`crates/x/NOTES.md`](../../../crates/x/NOTES.md)` and
+ * `[`reverse-changelog.py`](https://github.com/...)`: the label is display
+ * text, often shortened, and the link target is what the reader follows.
+ */
+export type LinkLabel = { start: number; end: number; target: string };
+
+/**
+ * The link labels on one line, in order. Read once per line: a caller testing
+ * many code spans on a long line checks each against this list rather than
+ * re-reading the line per span.
+ */
+export function linkLabels(line: string): LinkLabel[] {
+  // A label may hold code spans and plain text but no nested brackets.
+  const re = /\[([^[\]]*)\]\(([^()\s]+)(?:\s+(?:"[^"]*"|'[^']*'))?\)/g;
+  const out: LinkLabel[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(line)) !== null) {
+    const start = m.index + 1;
+    out.push({ start, end: start + m[1]!.length, target: m[2]!.replace(/^<|>$/g, '') });
+  }
+  return out;
+}
+
+/**
+ * True when the code span at `index` is the label of a link whose target is a
+ * URL or a path: the target, not the label, is the reference. A link to an
+ * in-page anchor (`[`docs/x.md`](#setup)`) leaves the label as the only path
+ * on offer, so it is still read. Pass the line's {@link linkLabels} when
+ * checking several spans on it.
+ */
+export function isLinkLabelWithTarget(line: string, index: number, labels: LinkLabel[] = linkLabels(line)): boolean {
+  for (const label of labels) {
+    if (label.start > index) return false;
+    if (index < label.end) return label.target !== '' && !label.target.startsWith('#');
+  }
+  return false;
+}
+
+/**
+ * The file an imperative step on its own line asks the reader to write:
+ * "Create `.github/workflows/security.yml`:", "2. Add `docs/notes.md`.".
+ * Only a whole-line step whose single code span follows the verb counts, so
+ * "See `docs/x.md` and create a branch" is not read as one.
+ */
+export function imperativeCreationTarget(line: string): string | undefined {
+  const m = /^\s*(?:(?:\d+[.)]|[-*+])\s+)?(?:create|add|write|scaffold)\s+(?:a\s+|an\s+|the\s+|new\s+)*`([^`\s]+)`\s*(?:[:.]\s*)?$/i.exec(line);
+  return m?.[1];
+}
+
+/**
+ * Tokens that mark a path as a template the reader fills in, when they stand
+ * as one of several dot-, dash- or underscore-separated parts of a name:
+ * `changelogs/0.MINOR.x.md`, `notes/YYYY-MM-DD.md`, `SKILL_NAME.md`. Upper case
+ * only, and never a name's only part, so `CLAUDE.local.md` or `NAME.md` is a
+ * real file name.
+ */
+const TEMPLATE_TOKENS: ReadonlySet<string> = new Set([
+  'MAJOR', 'MINOR', 'PATCH', 'VERSION', 'LATEST', 'YYYY', 'MM', 'DD', 'DATE', 'NAME',
+]);
+
+/** Directory names that only ever appear in examples: `./my_project/pyproject.toml`. */
+const EXAMPLE_DIR_RE = /^(?:my|your)[-_]?(?:project|app|repo|package|module|dir|folder|workspace)$/i;
+
+/** True when a path segment is a fill-in-the-blank template rather than a real name. */
+export function hasTemplateSegment(ref: string): boolean {
+  const segments = ref.replace(/\\/g, '/').split('/').filter((s) => s !== '' && s !== '.');
+  return segments.some((segment, i) => {
+    if (i < segments.length - 1 && EXAMPLE_DIR_RE.test(segment)) return true;
+    const stem = i === segments.length - 1 ? segment.replace(/\.[A-Za-z0-9]+$/, '') : segment;
+    const tokens = stem.split(/[._-]/).filter(Boolean);
+    return tokens.length >= 2 && tokens.some((t) => TEMPLATE_TOKENS.has(t));
+  });
+}
+
+/**
+ * Bare file names a line lists as the contents of a templated directory:
+ * "Artifacts in `runs/<run-name>/`: `report.md`, `run.json`". Each run writes
+ * its own copy, so the names describe output, not files of this checkout.
+ * Only names written AFTER the templated directory, with no path of their own,
+ * are returned.
+ */
+export function namesUnderTemplatedDir(line: string): string[] {
+  const spans = [...line.matchAll(/`([^`\n]+)`/g)];
+  const dirAt = spans.findIndex((s) => {
+    const text = s[1]!.trim();
+    return text.endsWith('/') && /<[A-Za-z][\w-]*>|\{[A-Za-z][\w-]*\}/.test(text);
+  });
+  if (dirAt === -1) return [];
+  return spans
+    .slice(dirAt + 1)
+    .map((s) => s[1]!.trim())
+    .filter((name) => !/[\\/]/.test(name) && /\.[A-Za-z][A-Za-z0-9]*$/.test(name));
+}
