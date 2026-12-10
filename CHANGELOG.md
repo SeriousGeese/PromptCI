@@ -44,6 +44,27 @@ into the GitHub release notes when you publish, then move them under that versio
     some guidance (`3. **Security** - unescaped values reaching the shell`), like a Security
     heading. A mention of the word, or `- **Security**: TBD`, still does not count.
 
+- **Fewer false dead-reference findings on unseen repositories (#387).** A check on five repositories
+  the detector had never been tuned against found 22 of 23 findings wrong. Each shape below now
+  stays silent; its near miss is still reported:
+  - a link to a lone page name behind `./` or `../` inside a ```` ```markdown ```` fence, or written
+    whole in a code span (`` `[Panel](./panel.md)` ``), is example syntax for another page, whose
+    directory the file does not say. A target that spells out directories (`./docs/guide.md`), and
+    a link in any other fence or in prose, is still checked;
+  - a list item under a heading such as "Do Not Modify" or "Out of scope" names a file to leave
+    alone. The same wording in a body sentence ("a manual edit is overwritten") is not a deny list;
+  - a bare list of four or more AI tool instruction-file names (`AGENT.md`, `GEMINI.md`, ...) says
+    which files a tool reads. A list whose items describe the repository's own files is checked;
+  - a bare file name in the same sentence as a `node_modules/` or gitignored directory ("read the
+    docs in `node_modules/pkg/docs/` (start with `intro.md` there)") is a file inside it, present
+    only after install or a build. A name in the next sentence, or beside a committed directory, is
+    checked;
+  - a code-span path written relative to the import package the file's own `pyproject.toml`
+    declares (hatch `packages`, poetry `packages`, setuptools `package-dir` or `packages.find`)
+    resolves when exactly one declared package has the whole path: `lib/x.py` in the root
+    CLAUDE.md for `src/pkg/lib/x.py`. A path only a nested or sibling package has, or one two
+    declared packages both have, is still reported.
+
 - **Fewer false Node.js version findings (#380).** The `engines.node` check and the Node.js rows of
   the version-conflict check now read a version the same way:
   - the `engines.node` check takes the #371 rule from the conflict checks: the number belongs to

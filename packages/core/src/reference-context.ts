@@ -296,3 +296,156 @@ export function namesUnderTemplatedDir(line: string): string[] {
     .map((s) => s[1]!.trim())
     .filter((name) => !/[\\/]/.test(name) && /\.[A-Za-z][A-Za-z0-9]*$/.test(name));
 }
+
+// ── #387: list and sentence context from the unseen benchmark set ─────────────
+
+const LIST_ITEM_RE = /^\s*(?:[-*+]|\d+[.)])\s+/;
+const ATX_HEADING_RE = /^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
+
+/**
+ * A heading that marks the files below it as ones to leave alone: "Do Not
+ * Modify", "Don't edit", "Never touch", "Out of scope". Only the heading is
+ * read: a body sentence such as "a manual edit is overwritten" is not a deny
+ * list, and a missing file it names is still reported.
+ */
+const DENY_HEADING_RE =
+  /\b(?:do\s+not|don['’]t|never)\s+(?:modify|edit|touch|change)\b|\bout[-\s]of[-\s]scope\b/i;
+
+/**
+ * 1-based numbers of the list-item lines inside a section whose heading is a
+ * deny list ({@link DENY_HEADING_RE}). A file such a list names is one an agent
+ * must not edit; when it does not exist, nothing sends an agent looking for it.
+ * The section runs to the next heading of the same or a higher level. Prose
+ * lines in the section and lists under any other heading are not included.
+ * `inFence[i]` is true when line i+1 is inside a fenced block.
+ */
+export function denyListLines(lines: readonly string[], inFence: readonly boolean[]): Set<number> {
+  const out = new Set<number>();
+  let denyLevel = 0;
+  for (let i = 0; i < lines.length; i++) {
+    if (inFence[i]) continue;
+    const heading = ATX_HEADING_RE.exec(lines[i]!);
+    if (heading) {
+      const level = heading[1]!.length;
+      if (denyLevel !== 0 && level <= denyLevel) denyLevel = 0;
+      if (denyLevel === 0 && DENY_HEADING_RE.test(heading[2]!)) denyLevel = level;
+      continue;
+    }
+    if (denyLevel !== 0 && LIST_ITEM_RE.test(lines[i]!)) out.add(i + 1);
+  }
+  return out;
+}
+
+/**
+ * The file names AI coding tools read their instructions from. A list made of
+ * several of them names the convention ("the tool recognises these files"),
+ * not files of this checkout.
+ */
+const INSTRUCTION_FILE_NAMES: ReadonlySet<string> = new Set([
+  'AGENTS.md', 'AGENT.md', 'AGENTS.override.md', 'CLAUDE.md', 'CLAUDE.local.md', 'GEMINI.md',
+  '.cursorrules', '.windsurfrules', '.clinerules', '.roorules', '.rules',
+  '.github/copilot-instructions.md', '.junie/guidelines.md',
+]);
+
+/** Distinct instruction-file names a list must hold before it reads as a list of names. */
+const MIN_RECOGNISED_NAMES = 4;
+
+/**
+ * `line:name` keys for the instruction-file names in a bare list of them: a run
+ * of consecutive list items, each holding nothing but one code span, with at
+ * least {@link MIN_RECOGNISED_NAMES} distinct names from
+ * {@link INSTRUCTION_FILE_NAMES}. Such a list says which files a tool reads.
+ * An item with any text beside its span ("- `CLAUDE.md` imports AGENTS.md")
+ * describes this repository's own files and breaks the run, and any other file
+ * in the run is still checked.
+ */
+export function recognisedNameListEntries(lines: readonly string[], inFence: readonly boolean[]): Set<string> {
+  const out = new Set<string>();
+  let run: Array<{ line: number; name: string }> = [];
+  const flush = (): void => {
+    const known = run.filter((e) => INSTRUCTION_FILE_NAMES.has(e.name));
+    if (new Set(known.map((e) => e.name)).size >= MIN_RECOGNISED_NAMES) {
+      for (const e of known) out.add(`${e.line}:${e.name}`);
+    }
+    run = [];
+  };
+  for (let i = 0; i <= lines.length; i++) {
+    const m = i < lines.length && !inFence[i] ? /^\s*(?:[-*+]|\d+[.)])\s+`([^`\s]+)`\s*$/.exec(lines[i]!) : null;
+    if (m) run.push({ line: i + 1, name: m[1]!.replace(/^\.\//, '') });
+    else flush();
+  }
+  return out;
+}
+
+/**
+ * The path-shaped code spans (holding a `/`, or exactly `node_modules`) of the
+ * sentence around `offset` in `content`. The sentence is read inside its
+ * paragraph or list item, which may wrap over several lines, and ends at `.`,
+ * `!` or `?` followed by white space outside a code span. Used to read a bare
+ * file name in "read the docs in `node_modules/pkg/docs/` (start with
+ * `agents.md` there)" as a file inside that directory.
+ * `lineOffsets[i]` is the offset where line i+1 starts. Returns a lookup
+ * `(offset, line) => spans` (`line` 1-based); each paragraph is split into
+ * sentences once, however many names it holds.
+ */
+export function sentencePathSpans(
+  content: string,
+  lineOffsets: readonly number[],
+  inFence: readonly boolean[],
+): (offset: number, line: number) => string[] {
+  const lineCount = lineOffsets.length;
+  const lineText = (i: number): string =>
+    content.slice(lineOffsets[i]!, i + 1 < lineCount ? lineOffsets[i + 1]! : content.length);
+  // First line (0-based) of the paragraph or list item each line belongs to; -1 for a break line.
+  const paraStart = new Int32Array(lineCount).fill(-1);
+  for (let i = 0, open = -1; i < lineCount; i++) {
+    const text = lineText(i);
+    if (inFence[i] === true || text.trim() === '' || ATX_HEADING_RE.test(text)) {
+      open = -1;
+      continue;
+    }
+    if (open === -1 || LIST_ITEM_RE.test(text)) open = i;
+    paraStart[i] = open;
+  }
+  const sentencesOf = new Map<number, Array<{ end: number; spans: string[] }>>();
+  const split = (first: number): Array<{ end: number; spans: string[] }> => {
+    let last = first;
+    while (last + 1 < lineCount && paraStart[last + 1] === first) last++;
+    const start = lineOffsets[first]!;
+    const end = last + 1 < lineCount ? lineOffsets[last + 1]! : content.length;
+    const out: Array<{ end: number; spans: string[] }> = [];
+    let from = start;
+    let inSpan = false;
+    const close = (to: number): void => {
+      const spans = [...content.slice(from, to).matchAll(/`([^`\s]+)`/g)]
+        .map((m) => m[1]!)
+        .filter((span) => span.includes('/') || span === 'node_modules');
+      out.push({ end: to, spans });
+      from = to + 1;
+    };
+    for (let i = start; i < end; i++) {
+      const c = content[i]!;
+      if (c === '`') inSpan = !inSpan;
+      else if (!inSpan && (c === '.' || c === '!' || c === '?') && /\s/.test(content[i + 1] ?? ' ')) close(i);
+    }
+    close(end);
+    return out;
+  };
+  return (offset, line) => {
+    const first = paraStart[line - 1] ?? -1;
+    if (first === -1) return [];
+    let sentences = sentencesOf.get(first);
+    if (sentences === undefined) {
+      sentences = split(first);
+      sentencesOf.set(first, sentences);
+    }
+    let lo = 0;
+    let hi = sentences.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (sentences[mid]!.end < offset) lo = mid + 1;
+      else hi = mid;
+    }
+    return sentences[lo]!.spans;
+  };
+}

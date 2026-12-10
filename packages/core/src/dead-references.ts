@@ -51,6 +51,7 @@ import type { Lookup } from './repo-tree.js';
 import { forwardIndexOf } from './linear-text.js';
 import {
   alternativeFileNames,
+  denyListLines,
   hasDotTwin,
   hasTemplateSegment,
   imperativeCreationTarget,
@@ -58,6 +59,8 @@ import {
   isLinkLabelWithTarget,
   linkLabels,
   namesUnderTemplatedDir,
+  recognisedNameListEntries,
+  sentencePathSpans,
   statedAbsentNames,
 } from './reference-context.js';
 
@@ -296,6 +299,13 @@ type CollectedRef = {
    * describes whichever name a project uses.
    */
   alternatives?: string[];
+  /**
+   * #387: the path-shaped code spans of the sentence a bare code-span name sits
+   * in. When one is a dependency or gitignored directory ("the docs in
+   * `node_modules/pkg/docs/` (start with `agents.md` there)"), the name is a
+   * file inside it, present only after install, and is not checked.
+   */
+  sentencePaths?: string[];
 };
 
 /**
@@ -798,6 +808,9 @@ function extractLayoutTreePaths(
   return collectLayoutEntryPaths(content.split('\n'), lineOffsets, 0);
 }
 
+/** #387: fence info strings that mark the block as a sample Markdown document. */
+const MARKDOWN_FENCE_LANGS: ReadonlySet<string> = new Set(['markdown', 'md', 'mdx']);
+
 function collectRefs(
   content: string,
   opts: { skipSourceBackticks?: boolean; importFile?: boolean } = {},
@@ -832,11 +845,25 @@ function collectRefs(
     // It is still CHECKED (a stale example is worth reporting), but the
     // mechanical fix must leave it alone. So is a link on an indented code
     // line or inside an HTML comment (pcic-1ik0.4 review): sample-text.ts.
+    const fence = fenceLines[line - 1];
     const inCodeContext =
-      fenceLines[line - 1]?.inFence === true ||
+      fence?.inFence === true ||
       inCode(index) ||
       indentedLines[line - 1] === true ||
       inRanges(commentRanges, index);
+    // #387: link SYNTAX shown as an example of Markdown, in a ```markdown fence or
+    // as a whole `[label](./x.md)` code span, belongs to the page it is an
+    // example of. A lone page name behind `./` or `../` is relative to that
+    // page, whose directory the instruction file does not say, so it cannot be
+    // judged from here. A target that spells out directories
+    // (`./docs/runbook.md`, `docs/guide.md`) names this repository's layout and
+    // is still checked (pcic-oonz), as is a link in any other fence.
+    if (
+      /^(?:\.\.?\/)+[^/\\]+$/.test(ref) &&
+      (fence?.inFence === true ? MARKDOWN_FENCE_LANGS.has(fence.lang) : inCode(index))
+    ) {
+      return;
+    }
     if (hasCheckableExtension(ref)) found.push({ ref, evidence, line, kind: 'file', linkRaw, inCodeContext });
     else if (isExtensionlessPathRef(ref) && !inCode(index)) {
       found.push({ ref, evidence, line, kind: 'linkPath', linkRaw, inCodeContext });
@@ -908,6 +935,7 @@ function collectRefs(
   const btRe = new RegExp(BACKTICK_PATH_RE.source, BACKTICK_PATH_RE.flags);
   // Link labels per line, read once however many code spans the line holds.
   const labelsByLine = new Map<number, ReturnType<typeof linkLabels>>();
+  let sentenceSpans: ReturnType<typeof sentencePathSpans> | undefined;
   while ((m = btRe.exec(content)) !== null) {
     // #204: `@AGENTS.md` in a code span is the import syntax written down; the
     // file it names is what exists or not, so the leading `@` is not part of it.
@@ -927,12 +955,16 @@ function collectRefs(
       const ext = path.extname(ref).toLowerCase();
       const rooted =
         opts.skipSourceBackticks && BACKTICK_SKIP_SOURCE_EXTENSIONS.has(ext) && !STALE_SOURCE_REF_RE.test(ref);
+      const bare = !/[\\/]/.test(ref);
+      if (bare) sentenceSpans ??= sentencePathSpans(content, lineOffsets, fenceLines.map((l) => l.inFence));
+      const sentencePaths = bare ? sentenceSpans!(m.index, spanLine) : [];
       found.push({
         ref,
         evidence: `\`${written}\``,
         line: lineForOffset(lineOffsets, m.index),
         kind: rooted ? 'rootedSource' : 'file',
         codeSpan: true,
+        ...(sentencePaths.length > 0 ? { sentencePaths } : {}),
       });
     }
   }
@@ -1011,8 +1043,17 @@ function collectRefs(
   }
   // #378: "the repo has no `CLAUDE.md`" says the file is absent; read once per line.
   const absentByLine = new Map<number, string[]>();
+  // #387: per occurrence, never file-wide: the same name cited elsewhere is still checked.
+  const inFenceByLine = fenceLines.map((l) => l.inFence);
+  const denyLines = denyListLines(contentLines, inFenceByLine);
+  const recognisedNames = recognisedNameListEntries(contentLines, inFenceByLine);
   return found.filter(({ ref, line, codeSpan }) => {
     if (templatedOutputs.has(ref)) return false;
+    // A file under a "Do Not Modify" / "Out of scope" heading is one to leave
+    // alone; when it is absent, no agent is sent to look for it.
+    if (denyLines.has(line)) return false;
+    // A bare list of tool instruction-file names says which files a tool reads.
+    if (codeSpan && recognisedNames.has(`${line}:${ref.replace(/^\.\//, '')}`)) return false;
     if (codeSpan) {
       let absent = absentByLine.get(line);
       if (absent === undefined) {
@@ -1197,6 +1238,19 @@ function resolvesAsPackagePath(ref: string, fileDir: string, ctx: JudgeContext):
   const below = (dir: string, scope: string): boolean => scope === '' || dir === scope || dir.startsWith(`${scope}/`);
   const own = packageOf(fileRel);
   const ownSrc = own === '' ? 'src' : `${own}/src`;
+  // #387: the instruction file's own package declares its import package
+  // (`packages = ["src/pkg"]`): `lib/x.py` in the root CLAUDE.md for
+  // `src/pkg/lib/x.py`. Only that package's declared directories count, never
+  // a nested or sibling package's, and only when exactly one of them has the
+  // whole written path.
+  const declared = ctx.declaredSources(own);
+  if (declared.dirs.size > 0 || declared.parents.size > 0) {
+    const inDeclared = hits.filter((rel) => {
+      const base = rel.slice(0, rel.length - written.length - 1);
+      return packageOf(base) === own && (declared.dirs.has(base) || declared.parents.has(path.posix.dirname(base)));
+    });
+    if (inDeclared.length === 1) return true;
+  }
   for (const rel of hits) {
     const base = rel.slice(0, rel.length - written.length - 1);
     const pkg = packageOf(base);
@@ -1288,6 +1342,8 @@ type JudgeContext = {
   packagePathHits: Map<string, string[]>;
   /** #378: the uv workspace members a package's pyproject.toml declares (read once per package). */
   declaredMembers: (pkg: string) => Set<string>;
+  /** #387: the import-package directories a package's pyproject.toml declares (read once per package). */
+  declaredSources: (pkg: string) => DeclaredSources;
 };
 
 /**
@@ -1311,6 +1367,90 @@ function buildDirIndex(index: NameIndex): Map<string, string[]> {
     else byName.set(name, [dir]);
   }
   return byName;
+}
+
+/**
+ * #387: whether a directory a sentence names exists only after install or a
+ * build: it has a `node_modules` segment, or the repository's own ignore rules
+ * cover it (read from the instruction file's directory and from the root). A
+ * committed directory, or one that climbs out of the tree, is not one.
+ */
+function isInstallTimeDir(dir: string, fileDir: string, ctx: JudgeContext): boolean {
+  const segments = segmentsOf(dir);
+  if (segments.includes('node_modules')) return true;
+  if (segments.length === 0 || segments.includes('..') || isAbsoluteAnywhere(dir) || dir.startsWith('~')) return false;
+  for (const base of new Set([fileDir, ctx.tree.root])) {
+    const abs = path.resolve(base, ...segments);
+    if (!isWithinRoot(ctx.tree.root, abs)) continue;
+    const rel = path.relative(ctx.tree.root, abs).replace(/\\/g, '/');
+    if (rel && ctx.isIgnored(`${rel}/${DIR_PROBE}`) === true) return true;
+  }
+  return false;
+}
+
+/**
+ * #387: the import-package directories a package's own pyproject.toml declares,
+ * repo-relative: `dirs` are packages named outright (hatch `packages =
+ * ["src/pkg"]`, poetry `{ include = "pkg", from = "src" }`), `parents` are
+ * directories whose child directories are the packages (setuptools
+ * `package-dir = {"" = "src"}` or `packages.find` `where = ["src"]`). Read once
+ * per package; empty when the manifest declares none.
+ */
+type DeclaredSources = { dirs: Set<string>; parents: Set<string> };
+
+function readDeclaredSources(tree: RepoTree, pkg: string): DeclaredSources {
+  const out: DeclaredSources = { dirs: new Set(), parents: new Set() };
+  const read = tree.readText(path.join(tree.root, pkg, 'pyproject.toml'), { maxBytes: 1024 * 1024 });
+  if (read.state !== 'found') return out;
+  const text = read.content.replace(/\r\n/g, '\n');
+  const sections = new Map<string, string>();
+  const headerRe = /^\[([^\]\n]+)\][^\n]*$/gm;
+  const headers = [...text.matchAll(headerRe)];
+  headers.forEach((h, i) => {
+    const start = h.index! + h[0].length;
+    const end = i + 1 < headers.length ? headers[i + 1]!.index! : text.length;
+    sections.set(h[1]!.trim(), text.slice(start, end));
+  });
+  const strings = (s: string): string[] => [...s.matchAll(/["']([^"'\n]*)["']/g)].map((m) => m[1]!);
+  const arrayOf = (body: string | undefined, key: string): string | undefined =>
+    body === undefined ? undefined : new RegExp(`^\\s*${key}\\s*=\\s*\\[([\\s\\S]*?)\\]`, 'm').exec(body)?.[1];
+  const clean = (p: string): string | undefined => {
+    const rel = p.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '');
+    if (rel === '' || rel === '.' || rel.split('/').includes('..') || rel.startsWith('/')) return undefined;
+    return pkg === '' ? rel : `${pkg}/${rel}`;
+  };
+  const addDir = (p: string): void => {
+    const d = clean(p);
+    if (d) out.dirs.add(d);
+  };
+  const addParent = (p: string): void => {
+    const d = clean(p);
+    if (d) out.parents.add(d);
+  };
+  // Hatch: `packages = ["src/pkg"]` under the wheel target or the build table.
+  for (const name of ['tool.hatch.build.targets.wheel', 'tool.hatch.build']) {
+    const list = arrayOf(sections.get(name), 'packages');
+    if (list !== undefined) for (const p of strings(list)) addDir(p);
+  }
+  // Poetry: `packages = [{ include = "pkg", from = "src" }]`.
+  const poetry = arrayOf(sections.get('tool.poetry'), 'packages');
+  if (poetry !== undefined) {
+    for (const entry of poetry.matchAll(/\{([^}]*)\}/g)) {
+      const include = /\binclude\s*=\s*["']([^"'\n]+)["']/.exec(entry[1]!)?.[1];
+      const from = /\bfrom\s*=\s*["']([^"'\n]+)["']/.exec(entry[1]!)?.[1];
+      if (include && !/[*?[]/.test(include)) addDir(from ? `${from}/${include}` : include);
+    }
+  }
+  // Setuptools: `packages.find` `where = ["src"]`, `package-dir = {"" = "src"}`.
+  const where = arrayOf(sections.get('tool.setuptools.packages.find'), 'where');
+  if (where !== undefined) for (const p of strings(where)) addParent(p);
+  const inline = /^\s*package-dir\s*=\s*\{([^}]*)\}/m.exec(sections.get('tool.setuptools') ?? '')?.[1] ?? '';
+  const table = sections.get('tool.setuptools.package-dir') ?? '';
+  for (const body of [inline, table]) {
+    const root = /(?:^|[,\s])["']{2}\s*=\s*["']([^"'\n]+)["']/.exec(body)?.[1];
+    if (root !== undefined) addParent(root);
+  }
+  return out;
 }
 
 /**
@@ -1669,6 +1809,7 @@ export function detectDeadReferences(
   let dirIndexCache: Map<string, string[]> | undefined;
   let manifestDirsCache: Set<string> | undefined;
   const declaredMembersCache = new Map<string, Set<string>>();
+  const declaredSourcesCache = new Map<string, DeclaredSources>();
   // pcic-xhzb: references left unjudged because part of the tree could not be listed.
   const unjudged = new Map<string, { filePaths: Set<string>; fileLines: Map<string, number>; evidence: string }>();
 
@@ -1682,7 +1823,7 @@ export function detectDeadReferences(
     // unambiguous on the line it would edit.
     const fileLineTexts = file.content.split(/\r?\n/);
 
-    for (const { ref, evidence, line, kind, codeSpan, linkRaw, inCodeContext, importLine, atRef, alternatives } of refs) {
+    for (const { ref, evidence, line, kind, codeSpan, linkRaw, inCodeContext, importLine, atRef, alternatives, sentencePaths } of refs) {
       // BUG-009: Skip obvious placeholder/example filenames (foo.ts, bar.go, etc.)
       if (isPlaceholderRef(ref)) continue;
 
@@ -1722,7 +1863,18 @@ export function detectDeadReferences(
           }
           return members;
         },
+        declaredSources: (pkg) => {
+          let sources = declaredSourcesCache.get(pkg);
+          if (sources === undefined) {
+            sources = readDeclaredSources(tree, pkg);
+            declaredSourcesCache.set(pkg, sources);
+          }
+          return sources;
+        },
       };
+      // #387: a bare name in the same sentence as a dependency or gitignored
+      // directory is a file inside it, there only after install or a build.
+      if (sentencePaths?.some((dir) => isInstallTimeDir(dir, fileDir, ctx!))) continue;
       const confidence = judgeReference(ref, kind, codeSpan ?? false, fileDir, ctx, importLine === true);
       if (confidence === null) continue;
       // A name the line offers in its place exists where this one would be (the
