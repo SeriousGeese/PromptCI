@@ -514,6 +514,22 @@ function inheritsAncestorMemory(file: InstructionFile, files: readonly Instructi
 }
 
 /**
+ * Whether `source`'s rules reach a session that reads `target`. A subdirectory
+ * memory file (`pkg/AGENTS.md`) is loaded only for work under its directory, so
+ * its rules are that package's and say nothing about what a file elsewhere
+ * (the root CLAUDE.md, say) lacks. Every other file is repository-wide here.
+ */
+function scopeCovers(source: InstructionFile, target: InstructionFile): boolean {
+  if (source.relativePath === undefined || target.relativePath === undefined) return true;
+  const rel = fileIdPath(source);
+  if (!MEMORY_FAMILIES.some((names) => names.has(path.posix.basename(rel)))) return true;
+  const dir = memoryDir(rel);
+  if (dir === '') return true;
+  const targetDir = memoryDir(fileIdPath(target));
+  return targetDir === dir || targetDir.startsWith(`${dir}/`);
+}
+
+/**
  * How a finding names the file it is about: the file's repository path, so a nested
  * CLAUDE.md or a path-specific Copilot file is not reported as the root one. A fixture
  * built without a repository path keeps the tool's usual file name.
@@ -911,7 +927,9 @@ export function detectAgentPractices(
   if (files.length === 0) return [];
   // Files the per-agent checks run over: every scanned file plus the symlink aliases that are a different tool's file.
   // #277: minus subdirectory memory files, which their agent always reads after an ancestor one, never alone.
-  const targetFiles = [...files, ...aliasesWithNewTarget(files, aliases)].filter((f) => !inheritsAncestorMemory(f, files));
+  // The ancestor may be a symlink (`CLAUDE.md -> AGENTS.md`): the agent loads it under its own name all the same.
+  const memoryFiles = [...files, ...aliases];
+  const targetFiles = [...files, ...aliasesWithNewTarget(files, aliases)].filter((f) => !inheritsAncestorMemory(f, memoryFiles));
 
   const issues: PromptCiIssue[] = [];
   // ── Per-practice checks (scan combined content) ───────────────────────────
@@ -970,7 +988,10 @@ export function detectAgentPractices(
     // At least one OTHER file must have behavioral guidance — otherwise the
     // combined-content check already fires and we'd be duplicating the finding.
     // A slash-command file is not a rules file on this side either: its guidance does not reach an agent's standing rules.
-    const fileWithGuidance = files.find((f) => f !== file && !isTaskPromptFile(f) && hasBehavioralGuidance(f));
+    // Nor is a subdirectory memory file whose rules apply only below its own directory.
+    const fileWithGuidance = files.find(
+      (f) => f !== file && !isTaskPromptFile(f) && scopeCovers(f, file) && hasBehavioralGuidance(f),
+    );
     if (!fileWithGuidance) continue;
 
     filesWithNoGuidanceFinding.add(file.path);
@@ -1020,11 +1041,17 @@ export function detectAgentPractices(
   // but is missing in a tool-specific file (which is not a forwarding file),
   // emit a warning.
   for (const check of CHECKS) {
-    const sourceFile = files.find((f) => !isTaskPromptFile(f) && matchesAny(stripChecklistLines(f.content), check.patterns));
-    if (!sourceFile) continue;
+    // A README or docs page is written for people: a rule there is not one an agent file lost.
+    const sources = files.filter(
+      (f) => !isTaskPromptFile(f) && f.fileType !== 'readme' && f.fileType !== 'docs' &&
+        matchesAny(stripChecklistLines(f.content), check.patterns),
+    );
+    if (sources.length === 0) continue;
 
     for (const file of targetFiles) {
-      if (file === sourceFile) continue;
+      // The first file stating the rule whose scope reaches this one (see scopeCovers).
+      const sourceFile = sources.find((f) => scopeCovers(f, file));
+      if (!sourceFile || file === sourceFile) continue;
       const target = perFileBehaviorTarget(file);
       if (!target) continue;
       if (isForwardingFile(file, files, tree, hasBehavioralGuidance)) continue;

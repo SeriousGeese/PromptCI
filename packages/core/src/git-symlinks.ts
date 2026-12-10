@@ -107,6 +107,37 @@ export function symlinkPathsInIndex(index: Buffer): Set<string> | undefined {
   return links;
 }
 
+/**
+ * Longest file (bytes) read as a possible link stub: a target path of at most
+ * 260 characters (MAX_PATH) plus a BOM and line ending.
+ */
+const MAX_STUB_BYTES = 280;
+
+/**
+ * The target a link stub on disk names, or undefined when the file does not
+ * have a stub's shape: at most {@link MAX_STUB_BYTES} bytes, one line, a
+ * relative path with no whitespace, backslash, drive or leading slash. Only the
+ * shape is checked here; whether git says the path is a link is the oracle's
+ * question, and whether the target exists is the caller's.
+ */
+export function readLinkStub(absPath: string): string | undefined {
+  try {
+    const stat = fs.statSync(absPath);
+    if (!stat.isFile() || stat.size === 0 || stat.size > MAX_STUB_BYTES) return undefined;
+    return linkStubTarget(fs.readFileSync(absPath, 'utf8'));
+  } catch {
+    return undefined;
+  }
+}
+
+/** {@link readLinkStub} over text already read. */
+export function linkStubTarget(content: string): string | undefined {
+  const text = content.replace(/^\u{FEFF}/u, '').trim();
+  if (text === '' || text.length > 260 || /\s/.test(text)) return undefined;
+  if (text.startsWith('/') || /^[A-Za-z]:/.test(text) || text.includes('\\')) return undefined;
+  return text;
+}
+
 export type GitSymlinkOracle = {
   /** Whether git says the file at `scanRelativePath` (relative to the scan root, POSIX) is a symlink. */
   isSymlink(scanRelativePath: string): boolean;

@@ -20,6 +20,7 @@ import micromatch from 'micromatch';
 import { MAX_FILE_SIZE, BINARY_CHECK_BYTES, isBinary } from './scanner.js';
 import { resolveReadableWithinRoot, resolveWithinRoot } from './path-containment.js';
 import { RepoTree } from './repo-tree.js';
+import { createGitSymlinkOracle, readLinkStub } from './git-symlinks.js';
 import type { PromptCiIssue, ScanInput } from './types.js';
 import {
   SKILL_GLOBS,
@@ -348,9 +349,16 @@ export function discoverAiConfigFiles(
 ): AiConfigFiles {
   const ignore = [...DISCOVERY_IGNORE, ...(policy.exclude ?? [])];
   const include = policy.include && policy.include.length > 0 ? policy.include : undefined;
-  /** include/exclude only — no file I/O. */
+  // A committed symlink is not listed (fast-glob, links not followed). On a checkout
+  // without symlink support git writes the link as a small file holding its target;
+  // that file is not listed either, so both checkouts audit the same files.
+  // The shape is checked first, so git's metadata is read only when some file looks like a stub.
+  const symlinks = createGitSymlinkOracle(repoRoot);
+  const isLinkStub = (rel: string): boolean =>
+    readLinkStub(path.join(repoRoot, rel)) !== undefined && symlinks.isSymlink(rel);
+  /** include/exclude and link stubs only — no other file I/O. */
   const list = (patterns: readonly string[]): string[] => {
-    const files = listFiles(repoRoot, [...patterns], ignore);
+    const files = listFiles(repoRoot, [...patterns], ignore).filter((file) => !isLinkStub(file));
     return include ? micromatch(files, include, { dot: true }).sort() : files;
   };
   const discover = (patterns: readonly string[]): string[] =>

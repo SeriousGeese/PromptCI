@@ -34,6 +34,20 @@ into the GitHub release notes when you publish, then move them under that versio
   A Node.js version below `engines.node` on its line or across a hard wrap, and two files naming
   different Node.js majors, are still reported.
 
+- **Symlinked files and directories read the same on every checkout (#379).** A held-out
+  precision check found 25 misreads in a repository that links its nested CLAUDE.md files to
+  AGENTS.md and its skill directories to `.agents/skills/`:
+  - a nested CLAUDE.md now counts a symlinked root CLAUDE.md as the ancestor memory file it
+    is, so it is no longer judged alone for behavioral guidance;
+  - a file is no longer reported as missing a rule that only a subdirectory memory file
+    (`pkg/AGENTS.md`), a README or a docs page states. A repository-wide rules file still
+    counts, and a file inside that subdirectory is still measured against it;
+  - on a checkout without symlink support (Windows with `core.symlinks = false`), a file
+    that git's index records as a symlink is followed like the link when a path is looked up
+    (`skills/x/SKILL.md` through a linked `skills/x`), and is not audited as a skill or other
+    agent config file, exactly as a real link is not. A one-line file git tracks as a regular
+    file is still read as written.
+
 - **Fewer false conflict findings.** The detector precision audit found every conflict finding
   on the audited repositories misread (#371). The conflict checks now:
   - treat "don't use X to do Y" as a prohibition for that purpose, like "don't use X for Y", so
