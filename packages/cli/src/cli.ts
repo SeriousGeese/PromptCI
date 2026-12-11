@@ -40,14 +40,18 @@ program
   .command('scan')
   .description('Scan instruction files and generate a health report')
   .option('--path <dir>', 'target directory to scan (default: current directory)')
-  .option('--json', 'print JSON report to stdout (files are still written)')
+  .option('--json', 'print JSON report to stdout (report files are still written: to .promptci/, or to the --output paths)')
   .option(
     '--format <format>',
     'output format for stdout and the extra report file: json or sarif (default: human-readable summary; markdown/JSON reports are always written)',
   )
   .option(
     '--output <file>',
-    'write markdown report to this path instead of default (SARIF path instead, when --format sarif is set)',
+    'write markdown report to this path and the JSON report to <file>.json; nothing is written to the scanned repo\'s .promptci/ (SARIF path instead, when --format sarif is set)',
+  )
+  .option(
+    '--json-output <file>',
+    'write the JSON report to this path (default: <output>.json with --output, else .promptci/report.json)',
   )
   .option(
     '--fail-on <severity>',
@@ -79,6 +83,7 @@ program
     json?: boolean;
     format?: string;
     output?: string;
+    jsonOutput?: string;
     failOn?: string;
     baseline?: string;
     updateBaseline?: boolean;
@@ -96,6 +101,7 @@ program
       format: opts.format as 'json' | 'sarif' | undefined,
       cliVersion: VERSION,
       output: opts.output,
+      jsonOutput: opts.jsonOutput,
       failOn: opts.failOn as import('@promptci/core').IssueSeverity | undefined,
       baseline: opts.baseline,
       updateBaseline: opts.updateBaseline,

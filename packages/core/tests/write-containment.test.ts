@@ -72,6 +72,19 @@ describe('writeReport', () => {
     expect(fs.readdirSync(outside)).toEqual([]);
   });
 
+  it('writes to explicit paths outside the repo without touching an escaping .promptci link (#355)', async () => {
+    const { repo, outside } = repoWithEscapingPromptci();
+    const report = await scan({ repoPath: repo });
+    const elsewhere = temp('promptci-write-explicit-escaping-');
+    const custom = await writeReport(report, {
+      mdPath: path.join(elsewhere, 'out.md'),
+      jsonPath: path.join(elsewhere, 'out.json'),
+      archive: false,
+    });
+    expect(fs.existsSync(custom.mdPath)).toBe(true);
+    expect(fs.readdirSync(outside)).toEqual([]);
+  });
+
   it('still writes into a normal .promptci, and to an explicit path outside the repo', async () => {
     const repo = temp('promptci-write-normal-');
     writeFile(repo, 'AGENTS.md', '# Agents\n\nRun the tests before you push.\n');

@@ -104,10 +104,12 @@ describe('runScan (integration)', () => {
 
     const content = JSON.parse(await fs.readFile(outFile, 'utf-8')) as { version: string };
     expect(content.version).toBe('2.1.0');
-    // --output names the SARIF path here, not the markdown path — the
-    // default markdown report is still written to its own default location.
-    const mdExists = await fs.access(path.join(tmpDir, '.promptci', 'latest.md')).then(() => true).catch(() => false);
-    expect(mdExists).toBe(true);
+    // --output names the SARIF path here, not the markdown path. #355: the
+    // markdown/JSON reports go beside it, and nothing lands in .promptci/.
+    expect(await fs.readFile(`${outFile}.md`, 'utf-8')).toContain('PromptCI Health Report');
+    expect(JSON.parse(await fs.readFile(`${outFile}.json`, 'utf-8'))).toHaveProperty('schemaVersion');
+    const promptciExists = await fs.access(path.join(tmpDir, '.promptci')).then(() => true).catch(() => false);
+    expect(promptciExists).toBe(false);
   });
 
   it('keeps stdout valid SARIF JSON when --format sarif is combined with --update-baseline', async () => {
@@ -164,6 +166,114 @@ describe('runScan (integration)', () => {
 
     const content = await fs.readFile(outFile, 'utf-8');
     expect(content).toContain('PromptCI Health Report');
+  });
+
+  describe('--output leaves the scanned repo untouched (#355)', () => {
+    let outDir: string;
+
+    /** Every path under `dir` with its size and mtime, sorted: a change to any file shows up. */
+    async function listing(dir: string): Promise<string[]> {
+      const entries = await fs.readdir(dir, { recursive: true, withFileTypes: true });
+      const lines = await Promise.all(
+        entries.map(async (e) => {
+          const full = path.join(e.parentPath, e.name);
+          const stat = await fs.lstat(full);
+          return `${path.relative(dir, full)} ${e.isDirectory() ? 'dir' : `${stat.size} ${stat.mtimeMs}`}`;
+        }),
+      );
+      return lines.sort();
+    }
+
+    beforeEach(async () => {
+      outDir = await fs.mkdtemp(path.join(os.tmpdir(), 'promptci-scan-out-'));
+      await writeFile(tmpDir, 'AGENTS.md', '# Agents\n\nRun the tests before you push.\n');
+    });
+
+    afterEach(async () => {
+      await fs.rm(outDir, { recursive: true, force: true });
+    });
+
+    it('writes the markdown and JSON reports beside --output and nothing into the repo', async () => {
+      const before = await listing(tmpDir);
+      const outFile = path.join(outDir, 'r.md');
+      const { runScan } = await import('../src/commands/scan.js');
+      await runScan({ scanPath: tmpDir, output: outFile });
+      // A second run would archive the first under .promptci/history by default.
+      await runScan({ scanPath: tmpDir, output: outFile });
+
+      expect(await listing(tmpDir)).toEqual(before);
+      expect((await fs.readdir(outDir)).sort()).toEqual(['r.md', 'r.md.json']);
+      expect(await fs.readFile(outFile, 'utf-8')).toContain('PromptCI Health Report');
+      expect(JSON.parse(await fs.readFile(`${outFile}.json`, 'utf-8'))).toHaveProperty('schemaVersion');
+      // The summary names where the JSON report went.
+      expect(stdoutOutput).toContain('r.md.json');
+    });
+
+    it('leaves existing .promptci reports and config as they were', async () => {
+      await writeConfig(tmpDir, {});
+      const { runScan } = await import('../src/commands/scan.js');
+      await runScan({ scanPath: tmpDir });
+      const before = await listing(tmpDir);
+
+      await runScan({ scanPath: tmpDir, output: path.join(outDir, 'r.md') });
+      expect(await listing(tmpDir)).toEqual(before);
+    });
+
+    it('writes the JSON report to --json-output when given', async () => {
+      const before = await listing(tmpDir);
+      const { runScan } = await import('../src/commands/scan.js');
+      await runScan({
+        scanPath: tmpDir,
+        output: path.join(outDir, 'r.md'),
+        jsonOutput: path.join(outDir, 'nested', 'r.json'),
+      });
+
+      expect(await listing(tmpDir)).toEqual(before);
+      expect((await fs.readdir(outDir)).sort()).toEqual(['nested', 'r.md']);
+      expect(JSON.parse(await fs.readFile(path.join(outDir, 'nested', 'r.json'), 'utf-8'))).toHaveProperty(
+        'schemaVersion',
+      );
+    });
+
+    it('leaves the repo untouched with --format sarif --output', async () => {
+      const before = await listing(tmpDir);
+      const { runScan } = await import('../src/commands/scan.js');
+      await runScan({ scanPath: tmpDir, format: 'sarif', output: path.join(outDir, 'r.sarif') });
+
+      expect(await listing(tmpDir)).toEqual(before);
+      expect((await fs.readdir(outDir)).sort()).toEqual(['r.sarif', 'r.sarif.json', 'r.sarif.md']);
+    });
+
+    it('--json-output alone moves only the JSON report', async () => {
+      const jsonFile = path.join(outDir, 'only.json');
+      const { runScan } = await import('../src/commands/scan.js');
+      await runScan({ scanPath: tmpDir, jsonOutput: jsonFile });
+
+      expect(JSON.parse(await fs.readFile(jsonFile, 'utf-8'))).toHaveProperty('schemaVersion');
+      expect((await fs.readdir(path.join(tmpDir, '.promptci'))).sort()).toEqual(['latest.md']);
+    });
+
+    it('rejects a --json-output that names the same file as --output', async () => {
+      const outFile = path.join(outDir, 'same');
+      const { runScan } = await import('../src/commands/scan.js');
+      await expect(runScan({ scanPath: tmpDir, output: outFile, jsonOutput: outFile })).rejects.toThrow();
+      expect(exitCode).toBe(1);
+      expect(stderrOutput).toContain('--json-output and --output both name');
+      expect(await fs.readdir(outDir)).toEqual([]);
+    });
+
+    it('a report written outside the repo still feeds `badge --report`', async () => {
+      const outFile = path.join(outDir, 'r.md');
+      const { runScan } = await import('../src/commands/scan.js');
+      await runScan({ scanPath: tmpDir, output: outFile });
+      const before = await listing(tmpDir);
+
+      const { runBadge } = await import('../src/commands/badge.js');
+      const badgeFile = path.join(outDir, 'badge.json');
+      await runBadge({ scanPath: tmpDir, report: `${outFile}.json`, output: badgeFile });
+      expect(JSON.parse(await fs.readFile(badgeFile, 'utf-8'))).toHaveProperty('message');
+      expect(await listing(tmpDir)).toEqual(before);
+    });
   });
 
   it('exits 0 when no issues meet fail-on threshold', async () => {
