@@ -1794,6 +1794,11 @@ const NON_CANDIDATE_DIRS: ReadonlySet<string> = new Set([
   'example', 'examples', 'sample', 'samples', 'vendor', 'vendors', 'third_party', 'third-party', 'external',
 ]);
 
+/** #411: whether a repo-relative directory lies in a test, fixture, example or vendored tree. */
+export function inNonCandidateTree(dir: string): boolean {
+  return dir.split('/').some((s) => NON_CANDIDATE_DIRS.has(s.toLowerCase()));
+}
+
 /**
  * Can `rel` (a repo-relative file or directory) be named as where `ref` went?
  *

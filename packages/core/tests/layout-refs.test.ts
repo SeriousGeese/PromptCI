@@ -107,6 +107,32 @@ describe('only a path the repository holds is placed (#411 review)', () => {
     ).toEqual(['dead-ref:3 Broken file reference: pack.mjs']);
   });
 
+  it('does not count a fixture or example package as the one package holding a skill path', async () => {
+    const skill = '---\nname: demo\ndescription: Packs the extension for release and explains the script for the agent.\n---\n\n' +
+      '- Packager: `scripts/pack.mjs`\n';
+    expect(
+      await scanRepo({
+        'package.json': '{}',
+        'examples/demo/package.json': '{}',
+        'examples/demo/scripts/pack.mjs': 'export {};\n',
+        '.agents/skills/demo/SKILL.md': skill,
+      }),
+    ).toEqual(['ai-config-skill-dead-ref:6 Skill references a bundled file that does not exist']);
+  });
+
+  it('resolves a root-relative skill path (the root is looked up before the layout)', async () => {
+    const skill = '---\nname: demo\ndescription: Packs the extension for release and explains the script for the agent.\n---\n\n' +
+      '- Packager: `scripts/pack.mjs`\n';
+    expect(
+      await scanRepo({
+        'package.json': '{}',
+        'scripts/pack.mjs': 'export {};\n',
+        'apps/ext/package.json': '{}',
+        '.agents/skills/demo/SKILL.md': skill,
+      }),
+    ).toEqual([]);
+  });
+
   it('does not read a skill subdirectory as named when only a URL mentions it', async () => {
     const skill = '---\nname: demo\ndescription: Explains where the reference pages for the demo skill live for the agent.\n---\n\n' +
       'Upstream docs: https://docs.example.com/references/\n\n- Tools: `tools/REFERENCE.md`\n';

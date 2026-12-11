@@ -32,7 +32,7 @@ import {
   frontmatterStructureIssues,
 } from './ai-config.js';
 import type { FrontmatterSurface } from './ai-config.js';
-import { buildManifestDirs, creationTarget, isRuntimeRooted, walk } from './dead-references.js';
+import { buildManifestDirs, creationTarget, inNonCandidateTree, isRuntimeRooted, walk } from './dead-references.js';
 import { UNSCORED_TAG } from './health-score.js';
 import { createGitIgnoreChecker } from './gitignore.js';
 import type { IgnoreVerdict } from './gitignore.js';
@@ -349,10 +349,13 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
   // skill cannot point the scan outside the repository through a committed link
   // and a caller's file inventory answers first (pcic-csf).
   const tree = treeFor(context);
-  // #411: package roots for package-relative skill paths, read once per scan; fixture,
-  // example and vendored packages are left out, as for instruction-file references.
+  // #411: package roots for package-relative skill paths, read once per scan. Test,
+  // fixture, example and vendored packages are left out, as for instruction-file
+  // references. The root is not a candidate here because a root-relative path was
+  // already looked up (resolutionCandidates) before this runs.
   let packageDirs: string[] | undefined;
-  const packageDirsOf = (): string[] => (packageDirs ??= [...buildManifestDirs(tree)].filter((dir) => dir !== '').sort());
+  const packageDirsOf = (): string[] =>
+    (packageDirs ??= [...buildManifestDirs(tree)].filter((dir) => dir !== '' && !inNonCandidateTree(dir)).sort());
   // Leading `/` on both sides so `a/b.js` never matches `xa/b.js`.
   const skillDirs = context.aiConfig.skills.map((f) => `/${toPosix(path.dirname(f))}`);
   // One walk, and only when some reference does not resolve directly.
