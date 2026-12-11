@@ -751,7 +751,7 @@ const SHELL_FENCE_LANGS = new Set([
 ]);
 
 /** Extracts commands from a single instruction-file content string. */
-function extractCommands(content: string): ExtractedCommand[] {
+export function extractCommands(content: string): ExtractedCommand[] {
   const commands: ExtractedCommand[] = [];
 
   // Fenced blocks first, prose second, then sorted back into document order

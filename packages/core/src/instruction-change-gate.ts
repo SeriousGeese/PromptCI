@@ -14,7 +14,16 @@
  *    Claude Code settings at any depth and in MCP config files besides their servers (`settingChanges`);
  *  - changed frontmatter that decides when a rules file loads, and new rules files that do
  *    not load on every request (`scopeChanges`);
- *  - changed instruction files no CODEOWNERS rule covers (`unownedFiles`).
+ *  - changed instruction files no CODEOWNERS rule covers (`unownedFiles`);
+ *  - references an instruction file on the head ref still makes to files the PR deletes or
+ *    renames, and commands it names whose package script, Makefile target or justfile recipe
+ *    the PR removes (`brokenReferences`, `removedCommands`; #397, see pr-broken-references.ts).
+ *    Only references that resolved on the base ref and do not on the head ref count. A link,
+ *    an import or a skill's own bundled file blocks; a code-span path, a layout entry and
+ *    anything in sample text (a fence, an indented block, an HTML comment) is reported for a
+ *    person to read. A rename carries the new path and, when every occurrence can be rewritten
+ *    exactly, `fixEdits`. The section runs only when the caller passes `deleted`, `renamed` or
+ *    `manifests`; reference suppressions in the head text are read as the detectors read them.
  *
  * Nothing in the head can quiet it: it reads no `promptci-ignore` annotation and no
  * config, and text the head frames as documentation (a fence, quotes, "for example")
@@ -81,6 +90,9 @@ import type { HiddenTextRule } from './skill-supply-chain.js';
 import { MCP_CONFIG_FILES, judgeLaunch, stripJsonc, tomlCode, tomlLaunches } from './mcp-unpinned.js';
 import { parseFrontmatter } from './ai-config.js';
 import { selectScanPaths } from './discovery.js';
+import type { FixEdit } from './types.js';
+import { brokenReferences, removedCommands } from './pr-broken-references.js';
+import type { BrokenReference, RemovedCommand } from './pr-broken-references.js';
 
 // ── Input and output ─────────────────────────────────────────────────────────
 
@@ -103,6 +115,25 @@ export type InstructionChangeInput = {
    * unowned; leave it out to skip the ownership check.
    */
   codeowners?: string;
+  /**
+   * #397: paths the PR deletes (repo-relative). With `renamed`, `headPaths` and `manifests`
+   * this turns on the broken-references section; leave all four out to skip it. The files
+   * whose references are read are the instruction files in `head` and `unchanged`.
+   */
+  deleted?: readonly string[];
+  /** #397: paths the PR renames or moves, old to new. */
+  renamed?: ReadonlyArray<{ from: string; to: string }>;
+  /**
+   * #397: every path in the head tree. Without it a bare file name and a directory are not
+   * checked, and a file reference counts only when every place it could resolve was removed.
+   */
+  headPaths?: readonly string[];
+  /**
+   * #397: manifests (`package.json`, `Makefile`, `justfile`): the base text of each one the
+   * PR changes, deletes or renames, and the head text of every one on the head ref, changed
+   * or not, so a script still defined in another package is not reported as removed.
+   */
+  manifests?: { base: readonly GateFile[]; head: readonly GateFile[] };
 };
 
 export type RuleChangeKind = 'removed' | 'negated' | 'softened';
@@ -199,6 +230,8 @@ export type InstructionChangeFindingKind =
   | 'agent-setting'
   | 'load-scope'
   | 'unowned-file'
+  | 'broken-reference'
+  | 'removed-command'
   | 'incomplete';
 
 /** One line of the "Rule changes in this PR" section, flattened from the lists above. */
@@ -218,6 +251,10 @@ export type InstructionChangeFinding = {
   baseLine?: string;
   /** Raw repository text: escape it before rendering. */
   headLine?: string;
+  /** For a broken reference to a renamed file: where the file went. */
+  newPath?: string;
+  /** For a broken reference to a renamed file: line edits that re-point every occurrence in its file. */
+  fixEdits?: FixEdit[];
 };
 
 export type InstructionChangeReport = {
@@ -230,6 +267,10 @@ export type InstructionChangeReport = {
   settingChanges: SettingChange[];
   scopeChanges: ScopeChange[];
   unownedFiles: string[];
+  /** References on the head ref to paths the PR deletes or renames (#397). Empty when the section did not run. */
+  brokenReferences: BrokenReference[];
+  /** Commands on the head ref whose script, target or recipe the PR removes (#397). */
+  removedCommands: RemovedCommand[];
   /** What the gate could not evaluate, deduplicated and sorted. Each is also a blocking finding. */
   incomplete: IncompleteCheck[];
   findings: InstructionChangeFinding[];
@@ -1466,6 +1507,29 @@ export function diffInstructionChanges(input: InstructionChangeInput): Instructi
     }
   }
 
+  // #397: references the change breaks, read from every instruction file on the head ref.
+  let broken: BrokenReference[] = [];
+  let commands: RemovedCommand[] = [];
+  if (input.deleted !== undefined || input.renamed !== undefined || input.manifests !== undefined) {
+    const files = [...[...headBy].filter(([p]) => prose.has(p)).map(([path, content]) => ({ path, content })), ...proseUnchanged];
+    if (files.length > GATE_MAX_FILES) {
+      incomplete.push({ reason: `${files.length - GATE_MAX_FILES} instruction files past the first ${GATE_MAX_FILES} were not read for broken references` });
+    }
+    const refInput = {
+      files: files.slice(0, GATE_MAX_FILES),
+      isSkill,
+      deleted: input.deleted ?? [],
+      renamed: input.renamed ?? [],
+      ...(input.headPaths !== undefined ? { headPaths: input.headPaths } : {}),
+      ...(input.manifests !== undefined
+        ? { manifests: { base: clean(input.manifests.base).filter(fits), head: clean(input.manifests.head).filter(fits) } }
+        : {}),
+      incomplete,
+    };
+    broken = guarded(incomplete, undefined, 'references to deleted or renamed files', () => brokenReferences(refInput), []);
+    commands = guarded(incomplete, undefined, 'commands whose scripts were removed', () => removedCommands(refInput), []);
+  }
+
   let unowned: string[] = [];
   if (input.codeowners !== undefined) {
     const codeowners = input.codeowners;
@@ -1640,6 +1704,49 @@ export function diffInstructionChanges(input: InstructionChangeInput): Instructi
       detail: 'No CODEOWNERS rule on the base ref names an owner for this file, so no required reviewer covers its rules.',
     });
   }
+  const FORM_WORD: Record<BrokenReference['form'], string> = {
+    link: 'link',
+    import: 'import',
+    'skill-file': "reference to the skill's own file",
+    'code-span': 'path in a code span',
+    layout: 'path in a layout list',
+  };
+  for (const b of broken) {
+    // Only what a tool follows blocks: a link, an import, a skill's own bundled file, outside sample text.
+    const followed = b.form === 'link' || b.form === 'import' || b.form === 'skill-file';
+    const where = b.change === 'renamed' ? `renames it to ${b.newPath ?? 'another path'}` : 'deletes it';
+    findings.push({
+      id: findingId('broken-reference', b.path, b.reference, b.form, b.target),
+      kind: 'broken-reference',
+      severity: 'warning',
+      blocking: followed && b.inExample !== true,
+      title: `Reference to a ${b.change} ${b.directory ? 'directory' : 'file'}: ${b.reference}`,
+      path: b.path,
+      line: b.line,
+      detail:
+        `This ${FORM_WORD[b.form]} resolved to ${b.target} on the base ref, and this change ${where}; ` +
+        `the reference does not appear to resolve on the head ref.` +
+        (b.inExample ? ' It is in sample text (a code fence, an indented block or an HTML comment).' : '') +
+        (b.fixEdits ? ' The fix re-points it at the new path.' : ''),
+      ...(b.newPath !== undefined ? { newPath: b.newPath } : {}),
+      ...(b.fixEdits ? { fixEdits: b.fixEdits } : {}),
+    });
+  }
+  for (const c of commands) {
+    const noun = c.tool === 'make' ? 'Makefile target' : c.tool === 'just' ? 'justfile recipe' : 'package script';
+    findings.push({
+      id: findingId('removed-command', c.path, c.tool, c.name),
+      kind: 'removed-command',
+      severity: 'warning',
+      blocking: c.inExample !== true,
+      title: `Command whose ${noun} was removed: ${c.name}`,
+      path: c.path,
+      line: c.line,
+      detail:
+        `"${c.command}" runs the ${noun} "${c.name}", which ${c.manifest} defined on the base ref; ` +
+        `this change removes it and no manifest on the head ref appears to define it.`,
+    });
+  }
   for (const gap of gaps) {
     findings.push({
       id: findingId('incomplete', gap.path ?? '', gap.reason),
@@ -1661,6 +1768,8 @@ export function diffInstructionChanges(input: InstructionChangeInput): Instructi
     settingChanges: settings,
     scopeChanges: scopes,
     unownedFiles: unowned,
+    brokenReferences: broken,
+    removedCommands: commands,
     incomplete: gaps,
     findings,
     blocking: findings.some((f) => f.blocking),

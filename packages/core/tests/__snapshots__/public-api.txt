@@ -9,6 +9,8 @@ value BUGBOT_RULE_MAX_CHARS
 type Baseline
 type BaselineEntry
 type BehaviourEvalResult
+type BrokenReference
+type BrokenReferenceForm
 value CHECK_COMMAND_CHECKED
 value CHECK_COMMAND_MAX_LENGTH
 value CHECK_COMMAND_NOTE
@@ -107,6 +109,8 @@ type ProvenanceSource
 type ProvenanceStatus
 type ProvenanceThreshold
 type ProvenanceTool
+type RemovedCommand
+type RemovedCommandTool
 type RepoContext
 type RuleActivation
 type RuleCategory

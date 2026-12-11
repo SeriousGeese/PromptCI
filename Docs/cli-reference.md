@@ -509,6 +509,36 @@ Two consequences worth knowing:
 
 The temporary worktrees are removed when the command exits, including on failure.
 
+### References the change breaks
+
+`review-diff` also asks what the change breaks in instruction files it may not touch (#397).
+From `git diff --name-status -M` it takes the files the change deletes or renames, and from the
+manifests it changes the package scripts, Makefile targets and justfile recipes it removes. It
+then reads every instruction file, skill and rules file on the head side and reports:
+
+- a reference to a deleted or renamed file: a Markdown link, an `@path` import, a path in a code
+  span or a layout list, or a file a skill bundles (`scripts/fill.py` in a SKILL.md), resolved the
+  way the scan resolves it (from the file's own directory, then the repository root; a bare name in
+  a code span by that name anywhere);
+- a command that runs a removed script, target or recipe (`pnpm verify`, `npm run docs`,
+  `make release`, `just bump`), unless a manifest on the head side still defines it.
+
+Only references that resolved on the base side and do not on the head side are reported, so a
+reference that was already broken is left to the scan. For a rename, the finding names the new path
+and, when every occurrence in the file can be rewritten exactly, carries `fixEdits` that re-point
+it. The JSON output lists them under `brokenReferences`.
+
+A link, an import, a skill's own bundled file and a command count as a regression under
+`--fail-on-regression` (`"blocking": true`). A path in a code span or a layout list, and anything
+in sample text (a code fence, an indented block, an HTML comment), is listed for a person to read
+and does not fail the run. The same break can also appear among the new issues, as a new
+dead-reference or command-validity finding from the scan.
+
+Not read: `pyproject.toml` scripts, commands that pick another package or directory (`--filter`,
+`-w`, `-C`, `yarn workspace`), `npm test`-style built-in forms, a Makefile with `include` or
+computed targets, a justfile with `import` or `mod`, and `.gitignore` rules (only committed paths
+resolve a reference).
+
 `--fail-on-regression` and `--fail-on` are independent gates, and both are evaluated when both
 are passed. The first asks "did this branch make things worse than the base?"; the second asks
 "is anything on this branch at or above `<severity>`?" — a branch can be regression-free and

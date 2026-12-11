@@ -666,7 +666,7 @@ const STALE_SOURCE_REF_RE = /(?:^|[/\\])(?:legacy|old|deprecated|archive|archive
  *
  * BUG-002: Expanded from readme-only to all instruction file types.
  */
-const SKIP_SOURCE_BACKTICK_FILE_TYPES = new Set([
+export const SKIP_SOURCE_BACKTICK_FILE_TYPES = new Set([
   'readme', 'claude', 'agents', 'cursor', 'windsurf', 'copilot', 'gemini', 'cline', 'kiro', 'roo', 'amazonq', 'junie', 'persona',
   'docs', 'prompt', 'command', 'unknown',
 ]);
@@ -822,7 +822,7 @@ function extractLayoutTreePaths(
 /** #387: fence info strings that mark the block as a sample Markdown document. */
 const MARKDOWN_FENCE_LANGS: ReadonlySet<string> = new Set(['markdown', 'md', 'mdx']);
 
-function collectRefs(
+export function collectRefs(
   content: string,
   opts: { skipSourceBackticks?: boolean; importFile?: boolean } = {},
 ): CollectedRef[] {

@@ -178,7 +178,7 @@ export function extractFileRefs(content: string): Array<{ ref: string; line: num
  *  - `scripts/x.py` is looked up beside the SKILL.md, then (for a
  *    `…/skills/<name>/` layout) at the plugin root, then at the repo root.
  */
-function resolutionCandidates(skillDir: string, ref: string): string[] | undefined {
+export function resolutionCandidates(skillDir: string, ref: string): string[] | undefined {
   if (ref.startsWith('/')) {
     const rooted = ref.slice(1);
     return SYSTEM_ROOTS.has(rooted.split('/')[0]!) ? undefined : [rooted];
