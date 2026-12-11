@@ -7,6 +7,8 @@
 //                        [--core <worktree|dist dir|index.js>] [--cache <dir>]
 //                        [--offline] [--json <file>] [--baseline <file>|--no-baseline]
 //                        [--fail-on-drop <points>] [--write-baseline <file>]
+//                        [--scoring binary,weighted,weighted-scored|all] [--weights <file>]
+//                        [--write-weights <file>]
 //
 // Clones happen at run time into a cache outside the repository (shallow, at the
 // pinned commit). Scanning goes through the core API, which writes nothing into
@@ -23,14 +25,23 @@ import {
   renderMarkdown,
   tally,
 } from '../benchmarks/precision/lib.mjs';
+import {
+  parseScoring,
+  renderScoring,
+  serializeWeights,
+  trainCounts,
+  variantPoints,
+  weightsDocument,
+} from '../benchmarks/precision/weights.mjs';
 import { defaultCacheDir, ensureClone, resolveCore } from '../benchmarks/precision/checkout.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BENCH = path.join(ROOT, 'benchmarks', 'precision');
 const DEFAULT_BASELINE = path.join(BENCH, 'baseline-v0.5.1.json');
+const DEFAULT_WEIGHTS = path.join(BENCH, 'weights-v0.5.1.json');
 
 function parseArgs(argv) {
-  const opts = { baseline: DEFAULT_BASELINE };
+  const opts = { baseline: DEFAULT_BASELINE, weights: DEFAULT_WEIGHTS };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const val = () => {
@@ -50,6 +61,9 @@ function parseArgs(argv) {
     else if (a === '--fail-on-drop') opts.failOnDrop = Number(val());
     else if (a === '--write-baseline') opts.writeBaseline = val();
     else if (a === '--label') opts.label = val();
+    else if (a === '--scoring') opts.scoring = parseScoring(val());
+    else if (a === '--weights') opts.weights = val();
+    else if (a === '--write-weights') opts.writeWeights = val();
     else if (a === '-h' || a === '--help') opts.help = true;
     else throw new Error(`unknown option ${a}`);
   }
@@ -70,7 +84,7 @@ function selectRepos(corpus, opts) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) {
-    process.stdout.write(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 12).join('\n') + '\n');
+    process.stdout.write(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 15).join('\n') + '\n');
     return 0;
   }
   const corpus = loadCorpus(BENCH);
@@ -80,6 +94,12 @@ async function main() {
   if (opts.writeBaseline && repos.length !== corpus.repos.length) {
     throw new Error('--write-baseline needs the whole corpus: drop --set, --role and --repo');
   }
+  const trainRepos = corpus.repos.filter((r) => r.role === 'train');
+  if (opts.writeWeights && trainRepos.some((r) => !repos.includes(r))) {
+    throw new Error('--write-weights needs every train set in full: drop --set, --role holdout and --repo');
+  }
+  // Read before scanning, so a missing file fails fast.
+  const weights = opts.scoring ? JSON.parse(fs.readFileSync(opts.weights, 'utf8')) : null;
   const cacheDir = defaultCacheDir(opts.cache);
   const core = resolveCore(opts.core ?? ROOT);
   const api = await import(pathToFileURL(core.entry).href);
@@ -100,6 +120,20 @@ async function main() {
     else if (opts.baseline !== DEFAULT_BASELINE) throw new Error(`baseline ${opts.baseline} not found`);
   }
   process.stdout.write(renderMarkdown(summary, comparison));
+  if (opts.scoring) {
+    const bySet = {};
+    for (const r of results) (bySet[r.set] ??= []).push(...r.rows);
+    const points = Object.fromEntries(
+      Object.keys(corpus.sets)
+        .filter((set) => bySet[set])
+        .map((set) => [set, { role: corpus.sets[set].role, points: variantPoints(bySet[set], opts.scoring, weights) }]),
+    );
+    process.stdout.write(renderScoring(points, opts.scoring, path.relative(ROOT, opts.weights).split(path.sep).join('/')));
+  }
+  if (opts.writeWeights) {
+    const source = `${summary.core.label ?? `@promptci/core ${summary.core.version}`}, train sets`;
+    fs.writeFileSync(opts.writeWeights, serializeWeights(weightsDocument(trainCounts(summary), source)));
+  }
   const json = JSON.stringify(summary, null, 2) + '\n';
   if (opts.json) fs.writeFileSync(opts.json, json);
   if (opts.writeBaseline) fs.writeFileSync(opts.writeBaseline, json);

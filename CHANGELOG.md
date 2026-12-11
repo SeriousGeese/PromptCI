@@ -37,6 +37,11 @@ into the GitHub release notes when you publish, then move them under that versio
   no network request and skips the daily update check: nothing is sent unless you submit the
   form, which you can edit first. No absolute path is included, a security finding is quoted only
   by its redacted evidence, and token-shaped text on a quoted line is masked.
+- **Scoring variants in the precision benchmark (#409).** `pnpm bench:precision --scoring all`
+  reports, per set, the share of health-score points that come from findings labelled right under
+  binary scoring and two measured-weight variants (per-check Wilson lower bound from the train
+  sets, committed as `weights-v0.5.1.json`; `--write-weights` refreshes it). Neither variant beats
+  binary on the holdout set, so there is no scanner option. No change to scan output.
 
 ## 0.5.1
 

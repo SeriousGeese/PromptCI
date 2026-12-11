@@ -3,6 +3,7 @@
 // corpus files, no network, no clock: the same scans give the same report.
 import fs from 'node:fs';
 import path from 'node:path';
+import { SEVERITY_POINTS } from './weights.mjs';
 
 export const BUCKETS = ['right', 'wrong', 'off_topic', 'unclear', 'unlabelled'];
 const LABEL_BUCKETS = new Set(['right', 'wrong', 'off_topic', 'unclear']);
@@ -93,6 +94,8 @@ export function matchFindings(issues, labels) {
       title: issue.title,
       scored: isScored(issue),
       bucket: label ? label.bucket : 'unlabelled',
+      // Deduction before category caps, as computeHealthScore takes it.
+      points: (SEVERITY_POINTS[issue.severity] ?? 0) * (issue.confidence ?? 1),
     };
   });
 }

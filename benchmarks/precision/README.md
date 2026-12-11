@@ -32,6 +32,9 @@ do not appear; finding ids, buckets and scoring are unaffected.
 | `--write-baseline <file>` | Write the summary as a new baseline. |
 | `--fail-on-drop <points>` | Exit 1 if scored precision on any fully-run set falls by more than this. |
 | `--label <text>` | A name for the build, shown in the report. |
+| `--scoring <variants>` | Add a table of [scoring variants](#scoring-variants): `binary`, `weighted`, `weighted-scored`, or `all`. |
+| `--weights <file>` | Per-check counts for the weighted variants. Default: `weights-v0.5.1.json`. |
+| `--write-weights <file>` | Write per-check counts from this run's train sets (needs every train set in full). |
 
 ## Reading the report
 
@@ -50,6 +53,33 @@ cached clone is reused only if it is clean, at the pinned commit, and made with 
 
 `baseline-v0.5.1.json` is the v0.5.1 line: audit 77%, heldout 71%, fresh 86%, fresh2 80%, fresh3
 60% right on scored findings.
+
+## Scoring variants
+
+`--scoring` asks a different question from precision: how much of the health score comes from
+real problems. For each set it reports the share of score points (severity weight x confidence,
+before category caps) that come from findings labelled right, under each variant:
+
+- `binary`: the scanner's scoring. A finding counts in full, or not at all if tagged `unscored`.
+- `weighted`: every finding counts, multiplied by its check's measured weight.
+- `weighted-scored`: as `weighted`, but `unscored` findings still count for nothing.
+
+A check's weight is the 95% Wilson lower bound of right / judged (judged = right + wrong +
+off-topic) on the train sets, from [`weights-v0.5.1.json`](weights-v0.5.1.json). Checks judged
+fewer than 5 times keep binary scoring. Refresh the file with `--write-weights` after relabelling.
+
+On v0.5.1 no variant beats binary on the holdout set, so the scanner keeps binary scoring:
+
+| Set | Role | binary | weighted | weighted-scored |
+|---|---|---|---|---|
+| audit | train | 85% | 77% | 88% |
+| heldout | train | 80% | 75% | 78% |
+| fresh | train | 94% | 91% | 95% |
+| fresh2 | train | 86% | 71% | 85% |
+| fresh3 | holdout | 62% | 55% | 57% |
+
+A scanner option for weighted scoring should wait for a variant that beats binary on a holdout
+set it was not tuned on.
 
 ## Train and holdout
 
@@ -103,6 +133,8 @@ Promote a holdout set once a release has been measured on it, in its own PR:
 2. Add the labeller's reasons (one short sentence each) and `path:line` evidence to its labels;
    `pnpm bench:label validate` then requires them.
 3. Add a fresh holdout set before the next release, so there is always one nobody has tuned on.
+4. Regenerate the scoring weights with `pnpm bench:precision --write-weights <file>`, so they
+   count the promoted set too.
 
 From then on detector work may read the set's labels and findings.
 
