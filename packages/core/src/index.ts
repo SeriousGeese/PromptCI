@@ -143,10 +143,11 @@ export {
   CODEX_PROJECT_DOC_MAX_BYTES,
   BUGBOT_RULE_MAX_CHARS,
   CLAUDE_MEMORY_SKIP_BYTES,
+  AGY_RULE_FILE_MAX_BYTES,
   loaderRow,
   loaderTableDateProblems,
 } from './loader-table.js';
-export type { LoaderRow, LoaderSurface, LoaderLimit } from './loader-table.js';
+export type { LoaderRow, LoaderSurface, LoaderLimit, LoaderContentIgnore, LoaderSettings, LoaderSettingsFile, LoaderHooks } from './loader-table.js';
 export { buildEffectiveContext, LOADER_TAG, MIGRATION_TAG, CURSORRULES_MIGRATION_TARGET } from './effective-context.js';
 export type {
   EffectiveContext,

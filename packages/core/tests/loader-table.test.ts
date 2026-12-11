@@ -6,6 +6,7 @@
 
 import { describe, it, expect } from 'vitest';
 import {
+  AGY_RULE_FILE_MAX_BYTES,
   BUGBOT_RULE_MAX_CHARS,
   CODEX_PROJECT_DOC_MAX_BYTES,
   LOADER_TABLE,
@@ -33,8 +34,8 @@ describe('LOADER_TABLE', () => {
     }
   });
 
-  it('is current on the day it was checked', () => {
-    expect(loaderTableDateProblems(LOADER_TABLE, '2026-12-08')).toEqual([]);
+  it('is current on the day it was last checked', () => {
+    expect(loaderTableDateProblems(LOADER_TABLE, '2026-12-11')).toEqual([]);
   });
 
   it('is the source of the load model\'s Codex limit', () => {
@@ -49,6 +50,31 @@ describe('LOADER_TABLE', () => {
     expect(loaderRow('copilot-review').caveat).toMatch(/CLAUDE\.md/);
   });
 
+  it('#360: records ignore semantics, settings scopes and hooks for the harnesses S2 and S5 read', () => {
+    const named = ['.gitignore', '.aiignore', '.geminiignore', '.cursorignore', '.codeiumignore'];
+    for (const s of ['claude-code', 'codex', 'copilot-agent', 'copilot-vscode', 'gemini-cli', 'agy', 'cursor', 'windsurf', 'junie'] as const) {
+      const r = loaderRow(s);
+      expect(r.contentIgnore?.length, s).toBeGreaterThan(0);
+      expect(r.settings, s).toBeDefined();
+      expect(r.hooks, s).toBeDefined();
+      // Every ignore file the issue names is either documented or recorded as undocumented, never left out.
+      const mechanisms = r.contentIgnore!.map((c) => c.mechanism).join('\n');
+      for (const m of named) {
+        expect(mechanisms, `${s} ${m}`).toContain(m);
+      }
+      if (r.hooks!.status === 'documented') expect(r.hooks!.events.length, s).toBeGreaterThan(0);
+    }
+  });
+
+  it('#360: agy is recorded but changes no scan output (no load-model agent)', () => {
+    const agy = loaderRow('agy');
+    expect(agy.agent).toBeUndefined();
+    expect(loaderRow('copilot-vscode').agent).toBeUndefined();
+    expect(agy.loads.join(' ')).toMatch(/AGENTS\.md/);
+    expect(agy.limits.find((l) => l.unit === 'bytes')!.value).toBe(AGY_RULE_FILE_MAX_BYTES);
+    expect(loaderRow('gemini-cli').caveat).toMatch(/replaced by Antigravity CLI/);
+  });
+
   it('has a stable, content-derived revision', () => {
     expect(LOADER_TABLE_REVISION).toMatch(/^[0-9a-f]{12}$/);
     expect(core.LOADER_TABLE_REVISION).toBe(LOADER_TABLE_REVISION);
@@ -57,15 +83,15 @@ describe('LOADER_TABLE', () => {
 
 describe('loaderTableDateProblems: the 90-day expiry', () => {
   it('fails a row checked more than 90 days ago, naming the pages to re-read', () => {
-    const [problem, ...rest] = loaderTableDateProblems([row({ checkedOn: '2026-09-01' })], '2026-12-08');
+    const [problem, ...rest] = loaderTableDateProblems([row({ checkedOn: '2026-09-01' })], '2026-12-11');
     expect(rest).toEqual([]);
-    expect(problem).toMatch(/codex: loader row checked 98 days ago/);
+    expect(problem).toMatch(/codex: loader row checked 101 days ago/);
     expect(problem).toContain('learn.chatgpt.com');
   });
 
   it('passes a row exactly 90 days old and fails it a day later', () => {
-    expect(loaderTableDateProblems([row({ checkedOn: '2026-09-09' })], '2026-12-08')).toEqual([]);
-    expect(loaderTableDateProblems([row({ checkedOn: '2026-09-08' })], '2026-12-08')).toHaveLength(1);
+    expect(loaderTableDateProblems([row({ checkedOn: '2026-09-12' })], '2026-12-11')).toEqual([]);
+    expect(loaderTableDateProblems([row({ checkedOn: '2026-09-11' })], '2026-12-11')).toHaveLength(1);
   });
 
   it('fails the shipped table once it is 91 days old', () => {
@@ -77,10 +103,10 @@ describe('loaderTableDateProblems: the 90-day expiry', () => {
   });
 
   it('rejects malformed and future dates, a row with no supporting source, and a duplicate row', () => {
-    expect(loaderTableDateProblems([row({ checkedOn: '2026-02-30' })], '2026-12-08')[0]).toMatch(/not a YYYY-MM-DD/);
-    expect(loaderTableDateProblems([row({ checkedOn: '2026-12-09' })], '2026-12-08')[0]).toMatch(/after/);
+    expect(loaderTableDateProblems([row({ checkedOn: '2026-02-30' })], '2026-12-11')[0]).toMatch(/not a YYYY-MM-DD/);
+    expect(loaderTableDateProblems([row({ checkedOn: '2026-12-12' })], '2026-12-11')[0]).toMatch(/after/);
     const unsupported = row({ sources: [{ ...row().sources[0]!, stance: 'context' }] });
-    expect(loaderTableDateProblems([unsupported], '2026-12-08')[0]).toMatch(/no supporting source/);
-    expect(loaderTableDateProblems([row(), row()], '2026-12-08')[0]).toMatch(/duplicate row/);
+    expect(loaderTableDateProblems([unsupported], '2026-12-11')[0]).toMatch(/no supporting source/);
+    expect(loaderTableDateProblems([row(), row()], '2026-12-11')[0]).toMatch(/duplicate row/);
   });
 });

@@ -27,7 +27,12 @@ it. The "effective-context code" the epic refers to means these two:
 - [`loader-table.ts`](../packages/core/src/loader-table.ts) is the documented half: one row per
   agent surface, with the vendor pages and the day they were read. `provenance:check` keeps the
   dates fresh. When the model and the table share a number (Codex's 32 KiB), the model imports
-  it from the table.
+  it from the table. Since #360, rows also record content-ignore semantics (`contentIgnore`),
+  settings files by scope with their precedence (`settings`) and the hook lifecycle (`hooks`),
+  and the table has rows for Antigravity CLI (`agy`) and Copilot agent mode in VS Code
+  (`copilot-vscode`). No detector reads these yet, and the two new rows map to no load-model
+  agent, so they change no finding. Summary:
+  [harness-matrix.md](research/ai-signals/harness-matrix.md).
 
 ## Types
 
