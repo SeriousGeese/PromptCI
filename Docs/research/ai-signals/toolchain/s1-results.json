@@ -1,0 +1,2190 @@
+{
+  "summary": {
+    "note": "Train sets only (audit, heldout, fresh, fresh2). Prevalence for design, never precision.",
+    "repos": 26,
+    "missing": [],
+    "reposWithAnyPin": 25,
+    "reposWithExactOrFloorPin": 24,
+    "s1": {
+      "reposFiring": 2,
+      "reposFiringList": [
+        "heldout/airflow",
+        "fresh/ai"
+      ],
+      "reposFiringCiSide": [
+        "heldout/airflow"
+      ],
+      "reposFiringInstructionSide": [
+        "fresh/ai"
+      ],
+      "reposFiringAuditSet": 0,
+      "findings": 3,
+      "suppressed": 0,
+      "stepDisagreementsNotReported": 23,
+      "reposWithStepDisagreements": [
+        "audit/biome",
+        "heldout/airflow",
+        "heldout/uv",
+        "fresh2/cline",
+        "fresh2/continue",
+        "fresh2/fastmcp"
+      ],
+      "reposWithPinConflicts": []
+    },
+    "hints": {
+      "curlPipeSh": {
+        "repos": [
+          "audit/graphify",
+          "audit/ruff",
+          "audit/sqlfluff",
+          "audit/strix",
+          "heldout/n8n",
+          "heldout/uv",
+          "fresh/deno"
+        ],
+        "agentFileRepos": [
+          "audit/sqlfluff",
+          "audit/strix"
+        ]
+      },
+      "globalInstalls": {
+        "repos": [
+          "audit/biome",
+          "audit/gemini-cli",
+          "audit/graphify",
+          "audit/ruff",
+          "heldout/airflow",
+          "heldout/n8n",
+          "heldout/pydantic-ai",
+          "heldout/temporal",
+          "heldout/tldraw",
+          "heldout/uv",
+          "fresh/ai",
+          "fresh/deno",
+          "fresh2/browser-use",
+          "fresh2/cline",
+          "fresh2/continue",
+          "fresh2/fastmcp"
+        ],
+        "agentFileRepos": [
+          "audit/graphify",
+          "heldout/airflow",
+          "heldout/pydantic-ai",
+          "heldout/tldraw",
+          "fresh/ai",
+          "fresh/deno",
+          "fresh2/fastmcp"
+        ]
+      },
+      "missingLockfiles": {
+        "repos": [
+          "audit/sqlfluff",
+          "fresh/zed",
+          "fresh2/continue"
+        ]
+      }
+    }
+  },
+  "repos": [
+    {
+      "set": "audit",
+      "name": "biome",
+      "repo": "biomejs/biome",
+      "commit": "025a9d7182bee97727a2094b9e3c2b77c721922b",
+      "pins": [
+        {
+          "tool": "pnpm",
+          "kind": "exact",
+          "value": "12.23.0",
+          "count": 1,
+          "evidence": [
+            "biomejs/biome@025a9d7182be:package.json:16"
+          ]
+        },
+        {
+          "tool": "rust",
+          "kind": "exact",
+          "value": "1.100.1",
+          "count": 1,
+          "evidence": [
+            "biomejs/biome@025a9d7182be:rust-toolchain.toml:5"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 50,
+      "ciNoVersionInput": 29,
+      "ciUnresolvedExpression": 0,
+      "instructionMentions": 0,
+      "symlinkStubs": [
+        "README.md -> packages/@biomejs/biome/README.md"
+      ],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 2,
+        "stepDisagreements": [
+          {
+            "tool": "rust",
+            "action": "container",
+            "job": "build-gnu",
+            "source": null,
+            "matrix": false,
+            "ci": "1.98.0",
+            "pin": "rust-toolchain.toml=1.100.1",
+            "pinKind": "exact",
+            "evidence": "biomejs/biome@025a9d7182be:.github/workflows/beta.yml:130",
+            "disagreeing": "1.98.0"
+          },
+          {
+            "tool": "rust",
+            "action": "container",
+            "job": "build-binaries-gnu",
+            "source": null,
+            "matrix": false,
+            "ci": "1.98.0",
+            "pin": "rust-toolchain.toml=1.100.1",
+            "pinKind": "exact",
+            "evidence": "biomejs/biome@025a9d7182be:.github/workflows/preview.yml:131",
+            "disagreeing": "1.98.0"
+          },
+          {
+            "tool": "rust",
+            "action": "container",
+            "job": "build-binaries-gnu",
+            "source": null,
+            "matrix": false,
+            "ci": "1.98.0",
+            "pin": "rust-toolchain.toml=1.100.1",
+            "pinKind": "exact",
+            "evidence": "biomejs/biome@025a9d7182be:.github/workflows/release.yml:235",
+            "disagreeing": "1.98.0"
+          }
+        ],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [],
+        "globalInstalls": [
+          {
+            "kind": "cargo install",
+            "tier": "doc",
+            "evidence": "biomejs/biome@025a9d7182be:CONTRIBUTING.md:123"
+          }
+        ],
+        "missingLockfiles": []
+      }
+    },
+    {
+      "set": "audit",
+      "name": "compose",
+      "repo": "docker/compose",
+      "commit": "f45c4590a355d5beb880f302c0293894624b918d",
+      "pins": [
+        {
+          "tool": "go",
+          "kind": "exact",
+          "value": "1.27.5",
+          "count": 1,
+          "evidence": [
+            "docker/compose@f45c4590a355:.go-version:1"
+          ]
+        },
+        {
+          "tool": "go",
+          "kind": "floor",
+          "value": "1.26.11",
+          "count": 1,
+          "evidence": [
+            "docker/compose@f45c4590a355:go.mod:3"
+          ]
+        },
+        {
+          "tool": "go",
+          "kind": "floor",
+          "value": "1.23",
+          "count": 1,
+          "evidence": [
+            "docker/compose@f45c4590a355:relay/go.mod:3"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 3,
+      "ciNoVersionInput": 0,
+      "ciUnresolvedExpression": 0,
+      "instructionMentions": 0,
+      "symlinkStubs": [
+        "CLAUDE.md -> AGENTS.md"
+      ],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 4,
+        "stepDisagreements": [],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [],
+        "globalInstalls": [],
+        "missingLockfiles": []
+      }
+    },
+    {
+      "set": "audit",
+      "name": "elysia",
+      "repo": "elysiajs/elysia",
+      "commit": "e212071ad4197cadcb9d95027ba8b9d1dea9dd20",
+      "pins": [],
+      "unreadablePins": [],
+      "ciSetupSteps": 3,
+      "ciNoVersionInput": 0,
+      "ciUnresolvedExpression": 0,
+      "instructionMentions": 0,
+      "symlinkStubs": [],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 0,
+        "stepDisagreements": [],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [],
+        "globalInstalls": [],
+        "missingLockfiles": []
+      }
+    },
+    {
+      "set": "audit",
+      "name": "gemini-cli",
+      "repo": "google-gemini/gemini-cli",
+      "commit": "47337ee168e88a99efc7a3f88fefcb539156d9e6",
+      "pins": [
+        {
+          "tool": "node",
+          "kind": "exact",
+          "value": "20",
+          "count": 1,
+          "evidence": [
+            "google-gemini/gemini-cli@47337ee168e8:.nvmrc:1"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 39,
+      "ciNoVersionInput": 0,
+      "ciUnresolvedExpression": 0,
+      "instructionMentions": 0,
+      "symlinkStubs": [],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 18,
+        "stepDisagreements": [],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [],
+        "globalInstalls": [
+          {
+            "kind": "npm -g",
+            "tier": "doc",
+            "evidence": "google-gemini/gemini-cli@47337ee168e8:CONTRIBUTING.md:405"
+          },
+          {
+            "kind": "npm -g",
+            "tier": "doc",
+            "evidence": "google-gemini/gemini-cli@47337ee168e8:README.md:48"
+          },
+          {
+            "kind": "brew install",
+            "tier": "doc",
+            "evidence": "google-gemini/gemini-cli@47337ee168e8:README.md:54"
+          },
+          {
+            "kind": "npm -g",
+            "tier": "doc",
+            "evidence": "google-gemini/gemini-cli@47337ee168e8:README.md:71"
+          },
+          {
+            "kind": "npm -g",
+            "tier": "doc",
+            "evidence": "google-gemini/gemini-cli@47337ee168e8:README.md:85"
+          },
+          {
+            "kind": "npm -g",
+            "tier": "doc",
+            "evidence": "google-gemini/gemini-cli@47337ee168e8:README.md:95"
+          },
+          {
+            "kind": "npm -g",
+            "tier": "doc",
+            "evidence": "google-gemini/gemini-cli@47337ee168e8:README.md:105"
+          }
+        ],
+        "missingLockfiles": []
+      }
+    },
+    {
+      "set": "audit",
+      "name": "graphify",
+      "repo": "Graphify-Labs/graphify",
+      "commit": "b2d70c5cfb1c125f26d323da933844a23802487d",
+      "pins": [
+        {
+          "tool": "python",
+          "kind": "range",
+          "value": ">=3.11.5,<3.15",
+          "count": 1,
+          "evidence": [
+            "Graphify-Labs/graphify@b2d70c5cfb1c:pyproject.toml:13"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 7,
+      "ciNoVersionInput": 1,
+      "ciUnresolvedExpression": 0,
+      "instructionMentions": 0,
+      "symlinkStubs": [],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 1,
+        "stepDisagreements": [],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [
+          {
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:194"
+          },
+          {
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:210"
+          }
+        ],
+        "globalInstalls": [
+          {
+            "kind": "uv tool install",
+            "tier": "agent",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:GEMINI.md:7"
+          },
+          {
+            "kind": "pipx install",
+            "tier": "agent",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:GEMINI.md:7"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:62"
+          },
+          {
+            "kind": "pipx install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:62"
+          },
+          {
+            "kind": "brew install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:199"
+          },
+          {
+            "kind": "apt install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:212"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:229"
+          },
+          {
+            "kind": "pipx install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:230"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:291"
+          },
+          {
+            "kind": "pipx install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:291"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:302"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:303"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:304"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:305"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:306"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:307"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:308"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:309"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:310"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:311"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:312"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:313"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:314"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:315"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:316"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:317"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:318"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:319"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:320"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:321"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:322"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:323"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:324"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:325"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:326"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:327"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "Graphify-Labs/graphify@b2d70c5cfb1c:README.md:382"
+          }
+        ],
+        "missingLockfiles": []
+      }
+    },
+    {
+      "set": "audit",
+      "name": "headscale",
+      "repo": "juanfont/headscale",
+      "commit": "86fed2d94b0829bbc88f307788ba1fea097f5101",
+      "pins": [
+        {
+          "tool": "go",
+          "kind": "floor",
+          "value": "1.27.4",
+          "count": 1,
+          "evidence": [
+            "juanfont/headscale@86fed2d94b08:go.mod:3"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 2,
+      "ciNoVersionInput": 0,
+      "ciUnresolvedExpression": 0,
+      "instructionMentions": 0,
+      "symlinkStubs": [],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 0,
+        "stepDisagreements": [],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [],
+        "globalInstalls": [],
+        "missingLockfiles": []
+      }
+    },
+    {
+      "set": "audit",
+      "name": "ruff",
+      "repo": "astral-sh/ruff",
+      "commit": "45661135bba32d9207255756ba04aba1c3968351",
+      "pins": [
+        {
+          "tool": "python",
+          "kind": "range",
+          "value": ">=3.7",
+          "count": 1,
+          "evidence": [
+            "astral-sh/ruff@45661135bba3:pyproject.toml:15"
+          ]
+        },
+        {
+          "tool": "python",
+          "kind": "range",
+          "value": ">=3.14",
+          "count": 2,
+          "evidence": [
+            "astral-sh/ruff@45661135bba3:python/py-fuzzer/pyproject.toml:6",
+            "astral-sh/ruff@45661135bba3:scripts/ty_benchmark/pyproject.toml:5"
+          ]
+        },
+        {
+          "tool": "python",
+          "kind": "range",
+          "value": ">=3.11",
+          "count": 1,
+          "evidence": [
+            "astral-sh/ruff@45661135bba3:python/ruff-ecosystem/pyproject.toml:8"
+          ]
+        },
+        {
+          "tool": "rust",
+          "kind": "exact",
+          "value": "1.100.0",
+          "count": 1,
+          "evidence": [
+            "astral-sh/ruff@45661135bba3:rust-toolchain.toml:2"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 26,
+      "ciNoVersionInput": 1,
+      "ciUnresolvedExpression": 1,
+      "instructionMentions": 4,
+      "symlinkStubs": [],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 1,
+        "stepDisagreements": [],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [
+          {
+            "tier": "doc",
+            "evidence": "astral-sh/ruff@45661135bba3:CONTRIBUTING.md:501"
+          },
+          {
+            "tier": "doc",
+            "evidence": "astral-sh/ruff@45661135bba3:README.md:147"
+          },
+          {
+            "tier": "doc",
+            "evidence": "astral-sh/ruff@45661135bba3:README.md:150"
+          },
+          {
+            "tier": "doc",
+            "evidence": "astral-sh/ruff@45661135bba3:README.md:153"
+          },
+          {
+            "tier": "doc",
+            "evidence": "astral-sh/ruff@45661135bba3:README.md:154"
+          }
+        ],
+        "globalInstalls": [
+          {
+            "kind": "brew install",
+            "tier": "doc",
+            "evidence": "astral-sh/ruff@45661135bba3:CONTRIBUTING.md:503"
+          },
+          {
+            "kind": "cargo install",
+            "tier": "doc",
+            "evidence": "astral-sh/ruff@45661135bba3:CONTRIBUTING.md:855"
+          },
+          {
+            "kind": "cargo install",
+            "tier": "doc",
+            "evidence": "astral-sh/ruff@45661135bba3:CONTRIBUTING.md:898"
+          },
+          {
+            "kind": "cargo install",
+            "tier": "doc",
+            "evidence": "astral-sh/ruff@45661135bba3:CONTRIBUTING.md:909"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "astral-sh/ruff@45661135bba3:README.md:133"
+          },
+          {
+            "kind": "pipx install",
+            "tier": "doc",
+            "evidence": "astral-sh/ruff@45661135bba3:README.md:140"
+          }
+        ],
+        "missingLockfiles": []
+      }
+    },
+    {
+      "set": "audit",
+      "name": "sqlfluff",
+      "repo": "sqlfluff/sqlfluff",
+      "commit": "6e1f56ea0fd2a9691c9c4968d46085370815bd15",
+      "pins": [
+        {
+          "tool": "python",
+          "kind": "range",
+          "value": ">=3.10",
+          "count": 5,
+          "evidence": [
+            "sqlfluff/sqlfluff@6e1f56ea0fd2:plugins/sqlfluff-plugin-example/pyproject.toml:9",
+            "sqlfluff/sqlfluff@6e1f56ea0fd2:plugins/sqlfluff-templater-dbt2/pyproject.toml:10",
+            "sqlfluff/sqlfluff@6e1f56ea0fd2:plugins/sqlfluff-templater-sqlmesh/pyproject.toml:4"
+          ]
+        },
+        {
+          "tool": "rust",
+          "kind": "exact",
+          "value": "1.96",
+          "count": 1,
+          "evidence": [
+            "sqlfluff/sqlfluff@6e1f56ea0fd2:sqlfluffrs/rust-toolchain.toml:2"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 19,
+      "ciNoVersionInput": 6,
+      "ciUnresolvedExpression": 3,
+      "instructionMentions": 8,
+      "symlinkStubs": [],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 1,
+        "stepDisagreements": [],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [
+          {
+            "tier": "agent",
+            "evidence": "sqlfluff/sqlfluff@6e1f56ea0fd2:sqlfluffrs/AGENTS.md:87"
+          }
+        ],
+        "globalInstalls": [],
+        "missingLockfiles": [
+          {
+            "ecosystem": "python",
+            "requirementsTxt": false,
+            "evidence": "sqlfluff/sqlfluff@6e1f56ea0fd2:plugins/sqlfluff-plugin-example/pyproject.toml"
+          },
+          {
+            "ecosystem": "python",
+            "requirementsTxt": false,
+            "evidence": "sqlfluff/sqlfluff@6e1f56ea0fd2:plugins/sqlfluff-templater-dbt/pyproject.toml"
+          },
+          {
+            "ecosystem": "python",
+            "requirementsTxt": false,
+            "evidence": "sqlfluff/sqlfluff@6e1f56ea0fd2:plugins/sqlfluff-templater-dbt2/pyproject.toml"
+          },
+          {
+            "ecosystem": "python",
+            "requirementsTxt": false,
+            "evidence": "sqlfluff/sqlfluff@6e1f56ea0fd2:plugins/sqlfluff-templater-sqlmesh/pyproject.toml"
+          }
+        ]
+      }
+    },
+    {
+      "set": "audit",
+      "name": "strix",
+      "repo": "usestrix/strix",
+      "commit": "3ff18754375a68d5dc8a9898a169a52d39702498",
+      "pins": [
+        {
+          "tool": "python",
+          "kind": "range",
+          "value": ">=3.12",
+          "count": 1,
+          "evidence": [
+            "usestrix/strix@3ff18754375a:pyproject.toml:7"
+          ]
+        },
+        {
+          "tool": "go",
+          "kind": "floor",
+          "value": "1.24.0",
+          "count": 1,
+          "evidence": [
+            "usestrix/strix@3ff18754375a:strix/interface/tui/go.mod:3"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 9,
+      "ciNoVersionInput": 2,
+      "ciUnresolvedExpression": 0,
+      "instructionMentions": 3,
+      "symlinkStubs": [],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 5,
+        "stepDisagreements": [],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [
+          {
+            "tier": "agent",
+            "evidence": "usestrix/strix@3ff18754375a:AGENTS.md:30"
+          },
+          {
+            "tier": "doc",
+            "evidence": "usestrix/strix@3ff18754375a:README.md:84"
+          },
+          {
+            "tier": "doc",
+            "evidence": "usestrix/strix@3ff18754375a:README.md:105"
+          },
+          {
+            "tier": "doc",
+            "evidence": "usestrix/strix@3ff18754375a:README.md:282"
+          }
+        ],
+        "globalInstalls": [],
+        "missingLockfiles": []
+      }
+    },
+    {
+      "set": "audit",
+      "name": "svelte",
+      "repo": "sveltejs/svelte",
+      "commit": "a096d546d72fc0cb7586a8f111724f3da8b4e6c6",
+      "pins": [
+        {
+          "tool": "pnpm",
+          "kind": "exact",
+          "value": "10.33.4",
+          "count": 1,
+          "evidence": [
+            "sveltejs/svelte@a096d546d72f:package.json:8"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 6,
+      "ciNoVersionInput": 3,
+      "ciUnresolvedExpression": 0,
+      "instructionMentions": 0,
+      "symlinkStubs": [],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 1,
+        "stepDisagreements": [],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [],
+        "globalInstalls": [],
+        "missingLockfiles": []
+      }
+    },
+    {
+      "set": "heldout",
+      "name": "airflow",
+      "repo": "apache/airflow",
+      "commit": "2b155088f3c009fd9acaac763985f416946b5e4b",
+      "pins": [
+        {
+          "tool": "python",
+          "kind": "range",
+          "value": ">=3.11,!=3.15.*",
+          "count": 18,
+          "evidence": [
+            "apache/airflow@2b155088f3c0:airflow-core/pyproject.toml:43",
+            "apache/airflow@2b155088f3c0:airflow-ctl/pyproject.toml:28",
+            "apache/airflow@2b155088f3c0:airflow-ctl-tests/pyproject.toml:36"
+          ]
+        },
+        {
+          "tool": "pnpm",
+          "kind": "exact",
+          "value": "10.28.1",
+          "count": 7,
+          "evidence": [
+            "apache/airflow@2b155088f3c0:airflow-core/src/airflow/api_fastapi/auth/managers/simple/ui/package.json:66",
+            "apache/airflow@2b155088f3c0:airflow-core/src/airflow/ui/package.json:113",
+            "apache/airflow@2b155088f3c0:dev/react-plugin-tools/react_plugin_template/package.json:75"
+          ]
+        },
+        {
+          "tool": "python",
+          "kind": "range",
+          "value": ">=3.11",
+          "count": 112,
+          "evidence": [
+            "apache/airflow@2b155088f3c0:dev/registry/pyproject.toml:33",
+            "apache/airflow@2b155088f3c0:providers/airbyte/pyproject.toml:54",
+            "apache/airflow@2b155088f3c0:providers/akeyless/pyproject.toml:54"
+          ]
+        },
+        {
+          "tool": "go",
+          "kind": "floor",
+          "value": "1.25.0",
+          "count": 2,
+          "evidence": [
+            "apache/airflow@2b155088f3c0:go-sdk/go.mod:3",
+            "apache/airflow@2b155088f3c0:kubernetes-tests/lang_sdk/go_example/go.mod:3"
+          ]
+        },
+        {
+          "tool": "pnpm",
+          "kind": "exact",
+          "value": "9.14.2",
+          "count": 1,
+          "evidence": [
+            "apache/airflow@2b155088f3c0:providers/common/ai/src/airflow/providers/common/ai/plugins/www/package.json:3"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 34,
+      "ciNoVersionInput": 3,
+      "ciUnresolvedExpression": 2,
+      "instructionMentions": 6,
+      "symlinkStubs": [
+        "task-sdk/src/airflow/sdk/_shared/AGENTS.md -> airflow-core/src/airflow/_shared/AGENTS.md"
+      ],
+      "s1": {
+        "fires": true,
+        "findings": [
+          {
+            "side": "ci",
+            "tool": "pnpm",
+            "pin": "airflow-core/src/airflow/api_fastapi/auth/managers/simple/ui/package.json=10.28.1",
+            "pinKind": "exact",
+            "pinEvidence": "apache/airflow@2b155088f3c0:airflow-core/src/airflow/api_fastapi/auth/managers/simple/ui/package.json:66",
+            "ciVersions": "9",
+            "ciEvidence": [
+              "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:276",
+              "apache/airflow@2b155088f3c0:.github/workflows/ui-e2e-tests.yml:135"
+            ]
+          },
+          {
+            "side": "ci",
+            "tool": "pnpm",
+            "pin": "airflow-core/src/airflow/ui/package.json=10.28.1",
+            "pinKind": "exact",
+            "pinEvidence": "apache/airflow@2b155088f3c0:airflow-core/src/airflow/ui/package.json:113",
+            "ciVersions": "9",
+            "ciEvidence": [
+              "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:276",
+              "apache/airflow@2b155088f3c0:.github/workflows/ui-e2e-tests.yml:135"
+            ]
+          }
+        ],
+        "suppressed": [],
+        "consistentComparisons": 12,
+        "stepDisagreements": [
+          {
+            "tool": "pnpm",
+            "action": "pnpm/action-setup",
+            "job": "tests-ui",
+            "source": "with.version",
+            "matrix": false,
+            "ci": "9",
+            "pin": "airflow-core/src/airflow/api_fastapi/auth/managers/simple/ui/package.json=10.28.1",
+            "pinKind": "exact",
+            "evidence": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:276",
+            "disagreeing": "9"
+          },
+          {
+            "tool": "pnpm",
+            "action": "pnpm/action-setup",
+            "job": "tests-ui",
+            "source": "with.version",
+            "matrix": false,
+            "ci": "9",
+            "pin": "airflow-core/src/airflow/ui/package.json=10.28.1",
+            "pinKind": "exact",
+            "evidence": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:276",
+            "disagreeing": "9"
+          },
+          {
+            "tool": "pnpm",
+            "action": "pnpm/action-setup",
+            "job": "test-ui-e2e-tests",
+            "source": "with.version",
+            "matrix": false,
+            "ci": "9",
+            "pin": "airflow-core/src/airflow/api_fastapi/auth/managers/simple/ui/package.json=10.28.1",
+            "pinKind": "exact",
+            "evidence": "apache/airflow@2b155088f3c0:.github/workflows/ui-e2e-tests.yml:135",
+            "disagreeing": "9"
+          },
+          {
+            "tool": "pnpm",
+            "action": "pnpm/action-setup",
+            "job": "test-ui-e2e-tests",
+            "source": "with.version",
+            "matrix": false,
+            "ci": "9",
+            "pin": "airflow-core/src/airflow/ui/package.json=10.28.1",
+            "pinKind": "exact",
+            "evidence": "apache/airflow@2b155088f3c0:.github/workflows/ui-e2e-tests.yml:135",
+            "disagreeing": "9"
+          }
+        ],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [],
+        "globalInstalls": [
+          {
+            "kind": "uv tool install",
+            "tier": "agent",
+            "evidence": "apache/airflow@2b155088f3c0:AGENTS.md:24"
+          }
+        ],
+        "missingLockfiles": []
+      }
+    },
+    {
+      "set": "heldout",
+      "name": "n8n",
+      "repo": "n8n-io/n8n",
+      "commit": "80410074f1b9279c8376260b4b8b9c97f6f2f7a2",
+      "pins": [
+        {
+          "tool": "pnpm",
+          "kind": "exact",
+          "value": "12.4.2",
+          "count": 2,
+          "evidence": [
+            "n8n-io/n8n@80410074f1b9:.github/scripts/package.json:7",
+            "n8n-io/n8n@80410074f1b9:package.json:9"
+          ]
+        },
+        {
+          "tool": "python",
+          "kind": "range",
+          "value": ">=3.11",
+          "count": 1,
+          "evidence": [
+            "n8n-io/n8n@80410074f1b9:packages/@n8n/ai-workflow-builder.ee/evaluations/programmatic/python/pyproject.toml:5"
+          ]
+        },
+        {
+          "tool": "python",
+          "kind": "exact",
+          "value": "3.13",
+          "count": 1,
+          "evidence": [
+            "n8n-io/n8n@80410074f1b9:packages/@n8n/task-runner-python/.python-version:1"
+          ]
+        },
+        {
+          "tool": "python",
+          "kind": "range",
+          "value": ">=3.13",
+          "count": 1,
+          "evidence": [
+            "n8n-io/n8n@80410074f1b9:packages/@n8n/task-runner-python/pyproject.toml:6"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 11,
+      "ciNoVersionInput": 5,
+      "ciUnresolvedExpression": 6,
+      "instructionMentions": 8,
+      "symlinkStubs": [],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 5,
+        "stepDisagreements": [],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [
+          {
+            "tier": "doc",
+            "evidence": "n8n-io/n8n@80410074f1b9:README.md:23"
+          }
+        ],
+        "globalInstalls": [
+          {
+            "kind": "npm -g",
+            "tier": "doc",
+            "evidence": "n8n-io/n8n@80410074f1b9:CONTRIBUTING.md:96"
+          },
+          {
+            "kind": "apt install",
+            "tier": "doc",
+            "evidence": "n8n-io/n8n@80410074f1b9:CONTRIBUTING.md:116"
+          },
+          {
+            "kind": "npm -g",
+            "tier": "doc",
+            "evidence": "n8n-io/n8n@80410074f1b9:CONTRIBUTING.md:128"
+          },
+          {
+            "kind": "brew install",
+            "tier": "doc",
+            "evidence": "n8n-io/n8n@80410074f1b9:CONTRIBUTING.md:141"
+          },
+          {
+            "kind": "brew install",
+            "tier": "doc",
+            "evidence": "n8n-io/n8n@80410074f1b9:CONTRIBUTING.md:151"
+          }
+        ],
+        "missingLockfiles": []
+      }
+    },
+    {
+      "set": "heldout",
+      "name": "pydantic-ai",
+      "repo": "pydantic/pydantic-ai",
+      "commit": "baef6a404b5ce21bf1b4143964f62e35c1917971",
+      "pins": [
+        {
+          "tool": "python",
+          "kind": "range",
+          "value": ">=3.11",
+          "count": 8,
+          "evidence": [
+            "pydantic/pydantic-ai@baef6a404b5c:clai/pyproject.toml:47",
+            "pydantic/pydantic-ai@baef6a404b5c:pydantic_ai_slim/pyproject.toml:49",
+            "pydantic/pydantic-ai@baef6a404b5c:pydantic_evals/pyproject.toml:47"
+          ]
+        },
+        {
+          "tool": "node",
+          "kind": "exact",
+          "value": "24.22.1",
+          "count": 1,
+          "evidence": [
+            "pydantic/pydantic-ai@baef6a404b5c:src/pydantic_ai_pax/web-ui/.nvmrc:1"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 53,
+      "ciNoVersionInput": 13,
+      "ciUnresolvedExpression": 2,
+      "instructionMentions": 9,
+      "symlinkStubs": [
+        ".github/workflows/CLAUDE.md -> .github/workflows/AGENTS.md",
+        "CLAUDE.md -> AGENTS.md",
+        "CONTRIBUTING.md -> docs/contributing.md",
+        "pydantic_ai_slim/pydantic_ai/CLAUDE.md -> pydantic_ai_slim/pydantic_ai/AGENTS.md",
+        "pydantic_ai_slim/pydantic_ai/agent/CLAUDE.md -> pydantic_ai_slim/pydantic_ai/agent/AGENTS.md",
+        "pydantic_ai_slim/pydantic_ai/capabilities/CLAUDE.md -> pydantic_ai_slim/pydantic_ai/capabilities/AGENTS.md",
+        "pydantic_ai_slim/pydantic_ai/durable_exec/CLAUDE.md -> pydantic_ai_slim/pydantic_ai/durable_exec/AGENTS.md",
+        "pydantic_ai_slim/pydantic_ai/models/CLAUDE.md -> pydantic_ai_slim/pydantic_ai/models/AGENTS.md",
+        "pydantic_ai_slim/pydantic_ai/models/anthropic/CLAUDE.md -> pydantic_ai_slim/pydantic_ai/models/anthropic/AGENTS.md",
+        "pydantic_ai_slim/pydantic_ai/models/openai/CLAUDE.md -> pydantic_ai_slim/pydantic_ai/models/openai/AGENTS.md",
+        "pydantic_ai_slim/pydantic_ai/native_tools/CLAUDE.md -> pydantic_ai_slim/pydantic_ai/native_tools/AGENTS.md",
+        "pydantic_ai_slim/pydantic_ai/profiles/CLAUDE.md -> pydantic_ai_slim/pydantic_ai/profiles/AGENTS.md",
+        "pydantic_ai_slim/pydantic_ai/providers/CLAUDE.md -> pydantic_ai_slim/pydantic_ai/providers/AGENTS.md",
+        "pydantic_ai_slim/pydantic_ai/realtime/CLAUDE.md -> pydantic_ai_slim/pydantic_ai/realtime/AGENTS.md",
+        "pydantic_ai_slim/pydantic_ai/toolsets/CLAUDE.md -> pydantic_ai_slim/pydantic_ai/toolsets/AGENTS.md",
+        "pydantic_ai_slim/pydantic_ai/ui/CLAUDE.md -> pydantic_ai_slim/pydantic_ai/ui/AGENTS.md",
+        "src/pydantic_ai_harness/CLAUDE.md -> src/pydantic_ai_harness/AGENTS.md",
+        "src/pydantic_ai_pax/CLAUDE.md -> src/pydantic_ai_pax/AGENTS.md",
+        "tests/CLAUDE.md -> tests/AGENTS.md",
+        "tests/benchmarks/CLAUDE.md -> tests/benchmarks/AGENTS.md",
+        "tests/harness/CLAUDE.md -> tests/harness/AGENTS.md"
+      ],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 3,
+        "stepDisagreements": [],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [],
+        "globalInstalls": [
+          {
+            "kind": "pipx install",
+            "tier": "agent",
+            "evidence": "pydantic/pydantic-ai@baef6a404b5c:.github/workflows/AGENTS.md:1183"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "pydantic/pydantic-ai@baef6a404b5c:README.md:83"
+          }
+        ],
+        "missingLockfiles": []
+      }
+    },
+    {
+      "set": "heldout",
+      "name": "temporal",
+      "repo": "temporalio/temporal",
+      "commit": "39179ac18a66eee8685af3d03adbd36e0c110a31",
+      "pins": [
+        {
+          "tool": "go",
+          "kind": "floor",
+          "value": "1.27.4",
+          "count": 3,
+          "evidence": [
+            "temporalio/temporal@39179ac18a66:common/testx/go.mod:3",
+            "temporalio/temporal@39179ac18a66:common/testx/parallelsuitelint/go.mod:3",
+            "temporalio/temporal@39179ac18a66:go.mod:3"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 15,
+      "ciNoVersionInput": 0,
+      "ciUnresolvedExpression": 0,
+      "instructionMentions": 0,
+      "symlinkStubs": [],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 16,
+        "stepDisagreements": [],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [],
+        "globalInstalls": [
+          {
+            "kind": "brew install",
+            "tier": "doc",
+            "evidence": "temporalio/temporal@39179ac18a66:CONTRIBUTING.md:14"
+          },
+          {
+            "kind": "brew install",
+            "tier": "doc",
+            "evidence": "temporalio/temporal@39179ac18a66:CONTRIBUTING.md:17"
+          },
+          {
+            "kind": "brew install",
+            "tier": "doc",
+            "evidence": "temporalio/temporal@39179ac18a66:README.md:38"
+          }
+        ],
+        "missingLockfiles": []
+      }
+    },
+    {
+      "set": "heldout",
+      "name": "tldraw",
+      "repo": "tldraw/tldraw",
+      "commit": "e51ff9807f92406b208234311eaa6ff479ecacc7",
+      "pins": [
+        {
+          "tool": "pnpm",
+          "kind": "exact",
+          "value": "12.16.1",
+          "count": 1,
+          "evidence": [
+            "tldraw/tldraw@e51ff9807f92:package.json:88"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 1,
+      "ciNoVersionInput": 0,
+      "ciUnresolvedExpression": 0,
+      "instructionMentions": 0,
+      "symlinkStubs": [],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 0,
+        "stepDisagreements": [],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [],
+        "globalInstalls": [
+          {
+            "kind": "npm -g",
+            "tier": "agent",
+            "evidence": "tldraw/tldraw@e51ff9807f92:AGENTS.md:44"
+          },
+          {
+            "kind": "npm -g",
+            "tier": "doc",
+            "evidence": "tldraw/tldraw@e51ff9807f92:README.md:87"
+          }
+        ],
+        "missingLockfiles": []
+      }
+    },
+    {
+      "set": "heldout",
+      "name": "uv",
+      "repo": "astral-sh/uv",
+      "commit": "d228b22887770685ad2c1110e4d07105c0e3026a",
+      "pins": [
+        {
+          "tool": "python",
+          "kind": "range",
+          "value": ">=3.8",
+          "count": 3,
+          "evidence": [
+            "astral-sh/uv@d228b2288777:crates/uv-build/pyproject.toml:10",
+            "astral-sh/uv@d228b2288777:crates/uv-trampoline/toolchain/pyproject.toml:4",
+            "astral-sh/uv@d228b2288777:pyproject.toml:14"
+          ]
+        },
+        {
+          "tool": "rust",
+          "kind": "exact",
+          "value": "1.100.0",
+          "count": 2,
+          "evidence": [
+            "astral-sh/uv@d228b2288777:crates/uv-build/rust-toolchain.toml:2",
+            "astral-sh/uv@d228b2288777:rust-toolchain.toml:2"
+          ]
+        },
+        {
+          "tool": "python",
+          "kind": "exact",
+          "value": "3.12.3",
+          "count": 1,
+          "evidence": [
+            "astral-sh/uv@d228b2288777:scripts/benchmark/.python-version:1"
+          ]
+        },
+        {
+          "tool": "python",
+          "kind": "range",
+          "value": ">=3.11",
+          "count": 1,
+          "evidence": [
+            "astral-sh/uv@d228b2288777:scripts/benchmark/pyproject.toml:5"
+          ]
+        }
+      ],
+      "unreadablePins": [
+        {
+          "tool": "rust",
+          "value": "nightly-2026-05-23",
+          "evidence": "astral-sh/uv@d228b2288777:crates/uv-trampoline/rust-toolchain.toml:2"
+        }
+      ],
+      "ciSetupSteps": 53,
+      "ciNoVersionInput": 2,
+      "ciUnresolvedExpression": 0,
+      "instructionMentions": 5,
+      "symlinkStubs": [],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 1,
+        "stepDisagreements": [
+          {
+            "tool": "python",
+            "action": "container",
+            "job": "system-test-python-36",
+            "source": null,
+            "matrix": false,
+            "ci": "3.6",
+            "pin": "pyproject.toml=>=3.8",
+            "pinKind": "range",
+            "evidence": "astral-sh/uv@d228b2288777:.github/workflows/test-system.yml:146",
+            "disagreeing": "3.6"
+          },
+          {
+            "tool": "python",
+            "action": "container",
+            "job": "system-test-python-37",
+            "source": null,
+            "matrix": false,
+            "ci": "3.7",
+            "pin": "pyproject.toml=>=3.8",
+            "pinKind": "range",
+            "evidence": "astral-sh/uv@d228b2288777:.github/workflows/test-system.yml:170",
+            "disagreeing": "3.7"
+          }
+        ],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [
+          {
+            "tier": "doc",
+            "evidence": "astral-sh/uv@d228b2288777:README.md:50"
+          },
+          {
+            "tier": "doc",
+            "evidence": "astral-sh/uv@d228b2288777:README.md:55"
+          }
+        ],
+        "globalInstalls": [
+          {
+            "kind": "apt install",
+            "tier": "doc",
+            "evidence": "astral-sh/uv@d228b2288777:CONTRIBUTING.md:43"
+          },
+          {
+            "kind": "pipx install",
+            "tier": "doc",
+            "evidence": "astral-sh/uv@d228b2288777:README.md:67"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "astral-sh/uv@d228b2288777:README.md:170"
+          },
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "astral-sh/uv@d228b2288777:README.md:173"
+          }
+        ],
+        "missingLockfiles": []
+      }
+    },
+    {
+      "set": "fresh",
+      "name": "ai",
+      "repo": "vercel/ai",
+      "commit": "2bb952675fb79e7ce97576296f54a4a2236bdf6a",
+      "pins": [
+        {
+          "tool": "pnpm",
+          "kind": "exact",
+          "value": "12.14.0",
+          "count": 1,
+          "evidence": [
+            "vercel/ai@2bb952675fb7:package.json:77"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 5,
+      "ciNoVersionInput": 3,
+      "ciUnresolvedExpression": 0,
+      "instructionMentions": 5,
+      "symlinkStubs": [],
+      "s1": {
+        "fires": true,
+        "findings": [
+          {
+            "side": "instruction",
+            "tool": "pnpm",
+            "tier": "doc",
+            "form": "exact",
+            "stated": "11",
+            "pin": "package.json=12.14.0",
+            "pinKind": "exact",
+            "pinEvidence": "vercel/ai@2bb952675fb7:package.json:77",
+            "otherEvidence": "vercel/ai@2bb952675fb7:CONTRIBUTING.md:73"
+          }
+        ],
+        "suppressed": [],
+        "consistentComparisons": 3,
+        "stepDisagreements": [],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [],
+        "globalInstalls": [
+          {
+            "kind": "npm -g",
+            "tier": "agent",
+            "evidence": "vercel/ai@2bb952675fb7:AGENTS.md:45"
+          },
+          {
+            "kind": "npm -g",
+            "tier": "doc",
+            "evidence": "vercel/ai@2bb952675fb7:CONTRIBUTING.md:73"
+          },
+          {
+            "kind": "brew install",
+            "tier": "doc",
+            "evidence": "vercel/ai@2bb952675fb7:CONTRIBUTING.md:73"
+          }
+        ],
+        "missingLockfiles": []
+      }
+    },
+    {
+      "set": "fresh",
+      "name": "anthropic-sdk-python",
+      "repo": "anthropics/anthropic-sdk-python",
+      "commit": "aa42e66e3bee28e1786f4dc652973fd5d3689765",
+      "pins": [
+        {
+          "tool": "python",
+          "kind": "exact",
+          "value": "3.10",
+          "count": 1,
+          "evidence": [
+            "anthropics/anthropic-sdk-python@aa42e66e3bee:.python-version:1"
+          ]
+        },
+        {
+          "tool": "python",
+          "kind": "range",
+          "value": ">= 3.10",
+          "count": 1,
+          "evidence": [
+            "anthropics/anthropic-sdk-python@aa42e66e3bee:pyproject.toml:22"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 4,
+      "ciNoVersionInput": 4,
+      "ciUnresolvedExpression": 0,
+      "instructionMentions": 2,
+      "symlinkStubs": [],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 4,
+        "stepDisagreements": [],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [],
+        "globalInstalls": [],
+        "missingLockfiles": []
+      }
+    },
+    {
+      "set": "fresh",
+      "name": "deno",
+      "repo": "denoland/deno",
+      "commit": "e931a3e8eca045e54b02be05818067d3625820b4",
+      "pins": [
+        {
+          "tool": "rust",
+          "kind": "exact",
+          "value": "1.95.0",
+          "count": 1,
+          "evidence": [
+            "denoland/deno@e931a3e8eca0:rust-toolchain.toml:2"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 24,
+      "ciNoVersionInput": 0,
+      "ciUnresolvedExpression": 0,
+      "instructionMentions": 0,
+      "symlinkStubs": [],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 0,
+        "stepDisagreements": [],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [
+          {
+            "tier": "doc",
+            "evidence": "denoland/deno@e931a3e8eca0:README.md:28"
+          },
+          {
+            "tier": "doc",
+            "evidence": "denoland/deno@e931a3e8eca0:README.md:34"
+          }
+        ],
+        "globalInstalls": [
+          {
+            "kind": "cargo install",
+            "tier": "agent",
+            "evidence": "denoland/deno@e931a3e8eca0:CLAUDE.md:294"
+          },
+          {
+            "kind": "brew install",
+            "tier": "doc",
+            "evidence": "denoland/deno@e931a3e8eca0:README.md:40"
+          }
+        ],
+        "missingLockfiles": []
+      }
+    },
+    {
+      "set": "fresh",
+      "name": "langgraph",
+      "repo": "langchain-ai/langgraph",
+      "commit": "2415150f2b935e861461739e33d052966ac84563",
+      "pins": [
+        {
+          "tool": "python",
+          "kind": "range",
+          "value": ">=3.11",
+          "count": 12,
+          "evidence": [
+            "langchain-ai/langgraph@2415150f2b93:libs/checkpoint/pyproject.toml:10",
+            "langchain-ai/langgraph@2415150f2b93:libs/checkpoint-conformance/pyproject.toml:10",
+            "langchain-ai/langgraph@2415150f2b93:libs/checkpoint-postgres/pyproject.toml:10"
+          ]
+        },
+        {
+          "tool": "yarn",
+          "kind": "exact",
+          "value": "1.22.22",
+          "count": 2,
+          "evidence": [
+            "langchain-ai/langgraph@2415150f2b93:libs/cli/js-examples/package.json:5",
+            "langchain-ai/langgraph@2415150f2b93:libs/cli/js-monorepo-example/package.json:4"
+          ]
+        },
+        {
+          "tool": "python",
+          "kind": "range",
+          "value": ">=3.11,<4.0",
+          "count": 3,
+          "evidence": [
+            "langchain-ai/langgraph@2415150f2b93:libs/cli/python-monorepo-example/apps/agent/pyproject.toml:9",
+            "langchain-ai/langgraph@2415150f2b93:libs/cli/python-monorepo-example/libs/shared/pyproject.toml:9",
+            "langchain-ai/langgraph@2415150f2b93:libs/cli/python-monorepo-example/pyproject.toml:9"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 2,
+      "ciNoVersionInput": 0,
+      "ciUnresolvedExpression": 1,
+      "instructionMentions": 0,
+      "symlinkStubs": [],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 0,
+        "stepDisagreements": [],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [],
+        "globalInstalls": [],
+        "missingLockfiles": []
+      }
+    },
+    {
+      "set": "fresh",
+      "name": "zed",
+      "repo": "zed-industries/zed",
+      "commit": "9d8742092a526bc4ed23267ffca6d72cbbd701bf",
+      "pins": [
+        {
+          "tool": "python",
+          "kind": "range",
+          "value": ">=3.12",
+          "count": 1,
+          "evidence": [
+            "zed-industries/zed@9d8742092a52:crates/eval_cli/zed_eval/pyproject.toml:5"
+          ]
+        },
+        {
+          "tool": "rust",
+          "kind": "exact",
+          "value": "1.100.0",
+          "count": 1,
+          "evidence": [
+            "zed-industries/zed@9d8742092a52:rust-toolchain.toml:2"
+          ]
+        },
+        {
+          "tool": "python",
+          "kind": "exact",
+          "value": "3.13",
+          "count": 1,
+          "evidence": [
+            "zed-industries/zed@9d8742092a52:script/update_top_ranking_issues/.python-version:1"
+          ]
+        },
+        {
+          "tool": "python",
+          "kind": "range",
+          "value": ">=3.13",
+          "count": 1,
+          "evidence": [
+            "zed-industries/zed@9d8742092a52:script/update_top_ranking_issues/pyproject.toml:5"
+          ]
+        }
+      ],
+      "unreadablePins": [
+        {
+          "tool": "rust",
+          "value": "nightly-2026-03-21",
+          "evidence": "zed-industries/zed@9d8742092a52:tooling/lints/rust-toolchain.toml:2"
+        }
+      ],
+      "ciSetupSteps": 32,
+      "ciNoVersionInput": 2,
+      "ciUnresolvedExpression": 0,
+      "instructionMentions": 0,
+      "symlinkStubs": [],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 0,
+        "stepDisagreements": [],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [],
+        "globalInstalls": [],
+        "missingLockfiles": [
+          {
+            "ecosystem": "python",
+            "requirementsTxt": false,
+            "evidence": "zed-industries/zed@9d8742092a52:crates/eval_cli/zed_eval/pyproject.toml"
+          }
+        ]
+      }
+    },
+    {
+      "set": "fresh2",
+      "name": "browser-use",
+      "repo": "browser-use/browser-use",
+      "commit": "8e6a1c11b8f869f066a8331f6c53975480946aee",
+      "pins": [
+        {
+          "tool": "python",
+          "kind": "exact",
+          "value": "3.12",
+          "count": 1,
+          "evidence": [
+            "browser-use/browser-use@8e6a1c11b8f8:.python-version:1"
+          ]
+        },
+        {
+          "tool": "python",
+          "kind": "range",
+          "value": ">=3.11,<4.0",
+          "count": 1,
+          "evidence": [
+            "browser-use/browser-use@8e6a1c11b8f8:pyproject.toml:8"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 13,
+      "ciNoVersionInput": 13,
+      "ciUnresolvedExpression": 0,
+      "instructionMentions": 2,
+      "symlinkStubs": [],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 4,
+        "stepDisagreements": [],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [],
+        "globalInstalls": [
+          {
+            "kind": "uv tool install",
+            "tier": "doc",
+            "evidence": "browser-use/browser-use@8e6a1c11b8f8:README.md:102"
+          }
+        ],
+        "missingLockfiles": []
+      }
+    },
+    {
+      "set": "fresh2",
+      "name": "cline",
+      "repo": "cline/cline",
+      "commit": "271201e0432e841a32e04ed4b00ee95d75cf7624",
+      "pins": [
+        {
+          "tool": "node",
+          "kind": "exact",
+          "value": "22",
+          "count": 2,
+          "evidence": [
+            "cline/cline@271201e0432e:.nvmrc:1",
+            "cline/cline@271201e0432e:.tool-versions:3"
+          ]
+        },
+        {
+          "tool": "bun",
+          "kind": "exact",
+          "value": "1.4.2",
+          "count": 2,
+          "evidence": [
+            "cline/cline@271201e0432e:.tool-versions:2",
+            "cline/cline@271201e0432e:package.json:92"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 35,
+      "ciNoVersionInput": 0,
+      "ciUnresolvedExpression": 0,
+      "instructionMentions": 3,
+      "symlinkStubs": [],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 8,
+        "stepDisagreements": [
+          {
+            "tool": "node",
+            "action": "actions/setup-node",
+            "job": "publish-main",
+            "source": "with.node-version",
+            "matrix": false,
+            "ci": "24.x",
+            "pin": ".nvmrc=22",
+            "pinKind": "exact",
+            "evidence": "cline/cline@271201e0432e:.github/workflows/cli-publish.yml:71",
+            "disagreeing": "24.x"
+          },
+          {
+            "tool": "node",
+            "action": "actions/setup-node",
+            "job": "publish-main",
+            "source": "with.node-version",
+            "matrix": false,
+            "ci": "24.x",
+            "pin": ".tool-versions=22",
+            "pinKind": "exact",
+            "evidence": "cline/cline@271201e0432e:.github/workflows/cli-publish.yml:71",
+            "disagreeing": "24.x"
+          },
+          {
+            "tool": "node",
+            "action": "actions/setup-node",
+            "job": "publish-nightly",
+            "source": "with.node-version",
+            "matrix": false,
+            "ci": "24.x",
+            "pin": ".nvmrc=22",
+            "pinKind": "exact",
+            "evidence": "cline/cline@271201e0432e:.github/workflows/cli-publish.yml:352",
+            "disagreeing": "24.x"
+          },
+          {
+            "tool": "node",
+            "action": "actions/setup-node",
+            "job": "publish-nightly",
+            "source": "with.node-version",
+            "matrix": false,
+            "ci": "24.x",
+            "pin": ".tool-versions=22",
+            "pinKind": "exact",
+            "evidence": "cline/cline@271201e0432e:.github/workflows/cli-publish.yml:352",
+            "disagreeing": "24.x"
+          },
+          {
+            "tool": "node",
+            "action": "actions/setup-node",
+            "job": "publish-sdk",
+            "source": "with.node-version",
+            "matrix": false,
+            "ci": "24.x",
+            "pin": ".nvmrc=22",
+            "pinKind": "exact",
+            "evidence": "cline/cline@271201e0432e:.github/workflows/sdk-publish.yml:110",
+            "disagreeing": "24.x"
+          },
+          {
+            "tool": "node",
+            "action": "actions/setup-node",
+            "job": "publish-sdk",
+            "source": "with.node-version",
+            "matrix": false,
+            "ci": "24.x",
+            "pin": ".tool-versions=22",
+            "pinKind": "exact",
+            "evidence": "cline/cline@271201e0432e:.github/workflows/sdk-publish.yml:110",
+            "disagreeing": "24.x"
+          },
+          {
+            "tool": "node",
+            "action": "actions/setup-node",
+            "job": "test",
+            "source": "with.node-version",
+            "matrix": true,
+            "ci": "24.x,24.x",
+            "pin": ".nvmrc=22",
+            "pinKind": "exact",
+            "evidence": "cline/cline@271201e0432e:.github/workflows/sdk-test.yml:76",
+            "disagreeing": "24.x,24.x"
+          },
+          {
+            "tool": "node",
+            "action": "actions/setup-node",
+            "job": "test",
+            "source": "with.node-version",
+            "matrix": true,
+            "ci": "24.x,24.x",
+            "pin": ".tool-versions=22",
+            "pinKind": "exact",
+            "evidence": "cline/cline@271201e0432e:.github/workflows/sdk-test.yml:76",
+            "disagreeing": "24.x,24.x"
+          }
+        ],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [],
+        "globalInstalls": [
+          {
+            "kind": "apt install",
+            "tier": "doc",
+            "evidence": "cline/cline@271201e0432e:CONTRIBUTING.md:108"
+          },
+          {
+            "kind": "npm -g",
+            "tier": "doc",
+            "evidence": "cline/cline@271201e0432e:README.md:51"
+          }
+        ],
+        "missingLockfiles": []
+      }
+    },
+    {
+      "set": "fresh2",
+      "name": "continue",
+      "repo": "continuedev/continue",
+      "commit": "5522c6f44ca0ac3528b37244818fbfa39b5af470",
+      "pins": [
+        {
+          "tool": "node",
+          "kind": "exact",
+          "value": "20.20.1",
+          "count": 1,
+          "evidence": [
+            "continuedev/continue@5522c6f44ca0:.node-version:1"
+          ]
+        },
+        {
+          "tool": "node",
+          "kind": "exact",
+          "value": "v20.20.1",
+          "count": 1,
+          "evidence": [
+            "continuedev/continue@5522c6f44ca0:.nvmrc:1"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 25,
+      "ciNoVersionInput": 0,
+      "ciUnresolvedExpression": 0,
+      "instructionMentions": 1,
+      "symlinkStubs": [],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 18,
+        "stepDisagreements": [
+          {
+            "tool": "node",
+            "action": "actions/setup-node",
+            "job": "stable-release",
+            "source": "with.node-version",
+            "matrix": false,
+            "ci": "24",
+            "pin": ".node-version=20.20.1",
+            "pinKind": "exact",
+            "evidence": "continuedev/continue@5522c6f44ca0:.github/workflows/stable-release.yml:65",
+            "disagreeing": "24"
+          },
+          {
+            "tool": "node",
+            "action": "actions/setup-node",
+            "job": "stable-release",
+            "source": "with.node-version",
+            "matrix": false,
+            "ci": "24",
+            "pin": ".nvmrc=v20.20.1",
+            "pinKind": "exact",
+            "evidence": "continuedev/continue@5522c6f44ca0:.github/workflows/stable-release.yml:65",
+            "disagreeing": "24"
+          }
+        ],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [],
+        "globalInstalls": [
+          {
+            "kind": "npm -g",
+            "tier": "doc",
+            "evidence": "continuedev/continue@5522c6f44ca0:CONTRIBUTING.md:129"
+          }
+        ],
+        "missingLockfiles": [
+          {
+            "ecosystem": "python",
+            "requirementsTxt": true,
+            "evidence": "continuedev/continue@5522c6f44ca0:packages/continue-sdk/python/api/pyproject.toml"
+          }
+        ]
+      }
+    },
+    {
+      "set": "fresh2",
+      "name": "fastmcp",
+      "repo": "jlowin/fastmcp",
+      "commit": "fc89ea326a32e89882911e074275292966f2e57f",
+      "pins": [
+        {
+          "tool": "python",
+          "kind": "range",
+          "value": ">=3.12",
+          "count": 1,
+          "evidence": [
+            "jlowin/fastmcp@fc89ea326a32:.github/agentic/pyproject.toml:4"
+          ]
+        },
+        {
+          "tool": "python",
+          "kind": "exact",
+          "value": "3.12",
+          "count": 1,
+          "evidence": [
+            "jlowin/fastmcp@fc89ea326a32:.python-version:1"
+          ]
+        },
+        {
+          "tool": "python",
+          "kind": "range",
+          "value": ">=3.11",
+          "count": 5,
+          "evidence": [
+            "jlowin/fastmcp@fc89ea326a32:fastmcp_events/pyproject.toml:7",
+            "jlowin/fastmcp@fc89ea326a32:fastmcp_remote/pyproject.toml:7",
+            "jlowin/fastmcp@fc89ea326a32:fastmcp_slim/pyproject.toml:16"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 34,
+      "ciNoVersionInput": 15,
+      "ciUnresolvedExpression": 0,
+      "instructionMentions": 2,
+      "symlinkStubs": [
+        "CLAUDE.md -> AGENTS.md"
+      ],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 5,
+        "stepDisagreements": [
+          {
+            "tool": "python",
+            "action": "astral-sh/setup-uv",
+            "job": "(composite)",
+            "source": "inputs default",
+            "matrix": false,
+            "ci": "3.11",
+            "pin": ".python-version=3.12",
+            "pinKind": "exact",
+            "evidence": "jlowin/fastmcp@fc89ea326a32:.github/actions/setup-uv/action.yml:17",
+            "disagreeing": "3.11"
+          },
+          {
+            "tool": "python",
+            "action": "astral-sh/setup-uv",
+            "job": "pydantic-ai-suite",
+            "source": "with.python-version",
+            "matrix": false,
+            "ci": "3.13",
+            "pin": ".python-version=3.12",
+            "pinKind": "exact",
+            "evidence": "jlowin/fastmcp@fc89ea326a32:.github/workflows/run-downstream-smoke.yml:176",
+            "disagreeing": "3.13"
+          },
+          {
+            "tool": "python",
+            "action": "astral-sh/setup-uv",
+            "job": "langchain-suite",
+            "source": "with.python-version",
+            "matrix": false,
+            "ci": "3.13",
+            "pin": ".python-version=3.12",
+            "pinKind": "exact",
+            "evidence": "jlowin/fastmcp@fc89ea326a32:.github/workflows/run-downstream-smoke.yml:247",
+            "disagreeing": "3.13"
+          },
+          {
+            "tool": "python",
+            "action": "astral-sh/setup-uv",
+            "job": "phoenix-suite",
+            "source": "with.python-version",
+            "matrix": false,
+            "ci": "3.11",
+            "pin": ".python-version=3.12",
+            "pinKind": "exact",
+            "evidence": "jlowin/fastmcp@fc89ea326a32:.github/workflows/run-downstream-smoke.yml:382",
+            "disagreeing": "3.11"
+          }
+        ],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [],
+        "globalInstalls": [
+          {
+            "kind": "brew install",
+            "tier": "agent",
+            "evidence": "jlowin/fastmcp@fc89ea326a32:AGENTS.md:41"
+          }
+        ],
+        "missingLockfiles": []
+      }
+    },
+    {
+      "set": "fresh2",
+      "name": "sentry-python",
+      "repo": "getsentry/sentry-python",
+      "commit": "9df98db50269f9c01427b1d64cc9684ee5bc57ea",
+      "pins": [
+        {
+          "tool": "python",
+          "kind": "exact",
+          "value": "3.14",
+          "count": 1,
+          "evidence": [
+            "getsentry/sentry-python@9df98db50269:.python-version:1"
+          ]
+        }
+      ],
+      "unreadablePins": [],
+      "ciSetupSteps": 21,
+      "ciNoVersionInput": 18,
+      "ciUnresolvedExpression": 0,
+      "instructionMentions": 0,
+      "symlinkStubs": [
+        "CLAUDE.md -> AGENTS.md"
+      ],
+      "s1": {
+        "fires": false,
+        "findings": [],
+        "suppressed": [],
+        "consistentComparisons": 1,
+        "stepDisagreements": [],
+        "pinConflicts": []
+      },
+      "hints": {
+        "curlPipeSh": [],
+        "globalInstalls": [],
+        "missingLockfiles": []
+      }
+    }
+  ]
+}

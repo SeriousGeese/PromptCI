@@ -1,0 +1,23 @@
+{
+  "name": "tensorflow",
+  "set": "fresh4",
+  "url": "https://github.com/tensorflow/tensorflow",
+  "commit": "3c0eaed4a3ec07fd661ae06c81f80d26b8888a40",
+  "labels": [
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "missing-context-57a2b147e686",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    }
+  ]
+}
