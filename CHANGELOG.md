@@ -14,6 +14,12 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Buried critical reads sentence roles (#412).** The hint is reported only when one of the
+  high-severity lines in the bottom half of the file is a rule or a heading, read by the
+  sentence-role layer; a file whose late hits are all descriptions ("preserving critical
+  context", "critical sections") is no longer reported. The evidence cites that rule. On the
+  precision corpus: train sets 10 findings, 9 right (was 13, 9 right); holdout 11, all right (was
+  13, 12 right).
 - **Vague guidance reads sentence roles (#412).** A vague phrase counts only inside a sentence
   that gives guidance: a rule, or a bare noun phrase in a list introduced by a colon (a values
   list). Headings, table cells, descriptions ("this forum discusses best practices"), a rule's

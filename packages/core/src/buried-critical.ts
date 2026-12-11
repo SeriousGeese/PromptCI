@@ -13,6 +13,13 @@
  * of the file, emit an info finding suggesting the critical guidance be
  * promoted toward the top.
  *
+ * #412: the finding is kept only when one of the bottom-half keyword lines starts
+ * a sentence the sentence-role layer reads as a rule, or is a heading ("### Must
+ * Not"). A file whose late hits are all descriptions ("preserving critical
+ * context"), examples or questions has no critical rule buried, whatever the
+ * ratio; the evidence then cites that rule. The ratio itself still counts every
+ * keyword line, so no finding appears that did not before.
+ *
  * pcic-55dy: in PromptCI's behaviour evals (2026-11-19, Claude Code 2.1.327 with
  * Sonnet 5.5) a critical rule at the bottom of a long file was followed as often as the
  * same rule at the top, so the finding states that evidence and keeps the
@@ -29,6 +36,7 @@ import { snippet } from './evidence.js';
 import { fileIdPath } from './finding-id.js';
 import { NO_CHANGE_TAG, UNSCORED_TAG } from './health-score.js';
 import { BEHAVIOUR_EVALS_METHOD } from './behaviour-evals.js';
+import { isRule, sentenceRoles } from './sentence-roles.js';
 
 /** Persistent, always-loaded instruction files this detector applies to. */
 const TARGET_FILE_TYPES = INSTRUCTION_FILE_TYPES;
@@ -96,10 +104,20 @@ export function detectBuriedCriticalInstructions(files: InstructionFile[]): Prom
     const bottomRatio = bottomHalfCount / keywordLines.length;
     if (bottomRatio <= BOTTOM_HALF_RATIO_THRESHOLD) continue;
 
+    // The first late rule or heading carrying a keyword, by sentence.
+    let lateRule: { line: number; text: string } | undefined;
+    for (const sentence of sentenceRoles(file.content).sentences) {
+      if (sentence.endLine <= midpoint) continue;
+      if (!isRule(sentence) && sentence.role !== 'heading') continue;
+      if (!lineHasKeyword(sentence.text)) continue;
+      lateRule = { line: Math.max(sentence.startLine, midpoint + 1), text: sentence.text };
+      break;
+    }
+    if (!lateRule) continue;
+
     const fileName = path.basename(file.path);
     const pct = Math.round(bottomRatio * 100);
     const bottomLineNumbers = keywordLines.filter((ln) => ln > midpoint);
-    const sampleLine = lines[(bottomLineNumbers[0] ?? keywordLines[0]!) - 1] ?? '';
 
     issues.push({
       id: issueId(fileIdPath(file)),
@@ -118,7 +136,7 @@ export function detectBuriedCriticalInstructions(files: InstructionFile[]): Prom
       evidence: [
         `Keyword lines in bottom half: ${bottomLineNumbers.slice(0, 8).join(', ')}` +
           (bottomLineNumbers.length > 8 ? ', …' : ''),
-        `e.g. line ${bottomLineNumbers[0] ?? keywordLines[0]}: "${snippet(sampleLine, 100)}"`,
+        `e.g. line ${lateRule.line}: "${snippet(lateRule.text, 100)}"`,
       ],
       recommendation:
         'No change needed on the evidence so far. If you want the highest-stakes instructions ' +
