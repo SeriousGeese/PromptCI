@@ -28,7 +28,7 @@ import { anyWorkspaceHasScript, isKnownBinary } from './workspace-manifests.js';
 import { treeFor } from './repo-tree.js';
 import { walk } from './dead-references.js';
 import { collectCiPackageManagers } from './ci-alignment.js';
-import { negationTester, packageManagerHits } from './package-manager-hits.js';
+import { negationTester, ownPackageNames, packageManagerHits } from './package-manager-hits.js';
 import type { RepoTree } from './repo-tree.js';
 import { MAX_RECIPE_EDITS, packageManagerSwapEdits, pipToPoetryEdits, versionMentionEdits } from './manifest-fix-edits.js';
 import { forwardExec, forwardIndexOf, lineNumberIndex, lineStartIndex } from './linear-text.js';
@@ -717,8 +717,9 @@ function checkPackageManagerMismatch(context: RepoContext): PromptCiIssue | null
   const preferred = packageJson.packageManagerName;
   if (preferred === 'unknown') return null;
 
+  const own = ownPackageNames(context);
   /** Every command-like mention of another manager in `content` that counts against it. */
-  const hitsIn = (file: InstructionFile, content: string): PackageManagerHit[] => packageManagerHits(file, content, preferred);
+  const hitsIn = (file: InstructionFile, content: string): PackageManagerHit[] => packageManagerHits(file, content, preferred, own);
 
   const hits = files.flatMap((file) => hitsIn(file, file.content));
   const offendingFiles = files.filter((file) => hits.some((h) => h.file === file));
