@@ -214,6 +214,24 @@ describe('#394: a symlinked CLAUDE.md is a Claude memory file for the AGENTS.md 
     ]);
   });
 
+  it('needs the whole path, read from the file the link points to', () => {
+    const pkg = synthetic('pkg/AGENTS.md', PKG, 'agents');
+    const withRoot = (text: string) =>
+      loaderFindings([synthetic('AGENTS.md', text, 'agents'), pkg], [synthetic('CLAUDE.md', text, 'claude', 'AGENTS.md')]);
+    expect(withRoot('Read ./pkg/AGENTS.md first.\n')).toEqual([]);
+    // Another file whose path ends the same way does not name it.
+    expect(withRoot('Read `other-pkg/AGENTS.md` first.\n')).toHaveLength(1);
+    expect(withRoot('Read `docs/pkg/AGENTS.md` first.\n')).toHaveLength(1);
+    // A link in a subdirectory: its text is the root file's, so `pkg/AGENTS.md` means the root one,
+    // not tools/pkg/AGENTS.md.
+    const nested = synthetic('tools/pkg/AGENTS.md', PKG, 'agents');
+    const root = synthetic('AGENTS.md', ROOT_NAMES_PKG, 'agents');
+    const link = synthetic('tools/CLAUDE.md', ROOT_NAMES_PKG, 'claude', 'AGENTS.md');
+    expect(loaderFindings([root, nested], [link])).toEqual([
+      'tools/pkg/AGENTS.md is not loaded by Claude Code; Claude memory files: tools/CLAUDE.md',
+    ]);
+  });
+
   it('keeps the rule for a real CLAUDE.md: naming AGENTS.md at all keeps it silent', () => {
     const files = [
       synthetic('CLAUDE.md', 'See AGENTS.md for the shared rules.\n', 'claude'),

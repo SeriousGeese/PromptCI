@@ -251,11 +251,17 @@ function claudeAgentsNotRead(model: LoadModel, ctx: EffectiveContext): PromptCiI
   // split is known: Claude Code can open it when told to, so the finding stays silent.
   if (memoryFiles.some((f) => f.content.includes('AGENTS.md'))) return [];
   // A linked one's text is the AGENTS.md it links to, which may name itself ("keep AGENTS.md
-  // current"): only a path to the ignored file itself (`ts/AGENTS.md`) points Claude Code at it.
+  // current"): only a path to the ignored file itself (`ts/AGENTS.md`) points Claude Code at it,
+  // written from the repository root or from the linked file's own directory, never a bare
+  // `AGENTS.md`, and as a whole path (`other-ts/AGENTS.md` is another file).
+  const namesPath = (text: string, p: string) =>
+    p.includes('/') &&
+    // Preceded by the start, a space or opening punctuation, or a `./` that starts a path.
+    new RegExp('(?<=^|[\\s`\'"(\\[<:]|(?<![\\w.])\\./)' + p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w-])').test(text);
   const namedByLink = (ignoredPath: string) =>
     linkedMemory.some((f) => {
-      const fromLink = path.posix.relative(path.posix.dirname(rel(f)), ignoredPath);
-      return f.content.includes(ignoredPath) || f.content.includes(fromLink);
+      const fromTarget = path.posix.relative(path.posix.dirname(f.aliasOf ?? rel(f)), ignoredPath);
+      return namesPath(f.content, ignoredPath) || namesPath(f.content, fromTarget);
     });
   for (const ignored of claude.ignored) {
     if (!ignored.path.endsWith('AGENTS.md')) continue;
