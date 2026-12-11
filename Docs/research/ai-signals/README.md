@@ -5,7 +5,7 @@ that plausibly change how well coding agents work. Start with the verdicts.
 
 | Document | Issue | What it holds |
 |---|---|---|
-| [proposals.md](proposals.md) | #367 | **Verdicts.** S1 and S4 are built as unscored hints (#471, #472). S2, S3 and S5 are rejected. Also lists what else the survey produced. |
+| [proposals.md](proposals.md) | #367 | **Verdicts.** S4 is built as an unscored hint (#472). S1 was built, but was 0/6 on holdout and was rejected, as were S2, S3 and S5. Also lists what else the survey produced. |
 | [toolchain.md](toolchain.md) | #365 | S1: toolchain pins against instructions and CI |
 | [agent-settings.md](agent-settings.md) | #361 | S2: permission rules against required commands; documented rule syntax per harness |
 | [verify-loop.md](verify-loop.md) | #364 | S3 and S4: targeted test commands, CI services |
