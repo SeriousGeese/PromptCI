@@ -58,6 +58,36 @@
       "id": "security-pack-aa30439c4463",
       "bucket": "right",
       "severityFit": "too_high"
+    },
+    {
+      "id": "manifest-toolchain-pin-instruction-a8d81948810a",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "manifest-toolchain-pin-instruction-ec563a5fed13",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "manifest-toolchain-pin-instruction-5ae2ba3dfb80",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "manifest-toolchain-pin-instruction-b0f5fa0a01cd",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "manifest-toolchain-pin-instruction-3347a374db6c",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "manifest-toolchain-pin-instruction-0df4997dab67",
+      "bucket": "wrong",
+      "severityFit": "ok"
     }
   ]
 }
