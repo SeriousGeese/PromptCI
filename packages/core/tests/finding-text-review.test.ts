@@ -74,7 +74,9 @@ describe('per-agent findings name the file they are about', () => {
 
 describe('per-file guidance gaps', () => {
   const copilot = repoFile('.github/copilot-instructions.md', 'copilot', 'Before saying done, run pnpm test.');
-  const issues = detectAgentPractices([AGENTS, copilot]).filter((i) => i.id.startsWith('per-file-behavioral-gap-'));
+  // #410: the rules sit in a file Copilot does not read (it reads AGENTS.md), so its own set lacks them.
+  const cursor = repoFile('.cursorrules', 'cursor', AGENTS.content);
+  const issues = detectAgentPractices([cursor, copilot]).filter((i) => i.id.startsWith('per-file-behavioral-gap-'));
 
   it('quotes the practice once (no doubled quotes)', () => {
     expect(issues.length).toBeGreaterThan(0);

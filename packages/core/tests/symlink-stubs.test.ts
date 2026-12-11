@@ -82,9 +82,6 @@ describe('examples/fixture-symlink-stubs', () => {
     const report = await scan({ repoPath: path.join(EXAMPLES, 'fixture-symlink-stubs') });
     const titles = report.issues.filter((i) => CHECKED.test(i.id)).map((i) => `${i.title} | ${i.evidence[0]}`);
     expect(titles).toEqual(expect.arrayContaining([
-      // A repository-wide file states the rule the linked CLAUDE.md lacks.
-      'Missing critical guidance "verification loop" in CLAUDE.md | Guidance pattern not found in CLAUDE.md.',
-      'No change suggested: "ask when unsure" is not in CLAUDE.md | Guidance pattern not found in CLAUDE.md.',
       // A real skill without frontmatter, and a one-line file git tracks as a regular file.
       'Skill is missing YAML frontmatter | First line: # Release notes',
       'Skill is missing YAML frontmatter | First line: ../../../.agents/skills/tidy/SKILL.md',
@@ -94,7 +91,10 @@ describe('examples/fixture-symlink-stubs', () => {
       // #394: the linked CLAUDE.md is a memory file, and the AGENTS.md it links to names only itself.
       'Claude Code may not read this AGENTS.md | pkg/AGENTS.md is not loaded by Claude Code; Claude memory files: CLAUDE.md',
     ]));
-    expect(titles).toHaveLength(7);
+    // #410: the linked CLAUDE.md is the AGENTS.md Codex reads in the same directory, so a rule a
+    // repository-wide file states and it lacks is the repository's gap, not this file's.
+    expect(titles.filter((t) => t.includes('in CLAUDE.md |'))).toEqual([]);
+    expect(titles).toHaveLength(5);
   });
 });
 

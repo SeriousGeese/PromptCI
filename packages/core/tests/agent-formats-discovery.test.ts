@@ -210,6 +210,15 @@ describe('per-file behavioral guidance for GEMINI.md / .clinerules', () => {
       mk('.clinerules', 'cline', '# Cline\n\nPrefer small components.\n'),
     ]);
     expect(t).toContain('No behavioral guidance in GEMINI.md');
+    // #410: Cline reads the AGENTS.md chain with its rules, so the AGENTS.md beside it settles it.
+    expect(t).not.toContain('No behavioral guidance in .clinerules');
+  });
+
+  it('flags a single-file .clinerules with no guidance when only a file Cline does not read has some', () => {
+    const t = titles([
+      mk('GEMINI.md', 'gemini', AGENTS),
+      mk('.clinerules', 'cline', '# Cline\n\nPrefer small components.\n'),
+    ]);
     expect(t).toContain('No behavioral guidance in .clinerules');
   });
 

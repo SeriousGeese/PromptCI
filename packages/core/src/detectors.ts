@@ -143,7 +143,7 @@ export const DETECTORS: DetectorDefinition[] = [
     run: (context) => [
       // #270: "is this practice stated?" is answered by each agent's own files.
       ...detectMissingPracticesPerAgent(loadModelOf(context)),
-      ...detectAgentPractices(context.files, context.aliasFiles, context.tree, { combined: false }),
+      ...detectAgentPractices(context.files, context.aliasFiles, context.tree, { combined: false, model: loadModelOf(context) }),
     ],
   },
   {

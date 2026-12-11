@@ -40,11 +40,8 @@ describe('a baseline written by 0.4.17 still matches the reworded findings', () 
         'context-bloat-file-5350685f7672',
         'context-bloat-file-c6b01f3ef273',
         'context-bloat-total',
-        'per-file-behavior-6ac74fe56dfd',
         'per-file-behavioral-gap-0abecd080f6d',
-        'per-file-behavioral-gap-5434ad0a7fef',
         'per-file-behavioral-gap-9290750a29c4',
-        'per-file-behavioral-gap-ae4a0b154760',
       ].sort(),
     );
 
@@ -56,8 +53,17 @@ describe('a baseline written by 0.4.17 still matches the reworded findings', () 
     // check now fires only where `.promptci/` holds a config, baseline or custom rules,
     // and fixture-reworded-findings has none, so the finding is gone for a narrowed
     // rule, not reworded. It is the one entry left out; every other entry must still match.
-    const expected = baseline.filter((entry) => entry.id !== 'security-pack-no-promptci-gitignore');
-    expect(expected).toHaveLength(baseline.length - 1);
+    // #410: the per-file guidance checks judge a file with what its agent reads with it. Copilot
+    // and Cursor read AGENTS.md, which states the rules, so the four gaps 0.4.17 reported for
+    // copilot-instructions.md and .cursor/rules/style.mdc are gone for a narrowed rule as well.
+    const narrowed = new Set([
+      'security-pack-no-promptci-gitignore',
+      'per-file-behavior-6ac74fe56dfd',
+      'per-file-behavioral-gap-5434ad0a7fef',
+      'per-file-behavioral-gap-ae4a0b154760',
+    ]);
+    const expected = baseline.filter((entry) => !narrowed.has(entry.id));
+    expect(expected).toHaveLength(baseline.length - narrowed.size);
     const current = new Set(report.issues.map((i) => computeFingerprint(i, repoPath)));
     const resolved = expected.filter((entry) => !current.has(entry.fingerprint));
     expect(resolved.map((e) => `${e.id} ${e.title}`)).toEqual([]);

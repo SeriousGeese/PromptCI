@@ -1,0 +1,9 @@
+{
+  "name": "fixture-per-file-load-set-clean",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "vitest run",
+    "lint": "eslint ."
+  }
+}
