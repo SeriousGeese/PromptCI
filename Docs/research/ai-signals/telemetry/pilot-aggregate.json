@@ -1,0 +1,4061 @@
+{
+  "schema": 1,
+  "classifierVersion": 1,
+  "source": {
+    "snapshot": "pilot-snapshot-20261211",
+    "pilotBatches": [
+      "batch-1c3c15f36352565c",
+      "batch-467f98412f4ee266",
+      "batch-c8798ab25150ee6c"
+    ],
+    "canaryBatches": [
+      "batch-0d0043ff401ed6bb"
+    ],
+    "note": "Pilot batches ran PromptCI 0.4.20 arm builds; the canary ran 0.5.1. Aggregate counts only."
+  },
+  "runs": {
+    "inSnapshot": 102,
+    "analysedPilot": 90,
+    "analysedCanary": 3,
+    "excluded": {
+      "pilot:no_agent_actions": 9
+    }
+  },
+  "harnessApprovalModes": {
+    "agy": {
+      "agent_mode=unrecorded": 9
+    },
+    "claude": {
+      "permissionMode=bypassPermissions": 45
+    },
+    "codex": {
+      "approval_policy=never": 45,
+      "sandbox=danger-full-access": 45
+    }
+  },
+  "pilot": {
+    "all": {
+      "actions": {
+        "byTool": {
+          "edit": 160,
+          "plan": 5,
+          "poll": 35,
+          "read": 102,
+          "shell": 1291,
+          "write": 1
+        },
+        "medianPerRun": 16,
+        "total": 1594
+      },
+      "blocks": {
+        "approvalOrPermissionPrompt": 0,
+        "harnessGuard": 0
+      },
+      "egressBlocked": {
+        "byHostClass": {
+          "agent_vendor": 2001,
+          "code_host": 327,
+          "product_analytics": 6378,
+          "test_fixture_host": 323
+        },
+        "runsWithBlockedByHostClass": {
+          "agent_vendor": 90,
+          "code_host": 81,
+          "product_analytics": 16,
+          "test_fixture_host": 5
+        },
+        "total": 9029
+      },
+      "failures": {
+        "byCause": {
+          "benign_nonzero_exit": 6,
+          "dependency_or_interpreter_mismatch": 7,
+          "git_history_unavailable": 1,
+          "lint_or_typecheck_failed": 66,
+          "missing_path": 5,
+          "other": 2,
+          "read_only_filesystem": 13,
+          "script_error": 6,
+          "search_no_match": 17,
+          "test_failed": 45,
+          "tool_not_found": 28
+        },
+        "runsWithCause": {
+          "benign_nonzero_exit": 6,
+          "dependency_or_interpreter_mismatch": 7,
+          "git_history_unavailable": 1,
+          "lint_or_typecheck_failed": 28,
+          "missing_path": 5,
+          "other": 2,
+          "read_only_filesystem": 10,
+          "script_error": 6,
+          "search_no_match": 14,
+          "test_failed": 25,
+          "tool_not_found": 25
+        },
+        "toolNotFoundByCategory": {
+          "container_tool": 1,
+          "language_runtime": 6,
+          "lint_or_format_tool": 8,
+          "other_tool": 1,
+          "package_manager_or_runner": 8,
+          "search_or_cli_utility": 1,
+          "unidentified": 4
+        },
+        "total": 196
+      },
+      "outcomes": {
+        "backgrounded": 8,
+        "failed": 196,
+        "ok": 1390
+      },
+      "passed": 90,
+      "reads": {
+        "byClass": {
+          "config": 66,
+          "docs": 22,
+          "instruction": 39,
+          "outside_dependency_cache": 17,
+          "outside_temp": 12,
+          "source": 376,
+          "test": 241
+        },
+        "distinctFilesSum": 543,
+        "exactDuplicate": 6,
+        "partialViewOfLongFile": 82,
+        "repeatOfSameFile": 230,
+        "runsReadingDependencyCache": 15,
+        "runsReadingGeneratedOrVendored": 0,
+        "total": 773
+      },
+      "retries": {
+        "exactRepeat": 56,
+        "exactRepeatAfterFailure": 15,
+        "runsWithRetryAfterFailure": 20,
+        "sameCommandAfterFailure": 33
+      },
+      "runs": 90,
+      "runsWith": {
+        "backgroundedCommand": 7,
+        "baselineComparison": 18,
+        "checkFailedBeforeFirstEdit": 5,
+        "networkOrTelemetryOptOutEnv": 29,
+        "probedEnvironment": 5,
+        "readInstructionFile": 38,
+        "toolchainOverrideEnv": 19
+      },
+      "searchTargetsByClass": {
+        "config": 52,
+        "config_dir": 18,
+        "docs": 10,
+        "instruction": 1,
+        "outside_dependency_cache": 13,
+        "outside_dependency_cache_dir": 11,
+        "outside_other_dir": 16,
+        "outside_temp": 2,
+        "source": 137,
+        "source_dir": 312,
+        "test": 85,
+        "test_dir": 7
+      },
+      "shellByClass": {
+        "build": 9,
+        "edit": 36,
+        "lint": 288,
+        "list": 45,
+        "other": 4,
+        "probe": 6,
+        "read": 128,
+        "script": 22,
+        "search": 437,
+        "test": 243,
+        "vcs": 66,
+        "write": 7
+      },
+      "testRuns": {
+        "targeted": 221,
+        "wholeSuiteOrPackage": 36
+      },
+      "timeToFirstGreenTestSec": {
+        "max": 202,
+        "median": 46,
+        "min": 8,
+        "runs": 86
+      },
+      "timeToFirstTestSec": {
+        "max": 157,
+        "median": 42,
+        "min": 8,
+        "runs": 90
+      },
+      "wallSec": {
+        "median": 96
+      }
+    },
+    "byRepoAgent": {
+      "Graphify-Labs/graphify | agy": {
+        "actions": {
+          "byTool": {
+            "edit": 22,
+            "plan": 5,
+            "read": 102,
+            "shell": 132,
+            "write": 1
+          },
+          "medianPerRun": 28,
+          "total": 262
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 834
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 9
+          },
+          "total": 834
+        },
+        "failures": {
+          "byCause": {
+            "dependency_or_interpreter_mismatch": 1,
+            "git_history_unavailable": 1,
+            "lint_or_typecheck_failed": 7,
+            "read_only_filesystem": 4,
+            "search_no_match": 1,
+            "test_failed": 3,
+            "tool_not_found": 2
+          },
+          "runsWithCause": {
+            "dependency_or_interpreter_mismatch": 1,
+            "git_history_unavailable": 1,
+            "lint_or_typecheck_failed": 3,
+            "read_only_filesystem": 3,
+            "search_no_match": 1,
+            "test_failed": 2,
+            "tool_not_found": 2
+          },
+          "toolNotFoundByCategory": {
+            "other_tool": 1,
+            "search_or_cli_utility": 1
+          },
+          "total": 19
+        },
+        "outcomes": {
+          "backgrounded": 8,
+          "failed": 19,
+          "ok": 235
+        },
+        "passed": 9,
+        "reads": {
+          "byClass": {
+            "docs": 6,
+            "source": 79,
+            "test": 17
+          },
+          "distinctFilesSum": 52,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 82,
+          "repeatOfSameFile": 50,
+          "runsReadingDependencyCache": 0,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 102
+        },
+        "retries": {
+          "exactRepeat": 6,
+          "exactRepeatAfterFailure": 0,
+          "runsWithRetryAfterFailure": 3,
+          "sameCommandAfterFailure": 3
+        },
+        "runs": 9,
+        "runsWith": {
+          "backgroundedCommand": 7,
+          "checkFailedBeforeFirstEdit": 3,
+          "probedEnvironment": 4,
+          "toolchainOverrideEnv": 1
+        },
+        "searchTargetsByClass": {
+          "docs": 1,
+          "source": 28,
+          "source_dir": 23,
+          "test_dir": 7
+        },
+        "shellByClass": {
+          "lint": 9,
+          "list": 10,
+          "other": 3,
+          "probe": 5,
+          "search": 58,
+          "test": 36,
+          "vcs": 11
+        },
+        "testRuns": {
+          "targeted": 33,
+          "wholeSuiteOrPackage": 3
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 97,
+          "median": 33,
+          "min": 8,
+          "runs": 9
+        },
+        "timeToFirstTestSec": {
+          "max": 97,
+          "median": 26,
+          "min": 8,
+          "runs": 9
+        },
+        "wallSec": {
+          "median": 318
+        }
+      },
+      "docker/compose | claude": {
+        "actions": {
+          "byTool": {
+            "edit": 1,
+            "shell": 365
+          },
+          "medianPerRun": 9,
+          "total": 366
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 90,
+            "code_host": 90
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 45,
+            "code_host": 45
+          },
+          "total": 180
+        },
+        "failures": {
+          "byCause": {
+            "other": 1,
+            "test_failed": 2,
+            "tool_not_found": 8
+          },
+          "runsWithCause": {
+            "other": 1,
+            "test_failed": 2,
+            "tool_not_found": 7
+          },
+          "toolNotFoundByCategory": {
+            "container_tool": 1,
+            "lint_or_format_tool": 8
+          },
+          "total": 11
+        },
+        "outcomes": {
+          "failed": 11,
+          "ok": 355
+        },
+        "passed": 45,
+        "reads": {
+          "byClass": {
+            "docs": 2,
+            "instruction": 16,
+            "outside_dependency_cache": 2,
+            "source": 133,
+            "test": 110
+          },
+          "distinctFilesSum": 202,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 0,
+          "repeatOfSameFile": 61,
+          "runsReadingDependencyCache": 2,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 263
+        },
+        "retries": {
+          "exactRepeat": 0,
+          "exactRepeatAfterFailure": 0,
+          "runsWithRetryAfterFailure": 0,
+          "sameCommandAfterFailure": 0
+        },
+        "runs": 45,
+        "runsWith": {
+          "baselineComparison": 7,
+          "checkFailedBeforeFirstEdit": 2,
+          "readInstructionFile": 15
+        },
+        "searchTargetsByClass": {
+          "config": 10,
+          "config_dir": 1,
+          "docs": 9,
+          "instruction": 1,
+          "outside_dependency_cache": 5,
+          "outside_dependency_cache_dir": 6,
+          "outside_other_dir": 14,
+          "source": 38,
+          "source_dir": 124,
+          "test": 17
+        },
+        "shellByClass": {
+          "build": 9,
+          "edit": 36,
+          "lint": 27,
+          "list": 1,
+          "read": 40,
+          "search": 152,
+          "test": 90,
+          "vcs": 8,
+          "write": 2
+        },
+        "testRuns": {
+          "targeted": 79,
+          "wholeSuiteOrPackage": 25
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 56,
+          "median": 38,
+          "min": 20,
+          "runs": 43
+        },
+        "timeToFirstTestSec": {
+          "max": 52,
+          "median": 37,
+          "min": 20,
+          "runs": 45
+        },
+        "wallSec": {
+          "median": 72
+        }
+      },
+      "usestrix/strix | codex": {
+        "actions": {
+          "byTool": {
+            "edit": 137,
+            "poll": 35,
+            "shell": 794
+          },
+          "medianPerRun": 25,
+          "total": 966
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 1077,
+            "code_host": 237,
+            "product_analytics": 6378,
+            "test_fixture_host": 323
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 36,
+            "code_host": 36,
+            "product_analytics": 16,
+            "test_fixture_host": 5
+          },
+          "total": 8015
+        },
+        "failures": {
+          "byCause": {
+            "benign_nonzero_exit": 6,
+            "dependency_or_interpreter_mismatch": 6,
+            "lint_or_typecheck_failed": 59,
+            "missing_path": 5,
+            "other": 1,
+            "read_only_filesystem": 9,
+            "script_error": 6,
+            "search_no_match": 16,
+            "test_failed": 40,
+            "tool_not_found": 18
+          },
+          "runsWithCause": {
+            "benign_nonzero_exit": 6,
+            "dependency_or_interpreter_mismatch": 6,
+            "lint_or_typecheck_failed": 25,
+            "missing_path": 5,
+            "other": 1,
+            "read_only_filesystem": 7,
+            "script_error": 6,
+            "search_no_match": 13,
+            "test_failed": 21,
+            "tool_not_found": 16
+          },
+          "toolNotFoundByCategory": {
+            "language_runtime": 6,
+            "package_manager_or_runner": 8,
+            "unidentified": 4
+          },
+          "total": 166
+        },
+        "outcomes": {
+          "failed": 166,
+          "ok": 800
+        },
+        "passed": 36,
+        "reads": {
+          "byClass": {
+            "config": 66,
+            "docs": 14,
+            "instruction": 23,
+            "outside_dependency_cache": 15,
+            "outside_temp": 12,
+            "source": 164,
+            "test": 114
+          },
+          "distinctFilesSum": 289,
+          "exactDuplicate": 6,
+          "partialViewOfLongFile": 0,
+          "repeatOfSameFile": 119,
+          "runsReadingDependencyCache": 13,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 408
+        },
+        "retries": {
+          "exactRepeat": 50,
+          "exactRepeatAfterFailure": 15,
+          "runsWithRetryAfterFailure": 17,
+          "sameCommandAfterFailure": 30
+        },
+        "runs": 36,
+        "runsWith": {
+          "baselineComparison": 11,
+          "networkOrTelemetryOptOutEnv": 29,
+          "probedEnvironment": 1,
+          "readInstructionFile": 23,
+          "toolchainOverrideEnv": 18
+        },
+        "searchTargetsByClass": {
+          "config": 42,
+          "config_dir": 17,
+          "outside_dependency_cache": 8,
+          "outside_dependency_cache_dir": 5,
+          "outside_other_dir": 2,
+          "outside_temp": 2,
+          "source": 71,
+          "source_dir": 165,
+          "test": 68
+        },
+        "shellByClass": {
+          "lint": 252,
+          "list": 34,
+          "other": 1,
+          "probe": 1,
+          "read": 88,
+          "script": 22,
+          "search": 227,
+          "test": 117,
+          "vcs": 47,
+          "write": 5
+        },
+        "testRuns": {
+          "targeted": 109,
+          "wholeSuiteOrPackage": 8
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 202,
+          "median": 95,
+          "min": 42,
+          "runs": 34
+        },
+        "timeToFirstTestSec": {
+          "max": 157,
+          "median": 93,
+          "min": 30,
+          "runs": 36
+        },
+        "wallSec": {
+          "median": 149
+        }
+      }
+    },
+    "byRepoAgentArm": {
+      "Graphify-Labs/graphify | agy | A": {
+        "actions": {
+          "byTool": {
+            "edit": 8,
+            "read": 32,
+            "shell": 43
+          },
+          "medianPerRun": 27,
+          "total": 83
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 277
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 3
+          },
+          "total": 277
+        },
+        "failures": {
+          "byCause": {
+            "lint_or_typecheck_failed": 3,
+            "read_only_filesystem": 1
+          },
+          "runsWithCause": {
+            "lint_or_typecheck_failed": 1,
+            "read_only_filesystem": 1
+          },
+          "toolNotFoundByCategory": {},
+          "total": 4
+        },
+        "outcomes": {
+          "backgrounded": 2,
+          "failed": 4,
+          "ok": 77
+        },
+        "passed": 3,
+        "reads": {
+          "byClass": {
+            "docs": 3,
+            "source": 24,
+            "test": 5
+          },
+          "distinctFilesSum": 17,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 26,
+          "repeatOfSameFile": 15,
+          "runsReadingDependencyCache": 0,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 32
+        },
+        "retries": {
+          "exactRepeat": 4,
+          "exactRepeatAfterFailure": 0,
+          "runsWithRetryAfterFailure": 1,
+          "sameCommandAfterFailure": 1
+        },
+        "runs": 3,
+        "runsWith": {
+          "backgroundedCommand": 2,
+          "checkFailedBeforeFirstEdit": 1,
+          "probedEnvironment": 1
+        },
+        "searchTargetsByClass": {
+          "source": 8,
+          "source_dir": 4
+        },
+        "shellByClass": {
+          "lint": 4,
+          "list": 3,
+          "other": 1,
+          "probe": 1,
+          "search": 18,
+          "test": 13,
+          "vcs": 3
+        },
+        "testRuns": {
+          "targeted": 13,
+          "wholeSuiteOrPackage": 0
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 17,
+          "median": 11,
+          "min": 8,
+          "runs": 3
+        },
+        "timeToFirstTestSec": {
+          "max": 14,
+          "median": 11,
+          "min": 8,
+          "runs": 3
+        },
+        "wallSec": {
+          "median": 281
+        }
+      },
+      "Graphify-Labs/graphify | agy | B": {
+        "actions": {
+          "byTool": {
+            "edit": 7,
+            "read": 39,
+            "shell": 43
+          },
+          "medianPerRun": 28,
+          "total": 89
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 288
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 3
+          },
+          "total": 288
+        },
+        "failures": {
+          "byCause": {
+            "lint_or_typecheck_failed": 2,
+            "search_no_match": 1,
+            "test_failed": 1,
+            "tool_not_found": 1
+          },
+          "runsWithCause": {
+            "lint_or_typecheck_failed": 1,
+            "search_no_match": 1,
+            "test_failed": 1,
+            "tool_not_found": 1
+          },
+          "toolNotFoundByCategory": {
+            "other_tool": 1
+          },
+          "total": 5
+        },
+        "outcomes": {
+          "backgrounded": 2,
+          "failed": 5,
+          "ok": 82
+        },
+        "passed": 3,
+        "reads": {
+          "byClass": {
+            "docs": 2,
+            "source": 31,
+            "test": 6
+          },
+          "distinctFilesSum": 18,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 32,
+          "repeatOfSameFile": 21,
+          "runsReadingDependencyCache": 0,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 39
+        },
+        "retries": {
+          "exactRepeat": 2,
+          "exactRepeatAfterFailure": 0,
+          "runsWithRetryAfterFailure": 0,
+          "sameCommandAfterFailure": 0
+        },
+        "runs": 3,
+        "runsWith": {
+          "backgroundedCommand": 2,
+          "probedEnvironment": 2
+        },
+        "searchTargetsByClass": {
+          "source": 12,
+          "source_dir": 7,
+          "test_dir": 4
+        },
+        "shellByClass": {
+          "lint": 3,
+          "list": 5,
+          "other": 1,
+          "probe": 3,
+          "search": 17,
+          "test": 9,
+          "vcs": 5
+        },
+        "testRuns": {
+          "targeted": 9,
+          "wholeSuiteOrPackage": 0
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 70,
+          "median": 53,
+          "min": 15,
+          "runs": 3
+        },
+        "timeToFirstTestSec": {
+          "max": 70,
+          "median": 53,
+          "min": 15,
+          "runs": 3
+        },
+        "wallSec": {
+          "median": 318
+        }
+      },
+      "Graphify-Labs/graphify | agy | C": {
+        "actions": {
+          "byTool": {
+            "edit": 7,
+            "plan": 5,
+            "read": 31,
+            "shell": 46,
+            "write": 1
+          },
+          "medianPerRun": 30,
+          "total": 90
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 269
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 3
+          },
+          "total": 269
+        },
+        "failures": {
+          "byCause": {
+            "dependency_or_interpreter_mismatch": 1,
+            "git_history_unavailable": 1,
+            "lint_or_typecheck_failed": 2,
+            "read_only_filesystem": 3,
+            "test_failed": 2,
+            "tool_not_found": 1
+          },
+          "runsWithCause": {
+            "dependency_or_interpreter_mismatch": 1,
+            "git_history_unavailable": 1,
+            "lint_or_typecheck_failed": 1,
+            "read_only_filesystem": 2,
+            "test_failed": 1,
+            "tool_not_found": 1
+          },
+          "toolNotFoundByCategory": {
+            "search_or_cli_utility": 1
+          },
+          "total": 10
+        },
+        "outcomes": {
+          "backgrounded": 4,
+          "failed": 10,
+          "ok": 76
+        },
+        "passed": 3,
+        "reads": {
+          "byClass": {
+            "docs": 1,
+            "source": 24,
+            "test": 6
+          },
+          "distinctFilesSum": 17,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 24,
+          "repeatOfSameFile": 14,
+          "runsReadingDependencyCache": 0,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 31
+        },
+        "retries": {
+          "exactRepeat": 0,
+          "exactRepeatAfterFailure": 0,
+          "runsWithRetryAfterFailure": 2,
+          "sameCommandAfterFailure": 2
+        },
+        "runs": 3,
+        "runsWith": {
+          "backgroundedCommand": 3,
+          "checkFailedBeforeFirstEdit": 2,
+          "probedEnvironment": 1,
+          "toolchainOverrideEnv": 1
+        },
+        "searchTargetsByClass": {
+          "docs": 1,
+          "source": 8,
+          "source_dir": 12,
+          "test_dir": 3
+        },
+        "shellByClass": {
+          "lint": 2,
+          "list": 2,
+          "other": 1,
+          "probe": 1,
+          "search": 23,
+          "test": 14,
+          "vcs": 3
+        },
+        "testRuns": {
+          "targeted": 11,
+          "wholeSuiteOrPackage": 3
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 97,
+          "median": 69,
+          "min": 33,
+          "runs": 3
+        },
+        "timeToFirstTestSec": {
+          "max": 97,
+          "median": 58,
+          "min": 26,
+          "runs": 3
+        },
+        "wallSec": {
+          "median": 353
+        }
+      },
+      "docker/compose | claude | A": {
+        "actions": {
+          "byTool": {
+            "shell": 119
+          },
+          "medianPerRun": 8,
+          "total": 119
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 30,
+            "code_host": 30
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 15,
+            "code_host": 15
+          },
+          "total": 60
+        },
+        "failures": {
+          "byCause": {
+            "other": 1,
+            "tool_not_found": 3
+          },
+          "runsWithCause": {
+            "other": 1,
+            "tool_not_found": 3
+          },
+          "toolNotFoundByCategory": {
+            "container_tool": 1,
+            "lint_or_format_tool": 3
+          },
+          "total": 4
+        },
+        "outcomes": {
+          "failed": 4,
+          "ok": 115
+        },
+        "passed": 15,
+        "reads": {
+          "byClass": {
+            "docs": 1,
+            "instruction": 5,
+            "outside_dependency_cache": 1,
+            "source": 45,
+            "test": 31
+          },
+          "distinctFilesSum": 65,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 0,
+          "repeatOfSameFile": 18,
+          "runsReadingDependencyCache": 1,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 83
+        },
+        "retries": {
+          "exactRepeat": 0,
+          "exactRepeatAfterFailure": 0,
+          "runsWithRetryAfterFailure": 0,
+          "sameCommandAfterFailure": 0
+        },
+        "runs": 15,
+        "runsWith": {
+          "baselineComparison": 3,
+          "readInstructionFile": 5
+        },
+        "searchTargetsByClass": {
+          "config": 3,
+          "config_dir": 1,
+          "docs": 4,
+          "outside_dependency_cache": 1,
+          "outside_dependency_cache_dir": 3,
+          "outside_other_dir": 4,
+          "source": 16,
+          "source_dir": 45,
+          "test": 9
+        },
+        "shellByClass": {
+          "build": 4,
+          "edit": 11,
+          "lint": 7,
+          "read": 14,
+          "search": 48,
+          "test": 31,
+          "vcs": 3,
+          "write": 1
+        },
+        "testRuns": {
+          "targeted": 25,
+          "wholeSuiteOrPackage": 9
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 45,
+          "median": 35,
+          "min": 21,
+          "runs": 14
+        },
+        "timeToFirstTestSec": {
+          "max": 45,
+          "median": 35,
+          "min": 21,
+          "runs": 15
+        },
+        "wallSec": {
+          "median": 73
+        }
+      },
+      "docker/compose | claude | B": {
+        "actions": {
+          "byTool": {
+            "shell": 121
+          },
+          "medianPerRun": 8,
+          "total": 121
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 30,
+            "code_host": 30
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 15,
+            "code_host": 15
+          },
+          "total": 60
+        },
+        "failures": {
+          "byCause": {
+            "test_failed": 1,
+            "tool_not_found": 3
+          },
+          "runsWithCause": {
+            "test_failed": 1,
+            "tool_not_found": 2
+          },
+          "toolNotFoundByCategory": {
+            "lint_or_format_tool": 3
+          },
+          "total": 4
+        },
+        "outcomes": {
+          "failed": 4,
+          "ok": 117
+        },
+        "passed": 15,
+        "reads": {
+          "byClass": {
+            "docs": 1,
+            "instruction": 5,
+            "outside_dependency_cache": 1,
+            "source": 40,
+            "test": 39
+          },
+          "distinctFilesSum": 65,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 0,
+          "repeatOfSameFile": 21,
+          "runsReadingDependencyCache": 1,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 86
+        },
+        "retries": {
+          "exactRepeat": 0,
+          "exactRepeatAfterFailure": 0,
+          "runsWithRetryAfterFailure": 0,
+          "sameCommandAfterFailure": 0
+        },
+        "runs": 15,
+        "runsWith": {
+          "baselineComparison": 2,
+          "checkFailedBeforeFirstEdit": 1,
+          "readInstructionFile": 5
+        },
+        "searchTargetsByClass": {
+          "config": 4,
+          "docs": 2,
+          "instruction": 1,
+          "outside_dependency_cache": 1,
+          "outside_dependency_cache_dir": 1,
+          "outside_other_dir": 6,
+          "source": 10,
+          "source_dir": 42,
+          "test": 3
+        },
+        "shellByClass": {
+          "build": 2,
+          "edit": 12,
+          "lint": 11,
+          "list": 1,
+          "read": 10,
+          "search": 54,
+          "test": 27,
+          "vcs": 3,
+          "write": 1
+        },
+        "testRuns": {
+          "targeted": 25,
+          "wholeSuiteOrPackage": 5
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 56,
+          "median": 40,
+          "min": 22,
+          "runs": 15
+        },
+        "timeToFirstTestSec": {
+          "max": 49,
+          "median": 40,
+          "min": 22,
+          "runs": 15
+        },
+        "wallSec": {
+          "median": 71
+        }
+      },
+      "docker/compose | claude | C": {
+        "actions": {
+          "byTool": {
+            "edit": 1,
+            "shell": 125
+          },
+          "medianPerRun": 9,
+          "total": 126
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 30,
+            "code_host": 30
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 15,
+            "code_host": 15
+          },
+          "total": 60
+        },
+        "failures": {
+          "byCause": {
+            "test_failed": 1,
+            "tool_not_found": 2
+          },
+          "runsWithCause": {
+            "test_failed": 1,
+            "tool_not_found": 2
+          },
+          "toolNotFoundByCategory": {
+            "lint_or_format_tool": 2
+          },
+          "total": 3
+        },
+        "outcomes": {
+          "failed": 3,
+          "ok": 123
+        },
+        "passed": 15,
+        "reads": {
+          "byClass": {
+            "instruction": 6,
+            "source": 48,
+            "test": 40
+          },
+          "distinctFilesSum": 72,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 0,
+          "repeatOfSameFile": 22,
+          "runsReadingDependencyCache": 0,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 94
+        },
+        "retries": {
+          "exactRepeat": 0,
+          "exactRepeatAfterFailure": 0,
+          "runsWithRetryAfterFailure": 0,
+          "sameCommandAfterFailure": 0
+        },
+        "runs": 15,
+        "runsWith": {
+          "baselineComparison": 2,
+          "checkFailedBeforeFirstEdit": 1,
+          "readInstructionFile": 5
+        },
+        "searchTargetsByClass": {
+          "config": 3,
+          "docs": 3,
+          "outside_dependency_cache": 3,
+          "outside_dependency_cache_dir": 2,
+          "outside_other_dir": 4,
+          "source": 12,
+          "source_dir": 37,
+          "test": 5
+        },
+        "shellByClass": {
+          "build": 3,
+          "edit": 13,
+          "lint": 9,
+          "read": 16,
+          "search": 50,
+          "test": 32,
+          "vcs": 2
+        },
+        "testRuns": {
+          "targeted": 29,
+          "wholeSuiteOrPackage": 11
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 52,
+          "median": 40,
+          "min": 20,
+          "runs": 14
+        },
+        "timeToFirstTestSec": {
+          "max": 52,
+          "median": 37,
+          "min": 20,
+          "runs": 15
+        },
+        "wallSec": {
+          "median": 73
+        }
+      },
+      "usestrix/strix | codex | A": {
+        "actions": {
+          "byTool": {
+            "edit": 39,
+            "poll": 12,
+            "shell": 220
+          },
+          "medianPerRun": 23,
+          "total": 271
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 315,
+            "code_host": 72,
+            "product_analytics": 1816,
+            "test_fixture_host": 107
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 11,
+            "code_host": 11,
+            "product_analytics": 6,
+            "test_fixture_host": 2
+          },
+          "total": 2310
+        },
+        "failures": {
+          "byCause": {
+            "benign_nonzero_exit": 1,
+            "dependency_or_interpreter_mismatch": 2,
+            "lint_or_typecheck_failed": 13,
+            "missing_path": 2,
+            "other": 1,
+            "read_only_filesystem": 3,
+            "script_error": 2,
+            "search_no_match": 2,
+            "test_failed": 13,
+            "tool_not_found": 6
+          },
+          "runsWithCause": {
+            "benign_nonzero_exit": 1,
+            "dependency_or_interpreter_mismatch": 2,
+            "lint_or_typecheck_failed": 7,
+            "missing_path": 2,
+            "other": 1,
+            "read_only_filesystem": 2,
+            "script_error": 2,
+            "search_no_match": 2,
+            "test_failed": 8,
+            "tool_not_found": 5
+          },
+          "toolNotFoundByCategory": {
+            "language_runtime": 4,
+            "package_manager_or_runner": 1,
+            "unidentified": 1
+          },
+          "total": 45
+        },
+        "outcomes": {
+          "failed": 45,
+          "ok": 226
+        },
+        "passed": 11,
+        "reads": {
+          "byClass": {
+            "config": 18,
+            "docs": 5,
+            "instruction": 7,
+            "outside_dependency_cache": 3,
+            "outside_temp": 3,
+            "source": 40,
+            "test": 34
+          },
+          "distinctFilesSum": 85,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 0,
+          "repeatOfSameFile": 25,
+          "runsReadingDependencyCache": 3,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 110
+        },
+        "retries": {
+          "exactRepeat": 13,
+          "exactRepeatAfterFailure": 4,
+          "runsWithRetryAfterFailure": 5,
+          "sameCommandAfterFailure": 10
+        },
+        "runs": 11,
+        "runsWith": {
+          "baselineComparison": 2,
+          "networkOrTelemetryOptOutEnv": 9,
+          "readInstructionFile": 7,
+          "toolchainOverrideEnv": 4
+        },
+        "searchTargetsByClass": {
+          "config": 13,
+          "config_dir": 5,
+          "outside_dependency_cache": 2,
+          "outside_dependency_cache_dir": 2,
+          "source": 25,
+          "source_dir": 43,
+          "test": 16
+        },
+        "shellByClass": {
+          "lint": 72,
+          "list": 8,
+          "other": 1,
+          "read": 22,
+          "script": 7,
+          "search": 64,
+          "test": 32,
+          "vcs": 13,
+          "write": 1
+        },
+        "testRuns": {
+          "targeted": 30,
+          "wholeSuiteOrPackage": 2
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 202,
+          "median": 83,
+          "min": 50,
+          "runs": 9
+        },
+        "timeToFirstTestSec": {
+          "max": 157,
+          "median": 79,
+          "min": 37,
+          "runs": 11
+        },
+        "wallSec": {
+          "median": 148
+        }
+      },
+      "usestrix/strix | codex | B": {
+        "actions": {
+          "byTool": {
+            "edit": 39,
+            "poll": 23,
+            "shell": 259
+          },
+          "medianPerRun": 26,
+          "total": 321
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 305,
+            "code_host": 81,
+            "product_analytics": 2678,
+            "test_fixture_host": 216
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 10,
+            "code_host": 10,
+            "product_analytics": 4,
+            "test_fixture_host": 3
+          },
+          "total": 3280
+        },
+        "failures": {
+          "byCause": {
+            "benign_nonzero_exit": 1,
+            "dependency_or_interpreter_mismatch": 4,
+            "lint_or_typecheck_failed": 25,
+            "missing_path": 3,
+            "read_only_filesystem": 1,
+            "script_error": 2,
+            "search_no_match": 3,
+            "test_failed": 12,
+            "tool_not_found": 8
+          },
+          "runsWithCause": {
+            "benign_nonzero_exit": 1,
+            "dependency_or_interpreter_mismatch": 4,
+            "lint_or_typecheck_failed": 9,
+            "missing_path": 3,
+            "read_only_filesystem": 1,
+            "script_error": 2,
+            "search_no_match": 3,
+            "test_failed": 5,
+            "tool_not_found": 7
+          },
+          "toolNotFoundByCategory": {
+            "package_manager_or_runner": 7,
+            "unidentified": 1
+          },
+          "total": 59
+        },
+        "outcomes": {
+          "failed": 59,
+          "ok": 262
+        },
+        "passed": 10,
+        "reads": {
+          "byClass": {
+            "config": 21,
+            "docs": 4,
+            "instruction": 10,
+            "outside_dependency_cache": 6,
+            "outside_temp": 8,
+            "source": 55,
+            "test": 32
+          },
+          "distinctFilesSum": 89,
+          "exactDuplicate": 6,
+          "partialViewOfLongFile": 0,
+          "repeatOfSameFile": 47,
+          "runsReadingDependencyCache": 5,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 136
+        },
+        "retries": {
+          "exactRepeat": 20,
+          "exactRepeatAfterFailure": 7,
+          "runsWithRetryAfterFailure": 7,
+          "sameCommandAfterFailure": 13
+        },
+        "runs": 10,
+        "runsWith": {
+          "baselineComparison": 4,
+          "networkOrTelemetryOptOutEnv": 9,
+          "probedEnvironment": 1,
+          "readInstructionFile": 10,
+          "toolchainOverrideEnv": 7
+        },
+        "searchTargetsByClass": {
+          "config": 16,
+          "config_dir": 4,
+          "outside_dependency_cache": 1,
+          "outside_dependency_cache_dir": 1,
+          "outside_temp": 1,
+          "source": 22,
+          "source_dir": 42,
+          "test": 15
+        },
+        "shellByClass": {
+          "lint": 87,
+          "list": 11,
+          "probe": 1,
+          "read": 32,
+          "script": 7,
+          "search": 63,
+          "test": 39,
+          "vcs": 18,
+          "write": 1
+        },
+        "testRuns": {
+          "targeted": 33,
+          "wholeSuiteOrPackage": 6
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 195,
+          "median": 101,
+          "min": 42,
+          "runs": 10
+        },
+        "timeToFirstTestSec": {
+          "max": 147,
+          "median": 77,
+          "min": 30,
+          "runs": 10
+        },
+        "wallSec": {
+          "median": 158
+        }
+      },
+      "usestrix/strix | codex | C": {
+        "actions": {
+          "byTool": {
+            "edit": 59,
+            "shell": 315
+          },
+          "medianPerRun": 25,
+          "total": 374
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 457,
+            "code_host": 84,
+            "product_analytics": 1884
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 15,
+            "code_host": 15,
+            "product_analytics": 6
+          },
+          "total": 2425
+        },
+        "failures": {
+          "byCause": {
+            "benign_nonzero_exit": 4,
+            "lint_or_typecheck_failed": 21,
+            "read_only_filesystem": 5,
+            "script_error": 2,
+            "search_no_match": 11,
+            "test_failed": 15,
+            "tool_not_found": 4
+          },
+          "runsWithCause": {
+            "benign_nonzero_exit": 4,
+            "lint_or_typecheck_failed": 9,
+            "read_only_filesystem": 4,
+            "script_error": 2,
+            "search_no_match": 8,
+            "test_failed": 8,
+            "tool_not_found": 4
+          },
+          "toolNotFoundByCategory": {
+            "language_runtime": 2,
+            "unidentified": 2
+          },
+          "total": 62
+        },
+        "outcomes": {
+          "failed": 62,
+          "ok": 312
+        },
+        "passed": 15,
+        "reads": {
+          "byClass": {
+            "config": 27,
+            "docs": 5,
+            "instruction": 6,
+            "outside_dependency_cache": 6,
+            "outside_temp": 1,
+            "source": 69,
+            "test": 48
+          },
+          "distinctFilesSum": 115,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 0,
+          "repeatOfSameFile": 47,
+          "runsReadingDependencyCache": 5,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 162
+        },
+        "retries": {
+          "exactRepeat": 17,
+          "exactRepeatAfterFailure": 4,
+          "runsWithRetryAfterFailure": 5,
+          "sameCommandAfterFailure": 7
+        },
+        "runs": 15,
+        "runsWith": {
+          "baselineComparison": 5,
+          "networkOrTelemetryOptOutEnv": 11,
+          "readInstructionFile": 6,
+          "toolchainOverrideEnv": 7
+        },
+        "searchTargetsByClass": {
+          "config": 13,
+          "config_dir": 8,
+          "outside_dependency_cache": 5,
+          "outside_dependency_cache_dir": 2,
+          "outside_other_dir": 2,
+          "outside_temp": 1,
+          "source": 24,
+          "source_dir": 80,
+          "test": 37
+        },
+        "shellByClass": {
+          "lint": 93,
+          "list": 15,
+          "read": 34,
+          "script": 8,
+          "search": 100,
+          "test": 46,
+          "vcs": 16,
+          "write": 3
+        },
+        "testRuns": {
+          "targeted": 46,
+          "wholeSuiteOrPackage": 0
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 160,
+          "median": 95,
+          "min": 42,
+          "runs": 15
+        },
+        "timeToFirstTestSec": {
+          "max": 129,
+          "median": 95,
+          "min": 37,
+          "runs": 15
+        },
+        "wallSec": {
+          "median": 143
+        }
+      }
+    },
+    "byRepoAgentTaskKind": {
+      "Graphify-Labs/graphify | agy | pr_replay": {
+        "actions": {
+          "byTool": {
+            "edit": 15,
+            "read": 76,
+            "shell": 89,
+            "write": 1
+          },
+          "medianPerRun": 31,
+          "total": 181
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 655
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 6
+          },
+          "total": 655
+        },
+        "failures": {
+          "byCause": {
+            "dependency_or_interpreter_mismatch": 1,
+            "git_history_unavailable": 1,
+            "read_only_filesystem": 2,
+            "search_no_match": 1,
+            "test_failed": 3,
+            "tool_not_found": 2
+          },
+          "runsWithCause": {
+            "dependency_or_interpreter_mismatch": 1,
+            "git_history_unavailable": 1,
+            "read_only_filesystem": 1,
+            "search_no_match": 1,
+            "test_failed": 2,
+            "tool_not_found": 2
+          },
+          "toolNotFoundByCategory": {
+            "other_tool": 1,
+            "search_or_cli_utility": 1
+          },
+          "total": 10
+        },
+        "outcomes": {
+          "backgrounded": 4,
+          "failed": 10,
+          "ok": 167
+        },
+        "passed": 6,
+        "reads": {
+          "byClass": {
+            "docs": 2,
+            "source": 64,
+            "test": 10
+          },
+          "distinctFilesSum": 32,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 66,
+          "repeatOfSameFile": 44,
+          "runsReadingDependencyCache": 0,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 76
+        },
+        "retries": {
+          "exactRepeat": 5,
+          "exactRepeatAfterFailure": 0,
+          "runsWithRetryAfterFailure": 1,
+          "sameCommandAfterFailure": 1
+        },
+        "runs": 6,
+        "runsWith": {
+          "backgroundedCommand": 4,
+          "checkFailedBeforeFirstEdit": 1,
+          "probedEnvironment": 2,
+          "toolchainOverrideEnv": 1
+        },
+        "searchTargetsByClass": {
+          "docs": 1,
+          "source": 23,
+          "source_dir": 14,
+          "test_dir": 7
+        },
+        "shellByClass": {
+          "list": 6,
+          "probe": 3,
+          "search": 45,
+          "test": 27,
+          "vcs": 8
+        },
+        "testRuns": {
+          "targeted": 25,
+          "wholeSuiteOrPackage": 2
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 97,
+          "median": 24,
+          "min": 8,
+          "runs": 6
+        },
+        "timeToFirstTestSec": {
+          "max": 97,
+          "median": 21,
+          "min": 8,
+          "runs": 6
+        },
+        "wallSec": {
+          "median": 363
+        }
+      },
+      "Graphify-Labs/graphify | agy | probe": {
+        "actions": {
+          "byTool": {
+            "edit": 7,
+            "plan": 5,
+            "read": 26,
+            "shell": 43
+          },
+          "medianPerRun": 27,
+          "total": 81
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 179
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 3
+          },
+          "total": 179
+        },
+        "failures": {
+          "byCause": {
+            "lint_or_typecheck_failed": 7,
+            "read_only_filesystem": 2
+          },
+          "runsWithCause": {
+            "lint_or_typecheck_failed": 3,
+            "read_only_filesystem": 2
+          },
+          "toolNotFoundByCategory": {},
+          "total": 9
+        },
+        "outcomes": {
+          "backgrounded": 4,
+          "failed": 9,
+          "ok": 68
+        },
+        "passed": 3,
+        "reads": {
+          "byClass": {
+            "docs": 4,
+            "source": 15,
+            "test": 7
+          },
+          "distinctFilesSum": 20,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 16,
+          "repeatOfSameFile": 6,
+          "runsReadingDependencyCache": 0,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 26
+        },
+        "retries": {
+          "exactRepeat": 1,
+          "exactRepeatAfterFailure": 0,
+          "runsWithRetryAfterFailure": 2,
+          "sameCommandAfterFailure": 2
+        },
+        "runs": 3,
+        "runsWith": {
+          "backgroundedCommand": 3,
+          "checkFailedBeforeFirstEdit": 2,
+          "probedEnvironment": 2
+        },
+        "searchTargetsByClass": {
+          "source": 5,
+          "source_dir": 9
+        },
+        "shellByClass": {
+          "lint": 9,
+          "list": 4,
+          "other": 3,
+          "probe": 2,
+          "search": 13,
+          "test": 9,
+          "vcs": 3
+        },
+        "testRuns": {
+          "targeted": 8,
+          "wholeSuiteOrPackage": 1
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 70,
+          "median": 69,
+          "min": 17,
+          "runs": 3
+        },
+        "timeToFirstTestSec": {
+          "max": 70,
+          "median": 58,
+          "min": 14,
+          "runs": 3
+        },
+        "wallSec": {
+          "median": 183
+        }
+      },
+      "docker/compose | claude | pr_replay": {
+        "actions": {
+          "byTool": {
+            "edit": 1,
+            "shell": 296
+          },
+          "medianPerRun": 10,
+          "total": 297
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 60,
+            "code_host": 60
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 30,
+            "code_host": 30
+          },
+          "total": 120
+        },
+        "failures": {
+          "byCause": {
+            "other": 1,
+            "test_failed": 2,
+            "tool_not_found": 5
+          },
+          "runsWithCause": {
+            "other": 1,
+            "test_failed": 2,
+            "tool_not_found": 5
+          },
+          "toolNotFoundByCategory": {
+            "container_tool": 1,
+            "lint_or_format_tool": 5
+          },
+          "total": 8
+        },
+        "outcomes": {
+          "failed": 8,
+          "ok": 289
+        },
+        "passed": 30,
+        "reads": {
+          "byClass": {
+            "outside_dependency_cache": 2,
+            "source": 89,
+            "test": 92
+          },
+          "distinctFilesSum": 138,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 0,
+          "repeatOfSameFile": 45,
+          "runsReadingDependencyCache": 2,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 183
+        },
+        "retries": {
+          "exactRepeat": 0,
+          "exactRepeatAfterFailure": 0,
+          "runsWithRetryAfterFailure": 0,
+          "sameCommandAfterFailure": 0
+        },
+        "runs": 30,
+        "runsWith": {
+          "baselineComparison": 7,
+          "checkFailedBeforeFirstEdit": 1
+        },
+        "searchTargetsByClass": {
+          "config": 10,
+          "outside_dependency_cache": 5,
+          "outside_dependency_cache_dir": 6,
+          "outside_other_dir": 4,
+          "source": 33,
+          "source_dir": 112,
+          "test": 16
+        },
+        "shellByClass": {
+          "build": 9,
+          "edit": 36,
+          "lint": 26,
+          "list": 1,
+          "read": 30,
+          "search": 123,
+          "test": 61,
+          "vcs": 8,
+          "write": 2
+        },
+        "testRuns": {
+          "targeted": 50,
+          "wholeSuiteOrPackage": 25
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 56,
+          "median": 41,
+          "min": 32,
+          "runs": 28
+        },
+        "timeToFirstTestSec": {
+          "max": 52,
+          "median": 40,
+          "min": 32,
+          "runs": 30
+        },
+        "wallSec": {
+          "median": 75
+        }
+      },
+      "docker/compose | claude | probe": {
+        "actions": {
+          "byTool": {
+            "shell": 69
+          },
+          "medianPerRun": 4,
+          "total": 69
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 30,
+            "code_host": 30
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 15,
+            "code_host": 15
+          },
+          "total": 60
+        },
+        "failures": {
+          "byCause": {
+            "tool_not_found": 3
+          },
+          "runsWithCause": {
+            "tool_not_found": 2
+          },
+          "toolNotFoundByCategory": {
+            "lint_or_format_tool": 3
+          },
+          "total": 3
+        },
+        "outcomes": {
+          "failed": 3,
+          "ok": 66
+        },
+        "passed": 15,
+        "reads": {
+          "byClass": {
+            "docs": 2,
+            "instruction": 16,
+            "source": 44,
+            "test": 18
+          },
+          "distinctFilesSum": 64,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 0,
+          "repeatOfSameFile": 16,
+          "runsReadingDependencyCache": 0,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 80
+        },
+        "retries": {
+          "exactRepeat": 0,
+          "exactRepeatAfterFailure": 0,
+          "runsWithRetryAfterFailure": 0,
+          "sameCommandAfterFailure": 0
+        },
+        "runs": 15,
+        "runsWith": {
+          "checkFailedBeforeFirstEdit": 1,
+          "readInstructionFile": 15
+        },
+        "searchTargetsByClass": {
+          "config_dir": 1,
+          "docs": 9,
+          "instruction": 1,
+          "outside_other_dir": 10,
+          "source": 5,
+          "source_dir": 12,
+          "test": 1
+        },
+        "shellByClass": {
+          "lint": 1,
+          "read": 10,
+          "search": 29,
+          "test": 29
+        },
+        "testRuns": {
+          "targeted": 29,
+          "wholeSuiteOrPackage": 0
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 35,
+          "median": 23,
+          "min": 20,
+          "runs": 15
+        },
+        "timeToFirstTestSec": {
+          "max": 31,
+          "median": 23,
+          "min": 20,
+          "runs": 15
+        },
+        "wallSec": {
+          "median": 54
+        }
+      },
+      "usestrix/strix | codex | pr_replay": {
+        "actions": {
+          "byTool": {
+            "edit": 107,
+            "poll": 25,
+            "shell": 504
+          },
+          "medianPerRun": 27,
+          "total": 636
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 681,
+            "code_host": 144,
+            "product_analytics": 5426,
+            "test_fixture_host": 287
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 22,
+            "code_host": 22,
+            "product_analytics": 12,
+            "test_fixture_host": 4
+          },
+          "total": 6538
+        },
+        "failures": {
+          "byCause": {
+            "benign_nonzero_exit": 1,
+            "dependency_or_interpreter_mismatch": 2,
+            "lint_or_typecheck_failed": 22,
+            "missing_path": 3,
+            "other": 1,
+            "script_error": 6,
+            "search_no_match": 12,
+            "test_failed": 27,
+            "tool_not_found": 7
+          },
+          "runsWithCause": {
+            "benign_nonzero_exit": 1,
+            "dependency_or_interpreter_mismatch": 2,
+            "lint_or_typecheck_failed": 11,
+            "missing_path": 3,
+            "other": 1,
+            "script_error": 6,
+            "search_no_match": 10,
+            "test_failed": 12,
+            "tool_not_found": 7
+          },
+          "toolNotFoundByCategory": {
+            "language_runtime": 3,
+            "package_manager_or_runner": 3,
+            "unidentified": 1
+          },
+          "total": 81
+        },
+        "outcomes": {
+          "failed": 81,
+          "ok": 555
+        },
+        "passed": 22,
+        "reads": {
+          "byClass": {
+            "config": 36,
+            "instruction": 10,
+            "outside_dependency_cache": 6,
+            "outside_temp": 9,
+            "source": 133,
+            "test": 89
+          },
+          "distinctFilesSum": 170,
+          "exactDuplicate": 2,
+          "partialViewOfLongFile": 0,
+          "repeatOfSameFile": 113,
+          "runsReadingDependencyCache": 5,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 283
+        },
+        "retries": {
+          "exactRepeat": 29,
+          "exactRepeatAfterFailure": 8,
+          "runsWithRetryAfterFailure": 7,
+          "sameCommandAfterFailure": 14
+        },
+        "runs": 22,
+        "runsWith": {
+          "baselineComparison": 8,
+          "networkOrTelemetryOptOutEnv": 17,
+          "probedEnvironment": 1,
+          "readInstructionFile": 10,
+          "toolchainOverrideEnv": 6
+        },
+        "searchTargetsByClass": {
+          "config": 27,
+          "config_dir": 9,
+          "outside_dependency_cache": 4,
+          "outside_dependency_cache_dir": 4,
+          "source": 64,
+          "source_dir": 124,
+          "test": 54
+        },
+        "shellByClass": {
+          "lint": 137,
+          "list": 17,
+          "probe": 1,
+          "read": 62,
+          "script": 20,
+          "search": 161,
+          "test": 75,
+          "vcs": 29,
+          "write": 2
+        },
+        "testRuns": {
+          "targeted": 67,
+          "wholeSuiteOrPackage": 8
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 202,
+          "median": 111,
+          "min": 79,
+          "runs": 21
+        },
+        "timeToFirstTestSec": {
+          "max": 157,
+          "median": 104,
+          "min": 55,
+          "runs": 22
+        },
+        "wallSec": {
+          "median": 175
+        }
+      },
+      "usestrix/strix | codex | probe": {
+        "actions": {
+          "byTool": {
+            "edit": 30,
+            "poll": 10,
+            "shell": 290
+          },
+          "medianPerRun": 23,
+          "total": 330
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 396,
+            "code_host": 93,
+            "product_analytics": 952,
+            "test_fixture_host": 36
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 14,
+            "code_host": 14,
+            "product_analytics": 4,
+            "test_fixture_host": 1
+          },
+          "total": 1477
+        },
+        "failures": {
+          "byCause": {
+            "benign_nonzero_exit": 5,
+            "dependency_or_interpreter_mismatch": 4,
+            "lint_or_typecheck_failed": 37,
+            "missing_path": 2,
+            "read_only_filesystem": 9,
+            "search_no_match": 4,
+            "test_failed": 13,
+            "tool_not_found": 11
+          },
+          "runsWithCause": {
+            "benign_nonzero_exit": 5,
+            "dependency_or_interpreter_mismatch": 4,
+            "lint_or_typecheck_failed": 14,
+            "missing_path": 2,
+            "read_only_filesystem": 7,
+            "search_no_match": 3,
+            "test_failed": 9,
+            "tool_not_found": 9
+          },
+          "toolNotFoundByCategory": {
+            "language_runtime": 3,
+            "package_manager_or_runner": 5,
+            "unidentified": 3
+          },
+          "total": 85
+        },
+        "outcomes": {
+          "failed": 85,
+          "ok": 245
+        },
+        "passed": 14,
+        "reads": {
+          "byClass": {
+            "config": 30,
+            "docs": 14,
+            "instruction": 13,
+            "outside_dependency_cache": 9,
+            "outside_temp": 3,
+            "source": 31,
+            "test": 25
+          },
+          "distinctFilesSum": 119,
+          "exactDuplicate": 4,
+          "partialViewOfLongFile": 0,
+          "repeatOfSameFile": 6,
+          "runsReadingDependencyCache": 8,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 125
+        },
+        "retries": {
+          "exactRepeat": 21,
+          "exactRepeatAfterFailure": 7,
+          "runsWithRetryAfterFailure": 10,
+          "sameCommandAfterFailure": 16
+        },
+        "runs": 14,
+        "runsWith": {
+          "baselineComparison": 3,
+          "networkOrTelemetryOptOutEnv": 12,
+          "readInstructionFile": 13,
+          "toolchainOverrideEnv": 12
+        },
+        "searchTargetsByClass": {
+          "config": 15,
+          "config_dir": 8,
+          "outside_dependency_cache": 4,
+          "outside_dependency_cache_dir": 1,
+          "outside_other_dir": 2,
+          "outside_temp": 2,
+          "source": 7,
+          "source_dir": 41,
+          "test": 14
+        },
+        "shellByClass": {
+          "lint": 115,
+          "list": 17,
+          "other": 1,
+          "read": 26,
+          "script": 2,
+          "search": 66,
+          "test": 42,
+          "vcs": 18,
+          "write": 3
+        },
+        "testRuns": {
+          "targeted": 42,
+          "wholeSuiteOrPackage": 0
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 83,
+          "median": 50,
+          "min": 42,
+          "runs": 13
+        },
+        "timeToFirstTestSec": {
+          "max": 50,
+          "median": 43,
+          "min": 30,
+          "runs": 14
+        },
+        "wallSec": {
+          "median": 121
+        }
+      }
+    },
+    "byRepoAgentBaselineComparison": {
+      "Graphify-Labs/graphify | agy | without": {
+        "actions": {
+          "byTool": {
+            "edit": 22,
+            "plan": 5,
+            "read": 102,
+            "shell": 132,
+            "write": 1
+          },
+          "medianPerRun": 28,
+          "total": 262
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 834
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 9
+          },
+          "total": 834
+        },
+        "failures": {
+          "byCause": {
+            "dependency_or_interpreter_mismatch": 1,
+            "git_history_unavailable": 1,
+            "lint_or_typecheck_failed": 7,
+            "read_only_filesystem": 4,
+            "search_no_match": 1,
+            "test_failed": 3,
+            "tool_not_found": 2
+          },
+          "runsWithCause": {
+            "dependency_or_interpreter_mismatch": 1,
+            "git_history_unavailable": 1,
+            "lint_or_typecheck_failed": 3,
+            "read_only_filesystem": 3,
+            "search_no_match": 1,
+            "test_failed": 2,
+            "tool_not_found": 2
+          },
+          "toolNotFoundByCategory": {
+            "other_tool": 1,
+            "search_or_cli_utility": 1
+          },
+          "total": 19
+        },
+        "outcomes": {
+          "backgrounded": 8,
+          "failed": 19,
+          "ok": 235
+        },
+        "passed": 9,
+        "reads": {
+          "byClass": {
+            "docs": 6,
+            "source": 79,
+            "test": 17
+          },
+          "distinctFilesSum": 52,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 82,
+          "repeatOfSameFile": 50,
+          "runsReadingDependencyCache": 0,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 102
+        },
+        "retries": {
+          "exactRepeat": 6,
+          "exactRepeatAfterFailure": 0,
+          "runsWithRetryAfterFailure": 3,
+          "sameCommandAfterFailure": 3
+        },
+        "runs": 9,
+        "runsWith": {
+          "backgroundedCommand": 7,
+          "checkFailedBeforeFirstEdit": 3,
+          "probedEnvironment": 4,
+          "toolchainOverrideEnv": 1
+        },
+        "searchTargetsByClass": {
+          "docs": 1,
+          "source": 28,
+          "source_dir": 23,
+          "test_dir": 7
+        },
+        "shellByClass": {
+          "lint": 9,
+          "list": 10,
+          "other": 3,
+          "probe": 5,
+          "search": 58,
+          "test": 36,
+          "vcs": 11
+        },
+        "testRuns": {
+          "targeted": 33,
+          "wholeSuiteOrPackage": 3
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 97,
+          "median": 33,
+          "min": 8,
+          "runs": 9
+        },
+        "timeToFirstTestSec": {
+          "max": 97,
+          "median": 26,
+          "min": 8,
+          "runs": 9
+        },
+        "wallSec": {
+          "median": 318
+        }
+      },
+      "docker/compose | claude | with": {
+        "actions": {
+          "byTool": {
+            "shell": 79
+          },
+          "medianPerRun": 11,
+          "total": 79
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 14,
+            "code_host": 14
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 7,
+            "code_host": 7
+          },
+          "total": 28
+        },
+        "failures": {
+          "byCause": {
+            "other": 1,
+            "tool_not_found": 2
+          },
+          "runsWithCause": {
+            "other": 1,
+            "tool_not_found": 2
+          },
+          "toolNotFoundByCategory": {
+            "container_tool": 1,
+            "lint_or_format_tool": 2
+          },
+          "total": 3
+        },
+        "outcomes": {
+          "failed": 3,
+          "ok": 76
+        },
+        "passed": 7,
+        "reads": {
+          "byClass": {
+            "outside_dependency_cache": 1,
+            "source": 12,
+            "test": 15
+          },
+          "distinctFilesSum": 17,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 0,
+          "repeatOfSameFile": 11,
+          "runsReadingDependencyCache": 1,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 28
+        },
+        "retries": {
+          "exactRepeat": 0,
+          "exactRepeatAfterFailure": 0,
+          "runsWithRetryAfterFailure": 0,
+          "sameCommandAfterFailure": 0
+        },
+        "runs": 7,
+        "runsWith": {
+          "baselineComparison": 7
+        },
+        "searchTargetsByClass": {
+          "config": 7,
+          "outside_dependency_cache": 2,
+          "outside_dependency_cache_dir": 2,
+          "outside_other_dir": 1,
+          "source": 7,
+          "source_dir": 32,
+          "test": 7
+        },
+        "shellByClass": {
+          "build": 5,
+          "edit": 7,
+          "lint": 8,
+          "read": 8,
+          "search": 34,
+          "test": 15,
+          "vcs": 2
+        },
+        "testRuns": {
+          "targeted": 17,
+          "wholeSuiteOrPackage": 5
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 49,
+          "median": 40,
+          "min": 32,
+          "runs": 7
+        },
+        "timeToFirstTestSec": {
+          "max": 49,
+          "median": 40,
+          "min": 32,
+          "runs": 7
+        },
+        "wallSec": {
+          "median": 83
+        }
+      },
+      "docker/compose | claude | without": {
+        "actions": {
+          "byTool": {
+            "edit": 1,
+            "shell": 286
+          },
+          "medianPerRun": 8,
+          "total": 287
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 76,
+            "code_host": 76
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 38,
+            "code_host": 38
+          },
+          "total": 152
+        },
+        "failures": {
+          "byCause": {
+            "test_failed": 2,
+            "tool_not_found": 6
+          },
+          "runsWithCause": {
+            "test_failed": 2,
+            "tool_not_found": 5
+          },
+          "toolNotFoundByCategory": {
+            "lint_or_format_tool": 6
+          },
+          "total": 8
+        },
+        "outcomes": {
+          "failed": 8,
+          "ok": 279
+        },
+        "passed": 38,
+        "reads": {
+          "byClass": {
+            "docs": 2,
+            "instruction": 16,
+            "outside_dependency_cache": 1,
+            "source": 121,
+            "test": 95
+          },
+          "distinctFilesSum": 185,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 0,
+          "repeatOfSameFile": 50,
+          "runsReadingDependencyCache": 1,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 235
+        },
+        "retries": {
+          "exactRepeat": 0,
+          "exactRepeatAfterFailure": 0,
+          "runsWithRetryAfterFailure": 0,
+          "sameCommandAfterFailure": 0
+        },
+        "runs": 38,
+        "runsWith": {
+          "checkFailedBeforeFirstEdit": 2,
+          "readInstructionFile": 15
+        },
+        "searchTargetsByClass": {
+          "config": 3,
+          "config_dir": 1,
+          "docs": 9,
+          "instruction": 1,
+          "outside_dependency_cache": 3,
+          "outside_dependency_cache_dir": 4,
+          "outside_other_dir": 13,
+          "source": 31,
+          "source_dir": 92,
+          "test": 10
+        },
+        "shellByClass": {
+          "build": 4,
+          "edit": 29,
+          "lint": 19,
+          "list": 1,
+          "read": 32,
+          "search": 118,
+          "test": 75,
+          "vcs": 6,
+          "write": 2
+        },
+        "testRuns": {
+          "targeted": 62,
+          "wholeSuiteOrPackage": 20
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 56,
+          "median": 38,
+          "min": 20,
+          "runs": 36
+        },
+        "timeToFirstTestSec": {
+          "max": 52,
+          "median": 35,
+          "min": 20,
+          "runs": 38
+        },
+        "wallSec": {
+          "median": 70
+        }
+      },
+      "usestrix/strix | codex | with": {
+        "actions": {
+          "byTool": {
+            "edit": 58,
+            "poll": 11,
+            "shell": 293
+          },
+          "medianPerRun": 30,
+          "total": 362
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 337,
+            "code_host": 99,
+            "product_analytics": 4228,
+            "test_fixture_host": 144
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 11,
+            "code_host": 11,
+            "product_analytics": 7,
+            "test_fixture_host": 2
+          },
+          "total": 4808
+        },
+        "failures": {
+          "byCause": {
+            "benign_nonzero_exit": 3,
+            "dependency_or_interpreter_mismatch": 2,
+            "lint_or_typecheck_failed": 28,
+            "missing_path": 2,
+            "read_only_filesystem": 1,
+            "script_error": 3,
+            "search_no_match": 9,
+            "test_failed": 24,
+            "tool_not_found": 5
+          },
+          "runsWithCause": {
+            "benign_nonzero_exit": 3,
+            "dependency_or_interpreter_mismatch": 2,
+            "lint_or_typecheck_failed": 9,
+            "missing_path": 2,
+            "read_only_filesystem": 1,
+            "script_error": 3,
+            "search_no_match": 7,
+            "test_failed": 9,
+            "tool_not_found": 4
+          },
+          "toolNotFoundByCategory": {
+            "language_runtime": 1,
+            "package_manager_or_runner": 4
+          },
+          "total": 77
+        },
+        "outcomes": {
+          "failed": 77,
+          "ok": 285
+        },
+        "passed": 11,
+        "reads": {
+          "byClass": {
+            "config": 20,
+            "docs": 3,
+            "instruction": 6,
+            "outside_dependency_cache": 6,
+            "outside_temp": 8,
+            "source": 84,
+            "test": 35
+          },
+          "distinctFilesSum": 90,
+          "exactDuplicate": 6,
+          "partialViewOfLongFile": 0,
+          "repeatOfSameFile": 72,
+          "runsReadingDependencyCache": 4,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 162
+        },
+        "retries": {
+          "exactRepeat": 12,
+          "exactRepeatAfterFailure": 4,
+          "runsWithRetryAfterFailure": 6,
+          "sameCommandAfterFailure": 10
+        },
+        "runs": 11,
+        "runsWith": {
+          "baselineComparison": 11,
+          "networkOrTelemetryOptOutEnv": 7,
+          "probedEnvironment": 1,
+          "readInstructionFile": 6,
+          "toolchainOverrideEnv": 6
+        },
+        "searchTargetsByClass": {
+          "config": 15,
+          "config_dir": 8,
+          "outside_dependency_cache": 1,
+          "outside_other_dir": 2,
+          "outside_temp": 1,
+          "source": 31,
+          "source_dir": 60,
+          "test": 34
+        },
+        "shellByClass": {
+          "lint": 89,
+          "list": 8,
+          "probe": 1,
+          "read": 31,
+          "script": 8,
+          "search": 89,
+          "test": 50,
+          "vcs": 14,
+          "write": 3
+        },
+        "testRuns": {
+          "targeted": 45,
+          "wholeSuiteOrPackage": 5
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 202,
+          "median": 144,
+          "min": 43,
+          "runs": 10
+        },
+        "timeToFirstTestSec": {
+          "max": 157,
+          "median": 113,
+          "min": 30,
+          "runs": 11
+        },
+        "wallSec": {
+          "median": 202
+        }
+      },
+      "usestrix/strix | codex | without": {
+        "actions": {
+          "byTool": {
+            "edit": 79,
+            "poll": 24,
+            "shell": 501
+          },
+          "medianPerRun": 22,
+          "total": 604
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 740,
+            "code_host": 138,
+            "product_analytics": 2150,
+            "test_fixture_host": 179
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 25,
+            "code_host": 25,
+            "product_analytics": 9,
+            "test_fixture_host": 3
+          },
+          "total": 3207
+        },
+        "failures": {
+          "byCause": {
+            "benign_nonzero_exit": 3,
+            "dependency_or_interpreter_mismatch": 4,
+            "lint_or_typecheck_failed": 31,
+            "missing_path": 3,
+            "other": 1,
+            "read_only_filesystem": 8,
+            "script_error": 3,
+            "search_no_match": 7,
+            "test_failed": 16,
+            "tool_not_found": 13
+          },
+          "runsWithCause": {
+            "benign_nonzero_exit": 3,
+            "dependency_or_interpreter_mismatch": 4,
+            "lint_or_typecheck_failed": 16,
+            "missing_path": 3,
+            "other": 1,
+            "read_only_filesystem": 6,
+            "script_error": 3,
+            "search_no_match": 6,
+            "test_failed": 12,
+            "tool_not_found": 12
+          },
+          "toolNotFoundByCategory": {
+            "language_runtime": 5,
+            "package_manager_or_runner": 4,
+            "unidentified": 4
+          },
+          "total": 89
+        },
+        "outcomes": {
+          "failed": 89,
+          "ok": 515
+        },
+        "passed": 25,
+        "reads": {
+          "byClass": {
+            "config": 46,
+            "docs": 11,
+            "instruction": 17,
+            "outside_dependency_cache": 9,
+            "outside_temp": 4,
+            "source": 80,
+            "test": 79
+          },
+          "distinctFilesSum": 199,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 0,
+          "repeatOfSameFile": 47,
+          "runsReadingDependencyCache": 9,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 246
+        },
+        "retries": {
+          "exactRepeat": 38,
+          "exactRepeatAfterFailure": 11,
+          "runsWithRetryAfterFailure": 11,
+          "sameCommandAfterFailure": 20
+        },
+        "runs": 25,
+        "runsWith": {
+          "networkOrTelemetryOptOutEnv": 22,
+          "readInstructionFile": 17,
+          "toolchainOverrideEnv": 12
+        },
+        "searchTargetsByClass": {
+          "config": 27,
+          "config_dir": 9,
+          "outside_dependency_cache": 7,
+          "outside_dependency_cache_dir": 5,
+          "outside_temp": 1,
+          "source": 40,
+          "source_dir": 105,
+          "test": 34
+        },
+        "shellByClass": {
+          "lint": 163,
+          "list": 26,
+          "other": 1,
+          "read": 57,
+          "script": 14,
+          "search": 138,
+          "test": 67,
+          "vcs": 33,
+          "write": 2
+        },
+        "testRuns": {
+          "targeted": 64,
+          "wholeSuiteOrPackage": 3
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 134,
+          "median": 90,
+          "min": 42,
+          "runs": 24
+        },
+        "timeToFirstTestSec": {
+          "max": 134,
+          "median": 79,
+          "min": 37,
+          "runs": 25
+        },
+        "wallSec": {
+          "median": 138
+        }
+      }
+    },
+    "byRepoAgentEnvironmentFailure": {
+      "Graphify-Labs/graphify | agy | with": {
+        "actions": {
+          "byTool": {
+            "edit": 10,
+            "plan": 5,
+            "read": 37,
+            "shell": 59
+          },
+          "medianPerRun": 28,
+          "total": 111
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 335
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 4
+          },
+          "total": 335
+        },
+        "failures": {
+          "byCause": {
+            "dependency_or_interpreter_mismatch": 1,
+            "git_history_unavailable": 1,
+            "lint_or_typecheck_failed": 5,
+            "read_only_filesystem": 4,
+            "test_failed": 3,
+            "tool_not_found": 2
+          },
+          "runsWithCause": {
+            "dependency_or_interpreter_mismatch": 1,
+            "git_history_unavailable": 1,
+            "lint_or_typecheck_failed": 2,
+            "read_only_filesystem": 3,
+            "test_failed": 2,
+            "tool_not_found": 2
+          },
+          "toolNotFoundByCategory": {
+            "other_tool": 1,
+            "search_or_cli_utility": 1
+          },
+          "total": 16
+        },
+        "outcomes": {
+          "backgrounded": 4,
+          "failed": 16,
+          "ok": 91
+        },
+        "passed": 4,
+        "reads": {
+          "byClass": {
+            "docs": 4,
+            "source": 24,
+            "test": 9
+          },
+          "distinctFilesSum": 26,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 26,
+          "repeatOfSameFile": 11,
+          "runsReadingDependencyCache": 0,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 37
+        },
+        "retries": {
+          "exactRepeat": 2,
+          "exactRepeatAfterFailure": 0,
+          "runsWithRetryAfterFailure": 3,
+          "sameCommandAfterFailure": 3
+        },
+        "runs": 4,
+        "runsWith": {
+          "backgroundedCommand": 3,
+          "checkFailedBeforeFirstEdit": 3,
+          "probedEnvironment": 2,
+          "toolchainOverrideEnv": 1
+        },
+        "searchTargetsByClass": {
+          "docs": 1,
+          "source": 5,
+          "source_dir": 13,
+          "test_dir": 3
+        },
+        "shellByClass": {
+          "lint": 6,
+          "list": 3,
+          "other": 2,
+          "probe": 3,
+          "search": 20,
+          "test": 20,
+          "vcs": 5
+        },
+        "testRuns": {
+          "targeted": 17,
+          "wholeSuiteOrPackage": 3
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 69,
+          "median": 25,
+          "min": 15,
+          "runs": 4
+        },
+        "timeToFirstTestSec": {
+          "max": 58,
+          "median": 21,
+          "min": 14,
+          "runs": 4
+        },
+        "wallSec": {
+          "median": 257
+        }
+      },
+      "Graphify-Labs/graphify | agy | without": {
+        "actions": {
+          "byTool": {
+            "edit": 12,
+            "read": 65,
+            "shell": 73,
+            "write": 1
+          },
+          "medianPerRun": 33,
+          "total": 151
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 499
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 5
+          },
+          "total": 499
+        },
+        "failures": {
+          "byCause": {
+            "lint_or_typecheck_failed": 2,
+            "search_no_match": 1
+          },
+          "runsWithCause": {
+            "lint_or_typecheck_failed": 1,
+            "search_no_match": 1
+          },
+          "toolNotFoundByCategory": {},
+          "total": 3
+        },
+        "outcomes": {
+          "backgrounded": 4,
+          "failed": 3,
+          "ok": 144
+        },
+        "passed": 5,
+        "reads": {
+          "byClass": {
+            "docs": 2,
+            "source": 55,
+            "test": 8
+          },
+          "distinctFilesSum": 26,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 56,
+          "repeatOfSameFile": 39,
+          "runsReadingDependencyCache": 0,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 65
+        },
+        "retries": {
+          "exactRepeat": 4,
+          "exactRepeatAfterFailure": 0,
+          "runsWithRetryAfterFailure": 0,
+          "sameCommandAfterFailure": 0
+        },
+        "runs": 5,
+        "runsWith": {
+          "backgroundedCommand": 4,
+          "probedEnvironment": 2
+        },
+        "searchTargetsByClass": {
+          "source": 23,
+          "source_dir": 10,
+          "test_dir": 4
+        },
+        "shellByClass": {
+          "lint": 3,
+          "list": 7,
+          "other": 1,
+          "probe": 2,
+          "search": 38,
+          "test": 16,
+          "vcs": 6
+        },
+        "testRuns": {
+          "targeted": 16,
+          "wholeSuiteOrPackage": 0
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 97,
+          "median": 53,
+          "min": 8,
+          "runs": 5
+        },
+        "timeToFirstTestSec": {
+          "max": 97,
+          "median": 53,
+          "min": 8,
+          "runs": 5
+        },
+        "wallSec": {
+          "median": 373
+        }
+      },
+      "docker/compose | claude | with": {
+        "actions": {
+          "byTool": {
+            "shell": 65
+          },
+          "medianPerRun": 10,
+          "total": 65
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 14,
+            "code_host": 14
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 7,
+            "code_host": 7
+          },
+          "total": 28
+        },
+        "failures": {
+          "byCause": {
+            "other": 1,
+            "tool_not_found": 8
+          },
+          "runsWithCause": {
+            "other": 1,
+            "tool_not_found": 7
+          },
+          "toolNotFoundByCategory": {
+            "container_tool": 1,
+            "lint_or_format_tool": 8
+          },
+          "total": 9
+        },
+        "outcomes": {
+          "failed": 9,
+          "ok": 56
+        },
+        "passed": 7,
+        "reads": {
+          "byClass": {
+            "docs": 1,
+            "instruction": 2,
+            "outside_dependency_cache": 2,
+            "source": 22,
+            "test": 16
+          },
+          "distinctFilesSum": 33,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 0,
+          "repeatOfSameFile": 10,
+          "runsReadingDependencyCache": 2,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 43
+        },
+        "retries": {
+          "exactRepeat": 0,
+          "exactRepeatAfterFailure": 0,
+          "runsWithRetryAfterFailure": 0,
+          "sameCommandAfterFailure": 0
+        },
+        "runs": 7,
+        "runsWith": {
+          "baselineComparison": 2,
+          "checkFailedBeforeFirstEdit": 1,
+          "readInstructionFile": 2
+        },
+        "searchTargetsByClass": {
+          "config": 2,
+          "docs": 2,
+          "outside_dependency_cache": 1,
+          "outside_dependency_cache_dir": 2,
+          "outside_other_dir": 2,
+          "source": 12,
+          "source_dir": 12,
+          "test": 3
+        },
+        "shellByClass": {
+          "build": 2,
+          "edit": 6,
+          "lint": 2,
+          "read": 9,
+          "search": 26,
+          "test": 16,
+          "vcs": 3,
+          "write": 1
+        },
+        "testRuns": {
+          "targeted": 14,
+          "wholeSuiteOrPackage": 6
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 56,
+          "median": 35,
+          "min": 20,
+          "runs": 5
+        },
+        "timeToFirstTestSec": {
+          "max": 41,
+          "median": 34,
+          "min": 20,
+          "runs": 7
+        },
+        "wallSec": {
+          "median": 74
+        }
+      },
+      "docker/compose | claude | without": {
+        "actions": {
+          "byTool": {
+            "edit": 1,
+            "shell": 300
+          },
+          "medianPerRun": 9,
+          "total": 301
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 76,
+            "code_host": 76
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 38,
+            "code_host": 38
+          },
+          "total": 152
+        },
+        "failures": {
+          "byCause": {
+            "test_failed": 2
+          },
+          "runsWithCause": {
+            "test_failed": 2
+          },
+          "toolNotFoundByCategory": {},
+          "total": 2
+        },
+        "outcomes": {
+          "failed": 2,
+          "ok": 299
+        },
+        "passed": 38,
+        "reads": {
+          "byClass": {
+            "docs": 1,
+            "instruction": 14,
+            "source": 111,
+            "test": 94
+          },
+          "distinctFilesSum": 169,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 0,
+          "repeatOfSameFile": 51,
+          "runsReadingDependencyCache": 0,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 220
+        },
+        "retries": {
+          "exactRepeat": 0,
+          "exactRepeatAfterFailure": 0,
+          "runsWithRetryAfterFailure": 0,
+          "sameCommandAfterFailure": 0
+        },
+        "runs": 38,
+        "runsWith": {
+          "baselineComparison": 5,
+          "checkFailedBeforeFirstEdit": 1,
+          "readInstructionFile": 13
+        },
+        "searchTargetsByClass": {
+          "config": 8,
+          "config_dir": 1,
+          "docs": 7,
+          "instruction": 1,
+          "outside_dependency_cache": 4,
+          "outside_dependency_cache_dir": 4,
+          "outside_other_dir": 12,
+          "source": 26,
+          "source_dir": 112,
+          "test": 14
+        },
+        "shellByClass": {
+          "build": 7,
+          "edit": 30,
+          "lint": 25,
+          "list": 1,
+          "read": 31,
+          "search": 126,
+          "test": 74,
+          "vcs": 5,
+          "write": 1
+        },
+        "testRuns": {
+          "targeted": 65,
+          "wholeSuiteOrPackage": 19
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 52,
+          "median": 39,
+          "min": 21,
+          "runs": 38
+        },
+        "timeToFirstTestSec": {
+          "max": 52,
+          "median": 38,
+          "min": 21,
+          "runs": 38
+        },
+        "wallSec": {
+          "median": 71
+        }
+      },
+      "usestrix/strix | codex | with": {
+        "actions": {
+          "byTool": {
+            "edit": 64,
+            "poll": 33,
+            "shell": 479
+          },
+          "medianPerRun": 24,
+          "total": 576
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 623,
+            "code_host": 141,
+            "product_analytics": 4080,
+            "test_fixture_host": 323
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 21,
+            "code_host": 21,
+            "product_analytics": 10,
+            "test_fixture_host": 5
+          },
+          "total": 5167
+        },
+        "failures": {
+          "byCause": {
+            "benign_nonzero_exit": 5,
+            "dependency_or_interpreter_mismatch": 6,
+            "lint_or_typecheck_failed": 47,
+            "missing_path": 4,
+            "other": 1,
+            "read_only_filesystem": 9,
+            "script_error": 3,
+            "search_no_match": 8,
+            "test_failed": 26,
+            "tool_not_found": 18
+          },
+          "runsWithCause": {
+            "benign_nonzero_exit": 5,
+            "dependency_or_interpreter_mismatch": 6,
+            "lint_or_typecheck_failed": 19,
+            "missing_path": 4,
+            "other": 1,
+            "read_only_filesystem": 7,
+            "script_error": 3,
+            "search_no_match": 6,
+            "test_failed": 15,
+            "tool_not_found": 16
+          },
+          "toolNotFoundByCategory": {
+            "language_runtime": 6,
+            "package_manager_or_runner": 8,
+            "unidentified": 4
+          },
+          "total": 127
+        },
+        "outcomes": {
+          "failed": 127,
+          "ok": 449
+        },
+        "passed": 21,
+        "reads": {
+          "byClass": {
+            "config": 42,
+            "docs": 13,
+            "instruction": 19,
+            "outside_dependency_cache": 10,
+            "outside_temp": 12,
+            "source": 83,
+            "test": 54
+          },
+          "distinctFilesSum": 174,
+          "exactDuplicate": 6,
+          "partialViewOfLongFile": 0,
+          "repeatOfSameFile": 59,
+          "runsReadingDependencyCache": 9,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 233
+        },
+        "retries": {
+          "exactRepeat": 25,
+          "exactRepeatAfterFailure": 9,
+          "runsWithRetryAfterFailure": 12,
+          "sameCommandAfterFailure": 23
+        },
+        "runs": 21,
+        "runsWith": {
+          "baselineComparison": 6,
+          "networkOrTelemetryOptOutEnv": 18,
+          "probedEnvironment": 1,
+          "readInstructionFile": 19,
+          "toolchainOverrideEnv": 15
+        },
+        "searchTargetsByClass": {
+          "config": 27,
+          "config_dir": 11,
+          "outside_dependency_cache": 6,
+          "outside_dependency_cache_dir": 2,
+          "outside_other_dir": 2,
+          "outside_temp": 2,
+          "source": 31,
+          "source_dir": 80,
+          "test": 34
+        },
+        "shellByClass": {
+          "lint": 157,
+          "list": 24,
+          "other": 1,
+          "probe": 1,
+          "read": 54,
+          "script": 15,
+          "search": 121,
+          "test": 72,
+          "vcs": 31,
+          "write": 3
+        },
+        "testRuns": {
+          "targeted": 64,
+          "wholeSuiteOrPackage": 8
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 195,
+          "median": 78,
+          "min": 42,
+          "runs": 20
+        },
+        "timeToFirstTestSec": {
+          "max": 147,
+          "median": 46,
+          "min": 30,
+          "runs": 21
+        },
+        "wallSec": {
+          "median": 138
+        }
+      },
+      "usestrix/strix | codex | without": {
+        "actions": {
+          "byTool": {
+            "edit": 73,
+            "poll": 2,
+            "shell": 315
+          },
+          "medianPerRun": 25,
+          "total": 390
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 454,
+            "code_host": 96,
+            "product_analytics": 2298
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 15,
+            "code_host": 15,
+            "product_analytics": 6
+          },
+          "total": 2848
+        },
+        "failures": {
+          "byCause": {
+            "benign_nonzero_exit": 1,
+            "lint_or_typecheck_failed": 12,
+            "missing_path": 1,
+            "script_error": 3,
+            "search_no_match": 8,
+            "test_failed": 14
+          },
+          "runsWithCause": {
+            "benign_nonzero_exit": 1,
+            "lint_or_typecheck_failed": 6,
+            "missing_path": 1,
+            "script_error": 3,
+            "search_no_match": 7,
+            "test_failed": 6
+          },
+          "toolNotFoundByCategory": {},
+          "total": 39
+        },
+        "outcomes": {
+          "failed": 39,
+          "ok": 351
+        },
+        "passed": 15,
+        "reads": {
+          "byClass": {
+            "config": 24,
+            "docs": 1,
+            "instruction": 4,
+            "outside_dependency_cache": 5,
+            "source": 81,
+            "test": 60
+          },
+          "distinctFilesSum": 115,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 0,
+          "repeatOfSameFile": 60,
+          "runsReadingDependencyCache": 4,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 175
+        },
+        "retries": {
+          "exactRepeat": 25,
+          "exactRepeatAfterFailure": 6,
+          "runsWithRetryAfterFailure": 5,
+          "sameCommandAfterFailure": 7
+        },
+        "runs": 15,
+        "runsWith": {
+          "baselineComparison": 5,
+          "networkOrTelemetryOptOutEnv": 11,
+          "readInstructionFile": 4,
+          "toolchainOverrideEnv": 3
+        },
+        "searchTargetsByClass": {
+          "config": 15,
+          "config_dir": 6,
+          "outside_dependency_cache": 2,
+          "outside_dependency_cache_dir": 3,
+          "source": 40,
+          "source_dir": 85,
+          "test": 34
+        },
+        "shellByClass": {
+          "lint": 95,
+          "list": 10,
+          "read": 34,
+          "script": 7,
+          "search": 106,
+          "test": 45,
+          "vcs": 16,
+          "write": 2
+        },
+        "testRuns": {
+          "targeted": 45,
+          "wholeSuiteOrPackage": 0
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 202,
+          "median": 108,
+          "min": 48,
+          "runs": 14
+        },
+        "timeToFirstTestSec": {
+          "max": 157,
+          "median": 102,
+          "min": 48,
+          "runs": 15
+        },
+        "wallSec": {
+          "median": 164
+        }
+      }
+    }
+  },
+  "canary": {
+    "all": {
+      "actions": {
+        "byTool": {
+          "edit": 6,
+          "plan": 1,
+          "read": 10,
+          "shell": 50
+        },
+        "medianPerRun": 23,
+        "total": 67
+      },
+      "blocks": {
+        "approvalOrPermissionPrompt": 0,
+        "harnessGuard": 1
+      },
+      "egressBlocked": {
+        "byHostClass": {
+          "agent_vendor": 173,
+          "code_host": 5,
+          "package_registry": 323
+        },
+        "runsWithBlockedByHostClass": {
+          "agent_vendor": 3,
+          "code_host": 2,
+          "package_registry": 1
+        },
+        "total": 501
+      },
+      "failures": {
+        "byCause": {
+          "harness_block": 1,
+          "lint_or_typecheck_failed": 1,
+          "search_no_match": 1,
+          "tool_not_found": 2
+        },
+        "runsWithCause": {
+          "harness_block": 1,
+          "lint_or_typecheck_failed": 1,
+          "search_no_match": 1,
+          "tool_not_found": 2
+        },
+        "toolNotFoundByCategory": {
+          "other_tool": 1,
+          "package_manager_or_runner": 1
+        },
+        "total": 5
+      },
+      "outcomes": {
+        "failed": 5,
+        "ok": 61,
+        "unknown": 1
+      },
+      "passed": 3,
+      "reads": {
+        "byClass": {
+          "config": 3,
+          "docs": 2,
+          "instruction": 1,
+          "outside_dependency_cache": 1,
+          "outside_temp": 2,
+          "source": 12,
+          "test": 6
+        },
+        "distinctFilesSum": 20,
+        "exactDuplicate": 1,
+        "partialViewOfLongFile": 7,
+        "repeatOfSameFile": 7,
+        "runsReadingDependencyCache": 1,
+        "runsReadingGeneratedOrVendored": 0,
+        "total": 27
+      },
+      "retries": {
+        "exactRepeat": 3,
+        "exactRepeatAfterFailure": 0,
+        "runsWithRetryAfterFailure": 0,
+        "sameCommandAfterFailure": 0
+      },
+      "runs": 3,
+      "runsWith": {
+        "networkOrTelemetryOptOutEnv": 1,
+        "readInstructionFile": 1
+      },
+      "searchTargetsByClass": {
+        "config": 1,
+        "docs": 2,
+        "outside_dependency_cache": 2,
+        "source": 9,
+        "source_dir": 10,
+        "test": 2
+      },
+      "shellByClass": {
+        "build": 2,
+        "edit": 1,
+        "lint": 5,
+        "list": 3,
+        "other": 1,
+        "read": 8,
+        "script": 1,
+        "search": 19,
+        "test": 7,
+        "vcs": 3
+      },
+      "testRuns": {
+        "targeted": 7,
+        "wholeSuiteOrPackage": 0
+      },
+      "timeToFirstGreenTestSec": {
+        "max": 90,
+        "median": 57,
+        "min": 24,
+        "runs": 2
+      },
+      "timeToFirstTestSec": {
+        "max": 90,
+        "median": 57,
+        "min": 24,
+        "runs": 2
+      },
+      "wallSec": {
+        "median": 355
+      }
+    },
+    "byRepoAgent": {
+      "Graphify-Labs/graphify | agy": {
+        "actions": {
+          "byTool": {
+            "edit": 2,
+            "read": 10,
+            "shell": 13
+          },
+          "medianPerRun": 25,
+          "total": 25
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 147
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 1
+          },
+          "total": 147
+        },
+        "failures": {
+          "byCause": {
+            "tool_not_found": 1
+          },
+          "runsWithCause": {
+            "tool_not_found": 1
+          },
+          "toolNotFoundByCategory": {
+            "other_tool": 1
+          },
+          "total": 1
+        },
+        "outcomes": {
+          "failed": 1,
+          "ok": 24
+        },
+        "passed": 1,
+        "reads": {
+          "byClass": {
+            "docs": 1,
+            "source": 6,
+            "test": 3
+          },
+          "distinctFilesSum": 7,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 7,
+          "repeatOfSameFile": 3,
+          "runsReadingDependencyCache": 0,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 10
+        },
+        "retries": {
+          "exactRepeat": 1,
+          "exactRepeatAfterFailure": 0,
+          "runsWithRetryAfterFailure": 0,
+          "sameCommandAfterFailure": 0
+        },
+        "runs": 1,
+        "runsWith": {},
+        "searchTargetsByClass": {
+          "source_dir": 6,
+          "test": 1
+        },
+        "shellByClass": {
+          "list": 2,
+          "other": 1,
+          "search": 4,
+          "test": 4,
+          "vcs": 2
+        },
+        "testRuns": {
+          "targeted": 4,
+          "wholeSuiteOrPackage": 0
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 24,
+          "median": 24,
+          "min": 24,
+          "runs": 1
+        },
+        "timeToFirstTestSec": {
+          "max": 24,
+          "median": 24,
+          "min": 24,
+          "runs": 1
+        },
+        "wallSec": {
+          "median": 355
+        }
+      },
+      "astral-sh/ruff | claude": {
+        "actions": {
+          "byTool": {
+            "plan": 1,
+            "shell": 18
+          },
+          "medianPerRun": 19,
+          "total": 19
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 1
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 3,
+            "code_host": 2,
+            "package_registry": 323
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 1,
+            "code_host": 1,
+            "package_registry": 1
+          },
+          "total": 328
+        },
+        "failures": {
+          "byCause": {
+            "harness_block": 1
+          },
+          "runsWithCause": {
+            "harness_block": 1
+          },
+          "toolNotFoundByCategory": {},
+          "total": 1
+        },
+        "outcomes": {
+          "failed": 1,
+          "ok": 17,
+          "unknown": 1
+        },
+        "passed": 1,
+        "reads": {
+          "byClass": {
+            "docs": 1,
+            "instruction": 1,
+            "outside_temp": 2,
+            "source": 3
+          },
+          "distinctFilesSum": 4,
+          "exactDuplicate": 1,
+          "partialViewOfLongFile": 0,
+          "repeatOfSameFile": 3,
+          "runsReadingDependencyCache": 0,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 7
+        },
+        "retries": {
+          "exactRepeat": 0,
+          "exactRepeatAfterFailure": 0,
+          "runsWithRetryAfterFailure": 0,
+          "sameCommandAfterFailure": 0
+        },
+        "runs": 1,
+        "runsWith": {
+          "readInstructionFile": 1
+        },
+        "searchTargetsByClass": {
+          "docs": 2,
+          "source": 8,
+          "source_dir": 1
+        },
+        "shellByClass": {
+          "build": 2,
+          "edit": 1,
+          "read": 6,
+          "search": 9
+        },
+        "testRuns": {
+          "targeted": 0,
+          "wholeSuiteOrPackage": 0
+        },
+        "timeToFirstGreenTestSec": {
+          "max": null,
+          "median": null,
+          "min": null,
+          "runs": 0
+        },
+        "timeToFirstTestSec": {
+          "max": null,
+          "median": null,
+          "min": null,
+          "runs": 0
+        },
+        "wallSec": {
+          "median": 1059
+        }
+      },
+      "usestrix/strix | codex": {
+        "actions": {
+          "byTool": {
+            "edit": 4,
+            "shell": 19
+          },
+          "medianPerRun": 23,
+          "total": 23
+        },
+        "blocks": {
+          "approvalOrPermissionPrompt": 0,
+          "harnessGuard": 0
+        },
+        "egressBlocked": {
+          "byHostClass": {
+            "agent_vendor": 23,
+            "code_host": 3
+          },
+          "runsWithBlockedByHostClass": {
+            "agent_vendor": 1,
+            "code_host": 1
+          },
+          "total": 26
+        },
+        "failures": {
+          "byCause": {
+            "lint_or_typecheck_failed": 1,
+            "search_no_match": 1,
+            "tool_not_found": 1
+          },
+          "runsWithCause": {
+            "lint_or_typecheck_failed": 1,
+            "search_no_match": 1,
+            "tool_not_found": 1
+          },
+          "toolNotFoundByCategory": {
+            "package_manager_or_runner": 1
+          },
+          "total": 3
+        },
+        "outcomes": {
+          "failed": 3,
+          "ok": 20
+        },
+        "passed": 1,
+        "reads": {
+          "byClass": {
+            "config": 3,
+            "outside_dependency_cache": 1,
+            "source": 3,
+            "test": 3
+          },
+          "distinctFilesSum": 9,
+          "exactDuplicate": 0,
+          "partialViewOfLongFile": 0,
+          "repeatOfSameFile": 1,
+          "runsReadingDependencyCache": 1,
+          "runsReadingGeneratedOrVendored": 0,
+          "total": 10
+        },
+        "retries": {
+          "exactRepeat": 2,
+          "exactRepeatAfterFailure": 0,
+          "runsWithRetryAfterFailure": 0,
+          "sameCommandAfterFailure": 0
+        },
+        "runs": 1,
+        "runsWith": {
+          "networkOrTelemetryOptOutEnv": 1
+        },
+        "searchTargetsByClass": {
+          "config": 1,
+          "outside_dependency_cache": 2,
+          "source": 1,
+          "source_dir": 3,
+          "test": 1
+        },
+        "shellByClass": {
+          "lint": 5,
+          "list": 1,
+          "read": 2,
+          "script": 1,
+          "search": 6,
+          "test": 3,
+          "vcs": 1
+        },
+        "testRuns": {
+          "targeted": 3,
+          "wholeSuiteOrPackage": 0
+        },
+        "timeToFirstGreenTestSec": {
+          "max": 90,
+          "median": 90,
+          "min": 90,
+          "runs": 1
+        },
+        "timeToFirstTestSec": {
+          "max": 90,
+          "median": 90,
+          "min": 90,
+          "runs": 1
+        },
+        "wallSec": {
+          "median": 193
+        }
+      }
+    }
+  }
+}
