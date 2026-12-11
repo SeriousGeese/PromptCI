@@ -2,6 +2,7 @@ value ADDRESSABLE_CATEGORIES
 value AGENT_DEFAULT_MODELS
 value AGENT_IDS
 value AGENT_LABELS
+value AGY_RULE_FILE_MAX_BYTES
 type AgentCostEstimate
 type AgentId
 type AiConfigFiles
@@ -72,8 +73,12 @@ type KnownPaths
 value LOADER_TABLE
 value LOADER_TABLE_REVISION
 value LOADER_TAG
+type LoaderContentIgnore
+type LoaderHooks
 type LoaderLimit
 type LoaderRow
+type LoaderSettings
+type LoaderSettingsFile
 type LoaderSurface
 value MECHANICAL_SEGMENT_MIN_LENGTH
 value MECHANICAL_TWO_EDIT_MIN_LENGTH
