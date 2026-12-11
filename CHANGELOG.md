@@ -14,6 +14,11 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **A symlinked CLAUDE.md counts for the "Claude Code may not read this AGENTS.md" check (#394).**
+  A `CLAUDE.md -> AGENTS.md` link (or, on a checkout without symlink support, the stub git
+  records as mode 120000) is now listed as a Claude memory file. When the file it links to names a
+  nested AGENTS.md by path, that AGENTS.md is no longer reported. A linked file that only names
+  itself ("keep this AGENTS.md current") still leaves a nested AGENTS.md reported.
 - **Fewer false command-validity findings (#388).**
   - A `./target/<profile>/<bin>` command is no longer reported missing when the same instruction
     file runs a fenced `cargo build` that writes that profile (`debug` by default, `release` for

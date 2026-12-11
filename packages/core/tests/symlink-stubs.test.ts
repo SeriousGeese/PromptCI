@@ -20,11 +20,13 @@ import { RepoTree } from '../src/repo-tree.js';
 import { discoverAiConfigFiles } from '../src/ai-config.js';
 import { detectAgentPractices } from '../src/agent-practices.js';
 import { linkStubTarget } from '../src/git-symlinks.js';
+import { buildLoadModel } from '../src/load-model.js';
+import { detectEffectiveContext } from '../src/effective-context.js';
 import type { FileType, InstructionFile } from '../src/types.js';
 import { makeTempRepo, writeFile } from './ai-config-helpers.js';
 
 const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples');
-const CHECKED = /^(?:per-file-behavior|per-file-behavioral-gap|dead-ref|ai-config-skill-no-frontmatter)-/;
+const CHECKED = /^(?:per-file-behavior|per-file-behavioral-gap|dead-ref|ai-config-skill-no-frontmatter|loader-claude-agents-md-not-read)-/;
 
 const tempDirs: string[] = [];
 afterEach(() => {
@@ -89,8 +91,10 @@ describe('examples/fixture-symlink-stubs', () => {
       // A path through a regular file, and a path to nothing.
       'Broken file reference: SKILL.md | Reference: `skills/plain/SKILL.md`',
       'Broken file reference: SKILL.md | Reference: `skills/gone/SKILL.md`',
+      // #394: the linked CLAUDE.md is a memory file, and the AGENTS.md it links to names only itself.
+      'Claude Code may not read this AGENTS.md | pkg/AGENTS.md is not loaded by Claude Code; Claude memory files: CLAUDE.md',
     ]));
-    expect(titles).toHaveLength(6);
+    expect(titles).toHaveLength(7);
   });
 });
 
@@ -176,6 +180,47 @@ describe('per-file behavior checks and symlinked memory files', () => {
     const unsure = 'If in doubt, ask before editing.\n';
     const files = [synthetic('CLAUDE.md', GUIDANCE, 'claude'), synthetic('README.md', unsure, 'readme')];
     expect(ids(files)).toEqual(['No change suggested: "ask when unsure" is not in CLAUDE.md | Guidance defined in README.md.']);
+  });
+});
+
+describe('#394: a symlinked CLAUDE.md is a Claude memory file for the AGENTS.md loader check', () => {
+  const LOADER = /^loader-claude-agents-md-not-read-/;
+  const ROOT_NAMES_PKG = '# Service\n\nRead `pkg/AGENTS.md` before changing anything under `pkg/`.\n';
+  const ROOT_NAMES_ITSELF = '# Service\n\nKeep this AGENTS.md current when the layout changes.\n';
+  const PKG = '# Package\n\nThe package builds on its own.\n';
+  const loaderFindings = (files: InstructionFile[], aliases: InstructionFile[]) =>
+    detectEffectiveContext(buildLoadModel(files, aliases)).filter((i) => LOADER.test(i.id)).map((i) => i.evidence[0]);
+
+  it('reads a stub git records as mode 120000 through the file it links to', async () => {
+    const repo = repoWith({ 'AGENTS.md': ROOT_NAMES_PKG, 'pkg/AGENTS.md': PKG }, { 'CLAUDE.md': 'AGENTS.md' });
+    const report = await scan({ repoPath: repo });
+    expect(report.issues.filter((i) => LOADER.test(i.id))).toEqual([]);
+  });
+
+  it('still reports a nested AGENTS.md the linked file does not name (near miss)', async () => {
+    const repo = repoWith({ 'AGENTS.md': ROOT_NAMES_ITSELF, 'pkg/AGENTS.md': PKG }, { 'CLAUDE.md': 'AGENTS.md' });
+    const report = await scan({ repoPath: repo });
+    expect(report.issues.filter((i) => LOADER.test(i.id)).map((i) => i.evidence[0])).toEqual([
+      'pkg/AGENTS.md is not loaded by Claude Code; Claude memory files: CLAUDE.md',
+    ]);
+  });
+
+  it('treats a link the same with no git index at all (a real symlink is an alias too)', () => {
+    const files = [synthetic('AGENTS.md', ROOT_NAMES_PKG, 'agents'), synthetic('pkg/AGENTS.md', PKG, 'agents')];
+    expect(loaderFindings(files, [synthetic('CLAUDE.md', ROOT_NAMES_PKG, 'claude', 'AGENTS.md')])).toEqual([]);
+    const itself = [synthetic('AGENTS.md', ROOT_NAMES_ITSELF, 'agents'), synthetic('pkg/AGENTS.md', PKG, 'agents')];
+    expect(loaderFindings(itself, [synthetic('CLAUDE.md', ROOT_NAMES_ITSELF, 'claude', 'AGENTS.md')])).toEqual([
+      'pkg/AGENTS.md is not loaded by Claude Code; Claude memory files: CLAUDE.md',
+    ]);
+  });
+
+  it('keeps the rule for a real CLAUDE.md: naming AGENTS.md at all keeps it silent', () => {
+    const files = [
+      synthetic('CLAUDE.md', 'See AGENTS.md for the shared rules.\n', 'claude'),
+      synthetic('AGENTS.md', ROOT_NAMES_ITSELF, 'agents'),
+      synthetic('pkg/AGENTS.md', PKG, 'agents'),
+    ];
+    expect(loaderFindings(files, [])).toEqual([]);
   });
 });
 

@@ -355,6 +355,12 @@ export type LoadModel = {
   /** Every scanned file the model was built from. */
   files: readonly InstructionFile[];
   /**
+   * The symlinked names the model was built from (`CLAUDE.md -> AGENTS.md`, a link or,
+   * on a checkout without link support, its folded stub), each carrying its real
+   * file's content and `aliasOf`. Not in `files`: their content is scanned once, as the real file.
+   */
+  aliases?: readonly InstructionFile[];
+  /**
    * README, CONTRIBUTING and the other human-facing docs nothing imports
    * (pcic-5rop.110). No agent loads them on its own, but agents routinely open
    * them, and pcic-5rop.110 kept them in the detectors' view: a coverage question
@@ -630,14 +636,14 @@ export function buildLoadModel(
   }
 
   const referenceDocs = splitReferenceDocs([...files], [...aliases]).reference;
-  if (agents.length > 0) return { agents, contexts, sessions, fallback: false, files, referenceDocs };
+  if (agents.length > 0) return { agents, contexts, sessions, fallback: false, files, aliases, referenceDocs };
 
   // ── Fallback: no agent's own file. Every file a tool would load on its own,
   // minus on-demand files and reference docs nothing imports (pcic-5rop.110). ──
   const unloaded = new Set(referenceDocs);
   const candidates = files.filter((f) => !isOnDemandFileType(f.fileType) && !unloaded.has(f) && f.fileType !== 'docs');
   const ctx = makeContext(undefined, '', candidates.filter((f) => ruleActivation(f) === 'always'));
-  return { agents: [], contexts: [ctx], sessions: [{ files: new Set(candidates) }], fallback: true, files, referenceDocs };
+  return { agents: [], contexts: [ctx], sessions: [{ files: new Set(candidates) }], fallback: true, files, aliases, referenceDocs };
 }
 
 /** The context with the most characters loaded (ties: report order of agents, then shallower cwd). */
