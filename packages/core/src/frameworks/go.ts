@@ -1,6 +1,7 @@
 import type { RepoContext } from '../repo-context.js';
 import type { PromptCiIssue } from '../types.js';
 import { treeFor } from '../repo-tree.js';
+import { repoMapOf, stackPresence } from '../repo-map.js';
 
 // pcic-e6xa: the framework probes read fixed root names, so they go through
 // the scan's tree: a marker file committed as a link out of the repository can
@@ -11,7 +12,8 @@ export function detectGo(context: RepoContext): PromptCiIssue[] {
   const issues: PromptCiIssue[] = [];
   const { files } = context;
 
-  const hasGoMod = treeFor(context).isFile('go.mod');
+  const tree = treeFor(context);
+  const hasGoMod = tree.isFile('go.mod');
   const combinedContent = files.map(f => f.content).join('\n');
   // FW1: "go" is an ordinary English verb ("let's go build something"), so a
   // bare `\bgo\s+(build|test|run|get|mod)\b` match enabled the whole Go pack
@@ -27,6 +29,11 @@ export function detectGo(context: RepoContext): PromptCiIssue[] {
     return [];
   }
 
+  // #411: a repository with no go.mod outside fixtures, docs, vendored
+  // or hidden trees
+  // is not a Go project, however often its instructions mention Go
+  // (links to SDK samples, a vendored tool). An incomplete map keeps the mention rule.
+  if (stackPresence(repoMapOf(tree), (name) => name === 'go.mod') === 'absent') return [];
   const allFilePaths = files.map(f => f.path);
 
   // 1. Missing go test command in validation instructions

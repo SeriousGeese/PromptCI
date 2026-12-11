@@ -5,6 +5,7 @@ import { emptyAiConfigFiles } from '../src/ai-config.js';
 import type { InstructionFile } from '../src/types.js';
 import type { RepoContext } from '../src/repo-context.js';
 import { RepoTree } from '../src/repo-tree.js';
+import { stackPresence } from '../src/repo-map.js';
 
 vi.mock('node:fs');
 
@@ -281,7 +282,7 @@ describe('Framework Packs', () => {
     it('FW1: does NOT enable the Go pack for prose like "let\'s go build something" with no go.mod', () => {
       const context: RepoContext = {
         ...mockContext,
-        tree: tree(), // no go.mod anywhere
+        tree: tree('services/api/go.mod'), // a module, but none at the root
         files: [makeFile("# Rules\nOkay, let's go build something great today!")],
       };
       const issues = runFrameworkPacks(context);
@@ -290,16 +291,62 @@ describe('Framework Packs', () => {
       expect(issues.some(i => i.id.startsWith('go'))).toBe(false);
     });
 
-    it('FW1: still enables the Go pack for a backtick-quoted go command with no go.mod detected', () => {
+    it('FW1: still enables the Go pack for a backtick-quoted go command with no root go.mod', () => {
       const context: RepoContext = {
         ...mockContext,
-        tree: tree(), // go.mod not found on disk
+        // #411: a go.mod below the root; with none anywhere the pack stays off (see below).
+        tree: tree('services/api/go.mod'),
         files: [makeFile('# Rules\nRun `go build ./...` to compile.')],
       };
       const issues = runFrameworkPacks(context);
       // "go build" is backtick-quoted (a command context), so it should still
       // count as a real Go signal and enable the pack.
       expect(issues.some(i => i.id === 'go-missing-testing-commands')).toBe(true);
+    });
+  });
+
+  describe('stack presence by location (#411)', () => {
+    const goMention = makeFile('# Rules\nRun `go build ./...` to compile.');
+    const dotnetMention = makeFile('# Rules\nSee the [.NET samples](https://github.com/x/samples-dotnet) and `dotnet` docs.');
+    const ids = (t: RepoTree, files: InstructionFile[]) => runFrameworkPacks({ ...mockContext, tree: t, files }).map((i) => i.id);
+
+    it('a mention alone does not make a repository with no project file a Go or .NET project', () => {
+      expect(ids(tree('Makefile', 'main.c'), [goMention]).some((id) => id.startsWith('go-'))).toBe(false);
+      expect(ids(tree('go.work.sum'), [dotnetMention]).some((id) => id.startsWith('dotnet-'))).toBe(false);
+    });
+
+    it('a project file under docs, fixtures or vendored code does not count', () => {
+      expect(ids(tree('internal/testdata/m/go.mod', 'doc/demo/go.mod'), [goMention]).some((id) => id.startsWith('go-'))).toBe(false);
+      expect(ids(tree('docs/samples/App.csproj', 'third_party/tool/Tool.sln'), [dotnetMention]).some((id) => id.startsWith('dotnet-'))).toBe(false);
+      expect(ids(tree('vendor/crate/Cargo.toml'), [makeFile('# Rules\nRun `cargo build`.')]).some((id) => id.startsWith('rust-'))).toBe(false);
+    });
+
+    it('a project file in a source directory still enables the pack', () => {
+      expect(ids(tree('src/App/App.csproj'), [dotnetMention])).toContain('dotnet-missing-validation-commands');
+      expect(ids(tree('crates/core/Cargo.toml'), [makeFile('# Rules\nRun `cargo build`.')])).toContain('rust-missing-verification-commands');
+    });
+
+    it('a project only under samples or examples neither proves nor rules out the stack', () => {
+      expect(ids(tree('samples/Product/Product.csproj'), [dotnetMention])).toContain('dotnet-missing-validation-commands');
+      expect(ids(tree('examples/hello/go.mod'), [goMention])).toContain('go-missing-testing-commands');
+    });
+
+    it('honours an explicit --project-type dotnet', () => {
+      const issues = runFrameworkPacks({ ...mockContext, projectType: 'dotnet', projectTypeFromInput: true, tree: tree('run.sh'), files: [makeFile('# Rules\nKeep it small.')] });
+      expect(issues.map((i) => i.id)).toContain('dotnet-missing-validation-commands');
+    });
+
+    it('a linked project file is never read as absent', () => {
+      const linkedRoot = new Map([['.', { dir: '.', files: [], linked: ['go.mod'] }]]);
+      expect(stackPresence({ dirs: linkedRoot, incomplete: false, foreign: false, unfetched: [] }, (n) => n === 'go.mod')).toBe('unknown');
+    });
+
+    it('says unknown, never absent, when the map did not see the whole tree', () => {
+      const isGoMod = (name: string) => name === 'go.mod';
+      expect(stackPresence({ dirs: new Map(), incomplete: true, foreign: false, unfetched: [] }, isGoMod)).toBe('unknown');
+      expect(stackPresence({ dirs: new Map(), incomplete: false, foreign: false, unfetched: [] }, isGoMod)).toBe('absent');
+      const hidden = new Map([['.github/tool', { dir: '.github/tool', files: ['go.mod'], linked: [] }]]);
+      expect(stackPresence({ dirs: hidden, incomplete: false, foreign: false, unfetched: [] }, isGoMod)).toBe('absent');
     });
   });
 

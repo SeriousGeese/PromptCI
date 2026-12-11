@@ -2,6 +2,7 @@ import type { RepoContext } from '../repo-context.js';
 import type { PromptCiIssue } from '../types.js';
 import { readTextWithinRoot } from '../ai-config.js';
 import { treeFor } from '../repo-tree.js';
+import { DOTNET_PROJECT_RE, repoMapOf, stackPresence } from '../repo-map.js';
 
 export function detectDotnet(context: RepoContext): PromptCiIssue[] {
   const issues: PromptCiIssue[] = [];
@@ -26,6 +27,12 @@ export function detectDotnet(context: RepoContext): PromptCiIssue[] {
     return [];
   }
 
+  // #411: a repository with no .sln or project file outside fixtures, docs, vendored
+  // or hidden trees
+  // is not a .NET project, however often its instructions mention .NET
+  // (links to SDK samples, a vendored tool). An incomplete map keeps the mention rule.
+  // `--project-type dotnet` is the user's word and wins.
+  if (!context.projectTypeFromInput && stackPresence(repoMapOf(tree), (name) => DOTNET_PROJECT_RE.test(name)) === 'absent') return [];
   const allFilePaths = files.map(f => f.path);
 
   // 1. Missing dotnet build/test validation commands

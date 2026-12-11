@@ -46,6 +46,30 @@ const OTHER_MAP_FILES = [
 
 const MAP_FILES: ReadonlySet<string> = new Set([...PACKAGE_MANIFESTS, ...FOREIGN_MANIFESTS, ...OTHER_MAP_FILES]);
 
+/** .NET solution and project files, recorded by extension (#411). */
+export const DOTNET_PROJECT_RE = /\.(?:sln|slnx|csproj|fsproj|vbproj)$/i;
+
+const isMapFile = (name: string): boolean => MAP_FILES.has(name) || DOTNET_PROJECT_RE.test(name);
+
+/**
+ * #411: directories whose projects are not the repository's own: test fixtures,
+ * documentation and vendored or third-party code. A Go module under `testdata/` or a
+ * .NET sample under `docs/` does not make the repository a Go or .NET project.
+ */
+const NOT_THE_PROJECT_DIRS: ReadonlySet<string> = new Set([
+  'fixtures', 'fixture', '__fixtures__', 'testdata', 'test-data', 'test_data',
+  'docs', 'doc', 'documentation', 'vendor', 'vendored', 'third_party', 'third-party', 'thirdparty',
+]);
+
+/**
+ * Directories that may hold the product as well as worked examples (`samples/App` can be
+ * the only project a repository has): a project file there neither proves the stack nor
+ * rules it out.
+ */
+const MAYBE_THE_PROJECT_DIRS: ReadonlySet<string> = new Set([
+  'examples', 'example', 'samples', 'sample', 'external', 'externals',
+]);
+
 /** A package.json larger than this is not read: a hostile or generated manifest must not stall a scan. */
 export const MAX_MANIFEST_BYTES = 512 * 1024;
 
@@ -188,8 +212,8 @@ export function buildRepoMap(tree: RepoTree, bounds = { maxDirs: MAX_MAP_DIRS, m
     if (listing === 'unreadable') incomplete = true;
     if (typeof listing === 'string') continue;
     const names = [...listing.keys()].sort();
-    const files = names.filter((n) => MAP_FILES.has(n) && listing.get(n)!.isFile());
-    const linked = names.filter((n) => MAP_FILES.has(n) && listing.get(n)!.isSymbolicLink());
+    const files = names.filter((n) => isMapFile(n) && listing.get(n)!.isFile());
+    const linked = names.filter((n) => isMapFile(n) && listing.get(n)!.isSymbolicLink());
     if (files.length > 0 || linked.length > 0) {
       const entry: MapDir = { dir: dir || '.', files, linked };
       if (files.includes('package.json') || linked.includes('package.json')) {
@@ -238,6 +262,26 @@ export function npmScripts(map: RepoMap): Map<string, Record<string, string>> {
     if (npm && typeof npm === 'object') out.set(dir, npm.scripts);
   }
   return out;
+}
+
+/**
+ * #411: whether the repository itself is a project of a stack, judged by where its
+ * project files sit: `present` when one is at the root or in a directory that is not an
+ * example, fixture, documentation, vendored or hidden tree; `absent` only when the map
+ * saw the whole tree and found none; otherwise `unknown`.
+ */
+export function stackPresence(map: RepoMap, isProjectFile: (name: string) => boolean): 'present' | 'absent' | 'unknown' {
+  let unsure = map.incomplete;
+  for (const { dir, files, linked } of map.dirs.values()) {
+    const segments = dir === '.' ? [] : dir.split('/');
+    if (segments.some((s) => s.startsWith('.') || NOT_THE_PROJECT_DIRS.has(s.toLowerCase()))) continue;
+    // A linked project file (`go.mod` -> `build/go.mod`) may well be the project's own.
+    if (linked.some(isProjectFile)) unsure = true;
+    if (!files.some(isProjectFile)) continue;
+    if (segments.some((s) => MAYBE_THE_PROJECT_DIRS.has(s.toLowerCase()))) unsure = true;
+    else return 'present';
+  }
+  return unsure ? 'unknown' : 'absent';
 }
 
 /** Repo-relative directories (`.` = root) holding one of `manifests`, in walk order. */

@@ -2,13 +2,15 @@ import type { RepoContext } from '../repo-context.js';
 import type { PromptCiIssue } from '../types.js';
 import { readTextWithinRoot } from '../ai-config.js';
 import { treeFor } from '../repo-tree.js';
+import { repoMapOf, stackPresence } from '../repo-map.js';
 
 export function detectRust(context: RepoContext): PromptCiIssue[] {
   const issues: PromptCiIssue[] = [];
   const { repoRoot, files } = context;
 
   // pcic-e6xa: see the note in frameworks/go.ts.
-  const hasCargoToml = treeFor(context).isFile('Cargo.toml');
+  const tree = treeFor(context);
+  const hasCargoToml = tree.isFile('Cargo.toml');
   const combinedContent = files.map(f => f.content).join('\n');
   const hasRustMentions = /\bcargo\.toml\b|\bcargo\s+(build|test|run|clippy|fmt)\b/i.test(combinedContent);
 
@@ -16,6 +18,11 @@ export function detectRust(context: RepoContext): PromptCiIssue[] {
     return [];
   }
 
+  // #411: a repository with no Cargo.toml outside fixtures, docs, vendored
+  // or hidden trees
+  // is not a Rust project, however often its instructions mention Rust
+  // (links to SDK samples, a vendored tool). An incomplete map keeps the mention rule.
+  if (stackPresence(repoMapOf(tree), (name) => name === 'Cargo.toml') === 'absent') return [];
   const allFilePaths = files.map(f => f.path);
 
   // 1. Missing cargo verification commands
