@@ -133,6 +133,8 @@ Promote a holdout set once a release has been measured on it, in its own PR:
 2. Add the labeller's reasons (one short sentence each) and `path:line` evidence to its labels;
    `pnpm bench:label validate` then requires them.
 3. Add a fresh holdout set before the next release, so there is always one nobody has tuned on.
+4. Regenerate the scoring weights with `pnpm bench:precision --write-weights <file>`, so they
+   count the promoted set too.
 
 From then on detector work may read the set's labels and findings.
 
