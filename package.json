@@ -19,7 +19,8 @@
     "catalog": "node scripts/detector-catalog.mjs",
     "catalog:check": "node scripts/detector-catalog.mjs --check",
     "provenance:check": "node scripts/check-provenance.mjs",
-    "bench:precision": "node scripts/bench-precision.mjs"
+    "bench:precision": "node scripts/bench-precision.mjs",
+    "bench:label": "node scripts/bench-label.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

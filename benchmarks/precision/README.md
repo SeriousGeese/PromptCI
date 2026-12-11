@@ -62,6 +62,25 @@ cached clone is reused only if it is clean, at the pinned commit, and made with 
 
 A new unseen set is added as holdout before each release cycle.
 
+## Labelling
+
+```sh
+pnpm bench:label add --set fresh4 --repo name --url https://github.com/owner/name --commit <40-hex sha>
+pnpm bench:label brief --set fresh4 --repo name --out brief.md   # scan + brief for unlabelled findings
+pnpm bench:label validate --set fresh4 --repo name --scan       # schema + every finding labelled
+pnpm bench:label validate                                       # every corpus file, schema only
+```
+
+`add` starts a corpus file with no labels. `brief` scans the pinned commit with the built core
+and writes the labelling brief: bucket definitions, the label fields, and a table of the findings
+that still need a label (every finding with `--all`). Give it to a labeller who has not worked on
+the detectors. `validate` checks the schema (known keys, a finding-shaped id, bucket, severity
+fit; on train sets a reason of at most 200 characters and, for every right and wrong, evidence:
+repository-relative `path:line` with an optional note, or the `git` command that showed it; on
+holdout sets no reason or evidence). With `--scan` it also fails on findings that have no label
+(one label per occurrence of an id; labels with the same id match findings in file order) and
+counts labels for findings the build no longer reports, which are kept. `pnpm test` runs the schema check over the whole corpus.
+
 ## Corpus files
 
 `corpus/<set>/<repo>.json` holds the repository URL, the pinned commit, and one label per finding:

@@ -20,6 +20,10 @@ into the GitHub release notes when you publish, then move them under that versio
   against the committed v0.5.1 baseline. Sets are marked train or holdout; holdout sets report
   numbers only. See [benchmarks/precision/README.md](benchmarks/precision/README.md). No change to
   scan output.
+- **Labelling tools for the precision benchmark (#409).** `pnpm bench:label add` starts a corpus
+  file for a new repository, `brief` writes the labelling brief for its unlabelled findings, and
+  `validate` checks label files (schema, one label per finding with `--scan`, reasons and evidence
+  on train sets only). No change to scan output.
 
 ## 0.5.1
 
