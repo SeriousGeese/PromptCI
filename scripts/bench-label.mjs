@@ -74,15 +74,16 @@ async function validate(opts) {
       files++;
       const rel = `corpus/${set}/${file}`;
       let doc;
+      const raw = fs.readFileSync(path.join(dir, file), 'utf8');
       try {
-        doc = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
+        doc = JSON.parse(raw);
       } catch (e) {
         console.log(`${rel}: not valid JSON (${e.message})`);
         problems++;
         continue;
       }
       const errs = validateDocument(doc, { role: meta.role, file: rel, name });
-      if (doc.set !== set) errs.push(`${rel}: "set" is ${JSON.stringify(doc.set)}, expected "${set}"`);
+      if (doc !== null && typeof doc === 'object' && doc.set !== set) errs.push(`${rel}: "set" is ${JSON.stringify(doc.set)}, expected "${set}"`);
       for (const e of errs) console.log(e);
       problems += errs.length;
       if (opts.scan && errs.length) console.log(`${rel}: scan skipped: fix the problems above first`);
