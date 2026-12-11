@@ -5,6 +5,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { scan } from '../src/scan.js';
 import { computeHealthScore, isScored, selectTopFixes, UNSCORED_TAG } from '../src/health-score.js';
 import type { PromptCiIssue } from '../src/types.js';
@@ -75,6 +76,34 @@ describe('path and command checks are unscored hints (#395)', () => {
     const first = selectTopFixes(report.issues)[0]!;
     expect(report.issues.find((i) => i.title === first.title && isScored(i))).toBeDefined();
     expect(report.issues.some((i) => inFamily(i) && i.title === first.title)).toBe(false);
+  });
+
+  it('tags the working-directory note and the unparsable-manifest finding too', async () => {
+    const fixture = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples/fixture-cmd-build-output');
+    const note = (await scan({ repoPath: fixture })).issues
+      .filter((i) => i.title.startsWith('Command may need a working directory'));
+    const unparsable = (await scan({
+      repoPath: repo({
+        'package.json': JSON.stringify({ name: 'demo', scripts: { build: 'tsc' } }),
+        'site/package.json': '{ "scripts": { "dev": ',
+        'CLAUDE.md': '## Site (from `site/`)\n\n```sh\nnpm run dev\n```\n',
+      }),
+    })).issues.filter((i) => i.title.startsWith('Could not parse'));
+    expect(note.length).toBeGreaterThan(0);
+    expect(unparsable).toHaveLength(1);
+    for (const issue of [...note, ...unparsable]) expect(isScored(issue)).toBe(false);
+  });
+
+  it('keeps the other stale_instruction checks scored', async () => {
+    const report = await scan({
+      repoPath: repo({
+        'package.json': JSON.stringify({ name: 'demo', engines: { node: '>=22' }, scripts: { test: 'vitest' } }),
+        'CLAUDE.md': '# Project\n\nThis project requires Node.js 16.\n',
+      }),
+    });
+    const manifest = report.issues.filter((i) => i.category === 'stale_instruction' && !i.id.startsWith('stale-'));
+    expect(manifest.length).toBeGreaterThan(0);
+    for (const issue of manifest) expect(isScored(issue)).toBe(true);
   });
 
   it('keeps the skill frontmatter check scored', async () => {

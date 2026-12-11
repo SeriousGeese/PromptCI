@@ -20,7 +20,9 @@ const SEVERITY_WEIGHT: Record<IssueSeverity, number> = {
  * Without these, a repo with 30+ dead-reference warnings (structure category)
  * accumulates >100 points of penalty and bottoms out at 0 even when all other
  * detectors are clean. Caps prevent a single noisy category from dominating the
- * score while still penalising repos that genuinely have many issues.
+ * score while still penalising repos that genuinely have many issues. (Dead
+ * references are unscored since PromptCI#395; the cap still bounds the rest of
+ * the category.)
  */
 const CATEGORY_DEDUCTION_CAP: Partial<Record<IssueCategory, number>> = {
   structure: 30,          // dead references before #395; now other structure findings
