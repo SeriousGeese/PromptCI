@@ -16,7 +16,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
 import { readPathHistory, runGit, type GitRunner } from '../src/git-history.js';
 import { applyLineEditsToText } from '../src/line-edits.js';
-import type { PromptCiIssue } from '../src/types.js';
+import { detectDeadReferences } from '../src/dead-references.js';
+import { parseSections } from '../src/scanner.js';
+import type { InstructionFile, PromptCiIssue } from '../src/types.js';
 import { makeTempRepo, writeFile } from './ai-config-helpers.js';
 
 const tempDirs: string[] = [];
@@ -58,8 +60,10 @@ async function deadRefs(repo: string, gitHistory = true): Promise<PromptCiIssue[
 }
 
 const GUIDE = '# Guide\n\nUse this guide when you change the build.\n\nIt explains every step of the release in plain words.\n';
+const LONG = Array.from({ length: 10 }, (_, n) => `Line ${n + 1} of a longer document about deployment and review.`).join('\n') + '\n';
 
-describe('dead references and git history (#398)', () => {
+// Each case runs a dozen git processes and a scan or two: past the 5 s default on a loaded machine.
+describe('dead references and git history (#398)', { timeout: 30_000 }, () => {
   it('a renamed file names its new path and carries the edit', async () => {
     const repo = newRepo({
       'AGENTS.md': '# Agents\n\nRead [the guide](docs/build-guide.md) before a release.\n\nAlso see `docs/build-guide.md` for details.\n',
@@ -124,17 +128,100 @@ describe('dead references and git history (#398)', () => {
     expect(issue!.autoApplySafe).toBeUndefined();
   });
 
-  it('the history answer replaces the basename guess (exact path, not name)', async () => {
-    // A same-named file elsewhere would be the basename guess; history says the referenced one was removed.
+  it('a rename replaces the basename guess (exact path, not name)', async () => {
+    // tools/setup.md is the only file named setup.md: the basename guess. History knows better.
+    const repo = newRepo({ 'AGENTS.md': '# Agents\n\nRead [setup](docs/setup.md) first.\n', 'docs/setup.md': GUIDE, 'tools/setup.md': `${LONG}\nTools.\n` });
+    git(repo, 'mv', 'docs/setup.md', 'docs/install.md');
+    git(repo, 'commit', '-q', '-m', 'rename setup');
+    const [plain] = await deadRefs(repo, false);
+    expect(plain!.summary).toContain('may be what was meant');
+
+    const [issue] = await deadRefs(repo);
+    expect(issue!.summary).toContain('moved to "docs/install.md"');
+    expect(issue!.summary).not.toContain('may be what was meant');
+    expect(issue!.fixEdits!.map((e) => e.replace)).toEqual(['](./docs/install.md)']);
+  });
+
+  it('a removal keeps the basename guess and its edit, and adds the commit', async () => {
+    // Removed in one commit, a file of that name added in another: history cannot pair them.
     const repo = newRepo({ 'AGENTS.md': '# Agents\n\nRead [setup](docs/setup.md) first.\n', 'docs/setup.md': GUIDE });
     git(repo, 'rm', '-q', 'docs/setup.md');
     git(repo, 'commit', '-q', '-m', 'drop setup');
-    commit(repo, { 'tools/setup.md': `${GUIDE}\nA different document about tools.\n` }, 'unrelated setup');
+    commit(repo, { 'tools/setup.md': `${LONG}\nTools.\n` }, 'add tools setup');
+    const [plain] = await deadRefs(repo, false);
 
     const [issue] = await deadRefs(repo);
     expect(issue!.summary).toContain('"docs/setup.md" was removed in commit');
-    expect(issue!.summary).not.toContain('may be what was meant');
+    expect(issue!.summary).toContain('may be what was meant');
+    expect(issue!.fixEdits).toEqual(plain!.fixEdits);
+  });
+
+  it('a loosely similar rename is named with its similarity, as text only', async () => {
+    const repo = newRepo({ 'AGENTS.md': '# Agents\n\nSee `docs/build-guide.md`.\n', 'docs/build-guide.md': LONG });
+    git(repo, 'mv', 'docs/build-guide.md', 'docs/release-guide.md');
+    const lines = LONG.split('\n');
+    writeFile(repo, 'docs/release-guide.md', [...lines.slice(0, 7), 'Rewritten line one.', 'Rewritten line two.', 'Rewritten line three.', ''].join('\n'));
+    git(repo, 'commit', '-q', '-am', 'rename and rewrite');
+    const [issue] = await deadRefs(repo);
+    expect(issue!.summary).toMatch(/moved to "docs\/release-guide\.md" in commit [0-9a-f]{12} \(\d{4}-\d{2}-\d{2}, \d{2}% similar\)/);
     expect(issue!.fixEdits).toBeUndefined();
+  });
+
+  it('occurrences with different histories get no history text', async () => {
+    const repo = newRepo({
+      'a/AGENTS.md': '# A\n\nRead `notes.md` first.\n',
+      'b/AGENTS.md': '# B\n\nRead `notes.md` first.\n',
+      'a/notes.md': GUIDE,
+      'b/notes.md': `${LONG}\nB.\n`,
+    });
+    git(repo, 'mv', 'a/notes.md', 'a/guide.md');
+    git(repo, 'rm', '-q', 'b/notes.md');
+    git(repo, 'commit', '-q', '-m', 'move one, drop the other');
+    const issues = await deadRefs(repo);
+    expect(issues.length).toBe(1);
+    expect(issues).toEqual(await deadRefs(repo, false));
+  });
+
+  it('a rename to an ignored path is not suggested', async () => {
+    const repo = newRepo({ 'AGENTS.md': '# Agents\n\nSee `docs/build-guide.md`.\n', 'docs/build-guide.md': GUIDE, '.gitignore': 'archive/\n' });
+    fs.mkdirSync(path.join(repo, 'archive'));
+    git(repo, 'mv', 'docs/build-guide.md', 'archive/build-guide.md');
+    git(repo, 'commit', '-q', '-m', 'archive it');
+    expect(await deadRefs(repo)).toEqual(await deadRefs(repo, false));
+  });
+
+  it('notes the commit limit in a finding when history was cut off and found nothing', () => {
+    const repo = newRepo({ 'AGENTS.md': '# Agents\n\nRead [plan](docs/plan.md).\n', 'docs/plan.md': GUIDE });
+    git(repo, 'rm', '-q', 'docs/plan.md');
+    git(repo, 'commit', '-q', '-m', 'drop plan');
+    commit(repo, { 'docs/b.md': GUIDE }, 'add b');
+    const content = fs.readFileSync(path.join(repo, 'AGENTS.md'), 'utf8');
+    const file: InstructionFile = {
+      path: path.join(repo, 'AGENTS.md'), relativePath: 'AGENTS.md', fileType: 'agents', content,
+      sections: parseSections(content, path.join(repo, 'AGENTS.md'), 'AGENTS.md'),
+      lineCount: 3, charCount: content.length, estimatedTokens: 10,
+    };
+    const [cut] = detectDeadReferences([file], repo, undefined, undefined, () => readPathHistory(repo, runGit, 1));
+    expect(cut!.evidence).toContain('Git history: only the most recent 1 commits were searched; no rename or removal of this path was found there.');
+    expect(cut!.summary).not.toContain('Git history');
+    const [full] = detectDeadReferences([file], repo, undefined, undefined, () => readPathHistory(repo));
+    expect(full!.summary).toContain('was removed in commit');
+    expect(full!.evidence.some((e) => e.startsWith('Git history'))).toBe(false);
+  });
+
+  it('ignores GIT_DIR and friends pointing at another repository', () => {
+    const repo = newRepo({ 'docs/a.md': GUIDE });
+    git(repo, 'rm', '-q', 'docs/a.md');
+    git(repo, 'commit', '-q', '-m', 'drop a');
+    const other = newRepo({ 'x.md': GUIDE });
+    const saved = process.env.GIT_DIR;
+    process.env.GIT_DIR = path.join(other, '.git');
+    try {
+      expect(readPathHistory(repo)?.fate('docs/a.md', () => false)?.kind).toBe('deleted');
+    } finally {
+      if (saved === undefined) delete process.env.GIT_DIR;
+      else process.env.GIT_DIR = saved;
+    }
   });
 
   it('a path that never existed reads exactly as without history', async () => {
@@ -209,41 +296,50 @@ describe('dead references and git history (#398)', () => {
     expect(cut.fate('docs/a.md', exists)).toBeUndefined();
   });
 
-  it('a partial clone compares object ids only, and never fetches', () => {
+  it('a blob-filtered partial clone compares object ids only; another filter is not read', () => {
     const calls: string[][] = [];
-    const runner: GitRunner = (args) => {
+    const runnerFor = (filter: string): GitRunner => (args) => {
       calls.push([...args]);
       if (args[0] === 'rev-parse') return 'true\nfalse\n\n';
-      if (args[0] === 'config') return 'remote.origin.promisor true\n';
+      if (args[0] === 'config') return `remote.origin.promisor true\nremote.origin.partialclonefilter ${filter}\n`;
       return '';
     };
-    expect(readPathHistory('/repo', runner)?.exactRenamesOnly).toBe(true);
+    expect(readPathHistory('/repo', runnerFor('blob:none'))?.exactRenamesOnly).toBe(true);
     const log = calls.find((c) => c.includes('log'))!;
     expect(log).toContain('-M100%');
     expect(log).not.toContain('-M');
     expect(log).toContain('--max-count=10001');
+    calls.length = 0;
+    expect(readPathHistory('/repo', runnerFor('tree:0'))).toBeUndefined();
+    expect(calls.some((c) => c.includes('log'))).toBe(false);
   });
 
   it('reads renames and deletions from git log output', () => {
     const sha = (n: number) => String(n).repeat(40);
+    const short = (n: number) => sha(n).slice(0, 12);
     const out =
       `\x01${sha(1)} 2024-03-03\0\nR100\0b.md\0c.md\0M\0x.md\0` +
       `\x01${sha(2)} 2024-03-02\0\nA\0b.md\0D\0gone.md\0` +
-      `\x01${sha(3)} 2024-03-01\0\nR087\0a.md\0b.md\0`;
+      `\x01${sha(3)} 2024-03-01\0\nR087\0a.md\0b.md\0` +
+      // A path that holds header-like bytes is read as a path, never as a commit.
+      `\x01${sha(4)} 2024-02-01\0\nD\0\x01${sha(5)} 2024-02-02\0`;
     const runner: GitRunner = (args) => (args[0] === 'rev-parse' ? 'true\nfalse\n\n' : args[0] === 'config' ? undefined : out);
     const history = readPathHistory('/repo', runner)!;
     expect(history.exactRenamesOnly).toBe(false);
-    const exists = (rel: string) => rel === 'c.md';
+    // b.md exists now, but it was re-created after it moved to c.md: the chain follows the content to c.md.
+    const exists = (rel: string) => rel === 'c.md' || rel === 'b.md';
     expect(history.fate('a.md', exists)).toEqual({
       kind: 'renamed',
       to: 'c.md',
       steps: [
-        { from: 'a.md', to: 'b.md', commit: sha(3).slice(0, 12), date: '2024-03-01' },
-        { from: 'b.md', to: 'c.md', commit: sha(1).slice(0, 12), date: '2024-03-03' },
+        { from: 'a.md', to: 'b.md', commit: short(3), date: '2024-03-01', similarity: 87 },
+        { from: 'b.md', to: 'c.md', commit: short(1), date: '2024-03-03', similarity: 100 },
       ],
     });
-    expect(history.fate('gone.md', exists)).toEqual({ kind: 'deleted', path: 'gone.md', commit: sha(2).slice(0, 12), date: '2024-03-02', steps: [] });
+    expect(history.fate('gone.md', exists)).toEqual({ kind: 'deleted', path: 'gone.md', commit: short(2), date: '2024-03-02', steps: [] });
     expect(history.fate('x.md', exists)).toBeUndefined();
     expect(history.fate('A.md', exists)).toBeUndefined(); // exact case
+    expect(history.fate(`\x01${sha(5)} 2024-02-02`, exists)?.kind).toBe('deleted');
+    expect(history.fate('a.md', () => false)).toBeUndefined(); // c.md gone without a recorded departure: no claim
   });
 });

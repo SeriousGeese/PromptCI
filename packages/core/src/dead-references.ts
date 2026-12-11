@@ -35,8 +35,9 @@
  *
  * When the scan has git history (#398, see git-history.ts), a missing FILE is
  * looked up by its exact resolved path: renamed to a path that exists now, the
- * finding names it and carries the edit (replacing the basename guess);
- * removed, the finding says in which commit. A shallow clone, a scan root that
+ * finding names it (replacing the basename guess) and carries the edit when the
+ * rename kept at least 90% of the file; removed, the finding adds the commit to
+ * what it said before. A shallow clone, a scan root that
  * is not the top of a work tree, or no git leaves every finding as it was.
  *
  * Findings are heuristic — wording is intentionally cautious.
@@ -57,6 +58,7 @@ import type { Lookup } from './repo-tree.js';
 import { forwardIndexOf } from './linear-text.js';
 import { UNSCORED_TAG } from './health-score.js';
 import { countOccurrences } from './line-edits.js';
+import { EDIT_SIMILARITY } from './git-history.js';
 import type { PathFate, PathHistory, RenameStep } from './git-history.js';
 import {
   alternativeFileNames,
@@ -1846,9 +1848,10 @@ function occurrenceFate(
   if (isAbsoluteAnywhere(target)) return undefined;
   const root = ctx.tree.root;
   const fileDir = path.dirname(occ.filePath);
+  // A file that is here now, inside the root and not ignored (git renames files, so a directory is not one).
   const exists = (rel: string): boolean => {
     const abs = path.resolve(root, rel);
-    return isWithinRoot(root, abs) && ctx.tree.lookup(abs).state === 'found' && ctx.isIgnored(rel) === false;
+    return isWithinRoot(root, abs) && ctx.tree.lookup(abs).state === 'found' && !ctx.tree.isDir(abs) && ctx.isIgnored(rel) === false;
   };
   const verdicts: HistoryVerdict[] = [];
   for (const base of new Set(occ.importLine ? [fileDir] : [fileDir, root])) {
@@ -1894,22 +1897,25 @@ function historyEdit(occ: Occurrence, kind: RefKind, verdict: HistoryVerdict, to
 
 /** A rename chain as text: `"a" -> "b" (in 0123456789ab, 2024-05-01)`. */
 function describeSteps(steps: readonly RenameStep[]): string {
-  return steps.map((s) => `"${s.from}" moved to "${s.to}" in commit ${s.commit} (${s.date})`).join(', then ');
+  return steps
+    .map((s) => `"${s.from}" moved to "${s.to}" in commit ${s.commit} (${s.date}${s.similarity < 100 ? `, ${s.similarity}% similar` : ''})`)
+    .join(', then ');
 }
 
 /**
  * #398: the history part of a dead-reference finding. Every occurrence has to
  * agree on one fate (an occurrence history says nothing about, or two that
  * resolve to different histories, give no history text at all). A rename whose
- * last name exists now carries an edit per occurrence, all or nothing; a
- * deletion is text only.
+ * last name exists now carries an edit per occurrence, all or nothing, when
+ * every hop is at least {@link EDIT_SIMILARITY}% similar; a looser rename, and a
+ * deletion, are text only.
  */
 function historyFinding(
   occurrences: readonly Occurrence[],
   kind: RefKind,
   ctx: JudgeContext,
   history: PathHistory,
-): { text: string; edits?: FixEdit[] } | undefined {
+): { kind: PathFate['kind']; text: string; edits?: FixEdit[] } | undefined {
   const verdicts: HistoryVerdict[] = [];
   for (const occ of occurrences) {
     const verdict = occurrenceFate(occ, kind, ctx, history);
@@ -1922,16 +1928,17 @@ function historyFinding(
     const removed = `"${fate.path}" was removed in commit ${fate.commit} (${fate.date})`;
     // A partial clone detects only unedited moves (git-history.ts): say so rather than imply a deletion.
     const caveat = history.exactRenamesOnly ? '; in a partial clone a move with edits also reads as a removal' : '';
-    return { text: ` Git history shows ${fate.steps.length > 0 ? `${describeSteps(fate.steps)}, and ${removed}` : removed}${caveat}.` };
+    return { kind: 'deleted', text: ` Git history shows ${fate.steps.length > 0 ? `${describeSteps(fate.steps)}, and ${removed}` : removed}${caveat}.` };
   }
   const text = ` Git history shows ${describeSteps(fate.steps)}; "${fate.to}" exists now.`;
+  if (fate.steps.some((s) => s.similarity < EDIT_SIMILARITY)) return { kind: 'renamed', text };
   const edits: FixEdit[] = [];
   for (let i = 0; i < occurrences.length; i++) {
     const edit = historyEdit(occurrences[i]!, kind, verdicts[i]!, fate.to, ctx.tree.root);
-    if (edit === undefined) return { text };
+    if (edit === undefined) return { kind: 'renamed', text };
     if (!edits.some((e) => e.filePath === edit.filePath && e.line === edit.line && e.find === edit.find)) edits.push(edit);
   }
-  return { text, edits };
+  return { kind: 'renamed', text, edits };
 }
 
 // ── Detector ─────────────────────────────────────────────────────────────────
@@ -2165,20 +2172,23 @@ export function detectDeadReferences(
     if (repoHistory?.capped && !fromHistory && occurrences.every((occ) => occurrenceFate(occ, kind, ctx!, repoHistory) === undefined)) {
       evidenceLines = [...refEvidence, `Git history: only the most recent ${repoHistory.limit} commits were searched; no rename or removal of this path was found there.`];
     }
-    // A history answer replaces the basename guess and its edit (pcic-oonz):
-    // a rename names the new path itself, and a removal contradicts "moved".
-    const edits = fromHistory ? (fromHistory.edits ?? []) : nameEdits;
-    const allRewritable = fromHistory ? fromHistory.edits !== undefined : nameRewritable;
+    // A rename replaces the basename guess and its edit (pcic-oonz): it names the
+    // new path itself. A removal is added to them instead: a move with edits, or
+    // a delete and an add in separate commits, also reads as a removal, and the
+    // one file of that name may still be where the content went.
+    const renamed = fromHistory?.kind === 'renamed' ? fromHistory : undefined;
+    const edits = renamed ? (renamed.edits ?? []) : nameEdits;
+    const allRewritable = renamed ? renamed.edits !== undefined : nameRewritable;
 
     // pcic-1ik0.4: when the repository holds exactly one thing of that name, say so.
     // Text only, worded as a possibility: the name matching is evidence of where
     // it may have gone, not of what the author meant.
-    const candidate = ctx && !fromHistory ? uniqueNameCandidate(displayRef, kind, ctx) : undefined;
-    const candidateHint = fromHistory
-      ? fromHistory.text
-      : candidate
+    const candidate = ctx && !renamed ? uniqueNameCandidate(displayRef, kind, ctx) : undefined;
+    const candidateHint =
+      (fromHistory?.text ?? '') +
+      (candidate
         ? ` The only ${noun === 'directory' ? 'directory' : 'file'} named "${name}" in the repository is "${candidate}${isDir ? '/' : ''}"; it may be what was meant.`
-        : '';
+        : '');
 
     issues.push({
       id: issueId(normRef),
@@ -2202,7 +2212,7 @@ export function detectDeadReferences(
       ...(allRewritable && edits.length > 0
         ? {
             fixRecipe:
-              (fromHistory
+              (renamed
                 ? `Re-point the reference${edits.length > 1 ? 's' : ''} at where git history shows the file moved: `
                 : `Re-point the link${edits.length > 1 ? 's' : ''} at the one file of that name in the repository: `) +
               `${[...new Set(edits.map((e) => `\`${e.find}\` -> \`${e.replace}\``))].join(', ')}.`,
