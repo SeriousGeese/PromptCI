@@ -152,6 +152,47 @@ export function pct(counts) {
   return p === null ? '—' : `${Math.round(p * 100)}%`;
 }
 
+/**
+ * Right / judged for one repository, where judged = right + wrong + off-topic
+ * (as for the scoring weights): unclear and unlabelled findings are left out.
+ * Null when nothing was judged.
+ */
+export function judgedShare(counts) {
+  const judged = counts.right + counts.wrong + counts.off_topic;
+  return judged ? counts.right / judged : null;
+}
+
+/**
+ * The per-repo average (macro-average) of right / judged: each repository
+ * counts once, however many findings it has. Repositories with nothing judged
+ * are left out of the average and counted in `excluded`.
+ */
+export function perRepoAverage(countsList) {
+  const shares = countsList.map(judgedShare).filter((s) => s !== null);
+  return {
+    precision: shares.length ? shares.reduce((a, b) => a + b, 0) / shares.length : null,
+    repos: shares.length,
+    excluded: countsList.length - shares.length,
+  };
+}
+
+/**
+ * The repository with the most findings (all findings; ties go to the first
+ * by name) and its share of the set's findings. `withName` is false for
+ * holdout sets, which report numbers only.
+ */
+export function largestRepo(results, withName) {
+  let top = null;
+  let total = 0;
+  for (const r of results) {
+    total += r.tally.all.total;
+    if (!top || r.tally.all.total > top.tally.all.total) top = r;
+  }
+  if (!top) return null;
+  const findings = top.tally.all.total;
+  return { ...(withName ? { name: top.name } : {}), findings, share: total ? findings / total : null };
+}
+
 function sortKeys(obj) {
   return Object.fromEntries(Object.keys(obj).sort(byCodePoint).map((k) => [k, obj[k]]));
 }
@@ -159,7 +200,10 @@ function sortKeys(obj) {
 /**
  * Builds the summary written by `--json` and committed as a baseline. Holdout
  * sets keep counts only: no per-finding rows, so nothing in the report says
- * which holdout finding was judged right or wrong.
+ * which holdout finding was judged right or wrong. The per-repo average and
+ * largest-repo share are set-level numbers; for holdout sets the largest
+ * repository is not named. Older baselines lack both fields, and nothing that
+ * reads a baseline needs them.
  */
 export function buildSummary({ core, results, sets }) {
   const bySet = {};
@@ -175,6 +219,12 @@ export function buildSummary({ core, results, sets }) {
       scored: t.scored,
       all: t.all,
       checks: t.checks,
+      // Informational beside the pooled figures above: not compared, not gated.
+      perRepoAverage: {
+        scored: perRepoAverage(rs.map((r) => r.tally.scored)),
+        all: perRepoAverage(rs.map((r) => r.tally.all)),
+      },
+      largestRepo: largestRepo(rs, role !== 'holdout'),
       repos: Object.fromEntries(
         rs.map((r) => [
           r.name,
@@ -269,6 +319,18 @@ function countsCell(c) {
   return `${c.right}/${c.total} (${pct(c)})`;
 }
 
+function perRepoCell(m) {
+  if (!m) return '—';
+  const p = m.precision === null ? '—' : `${Math.round(m.precision * 100)}%`;
+  return `${p} (${m.repos} ${m.repos === 1 ? 'repo' : 'repos'}${m.excluded ? `, ${m.excluded} not judged` : ''})`;
+}
+
+function largestCell(l, total) {
+  if (!l) return '—';
+  const share = l.share === null ? '—' : `${Math.round(l.share * 100)}%`;
+  return `${l.name ? `${l.name}: ` : ''}${l.findings}/${total} (${share})`;
+}
+
 function detailCell(c) {
   return BUCKETS.filter((b) => b !== 'right' && c[b]).map((b) => `${b.replace('_', '-')} ${c[b]}`).join(', ') || '—';
 }
@@ -278,12 +340,19 @@ export function renderMarkdown(summary, comparison) {
   const lines = [];
   lines.push(`# Precision benchmark`, '');
   lines.push(`Core: ${summary.core.version}${summary.core.label ? ` (${summary.core.label})` : ''}`, '');
-  lines.push('Precision is right / total findings; unlabelled and unclear findings count against it.', '');
-  lines.push('| Set | Role | Scored right | Scored other | All right | All other |', '|---|---|---|---|---|---|');
+  lines.push('Precision is right / total findings; unlabelled and unclear findings count against it.');
+  lines.push('Per-repo avg is each repository\'s right / judged (right + wrong + off-topic), averaged with equal weight; repositories with nothing judged are left out. Largest repo is its share of the set\'s findings.', '');
+  lines.push(
+    '| Set | Role | Scored right | Scored per-repo avg | Scored other | All right | All per-repo avg | All other | Largest repo |',
+    '|---|---|---|---|---|---|---|---|---|',
+  );
   for (const [set, s] of Object.entries(summary.sets)) {
     const cmp = comparison?.sets[set];
     const before = cmp && !cmp.partial ? ` (baseline ${pct(cmp.scored.before)})` : '';
-    lines.push(`| ${set} | ${s.role} | ${countsCell(s.scored)}${before} | ${detailCell(s.scored)} | ${countsCell(s.all)} | ${detailCell(s.all)} |`);
+    const avg = s.perRepoAverage ?? {};
+    lines.push(
+      `| ${set} | ${s.role} | ${countsCell(s.scored)}${before} | ${perRepoCell(avg.scored)} | ${detailCell(s.scored)} | ${countsCell(s.all)} | ${perRepoCell(avg.all)} | ${detailCell(s.all)} | ${largestCell(s.largestRepo, s.all.total)} |`,
+    );
   }
   for (const [set, s] of Object.entries(summary.sets)) {
     lines.push('', `## ${set} (${s.role}), scored findings by check`, '');
