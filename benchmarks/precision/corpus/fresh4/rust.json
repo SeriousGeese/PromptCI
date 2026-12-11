@@ -1,0 +1,78 @@
+{
+  "name": "rust",
+  "set": "fresh4",
+  "url": "https://github.com/rust-lang/rust",
+  "commit": "cabd4e80002cbf5393cab06c828977afd3b175d4",
+  "labels": [
+    {
+      "id": "duplicate-a1985395babc",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-17832d33fdb3",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-8c3af41953bb",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-44ae11182ef9",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-591c4cc87a57",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-ef036fe359c5",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-62cf889f76d5",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-e6be887081cb",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-df125aaabf0f",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "missing-context-fb9da861bdb8",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "dead-ref-6adf62c6074a",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "per-file-behavior-35589f29b1bc",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    }
+  ]
+}

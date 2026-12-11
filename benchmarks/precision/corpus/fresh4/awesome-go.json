@@ -1,0 +1,63 @@
+{
+  "name": "awesome-go",
+  "set": "fresh4",
+  "url": "https://github.com/avelino/awesome-go",
+  "commit": "b6f2ae9dec32809f30ec0ba3fc4e144a886c30f4",
+  "labels": [
+    {
+      "id": "duplicate-32cf41eeb8b0",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-5d03dcc249db",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "version-conflict-28ab60df11e1",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-8ec9a00bfd09",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "stale-96b5265789df",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "vague-b454434c088e",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "vague-e5d4ac971130",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "vague-602241317878",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "right",
+      "severityFit": "too_high"
+    }
+  ]
+}

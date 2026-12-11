@@ -1,0 +1,68 @@
+{
+  "name": "ollama",
+  "set": "fresh4",
+  "url": "https://github.com/ollama/ollama",
+  "commit": "7b7327838a2fb1f97187845444d099b28c8c9b0e",
+  "labels": [
+    {
+      "id": "duplicate-144f97cdda00",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-35d392219676",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-8ec9a00bfd09",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "cmd-validity-937de7a617bb",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "missing-context-57a2b147e686",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "missing-context-1ec558a60b5d",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "prose-pointer-9062a6b40ad3",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ci-align-93ba0ffa52ba",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ci-align-b12cf14b5fc6",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "go-missing-testing-commands",
+      "bucket": "right",
+      "severityFit": "ok"
+    }
+  ]
+}
