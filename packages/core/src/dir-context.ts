@@ -1,6 +1,6 @@
 import * as path from 'node:path';
-import { commandContext, directoryTokens, earlierStepDirs } from './command-context.js';
-import type { CommandContext, LineStructure } from './command-context.js';
+import { commandContext, directoryTokens, earlierStepDirectives } from './command-context.js';
+import type { CommandContext, LineStructure, StepDirective } from './command-context.js';
 import { repoMapOf, packageRootOf } from './repo-map.js';
 import { isAbsoluteAnywhere } from './repo-tree.js';
 import type { RepoTree } from './repo-tree.js';
@@ -160,6 +160,27 @@ export function resolveHintDirs(tokens: readonly string[], fileDir: string, tree
   return dirs;
 }
 
+/**
+ * #411: where the earlier steps of a procedure leave the reader, as existing directories
+ * (none for the repository root or an unknown place). Directives apply in order: a `cd`
+ * resolves against where the steps before it left (`cd docs` then `cd ..` is the root
+ * again), a prose directive names its directory afresh, and `popd` or a bare `cd` leaves
+ * an unknown place.
+ */
+export function stepDirs(directives: readonly StepDirective[], fileDir: string, tree: RepoTree): string[] {
+  let here: string[] | null = ['.'];
+  for (const d of directives) {
+    if (d.kind === 'leave') here = null;
+    else if (d.kind === 'prose') here = resolveHintDirs(d.tokens, fileDir, tree);
+    else if (here !== null) {
+      const next: string[] = here.map((base: string) => resolveCwd(base, d.target)).filter((dir): dir is string => dir !== null);
+      here = next.length > 0 ? next : null;
+    }
+  }
+  if (here === null) return [];
+  return resolveHintDirs(here.filter((dir) => dir !== '.'), fileDir, tree);
+}
+
 /** Where a candidate directory came from, nearest to the command first. */
 export type DirSource = 'file' | 'block-cd' | 'earlier-step' | 'framing';
 
@@ -168,8 +189,8 @@ export type DirectoryContext = {
   framing(): CommandContext;
   /** What the earlier lines of the command's fenced block do to the working directory. */
   readonly blockCd: { any: boolean; dir: string | null };
-  /** Directory tokens the earlier steps of the command's procedure say to change into, unchecked. */
-  earlierSteps(): readonly string[];
+  /** The directives the earlier steps of the command's procedure give, in document order. */
+  earlierSteps(): readonly StepDirective[];
   /**
    * Existing directories the context points at, without duplicates, in this order:
    * the instruction file's own directory and its package root, the directory an
@@ -196,8 +217,8 @@ export function directoryContext(
   const framingOf = (): CommandContext => (framing ??= commandContext(s, line, command, namesDirectory));
   const blockCd = earlierCd(s, line);
   let candidates: { dir: string; source: DirSource }[] | undefined;
-  let steps: string[] | undefined;
-  const stepsOf = (): string[] => (steps ??= earlierStepDirs(s, line));
+  let steps: StepDirective[] | undefined;
+  const stepsOf = (): StepDirective[] => (steps ??= earlierStepDirectives(s, line));
   return {
     framing: framingOf,
     blockCd,
@@ -223,7 +244,7 @@ export function directoryContext(
         add(root === '.' ? [fileDir] : [fileDir, root], 'file');
       }
       if (blockCd.dir !== null && blockCd.dir !== '.') add(resolveHintDirs([blockCd.dir], fileDir, tree), 'block-cd');
-      add(resolveHintDirs(stepsOf(), fileDir, tree), 'earlier-step');
+      add(stepDirs(stepsOf(), fileDir, tree), 'earlier-step');
       add(resolveHintDirs(directoryTokens(framingOf().text), fileDir, tree), 'framing');
       return (candidates = out);
     },

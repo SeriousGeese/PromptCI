@@ -434,36 +434,52 @@ const CHANGE_DIR_PROSE_RE =
   /\b(?:navigate|go|change|move|switch|step)\s+(?:back\s+)?(?:in)?to\b|\bcd\s+into\b|\benter\s+(?:the\s+)?\S+\s+(?:sub-?)?(?:directory|folder|dir)\b/i;
 /** A code span that only changes directory: `` `cd apps/vscode` ``, `` `pushd site` ``. */
 const CD_SPAN_RE = /`\s*(?:\$\s*)?(?:cd|pushd)\s+([^`&|;\s]+)\s*`/g;
-/** A fenced line that only changes directory. */
-const CD_LINE_RE = /^\s*(?:\$\s*)?(?:cd|pushd)\s+([^&|;\s]+)\s*$/;
+/** A fenced line that only changes directory (a trailing `# comment` allowed). */
+const CD_LINE_RE = /^\s*(?:\$\s*)?(?:cd|pushd)\s+([^&|;\s#]+)\s*(?:#.*)?$/;
+/** A code span or fenced line that leaves a directory: `popd`, a bare `cd`. */
+const LEAVE_RE = /^\s*(?:\$\s*)?(?:popd|cd)\s*(?:#.*)?$/;
 
-/** The directory tokens one line of an earlier step tells the reader to change into. */
-function changeDirTokens(text: string, fenced: boolean): string[] {
+/**
+ * #411: one directive of an earlier step. `cd` targets resolve against the directory the
+ * steps before left (`cd ..` undoes `cd docs`); a prose directive names its directory
+ * afresh, as candidate tokens read after the verb; `leave` returns to an unknown place.
+ */
+export type StepDirective = { kind: 'cd'; target: string } | { kind: 'prose'; tokens: string[] } | { kind: 'leave' };
+
+/** The directives one line of an earlier step gives, left to right. */
+function lineDirectives(text: string, fenced: boolean): StepDirective[] {
   if (fenced) {
     const m = CD_LINE_RE.exec(text);
-    return m ? [m[1]!] : [];
+    if (m) return [{ kind: 'cd', target: m[1]! }];
+    return LEAVE_RE.test(text) ? [{ kind: 'leave' }] : [];
   }
   const plain = normalizeQuotes(text);
-  const out = [...plain.matchAll(CD_SPAN_RE)].map((m) => m[1]!);
+  // "Do not `cd docs` yet", "you don't need to navigate to …": a negated line places nothing.
+  if (NEGATION_RE.test(plain.replace(/`[^`]*`/g, ' '))) return [];
+  const out: StepDirective[] = [...plain.matchAll(CD_SPAN_RE)].map((m) => ({ kind: 'cd' as const, target: m[1]! }));
+  // A chained `cd x && cmd` span places only the command it is chained to (CV6), so it is not read.
   const prose = plain.replace(/`[^`]*`/g, (span) => (/^`\s*(?:cd|pushd)\s/.test(span) ? ' ' : span));
-  // A chained `cd x && cmd` span places only the command it is chained to (CV6), so it never
-  // reaches here; a negated directive ("you don't need to cd into …") places nothing.
-  if (CHANGE_DIR_PROSE_RE.test(prose.replace(/`[^`]*`/g, ' ')) && !NEGATION_RE.test(prose)) {
-    out.push(...directoryTokens([prose]));
+  // A line that spells the move as a `cd` span ("cd into the extension, `cd apps/vscode`") is
+  // read by the span alone: the prose around it describes the same move.
+  const verb = out.length > 0 ? null : CHANGE_DIR_PROSE_RE.exec(prose.replace(/`[^`]*`/g, (span) => ' '.repeat(span.length)));
+  if (verb) {
+    // Only what follows the directive names where to go ("go to the docs in `docs`" reads `docs`).
+    const tokens = directoryTokens([prose.slice(verb.index)]);
+    if (tokens.length > 0) out.push({ kind: 'prose', tokens });
   }
   return out;
 }
 
 /**
- * #411: the directories that the earlier steps of the procedure holding line `line`
- * tell the reader to change into, as tokens (not yet checked against the repository),
- * nearest step first. A procedure is a list: the steps are the list item holding the
- * command (its lines above the command) and the earlier items of that same list,
- * with everything nested under them. Only a directive counts (`cd x` on its own in a
- * code span or fenced line, or prose such as "navigate to the `docs` subdirectory"),
- * never a bare mention, and the walk stops at a heading or where the list ends.
+ * #411: the directives that the earlier steps of the procedure holding line `line`
+ * give, in document order (tokens are not yet checked against the repository).
+ * A procedure is a list: the steps are the list item holding the command (its lines
+ * above the command) and the earlier items of that same list, with everything nested
+ * under them. Only a directive counts (`cd x` on its own in a code span or fenced
+ * line, or prose such as "navigate to the `docs` subdirectory"), never a bare
+ * mention, and the walk stops at a heading or where the list ends.
  */
-export function earlierStepDirs(s: LineStructure, line: number): string[] {
+export function earlierStepDirectives(s: LineStructure, line: number): StepDirective[] {
   const anchor = s.opener.get(line) ?? line;
   const isItem = (n: number): boolean => !s.inFence[n - 1] && LIST_ITEM_RE.test(s.lines[n - 1] ?? '');
   let item: number | undefined;
@@ -480,11 +496,7 @@ export function earlierStepDirs(s: LineStructure, line: number): string[] {
   }
   if (item === undefined) return [];
   const itemIndent = indentOf(s.lines[item - 1]!);
-  const out: string[] = [];
-  const take = (n: number): void => {
-    out.push(...changeDirTokens(s.lines[n - 1]!, s.inFence[n - 1] === true && s.opener.has(n)));
-  };
-  for (let n = anchor - 1; n >= item; n--) take(n);
+  let first = item;
   for (let n = item - 1; n >= 1 && item - n <= 200; n--) {
     const text = s.lines[n - 1]!;
     if (text.trim() === '') continue;
@@ -492,8 +504,12 @@ export function earlierStepDirs(s: LineStructure, line: number): string[] {
     const indent = indentOf(text);
     // Anything at the item's own indent or less that is not a sibling item (a paragraph, a
     // parent item, a fence at the margin) means the list has ended above it.
-    if (indent > itemIndent || (indent === itemIndent && isItem(n))) take(n);
+    if (indent > itemIndent || (indent === itemIndent && isItem(n))) first = n;
     else break;
+  }
+  const out: StepDirective[] = [];
+  for (let n = first; n < anchor; n++) {
+    out.push(...lineDirectives(s.lines[n - 1]!, s.inFence[n - 1] === true && s.opener.has(n)));
   }
   return out;
 }

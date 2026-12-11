@@ -5,11 +5,14 @@
  * package elsewhere holds is a working-directory note, not a missing file.
  */
 
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
-import { earlierStepDirs, lineStructure } from '../src/command-context.js';
+import { earlierStepDirectives, lineStructure } from '../src/command-context.js';
+import type { StepDirective } from '../src/command-context.js';
+import { makeTempRepo, writeFile } from './ai-config-helpers.js';
 
 const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples');
 
@@ -20,11 +23,29 @@ async function commandFindings(fixture: string): Promise<string[]> {
     .map((i) => `${i.locations[0]?.startLine} ${i.severity} ${i.title}`);
 }
 
-/** The step directories for the line of `doc` that contains `marker`. */
-function stepsAt(doc: string, marker: string): string[] {
+/** The earlier-step directives for the line of `doc` that contains `marker`. */
+function stepsAt(doc: string, marker: string): StepDirective[] {
   const s = lineStructure(doc);
   const line = s.lines.findIndex((l) => l.includes(marker)) + 1;
-  return earlierStepDirs(s, line);
+  return earlierStepDirectives(s, line);
+}
+
+const ROOT = '{ "scripts": { "test": "x" } }';
+const DOCS = '{ "scripts": { "dev": "x" } }';
+
+async function findingsFor(agents: string): Promise<string[]> {
+  const repo = makeTempRepo('promptci-dir-context-');
+  try {
+    writeFile(repo, 'package.json', ROOT);
+    writeFile(repo, 'docs/package.json', DOCS);
+    writeFile(repo, 'tools/package.json', '{ "scripts": {} }');
+    writeFile(repo, 'tools/run.mjs', '');
+    writeFile(repo, 'AGENTS.md', agents);
+    const report = await scan({ repoPath: repo });
+    return report.issues.filter((i) => i.category === 'command_validity').map((i) => `${i.severity} ${i.title}`);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
 }
 
 describe('fixture-cmd-procedure-dirs (#411)', () => {
@@ -46,25 +67,36 @@ describe('fixture-cmd-procedure-dirs (#411)', () => {
   });
 });
 
-describe('earlierStepDirs (#411)', () => {
-  it('reads a prose directive and a lone cd span in earlier items of the same list', () => {
+describe('earlierStepDirectives (#411)', () => {
+  it('reads a prose directive and a lone cd span in earlier items of the same list, in order', () => {
     const doc = ['1. Navigate to the `docs` subdirectory.', '2. Run `cd site`', '3. Run `npm run dev`'].join('\n');
-    expect(stepsAt(doc, 'npm run dev')).toEqual(['site', 'docs']);
+    expect(stepsAt(doc, 'npm run dev')).toEqual([{ kind: 'prose', tokens: ['docs'] }, { kind: 'cd', target: 'site' }]);
   });
 
-  it('reads a fenced cd line nested in an earlier step', () => {
-    const doc = ['1. Enter the package:', '', '   ```bash', '   cd packages/web', '   ```', '', '2. Run:', '', '   ```bash', '   pnpm dev', '   ```'].join('\n');
-    expect(stepsAt(doc, 'pnpm dev')).toEqual(['packages/web']);
+  it('reads a fenced cd line (with a trailing comment) and popd nested in earlier steps', () => {
+    const doc = ['1. Enter the package:', '', '   ```bash', '   cd packages/web  # the app', '   popd', '   ```', '', '2. Run:', '', '   ```bash', '   pnpm dev', '   ```'].join('\n');
+    expect(stepsAt(doc, 'pnpm dev')).toEqual([{ kind: 'cd', target: 'packages/web' }, { kind: 'leave' }]);
   });
 
-  it('ignores a chained cd, a negated directive and a bare mention', () => {
+  it('ignores a chained cd, a negated directive or span, and a bare mention', () => {
     const doc = [
       '- Run `cd apps/web && pnpm test`.',
       "- You don't need to navigate to `apps/api`.",
+      '- Do not `cd apps/cli` yet.',
       '- The `apps/docs` folder holds the docs.',
       '- Run `pnpm build`',
     ].join('\n');
     expect(stepsAt(doc, 'pnpm build')).toEqual([]);
+  });
+
+  it('reads a line that spells the move as a cd span by the span alone', () => {
+    expect(stepsAt('- cd into the extension, `cd apps/vscode`\n- Run `bun run watch`', 'bun run watch')).toEqual([
+      { kind: 'cd', target: 'apps/vscode' },
+    ]);
+  });
+
+  it('reads only what follows the directive', () => {
+    expect(stepsAt('1. In `site`, go to `docs`.\n2. Run `npm run dev`', 'npm run dev')).toEqual([{ kind: 'prose', tokens: ['docs'] }]);
   });
 
   it('stops at a heading and where the list ends', () => {
@@ -81,5 +113,44 @@ describe('earlierStepDirs (#411)', () => {
 
   it('places nothing for a line outside a list', () => {
     expect(stepsAt('Navigate to `docs`.\n\nRun `npm run dev`.', 'npm run dev')).toEqual([]);
+  });
+});
+
+describe('earlier steps against a repository (#411)', () => {
+  const NOTE = 'info Command may need a working directory: `npm run dev`';
+
+  it('places the command in the directory an earlier step enters', async () => {
+    expect(await findingsFor('# X\n\n- `cd docs`\n- Run `npm run dev`\n')).toEqual([]);
+  });
+
+  it('is undone by a later `cd ..`', async () => {
+    expect(await findingsFor('# X\n\n- `cd docs`\n- `cd ..`\n- Run `npm run dev`\n')).toEqual([NOTE]);
+  });
+
+  it('places nothing after a negated `cd` span', async () => {
+    expect(await findingsFor('# X\n\n1. Do not `cd docs` yet.\n2. Run `npm run dev`\n')).toEqual([NOTE]);
+  });
+
+  it('lets "from the repository root" win for a file argument too', async () => {
+    expect(await findingsFor('# X\n\n- `cd tools`\n- From the repository root, run `node run.mjs`\n')).toEqual([
+      'warning Possible reference to missing command or file: `node run.mjs`',
+    ]);
+  });
+
+  it('keeps the id of the missing-file finding for the working-directory note', async () => {
+    const repo = makeTempRepo('promptci-dir-context-id-');
+    try {
+      writeFile(repo, 'package.json', ROOT);
+      writeFile(repo, 'tools/package.json', '{ "scripts": {} }');
+      writeFile(repo, 'AGENTS.md', '# X\n\nRun `node run.mjs`.\n');
+      const before = (await scan({ repoPath: repo })).issues.find((i) => i.category === 'command_validity');
+      writeFile(repo, 'tools/run.mjs', '');
+      const after = (await scan({ repoPath: repo })).issues.find((i) => i.category === 'command_validity');
+      expect(before?.title).toBe('Possible reference to missing command or file: `node run.mjs`');
+      expect(after?.title).toBe('Command may need a working directory: `node run.mjs`');
+      expect(after?.id).toBe(before?.id);
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
   });
 });
