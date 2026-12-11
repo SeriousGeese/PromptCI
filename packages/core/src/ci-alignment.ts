@@ -2,6 +2,9 @@ import * as crypto from 'node:crypto';
 import type { RepoContext, WorkflowCommand } from './repo-context.js';
 import type { InstructionFile, PromptCiIssue } from './types.js';
 import { fileIdPath } from './finding-id.js';
+import { extractCommands } from './command-validity.js';
+import { npmScripts, repoMapOf } from './repo-map.js';
+import { treeFor } from './repo-tree.js';
 
 /**
  * CI and Workflow Alignment Detector
@@ -150,12 +153,6 @@ const ENGLISH_FILLER_WORDS = new Set([
   'because', 'since', 'before', 'after', 'than', 'as', 'like', 'but', 'so',
 ]);
 
-
-/** An article right before the package-manager name: "an npm monorepo", "the pnpm workspace". */
-const DETERMINER_BEFORE_RE = /\b(?:a|an|the|each|every|any|your|our|this)\s+$/i;
-
-/** A `cd <dir> &&` (or `;`) earlier on the line that moves somewhere other than up or here. */
-const CD_INTO_SUBDIR_RE = /\bcd\s+(?!\.\.?(?:[\s&;|/]|$))[^\s&;|]+\s*(?:&&|;)/;
 
 /** Extracts a user-defined script name from a pm run command, or null. */
 function extractScriptName(command: string): string | null {
@@ -643,32 +640,45 @@ function checkCiPackageManagerMismatch(context: RepoContext): PromptCiIssue[] {
 
 // ── Check 3: Instructions reference a script absent from CI and manifest ────────
 
+/** `pnpm <script>` / `npm run <script>` at the start of one extracted command: the pm and the script, or null. */
+function packageScriptOf(command: string): { pm: string; script: string } | null {
+  const match = /^(pnpm|npm|yarn|bun)\s+(?:run\s+)?([a-z0-9][a-z0-9:_-]*)(?=\s|$)/i.exec(command.trim());
+  if (!match) return null;
+  const script = match[2]!.toLowerCase();
+  if (STANDARD_SUBCOMMANDS.has(script) || ENGLISH_FILLER_WORDS.has(script)) return null;
+  return { pm: match[1]!.toLowerCase(), script };
+}
+
 /**
  * Flags when an instruction file tells the agent to run a named package script
- * that appears in neither package.json nor any CI workflow.  These commands
- * would fail immediately if executed.
+ * that no package.json in the repository defines and no CI workflow runs. These
+ * commands would fail wherever they are run.
  *
  * Only applied when at least one workflow file exists (otherwise the CI-absent
- * half of the signal is meaningless).
+ * half of the signal is meaningless), and only in a repository with no root
+ * package.json: with one, manifest-consistency and command-validity judge the
+ * script against the manifest the command actually runs in.
+ *
+ * #411: commands are read the way command-validity reads them (code spans,
+ * shell fences, "run <pm> <script>" prose), so a noun after a package manager
+ * in prose ("pnpm commands", "an npm monorepo") is not a script. Whether a
+ * script exists is answered by the repository map: a script any package.json in
+ * the repository defines is not missing (a nested `ui/package.json` is where a
+ * repository without a root manifest keeps it; command-validity says when the
+ * text does not name that directory). When the map did not see the whole tree,
+ * nothing is reported.
  */
 function checkOrphanedInstructionScripts(context: RepoContext): PromptCiIssue[] {
-  const { workflows, files, packageJson, manifests } = context;
+  const { workflows, files, manifests } = context;
   if (workflows.files.length === 0) return [];
-
-  // CI3: manifest-consistency.ts's checkMissingScripts already flags any
-  // instruction reference to a script missing from package.json — regardless
-  // of whether the script is used in CI — and it runs whenever
-  // manifests.packageJson is present. Every finding THIS check produces
-  // requires that same "missing from package.json" condition (see the
-  // `!packageScripts.has(scriptName)` check below), so whenever
-  // manifest-consistency.ts is active, its check is a strict superset of
-  // this one — the same underlying gap was reported TWICE (different ids,
-  // both 'stale_instruction') whenever a workflow file also existed. Defer
-  // entirely to manifest-consistency.ts in that case; this check only adds
-  // value when there's no package.json for that detector to compare against.
+  // CI3: with a root package.json, the manifest checks own this finding.
   if (manifests.packageJson) return [];
 
-  const packageScripts = new Set(Object.keys(packageJson.scripts));
+  const map = repoMapOf(treeFor(context));
+  // A manifest the walk could not read, or never saw, may define any script.
+  if (map.incomplete || map.foreign || map.unfetched.length > 0) return [];
+  const definedAnywhere = new Set<string>();
+  for (const scripts of npmScripts(map).values()) for (const name of Object.keys(scripts)) definedAnywhere.add(name.toLowerCase());
 
   // Collect all script names CI actually runs
   const ciScriptNames = new Set<string>();
@@ -683,47 +693,39 @@ function checkOrphanedInstructionScripts(context: RepoContext): PromptCiIssue[] 
   const issues: PromptCiIssue[] = [];
 
   for (const file of files) {
-    const runRe = /\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?([a-z0-9][a-z0-9:_-]*)\b/gi;
-    let match: RegExpExecArray | null;
-    while ((match = runRe.exec(file.content)) !== null) {
-      const scriptName = match[1]!.toLowerCase();
-      // CI2: also exclude common English prose continuations — see
-      // ENGLISH_FILLER_WORDS for why this can't be fixed by requiring "run".
-      if (STANDARD_SUBCOMMANDS.has(scriptName) || ENGLISH_FILLER_WORDS.has(scriptName)) continue;
-      const lineBefore = file.content.slice(file.content.lastIndexOf('\n', match.index - 1) + 1, match.index);
-      // #372: "an npm monorepo" uses the package manager as an adjective, not a command.
-      if (DETERMINER_BEFORE_RE.test(lineBefore)) continue;
-      // #372: `cd docs && pnpm run preview` runs a script of docs/package.json, which the
-      // script-validity check resolves; the root has none to compare against here.
-      if (CD_INTO_SUBDIR_RE.test(lineBefore)) continue;
+    for (const cmd of extractCommands(file.content)) {
+      // A `cd` this cannot follow, or into a directory: the script is that directory's, judged by command-validity.
+      if (cmd.cwd === null || (cmd.cwd !== undefined && cmd.cwd !== '.')) continue;
+      const found = packageScriptOf(cmd.text);
+      if (!found) continue;
+      const scriptName = found.script;
+      if (definedAnywhere.has(scriptName) || ciScriptNames.has(scriptName)) continue;
 
-      if (!packageScripts.has(scriptName) && !ciScriptNames.has(scriptName)) {
-        const dedupeKey = `${file.path}:${scriptName}`;
-        if (reported.has(dedupeKey)) continue;
-        reported.add(dedupeKey);
+      const dedupeKey = `${file.path}:${scriptName}`;
+      if (reported.has(dedupeKey)) continue;
+      reported.add(dedupeKey);
 
-        issues.push({
-          id: issueId(`orphan-script:${fileIdPath(file)}:${scriptName}`),
-          severity: 'warning',
-          category: 'stale_instruction',
-          title: `Possible reference to missing script: \`${scriptName}\` (not in CI or package.json)`,
-          summary:
-            `The instruction file appears to tell the agent to run \`${scriptName}\`, but this ` +
-            `script does not appear in package.json and is not used in any CI workflow. ` +
-            `This command may fail if executed. Consider reviewing whether the script name is current.`,
-          filePaths: [file.path],
-          locations: [{ filePath: file.path }],
-          evidence: [
-            `Found reference to \`${scriptName}\` in ${file.path}`,
-            `Script not found in package.json scripts`,
-            `Script not found in .github/workflows/*.yml`,
-          ],
-          recommendation:
-            `Verify the script name. If it was renamed, update the instruction file. ` +
-            `If it is a new script, add it to package.json.`,
-          confidence: 0.8,
-        });
-      }
+      issues.push({
+        id: issueId(`orphan-script:${fileIdPath(file)}:${scriptName}`),
+        severity: 'warning',
+        category: 'stale_instruction',
+        title: `Possible reference to missing script: \`${scriptName}\` (not in CI or package.json)`,
+        summary:
+          `The instruction file appears to tell the agent to run \`${scriptName}\`, but no package.json in the ` +
+          `repository defines this script and no CI workflow runs it. ` +
+          `This command may fail if executed. Consider reviewing whether the script name is current.`,
+        filePaths: [file.path],
+        locations: [{ filePath: file.path, startLine: cmd.line }],
+        evidence: [
+          `Found reference to \`${scriptName}\` in ${file.path} (line ${cmd.line})`,
+          `Script not found in any package.json scripts`,
+          `Script not found in .github/workflows/*.yml`,
+        ],
+        recommendation:
+          `Verify the script name. If it was renamed, update the instruction file. ` +
+          `If it is a new script, add it to package.json.`,
+        confidence: 0.8,
+      });
     }
   }
 

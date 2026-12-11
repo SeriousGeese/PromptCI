@@ -608,4 +608,14 @@ describe('detectCiAlignment — #372 orphan-script mentions', () => {
   it('still reports a script run from the root that nothing defines', () => {
     expect(orphans('Preview the docs: `pnpm run docs:preview`')).toHaveLength(1);
   });
+
+  it('#411: does not read a noun after a package manager in prose as a script', () => {
+    expect(orphans('For setup, pnpm commands, project structure and styling, see the docs.')).toEqual([]);
+    expect(orphans('Check the pnpm workflow docs before you run anything.')).toEqual([]);
+  });
+
+  it('#411: reports the line of the command', () => {
+    const found = orphans('# Docs\n\nPreview them with `pnpm run docs:preview`.');
+    expect(found[0]!.locations?.[0]?.startLine).toBe(3);
+  });
 });

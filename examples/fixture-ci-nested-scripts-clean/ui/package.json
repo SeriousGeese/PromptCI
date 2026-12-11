@@ -1,0 +1,9 @@
+{
+  "name": "ui",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "codegen": "openapi-ts",
+    "test": "vitest run"
+  }
+}
