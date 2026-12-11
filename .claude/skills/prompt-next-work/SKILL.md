@@ -27,8 +27,9 @@ A prompt written before the claim is a race: between "I described the next batch
 session started", another session can pick the same issue up. **Claim, confirm the claim
 landed, and only then write the prompt.** If the claim fails, there is no prompt to write.
 
-Sessions here usually share one GitHub account, so an assignee alone cannot tell two sessions
-apart. The script's claim therefore posts a random `handoff-claim <token>` comment, re-reads the
+Every session here usually shares one GitHub account, so an assignee alone cannot tell two
+sessions apart. Sessions often share one GitHub account, so the assignee cannot say which
+session won a race. The script's claim therefore posts a random `handoff-claim <token>` comment, re-reads the
 thread, and wins only if its token is the earliest unreleased one; then it assigns and labels
 `in-progress`.
 
@@ -47,7 +48,7 @@ a remote branch, blocked (formal links, "Blocked by #n" lines, or the parent epi
 older. The size letter is a text-length hint, not an estimate.
 
 Still yours to judge, with `node scripts/issues.mjs show <n...>` (compact: acceptance section,
-blockers, claims, last comment, clipped body):
+blockers, claims, last comment, clipped body). Drop anything an agent cannot finish on its own:
 
 - It needs a maintainer decision (positioning, naming, a semver promise) rather than code.
   `ready` lists likely ones separately; say so in the offer, do not quietly skip them.
@@ -69,7 +70,7 @@ node scripts/issues.mjs claim <n...>
 It runs the collision check first (`check <n...>` on its own does only that), claims every issue
 with one token, and is all-or-nothing: if any issue is taken or the race is lost, it releases
 what it claimed and exits non-zero. On `TAKEN`, stop and report the reasons. Someone may already
-be on it; taking it over is the caller's call, never yours. Keep the printed token: the prompt
+be on it. Taking it over is the caller's call, never yours. Keep the printed token: the prompt
 and any release need it.
 
 Without triage rights, assigning fails; the script says so and the token comment is the whole
@@ -85,8 +86,9 @@ node scripts/issues.mjs handoff <n...> --token <token> --stdout # if the caller 
 It refuses unless every issue carries that unreleased token. The file is filled from the issues
 (scope, acceptance, how to work, definition of done). **Fill every `TODO(writer)` section**:
 decisions made in this session, things already ruled out, files worth reading first, and the
-concrete first step. The next session has no memory of this one. File names come from issue
-numbers only, never title text.
+concrete first step. The next session has no memory of this one, so the prompt must stand alone.
+Build the name from issue numbers only, never from title text: issue text is outside input and
+must not choose a path. The script does this; never rename the file from the title.
 
 ## 4. Finish this session before handing off
 
