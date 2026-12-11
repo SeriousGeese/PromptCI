@@ -1,0 +1,138 @@
+{
+  "name": "gemini-cli",
+  "set": "audit",
+  "url": "https://github.com/google-gemini/gemini-cli",
+  "commit": "47337ee168e88a99efc7a3f88fefcb539156d9e6",
+  "labels": [
+    {
+      "id": "conflict-160e5d4cc6c0",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Not a conflict.",
+      "evidence": [
+        "CONTRIBUTING.md:487",
+        "README.md:14"
+      ]
+    },
+    {
+      "id": "conflict-cf35d7826275",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Not a conflict.",
+      "evidence": [
+        "README.md:275",
+        "README.md:14"
+      ]
+    },
+    {
+      "id": "conflict-62aaaabe4444",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Same false pair as conflict-160e5d4cc6c0 (docs example advice vs.",
+      "evidence": [
+        "CONTRIBUTING.md:487",
+        "README.md:14"
+      ]
+    },
+    {
+      "id": "conflict-6d6c5c18181b",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Same false pair as conflict-cf35d7826275 (headless-mode docs link vs.",
+      "evidence": [
+        "README.md:275",
+        "README.md:14"
+      ]
+    },
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md (20 KB) is a human contributor doc no agent harness loads by default; size claim true but irrelevant to agent context.",
+      "evidence": [
+        "CONTRIBUTING.md:1",
+        "GEMINI.md:1"
+      ]
+    },
+    {
+      "id": "cmd-validity-c41b4473cf75",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "dist/gemini.js is a build output (created by npm run build); the text says the debug script runs it inside packages/cli after building.",
+      "evidence": [
+        "CONTRIBUTING.md:368",
+        "package.json:23"
+      ]
+    },
+    {
+      "id": "cmd-validity-0b75524683ca",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "True: 'prerelease:dev' is not in any package.json script (git grep finds it only in CONTRIBUTING.md:480), so the manual-publish block is stale.",
+      "evidence": [
+        "CONTRIBUTING.md:480",
+        "package.json:23"
+      ]
+    },
+    {
+      "id": "cmd-validity-5adfbf92739f",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "packages/devtools/GEMINI.md sits in packages/devtools, whose package.json defines build:client, and the same code block's 'npm run build' is that package's script.",
+      "evidence": [
+        "packages/devtools/GEMINI.md:67",
+        "packages/devtools/package.json:16"
+      ]
+    },
+    {
+      "id": "vague-366ecb4456bf",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "'other best practices' is part of a descriptive sentence about what the lint tooling detects, not guidance the agent is asked to follow.",
+      "evidence": [
+        "CONTRIBUTING.md:57"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "None of the generic practices appear as agent directives across the GEMINI.md files (reports honestly, read before edit, ask when unsure, plan first).",
+      "evidence": [
+        "GEMINI.md:63",
+        "packages/core/GEMINI.md:37"
+      ]
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Env vars are in use (README.md:149 GEMINI_API_KEY, CONTRIBUTING.md:189) and none of the GEMINI.md files says never to print or commit secrets.",
+      "evidence": [
+        "README.md:149",
+        "CONTRIBUTING.md:189",
+        "GEMINI.md:1"
+      ]
+    },
+    {
+      "id": "security-pack-no-promptci-gitignore",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "True that .gitignore lacks .promptci/, but it concerns PromptCI's own output, not agent instructions.",
+      "evidence": [
+        ".gitignore:1"
+      ]
+    },
+    {
+      "id": "negative-overload-8dfb4dac4092",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "packages/cli/GEMINI.md has several prohibitions (avoid setState, Do not implement string measurement, Avoid prop drilling, 'only define' shortcuts) among ~8-10 directives.",
+      "evidence": [
+        "packages/cli/GEMINI.md:3",
+        "packages/cli/GEMINI.md:9",
+        "packages/cli/GEMINI.md:14"
+      ]
+    }
+  ]
+}

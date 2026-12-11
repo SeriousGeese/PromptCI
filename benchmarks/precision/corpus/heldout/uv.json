@@ -1,0 +1,28 @@
+{
+  "name": "uv",
+  "set": "heldout",
+  "url": "https://github.com/astral-sh/uv",
+  "commit": "d228b22887770685ad2c1110e4d07105c0e3026a",
+  "labels": [
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md is 12.7k bytes and, as stated, is not imported.",
+      "evidence": [
+        "uv/CONTRIBUTING.md",
+        "uv/AGENTS.md:1"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "AGENTS.md has no explicit run-checks-before-done, plan-first, or ask-when-unsure rule, so most of the list holds.",
+      "evidence": [
+        "uv/AGENTS.md:1",
+        "uv/AGENTS.md:32-33"
+      ]
+    }
+  ]
+}

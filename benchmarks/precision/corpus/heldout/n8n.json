@@ -1,0 +1,1140 @@
+{
+  "name": "n8n",
+  "set": "heldout",
+  "url": "https://github.com/n8n-io/n8n",
+  "commit": "80410074f1b9279c8376260b4b8b9c97f6f2f7a2",
+  "labels": [
+    {
+      "id": "duplicate-5179d0d6df50",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Two parallel per-MCP command blocks (Linear, Notion, Context7) with different server names and URLs; the shared \"run /mcp to authenticate\" line is intentional boilerplate, not duplicated guidance.",
+      "evidence": [
+        ".claude/plugins/n8n/skills/setup-mcps/SKILL.md:50",
+        ".claude/plugins/n8n/skills/setup-mcps/SKILL.md:56"
+      ]
+    },
+    {
+      "id": "duplicate-5773497c8ab9",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Each file opens with a one-line pointer naming its own module and linking up to the parent AGENTS.md; the third file (mcp-servers) does not even share the wording.",
+      "evidence": [
+        "packages/cli/src/modules/agents/AGENTS.md:3",
+        "packages/cli/src/modules/knowledge/AGENTS.md:3",
+        "packages/modules/mcp-servers/backend/src/AGENTS.md:3"
+      ]
+    },
+    {
+      "id": "version-conflict-c7c6c8471ba8",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "docker/AGENTS.md deliberately documents both Node 24 (1.x branch pins) and Node 26 (current) in adjacent table rows; the seeding file mentions node:sqlite being built into Node 24, which is a true st…",
+      "evidence": [
+        "docker/AGENTS.md:38",
+        "docker/AGENTS.md:50",
+        "docker/AGENTS.md:51",
+        "scripts/instance-seeding/AGENTS.md:144"
+      ]
+    },
+    {
+      "id": "competing-tech-c1e63f84a420",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "nodes-base says kebab-case files and PascalCase classes (compatible); n8n-packages mention is a CLI flag alias; design-system mention is Storybook title segments.",
+      "evidence": [
+        "packages/nodes-base/AGENTS.md:174",
+        "packages/cli/src/modules/n8n-packages/CLAUDE.md:96",
+        "packages/frontend/@n8n/design-system/AGENTS.md:375"
+      ]
+    },
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Root AGENTS.md is 26,954 bytes and loaded by every session, so the size is real.",
+      "evidence": [
+        "AGENTS.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md is a human-facing doc that no harness loads by default; the finding itself says no instruction file imports it.",
+      "evidence": [
+        "CONTRIBUTING.md"
+      ]
+    },
+    {
+      "id": "context-bloat-file-31a0bb8a8229",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "packages/@n8n/engine/AGENTS.md is 9,251 bytes, above the 8k threshold; loaded when working in that package.",
+      "evidence": [
+        "packages/@n8n/engine/AGENTS.md"
+      ]
+    },
+    {
+      "id": "context-bloat-file-5999884e3cb2",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "agents module AGENTS.md is 11,375 bytes; true, nested file loaded only in that dir.",
+      "evidence": [
+        "packages/cli/src/modules/agents/AGENTS.md"
+      ]
+    },
+    {
+      "id": "context-bloat-file-365be96c45e7",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "knowledge module AGENTS.md is 29,654 bytes of very dense prose (verified by wc); genuinely large, but only loaded in that module so high is a stretch.",
+      "evidence": [
+        "packages/cli/src/modules/knowledge/AGENTS.md:9"
+      ]
+    },
+    {
+      "id": "context-bloat-file-92313651e4f1",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "design-system AGENTS.md is 14,090 bytes per scan (wc: 14,110).",
+      "evidence": [
+        "packages/frontend/@n8n/design-system/AGENTS.md"
+      ]
+    },
+    {
+      "id": "context-bloat-file-bd4a8acc0b8b",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "packages/frontend/AGENTS.md is 8,834 bytes, barely over the 8k line; low practical impact.",
+      "evidence": [
+        "packages/frontend/AGENTS.md"
+      ]
+    },
+    {
+      "id": "context-bloat-file-de555540537a",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "mcp-servers backend AGENTS.md is 16,669 bytes, including a 15-row export table.",
+      "evidence": [
+        "packages/modules/mcp-servers/backend/src/AGENTS.md"
+      ]
+    },
+    {
+      "id": "context-bloat-file-4ad12660622d",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "nodes-base AGENTS.md is 8,188 bytes, 188 over the threshold; trivial.",
+      "evidence": [
+        "packages/nodes-base/AGENTS.md"
+      ]
+    },
+    {
+      "id": "context-bloat-file-9c736a430c19",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "instance-seeding AGENTS.md is 15,394 bytes; true.",
+      "evidence": [
+        "scripts/instance-seeding/AGENTS.md"
+      ]
+    },
+    {
+      "id": "context-bloat-file-455ed6c436a8",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Summed the byte sizes of the AGENTS.md chain with wc -c (root 26,954 plus nested files) and got 35788, over Codex's 32,768 default.",
+      "evidence": [
+        "AGENTS.md",
+        "packages/frontend/AGENTS.md"
+      ]
+    },
+    {
+      "id": "context-bloat-file-f0e3416f6f58",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Summed the byte sizes of the AGENTS.md chain with wc -c (root 26,954 plus nested files) and got 35142, over Codex's 32,768 default.",
+      "evidence": [
+        "AGENTS.md",
+        "packages/nodes-base/AGENTS.md"
+      ]
+    },
+    {
+      "id": "context-bloat-file-3e7035171b68",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Summed the byte sizes of the AGENTS.md chain with wc -c (root 26,954 plus nested files) and got 42348, over Codex's 32,768 default.",
+      "evidence": [
+        "AGENTS.md",
+        "scripts/instance-seeding/AGENTS.md"
+      ]
+    },
+    {
+      "id": "context-bloat-file-f8099e317e37",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Summed the byte sizes of the AGENTS.md chain with wc -c (root 26,954 plus nested files) and got 33780, over Codex's 32,768 default.",
+      "evidence": [
+        "AGENTS.md",
+        "packages/@n8n/agents/AGENTS.md"
+      ]
+    },
+    {
+      "id": "context-bloat-file-02c0bf88e787",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Summed the byte sizes of the AGENTS.md chain with wc -c (root 26,954 plus nested files) and got 36205, over Codex's 32,768 default.",
+      "evidence": [
+        "AGENTS.md",
+        "packages/@n8n/engine/AGENTS.md"
+      ]
+    },
+    {
+      "id": "context-bloat-file-879d9c9db914",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Summed the byte sizes of the AGENTS.md chain with wc -c (root 26,954 plus nested files) and got 42709, over Codex's 32,768 default.",
+      "evidence": [
+        "AGENTS.md",
+        "packages/cli/src/modules/agents/AGENTS.md"
+      ]
+    },
+    {
+      "id": "context-bloat-file-35b39049d6f6",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Summed the byte sizes of the AGENTS.md chain with wc -c (root 26,954 plus nested files) and got 60988, over Codex's 32,768 default.",
+      "evidence": [
+        "AGENTS.md",
+        "packages/cli/src/modules/knowledge/AGENTS.md"
+      ]
+    },
+    {
+      "id": "context-bloat-file-b892e1bf34d2",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Summed the byte sizes of the AGENTS.md chain with wc -c (root 26,954 plus nested files) and got 44406, over Codex's 32,768 default.",
+      "evidence": [
+        "AGENTS.md",
+        "packages/modules/mcp-servers/backend/src/AGENTS.md"
+      ]
+    },
+    {
+      "id": "context-bloat-file-5c02e408a98f",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Summed the byte sizes of the AGENTS.md chain with wc -c (root 26,954 plus nested files) and got 34051, over Codex's 32,768 default.",
+      "evidence": [
+        "AGENTS.md",
+        "packages/quality/testing/playwright/tests/infrastructure/benchmarks/AGENTS.md"
+      ]
+    },
+    {
+      "id": "context-bloat-total",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "janitor CLAUDE.md is \"@README.md\" and the root CLAUDE.md is \"@AGENTS.md\" (12 bytes each); the imported README is 37,575 bytes plus root AGENTS.md 26,954, so about 64 KB loads every turn in that direc…",
+      "evidence": [
+        "packages/quality/testing/janitor/CLAUDE.md:1",
+        "CLAUDE.md:1"
+      ]
+    },
+    {
+      "id": "stale-45d4d5b38489",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Matched \"Node\" at end of a line followed by \"1.\" of a numbered list (\"Node\\r\\n1\"); there is no Node 16 reference.",
+      "evidence": [
+        "packages/nodes-base/AGENTS.md:114",
+        "packages/nodes-base/AGENTS.md:115"
+      ]
+    },
+    {
+      "id": "cmd-validity-54b8016bed8b",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`./types.ts` is relative to the AGENTS.md; packages/frontend/editor-ui/src/app/stores/workflowDocument/types.ts exists (git ls-files).",
+      "evidence": [
+        "packages/frontend/editor-ui/src/app/stores/workflowDocument/AGENTS.md:37"
+      ]
+    },
+    {
+      "id": "cmd-validity-932bc06aea9e",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The AGENTS.md lives inside packages/quality/testing/playwright, whose package.json defines \"test:unit\" (line 49); an agent working there runs it from there.",
+      "evidence": [
+        "packages/quality/testing/playwright/tests/infrastructure/benchmarks/AGENTS.md:31",
+        "packages/quality/testing/playwright/package.json:49"
+      ]
+    },
+    {
+      "id": "manifest-node-version-mismatch:docker/AGENTS.md:24",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The Node 24 mentions are rows for the 1.x branch builder images; the same table lists the Node 26 rows.",
+      "evidence": [
+        "docker/AGENTS.md:38",
+        "docker/AGENTS.md:50",
+        "docker/AGENTS.md:51"
+      ]
+    },
+    {
+      "id": "manifest-node-version-mismatch:packages/nodes-base/AGENTS.md:1",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "\"Node 1\" is a parse artifact from a line ending in \"Node\" followed by a numbered list item \"1.\"; no Node version is stated.",
+      "evidence": [
+        "packages/nodes-base/AGENTS.md:114",
+        "packages/nodes-base/AGENTS.md:115"
+      ]
+    },
+    {
+      "id": "manifest-node-version-mismatch:scripts/instance-seeding/AGENTS.md:24",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Line 144 says node:sqlite is built into Node 24; true and not a required version, and Node 26 satisfies it.",
+      "evidence": [
+        "scripts/instance-seeding/AGENTS.md:144"
+      ]
+    },
+    {
+      "id": "manifest-package-manager-mismatch",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "CONTRIBUTING.md uses npm only to install pnpm globally (line 96) and for windows-build-tools (line 128), and says to use pnpm everywhere else.",
+      "evidence": [
+        "CONTRIBUTING.md:96",
+        "CONTRIBUTING.md:101",
+        "CONTRIBUTING.md:128",
+        "AGENTS.md:13"
+      ]
+    },
+    {
+      "id": "vague-653959b9a774",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The \"TypeScript Best Practices\" section is a list of concrete rules (e.g.",
+      "evidence": [
+        "AGENTS.md:237"
+      ]
+    },
+    {
+      "id": "vague-7d07dc3a3254",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The \"Best Practices\" section holds concrete rules (never use any, use NodeOperationError, support continueOnFail).",
+      "evidence": [
+        "packages/nodes-base/AGENTS.md:128",
+        "packages/nodes-base/AGENTS.md:131"
+      ]
+    },
+    {
+      "id": "dead-ref-be49f70dd5f2",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": ".claude/plugins/n8n/skills/create-pr is a git symlink (mode 120000) to .agents/skills/create-pr, so skills/create-pr/SKILL.md resolves relative to the plugin dir.",
+      "evidence": [
+        ".claude/plugins/n8n/README.md:14"
+      ]
+    },
+    {
+      "id": "dead-ref-fc7ec7ac3137",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Prose says standalone `.claude/skills/` entries cannot be namespaced; it is an explanation, not a path the agent is told to use.",
+      "evidence": [
+        ".claude/plugins/n8n/README.md:63"
+      ]
+    },
+    {
+      "id": "dead-ref-61102eca274c",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Line 315 links packages/@n8n/db/AGENTS.md, which exists; the scope \"@\" and \"packages/\" were mis-parsed.",
+      "evidence": [
+        "AGENTS.md:315"
+      ]
+    },
+    {
+      "id": "dead-ref-0b478641ddc7",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Line 355 gives packages/@n8n/eslint-config/src/configs/encryption-boundary.ts, which exists (git ls-files).",
+      "evidence": [
+        "AGENTS.md:355"
+      ]
+    },
+    {
+      "id": "dead-ref-5f0622d2f3f8",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "All three lines write packages/@n8n/module-cli/frontend-module-guide.md in full; the file exists.",
+      "evidence": [
+        "AGENTS.md:436",
+        "packages/frontend/AGENTS.md:35",
+        "packages/modules/AGENTS.md:9"
+      ]
+    },
+    {
+      "id": "dead-ref-34d31dca8b4d",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Table cell is relative to docker/images/; docker/images/node-pc/check-v8-patches.js exists (the finding even names it).",
+      "evidence": [
+        "docker/AGENTS.md:49"
+      ]
+    },
+    {
+      "id": "dead-ref-121d2a4a5db4",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Conditional \"may use .agents/specs/\"; the directory is created on demand by the spec-driven-development skill (\"Specs live in .agents/specs/\"), no spec exists yet.",
+      "evidence": [
+        "packages/@n8n/agents/AGENTS.md:145",
+        ".agents/skills/spec-driven-development/SKILL.md:8"
+      ]
+    },
+    {
+      "id": "dead-ref-bd956cd5083d",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Line 72 reads packages/@n8n/db/src/migrations/migration-types.ts, which exists.",
+      "evidence": [
+        "packages/@n8n/db/AGENTS.md:72"
+      ]
+    },
+    {
+      "id": "dead-ref-06c6caa32a82",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Line 74 reads packages/@n8n/backend-test-utils/MIGRATION_TESTING.md, which exists.",
+      "evidence": [
+        "packages/@n8n/db/AGENTS.md:74"
+      ]
+    },
+    {
+      "id": "dead-ref-304d6da8b6c1",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`@n8n/api-types/...` is the workspace package shorthand; packages/@n8n/api-types/src/dto/packages/import-package-request.dto.ts exists.",
+      "evidence": [
+        "packages/cli/src/modules/n8n-packages/CLAUDE.md:85"
+      ]
+    },
+    {
+      "id": "dead-ref-a33a205d5a3b",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Same scope shorthand; packages/@n8n/api-types/src/dto/packages/export-package-request.dto.ts exists.",
+      "evidence": [
+        "packages/cli/src/modules/n8n-packages/CLAUDE.md:104"
+      ]
+    },
+    {
+      "id": "dead-ref-5ccf7d3d39eb",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Listed under the \"packages/@n8n/cli/\" step, so docs/commands/package.md is relative to that package; packages/@n8n/cli/docs/commands/package.md exists.",
+      "evidence": [
+        "packages/cli/src/modules/n8n-packages/CLAUDE.md:93",
+        "packages/cli/src/modules/n8n-packages/CLAUDE.md:97"
+      ]
+    },
+    {
+      "id": "dead-ref-0ce0f429cd56",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Line 88 gives packages/frontend/@n8n/design-system/src/components/N8nIcon/icons.ts, which exists.",
+      "evidence": [
+        "packages/frontend/AGENTS.md:88"
+      ]
+    },
+    {
+      "id": "dead-ref-ea867a7d4a4b",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Line 95 names packages/frontend/@n8n/i18n/src/locales/en.json; the scanner truncated .json to .js.",
+      "evidence": [
+        "packages/frontend/AGENTS.md:95"
+      ]
+    },
+    {
+      "id": "dead-ref-3bb79bed6169",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Line 96 gives packages/frontend/@n8n/design-system/src/locale/lang/en.ts, which exists.",
+      "evidence": [
+        "packages/frontend/AGENTS.md:96"
+      ]
+    },
+    {
+      "id": "dead-ref-6b79de762c88",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Line 155 gives packages/frontend/@n8n/design-system/AGENTS.md, which exists.",
+      "evidence": [
+        "packages/frontend/AGENTS.md:155"
+      ]
+    },
+    {
+      "id": "dead-ref-bc020d6f23dd",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`@n8n/composables/useToast` is an npm package subpath import specifier, not a filesystem path.",
+      "evidence": [
+        "packages/frontend/AGENTS.md:48"
+      ]
+    },
+    {
+      "id": "dead-ref-4b2d81a0d87f",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`@n8n/design-system/no-direct-component-imports` is an ESLint rule name, not a file.",
+      "evidence": [
+        "packages/frontend/AGENTS.md:61"
+      ]
+    },
+    {
+      "id": "dead-ref-d7ae2d8c2a29",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`@n8n/design-system/legacy` is a package export subpath, not a file path.",
+      "evidence": [
+        "packages/frontend/AGENTS.md:66"
+      ]
+    },
+    {
+      "id": "dead-ref-5c860e506237",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`@n8n/frontend-constants/durations` is a package subpath import, not a file path.",
+      "evidence": [
+        "packages/frontend/AGENTS.md:101"
+      ]
+    },
+    {
+      "id": "dead-ref-9eaec4203dbd",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`item.json` is the runtime property of incoming workflow items, not a file.",
+      "evidence": [
+        "packages/nodes-base/AGENTS.md:143"
+      ]
+    },
+    {
+      "id": "dead-ref-62ebd5ddfbef",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`nodes/YourService/` is a placeholder in a \"creating a new node\" template.",
+      "evidence": [
+        "packages/nodes-base/AGENTS.md:115"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "unclear",
+      "severityFit": "ok",
+      "reason": "Judged over 53 files.",
+      "evidence": [
+        ".claude/plugins/n8n/agents/developer.md:36"
+      ]
+    },
+    {
+      "id": "do-not-edit-19da1d328ce4",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The \"Do not change the Design System ...",
+      "evidence": [
+        "packages/frontend/editor-ui/src/features/agents/AGENTS.md:7"
+      ]
+    },
+    {
+      "id": "do-not-edit-56c1833a90d2",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "\"Do not change benchmark methods during a path migration\" is a content rule, not a do-not-edit header on the file.",
+      "evidence": [
+        "packages/quality/efficiency/AGENTS.md:6"
+      ]
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "No general never-print-or-commit-secrets instruction exists; the nearest is a narrow \"never put secrets in a command\" in the telemetry section.",
+      "evidence": [
+        "AGENTS.md:26"
+      ]
+    },
+    {
+      "id": "security-pack-15191efc84f3",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "knowledge/AGENTS.md documents the upload boundary (allowed extensions, upload middleware and validateUploadMetadata, size limits); the claim of no documentation is false.",
+      "evidence": [
+        "packages/cli/src/modules/knowledge/AGENTS.md:9",
+        "packages/cli/src/modules/knowledge/AGENTS.md:42"
+      ]
+    },
+    {
+      "id": "prompt-cache-large-table-95b6119cb915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The mcp-servers AGENTS.md has a 15-row export table, always loaded in that directory; true, info-level.",
+      "evidence": [
+        "packages/modules/mcp-servers/backend/src/AGENTS.md:71"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-2012eb3f8b3f",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/agent-design-language/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-5727cc9c36fb",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/backend-docs-refresh/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-728c788edee7",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/community-pr-readiness-check/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-ca167d395e9f",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/content-design/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-75d44dcb2cc6",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/conventions/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-1c8e3f3fa3f2",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/create-agent-builder-eval/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-8d99b541026d",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/create-agent-runtime-eval/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-0f5b799549d7",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/create-community-node-lint-rule/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-27702c1d965e",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/create-instance-ai-eval/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-3b809da9305d",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/create-issue/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-459588f39b6d",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/create-pr/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-a7d5a5e97433",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/create-skill/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-78db7e44bcb5",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`scripts/foo.py` is an illustrative example in the skill-authoring guidance about forward slashes.",
+      "evidence": [
+        ".agents/skills/create-skill/SKILL.md:74"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-f7dfbb60e866",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/db-migrations/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-159f3229cc8c",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Text says sqlite/index.ts is a gitignored build artifact generated from files on disk; absence from git is the point.",
+      "evidence": [
+        ".agents/skills/db-migrations/SKILL.md:154"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-545b9aa4ed59",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Same sentence: postgresdb/index.ts is a gitignored generated artifact.",
+      "evidence": [
+        ".agents/skills/db-migrations/SKILL.md:154"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-09a6fa8d9ea6",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The generator exists at packages/@n8n/db/scripts/generate-migration-index.mjs; the skill gives a package-relative path.",
+      "evidence": [
+        ".agents/skills/db-migrations/SKILL.md:154"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-be3539587c70",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/env-var-docs/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-c151fd26f089",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/experiments/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-c696ec58ea74",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/gh-stack/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-8adf868f6d61",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/human-like-code-review/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-da75bbe271a5",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/linear-issue/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-d3aa56d1fbb0",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/loom-transcript/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-0d0f5db61c93",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/migrate-module/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-9f1598f8e0b4",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/nathan/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-9c53d5b192d2",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/node-add-oauth/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-2f08f164681c",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/protect-endpoints/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-a7fd7b515aa9",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The skill points at packages/frontend/editor-ui/src/features/roles/project/projectRoleScopes.ts, which no longer exists; the file moved to packages/modules/roles/frontend/src/project/projectRoleScope…",
+      "evidence": [
+        ".agents/skills/protect-endpoints/SKILL.md:75"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-c6bf3ad85221",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/prototype-design/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-1892bc3c98be",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/public-api/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-544d6b7a3a63",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/reproduce-bug/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-4fd6ed196863",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`path/to/file.ts` is a template placeholder in the bug report format.",
+      "evidence": [
+        ".agents/skills/reproduce-bug/SKILL.md:124"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-7598fd3bb8b4",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`path/to/test/file.test.ts` is a template placeholder.",
+      "evidence": [
+        ".agents/skills/reproduce-bug/SKILL.md:127"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-37459998d558",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/spec-driven-development/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-7903b99988d5",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/telemetry/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-5db3151f8fac",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/testmax-assistant-ui/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-cdc2ffa64367",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/testmax-n8n-ai/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-0d8b2ccdb383",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "judge/summary-blind.txt is an output the eval run writes into its run folder at run time, described in the skill, not a bundled file.",
+      "evidence": [
+        ".agents/skills/testmax-n8n-ai/SKILL.md:226"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-01abc7596d89",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "iai/screen.webm is an output the eval run writes into its run folder at run time, described in the skill, not a bundled file.",
+      "evidence": [
+        ".agents/skills/testmax-n8n-ai/SKILL.md:296"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-52059b2d0ece",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "judge/blind-map.json is an output the eval run writes into its run folder at run time, described in the skill, not a bundled file.",
+      "evidence": [
+        ".agents/skills/testmax-n8n-ai/SKILL.md:547"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-08b69796b4cd",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "iai/run.json is an output the eval run writes into its run folder at run time, described in the skill, not a bundled file.",
+      "evidence": [
+        ".agents/skills/testmax-n8n-ai/SKILL.md:644"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-cfdbc18ac52e",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "codex/requests.jsonl is an output the eval run writes into its run folder at run time, described in the skill, not a bundled file.",
+      "evidence": [
+        ".agents/skills/testmax-n8n-ai/SKILL.md:684"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-c47b5ae0090d",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/ui-review/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-53b8949bc107",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".agents/skills/unit-testing/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-fd32380f4a2e",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontmatter name is `n8n:<dir>` while the directory is `<dir>` (checked all 33 by reading each SKILL.md).",
+      "evidence": [
+        ".claude/plugins/n8n/skills/setup-mcps/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-missing-script-48b5292a238f",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The snippet does `cd`/runs from packages/@n8n/instance-ai, where evaluations/data/agents/index.ts exists (git ls-files).",
+      "evidence": [
+        ".agents/skills/create-agent-builder-eval/SKILL.md:311",
+        ".agents/skills/create-agent-builder-eval/SKILL.md:315"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-missing-script-dbcde85cf813",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The block starts with `cd packages/@n8n/instance-ai`; evaluations/data/workflows/index.ts and agents/index.ts both exist there.",
+      "evidence": [
+        ".agents/skills/create-instance-ai-eval/SKILL.md:996",
+        ".agents/skills/create-instance-ai-eval/SKILL.md:998"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-credential-exfil-16f3ba501ca4",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "common.py copies os.environ into the env of the local n8n instance it launches, and urllib is only used for a localhost /healthz readiness poll.",
+      "evidence": [
+        ".agents/skills/testmax-assistant-ui/scripts/common.py:48",
+        ".agents/skills/testmax-assistant-ui/scripts/common.py:130"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-credential-exfil-2b8db41c4512",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "n8n_api.py merges .env.local and os.environ for config and talks to a local n8n REST API (default http://localhost:5678) with the user login; that is its stated purpose, not exfiltration.",
+      "evidence": [
+        ".agents/skills/testmax-n8n-ai/scripts/n8n_api.py:14",
+        ".agents/skills/testmax-n8n-ai/scripts/n8n_api.py:52"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-permission-bypass-d8f86d90b9c3",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "run_cli_builder.py does pass --permission-mode bypassPermissions, but only for an opt-in \"default\" tools mode that its comment restricts to a container; the default is dontAsk with an allowlist.",
+      "evidence": [
+        ".agents/skills/testmax-n8n-ai/scripts/run_cli_builder.py:87",
+        ".agents/skills/testmax-n8n-ai/scripts/run_cli_builder.py:90"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-permission-bypass-402ae9ed7894",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "SKILL.md documents COMPARE_CLAUDE_TOOLS=default with bypassPermissions, in the container-only eval harness, as an opt-in; true but intentional and documented.",
+      "evidence": [
+        ".agents/skills/testmax-n8n-ai/SKILL.md:666",
+        ".agents/skills/testmax-n8n-ai/SKILL.md:668"
+      ]
+    },
+    {
+      "id": "negative-overload-5f9b5ccf55dd",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The file is mostly architectural prohibitions (must not import typeorm, do not add baseline entries) so the proportion holds; most are paired with a positive alternative.",
+      "evidence": [
+        "packages/@n8n/db/AGENTS.md"
+      ]
+    },
+    {
+      "id": "negative-overload-d0a66b6fe391",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The file is mostly architectural prohibitions (must not import typeorm, do not add baseline entries) so the proportion holds; most are paired with a positive alternative.",
+      "evidence": [
+        "packages/@n8n/engine/AGENTS.md"
+      ]
+    },
+    {
+      "id": "negative-overload-762cf39acca7",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The file is mostly architectural prohibitions (must not import typeorm, do not add baseline entries) so the proportion holds; most are paired with a positive alternative.",
+      "evidence": [
+        "packages/cli/AGENTS.md"
+      ]
+    },
+    {
+      "id": "negative-overload-209983489581",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The cited \"negative directives\" are descriptions of module behaviour (\"The read takes only the first ...",
+      "evidence": [
+        "packages/cli/src/modules/knowledge/AGENTS.md:9",
+        "packages/cli/src/modules/knowledge/AGENTS.md:26"
+      ]
+    },
+    {
+      "id": "negative-overload-74045e7513eb",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The file is mostly architectural prohibitions (must not import typeorm, do not add baseline entries) so the proportion holds; most are paired with a positive alternative.",
+      "evidence": [
+        "packages/cli/src/modules/n8n-packages/CLAUDE.md"
+      ]
+    },
+    {
+      "id": "buried-critical-8612715b603d",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "AGENTS.md is 499 lines and key constraints (must not import typeorm line 262, never expose driver type 283) are in the bottom half.",
+      "evidence": [
+        "AGENTS.md:262",
+        "AGENTS.md:283"
+      ]
+    },
+    {
+      "id": "buried-critical-0fbf49115cda",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "159-line file; \"Never commit it\" (line 117) is a real late rule but line 84 \"User code never touches raw API keys\" is descriptive, so the count is padded.",
+      "evidence": [
+        "packages/@n8n/agents/AGENTS.md:84",
+        "packages/@n8n/agents/AGENTS.md:117"
+      ]
+    },
+    {
+      "id": "buried-critical-8b532e063393",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "157-line file; lines 84-107 hold real boundary rules (never import from, arrows point inward) in the bottom half.",
+      "evidence": [
+        "packages/@n8n/engine/AGENTS.md:84",
+        "packages/@n8n/engine/AGENTS.md:90"
+      ]
+    },
+    {
+      "id": "buried-critical-88436b186431",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "114-line file; line 88 \"Never return apply methods\" is a real late rule; line 61 is a fragment of explanatory prose.",
+      "evidence": [
+        "packages/frontend/editor-ui/src/app/stores/workflowDocument/AGENTS.md:61",
+        "packages/frontend/editor-ui/src/app/stores/workflowDocument/AGENTS.md:88"
+      ]
+    }
+  ]
+}

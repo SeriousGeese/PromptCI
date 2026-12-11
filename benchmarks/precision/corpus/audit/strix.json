@@ -1,0 +1,169 @@
+{
+  "name": "strix",
+  "set": "audit",
+  "url": "https://github.com/usestrix/strix",
+  "commit": "3ff18754375a68d5dc8a9898a169a52d39702498",
+  "labels": [
+    {
+      "id": "duplicate-9bdfc81410a3",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Line 9 is the README H1 project title and line 44 is the Overview section beneath it; a title is not a duplicate of its own overview.",
+      "evidence": [
+        "README.md:9",
+        "README.md:44"
+      ]
+    },
+    {
+      "id": "duplicate-4bd4a0b895a8",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The H1 title \"Strix\" vs the \"Strix Cloud\" section (managed platform pitch) are different topics matched only by a shared word prefix.",
+      "evidence": [
+        "README.md:9",
+        "README.md:120"
+      ]
+    },
+    {
+      "id": "context-bloat-file-8ec9a00bfd09",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "README.md is 18,983 chars, so the number is true, but the finding itself says no agent loads it and it costs nothing; no agent-instruction problem.",
+      "evidence": [
+        "README.md:1"
+      ]
+    },
+    {
+      "id": "missing-context-c1fbb98b2eea",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Instruction files reference no JWT, TLS or signing keys.",
+      "evidence": [
+        "AGENTS.md:53",
+        "AGENTS.md:51"
+      ]
+    },
+    {
+      "id": "dead-ref-c2d4a34d8157",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "run.json is an artifact Strix writes into strix_runs/<run-name>/ at run time; AGENTS.md says exactly that.",
+      "evidence": [
+        "AGENTS.md:36",
+        "AGENTS.md:37"
+      ]
+    },
+    {
+      "id": "dead-ref-cfa8c3626e9c",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "penetration_test_report.md is listed as an output artifact under strix_runs/<run-name>/, generated at run time.",
+      "evidence": [
+        "AGENTS.md:37"
+      ]
+    },
+    {
+      "id": "dead-ref-5eb9d9ee2df0",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "vulnerabilities.json is a run-time output artifact in strix_runs/<run-name>/, not a repo file.",
+      "evidence": [
+        "AGENTS.md:37"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Only 3 files were searched (skills were not).",
+      "evidence": [
+        "skills/api-security-testing/SKILL.md:29",
+        "skills/application-security-testing/SKILL.md:58",
+        "skills/find-security-vulnerabilities-in-code/SKILL.md:36",
+        "AGENTS.md:36"
+      ]
+    },
+    {
+      "id": "security-pack-no-promptci-gitignore",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "Same artifact: .promptci/ exists only because we scanned the checkout; the repo does not use PromptCI, so a missing ignore entry is not a repo defect.",
+      "evidence": [
+        ".gitignore:1"
+      ]
+    },
+    {
+      "id": "go-missing-testing-commands",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The repo has a real Go TUI (strix/interface/tui, 60 .go files) with `make tui-test` (go test -race) and `make tui-lint`, but AGENTS.md says only \"Tests: uv run pytest\" and `make check-all`, which exc…",
+      "evidence": [
+        "AGENTS.md:65",
+        "AGENTS.md:66",
+        "Makefile:99",
+        "Makefile:100",
+        "Makefile:68"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-d4ac0ea92d4d",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The skill tells the agent to create .github/workflows/security.yml (\"Create `.github/workflows/security.yml`\"); it is a file to be written in the user repo, not a bundled file.",
+      "evidence": [
+        "skills/ci-security-scanning-with-strix/SKILL.md:26"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-a09951b908b6",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "openrouter/z-ai/glm-5.3 is a LiteLLM model id used as the STRIX_LLM value, not a path.",
+      "evidence": [
+        "skills/ci-security-scanning-with-strix/SKILL.md:66",
+        "AGENTS.md:31"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-remote-exec-5a96a7ae5cfe",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The skill does instruct `curl -sSL https://strix.ai/install | bash` (lines 44, 91, 127) with no checksum, so the claim is true and the agent would run it.",
+      "evidence": [
+        "skills/ci-security-scanning-with-strix/SKILL.md:44",
+        "skills/ci-security-scanning-with-strix/SKILL.md:91",
+        "skills/ci-security-scanning-with-strix/SKILL.md:127"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-remote-exec-4814cb923436",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Line 16 tells the agent to install via curl | bash from strix.ai.",
+      "evidence": [
+        "skills/managed-pentesting-with-strix/SKILL.md:16"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-remote-exec-393fb5fa0131",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Line 46 offers curl | bash with a pipx alternative on the same line.",
+      "evidence": [
+        "skills/penetration-testing-with-strix/SKILL.md:46"
+      ]
+    },
+    {
+      "id": "negative-overload-f5b5be78928d",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The cited \"negative directives\" are descriptive statements about CLI behaviour (\"Workspace switching ...",
+      "evidence": [
+        "AGENTS.md:50",
+        "AGENTS.md:51",
+        "AGENTS.md:33",
+        "AGENTS.md:60"
+      ]
+    }
+  ]
+}

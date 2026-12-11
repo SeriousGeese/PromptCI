@@ -1,0 +1,152 @@
+{
+  "name": "elysia",
+  "set": "audit",
+  "url": "https://github.com/elysiajs/elysia",
+  "commit": "e212071ad4197cadcb9d95027ba8b9d1dea9dd20",
+  "labels": [
+    {
+      "id": "duplicate-4ec409f72f3e",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "AGENTS.md and CLAUDE.md are byte-identical (diff reports no difference).",
+      "evidence": [
+        "AGENTS.md:1-75",
+        "CLAUDE.md:1-75"
+      ]
+    },
+    {
+      "id": "migrate-claude-md-mirror-2d5d10cfc503",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Files are identical (true), but the advice to delete CLAUDE.md rests on \"Claude Code reads AGENTS.md when there is no CLAUDE.md\".",
+      "evidence": [
+        "CLAUDE.md:1-75",
+        "AGENTS.md:1-75",
+        "ruff CLAUDE.md:1 (@AGENTS.md import, for comparison)"
+      ]
+    },
+    {
+      "id": "missing-context-de4eb8572d87",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The claim is that no instruction file documents install, build or test commands, but CONTRIBUTING.md (one of the files the finding lists as scanned) gives `bun install`, `bun run dev`, `bun test` and…",
+      "evidence": [
+        "CONTRIBUTING.md:16",
+        "CONTRIBUTING.md:17",
+        "CONTRIBUTING.md:23",
+        "CONTRIBUTING.md:31"
+      ]
+    },
+    {
+      "id": "missing-context-57a2b147e686",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "True that no instruction file mentions auth, secrets, keys or input validation.",
+      "evidence": [
+        "AGENTS.md:1-75",
+        "CONTRIBUTING.md",
+        "SECURITY.md (git ls-files)"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Four of the five claimed absences are present in plain English: \"Loop until verified\" (verification loop), \"Fail loud ...",
+      "evidence": [
+        "AGENTS.md:26",
+        "AGENTS.md:71-75",
+        "AGENTS.md:50-53",
+        "AGENTS.md:18-22",
+        "AGENTS.md:5-10"
+      ]
+    },
+    {
+      "id": "per-file-behavior-5cfe44bab292",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "CLAUDE.md has all four named behaviours: verification loop (Rule 4), honesty/fail loud (Rule 12), scope control (Rule 3, \"Touch only what you must\"), read before edit (Rule 8).",
+      "evidence": [
+        "CLAUDE.md:24-28",
+        "CLAUDE.md:71-75",
+        "CLAUDE.md:18-22",
+        "CLAUDE.md:50-53"
+      ]
+    },
+    {
+      "id": "ci-align-b12cf14b5fc6",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "CI runs `bun run build` (tsup plus a tsc declaration build per build.ts) and no instruction file mentions `build`; CONTRIBUTING only names `bun run test` and `bun run dev`.",
+      "evidence": [
+        ".github/workflows/ci.yml:25",
+        ".github/workflows/publish.yml:41",
+        "package.json:187",
+        "CONTRIBUTING.md:16-31"
+      ]
+    },
+    {
+      "id": "security-pack-no-promptci-gitignore",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "True that .gitignore has no .promptci entry, but this is hygiene for the scanner's own output (the .promptci/ folder here is from our scan) and says nothing about agent instructions.",
+      "evidence": [
+        ".gitignore"
+      ]
+    },
+    {
+      "id": "action-pin-79c22969aced",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "CI supply-chain hygiene: actions/checkout@v4 and oven-sh/setup-bun@v1 are tag refs.",
+      "evidence": [
+        ".github/workflows/ci.yml:14",
+        ".github/workflows/ci.yml:17"
+      ]
+    },
+    {
+      "id": "action-pin-ded42f89a603",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "CI supply-chain hygiene in the publish workflow (tag refs).",
+      "evidence": [
+        ".github/workflows/publish.yml:24",
+        ".github/workflows/publish.yml:27",
+        ".github/workflows/publish.yml:32"
+      ]
+    },
+    {
+      "id": "typescript-missing-typecheck-guidance",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Claims no instruction file leads to a type check, but CONTRIBUTING.md:31 asks contributors to run `bun run test`, and that script is `test:functionality && test:types && test:node`, where test:types…",
+      "evidence": [
+        "CONTRIBUTING.md:31",
+        "package.json:180",
+        "package.json:183"
+      ]
+    },
+    {
+      "id": "negative-overload-f5b5be78928d",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The quoted prohibitions are real (AGENTS.md:21, 22, 27) and prohibitions are a large share of the directives.",
+      "evidence": [
+        "AGENTS.md:21",
+        "AGENTS.md:22",
+        "AGENTS.md:27"
+      ]
+    },
+    {
+      "id": "negative-overload-284e87966b65",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Same as the AGENTS.md hit: CLAUDE.md is an identical copy, so the same quotes and share apply.",
+      "evidence": [
+        "CLAUDE.md:21",
+        "CLAUDE.md:22",
+        "CLAUDE.md:27"
+      ]
+    }
+  ]
+}

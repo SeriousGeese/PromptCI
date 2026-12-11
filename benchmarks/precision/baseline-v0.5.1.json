@@ -1,0 +1,5154 @@
+{
+  "schemaVersion": 1,
+  "core": {
+    "version": "0.5.1",
+    "label": "v0.5.1 (4ff1632)"
+  },
+  "sets": {
+    "audit": {
+      "role": "train",
+      "scored": {
+        "right": 24,
+        "wrong": 4,
+        "off_topic": 2,
+        "unclear": 0,
+        "unlabelled": 1,
+        "total": 31
+      },
+      "all": {
+        "right": 44,
+        "wrong": 30,
+        "off_topic": 15,
+        "unclear": 0,
+        "unlabelled": 1,
+        "total": 90
+      },
+      "checks": {
+        "agent-practice": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 3,
+            "wrong": 7,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 10
+          }
+        },
+        "ai-config-mcp-unpinned-launch": {
+          "scored": {
+            "right": 5,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 5
+          },
+          "all": {
+            "right": 5,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 5
+          }
+        },
+        "ai-config-skill-dead-ref": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "buried-critical": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "ci-align": {
+          "scored": {
+            "right": 1,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 1,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "cmd-validity": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 1,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "context-bloat-file": {
+          "scored": {
+            "right": 7,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 7
+          },
+          "all": {
+            "right": 10,
+            "wrong": 0,
+            "off_topic": 8,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 18
+          }
+        },
+        "context-bloat-total": {
+          "scored": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "dead-ref": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 6,
+            "wrong": 3,
+            "off_topic": 3,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 12
+          }
+        },
+        "duplicate": {
+          "scored": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 2,
+            "wrong": 4,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 6
+          }
+        },
+        "go-missing-testing-commands": {
+          "scored": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "migrate-claude-md-mirror": {
+          "scored": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "missing-context": {
+          "scored": {
+            "right": 2,
+            "wrong": 0,
+            "off_topic": 1,
+            "unclear": 0,
+            "unlabelled": 1,
+            "total": 4
+          },
+          "all": {
+            "right": 2,
+            "wrong": 0,
+            "off_topic": 1,
+            "unclear": 0,
+            "unlabelled": 1,
+            "total": 4
+          }
+        },
+        "negative-overload": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 4,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 6
+          }
+        },
+        "per-file-behavior": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 1,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 3
+          }
+        },
+        "security-pack": {
+          "scored": {
+            "right": 2,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 3
+          },
+          "all": {
+            "right": 2,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 3
+          }
+        },
+        "skill-supply-chain-remote-exec": {
+          "scored": {
+            "right": 3,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 3
+          },
+          "all": {
+            "right": 3,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 3
+          }
+        },
+        "skill-supply-chain-unpinned-remote-dep": {
+          "scored": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "skill-supply-chain-unscanned-files": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 1,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 1,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "stale": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "typescript-missing-typecheck-guidance": {
+          "scored": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "vague": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 0,
+            "wrong": 5,
+            "off_topic": 1,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 6
+          }
+        }
+      },
+      "repos": {
+        "biome": {
+          "commit": "025a9d7182bee97727a2094b9e3c2b77c721922b",
+          "healthScore": 96,
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 2,
+            "unclear": 0,
+            "unlabelled": 1,
+            "total": 3
+          },
+          "all": {
+            "right": 1,
+            "wrong": 2,
+            "off_topic": 3,
+            "unclear": 0,
+            "unlabelled": 1,
+            "total": 7
+          },
+          "findings": [
+            [
+              "duplicate-feaa89b4f268",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "context-bloat-file-3f454a98e586",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "missing-context-57a2b147e686",
+              "off_topic",
+              "scored"
+            ],
+            [
+              "missing-context-fb9da861bdb8",
+              "unlabelled",
+              "scored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "skill-supply-chain-unscanned-files-569a76c484a6",
+              "off_topic",
+              "scored"
+            ],
+            [
+              "negative-overload-f5b5be78928d",
+              "right",
+              "unscored"
+            ]
+          ]
+        },
+        "compose": {
+          "commit": "f45c4590a355d5beb880f302c0293894624b918d",
+          "healthScore": 100,
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 1,
+            "wrong": 4,
+            "off_topic": 2,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 7
+          },
+          "findings": [
+            [
+              "context-bloat-file-3f454a98e586",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "vague-4863966d7db2",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "vague-feb916a5a496",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "vague-d646784df3d3",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "per-file-behavior-5cfe44bab292",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "buried-critical-8612715b603d",
+              "right",
+              "unscored"
+            ]
+          ]
+        },
+        "elysia": {
+          "commit": "e212071ad4197cadcb9d95027ba8b9d1dea9dd20",
+          "healthScore": 89,
+          "scored": {
+            "right": 4,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 5
+          },
+          "all": {
+            "right": 6,
+            "wrong": 3,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 9
+          },
+          "findings": [
+            [
+              "duplicate-4ec409f72f3e",
+              "right",
+              "scored"
+            ],
+            [
+              "migrate-claude-md-mirror-2d5d10cfc503",
+              "right",
+              "scored"
+            ],
+            [
+              "missing-context-57a2b147e686",
+              "right",
+              "scored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "per-file-behavior-5cfe44bab292",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ci-align-b12cf14b5fc6",
+              "right",
+              "scored"
+            ],
+            [
+              "typescript-missing-typecheck-guidance",
+              "wrong",
+              "scored"
+            ],
+            [
+              "negative-overload-f5b5be78928d",
+              "right",
+              "unscored"
+            ],
+            [
+              "negative-overload-284e87966b65",
+              "right",
+              "unscored"
+            ]
+          ]
+        },
+        "gemini-cli": {
+          "commit": "47337ee168e88a99efc7a3f88fefcb539156d9e6",
+          "healthScore": 97,
+          "scored": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 3,
+            "wrong": 1,
+            "off_topic": 2,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 6
+          },
+          "findings": [
+            [
+              "context-bloat-file-3f454a98e586",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "cmd-validity-0b75524683ca",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "vague-366ecb4456bf",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "right",
+              "unscored"
+            ],
+            [
+              "security-pack-aa30439c4463",
+              "right",
+              "scored"
+            ],
+            [
+              "negative-overload-8dfb4dac4092",
+              "right",
+              "unscored"
+            ]
+          ]
+        },
+        "graphify": {
+          "commit": "b2d70c5cfb1c125f26d323da933844a23802487d",
+          "healthScore": 97,
+          "scored": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 3,
+            "wrong": 2,
+            "off_topic": 3,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 8
+          },
+          "findings": [
+            [
+              "context-bloat-file-5353c59756b7",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "context-bloat-file-3f454a98e586",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "context-bloat-file-8ec9a00bfd09",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "dead-ref-9b0ba9be40f7",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-d8c1fc8570c7",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "right",
+              "unscored"
+            ],
+            [
+              "per-file-behavior-aa20205b5067",
+              "right",
+              "unscored"
+            ],
+            [
+              "security-pack-aa30439c4463",
+              "right",
+              "scored"
+            ]
+          ]
+        },
+        "headscale": {
+          "commit": "86fed2d94b0829bbc88f307788ba1fea097f5101",
+          "healthScore": 85,
+          "scored": {
+            "right": 6,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 6
+          },
+          "all": {
+            "right": 6,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 8
+          },
+          "findings": [
+            [
+              "missing-context-57a2b147e686",
+              "right",
+              "scored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-mcp-unpinned-launch-aab1d4212e32",
+              "right",
+              "scored"
+            ],
+            [
+              "ai-config-mcp-unpinned-launch-3c881a4fcacf",
+              "right",
+              "scored"
+            ],
+            [
+              "ai-config-mcp-unpinned-launch-988b5fa1ed66",
+              "right",
+              "scored"
+            ],
+            [
+              "ai-config-mcp-unpinned-launch-b51eb553e856",
+              "right",
+              "scored"
+            ],
+            [
+              "ai-config-mcp-unpinned-launch-bd1ef87f9731",
+              "right",
+              "scored"
+            ],
+            [
+              "negative-overload-f5b5be78928d",
+              "wrong",
+              "unscored"
+            ]
+          ]
+        },
+        "ruff": {
+          "commit": "45661135bba32d9207255756ba04aba1c3968351",
+          "healthScore": 81,
+          "scored": {
+            "right": 1,
+            "wrong": 3,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 4
+          },
+          "all": {
+            "right": 3,
+            "wrong": 8,
+            "off_topic": 2,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 13
+          },
+          "findings": [
+            [
+              "context-bloat-file-37dd68363fc1",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-3f454a98e586",
+              "right",
+              "unscored"
+            ],
+            [
+              "context-bloat-file-8ec9a00bfd09",
+              "right",
+              "unscored"
+            ],
+            [
+              "stale-8dcd6179afec",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-0e3ea0050f4e",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "dead-ref-91575ca239a0",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "dead-ref-c3eabca7fd2b",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ci-align-b12cf14b5fc6",
+              "wrong",
+              "scored"
+            ],
+            [
+              "security-pack-aa30439c4463",
+              "wrong",
+              "scored"
+            ],
+            [
+              "ai-config-skill-dead-ref-860599caeb2d",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-95522ce98dff",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "skill-supply-chain-unpinned-remote-dep-1861eefa4b2f",
+              "wrong",
+              "scored"
+            ]
+          ]
+        },
+        "sqlfluff": {
+          "commit": "6e1f56ea0fd2a9691c9c4968d46085370815bd15",
+          "healthScore": 73,
+          "scored": {
+            "right": 7,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 7
+          },
+          "all": {
+            "right": 14,
+            "wrong": 6,
+            "off_topic": 2,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 22
+          },
+          "findings": [
+            [
+              "duplicate-9330db34fec8",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "duplicate-da9270ad7813",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "duplicate-871acfbf0b1e",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "duplicate-34d3c50b2864",
+              "right",
+              "unscored"
+            ],
+            [
+              "context-bloat-file-37dd68363fc1",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-3f454a98e586",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "context-bloat-file-b83b2e83c349",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-7859192c7408",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-e3e25b2d1269",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-0aac03cfa520",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-3e344f265f9f",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-total",
+              "right",
+              "scored"
+            ],
+            [
+              "vague-35045302c244",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "vague-a50391808e8d",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-eaaa98c50cc2",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "dead-ref-83b33cd5ae5f",
+              "right",
+              "unscored"
+            ],
+            [
+              "dead-ref-9002935ce5e1",
+              "right",
+              "unscored"
+            ],
+            [
+              "dead-ref-9d0914bdedcd",
+              "right",
+              "unscored"
+            ],
+            [
+              "dead-ref-e0fe151b22f4",
+              "right",
+              "unscored"
+            ],
+            [
+              "dead-ref-3ddc6b259be5",
+              "right",
+              "unscored"
+            ],
+            [
+              "dead-ref-621bb20a3cc8",
+              "right",
+              "unscored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "wrong",
+              "unscored"
+            ]
+          ]
+        },
+        "strix": {
+          "commit": "3ff18754375a68d5dc8a9898a169a52d39702498",
+          "healthScore": 82,
+          "scored": {
+            "right": 4,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 4
+          },
+          "all": {
+            "right": 4,
+            "wrong": 2,
+            "off_topic": 1,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 7
+          },
+          "findings": [
+            [
+              "context-bloat-file-8ec9a00bfd09",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "go-missing-testing-commands",
+              "right",
+              "scored"
+            ],
+            [
+              "skill-supply-chain-remote-exec-5a96a7ae5cfe",
+              "right",
+              "scored"
+            ],
+            [
+              "skill-supply-chain-remote-exec-4814cb923436",
+              "right",
+              "scored"
+            ],
+            [
+              "skill-supply-chain-remote-exec-393fb5fa0131",
+              "right",
+              "scored"
+            ],
+            [
+              "negative-overload-f5b5be78928d",
+              "wrong",
+              "unscored"
+            ]
+          ]
+        },
+        "svelte": {
+          "commit": "a096d546d72fc0cb7586a8f111724f3da8b4e6c6",
+          "healthScore": 100,
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 3,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 3
+          },
+          "findings": [
+            [
+              "context-bloat-file-3f454a98e586",
+              "right",
+              "unscored"
+            ],
+            [
+              "cmd-validity-d4be90ab39e1",
+              "right",
+              "unscored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "right",
+              "unscored"
+            ]
+          ]
+        }
+      }
+    },
+    "heldout": {
+      "role": "train",
+      "scored": {
+        "right": 54,
+        "wrong": 22,
+        "off_topic": 0,
+        "unclear": 0,
+        "unlabelled": 0,
+        "total": 76
+      },
+      "all": {
+        "right": 114,
+        "wrong": 71,
+        "off_topic": 4,
+        "unclear": 1,
+        "unlabelled": 0,
+        "total": 190
+      },
+      "checks": {
+        "agent-practice": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 2,
+            "wrong": 3,
+            "off_topic": 0,
+            "unclear": 1,
+            "unlabelled": 0,
+            "total": 6
+          }
+        },
+        "ai-config-skill-dead-ref": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 1,
+            "wrong": 11,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 12
+          }
+        },
+        "ai-config-skill-name-dir-mismatch": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 33,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 33
+          }
+        },
+        "buried-critical": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 6,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 8
+          }
+        },
+        "ci-align": {
+          "scored": {
+            "right": 1,
+            "wrong": 3,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 4
+          },
+          "all": {
+            "right": 1,
+            "wrong": 3,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 4
+          }
+        },
+        "competing-tech": {
+          "scored": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "context-bloat-file": {
+          "scored": {
+            "right": 44,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 44
+          },
+          "all": {
+            "right": 45,
+            "wrong": 0,
+            "off_topic": 4,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 49
+          }
+        },
+        "context-bloat-total": {
+          "scored": {
+            "right": 3,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 3
+          },
+          "all": {
+            "right": 3,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 3
+          }
+        },
+        "dead-ref": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 2,
+            "wrong": 19,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 21
+          }
+        },
+        "do-not-edit": {
+          "scored": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "dotnet-missing-validation-commands": {
+          "scored": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "duplicate": {
+          "scored": {
+            "right": 2,
+            "wrong": 4,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 6
+          },
+          "all": {
+            "right": 3,
+            "wrong": 5,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 8
+          }
+        },
+        "manifest": {
+          "scored": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "manifest-node-version-mismatch": {
+          "scored": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "manifest-package-manager-mismatch": {
+          "scored": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "missing-context": {
+          "scored": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "negative-overload": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 12,
+            "wrong": 5,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 17
+          }
+        },
+        "per-file-behavior": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "prompt-cache-large-table": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "security-pack": {
+          "scored": {
+            "right": 2,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 3
+          },
+          "all": {
+            "right": 2,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 3
+          }
+        },
+        "skill-supply-chain-credential-exfil": {
+          "scored": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "skill-supply-chain-missing-script": {
+          "scored": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "skill-supply-chain-permission-bypass": {
+          "scored": {
+            "right": 2,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 2,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "stale": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "vague": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 1,
+            "wrong": 5,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 6
+          }
+        }
+      },
+      "repos": {
+        "airflow": {
+          "commit": "2b155088f3c009fd9acaac763985f416946b5e4b",
+          "healthScore": 37,
+          "scored": {
+            "right": 10,
+            "wrong": 6,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 16
+          },
+          "all": {
+            "right": 12,
+            "wrong": 25,
+            "off_topic": 1,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 38
+          },
+          "findings": [
+            [
+              "duplicate-e6ae7943fb37",
+              "wrong",
+              "scored"
+            ],
+            [
+              "duplicate-a34e62e29853",
+              "right",
+              "scored"
+            ],
+            [
+              "duplicate-31346c062d47",
+              "right",
+              "scored"
+            ],
+            [
+              "duplicate-d83f7ef3256e",
+              "right",
+              "unscored"
+            ],
+            [
+              "context-bloat-file-37dd68363fc1",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-8ec9a00bfd09",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "context-bloat-file-22e1bf0a9066",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-332f3594c3ae",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-f03872f29e01",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-101c2888e28e",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-b6341b998d5b",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-total",
+              "right",
+              "scored"
+            ],
+            [
+              "missing-context-c1fbb98b2eea",
+              "wrong",
+              "scored"
+            ],
+            [
+              "manifest-43194992edfb",
+              "wrong",
+              "scored"
+            ],
+            [
+              "vague-1228e4278810",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-80eaf55d2b6b",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-1712ffa04492",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-02d4243241d6",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-df03a9d50caf",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-0db806a86e80",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-de7f29cfcb03",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-76a5f0e4c83d",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-c86be2558cbb",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-ecf3f854715b",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "per-file-behavior-f17db6592825",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ci-align-b12cf14b5fc6",
+              "right",
+              "scored"
+            ],
+            [
+              "ci-align-3b138013818b",
+              "wrong",
+              "scored"
+            ],
+            [
+              "ci-align-801523daa134",
+              "wrong",
+              "scored"
+            ],
+            [
+              "ci-align-8e95d09339a8",
+              "wrong",
+              "scored"
+            ],
+            [
+              "ai-config-skill-dead-ref-a11a9d55a3b6",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-0a1579d5509a",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "negative-overload-28eef2ae25d7",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "negative-overload-809c465666cc",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "negative-overload-94047c4278a9",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "negative-overload-f29da5ae02b3",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "buried-critical-753e2eb535ed",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "buried-critical-fd065412ba13",
+              "right",
+              "unscored"
+            ]
+          ]
+        },
+        "n8n": {
+          "commit": "80410074f1b9279c8376260b4b8b9c97f6f2f7a2",
+          "healthScore": 0,
+          "scored": {
+            "right": 22,
+            "wrong": 12,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 34
+          },
+          "all": {
+            "right": 65,
+            "wrong": 29,
+            "off_topic": 1,
+            "unclear": 1,
+            "unlabelled": 0,
+            "total": 96
+          },
+          "findings": [
+            [
+              "duplicate-5179d0d6df50",
+              "wrong",
+              "scored"
+            ],
+            [
+              "duplicate-5773497c8ab9",
+              "wrong",
+              "scored"
+            ],
+            [
+              "competing-tech-c1e63f84a420",
+              "wrong",
+              "scored"
+            ],
+            [
+              "context-bloat-file-37dd68363fc1",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-3f454a98e586",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "context-bloat-file-31a0bb8a8229",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-5999884e3cb2",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-365be96c45e7",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-92313651e4f1",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-bd4a8acc0b8b",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-de555540537a",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-4ad12660622d",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-9c736a430c19",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-455ed6c436a8",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-f0e3416f6f58",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-3e7035171b68",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-f8099e317e37",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-02c0bf88e787",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-879d9c9db914",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-35b39049d6f6",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-b892e1bf34d2",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-5c02e408a98f",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-total",
+              "right",
+              "scored"
+            ],
+            [
+              "stale-45d4d5b38489",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "manifest-node-version-mismatch:docker/AGENTS.md:24",
+              "wrong",
+              "scored"
+            ],
+            [
+              "manifest-package-manager-mismatch",
+              "wrong",
+              "scored"
+            ],
+            [
+              "vague-653959b9a774",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "vague-7d07dc3a3254",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-fc7ec7ac3137",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-121d2a4a5db4",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-5ccf7d3d39eb",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-9eaec4203dbd",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "unclear",
+              "unscored"
+            ],
+            [
+              "do-not-edit-19da1d328ce4",
+              "wrong",
+              "scored"
+            ],
+            [
+              "do-not-edit-56c1833a90d2",
+              "wrong",
+              "scored"
+            ],
+            [
+              "security-pack-aa30439c4463",
+              "right",
+              "scored"
+            ],
+            [
+              "security-pack-15191efc84f3",
+              "wrong",
+              "scored"
+            ],
+            [
+              "prompt-cache-large-table-95b6119cb915",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-2012eb3f8b3f",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-5727cc9c36fb",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-728c788edee7",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-ca167d395e9f",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-75d44dcb2cc6",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-1c8e3f3fa3f2",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-8d99b541026d",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-0f5b799549d7",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-27702c1d965e",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-3b809da9305d",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-459588f39b6d",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-a7d5a5e97433",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-78db7e44bcb5",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-f7dfbb60e866",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-159f3229cc8c",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-545b9aa4ed59",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-09a6fa8d9ea6",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-be3539587c70",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-c151fd26f089",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-c696ec58ea74",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-8adf868f6d61",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-da75bbe271a5",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-d3aa56d1fbb0",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-0d0f5db61c93",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-9f1598f8e0b4",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-9c53d5b192d2",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-2f08f164681c",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-a7fd7b515aa9",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-c6bf3ad85221",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-1892bc3c98be",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-544d6b7a3a63",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-37459998d558",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-7903b99988d5",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-5db3151f8fac",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-cdc2ffa64367",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-0d8b2ccdb383",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-01abc7596d89",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-52059b2d0ece",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-08b69796b4cd",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-cfdbc18ac52e",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-c47b5ae0090d",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-53b8949bc107",
+              "right",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-name-dir-mismatch-fd32380f4a2e",
+              "right",
+              "unscored"
+            ],
+            [
+              "skill-supply-chain-missing-script-48b5292a238f",
+              "wrong",
+              "scored"
+            ],
+            [
+              "skill-supply-chain-missing-script-dbcde85cf813",
+              "wrong",
+              "scored"
+            ],
+            [
+              "skill-supply-chain-credential-exfil-16f3ba501ca4",
+              "wrong",
+              "scored"
+            ],
+            [
+              "skill-supply-chain-credential-exfil-2b8db41c4512",
+              "wrong",
+              "scored"
+            ],
+            [
+              "skill-supply-chain-permission-bypass-d8f86d90b9c3",
+              "right",
+              "scored"
+            ],
+            [
+              "skill-supply-chain-permission-bypass-402ae9ed7894",
+              "right",
+              "scored"
+            ],
+            [
+              "negative-overload-5f9b5ccf55dd",
+              "right",
+              "unscored"
+            ],
+            [
+              "negative-overload-d0a66b6fe391",
+              "right",
+              "unscored"
+            ],
+            [
+              "negative-overload-762cf39acca7",
+              "right",
+              "unscored"
+            ],
+            [
+              "negative-overload-209983489581",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "negative-overload-74045e7513eb",
+              "right",
+              "unscored"
+            ],
+            [
+              "buried-critical-8612715b603d",
+              "right",
+              "unscored"
+            ],
+            [
+              "buried-critical-0fbf49115cda",
+              "right",
+              "unscored"
+            ],
+            [
+              "buried-critical-8b532e063393",
+              "right",
+              "unscored"
+            ],
+            [
+              "buried-critical-88436b186431",
+              "right",
+              "unscored"
+            ]
+          ]
+        },
+        "pydantic-ai": {
+          "commit": "baef6a404b5ce21bf1b4143964f62e35c1917971",
+          "healthScore": 7,
+          "scored": {
+            "right": 20,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 21
+          },
+          "all": {
+            "right": 32,
+            "wrong": 10,
+            "off_topic": 1,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 43
+          },
+          "findings": [
+            [
+              "duplicate-7fcfcd497ccb",
+              "wrong",
+              "scored"
+            ],
+            [
+              "duplicate-257302d326be",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "context-bloat-file-37dd68363fc1",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-1b607d04b19c",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-8435654abb70",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-723db0834d80",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-733476b2090b",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-237e1c162ca8",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-8ec9a00bfd09",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "context-bloat-file-f1d6c9a603af",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-2abab7fef8ac",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-84b37466a57c",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-d033522191a3",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-9a4619a5be7a",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-c33323fb0426",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-1b61cea7cd70",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-19489654e233",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-85ef322d2aa6",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-6ce9453e16c6",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-587f963525ca",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-14634e536f01",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-total",
+              "right",
+              "scored"
+            ],
+            [
+              "vague-028b17141949",
+              "right",
+              "unscored"
+            ],
+            [
+              "vague-7736cfc59bd3",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-425d6c254f33",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-1e622a77b52e",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-08aaace708fa",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-016ca2129536",
+              "right",
+              "unscored"
+            ],
+            [
+              "dead-ref-afd72bf02d08",
+              "right",
+              "unscored"
+            ],
+            [
+              "dead-ref-1b726d747666",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-2607420cbe11",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "per-file-behavior-5cfe44bab292",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "security-pack-aa30439c4463",
+              "right",
+              "scored"
+            ],
+            [
+              "negative-overload-f5b5be78928d",
+              "right",
+              "unscored"
+            ],
+            [
+              "negative-overload-d756629751b5",
+              "right",
+              "unscored"
+            ],
+            [
+              "negative-overload-87f856d5f52a",
+              "right",
+              "unscored"
+            ],
+            [
+              "negative-overload-4899b57ea5a2",
+              "right",
+              "unscored"
+            ],
+            [
+              "negative-overload-526084077034",
+              "right",
+              "unscored"
+            ],
+            [
+              "negative-overload-31d7656358e3",
+              "right",
+              "unscored"
+            ],
+            [
+              "negative-overload-eedd9fb3ffbc",
+              "right",
+              "unscored"
+            ],
+            [
+              "negative-overload-ec7352e8558e",
+              "right",
+              "unscored"
+            ],
+            [
+              "buried-critical-912a30ccbe0a",
+              "right",
+              "unscored"
+            ]
+          ]
+        },
+        "temporal": {
+          "commit": "39179ac18a66eee8685af3d03adbd36e0c110a31",
+          "healthScore": 93,
+          "scored": {
+            "right": 1,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 1,
+            "wrong": 4,
+            "off_topic": 1,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 6
+          },
+          "findings": [
+            [
+              "context-bloat-file-0f01752a45df",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-3f454a98e586",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "vague-430aaea286c6",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dotnet-missing-validation-commands",
+              "wrong",
+              "scored"
+            ],
+            [
+              "buried-critical-4b46862d887f",
+              "wrong",
+              "unscored"
+            ]
+          ]
+        },
+        "tldraw": {
+          "commit": "e51ff9807f92406b208234311eaa6ff479ecacc7",
+          "healthScore": 92,
+          "scored": {
+            "right": 1,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 3
+          },
+          "all": {
+            "right": 2,
+            "wrong": 3,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 5
+          },
+          "findings": [
+            [
+              "context-bloat-file-37dd68363fc1",
+              "right",
+              "scored"
+            ],
+            [
+              "missing-context-57a2b147e686",
+              "wrong",
+              "scored"
+            ],
+            [
+              "manifest-package-manager-mismatch",
+              "wrong",
+              "scored"
+            ],
+            [
+              "dead-ref-798ef61b8d1d",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "right",
+              "unscored"
+            ]
+          ]
+        },
+        "uv": {
+          "commit": "d228b22887770685ad2c1110e4d07105c0e3026a",
+          "healthScore": 100,
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 2,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "findings": [
+            [
+              "context-bloat-file-3f454a98e586",
+              "right",
+              "unscored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "right",
+              "unscored"
+            ]
+          ]
+        }
+      }
+    },
+    "fresh": {
+      "role": "train",
+      "scored": {
+        "right": 25,
+        "wrong": 4,
+        "off_topic": 0,
+        "unclear": 0,
+        "unlabelled": 0,
+        "total": 29
+      },
+      "all": {
+        "right": 41,
+        "wrong": 15,
+        "off_topic": 1,
+        "unclear": 0,
+        "unlabelled": 0,
+        "total": 57
+      },
+      "checks": {
+        "agent-practice": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 1,
+            "wrong": 4,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 5
+          }
+        },
+        "buried-critical": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 2,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "cmd-validity": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "context-bloat-file": {
+          "scored": {
+            "right": 6,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 6
+          },
+          "all": {
+            "right": 6,
+            "wrong": 0,
+            "off_topic": 1,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 7
+          }
+        },
+        "context-bloat-total": {
+          "scored": {
+            "right": 2,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 2,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "dead-ref": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "duplicate": {
+          "scored": {
+            "right": 13,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 15
+          },
+          "all": {
+            "right": 22,
+            "wrong": 5,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 27
+          }
+        },
+        "missing-context": {
+          "scored": {
+            "right": 2,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 4
+          },
+          "all": {
+            "right": 2,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 4
+          }
+        },
+        "negative-overload": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 3,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 3
+          }
+        },
+        "security-pack": {
+          "scored": {
+            "right": 2,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 2,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "stale": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "vague": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        }
+      },
+      "repos": {
+        "ai": {
+          "commit": "2bb952675fb79e7ce97576296f54a4a2236bdf6a",
+          "healthScore": 90,
+          "scored": {
+            "right": 2,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 3
+          },
+          "all": {
+            "right": 3,
+            "wrong": 2,
+            "off_topic": 1,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 6
+          },
+          "findings": [
+            [
+              "duplicate-619998f042f5",
+              "wrong",
+              "scored"
+            ],
+            [
+              "duplicate-5badf23a5b9b",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "context-bloat-file-37dd68363fc1",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-3f454a98e586",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "right",
+              "unscored"
+            ],
+            [
+              "security-pack-aa30439c4463",
+              "right",
+              "scored"
+            ]
+          ]
+        },
+        "anthropic-sdk-python": {
+          "commit": "aa42e66e3bee28e1786f4dc652973fd5d3689765",
+          "healthScore": 83,
+          "scored": {
+            "right": 3,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 3
+          },
+          "all": {
+            "right": 5,
+            "wrong": 3,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 8
+          },
+          "findings": [
+            [
+              "context-bloat-file-2d5d10cfc503",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-total",
+              "right",
+              "scored"
+            ],
+            [
+              "stale-ef30798095a6",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "cmd-validity-d4971b9a88d6",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-3f2eea3f5964",
+              "right",
+              "unscored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "security-pack-aa30439c4463",
+              "right",
+              "scored"
+            ],
+            [
+              "negative-overload-284e87966b65",
+              "right",
+              "unscored"
+            ]
+          ]
+        },
+        "deno": {
+          "commit": "e931a3e8eca045e54b02be05818067d3625820b4",
+          "healthScore": 75,
+          "scored": {
+            "right": 9,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 11
+          },
+          "all": {
+            "right": 10,
+            "wrong": 4,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 14
+          },
+          "findings": [
+            [
+              "duplicate-39c40017bd3c",
+              "right",
+              "scored"
+            ],
+            [
+              "duplicate-9684894cd0e5",
+              "right",
+              "scored"
+            ],
+            [
+              "duplicate-7ddf56fece7b",
+              "right",
+              "scored"
+            ],
+            [
+              "duplicate-2b37d4099c25",
+              "right",
+              "scored"
+            ],
+            [
+              "duplicate-9d4d64bd8d3e",
+              "right",
+              "scored"
+            ],
+            [
+              "duplicate-cba78b0d7a58",
+              "right",
+              "scored"
+            ],
+            [
+              "duplicate-1f1780d897d3",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-0f01752a45df",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-2d5d10cfc503",
+              "right",
+              "scored"
+            ],
+            [
+              "missing-context-ab871bb8d5f1",
+              "wrong",
+              "scored"
+            ],
+            [
+              "missing-context-57a2b147e686",
+              "wrong",
+              "scored"
+            ],
+            [
+              "vague-f672e65c450c",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "buried-critical-4b46862d887f",
+              "right",
+              "unscored"
+            ]
+          ]
+        },
+        "langgraph": {
+          "commit": "2415150f2b935e861461739e33d052966ac84563",
+          "healthScore": 99,
+          "scored": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 2,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 3
+          },
+          "findings": [
+            [
+              "missing-context-57a2b147e686",
+              "right",
+              "scored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "negative-overload-f5b5be78928d",
+              "right",
+              "unscored"
+            ]
+          ]
+        },
+        "zed": {
+          "commit": "9d8742092a526bc4ed23267ffca6d72cbbd701bf",
+          "healthScore": 67,
+          "scored": {
+            "right": 10,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 11
+          },
+          "all": {
+            "right": 21,
+            "wrong": 5,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 26
+          },
+          "findings": [
+            [
+              "duplicate-f16a409a44ac",
+              "right",
+              "scored"
+            ],
+            [
+              "duplicate-fcf9cbb96fcf",
+              "right",
+              "scored"
+            ],
+            [
+              "duplicate-faf6b1331b4c",
+              "right",
+              "scored"
+            ],
+            [
+              "duplicate-07358876e290",
+              "right",
+              "scored"
+            ],
+            [
+              "duplicate-742b78056e5e",
+              "right",
+              "scored"
+            ],
+            [
+              "duplicate-40b14223691b",
+              "right",
+              "scored"
+            ],
+            [
+              "duplicate-80a48967e2e2",
+              "wrong",
+              "scored"
+            ],
+            [
+              "duplicate-1487c4336062",
+              "right",
+              "unscored"
+            ],
+            [
+              "duplicate-f16a409a44ac",
+              "right",
+              "unscored"
+            ],
+            [
+              "duplicate-104d87027db8",
+              "right",
+              "unscored"
+            ],
+            [
+              "duplicate-faf6b1331b4c",
+              "right",
+              "unscored"
+            ],
+            [
+              "duplicate-07358876e290",
+              "right",
+              "unscored"
+            ],
+            [
+              "duplicate-742b78056e5e",
+              "right",
+              "unscored"
+            ],
+            [
+              "duplicate-40b14223691b",
+              "right",
+              "unscored"
+            ],
+            [
+              "duplicate-1312689b36bb",
+              "right",
+              "unscored"
+            ],
+            [
+              "duplicate-61405540628c",
+              "right",
+              "unscored"
+            ],
+            [
+              "duplicate-01de6122857a",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "duplicate-54e4980caef5",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "context-bloat-file-37dd68363fc1",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-1b607d04b19c",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-total",
+              "right",
+              "scored"
+            ],
+            [
+              "missing-context-57a2b147e686",
+              "right",
+              "scored"
+            ],
+            [
+              "vague-43343818bba8",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "negative-overload-f5b5be78928d",
+              "right",
+              "unscored"
+            ],
+            [
+              "buried-critical-a94e88e09352",
+              "right",
+              "unscored"
+            ]
+          ]
+        }
+      }
+    },
+    "fresh2": {
+      "role": "train",
+      "scored": {
+        "right": 24,
+        "wrong": 5,
+        "off_topic": 1,
+        "unclear": 0,
+        "unlabelled": 0,
+        "total": 30
+      },
+      "all": {
+        "right": 40,
+        "wrong": 65,
+        "off_topic": 8,
+        "unclear": 0,
+        "unlabelled": 0,
+        "total": 113
+      },
+      "checks": {
+        "agent-practice": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 4,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 5
+          }
+        },
+        "ai-config-hook-unquoted-project-dir": {
+          "scored": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "ai-config-skill-dead-ref": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 0,
+            "wrong": 18,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 18
+          }
+        },
+        "buried-critical": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 1,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "ci-align": {
+          "scored": {
+            "right": 2,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 2,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "cmd-validity": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 8,
+            "wrong": 11,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 19
+          }
+        },
+        "context-bloat-file": {
+          "scored": {
+            "right": 5,
+            "wrong": 0,
+            "off_topic": 1,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 6
+          },
+          "all": {
+            "right": 5,
+            "wrong": 0,
+            "off_topic": 5,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 10
+          }
+        },
+        "context-bloat-total": {
+          "scored": {
+            "right": 2,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 2,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "dead-ref": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 2,
+            "wrong": 15,
+            "off_topic": 1,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 18
+          }
+        },
+        "duplicate": {
+          "scored": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 1,
+            "wrong": 3,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 4
+          }
+        },
+        "manifest-missing-script": {
+          "scored": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "manifest-package-manager-mismatch": {
+          "scored": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "missing-context": {
+          "scored": {
+            "right": 1,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 1,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "negative-overload": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 1,
+            "wrong": 3,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 4
+          }
+        },
+        "per-file-behavior": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 1,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "security-pack": {
+          "scored": {
+            "right": 2,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 4
+          },
+          "all": {
+            "right": 2,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 4
+          }
+        },
+        "skill-supply-chain-remote-exec": {
+          "scored": {
+            "right": 3,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 3
+          },
+          "all": {
+            "right": 3,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 3
+          }
+        },
+        "skill-supply-chain-unpinned-remote-dep": {
+          "scored": {
+            "right": 7,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 7
+          },
+          "all": {
+            "right": 7,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 7
+          }
+        },
+        "stale": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 0,
+            "wrong": 3,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 3
+          }
+        },
+        "vague": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 0,
+            "wrong": 4,
+            "off_topic": 1,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 5
+          }
+        }
+      },
+      "repos": {
+        "browser-use": {
+          "commit": "8e6a1c11b8f869f066a8331f6c53975480946aee",
+          "healthScore": 78,
+          "scored": {
+            "right": 5,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 6
+          },
+          "all": {
+            "right": 5,
+            "wrong": 3,
+            "off_topic": 1,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 9
+          },
+          "findings": [
+            [
+              "duplicate-4ec409f72f3e",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-8ec9a00bfd09",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "missing-context-ab871bb8d5f1",
+              "wrong",
+              "scored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "security-pack-aa30439c4463",
+              "right",
+              "scored"
+            ],
+            [
+              "ai-config-skill-dead-ref-1c86ae951096",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "skill-supply-chain-remote-exec-59e9499b4963",
+              "right",
+              "scored"
+            ],
+            [
+              "skill-supply-chain-remote-exec-6f9f19d23ae6",
+              "right",
+              "scored"
+            ],
+            [
+              "skill-supply-chain-remote-exec-6023548a4055",
+              "right",
+              "scored"
+            ]
+          ]
+        },
+        "cline": {
+          "commit": "271201e0432e841a32e04ed4b00ee95d75cf7624",
+          "healthScore": 52,
+          "scored": {
+            "right": 10,
+            "wrong": 2,
+            "off_topic": 1,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 13
+          },
+          "all": {
+            "right": 21,
+            "wrong": 46,
+            "off_topic": 4,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 71
+          },
+          "findings": [
+            [
+              "duplicate-debaa2b36972",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "duplicate-23fb6b228914",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "context-bloat-file-30c6f79bdba6",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-73b1b2df1331",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-a63dcb864ba8",
+              "off_topic",
+              "scored"
+            ],
+            [
+              "context-bloat-file-3f454a98e586",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "context-bloat-total",
+              "right",
+              "scored"
+            ],
+            [
+              "cmd-validity-43bff833ba2d",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "cmd-validity-55d53dab2d6e",
+              "right",
+              "unscored"
+            ],
+            [
+              "cmd-validity-d4242f0eaefb",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "cmd-validity-0076f77bd97a",
+              "right",
+              "unscored"
+            ],
+            [
+              "cmd-validity-5edc5a241efc",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "cmd-validity-595f41e5b44e",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "cmd-validity-e02eb66650d7",
+              "right",
+              "unscored"
+            ],
+            [
+              "cmd-validity-cdb997608f61",
+              "right",
+              "unscored"
+            ],
+            [
+              "cmd-validity-69e21c3217ef",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "cmd-validity-4b214ddfc19f",
+              "right",
+              "unscored"
+            ],
+            [
+              "cmd-validity-70dedc0def44",
+              "right",
+              "unscored"
+            ],
+            [
+              "cmd-validity-ee7899226eb1",
+              "right",
+              "unscored"
+            ],
+            [
+              "cmd-validity-07b9af33606c",
+              "right",
+              "unscored"
+            ],
+            [
+              "cmd-validity-2a77cadf6725",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "cmd-validity-2bc5ed078144",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "cmd-validity-0e1a3e4cc655",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "cmd-validity-39c0e8f0e455",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "cmd-validity-d7b7063c8639",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "manifest-missing-script:.clinerules/general.md:file",
+              "wrong",
+              "scored"
+            ],
+            [
+              "manifest-package-manager-mismatch",
+              "wrong",
+              "scored"
+            ],
+            [
+              "vague-0fd39f5e6126",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "vague-27673e9e293f",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "vague-6742385bc696",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "dead-ref-68fc59fa3771",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-ac1c55605ad3",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-bdbb9efcfe23",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-89dd04dfa647",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-ec5476c5dee0",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-4f3badccf519",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-cc4b431fad7b",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-fdba1798e0b2",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-e87f4c377444",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-5aac0a2e9c54",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-2d5ca3785095",
+              "right",
+              "unscored"
+            ],
+            [
+              "dead-ref-ba6711217aed",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "right",
+              "unscored"
+            ],
+            [
+              "per-file-behavior-7692e25b5329",
+              "right",
+              "unscored"
+            ],
+            [
+              "security-pack-aa30439c4463",
+              "right",
+              "scored"
+            ],
+            [
+              "ai-config-skill-dead-ref-52f600de28c7",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-d49b53cdf583",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-ecc3a30a0c1e",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-09b0880bd60c",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-27863943aefe",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-4d61719df608",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-6f767d24c9bb",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-6c863139554c",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-3df8718fb630",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-2bf4a2ae3074",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-fc9cc287d942",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-98c156b1545d",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-da91d3a0ec66",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-f988decc3430",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-08aa3d37326c",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "ai-config-skill-dead-ref-1d16e1754fde",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "skill-supply-chain-unpinned-remote-dep-1298f7548a04",
+              "right",
+              "scored"
+            ],
+            [
+              "skill-supply-chain-unpinned-remote-dep-d4caebca9c33",
+              "right",
+              "scored"
+            ],
+            [
+              "skill-supply-chain-unpinned-remote-dep-73fa59f65977",
+              "right",
+              "scored"
+            ],
+            [
+              "skill-supply-chain-unpinned-remote-dep-1f77c538167a",
+              "right",
+              "scored"
+            ],
+            [
+              "skill-supply-chain-unpinned-remote-dep-6b693b849fc6",
+              "right",
+              "scored"
+            ],
+            [
+              "ai-config-hook-unquoted-project-dir-888e6f111ebe",
+              "right",
+              "scored"
+            ],
+            [
+              "negative-overload-958c631acdd2",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "negative-overload-3693364e5024",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "buried-critical-44ab56e314d2",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "buried-critical-a058cc40b724",
+              "off_topic",
+              "unscored"
+            ]
+          ]
+        },
+        "continue": {
+          "commit": "5522c6f44ca0ac3528b37244818fbfa39b5af470",
+          "healthScore": 100,
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 2,
+            "wrong": 4,
+            "off_topic": 2,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 8
+          },
+          "findings": [
+            [
+              "context-bloat-file-3f454a98e586",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "cmd-validity-bdca8c8d2df5",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "vague-179386936bf4",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-79dd3b8dd678",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "dead-ref-b7b3e6db27a2",
+              "right",
+              "unscored"
+            ],
+            [
+              "dead-ref-0095e53d5d5e",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-d284f1af3901",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "right",
+              "unscored"
+            ]
+          ]
+        },
+        "fastmcp": {
+          "commit": "fc89ea326a32e89882911e074275292966f2e57f",
+          "healthScore": 60,
+          "scored": {
+            "right": 8,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 9
+          },
+          "all": {
+            "right": 10,
+            "wrong": 7,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 17
+          },
+          "findings": [
+            [
+              "duplicate-6c8e3fd1b3dd",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "context-bloat-file-37dd68363fc1",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-040c7055c559",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-file-a150801bbd37",
+              "right",
+              "scored"
+            ],
+            [
+              "context-bloat-total",
+              "right",
+              "scored"
+            ],
+            [
+              "stale-0ec6ee5a80c0",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "stale-07d4f67bd3d9",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "stale-48b9a3a6bac6",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "right",
+              "unscored"
+            ],
+            [
+              "ci-align-b80cff159df6",
+              "right",
+              "scored"
+            ],
+            [
+              "ci-align-b12cf14b5fc6",
+              "right",
+              "scored"
+            ],
+            [
+              "security-pack-aa30439c4463",
+              "wrong",
+              "scored"
+            ],
+            [
+              "ai-config-skill-dead-ref-d82d04e89644",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "skill-supply-chain-unpinned-remote-dep-4a81b2b9eb1f",
+              "right",
+              "scored"
+            ],
+            [
+              "skill-supply-chain-unpinned-remote-dep-761bba68326f",
+              "right",
+              "scored"
+            ],
+            [
+              "negative-overload-f5b5be78928d",
+              "right",
+              "unscored"
+            ],
+            [
+              "negative-overload-2fc0ca82a497",
+              "wrong",
+              "unscored"
+            ]
+          ]
+        },
+        "sentry-python": {
+          "commit": "9df98db50269f9c01427b1d64cc9684ee5bc57ea",
+          "healthScore": 96,
+          "scored": {
+            "right": 1,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 2,
+            "wrong": 5,
+            "off_topic": 1,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 8
+          },
+          "findings": [
+            [
+              "context-bloat-file-3f454a98e586",
+              "off_topic",
+              "unscored"
+            ],
+            [
+              "missing-context-57a2b147e686",
+              "right",
+              "scored"
+            ],
+            [
+              "vague-6c0c603e0749",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-2a2a5e2c2f8c",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "dead-ref-7478a2015e2b",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "agent-practice-4ee6c50ec915",
+              "right",
+              "unscored"
+            ],
+            [
+              "per-file-behavior-5cfe44bab292",
+              "wrong",
+              "unscored"
+            ],
+            [
+              "security-pack-aa30439c4463",
+              "wrong",
+              "scored"
+            ]
+          ]
+        }
+      }
+    },
+    "fresh3": {
+      "role": "holdout",
+      "scored": {
+        "right": 96,
+        "wrong": 63,
+        "off_topic": 0,
+        "unclear": 1,
+        "unlabelled": 0,
+        "total": 160
+      },
+      "all": {
+        "right": 160,
+        "wrong": 194,
+        "off_topic": 1,
+        "unclear": 1,
+        "unlabelled": 0,
+        "total": 356
+      },
+      "checks": {
+        "agent-practice": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 3,
+            "wrong": 3,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 6
+          }
+        },
+        "ai-config-cursor-dead-glob": {
+          "scored": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 1,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 1,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "ai-config-hook-unquoted-project-dir": {
+          "scored": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "ai-config-mcp-unpinned-launch": {
+          "scored": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "ai-config-skill-dead-ref": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 2,
+            "wrong": 26,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 28
+          }
+        },
+        "ai-config-skill-overlap": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "auto-gen-header": {
+          "scored": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "buried-critical": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 12,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 13
+          }
+        },
+        "ci-align": {
+          "scored": {
+            "right": 0,
+            "wrong": 9,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 9
+          },
+          "all": {
+            "right": 0,
+            "wrong": 9,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 9
+          }
+        },
+        "cmd-validity": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 2,
+            "wrong": 8,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 10
+          }
+        },
+        "competing-tech": {
+          "scored": {
+            "right": 0,
+            "wrong": 3,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 3
+          },
+          "all": {
+            "right": 0,
+            "wrong": 4,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 4
+          }
+        },
+        "conflict": {
+          "scored": {
+            "right": 0,
+            "wrong": 18,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 18
+          },
+          "all": {
+            "right": 0,
+            "wrong": 18,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 18
+          }
+        },
+        "context-bloat-file": {
+          "scored": {
+            "right": 77,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 77
+          },
+          "all": {
+            "right": 79,
+            "wrong": 0,
+            "off_topic": 1,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 80
+          }
+        },
+        "context-bloat-total": {
+          "scored": {
+            "right": 2,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 2,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "dead-ref": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 6,
+            "wrong": 38,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 44
+          }
+        },
+        "destructive-command": {
+          "scored": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "do-not-edit": {
+          "scored": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "dotnet-missing-validation-commands": {
+          "scored": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "duplicate": {
+          "scored": {
+            "right": 3,
+            "wrong": 4,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 7
+          },
+          "all": {
+            "right": 5,
+            "wrong": 11,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 16
+          }
+        },
+        "loader-claude-agents-md-not-read": {
+          "scored": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "manifest": {
+          "scored": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "manifest-package-manager-mismatch": {
+          "scored": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "migrate-cursorrules-to-mdc": {
+          "scored": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "missing-context": {
+          "scored": {
+            "right": 1,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 1,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "negative-overload": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 24,
+            "wrong": 14,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 38
+          }
+        },
+        "per-file-behavior": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 0,
+            "wrong": 20,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 20
+          }
+        },
+        "per-file-behavioral-gap": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 0,
+            "wrong": 3,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 3
+          }
+        },
+        "prompt-cache-large-table": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 7,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 7
+          }
+        },
+        "prompt-cache-volatile-timestamp": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "rust-missing-verification-commands": {
+          "scored": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "security-pack": {
+          "scored": {
+            "right": 3,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 4
+          },
+          "all": {
+            "right": 3,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 4
+          }
+        },
+        "security-pack-inspect-reports-first": {
+          "scored": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "skill-supply-chain-conceal-from-user": {
+          "scored": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "skill-supply-chain-exfil-instruction": {
+          "scored": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "skill-supply-chain-missing-script": {
+          "scored": {
+            "right": 0,
+            "wrong": 4,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 4
+          },
+          "all": {
+            "right": 0,
+            "wrong": 4,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 4
+          }
+        },
+        "skill-supply-chain-permission-bypass": {
+          "scored": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 0,
+            "wrong": 2,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "skill-supply-chain-remote-exec": {
+          "scored": {
+            "right": 2,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          },
+          "all": {
+            "right": 2,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 2
+          }
+        },
+        "skill-supply-chain-unpinned-remote-dep": {
+          "scored": {
+            "right": 2,
+            "wrong": 6,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 8
+          },
+          "all": {
+            "right": 2,
+            "wrong": 6,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 8
+          }
+        },
+        "stale": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 0,
+            "wrong": 3,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 3
+          }
+        },
+        "typescript-missing-typecheck-guidance": {
+          "scored": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 1,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        },
+        "vague": {
+          "scored": {
+            "right": 0,
+            "wrong": 0,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 0
+          },
+          "all": {
+            "right": 4,
+            "wrong": 3,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 7
+          }
+        },
+        "version-conflict": {
+          "scored": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          },
+          "all": {
+            "right": 0,
+            "wrong": 1,
+            "off_topic": 0,
+            "unclear": 0,
+            "unlabelled": 0,
+            "total": 1
+          }
+        }
+      },
+      "repos": {
+        "excalidraw": {
+          "commit": "02fbf77ded170d9405ca7c4b94f30c4652d8278a",
+          "healthScore": 84,
+          "findings": 8
+        },
+        "mastra": {
+          "commit": "cf5c44e14e7f458cdc57312bd57ab6a60924e574",
+          "healthScore": 53,
+          "findings": 33
+        },
+        "openai-agents-python": {
+          "commit": "fde9e0b2adc6c6d16f7ddf458bd93da4c0a78f6b",
+          "healthScore": 96,
+          "findings": 4
+        },
+        "playwright": {
+          "commit": "010c0b19313297d37a37c7e5905677c8a844c962",
+          "healthScore": 90,
+          "findings": 11
+        },
+        "posthog": {
+          "commit": "91bf421c3992a75773e7b2a5194978f76b57fa22",
+          "healthScore": 0,
+          "findings": 247
+        },
+        "prefect": {
+          "commit": "ecfab591d70a5cb2a56c840c1345961e23fef8a4",
+          "healthScore": 26,
+          "findings": 53
+        }
+      }
+    }
+  }
+}

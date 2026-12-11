@@ -1,0 +1,89 @@
+{
+  "name": "sentry-python",
+  "set": "fresh2",
+  "url": "https://github.com/getsentry/sentry-python",
+  "commit": "9df98db50269f9c01427b1d64cc9684ee5bc57ea",
+  "labels": [
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md is 21,508 bytes, true, but it is a human contributor guide not loaded by agents, and the finding says it costs nothing per turn.",
+      "evidence": [
+        "sentry-python/CONTRIBUTING.md"
+      ]
+    },
+    {
+      "id": "missing-context-57a2b147e686",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "True that AGENTS.md and CONTRIBUTING.md never mention secrets, keys, auth or input validation.",
+      "evidence": [
+        "sentry-python/AGENTS.md:1-102"
+      ]
+    },
+    {
+      "id": "vague-6c0c603e0749",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The heading is \"Be careful patching decorators\" but the bullets under it (285-286) are concrete checks: sync vs async, class vs function, with and without arguments.",
+      "evidence": [
+        "sentry-python/CONTRIBUTING.md:284-286"
+      ]
+    },
+    {
+      "id": "dead-ref-2a2a5e2c2f8c",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Shorthand for `sentry_sdk/integrations/__init__.py`, which exists (AGENTS.md:38 spells the full path, and the same line 280 names `_MIN_VERSIONS` which lives there).",
+      "evidence": [
+        "sentry-python/CONTRIBUTING.md:280",
+        "sentry-python/AGENTS.md:38",
+        "git ls-files sentry_sdk/integrations/__init__.py"
+      ]
+    },
+    {
+      "id": "dead-ref-7478a2015e2b",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`python/integrations/index.md` is in the separate getsentry/sentry-docs repo; line 294 is the docs-repo step and links to sentry-docs.",
+      "evidence": [
+        "sentry-python/CONTRIBUTING.md:294"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "No ask-when-unsure, honesty, read-before-edit, preservation or plan-first rule in the 3 scanned files.",
+      "evidence": [
+        "sentry-python/AGENTS.md:20",
+        "sentry-python/AGENTS.md:50",
+        "sentry-python/AGENTS.md:102"
+      ]
+    },
+    {
+      "id": "per-file-behavior-5cfe44bab292",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "WINDOWS-SYMLINK: CLAUDE.md is a mode 120000 symlink to AGENTS.md (9-byte stub here), so the finding that CLAUDE.md has no behavioural guidance is the stub; the real CLAUDE.md is AGENTS.md, which has…",
+      "evidence": [
+        "git ls-files -s CLAUDE.md (120000)",
+        "sentry-python/CLAUDE.md:1",
+        "sentry-python/AGENTS.md:20",
+        "sentry-python/AGENTS.md:102"
+      ]
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The \"environment variables\" are `TESTPATH=...` (a test path selector, AGENTS.md:14-15) and code constants like `_MIN_VERSIONS` / `TEST_SUITE_CONFIG`.",
+      "evidence": [
+        "sentry-python/AGENTS.md:14",
+        "sentry-python/AGENTS.md:15",
+        "sentry-python/AGENTS.md:38-39"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,438 @@
+{
+  "name": "airflow",
+  "set": "heldout",
+  "url": "https://github.com/apache/airflow",
+  "commit": "2b155088f3c009fd9acaac763985f416946b5e4b",
+  "labels": [
+    {
+      "id": "duplicate-e6ae7943fb37",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Only the SPDX license comment and doctoc TOC boilerplate match; dev/AGENTS.md covers scripts and fork CI, dev/ide_setup/AGENTS.md covers IDE setup.",
+      "evidence": [
+        "airflow/dev/AGENTS.md:1-12",
+        "airflow/dev/ide_setup/AGENTS.md:1-12"
+      ]
+    },
+    {
+      "id": "duplicate-a34e62e29853",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The two files are near-identical mirrors with the names swapped.",
+      "evidence": [
+        "airflow/providers/elasticsearch/AGENTS.md:6-28",
+        "airflow/providers/opensearch/AGENTS.md:6-28"
+      ]
+    },
+    {
+      "id": "duplicate-31346c062d47",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "\"Quality Standards\" appears twice in registry/AGENTS.md with the same five bullets; the later copy adds \"(except during screenshots)\".",
+      "evidence": [
+        "airflow/registry/AGENTS.md:17-24",
+        "airflow/registry/AGENTS.md:375-381"
+      ]
+    },
+    {
+      "id": "duplicate-d83f7ef3256e",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Both \"Path prefix\" sections describe REGISTRY_PATH_PREFIX and the `| url` filter, so they overlap.",
+      "evidence": [
+        "airflow/registry/AGENTS.md:421-425",
+        "airflow/registry/AGENTS.md:591-597"
+      ]
+    },
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Root AGENTS.md is 25,755 bytes and loads every turn, so it is over the 20k threshold.",
+      "evidence": [
+        "airflow/AGENTS.md"
+      ]
+    },
+    {
+      "id": "context-bloat-file-8ec9a00bfd09",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "README.md is a human-facing doc that no agent loads, and the finding says no action is needed.",
+      "evidence": [
+        "airflow/README.md"
+      ]
+    },
+    {
+      "id": "context-bloat-file-22e1bf0a9066",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "registry/AGENTS.md is 23,379 bytes.",
+      "evidence": [
+        "airflow/registry/AGENTS.md"
+      ]
+    },
+    {
+      "id": "context-bloat-file-332f3594c3ae",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Byte math checks: AGENTS.md 25,755 + registry/AGENTS.md 23,379 = 49,134, over Codex project_doc_max_bytes (32 KiB).",
+      "evidence": [
+        "airflow/AGENTS.md",
+        "airflow/registry/AGENTS.md"
+      ]
+    },
+    {
+      "id": "context-bloat-file-f03872f29e01",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "25,755 + 6,320 + 1,651 = 33,726 bytes, which is true.",
+      "evidence": [
+        "airflow/AGENTS.md",
+        "airflow/providers/AGENTS.md",
+        "airflow/providers/elasticsearch/AGENTS.md"
+      ]
+    },
+    {
+      "id": "context-bloat-file-101c2888e28e",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "25,755 + 6,320 + 1,675 = 33,750 bytes, which is true.",
+      "evidence": [
+        "airflow/providers/opensearch/AGENTS.md"
+      ]
+    },
+    {
+      "id": "context-bloat-file-b6341b998d5b",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "25,755 + 6,320 + 4,192 = 36,267 bytes, about 3.5 KB over, so the tail of the leaf provider file is cut for Codex.",
+      "evidence": [
+        "airflow/providers/common/ai/AGENTS.md"
+      ]
+    },
+    {
+      "id": "context-bloat-total",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Root plus registry/AGENTS.md is about 49k chars, which is what a Claude Code session in registry/ loads.",
+      "evidence": [
+        "airflow/AGENTS.md",
+        "airflow/registry/AGENTS.md"
+      ]
+    },
+    {
+      "id": "missing-context-c1fbb98b2eea",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "JWT/credential mentions describe the architecture of the code being developed (AGENTS.md:99, :111).",
+      "evidence": [
+        "airflow/AGENTS.md:99",
+        "airflow/AGENTS.md:111",
+        "airflow/AGENTS.md:127"
+      ]
+    },
+    {
+      "id": "manifest-43194992edfb",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "README mentions Python 3.10 only as the EOL-policy example (README:320) and in a constraints-file URL (README:175).",
+      "evidence": [
+        "airflow/README.md:320",
+        "airflow/README.md:105",
+        "airflow/pyproject.toml:35"
+      ]
+    },
+    {
+      "id": "vague-1228e4278810",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Flagged line is a \"Why this matters\" rationale bullet.",
+      "evidence": [
+        "airflow/registry/AGENTS.md:40-52"
+      ]
+    },
+    {
+      "id": "dead-ref-fdf9f58278df",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The text says \"the repo has no CLAUDE.md\", which is true (git ls-files has none at root).",
+      "evidence": [
+        "airflow/AGENTS.md:23"
+      ]
+    },
+    {
+      "id": "dead-ref-0790af0904ab",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`airflow/cli/cli_parser.py` is a source-relative example; the file is at airflow-core/src/airflow/cli/cli_parser.py.",
+      "evidence": [
+        "airflow/AGENTS.md:173",
+        "airflow/airflow-core/src/airflow/cli/cli_parser.py"
+      ]
+    },
+    {
+      "id": "dead-ref-80eaf55d2b6b",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Same illustrative mirror example.",
+      "evidence": [
+        "airflow/AGENTS.md:173",
+        "airflow/airflow-core/tests/unit/cli/test_cli_parser.py"
+      ]
+    },
+    {
+      "id": "dead-ref-1d5e06a502fa",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`vYYYY_MM_DD.py` is a CalVer filename pattern; real files are versions/v2025_04_28.py and others.",
+      "evidence": [
+        "airflow/airflow-core/src/airflow/api_fastapi/execution_api/AGENTS.md:8",
+        "airflow/task-sdk/src/airflow/sdk/execution_time/schema/AGENTS.md:108",
+        "airflow/airflow-core/src/airflow/api_fastapi/execution_api/versions/v2025_04_28.py"
+      ]
+    },
+    {
+      "id": "dead-ref-6193f959fffd",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`airflow/dag_processing/processor.py` is package-relative; it exists at airflow-core/src/airflow/dag_processing/processor.py.",
+      "evidence": [
+        "airflow/airflow-core/src/airflow/api_fastapi/execution_api/AGENTS.md:58",
+        "airflow/airflow-core/src/airflow/dag_processing/processor.py"
+      ]
+    },
+    {
+      "id": "dead-ref-7e07519a1849",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`airflow/jobs/triggerer_job_runner.py` is package-relative; it exists at airflow-core/src/airflow/jobs/triggerer_job_runner.py.",
+      "evidence": [
+        "airflow/airflow-core/src/airflow/api_fastapi/execution_api/AGENTS.md:58",
+        "airflow/airflow-core/src/airflow/jobs/triggerer_job_runner.py"
+      ]
+    },
+    {
+      "id": "dead-ref-1712ffa04492",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`en.json` is shorthand for the English locale files; they exist as airflow-core/src/airflow/ui/public/i18n/locales/en/*.json.",
+      "evidence": [
+        "airflow/airflow-core/src/airflow/ui/AGENTS.md:26",
+        "airflow/airflow-core/src/airflow/ui/public/i18n/locales/en/admin.json"
+      ]
+    },
+    {
+      "id": "dead-ref-de7f29cfcb03",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`log/es_task_handler.py` is relative to the provider package, and it exists at providers/elasticsearch/src/airflow/providers/elasticsearch/log/es_task_handler.py.",
+      "evidence": [
+        "airflow/providers/elasticsearch/AGENTS.md:13-15",
+        "airflow/providers/elasticsearch/src/airflow/providers/elasticsearch/log/es_task_handler.py"
+      ]
+    },
+    {
+      "id": "dead-ref-02d4243241d6",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`log/os_task_handler.py` is relative to the provider package, and it exists at providers/opensearch/src/airflow/providers/opensearch/log/os_task_handler.py.",
+      "evidence": [
+        "airflow/providers/elasticsearch/AGENTS.md:13-15",
+        "airflow/providers/opensearch/src/airflow/providers/opensearch/log/os_task_handler.py"
+      ]
+    },
+    {
+      "id": "dead-ref-76a5f0e4c83d",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`log/es_response.py` is relative to the provider package, and it exists at providers/elasticsearch/src/airflow/providers/elasticsearch/log/es_response.py.",
+      "evidence": [
+        "airflow/providers/elasticsearch/AGENTS.md:13-15",
+        "airflow/providers/elasticsearch/src/airflow/providers/elasticsearch/log/es_response.py"
+      ]
+    },
+    {
+      "id": "dead-ref-df03a9d50caf",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`log/os_response.py` is relative to the provider package, and it exists at providers/opensearch/src/airflow/providers/opensearch/log/os_response.py.",
+      "evidence": [
+        "airflow/providers/elasticsearch/AGENTS.md:13-15",
+        "airflow/providers/opensearch/src/airflow/providers/opensearch/log/os_response.py"
+      ]
+    },
+    {
+      "id": "dead-ref-c86be2558cbb",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`log/es_json_formatter.py` is relative to the provider package, and it exists at providers/elasticsearch/src/airflow/providers/elasticsearch/log/es_json_formatter.py.",
+      "evidence": [
+        "airflow/providers/elasticsearch/AGENTS.md:13-15",
+        "airflow/providers/elasticsearch/src/airflow/providers/elasticsearch/log/es_json_formatter.py"
+      ]
+    },
+    {
+      "id": "dead-ref-0db806a86e80",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`log/os_json_formatter.py` is relative to the provider package, and it exists at providers/opensearch/src/airflow/providers/opensearch/log/os_json_formatter.py.",
+      "evidence": [
+        "airflow/providers/elasticsearch/AGENTS.md:13-15",
+        "airflow/providers/opensearch/src/airflow/providers/opensearch/log/os_json_formatter.py"
+      ]
+    },
+    {
+      "id": "dead-ref-ecf3f854715b",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`registry_tools/` is the package at dev/registry/registry_tools/, which the same file names; docs_guides.py exists there.",
+      "evidence": [
+        "airflow/registry/AGENTS.md:443",
+        "airflow/registry/AGENTS.md:475",
+        "airflow/dev/registry/registry_tools/docs_guides.py"
+      ]
+    },
+    {
+      "id": "dead-ref-07f0d0346f83",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`versions/vYYYY_MM_DD.py` is a pattern; versions/v2026_10_30.py and others exist beside the AGENTS.md.",
+      "evidence": [
+        "airflow/task-sdk/src/airflow/sdk/execution_time/schema/AGENTS.md:46",
+        "airflow/task-sdk/src/airflow/sdk/execution_time/schema/versions/v2026_10_30.py"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Several \"missing\" practices are present: AGENTS.md:29 says stop and tell the user which call failed (honest reporting); :58-61 give prek checks and `breeze verify` for local verification; the Boundar…",
+      "evidence": [
+        "airflow/AGENTS.md:29",
+        "airflow/AGENTS.md:58-61",
+        "airflow/AGENTS.md:164",
+        "airflow/AGENTS.md:238-248"
+      ]
+    },
+    {
+      "id": "per-file-behavior-f17db6592825",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The file is a PR-review rubric with `excludeAgent: \"coding-agent\"`; coding-agent behavioural rules (verification loop, read-before-edit) do not apply to a review prompt.",
+      "evidence": [
+        "airflow/.github/instructions/code-review.instructions.md:1-4"
+      ]
+    },
+    {
+      "id": "ci-align-b12cf14b5fc6",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "registry/AGENTS.md never tells the agent to run `pnpm build` (only `pnpm dev` at :424), while registry-build.yml runs it.",
+      "evidence": [
+        "airflow/registry/AGENTS.md:424",
+        "airflow/.github/workflows/registry-build.yml:346"
+      ]
+    },
+    {
+      "id": "ci-align-3b138013818b",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "\"commands\" is an English word in \"Additional commands and conventions\", not a script.",
+      "evidence": [
+        "airflow/airflow-core/src/airflow/ui/AGENTS.md:9"
+      ]
+    },
+    {
+      "id": "ci-align-801523daa134",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`pnpm codegen` is defined in the UI package.json.",
+      "evidence": [
+        "airflow/airflow-core/src/airflow/ui/package.json:18",
+        "airflow/airflow-core/src/airflow/ui/AGENTS.md:21"
+      ]
+    },
+    {
+      "id": "ci-align-8e95d09339a8",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`pnpm dev` is defined in registry/package.json scripts.",
+      "evidence": [
+        "airflow/registry/package.json:6",
+        "airflow/registry/AGENTS.md:424"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-a11a9d55a3b6",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "META-INF/MANIFEST.MF is a path inside the built JAR, read at run time by the Python coordinator.",
+      "evidence": [
+        "airflow/.agents/skills/airflow-java-sdk/SKILL.md:60-71"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-0a1579d5509a",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`flask_appbuilder/security/sqla/manager.py` is a file inside the installed third-party FAB package, and the skill goes on to say to locate the installed source.",
+      "evidence": [
+        "airflow/.agents/skills/upgrade-fab-provider/SKILL.md:160-165"
+      ]
+    },
+    {
+      "id": "negative-overload-28eef2ae25d7",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Most rules are \"Flag any X ...\" positive review directives; only a handful are prohibitions, so 8 of 14 misreads the file.",
+      "evidence": [
+        "airflow/.github/instructions/code-review.instructions.md:14-81"
+      ]
+    },
+    {
+      "id": "negative-overload-809c465666cc",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Each bullet pairs a positive directive (\"Use the configured aliases\", \"Use react-icons exclusively\", \"Use the auto-generated clients\") with a prohibition, so the true share is about half, not 88%.",
+      "evidence": [
+        "airflow/airflow-core/src/airflow/ui/AGENTS.md:16-26"
+      ]
+    },
+    {
+      "id": "negative-overload-94047c4278a9",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The file mixes positive rules (\"Keep provider.yaml ...",
+      "evidence": [
+        "airflow/providers/AGENTS.md:9-45"
+      ]
+    },
+    {
+      "id": "negative-overload-f29da5ae02b3",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Design Principles are mostly positive (\"Delegate to pydantic-ai\", \"Keep the hook thin\", \"Do nothing in this package\"); 71% prohibitions overstates it.",
+      "evidence": [
+        "airflow/providers/common/ai/AGENTS.md:8-25"
+      ]
+    },
+    {
+      "id": "buried-critical-753e2eb535ed",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Matched line 473 is explanatory prose (\"name a whole page, never a section\"), not a critical rule.",
+      "evidence": [
+        "airflow/registry/AGENTS.md:473"
+      ]
+    },
+    {
+      "id": "buried-critical-fd065412ba13",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "\"Contributors never invent a new version date.\" is a real rule at line 112 of a 125-line file, in the bottom half.",
+      "evidence": [
+        "airflow/task-sdk/src/airflow/sdk/execution_time/schema/AGENTS.md:112"
+      ]
+    }
+  ]
+}

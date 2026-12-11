@@ -1,0 +1,66 @@
+{
+  "name": "temporal",
+  "set": "heldout",
+  "url": "https://github.com/temporalio/temporal",
+  "commit": "39179ac18a66eee8685af3d03adbd36e0c110a31",
+  "labels": [
+    {
+      "id": "context-bloat-file-0f01752a45df",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "copilot-instructions.md is 14,189 bytes and Copilot auto-loads it; AGENTS.md says MUST REVIEW it.",
+      "evidence": [
+        "temporal/.github/copilot-instructions.md",
+        "temporal/AGENTS.md:3"
+      ]
+    },
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md is a human contributor guide that no agent file imports; the finding itself says it costs nothing per turn and needs no action.",
+      "evidence": [
+        "temporal/CONTRIBUTING.md"
+      ]
+    },
+    {
+      "id": "vague-430aaea286c6",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The flagged text is a link title in README (\"Temporal Server testing tools and best practices\") pointing to docs/development/testing.md, not guidance to an agent.",
+      "evidence": [
+        "temporal/README.md:66-77"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Claims 7 of 7 practices missing, but AGENTS.md has a verification loop (run tests and make lint-code-fast after changes) and read-before-edit (inspect surrounding code first).",
+      "evidence": [
+        "temporal/AGENTS.md:45-47",
+        "temporal/AGENTS.md:31"
+      ]
+    },
+    {
+      "id": "dotnet-missing-validation-commands",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Temporal server is Go (go.mod, Makefile); the repo has no .cs, .csproj or .sln files.",
+      "evidence": [
+        "temporal/CONTRIBUTING.md:182",
+        "temporal/AGENTS.md:31-35"
+      ]
+    },
+    {
+      "id": "buried-critical-4b46862d887f",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Matched lines are not critical rules: line 112 is about \"critical sections\" (locks) and line 149 defines the `high` review-severity label.",
+      "evidence": [
+        "temporal/.github/copilot-instructions.md:112",
+        "temporal/.github/copilot-instructions.md:149"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,719 @@
+{
+  "name": "cline",
+  "set": "fresh2",
+  "url": "https://github.com/cline/cline",
+  "commit": "271201e0432e841a32e04ed4b00ee95d75cf7624",
+  "labels": [
+    {
+      "id": "duplicate-debaa2b36972",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The two headings are distinct sections: \"PreToolUse Hook\" is the where/when/location reference entry, \"PreToolUse Hook Flow\" is a numbered execution walkthrough.",
+      "evidence": [
+        ".clinerules/hooks/README.md:51",
+        ".clinerules/hooks/README.md:112"
+      ]
+    },
+    {
+      "id": "duplicate-23fb6b228914",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Same as PreToolUse: \"PostToolUse Hook\" is the reference entry and \"PostToolUse Hook Flow\" is a step-by-step flow diagram; not a duplicate.",
+      "evidence": [
+        ".clinerules/hooks/README.md:57",
+        ".clinerules/hooks/README.md:122"
+      ]
+    },
+    {
+      "id": "context-bloat-file-30c6f79bdba6",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "cline-overview.md is 27,191 bytes and sits top-level in .clinerules/, which the SDK rules loader reads (non-recursive markdown scan); it is a long architecture doc loaded every turn.",
+      "evidence": [
+        ".clinerules/cline-overview.md:1",
+        "sdk/packages/core/src/extensions/config/user-instruction-config-loader.ts:538"
+      ]
+    },
+    {
+      "id": "context-bloat-file-73b1b2df1331",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "general.md is about 12.6k chars of rules loaded every turn from top-level .clinerules/; size claim holds.",
+      "evidence": [
+        ".clinerules/general.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-a63dcb864ba8",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "True size (14.5k) but hooks/README.md is user-facing hooks documentation in a subfolder; the SDK loader only reads top-level .clinerules/*.md (readdir, no recursion), so it is not loaded every turn.",
+      "evidence": [
+        ".clinerules/hooks/README.md:1",
+        "sdk/packages/core/src/extensions/config/user-instruction-config-loader.ts:538"
+      ]
+    },
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "Human contributor guide, not loaded by an agent; the finding itself says it adds nothing to each turn.",
+      "evidence": [
+        "CONTRIBUTING.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-total",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Top-level .clinerules/*.md alone is about 73k chars (cline-overview 27k, general 12.7k, debug-harness 7k etc.) plus AGENTS.md files; above the 60k threshold even without hooks/README.md that the tota…",
+      "evidence": [
+        ".clinerules/cline-overview.md:1",
+        ".clinerules/general.md:1",
+        "AGENTS.md:1"
+      ]
+    },
+    {
+      "id": "cmd-validity-43bff833ba2d",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "esbuild.mjs exists at apps/vscode/esbuild.mjs (and apps/vscode-rollout); the rule is about the VS Code extension build and the file is run from there.",
+      "evidence": [
+        "apps/vscode/esbuild.mjs:1",
+        ".clinerules/bun-and-node.md:14"
+      ]
+    },
+    {
+      "id": "cmd-validity-55d53dab2d6e",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Root package.json has no \"protos\" script; it lives in apps/vscode/package.json and debug-harness.md never says to cd there, so an agent at the repo root would fail.",
+      "evidence": [
+        "apps/vscode/package.json:354",
+        ".clinerules/debug-harness.md:9"
+      ]
+    },
+    {
+      "id": "cmd-validity-d4242f0eaefb",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "src/dev/debug-harness/server.ts exists at apps/vscode/src/dev/debug-harness/server.ts; the doc uses extension-relative paths.",
+      "evidence": [
+        "apps/vscode/src/dev/debug-harness/server.ts:1",
+        ".clinerules/debug-harness.md:13"
+      ]
+    },
+    {
+      "id": "cmd-validity-0076f77bd97a",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "dev:mcp-oauth-test-server is only defined in apps/vscode/package.json and the doc gives no cwd; hedged info finding is accurate.",
+      "evidence": [
+        "apps/vscode/package.json:388",
+        ".clinerules/debug-harness.md:55"
+      ]
+    },
+    {
+      "id": "cmd-validity-5edc5a241efc",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`bun run X` is a placeholder in a sentence about style (\"Emit `bun run X` / `bun install` ...\"), not a command to run.",
+      "evidence": [
+        ".clinerules/general.md:16"
+      ]
+    },
+    {
+      "id": "cmd-validity-595f41e5b44e",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`bun file.ts` is a generic placeholder illustrating \"run a TS file with bun\", not a real file.",
+      "evidence": [
+        ".clinerules/general.md:16"
+      ]
+    },
+    {
+      "id": "cmd-validity-e02eb66650d7",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "`bun run compile` exists only in apps/vscode/package.json (line 345); root package.json has no compile script, and the same line contrasts with `bun run build` which does exist at root.",
+      "evidence": [
+        "apps/vscode/package.json:345",
+        ".clinerules/general.md:18"
+      ]
+    },
+    {
+      "id": "cmd-validity-cdb997608f61",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "`bun run protos` is defined only in apps/vscode; general.md gives no cwd, so root invocation fails.",
+      "evidence": [
+        "apps/vscode/package.json:354",
+        ".clinerules/general.md:77"
+      ]
+    },
+    {
+      "id": "cmd-validity-69e21c3217ef",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "server.ts exists at apps/vscode/src/dev/debug-harness/server.ts; the command is a path relative to the extension project.",
+      "evidence": [
+        "apps/vscode/src/dev/debug-harness/server.ts:1",
+        ".clinerules/general.md:186"
+      ]
+    },
+    {
+      "id": "cmd-validity-4b214ddfc19f",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "protobuf-development.md says \"From the project root, run: bun run protos\" but root package.json has no protos script (it is in apps/vscode, where proto/ lives); AGENTS.md says \"from apps/vscode\".",
+      "evidence": [
+        ".clinerules/protobuf-development.md:45",
+        "apps/vscode/package.json:354",
+        "AGENTS.md:22"
+      ]
+    },
+    {
+      "id": "cmd-validity-70dedc0def44",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "`bun run compile` in the Copilot instructions only exists in apps/vscode; root has no such script and no cwd is given.",
+      "evidence": [
+        "apps/vscode/package.json:345",
+        ".github/copilot-instructions.md:12"
+      ]
+    },
+    {
+      "id": "cmd-validity-ee7899226eb1",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "`bun run watch` exists only in app packages, not at repo root; no cwd given.",
+      "evidence": [
+        "apps/vscode/package.json:349",
+        ".github/copilot-instructions.md:13"
+      ]
+    },
+    {
+      "id": "cmd-validity-07b9af33606c",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "`bun run protos` exists only in apps/vscode; Copilot instructions give no cwd.",
+      "evidence": [
+        "apps/vscode/package.json:354",
+        ".github/copilot-instructions.md:14"
+      ]
+    },
+    {
+      "id": "cmd-validity-2a77cadf6725",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "AGENTS.md line 23 is under the \"VS Code extension (apps/vscode)\" heading and esbuild.mjs exists at apps/vscode/esbuild.mjs; not missing.",
+      "evidence": [
+        "apps/vscode/esbuild.mjs:1",
+        "AGENTS.md:20",
+        "AGENTS.md:23"
+      ]
+    },
+    {
+      "id": "cmd-validity-2bc5ed078144",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "CONTRIBUTING.md line 63 in the same list item already says `cd apps/vscode && bun run test`; and CONTRIBUTING is a human guide.",
+      "evidence": [
+        "CONTRIBUTING.md:63",
+        "CONTRIBUTING.md:65"
+      ]
+    },
+    {
+      "id": "cmd-validity-0e1a3e4cc655",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "CONTRIBUTING.md line 76 says \"cd into the vscode extension, `cd apps/vscode`\" immediately before `bun run install:all`; cwd is named.",
+      "evidence": [
+        "CONTRIBUTING.md:76",
+        "CONTRIBUTING.md:77"
+      ]
+    },
+    {
+      "id": "cmd-validity-39c0e8f0e455",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "CONTRIBUTING.md line 76 names `cd apps/vscode` right before `bun run protos`.",
+      "evidence": [
+        "CONTRIBUTING.md:76",
+        "CONTRIBUTING.md:78"
+      ]
+    },
+    {
+      "id": "cmd-validity-d7b7063c8639",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "CONTRIBUTING.md line 76 names `cd apps/vscode` right before `bun run watch`.",
+      "evidence": [
+        "CONTRIBUTING.md:76",
+        "CONTRIBUTING.md:81"
+      ]
+    },
+    {
+      "id": "manifest-missing-script:.clinerules/general.md:file",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`file` is not a script; it appears in prose placeholder `bun file.ts` (\"bun <file>.ts\"), misparsed as `bun file`.",
+      "evidence": [
+        ".clinerules/general.md:16"
+      ]
+    },
+    {
+      "id": "manifest-package-manager-mismatch",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "README.md is a human doc, and its npm commands are end-user install instructions (`npm i -g cline`, `npm install @cline/sdk`) for consumers, not repo-dev instructions; the actual agent files all say…",
+      "evidence": [
+        "README.md:51",
+        "README.md:110",
+        "AGENTS.md:1"
+      ]
+    },
+    {
+      "id": "vague-0fd39f5e6126",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "\"Best Practices\" is a section heading followed by seven concrete, actionable items (keep hooks under 100ms, return valid JSON, etc.).",
+      "evidence": [
+        ".clinerules/hooks/README.md:416",
+        ".clinerules/hooks/README.md:418"
+      ]
+    },
+    {
+      "id": "vague-27673e9e293f",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "\"Key Concepts & Best Practices\" is a heading with specific bullets (file-per-domain, message design); not vague guidance.",
+      "evidence": [
+        ".clinerules/protobuf-development.md:9"
+      ]
+    },
+    {
+      "id": "vague-6742385bc696",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "Human contributor guide not loaded by agents; the matched phrase is a heading.",
+      "evidence": [
+        "CONTRIBUTING.md:126"
+      ]
+    },
+    {
+      "id": "dead-ref-68fc59fa3771",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "scripts/package-standalone.mjs is relative to apps/vscode; it exists at apps/vscode/scripts/package-standalone.mjs.",
+      "evidence": [
+        "apps/vscode/scripts/package-standalone.mjs:1",
+        ".clinerules/bun-and-node.md:30"
+      ]
+    },
+    {
+      "id": "dead-ref-ac1c55605ad3",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "src/dev/debug-harness/README.md exists at apps/vscode/src/dev/debug-harness/README.md (extension-relative path).",
+      "evidence": [
+        "apps/vscode/src/dev/debug-harness/README.md:1",
+        ".clinerules/debug-harness.md:129"
+      ]
+    },
+    {
+      "id": "dead-ref-bdbb9efcfe23",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "extension.js is the bundled build output (dist/extension.js, package.json main), produced at build time, not a tracked file.",
+      "evidence": [
+        "apps/vscode/package.json:47",
+        ".clinerules/general.md:32"
+      ]
+    },
+    {
+      "id": "dead-ref-89dd04dfa647",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The doc describes where a user should place their own TaskStart hook script (workspace/global hook locations); it is not a reference to an existing repo file.",
+      "evidence": [
+        ".clinerules/hooks/README.md:24"
+      ]
+    },
+    {
+      "id": "dead-ref-ec5476c5dee0",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The doc describes where a user should place their own TaskResume hook script (workspace/global hook locations); it is not a reference to an existing repo file.",
+      "evidence": [
+        ".clinerules/hooks/README.md:30"
+      ]
+    },
+    {
+      "id": "dead-ref-4f3badccf519",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The doc describes where a user should place their own TaskCancel hook script (workspace/global hook locations); it is not a reference to an existing repo file.",
+      "evidence": [
+        ".clinerules/hooks/README.md:36"
+      ]
+    },
+    {
+      "id": "dead-ref-cc4b431fad7b",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The doc describes where a user should place their own TaskComplete hook script (workspace/global hook locations); it is not a reference to an existing repo file.",
+      "evidence": [
+        ".clinerules/hooks/README.md:43"
+      ]
+    },
+    {
+      "id": "dead-ref-fdba1798e0b2",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The doc describes where a user should place their own PreToolUse hook script (workspace/global hook locations); it is not a reference to an existing repo file.",
+      "evidence": [
+        ".clinerules/hooks/README.md:55"
+      ]
+    },
+    {
+      "id": "dead-ref-e87f4c377444",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The doc describes where a user should place their own PostToolUse hook script (workspace/global hook locations); it is not a reference to an existing repo file.",
+      "evidence": [
+        ".clinerules/hooks/README.md:61"
+      ]
+    },
+    {
+      "id": "dead-ref-5aac0a2e9c54",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The doc describes where a user should place their own PreCompact hook script (workspace/global hook locations); it is not a reference to an existing repo file.",
+      "evidence": [
+        ".clinerules/hooks/README.md:67"
+      ]
+    },
+    {
+      "id": "dead-ref-2d5ca3785095",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "src/shared/providers/providers.json does not exist: apps/vscode/src/shared/providers holds only bedrock.json and vertex.json, and the only providers.json files are CLI test fixtures.",
+      "evidence": [
+        ".github/copilot-instructions.md:30",
+        "apps/vscode/src/shared/providers/bedrock.json:1"
+      ]
+    },
+    {
+      "id": "dead-ref-ba6711217aed",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "src/test/e2e/README.md exists at apps/vscode/src/test/e2e/README.md and CONTRIBUTING says to cd into apps/vscode; also a human-facing doc.",
+      "evidence": [
+        "apps/vscode/src/test/e2e/README.md:1",
+        "CONTRIBUTING.md:76",
+        "CONTRIBUTING.md:167"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "No file under .clinerules/AGENTS.md has directives for honest failure reporting, asking when unsure, code preservation, or plan-before-implementing (grep of those files finds only descriptive archite…",
+      "evidence": [
+        "AGENTS.md:1",
+        ".clinerules/general.md:15"
+      ]
+    },
+    {
+      "id": "per-file-behavior-7692e25b5329",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "copilot-instructions.md is purely architecture/commands with no verification, honesty, scope or read-before-edit rules; claim holds, and it is hedged as a suggestion.",
+      "evidence": [
+        ".github/copilot-instructions.md:1"
+      ]
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Repo documents env vars (e.g.",
+      "evidence": [
+        "AGENTS.md:10"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-52f600de28c7",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The path is relative to ./references/ (SKILL.md line 39: \"Cross-cutting concepts in ./references/<concept>/\"); .agents/skills/cline-sdk/references/tools/REFERENCE.md exists.",
+      "evidence": [
+        ".agents/skills/cline-sdk/references/tools/REFERENCE.md:1",
+        ".agents/skills/cline-sdk/SKILL.md:39",
+        ".agents/skills/cline-sdk/SKILL.md:47"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-d49b53cdf583",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The path is relative to ./references/ (SKILL.md line 39: \"Cross-cutting concepts in ./references/<concept>/\"); .agents/skills/cline-sdk/references/plugins/REFERENCE.md exists.",
+      "evidence": [
+        ".agents/skills/cline-sdk/references/plugins/REFERENCE.md:1",
+        ".agents/skills/cline-sdk/SKILL.md:39",
+        ".agents/skills/cline-sdk/SKILL.md:48"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-ecc3a30a0c1e",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The path is relative to ./references/ (SKILL.md line 39: \"Cross-cutting concepts in ./references/<concept>/\"); .agents/skills/cline-sdk/references/providers/REFERENCE.md exists.",
+      "evidence": [
+        ".agents/skills/cline-sdk/references/providers/REFERENCE.md:1",
+        ".agents/skills/cline-sdk/SKILL.md:39",
+        ".agents/skills/cline-sdk/SKILL.md:49"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-09b0880bd60c",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The path is relative to ./references/ (SKILL.md line 39: \"Cross-cutting concepts in ./references/<concept>/\"); .agents/skills/cline-sdk/references/events/REFERENCE.md exists.",
+      "evidence": [
+        ".agents/skills/cline-sdk/references/events/REFERENCE.md:1",
+        ".agents/skills/cline-sdk/SKILL.md:39",
+        ".agents/skills/cline-sdk/SKILL.md:50"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-27863943aefe",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The path is relative to ./references/ (SKILL.md line 39: \"Cross-cutting concepts in ./references/<concept>/\"); .agents/skills/cline-sdk/references/production/REFERENCE.md exists.",
+      "evidence": [
+        ".agents/skills/cline-sdk/references/production/REFERENCE.md:1",
+        ".agents/skills/cline-sdk/SKILL.md:39",
+        ".agents/skills/cline-sdk/SKILL.md:51"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-4d61719df608",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The path is relative to ./references/ (SKILL.md line 39: \"Cross-cutting concepts in ./references/<concept>/\"); .agents/skills/cline-sdk/references/scheduling/REFERENCE.md exists.",
+      "evidence": [
+        ".agents/skills/cline-sdk/references/scheduling/REFERENCE.md:1",
+        ".agents/skills/cline-sdk/SKILL.md:39",
+        ".agents/skills/cline-sdk/SKILL.md:52"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-6f767d24c9bb",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The path is relative to ./references/ (SKILL.md line 39: \"Cross-cutting concepts in ./references/<concept>/\"); .agents/skills/cline-sdk/references/multi-agent/REFERENCE.md exists.",
+      "evidence": [
+        ".agents/skills/cline-sdk/references/multi-agent/REFERENCE.md:1",
+        ".agents/skills/cline-sdk/SKILL.md:39",
+        ".agents/skills/cline-sdk/SKILL.md:53"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-6c863139554c",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The path is relative to ./references/ (SKILL.md line 39: \"Cross-cutting concepts in ./references/<concept>/\"); .agents/skills/cline-sdk/references/agent/gotchas.md exists.",
+      "evidence": [
+        ".agents/skills/cline-sdk/references/agent/gotchas.md:1",
+        ".agents/skills/cline-sdk/SKILL.md:39",
+        ".agents/skills/cline-sdk/SKILL.md:167"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-3df8718fb630",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The path is relative to ./references/ (SKILL.md line 39: \"Cross-cutting concepts in ./references/<concept>/\"); .agents/skills/cline-sdk/references/clinecore/gotchas.md exists.",
+      "evidence": [
+        ".agents/skills/cline-sdk/references/clinecore/gotchas.md:1",
+        ".agents/skills/cline-sdk/SKILL.md:39",
+        ".agents/skills/cline-sdk/SKILL.md:167"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-2bf4a2ae3074",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The path is relative to ./references/ (SKILL.md line 37); .agents/skills/opentui/references/core/gotchas.md exists.",
+      "evidence": [
+        ".agents/skills/opentui/references/core/gotchas.md:1",
+        ".agents/skills/opentui/SKILL.md:37",
+        ".agents/skills/opentui/SKILL.md:18"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-fc9cc287d942",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The path is relative to ./references/ (SKILL.md line 37); .agents/skills/opentui/references/components/text-display.md exists.",
+      "evidence": [
+        ".agents/skills/opentui/references/components/text-display.md:1",
+        ".agents/skills/opentui/SKILL.md:37",
+        ".agents/skills/opentui/SKILL.md:19"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-98c156b1545d",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The path is relative to ./references/ (SKILL.md line 37); .agents/skills/opentui/references/layout/REFERENCE.md exists.",
+      "evidence": [
+        ".agents/skills/opentui/references/layout/REFERENCE.md:1",
+        ".agents/skills/opentui/SKILL.md:37",
+        ".agents/skills/opentui/SKILL.md:45"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-da91d3a0ec66",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The path is relative to ./references/ (SKILL.md line 37); .agents/skills/opentui/references/keyboard/REFERENCE.md exists.",
+      "evidence": [
+        ".agents/skills/opentui/references/keyboard/REFERENCE.md:1",
+        ".agents/skills/opentui/SKILL.md:37",
+        ".agents/skills/opentui/SKILL.md:46"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-f988decc3430",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The path is relative to ./references/ (SKILL.md line 37); .agents/skills/opentui/references/animation/REFERENCE.md exists.",
+      "evidence": [
+        ".agents/skills/opentui/references/animation/REFERENCE.md:1",
+        ".agents/skills/opentui/SKILL.md:37",
+        ".agents/skills/opentui/SKILL.md:47"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-08aa3d37326c",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The path is relative to ./references/ (SKILL.md line 37); .agents/skills/opentui/references/testing/REFERENCE.md exists.",
+      "evidence": [
+        ".agents/skills/opentui/references/testing/REFERENCE.md:1",
+        ".agents/skills/opentui/SKILL.md:37",
+        ".agents/skills/opentui/SKILL.md:48"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-1d16e1754fde",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The path is relative to ./references/ (SKILL.md line 37); .agents/skills/opentui/references/components/REFERENCE.md exists.",
+      "evidence": [
+        ".agents/skills/opentui/references/components/REFERENCE.md:1",
+        ".agents/skills/opentui/SKILL.md:37",
+        ".agents/skills/opentui/SKILL.md:167"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-1298f7548a04",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The opentui skill tells agents to run `bunx create-tui@latest ...` (mutable @latest); true, though it is a standard project scaffolder in a reference doc.",
+      "evidence": [
+        ".agents/skills/opentui/references/core/REFERENCE.md:36",
+        ".agents/skills/opentui/references/core/REFERENCE.md:43"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-d4caebca9c33",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "react/configuration.md line 8 runs `bunx create-tui@latest -t react`; mutable reference, low practical risk for a scaffolder.",
+      "evidence": [
+        ".agents/skills/opentui/references/react/configuration.md:8"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-73fa59f65977",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "react/REFERENCE.md lines 34 and 41 use `bunx create-tui@latest`; mutable reference, low practical risk.",
+      "evidence": [
+        ".agents/skills/opentui/references/react/REFERENCE.md:34",
+        ".agents/skills/opentui/references/react/REFERENCE.md:41"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-1f77c538167a",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "solid/configuration.md line 8 runs `bunx create-tui@latest -t solid`; mutable reference, low practical risk.",
+      "evidence": [
+        ".agents/skills/opentui/references/solid/configuration.md:8"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-6b693b849fc6",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "solid/REFERENCE.md lines 35 and 43 use `bunx create-tui@latest`; mutable reference, low practical risk.",
+      "evidence": [
+        ".agents/skills/opentui/references/solid/REFERENCE.md:35",
+        ".agents/skills/opentui/references/solid/REFERENCE.md:43"
+      ]
+    },
+    {
+      "id": "ai-config-hook-unquoted-project-dir-888e6f111ebe",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "settings.json SessionStart command is `$CLAUDE_PROJECT_DIR/.claude/hooks/claude-code-for-web-setup.sh` unquoted, which breaks on a path with spaces (hook only acts when CLAUDE_CODE_REMOTE=true, so im…",
+      "evidence": [
+        ".claude/settings.json:8"
+      ]
+    },
+    {
+      "id": "negative-overload-958c631acdd2",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The \"negative\" directives are positive commands with a parenthetical alternative (\"`bun install` (never `npm install`)\"); the section is headed \"Use bun for tooling\".",
+      "evidence": [
+        ".clinerules/bun-and-node.md:10",
+        ".clinerules/bun-and-node.md:11"
+      ]
+    },
+    {
+      "id": "negative-overload-3693364e5024",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Two of the three cited \"negative directives\" are not directives (\"extension host can't `require()` the handler\", \"never ships in prod\" describing the debug hook); only \"Don't try to find/click...\" is…",
+      "evidence": [
+        ".clinerules/debug-harness.md:53",
+        ".clinerules/debug-harness.md:59"
+      ]
+    },
+    {
+      "id": "buried-critical-44ab56e314d2",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The \"high-severity\" line 412 is a descriptive sentence about the Context Management System (\"preserving critical context\"), matched on the word critical; it is not a critical instruction.",
+      "evidence": [
+        ".clinerules/cline-overview.md:412"
+      ]
+    },
+    {
+      "id": "buried-critical-a058cc40b724",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "Lines 217 (timeout/blocking limits) and 408 (a Security Considerations heading) are documentation facts in hooks/README.md, a user-facing doc not loaded every turn (SDK loader is non-recursive).",
+      "evidence": [
+        ".clinerules/hooks/README.md:217",
+        ".clinerules/hooks/README.md:408"
+      ]
+    }
+  ]
+}

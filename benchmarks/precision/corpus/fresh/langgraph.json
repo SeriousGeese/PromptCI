@@ -1,0 +1,41 @@
+{
+  "name": "langgraph",
+  "set": "fresh",
+  "url": "https://github.com/langchain-ai/langgraph",
+  "commit": "2415150f2b935e861461739e33d052966ac84563",
+  "labels": [
+    {
+      "id": "missing-context-57a2b147e686",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "AGENTS.md has no auth/secrets/validation guidance, so the claim holds.",
+      "evidence": [
+        "AGENTS.md:1"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Claims 7 of 7 practices missing, but AGENTS.md has a verification loop (\"run make format / make lint / make test ...",
+      "evidence": [
+        "AGENTS.md:5",
+        "AGENTS.md:7",
+        "AGENTS.md:43",
+        "AGENTS.md:46",
+        "AGENTS.md:49"
+      ]
+    },
+    {
+      "id": "negative-overload-f5b5be78928d",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The file does lean on prohibitions (No aliases/overloads, Never drop a default, Do NOT use Sphinx-style backticks).",
+      "evidence": [
+        "AGENTS.md:32",
+        "AGENTS.md:46",
+        "AGENTS.md:90"
+      ]
+    }
+  ]
+}

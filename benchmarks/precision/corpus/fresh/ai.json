@@ -1,0 +1,136 @@
+{
+  "name": "ai",
+  "set": "fresh",
+  "url": "https://github.com/vercel/ai",
+  "commit": "2bb952675fb79e7ce97576296f54a4a2236bdf6a",
+  "labels": [
+    {
+      "id": "duplicate-619998f042f5",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The two sections document different APIs (generateText vs streamText); they share the same example skeleton but are parallel usage docs, not a duplicated instruction.",
+      "evidence": [
+        "packages/ai/AGENTS.md:5",
+        "packages/ai/AGENTS.md:32"
+      ]
+    },
+    {
+      "id": "duplicate-5badf23a5b9b",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Headings share a word, but one section is about reading ADRs in contributing/decisions/ before architectural changes and the other is the provider-pattern architecture; no topical overlap.",
+      "evidence": [
+        "AGENTS.md:206",
+        "AGENTS.md:221"
+      ]
+    },
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Root AGENTS.md is about 17.1k chars (wc -c 17148) and is loaded for every agent session, above the 8k warning threshold; warning is proportionate.",
+      "evidence": [
+        "AGENTS.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "True size, but CONTRIBUTING.md is a human-facing doc that no agent harness loads by default and the finding itself says no action is needed and it is unscored.",
+      "evidence": [
+        "CONTRIBUTING.md:1"
+      ]
+    },
+    {
+      "id": "cmd-validity-50f2cf5cda29",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The text names the directory immediately above: \"Run these from within a package directory (e.g., packages/ai)\", and packages/ai/package.json defines build:watch.",
+      "evidence": [
+        "AGENTS.md:73",
+        "AGENTS.md:78"
+      ]
+    },
+    {
+      "id": "cmd-validity-6bf69d4accd5",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Same table under \"Package-Level Commands ...",
+      "evidence": [
+        "AGENTS.md:73",
+        "AGENTS.md:80"
+      ]
+    },
+    {
+      "id": "cmd-validity-e5b77b4e1414",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Same table, directory stated in line 73; packages/ai/package.json defines test:edge.",
+      "evidence": [
+        "AGENTS.md:73",
+        "AGENTS.md:81"
+      ]
+    },
+    {
+      "id": "cmd-validity-c8778b3618ca",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Same table, directory stated in line 73; packages/ai/package.json defines test:watch.",
+      "evidence": [
+        "AGENTS.md:73",
+        "AGENTS.md:82"
+      ]
+    },
+    {
+      "id": "cmd-validity-3e329bd87d1f",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md line 94 says \"run pnpm build or pnpm build:watch in the package folder\"; the directory is named.",
+      "evidence": [
+        "CONTRIBUTING.md:94"
+      ]
+    },
+    {
+      "id": "dead-ref-f26ea4ec282c",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "agents.md is a doc inside the installed npm package: the text says \"read the installed package docs in node_modules/@vercel/geistdocs/docs/ (start with agents.md and sitemap.md there)\".",
+      "evidence": [
+        "apps/docs/AGENTS.md:22",
+        "apps/docs/AGENTS.md:23"
+      ]
+    },
+    {
+      "id": "dead-ref-88090fe7f383",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Same sentence: sitemap.md lives in node_modules/@vercel/geistdocs/docs/, an installed-package artifact.",
+      "evidence": [
+        "apps/docs/AGENTS.md:22",
+        "apps/docs/AGENTS.md:24"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Plan-before-implementing, code-preservation and read-before-edit sentences are indeed absent from the AGENTS/CLAUDE files; \"report failures honestly\" is arguably partly covered by the bug-fix section…",
+      "evidence": [
+        "AGENTS.md:290",
+        "AGENTS.md:294",
+        "AGENTS.md:357"
+      ]
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "No instruction tells the agent not to print or commit secrets (only \"prerequisites (without secrets)\" for PR text at AGENTS.md:319).",
+      "evidence": [
+        "AGENTS.md:319",
+        "CONTRIBUTING.md:87"
+      ]
+    }
+  ]
+}

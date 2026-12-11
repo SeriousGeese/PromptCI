@@ -1,0 +1,261 @@
+{
+  "name": "ruff",
+  "set": "audit",
+  "url": "https://github.com/astral-sh/ruff",
+  "commit": "45661135bba32d9207255756ba04aba1c3968351",
+  "labels": [
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "AGENTS.md is 21,221 chars (wc -m confirms) and CLAUDE.md is just \"@AGENTS.md\", so it loads every turn.",
+      "evidence": [
+        "AGENTS.md:1",
+        "CLAUDE.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md is large and only linked (not @-imported) from AGENTS.md:8, so the finding correctly says it is on-demand and no action is needed.",
+      "evidence": [
+        "AGENTS.md:8",
+        "CONTRIBUTING.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-8ec9a00bfd09",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "README.md is large and not imported by any instruction file; the finding accurately says it is on-demand and costs nothing per turn.",
+      "evidence": [
+        "README.md:1",
+        "CLAUDE.md:1"
+      ]
+    },
+    {
+      "id": "stale-8dcd6179afec",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The \"Python 3.7\" mention is accurate and deliberate: the section explains that the root pyproject.toml has requires-python \">=3.7\", which makes ty infer 3.7 for repro files in the checkout.",
+      "evidence": [
+        "AGENTS.md:204-207",
+        "pyproject.toml:15"
+      ]
+    },
+    {
+      "id": "stale-f5b13c44a32d",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Fired on the keyword \"workaround\" in the guideline \"do not add workarounds solely to avoid pub\".",
+      "evidence": [
+        "AGENTS.md:238"
+      ]
+    },
+    {
+      "id": "cmd-validity-30980b9d6670",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "\"./my_project/pyproject.toml\" is an illustrative user-project path in an explanation of how Ruff picks a project root, not a command or a file in this repo.",
+      "evidence": [
+        "CONTRIBUTING.md:1143",
+        "CONTRIBUTING.md:1140-1146"
+      ]
+    },
+    {
+      "id": "dead-ref-0e3ea0050f4e",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "True: crates/ruff_linter/src/checkers/ast.rs no longer exists (it is ast/mod.rs).",
+      "evidence": [
+        "CONTRIBUTING.md:242",
+        "crates/ruff_linter/src/checkers/ast/mod.rs (git ls-files)"
+      ]
+    },
+    {
+      "id": "dead-ref-91575ca239a0",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "True: the real path is crates/ruff_linter/src/rules/flake8_unused_arguments/settings.rs (the doc omits \"rules/\").",
+      "evidence": [
+        "CONTRIBUTING.md:411",
+        "crates/ruff_linter/src/rules/flake8_unused_arguments/settings.rs (git ls-files)"
+      ]
+    },
+    {
+      "id": "dead-ref-b8f7ea90d703",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "\"changelogs/0.MINOR.x.md\" is a template name with MINOR as a placeholder; the release steps say to create it.",
+      "evidence": [
+        "CONTRIBUTING.md:532-534",
+        "changelogs/0.12.x.md (git ls-files)"
+      ]
+    },
+    {
+      "id": "dead-ref-3e2d3dc59a3e",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "reverse-changelog.py is a link to a script in the uv repository (github.com/astral-sh/uv/blob/main/scripts/reverse-changelog.py), not a path in this repo.",
+      "evidence": [
+        "CONTRIBUTING.md:537-538"
+      ]
+    },
+    {
+      "id": "dead-ref-cb69dbb531ed",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "\".ruff.toml\" is one of the config filenames Ruff supports, listed in prose for end users (pyproject.toml, ruff.toml, or .ruff.toml).",
+      "evidence": [
+        "CONTRIBUTING.md:1100",
+        "README.md:214"
+      ]
+    },
+    {
+      "id": "dead-ref-b55a7a92e080",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Duplicate of the cmd-validity hit: \"./my_project/pyproject.toml\" is an example path in explanatory prose, not a reference to a repo file.",
+      "evidence": [
+        "CONTRIBUTING.md:1143"
+      ]
+    },
+    {
+      "id": "dead-ref-c3eabca7fd2b",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "\"@arguments.txt\" is a CLI argument-file example (`ruff check @arguments.txt`) in a usage listing; the tool parsed it as an @-import.",
+      "evidence": [
+        "README.md:169"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Claims scope control is missing, but AGENTS.md:239 says \"Avoid expanding the task to unrelated issues\" and tells the agent to ask the user before larger refactors.",
+      "evidence": [
+        "AGENTS.md:239",
+        "AGENTS.md:65",
+        "AGENTS.md:238"
+      ]
+    },
+    {
+      "id": "ci-align-b12cf14b5fc6",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`npm run build` appears only in the playground deploy workflows (build-playground.yml, publish-ty-playground.yml).",
+      "evidence": [
+        ".github/workflows/build-playground.yml:45",
+        "AGENTS.md:231-248"
+      ]
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The \"environment variables\" evidence is non-secret tooling variables (INSTA_FORCE_PASS, INSTA_UPDATE, MDTEST_UPDATE_SNAPSHOTS, CARGO_PROFILE_*).",
+      "evidence": [
+        "AGENTS.md:74",
+        "AGENTS.md:80",
+        "AGENTS.md:104"
+      ]
+    },
+    {
+      "id": "security-pack-no-promptci-gitignore",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "True that .gitignore lacks a .promptci entry, but that is hygiene for the scanner's own output, which this repo does not use, and says nothing about agent instructions.",
+      "evidence": [
+        ".gitignore"
+      ]
+    },
+    {
+      "id": "action-pin-b54e7ba5ed5f",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "CI supply-chain hygiene in a workflow file.",
+      "evidence": [
+        ".github/workflows/ci.yaml:919"
+      ]
+    },
+    {
+      "id": "action-pin-9194b2f8cf65",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "CI supply-chain hygiene, same-repo reusable workflow ref on @main.",
+      "evidence": [
+        ".github/workflows/memory_report.yaml:138"
+      ]
+    },
+    {
+      "id": "action-pin-a613dc8037af",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "CI supply-chain hygiene, same-repo reusable workflow ref on @main.",
+      "evidence": [
+        ".github/workflows/ty-ecosystem-analyzer.yaml:308"
+      ]
+    },
+    {
+      "id": "action-pin-ddbc9fe85094",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "CI supply-chain hygiene, same-repo reusable workflow ref on @main.",
+      "evidence": [
+        ".github/workflows/typing_conformance.yaml:134"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-6ddb799a671b",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`full-report/diff.json` is a run-time artifact: the skill tells the agent to download the CI \"full-report\" artifact (gh run download) and read diff.json from it.",
+      "evidence": [
+        ".agents/skills/summarise-ecosystem-results/SKILL.md:41",
+        ".agents/skills/summarise-ecosystem-results/references/evidence-acquisition.md:40",
+        ".agents/skills/summarise-ecosystem-results/references/evidence-acquisition.md:49"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-860599caeb2d",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The text says \"ty's `docs/reference/typing-faq.md`\", i.e.",
+      "evidence": [
+        ".agents/skills/triage-ty-issue/SKILL.md:83",
+        "AGENTS.md:17"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-95522ce98dff",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Same sentence as the typing-faq hit: it names ty's own repo docs.",
+      "evidence": [
+        ".agents/skills/triage-ty-issue/SKILL.md:84",
+        "crates/ty/docs/rules.md (git ls-files)"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-55fde9c00d82",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The text names a section \"of `regression/constraint_set_ordering.md`\", an mdtest file that exists at crates/ty_python_semantic/resources/mdtest/regression/constraint_set_ordering.md.",
+      "evidence": [
+        ".agents/skills/wobbling-ty-constraint-order/SKILL.md:75",
+        "crates/ty_python_semantic/resources/mdtest/regression/constraint_set_ordering.md (git ls-files)"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-1861eefa4b2f",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The command pins mypy_primer to `@<mypy-primer-revision>`, a placeholder the agent fills in with the revision recorded in the run metadata.",
+      "evidence": [
+        ".agents/skills/minimizing-ty-ecosystem-changes/SKILL.md:94-96"
+      ]
+    }
+  ]
+}

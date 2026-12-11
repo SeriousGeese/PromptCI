@@ -1,0 +1,415 @@
+{
+  "name": "headscale",
+  "set": "audit",
+  "url": "https://github.com/juanfont/headscale",
+  "commit": "86fed2d94b0829bbc88f307788ba1fea097f5101",
+  "labels": [
+    {
+      "id": "stale-80281cb1080c",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The flagged \"outdated\" year is the Fosdem 2023 talk in a Talks list; it is a dated, historical record of a past talk and is correct as written.",
+      "evidence": [
+        "README.md:74-80"
+      ]
+    },
+    {
+      "id": "missing-context-57a2b147e686",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "AGENTS.md and the nested AGENTS.md files really contain no secret-handling, input-validation or auth guidance (only incidental PreAuthKeyView/hs-authkey names).",
+      "evidence": [
+        "AGENTS.md:3-5",
+        "AGENTS.md:60",
+        "AGENTS.md:119"
+      ]
+    },
+    {
+      "id": "missing-context-ab871bb8d5f1",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Of the 3 \"env vars\", AI_POLICY is a document name (AI_POLICY.md), CGO_ENABLED is a Go toolchain variable the nix dev shell sets, and HEADSCALE_DEBUG_INSECURE_TLS_LISTEN_ADDR is a test-kit contract it…",
+      "evidence": [
+        "CONTRIBUTING.md:38",
+        "AGENTS.md:13",
+        "AGENTS.md:24",
+        "AGENTS.md:118"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "\"No instruction for 7 of 7\" is overstated.",
+      "evidence": [
+        "AGENTS.md:9",
+        "AGENTS.md:31-33",
+        "hscontrol/db/AGENTS.md:7",
+        "AGENTS.md:78"
+      ]
+    },
+    {
+      "id": "security-pack-no-promptci-gitignore",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "True that .gitignore has no .promptci entry, but this is hygiene for PromptCI's own output in a repo that does not use PromptCI; it says nothing about agent instructions.",
+      "evidence": [
+        ".gitignore (no promptci entry)"
+      ]
+    },
+    {
+      "id": "action-pin-02323933e100",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/AGENTS.md:6-7"
+      ]
+    },
+    {
+      "id": "action-pin-b31d5db3e249",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for build.yml)"
+      ]
+    },
+    {
+      "id": "action-pin-ccfcb46af5f7",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for check-generated.yml)"
+      ]
+    },
+    {
+      "id": "action-pin-9f423984ef5f",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for check-tests.yaml)"
+      ]
+    },
+    {
+      "id": "action-pin-4a8b8be82c36",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for container-main.yml)"
+      ]
+    },
+    {
+      "id": "action-pin-8221ffc9f94b",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for docs-deploy.yml)"
+      ]
+    },
+    {
+      "id": "action-pin-f4f8ed1ead20",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for docs-test.yml)"
+      ]
+    },
+    {
+      "id": "action-pin-bd2c0b4a6279",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for gc.yml)"
+      ]
+    },
+    {
+      "id": "action-pin-8b39e1857d66",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for integration-android-template.yml)"
+      ]
+    },
+    {
+      "id": "action-pin-5e3930a9ae5d",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for integration-test-template.yml)"
+      ]
+    },
+    {
+      "id": "action-pin-52ed850d6b62",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for needs-more-info-comment.yml)"
+      ]
+    },
+    {
+      "id": "action-pin-6a3088caf230",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for needs-more-info-timer.yml)"
+      ]
+    },
+    {
+      "id": "action-pin-316196f63fa6",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for nix-checks.yml)"
+      ]
+    },
+    {
+      "id": "action-pin-6cf5b77ff778",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for nix-module-test.yml)"
+      ]
+    },
+    {
+      "id": "action-pin-809cf4e7c7bf",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for release-check.yml)"
+      ]
+    },
+    {
+      "id": "action-pin-e8c014319e9f",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for release.yml)"
+      ]
+    },
+    {
+      "id": "action-pin-9fb5ef3d1f46",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for servertest.yml)"
+      ]
+    },
+    {
+      "id": "action-pin-32112478855f",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for soak.yml)"
+      ]
+    },
+    {
+      "id": "action-pin-e05c70655c0f",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for stale.yml)"
+      ]
+    },
+    {
+      "id": "action-pin-4d56ee8c14bf",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for support-request.yml)"
+      ]
+    },
+    {
+      "id": "action-pin-91617f9133f9",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for tailscale-action-integration.yaml)"
+      ]
+    },
+    {
+      "id": "action-pin-31d40934473f",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for test-integration-android.yaml)"
+      ]
+    },
+    {
+      "id": "action-pin-6dc7db356da1",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for test-integration.yaml)"
+      ]
+    },
+    {
+      "id": "action-pin-9ef9f0fb38e9",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for version-bump.yml)"
+      ]
+    },
+    {
+      "id": "action-pin-45560c236ad7",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for vouch-check-pr.yml)"
+      ]
+    },
+    {
+      "id": "action-pin-349c83c8da25",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for vouch-manage-by-issue.yml)"
+      ]
+    },
+    {
+      "id": "action-pin-249b0d952337",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Actions are deliberately referenced by tag and pinned to a commit in .github/workflows/actions.lock (`gh actions-lock`, documented in .github/AGENTS.md), which GitHub runs, so the \"mutable pointer\" c…",
+      "evidence": [
+        ".github/AGENTS.md:3-5",
+        ".github/workflows/actions.lock:1-6",
+        ".github/workflows/actions.lock (section for vouch-sync-codeowners.yml)"
+      ]
+    },
+    {
+      "id": "ai-config-mcp-unpinned-launch-aab1d4212e32",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Committed .mcp.json launches @steipete/claude-code-mcp@latest via npx -y, an explicit moving tag that a project-scope MCP config auto-runs for every contributor; claim is accurate and the strongest o…",
+      "evidence": [
+        ".mcp.json:3"
+      ]
+    },
+    {
+      "id": "ai-config-mcp-unpinned-launch-3c881a4fcacf",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Committed .mcp.json launches the server via npx -y / uvx with no exact version, so every agent session runs whatever the registry resolves; this is agent config and the claim is accurate.",
+      "evidence": [
+        ".mcp.json:9"
+      ]
+    },
+    {
+      "id": "ai-config-mcp-unpinned-launch-988b5fa1ed66",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Committed .mcp.json launches the server via npx -y / uvx with no exact version, so every agent session runs whatever the registry resolves; this is agent config and the claim is accurate.",
+      "evidence": [
+        ".mcp.json:15"
+      ]
+    },
+    {
+      "id": "ai-config-mcp-unpinned-launch-b51eb553e856",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Committed .mcp.json launches the server via npx -y / uvx with no exact version, so every agent session runs whatever the registry resolves; this is agent config and the claim is accurate.",
+      "evidence": [
+        ".mcp.json:21"
+      ]
+    },
+    {
+      "id": "ai-config-mcp-unpinned-launch-bd1ef87f9731",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Committed .mcp.json launches the server via npx -y / uvx with no exact version, so every agent session runs whatever the registry resolves; this is agent config and the claim is accurate.",
+      "evidence": [
+        ".mcp.json:27"
+      ]
+    },
+    {
+      "id": "negative-overload-f5b5be78928d",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The first cited \"negative directive\" is the intro description \"holds what the code cannot tell you\", not a prohibition, so the 57% (8 of 14) is inflated and not reproducible; real prohibitions (Never…",
+      "evidence": [
+        "AGENTS.md:3-4",
+        "AGENTS.md:28",
+        "AGENTS.md:33",
+        "AGENTS.md:72-73"
+      ]
+    }
+  ]
+}
