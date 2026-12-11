@@ -62,6 +62,14 @@ into the GitHub release notes when you publish, then move them under that versio
   names its package is no longer reported missing; a file that exists only in a package nothing near
   the command names is reported as "Command may need a working directory" (info, same finding id)
   instead of "Possible reference to missing command or file".
+- **Paths read from where the text puts them (#411).** Dead references, skill dead
+  references and skill missing-script now try the directory the surrounding text points
+  at (a heading or lead-in naming a package, a `cd` earlier in the block or in an earlier
+  step), the root of the one package that holds the path, and a subdirectory a skill names
+  as its reference base; the repository must confirm each. A link scanned under its own
+  name also resolves from the real file's directory. Markdown links are never moved, and a
+  path two packages hold is still reported. On the labelled corpus this removes 30
+  findings, all labelled wrong, and adds none.
 
 ## 0.5.1
 

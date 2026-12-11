@@ -139,8 +139,11 @@ import { realPathWithinRoot } from './path-containment.js';
 import { scanFencedLines } from './markdown-fences.js';
 import { extractFileRefs } from './skills-detector.js';
 import { codepointLabel, visibleText } from './evidence.js';
-import { treeFor } from './repo-tree.js';
+import { isAbsoluteAnywhere, treeFor } from './repo-tree.js';
 import type { RepoTree } from './repo-tree.js';
+import { lineStructure } from './command-context.js';
+import type { LineStructure } from './command-context.js';
+import { directoryContext } from './dir-context.js';
 
 /** First entry of every finding's `tags`. */
 export const SKILL_SUPPLY_CHAIN_TAG = 'skill-supply-chain';
@@ -3381,6 +3384,7 @@ function checkMissingScripts(
     return result;
   };
 
+  let structure: LineStructure | undefined;
   for (const i of doc.active) {
     const text = doc.lines[i]!;
     // A `"command": "bash …"` inside a JSON/YAML example is sample config, not an instruction to run.
@@ -3402,6 +3406,22 @@ function checkMissingScripts(
         if (anyExists) continue;
         if (unknown) return; // the per-document check budget is spent — stop rather than guess
         if (alreadyReported().has(bare) || alreadyReported().has(raw)) continue;
+        // #411: a plain relative path runs from where the text around it puts the reader
+        // ("From `packages/x`:", a `cd packages/x` earlier in the block or in an earlier
+        // step); the repository confirms the file is there. "From the repository root" wins.
+        if (!/^[${~]/.test(raw) && !isAbsoluteAnywhere(raw) && !bare.split(/[\\/]/).includes('..')) {
+          structure ??= lineStructure(doc.content);
+          const context = directoryContext(structure, i + 1, raw, tree, skillDir);
+          if (!context.framing().explicitRoot) {
+            let placed = false;
+            for (const c of context.candidates()) {
+              const e = fileExists(c.dir === '.' ? bare : `${c.dir}/${bare}`);
+              if (e === undefined) return; // the check budget is spent: stop rather than report on an unread path
+              if (e) { placed = true; break; }
+            }
+            if (placed) continue;
+          }
+        }
         add('missing-script', i + 1, `${visible(raw)} not found (looked in: ${candidates.map(visible).join(', ')})`, 'warning', 0.6);
         if (++found >= MAX_HITS_PER_RULE_FILE) return;
       }

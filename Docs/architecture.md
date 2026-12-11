@@ -56,7 +56,11 @@ instruction file's own package, an earlier `cd` of the fenced block, an earlier 
 that says to change directory ("navigate to the `docs` subdirectory", a lone `` `cd apps/web` ``), and
 the directories its lead-in, heading, enclosing list items or table name. A candidate settles a
 command only when the map confirms it (that directory defines the script, or holds the file), and
-text that says the command runs at the repository root overrides every candidate.
+text that says the command runs at the repository root overrides every candidate. Command-validity,
+dead references (code-span paths only: a markdown link is written relative to its file) and skill
+missing-script read these candidates. Dead references also take a path that exactly one package holds
+at its root, and a link scanned under its own name resolves from the real file's directory as well
+(`InstructionFile.realRelativePath`).
 
 The CLI (`packages/cli`) is a Commander wrapper over `@promptci/core`, bundled into a single
 `dist/cli.cjs` with esbuild.

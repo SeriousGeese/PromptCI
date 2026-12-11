@@ -32,11 +32,12 @@ import {
   frontmatterStructureIssues,
 } from './ai-config.js';
 import type { FrontmatterSurface } from './ai-config.js';
-import { creationTarget, isRuntimeRooted, walk } from './dead-references.js';
+import { buildManifestDirs, creationTarget, isRuntimeRooted, walk } from './dead-references.js';
 import { UNSCORED_TAG } from './health-score.js';
 import { createGitIgnoreChecker } from './gitignore.js';
 import type { IgnoreVerdict } from './gitignore.js';
-import { treeFor } from './repo-tree.js';
+import { isAbsoluteAnywhere, treeFor } from './repo-tree.js';
+import { repoMapOf } from './repo-map.js';
 import type { RepoTree } from './repo-tree.js';
 import {
   hasTemplateSegment,
@@ -228,6 +229,55 @@ const MAX_LINKED_DOCS = 20;
 const MAX_LINKED_DOC_BYTES = 256 * 1024;
 
 /**
+ * #411: a relative skill path that resolves from a directory the layout gives it,
+ * confirmed by the repository:
+ *  - a subdirectory of the skill that the skill's own text names as a base
+ *    (`references/tools/REFERENCE.md` read as `tools/REFERENCE.md` after "Cross-cutting
+ *    concepts in `./references/<concept>/`");
+ *  - the root of exactly one package that holds it right there
+ *    (`scripts/generate-index.mjs` for `packages/db/scripts/generate-index.mjs`):
+ *    a skill about a package writes paths from that package's root.
+ * Two packages holding the path, or a copy deeper inside one, stay reported.
+ */
+function resolvesInLayout(tree: RepoTree, skillDir: string, ref: string, layout: SkillLayout): boolean {
+  const rel = ref.replace(/\\/g, '/').replace(/^\.\//, '');
+  if (rel === '' || rel.startsWith('/') || rel.startsWith('~') || isAbsoluteAnywhere(rel) || rel.split('/').includes('..')) return false;
+  for (const name of layout.namedDirs()) {
+    if (tree.isFile(path.join(tree.root, skillDir, name, rel))) return true;
+  }
+  // An incomplete map may hide a second holder: then this leniency is lost.
+  if (!rel.includes('/') || repoMapOf(tree).incomplete) return false;
+  let holders = 0;
+  for (const dir of layout.packageDirs()) {
+    if (tree.isFile(path.join(tree.root, dir, rel)) && ++holders > 1) return false;
+  }
+  return holders === 1;
+}
+
+/** #411: per skill, the subdirectories its text names; per scan, the package roots. */
+type SkillLayout = { namedDirs: () => string[]; packageDirs: () => string[] };
+
+function skillLayout(tree: RepoTree, skillDir: string, content: string, packageDirs: () => string[]): SkillLayout {
+  let named: string[] | undefined;
+  return {
+    packageDirs,
+    namedDirs: () => {
+      if (named !== undefined) return named;
+      named = [];
+      const listing = tree.entries(path.join(tree.root, skillDir));
+      if (typeof listing === 'string') return named;
+      for (const [name, entry] of listing) {
+        if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
+        // Written as a base (`./references/`, `` `references/` ``), not inside a URL or a longer path.
+        const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        if (new RegExp(`(?:^|[\\s\`'"(])(?:\\./)?${escaped}/`, 'm').test(content)) named.push(name);
+      }
+      return named;
+    },
+  };
+}
+
+/**
  * Paths the skill's text writes under a run-time directory it creates
  * (`work_dir="$(mktemp -d)"` … `$work_dir/report/x.json` gives
  * `report/x.json`), from SKILL.md and the markdown files it links inside its
@@ -299,6 +349,10 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
   // skill cannot point the scan outside the repository through a committed link
   // and a caller's file inventory answers first (pcic-csf).
   const tree = treeFor(context);
+  // #411: package roots for package-relative skill paths, read once per scan; fixture,
+  // example and vendored packages are left out, as for instruction-file references.
+  let packageDirs: string[] | undefined;
+  const packageDirsOf = (): string[] => (packageDirs ??= [...buildManifestDirs(tree)].filter((dir) => dir !== '').sort());
   // Leading `/` on both sides so `a/b.js` never matches `xa/b.js`.
   const skillDirs = context.aiConfig.skills.map((f) => `/${toPosix(path.dirname(f))}`);
   // One walk, and only when some reference does not resolve directly.
@@ -402,6 +456,7 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
     // Paths the skill's own text writes under a shell variable, read only when a
     // reference would otherwise be reported.
     let runtimePaths: Set<string> | undefined;
+    let layout: SkillLayout | undefined;
     const runtimePathsOf = (): Set<string> => (runtimePaths ??= skillRuntimePaths(tree, skillDir, content));
     for (const { ref, line } of extractFileRefs(content)) {
       // Files that are not part of a checkout by nature: the reader's home
@@ -434,6 +489,8 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
       // shortened path to a file this repository has, not a missing one.
       const suffix = resolvesAsRepoSuffix(files, ref, skillDirs);
       if (suffix !== false) continue;
+      layout ??= skillLayout(tree, skillDir, content, packageDirsOf);
+      if (resolvesInLayout(tree, skillDir, ref, layout)) continue;
       const leadingSlash = ref.startsWith('/');
       issues.push(base({
         id: id('dead-ref', filePath, ref),

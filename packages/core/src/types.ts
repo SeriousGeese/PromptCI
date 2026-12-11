@@ -149,6 +149,12 @@ export type InstructionFile = {
    * report inventory but never scanned, so its content is not double-counted).
    */
   aliasOf?: string;
+  /**
+   * #411: set when this name is a link and its text was read from another file: that
+   * file's path relative to the scan root, forward slashes. Relative links in the text
+   * were written from that file's directory, not the link's.
+   */
+  realRelativePath?: string;
   fileType: FileType;
   content: string;
   sections: InstructionSection[];
