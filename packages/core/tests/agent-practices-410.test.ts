@@ -81,17 +81,31 @@ describe('#410: a CLAUDE.md that is AGENTS.md is not judged apart from it', () =
   });
 });
 
+describe('#410: copies between tool files are not shared AGENTS.md text', () => {
+  it('still reports a GEMINI.md copied word for word from a CLAUDE.md when only CONTRIBUTING.md has rules', async () => {
+    const plain = '# Notes\n\nUse React function components.\n';
+    const repo = repoWith({ 'CLAUDE.md': plain, 'GEMINI.md': plain, 'CONTRIBUTING.md': `${AGENTS}${CONTRIBUTING}` });
+    const titles = perFile(await scan({ repoPath: repo })).map(([, title]) => title);
+    expect(titles).toEqual(expect.arrayContaining(['No behavioral guidance in CLAUDE.md', 'No behavioral guidance in GEMINI.md']));
+  });
+});
+
 describe('#410: a file is judged with the files its agent reads with it', () => {
   it('reports a nested CLAUDE.md with no guidance when Claude reads nothing else there (must still report)', async () => {
     const report = await scan({ repoPath: copyFixture('fixture-per-file-load-set') });
     expect(perFile(report)).toEqual([['per-file-behavior', 'No behavioral guidance in packages/web/CLAUDE.md']]);
+    // The fingerprint keeps the 0.4.17 wording, so a baseline written then still matches.
+    expect(report.issues.find((i) => i.id.startsWith('per-file-behavior-'))!.fingerprintBasis).toEqual({
+      title: 'No behavioral guidance in CLAUDE.md',
+      evidence: ['No behavioral patterns found in CLAUDE.md.', 'Some behavioral guidance appears in AGENTS.md.'],
+    });
   });
 
   it('stays clean when the root CLAUDE.md imports AGENTS.md and Copilot reads AGENTS.md (must stay clean)', async () => {
     expect(perFile(await scan({ repoPath: copyFixture('fixture-per-file-load-set-clean') }))).toEqual([]);
   });
 
-  it('still reports a rule Copilot\'s set lacks: the root AGENTS.md beside .github/ is no ancestor', async () => {
+  it('still reports a rule neither copilot-instructions.md nor the AGENTS.md Copilot reads with it states', async () => {
     const repo = repoWith({
       'AGENTS.md': AGENTS,
       '.github/copilot-instructions.md': '# Copilot\n\nRun `pnpm test` before you say a change is done.\n',

@@ -1025,10 +1025,12 @@ export function detectAgentPractices(
   if (options.combined !== false) issues.push(...detectMissingPractices(files));
 
   // ── Per-file behavioral gap check for tool-specific files ──────────────────
-  // Tool-specific files must stand alone. If CLAUDE.md has no behavioral rules
-  // while AGENTS.md has them, combined-content checks pass but Claude still lacks
-  // those instructions. Fires only when ALL key behavioral patterns are absent
-  // from the tool-specific file and present in at least one other file.
+  // A tool-specific file is judged with the files its agent reads with it (#410):
+  // if CLAUDE.md has no behavioral rules while an AGENTS.md Claude does not read
+  // has them, combined-content checks pass but Claude still lacks them. The
+  // coarse finding fires when none of the key patterns appear in the file or its
+  // load set and some other file has them; the per-check loop below reports a
+  // single rule the set lacks.
 
   const KEY_BEHAVIORAL_PATTERNS = [
     ...CHECKS.find((c) => c.id === 'no-verification-loop')!.patterns,
@@ -1054,17 +1056,20 @@ export function detectAgentPractices(
   };
   /**
    * True when another agent, in the same working directory, holds text identical to what this
-   * file's agent holds (`CLAUDE.md -> AGENTS.md`, or a CLAUDE.md copied from AGENTS.md, read
-   * beside the same AGENTS.md by Codex). A guidance gap there is the repository's, which the
+   * file's agent holds and that text is an AGENTS.md (`CLAUDE.md -> AGENTS.md`, or a CLAUDE.md
+   * copied from AGENTS.md, read beside the same AGENTS.md by Codex). Two tool files copied from
+   * each other (a GEMINI.md copy of CLAUDE.md) are each still the author's to fix. A guidance gap there is the repository's, which the
    * repository-level practices finding reports, not this agent's: the advice to add rules to
    * this file would be advice to edit the shared text.
    */
+  const AGENTS_NAMES = new Set(['AGENTS.md', 'AGENTS.override.md']);
   const sharesItsText = (set: AgentLoadSet, agent: AgentId): boolean => {
     if (set.lazy) return false;
     const mine = set.files.map((f) => f.content);
     return model.contexts.some(
       (c) =>
         c.agent !== undefined && c.agent !== agent && c.cwd === set.context.cwd && c.files.length === mine.length &&
+        c.files.some((f) => AGENTS_NAMES.has(path.posix.basename(fileIdPath(f)))) &&
         c.files.every((f, i) => sameInstructionText(f.content, mine[i]!)),
     );
   };
