@@ -142,7 +142,7 @@ const IMPERATIVE_VERBS = new Set(
     'submit substitute suggest summarize supersede supply suppress surface swap switch sync tag take target tell ' +
     'test thread throw tie time touch trace track transform translate treat trigger trim trust try tune turn type ' +
     'unwrap update upgrade upload use validate vendor verify view wait walk warn watch wire wrap write yield ' +
-    'analyse analyze color colour drive exercise perform qualify triage'
+    'analyse analyze color colour deliver drive exercise perform qualify triage'
   ).split(' '),
 );
 

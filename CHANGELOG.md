@@ -14,6 +14,14 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Vague guidance reads sentence roles (#412).** A vague phrase counts only inside a sentence
+  that gives guidance: a rule, or a bare noun phrase in a list introduced by a colon (a values
+  list). Headings, table cells, descriptions ("this forum discusses best practices"), a rule's
+  leading label, pointers to other documents, code spans, quotations and link text are skipped.
+  "Be careful" followed by the hazard ("be careful not to ...") is concrete. A list after a colon counts
+  only when its lead-in sets a norm ("must meet these standards:"). On the precision corpus the
+  check reports 4 findings on the train sets instead of 19 (1 right in each), and 3 on the holdout
+  set instead of 7 (3 right, was 4).
 - **Format migrations leave link stubs alone (#410).** On a checkout without symlink support,
   a `.cursorrules`, `.cursor/rules/*.md` or `.junie/guidelines.md` that is a committed link is
   now treated as the link it stands for: the finding still explains the change but no longer

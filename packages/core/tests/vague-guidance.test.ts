@@ -72,11 +72,16 @@ describe('detectVagueGuidance — BUG-006 new keywords', () => {
   });
 
   it('flags "self-documenting"', () => {
-    const file = makeFile(
-      '# Coding Standards\nGood code is self-documenting. Avoid unnecessary comments.',
-    );
+    const file = makeFile('# Coding Standards\nKeep the code self-documenting. Avoid unnecessary comments.');
     const issues = detectVagueGuidance([file]);
     expect(issues.some((i) => i.summary.toLowerCase().includes('self-documenting'))).toBe(true);
+  });
+
+  it('does not flag a vague phrase in a description rather than a rule (#412)', () => {
+    // "Good code is self-documenting" states a belief; the rule beside it ("Avoid unnecessary
+    // comments") is concrete.
+    const file = makeFile('# Coding Standards\nGood code is self-documenting. Avoid unnecessary comments.');
+    expect(detectVagueGuidance([file])).toHaveLength(0);
   });
 
   it('flags "make it maintainable"', () => {
@@ -382,5 +387,57 @@ describe('detectVagueGuidance — FEAT-004 severityOverride config', () => {
       expect(issue.severity).toBe('info');
       expect(issue.tags).toEqual(['unscored']);
     }
+  });
+});
+
+describe('detectVagueGuidance — #412 sentence roles', () => {
+  it('flags a vague phrase in a values list introduced by a colon', () => {
+    const file = makeFile('## Standards\nEvery change must meet these standards:\n\n- delightful developer experience\n- full test coverage\n');
+    expect(detectVagueGuidance([file]).some((i) => i.summary.includes('delightful'))).toBe(true);
+  });
+
+  it('does not flag a vague phrase that only labels a concrete rule', () => {
+    const file = makeFile('## Workflow\n- Ensure Quality: Write tests for every new parser rule.\n');
+    expect(detectVagueGuidance([file])).toHaveLength(0);
+  });
+
+  it('does not flag a pointer to another document', () => {
+    const file = makeFile('## Contributing\nCheck our Contributing Guide for a setup guide & best practices.\n');
+    expect(detectVagueGuidance([file])).toHaveLength(0);
+  });
+
+  it('does not flag a vague phrase in a heading, table cell or description', () => {
+    const file = makeFile('## Best practices\n\n| Topic | Notes |\n| --- | --- |\n| best practices | see below |\n\nThis forum discusses best practices.\n\nRun `pnpm test` before pushing.\n');
+    expect(detectVagueGuidance([file])).toHaveLength(0);
+  });
+});
+
+describe('detectVagueGuidance — #412 review regressions', () => {
+  it('does not flag a descriptive list after a colon', () => {
+    for (const content of ['## Readme\nKey features:\n\n- Clean code\n- Best practices\n', '## Contents\nSections covered:\n\n- Best practices\n- Clean code\n']) {
+      expect(detectVagueGuidance([makeFile(content)])).toHaveLength(0);
+    }
+  });
+
+  it('flags a vague rule followed by a colon list', () => {
+    for (const line of ['Follow best practices in these areas: tests, lint, types.', 'Always write clean code: no unused variables.']) {
+      expect(detectVagueGuidance([makeFile(`## Rules\n${line}`)])).toHaveLength(1);
+    }
+  });
+
+  it('flags a rule that only mentions docs later in the sentence', () => {
+    expect(detectVagueGuidance([makeFile('## Review\nReview every PR for best practices and update the docs.')])).toHaveLength(1);
+  });
+
+  it('drops a task-list checkbox from the evidence', () => {
+    const [issue] = detectVagueGuidance([makeFile('## Checklist\n- [x] Write clean code\n')]);
+    expect(issue!.evidence[0]).toBe('Line: "Write clean code"');
+  });
+
+  it('stays linear on a section of thousands of vague rules', () => {
+    const body = Array.from({ length: 20_000 }, (_, i) => `- Write clean code ${i}. Follow best practices.`).join('\n');
+    const t = performance.now();
+    detectVagueGuidance([makeFile(`## Rules\n${body}\n`)]);
+    expect(performance.now() - t).toBeLessThan(3000);
   });
 });
