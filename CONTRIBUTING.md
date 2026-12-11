@@ -122,9 +122,9 @@ Detector changes shift results for every user, so they carry extra requirements.
    A new rule needs both a fixture that triggers it and a case that must stay clean.
 3. **Word findings cautiously.** Findings are heuristic. "Possible conflict", "These sections
    appear similar", "Consider reviewing" — never assert certainty.
-4. **Check for noise.** Run your build against a few real repositories before opening the PR
-   and say what you found in the PR's Detector impact section. A rule that fires on healthy
-   instruction files is worse than no rule.
+4. **Check for noise.** Run `pnpm bench:precision`
+   ([how](benchmarks/precision/README.md)) and put the per-set numbers in the PR's Detector
+   impact section. Never tune on a holdout set. A noisy rule is worse than no rule.
 5. **Reuse the canonical types.** `PromptCiIssue`, `IssueCategory`, and `IssueSeverity` live in
    `packages/core/src/types.ts`. Do not redefine them locally.
 
