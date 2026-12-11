@@ -1,0 +1,12 @@
+set shell := ["bash", "-c"]
+
+version := "1.0.0"
+
+alias b := build
+
+# Build everything.
+build:
+    pnpm build
+
+publish tag='latest': build
+    pnpm publish --tag {{tag}}

@@ -14,6 +14,22 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Command checks read the CI workflows as ground truth (#399).** A documented command that a
+  workflow runs in the same directory (the step's `working-directory`, the job's or workflow's
+  `defaults.run.working-directory`, or a `cd` earlier in the script) is never reported, however its
+  package manager spells it (`pnpm test` and `pnpm run test` are one command). A command quoted in
+  an `echo` message does not count as one CI runs.
+  - `just <recipe>` is checked against the nearest justfile, like `make <target>` against the
+    Makefile. A justfile that uses `import`, `mod` or `set fallback` is not judged.
+  - New finding: a package-manager command for a test, lint, build, typecheck or format task that
+    CI performs in the same directory only with another package manager, when the lockfile or
+    `packageManager` field names CI's manager too ("Command may not match CI"). At most one per
+    file and manager.
+  - Every command finding now carries a tier tag after `unscored`: `command-tier:manifest` (the
+    manifest for the command's directory exists and does not define the script, target or recipe),
+    `command-tier:ci-contradiction`, or `command-tier:hint` (anything else). All stay unscored
+    until a tier is about 80% right on repositories it was not built against.
+
 - **A symlinked CLAUDE.md counts for the "Claude Code may not read this AGENTS.md" check (#394).**
   A `CLAUDE.md -> AGENTS.md` link (or, on a checkout without symlink support, the stub git
   records as mode 120000) is now listed as a Claude memory file. When the file it links to names a

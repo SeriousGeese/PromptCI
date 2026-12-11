@@ -1,0 +1,7 @@
+alias t := test
+
+test:
+    pnpm test
+
+publish tag='latest':
+    pnpm publish --tag {{tag}}

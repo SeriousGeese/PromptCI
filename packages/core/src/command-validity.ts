@@ -1,7 +1,7 @@
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 import type { RepoContext } from './repo-context.js';
-import type { PromptCiIssue } from './types.js';
+import type { InstructionFile, PromptCiIssue } from './types.js';
 import { fencedBlocks, scanFencedLines } from './markdown-fences.js';
 import { fileIdPath } from './finding-id.js';
 import { anyWorkspaceHasScript, hasScript, isKnownBinary, selectWorkspaces } from './workspace-manifests.js';
@@ -17,6 +17,8 @@ import { createGitIgnoreChecker } from './gitignore.js';
 import type { IgnoreVerdict } from './gitignore.js';
 import { hasTemplateSegment } from './reference-context.js';
 import { UNSCORED_TAG } from './health-score.js';
+import { ciRuns, identifyTaskInSegment } from './ci-alignment.js';
+import type { CiRun, CommonTask } from './ci-alignment.js';
 
 /**
  * Command Validity Detector
@@ -726,7 +728,8 @@ function isPotentialCommand(text: string): boolean {
   const KNOWN_PREFIXES = [
     'npm', 'pnpm', 'yarn', 'bun',
     'node', 'tsx', 'ts-node', 'bash', 'sh', 'python', 'python3',
-    'dotnet', 'docker', 'make',
+    // #399: `just` is checked in a code span or a shell fence only, never in prose ("just run it").
+    'dotnet', 'docker', 'make', 'just',
     'git', 'ls', 'cd', 'mkdir', 'rm', 'cp', 'mv',
     './', '../',
   ];
@@ -1383,6 +1386,297 @@ function validateMakeTargets(
   return null;
 }
 
+// ── just recipes (#399) ───────────────────────────────────────────────────────
+
+/** The recipes and aliases one justfile defines. `unverifiable` when it can take names from elsewhere. */
+type JustfileFacts = { file: string; recipes: ReadonlySet<string>; unverifiable: boolean };
+
+/** A justfile larger than this is not read. */
+const MAX_JUSTFILE_BYTES = 256 * 1024;
+
+/**
+ * The justfile in `dir` (repo-relative POSIX): `justfile` or `.justfile` in any
+ * case, as just looks for it. `undefined` when there is none; `unverifiable` when
+ * there are several (just refuses to pick), the file cannot be read, or it pulls
+ * recipes from elsewhere (`import`, `mod`, `set fallback`).
+ */
+function readJustfile(tree: RepoTree, dir: string): JustfileFacts | undefined {
+  const abs = dir === '.' ? tree.root : path.join(tree.root, dir);
+  const listing = tree.entries(abs);
+  if (typeof listing === 'string') return undefined;
+  const names = [...listing.keys()].filter((n) => /^\.?justfile$/i.test(n) && !listing.get(n)!.isDirectory());
+  if (names.length === 0) return undefined;
+  const file = dir === '.' ? names[0]! : `${dir}/${names[0]!}`;
+  const recipes = new Set<string>();
+  if (names.length > 1) return { file, recipes, unverifiable: true };
+  const read = tree.readText(path.join(abs, names[0]!), { maxBytes: MAX_JUSTFILE_BYTES });
+  if (read.state !== 'found') return { file, recipes, unverifiable: true };
+  let unverifiable = false;
+  for (const line of read.content.split(/\r?\n/)) {
+    // Recipe bodies are indented; comments and attributes (`[private]`) name nothing.
+    if (!line || /^\s/.test(line) || line.startsWith('#') || line.startsWith('[')) continue;
+    if (/^(?:import|mod)\??\s/.test(line) || /^set\s+fallback\b/.test(line)) {
+      unverifiable = true;
+      continue;
+    }
+    const alias = /^alias\s+([A-Za-z_][\w-]*)\s*:=/.exec(line);
+    if (alias) {
+      recipes.add(alias[1]!);
+      continue;
+    }
+    // `name := value` and `export name := value` are variables; `set x := y` a setting.
+    if (/^(?:export\s+)?[A-Za-z_][\w-]*\s*:=/.test(line) || /^(?:set|export)\s/.test(line)) continue;
+    // `name param *rest='x': deps`.
+    const recipe = /^@?([A-Za-z_][\w-]*)(?:\s[^:]*)?:(?!=)/.exec(line);
+    if (recipe) recipes.add(recipe[1]!);
+  }
+  return { file, recipes, unverifiable };
+}
+
+/** just options that take a value; one that ends the recipe list or changes which justfile is read returns `null`. */
+const JUST_FLAGS_WITH_VALUE = new Set([
+  '--set', '--shell', '--shell-arg', '--dotenv-filename', '--dotenv-path', '--color', '--chooser', '--list-heading', '--list-prefix',
+]);
+const JUST_FLAGS_PLAIN = new Set([
+  '-n', '--dry-run', '-q', '--quiet', '-v', '--verbose', '--yes', '--no-deps', '--timestamp', '--explain',
+  '--highlight', '--no-highlight', '--no-dotenv', '--unstable', '-u', '--unsorted', '--clear-shell-args', '--shell-command',
+]);
+
+/**
+ * #399: `just <recipe>` against the justfile just would read: the nearest one at
+ * or above the command's directory, as just searches. `searchAll` (a root command
+ * in a nested instruction file) accepts the recipe from any justfile between the
+ * file's directory and the root, since either may be the one meant. Only the first
+ * recipe is checked: words after it may be its arguments. A justfile that takes
+ * recipes from elsewhere, any option this does not know, a module path
+ * (`a::b`) or a recipe in another directory (`dir/recipe`) is not judged.
+ */
+function validateJustRecipe(parts: string[], tree: RepoTree, start: string, searchAll: boolean): string | null {
+  let goal: string | undefined;
+  for (let i = 1; i < parts.length; i++) {
+    const p = parts[i]!;
+    if (/^(?:[|&<>#]|\d*>)/.test(p)) break;
+    if (p.startsWith('-')) {
+      const name = p.split('=', 1)[0]!;
+      if (JUST_FLAGS_PLAIN.has(p)) continue;
+      if (JUST_FLAGS_WITH_VALUE.has(name)) {
+        if (!p.includes('=')) i += name === '--set' ? 2 : 1;
+        continue;
+      }
+      return null; // --justfile, --working-directory, --list, --command, ...: not a recipe run here
+    }
+    if (p.includes('=')) continue; // `just mode=release build`: a variable override
+    goal = p.replace(/^['"]|['"]$/g, '');
+    break;
+  }
+  if (!goal || !/^[A-Za-z_][\w-]*$/.test(goal)) return null;
+  const chain: string[] = [];
+  for (let dir = start; ; dir = path.posix.dirname(dir)) {
+    chain.push(dir);
+    if (dir === '.' || dir === '' || dir === '/') break;
+  }
+  let nearest: JustfileFacts | undefined;
+  for (const dir of chain) {
+    const facts = readJustfile(tree, dir);
+    if (!facts) continue;
+    if (facts.unverifiable) return null;
+    if (facts.recipes.has(goal)) return null;
+    nearest ??= facts;
+    if (!searchAll) break;
+  }
+  return nearest ? `just recipe "${goal}" does not appear in ${nearest.file}` : null;
+}
+
+// ── Commands CI runs (#399) ───────────────────────────────────────────────────
+
+/**
+ * What a command runs, as keys that ignore how it is spelled: `pnpm test`,
+ * `pnpm run test` and `pnpm run-script test` are one key, in the directory they
+ * run in (a `cd`, `--dir`/`--prefix`/`-C`, a workflow's `working-directory`). Two
+ * commands with a shared key run the same thing. `make a b` has a key per goal.
+ * `null` when the directory is unknown.
+ */
+function invocationKeys(text: string, cwd: string | null): string[] | null {
+  if (cwd === null) return null;
+  const parts = withoutElidedArgs(text).split(/\s+/).filter(Boolean);
+  while (parts.length > 0 && /^[A-Za-z_]\w*=/.test(parts[0]!)) parts.shift();
+  const tool = parts[0];
+  if (!tool) return null;
+  if (tool === 'pnpm' || tool === 'npm' || tool === 'yarn' || tool === 'bun') {
+    const override = cwdOverride(parts);
+    const dir = override === undefined ? cwd : resolveCwd(cwd, override);
+    if (dir === null) return null;
+    const subIdx = firstNonFlagArgIndex(parts);
+    let sub = parts[subIdx];
+    if (!sub) return null;
+    let script: string;
+    if (RUN_ALIASES.has(sub)) {
+      const name = parts[firstNonFlagArgIndex(parts, subIdx + 1)];
+      if (!name) return null;
+      script = scriptNameOf(name).name;
+    } else {
+      sub = scriptNameOf(sub).name;
+      // `npm t`, `npm tst` and `npm test` run the `test` script; `npm start` / `stop` / `restart` theirs.
+      if (tool === 'npm' && /^(?:t|tst|test)$/.test(sub)) script = 'test';
+      else if (tool === 'npm' && /^(?:start|stop|restart)$/.test(sub)) script = sub;
+      // `bun test` is bun's own test runner, not the `test` script.
+      else if (tool === 'bun' && BUN_BUILTINS.has(sub)) script = `bun:${sub}`;
+      else if (tool !== 'bun' && tool !== 'pnpm' && tool !== 'yarn') script = `npm:${sub}`;
+      else if (BUILTINS_BY_TOOL[tool].has(sub) && sub !== 'test') script = `${tool}:${sub}`;
+      else script = sub;
+    }
+    const selector = normalizePnpmFilter(workspaceSelector(tool, parts)) ?? '';
+    return [`${tool}|${dir}|${selector}|${runsInAllWorkspaces(tool, parts) ? 'r' : ''}|${script}`];
+  }
+  if (tool === 'make') {
+    let dir: string | null = cwd;
+    const goals: string[] = [];
+    for (let i = 1; i < parts.length; i++) {
+      const p = parts[i]!;
+      if (/^(?:[|&<>#]|\d*>)/.test(p)) break;
+      if (p === '-C' || p === '--directory') dir = resolveCwd(dir, parts[++i] ?? '');
+      else if (/^-C./.test(p)) dir = resolveCwd(dir, p.slice(2));
+      else if (/^--directory=/.test(p)) dir = resolveCwd(dir, p.slice('--directory='.length));
+      else if (p === '-f' || p.startsWith('-f') || p.startsWith('--file') || p.startsWith('--makefile')) return null;
+      else if (!p.startsWith('-') && !p.includes('=')) goals.push(p.replace(/^['"]|['"]$/g, ''));
+    }
+    if (dir === null) return null;
+    return (goals.length > 0 ? goals : ['']).map((g) => `make|${dir}|${g}`);
+  }
+  return [`${tool}|${cwd}|${parts.slice(1).join(' ')}`];
+}
+
+/** The keys of every command CI runs in a known directory, built once per scan. */
+const ciKeyCache = new WeakMap<RepoContext, ReadonlySet<string>>();
+function ciInvocationKeys(context: RepoContext): ReadonlySet<string> {
+  let keys = ciKeyCache.get(context);
+  if (!keys) {
+    const set = new Set<string>();
+    for (const run of ciRuns(context)) for (const key of invocationKeys(run.segment, run.cwd) ?? []) set.add(key);
+    ciKeyCache.set(context, (keys = set));
+  }
+  return keys;
+}
+
+/** #399: CI runs this command, spelled any way, in the same directory: it works, whatever this check thinks. */
+function ciVerified(context: RepoContext, text: string, cwd: string | null): boolean {
+  const keys = invocationKeys(text, cwd);
+  if (!keys) return false;
+  const ci = ciInvocationKeys(context);
+  return keys.every((key) => ci.has(key));
+}
+
+/** Tags that say which kind of command finding this is, so each can be measured on its own (#399). */
+export const COMMAND_TIER_TAGS = {
+  /** The manifest for the command's directory exists and does not define the script, target or recipe. */
+  manifest: 'command-tier:manifest',
+  /** CI performs the same task in the same directory with another package manager, which the lockfile agrees with. */
+  ciContradiction: 'command-tier:ci-contradiction',
+  /** Anything else: a file a command names, a script defined only in another package. */
+  hint: 'command-tier:hint',
+} as const;
+
+/** The tier of a finding by the verdict text {@link validateSegment} produced. */
+function tierOf(error: string): string {
+  return /^(?:(?:pnpm|npm|yarn|bun) script "|no workspace matches|make target "|just recipe ")/.test(error)
+    ? COMMAND_TIER_TAGS.manifest
+    : COMMAND_TIER_TAGS.hint;
+}
+
+/** Lockfiles by the package manager they belong to. */
+const LOCKFILE_MANAGER: ReadonlyArray<[string, string]> = [
+  ['pnpm-lock.yaml', 'pnpm'], ['package-lock.json', 'npm'], ['npm-shrinkwrap.json', 'npm'], ['yarn.lock', 'yarn'],
+  ['bun.lock', 'bun'], ['bun.lockb', 'bun'],
+];
+
+/**
+ * The package manager the nearest lockfile at or above `dir` belongs to (the root
+ * also reads package.json's `packageManager` field); `undefined` when none is
+ * found or one directory holds lockfiles of two managers.
+ */
+function lockfileManager(context: RepoContext, tree: RepoTree, dir: string): string | undefined {
+  for (let d = dir; ; d = path.posix.dirname(d)) {
+    if (d === '.' || d === '' || d === '/') {
+      const name = context.packageJson.packageManagerName;
+      return name === 'unknown' ? undefined : name;
+    }
+    const found = new Set(
+      LOCKFILE_MANAGER.filter(([file]) => tree.isFile(path.join(tree.root, d, file))).map(([, pm]) => pm),
+    );
+    if (found.size > 1) return undefined;
+    if (found.size === 1) return [...found][0];
+  }
+}
+
+/**
+ * #399: the package manager CI performs `task` with in `dir`, when CI does it
+ * there with exactly one manager; `undefined` otherwise. Only workflows that gate
+ * a change count, read with ci-alignment's task identification.
+ */
+function ciTaskManager(context: RepoContext, task: CommonTask, dir: string): { pm: string; run: CiRun } | undefined {
+  let found: { pm: string; run: CiRun } | undefined;
+  for (const run of ciRuns(context)) {
+    if (!run.gating || run.cwd !== dir) continue;
+    const pm = run.segment.split(/\s+/)[0]!;
+    if (!Object.hasOwn(BUILTINS_BY_TOOL, pm) || identifyTaskInSegment(run.segment) !== task) continue;
+    if (found && found.pm !== pm) return undefined;
+    found ??= { pm, run };
+  }
+  return found;
+}
+
+type CiContradiction = { tool: string; task: CommonTask; ciPm: string; run: CiRun };
+
+/**
+ * #399: a package-manager command for a task (test, lint, build, typecheck,
+ * format) that CI performs in the same directory only with another package
+ * manager, which the lockfile (or `packageManager` field) for that directory names
+ * too. Nothing in the text around it may read as a caution or an alternative.
+ */
+function ciContradiction(
+  context: RepoContext,
+  tree: RepoTree,
+  text: string,
+  cwd: string | null,
+  framing: () => CommandContext,
+): CiContradiction | undefined {
+  if (cwd === null || PLACEHOLDER_RE.test(text)) return undefined;
+  const parts = text.split(/\s+/);
+  const tool = parts[0]!;
+  if (!Object.hasOwn(BUILTINS_BY_TOOL, tool)) return undefined;
+  const task = identifyTaskInSegment(text);
+  if (!task) return undefined;
+  const override = cwdOverride(parts);
+  const dir = override === undefined ? cwd : resolveCwd(cwd, override);
+  if (dir === null) return undefined;
+  const ci = ciTaskManager(context, task, dir);
+  if (!ci || ci.pm === tool) return undefined;
+  if (lockfileManager(context, tree, dir) !== ci.pm) return undefined;
+  if (framing().cautionary) return undefined;
+  return { tool, task, ciPm: ci.pm, run: ci.run };
+}
+
+function ciContradictionIssue(file: InstructionFile, cmd: ExtractedCommand, c: CiContradiction): PromptCiIssue {
+  const ciCommand = c.run.segment.length > 120 ? `${c.run.segment.slice(0, 117)}...` : c.run.segment;
+  return {
+    id: issueId(fileIdPath(file), `(ci-contradiction ${c.tool})`),
+    severity: 'warning',
+    category: 'command_validity',
+    title: `Command may not match CI: \`${cmd.text.split(/\s+/).slice(0, 3).join(' ')}\``,
+    summary:
+      `This instruction runs ${c.task} with ${c.tool}, but CI runs ${c.task} with ${c.ciPm} ` +
+      `(\`${ciCommand}\` in ${c.run.filePath}, line ${c.run.line}), and the lockfile or \`packageManager\` field names ${c.ciPm} too.`,
+    filePaths: [file.path],
+    locations: [{ filePath: file.path, startLine: cmd.line, endLine: cmd.line }],
+    evidence: [`Command: \`${cmd.text}\``, `In file: ${file.path}`, `CI command: \`${ciCommand}\` in ${c.run.filePath} (line ${c.run.line})`],
+    recommendation:
+      `If ${c.ciPm} is the project's package manager, write the command the way CI runs it so an agent ` +
+      `uses the same tool and lockfile. If ${c.tool} is meant here on purpose, say why next to the command.`,
+    confidence: 0.7,
+    tags: [UNSCORED_TAG, COMMAND_TIER_TAGS.ciContradiction],
+  };
+}
+
 /**
  * Validates a single command segment against the repo context.
  * Returns a human-readable error string, or null if the command looks valid.
@@ -1466,6 +1760,14 @@ function validateSegment(
     // A code span like `make sure` is English, not a make invocation.
     if (!opts.fenced && parts.length === 2 && MAKE_PROSE_WORDS.has(parts[1]!.toLowerCase())) return null;
     return validateMakeTargets(parts, tree, makeCwd, opts.makefileFor);
+  }
+
+  // ── just <recipe> (#399) ─────────────────────────────────────────────────────
+  // Prose never reaches here: only code spans and shell fences yield a `just` command.
+  if (tool === 'just' && cwd !== null) {
+    const fileDir = opts.fileDir ?? '.';
+    const nested = cwd === '.' && fileDir !== '.';
+    return validateJustRecipe(parts, tree, nested ? fileDir : cwd, nested);
   }
 
   // ── Direct script invocations: ./scripts/foo.sh ───────────────────────────
@@ -1601,6 +1903,8 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
   };
 
   const workspaceDirs = new Set((context.workspaces ?? []).map((ws) => ws.dir).filter((dir) => dir !== '.'));
+  // #399: one CI-contradiction finding per instruction file and package manager.
+  const contradicted = new Set<string>();
 
   for (const file of context.files) {
     const commands = extractCommands(file.content);
@@ -1659,10 +1963,24 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
           elsewhere: (script, dirs) => { elsewhere = { script, dirs }; },
         },
       });
-      if (!error) continue;
+      if (!error) {
+        // #399: a command that names what exists can still contradict what CI does.
+        if (commentLines[cmd.line - 1] !== true) {
+          const contradiction = ciContradiction(context, tree, cmd.text, cwd, framingOf);
+          const key = contradiction && `${file.path}|${contradiction.tool}`;
+          if (contradiction && key && !contradicted.has(key)) {
+            contradicted.add(key);
+            issues.push(ciContradictionIssue(file, cmd, contradiction));
+          }
+        }
+        continue;
+      }
       // A command in an HTML comment is text no reader sees: judged (so no other
       // detector re-reads it), never reported.
       if (commentLines[cmd.line - 1] === true) continue;
+      // #399: CI runs this command, however it is spelled, in the same directory, so it
+      // works: whatever this check made of it, it is never reported.
+      if (ciVerified(context, cmd.text, cwd)) continue;
       if (error === UNJUDGED) {
         const evidence = `Not checked: \`${cmd.text}\``;
         const entry = unchecked.get(evidence) ?? { filePaths: new Set(), fileLines: new Map(), evidence };
@@ -1737,7 +2055,8 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
             `If the command runs from \`${dir}/\`, say so next to it (for example "from \`${dir}/\`", or \`cd ${dir} && ${cmd.text}\`) ` +
             'so a reader or an agent runs it in the right place. If the script was renamed or removed, update the instruction file.',
           confidence: 0.6,
-          tags: [UNSCORED_TAG],
+          // #399: the script exists, only elsewhere: a hint, not a manifest miss.
+          tags: [UNSCORED_TAG, COMMAND_TIER_TAGS.hint],
         });
         continue;
       }
@@ -1776,7 +2095,8 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
           : {}),
         confidence: 0.8,
         // #395: an unscored hint until the check is about 80% right on repositories it was not tuned on.
-        tags: [UNSCORED_TAG],
+        // #399: the tier after it, so each kind of finding can be measured on its own.
+        tags: [UNSCORED_TAG, tierOf(error)],
       });
     }
   }
