@@ -31,6 +31,8 @@ promptci scan --file-context-budget <chars> # override per-file context budget (
 promptci scan --target-model <model>        # scale context-bloat thresholds to a model preset (e.g. claude-opus-5)
 promptci scan --model <model>               # price the estimated-cost section at this model (overrides pricing.defaultModel)
 promptci scan --sessions-per-month <n>      # add a monthly figure to the estimated-cost section
+promptci scan --github-annotations          # print findings as GitHub Actions annotations (see "GitHub Actions output")
+promptci scan --github-summary              # append a Markdown job summary to the file named by GITHUB_STEP_SUMMARY
 
 # Context Analysis
 promptci context analyze                    # print context analysis without writing scan reports
@@ -58,6 +60,8 @@ promptci review-diff --json                 # print structured comparison JSON t
 promptci review-diff --fail-on-regression   # exit 1 if score decreases or new issues are introduced
 promptci review-diff --fail-on <severity>   # exit 1 if any issue on this branch is at or above severity
 promptci review-diff --working-tree         # compare uncommitted work instead of the HEAD commit
+promptci review-diff --github-annotations   # print the NEW findings as GitHub Actions annotations
+promptci review-diff --github-summary       # append a Markdown job summary (score change, new findings, top fixes)
 
 # Badge
 promptci badge                              # scan, then write .promptci/health-badge.json (Shields.io endpoint JSON)
@@ -618,6 +622,50 @@ resolve a reference).
 are passed. The first asks "did this branch make things worse than the base?"; the second asks
 "is anything on this branch at or above `<severity>`?" — a branch can be regression-free and
 still fail the absolute threshold it inherited.
+
+## GitHub Actions output
+
+`scan` and `review-diff` take two flags for GitHub Actions (#468). Both are off unless you pass
+them: running inside Actions does not turn them on, so a workflow that already calls the CLI
+prints what it printed before. The [composite action](../action.yml) passes both by default; its
+`annotations` and `job_summary` inputs turn each off.
+
+- **`--github-annotations`** prints each finding as a workflow command, which GitHub shows on the
+  file and line in the pull request:
+
+  ```text
+  ::warning file=CLAUDE.md,line=12,title=PromptCI%3A Broken file reference%3A setup.md::This instruction file references "docs/setup.md" which does not appear to exist. …
+  ```
+
+  `critical` and `high` become `error`, `warning` stays `warning`, and `info` becomes `notice`.
+  `scan` annotates every finding, or only the ones outside the baseline when `--baseline` is
+  given. `review-diff` annotates the findings the change introduces and the references it
+  breaks, never what the base already had.
+- **`--github-summary`** appends Markdown to the file named by `GITHUB_STEP_SUMMARY`: the score
+  (in `review-diff`, the base score, the head score and the difference), the findings in a
+  table, and the top fixes. If the variable is not set the flag does nothing, and a file that
+  cannot be written is a note on stderr, not a failure.
+
+Things worth knowing:
+
+- **The cap.** GitHub keeps about 10 annotations of each level for one step and drops the rest
+  without saying so. PromptCI therefore prints at most 10 per level, highest severity first
+  (then by file, line, title and id, so the choice is the same on every run), and says how many
+  it left out, in the log and in the summary. The figure is not on GitHub's limits page; it
+  comes from a GitHub community discussion, so it is a named constant
+  (`ANNOTATIONS_PER_LEVEL_PER_STEP`) in `packages/cli/src/github-output.ts`.
+- **Paths.** An annotation's `file` is relative to `GITHUB_WORKSPACE`, which is the repository
+  root GitHub sees, not to `--path`: scanning `--path packages/api` annotates
+  `packages/api/CLAUDE.md`. Outside Actions the scan path (for `review-diff`, the git root) is
+  used. A finding about a file outside that root is annotated without a file.
+- **`--json` and `--format`.** When stdout carries a report, the annotation lines go to stderr,
+  so stdout still parses. Otherwise they go to stdout, after the usual output.
+- **Nothing else changes.** The exit code, the stdout report and the files written are the same
+  with and without the flags.
+- **Untrusted text.** Finding titles, messages and file names come from the scanned repository.
+  In annotation lines `%`, carriage returns and line breaks are escaped, and `:` and `,` as well
+  in the file and title, so a finding cannot start a second workflow command. In the summary the
+  same text is escaped or code-quoted, so it cannot add HTML, links or table cells.
 
 ## Baselines and the CI ratchet
 

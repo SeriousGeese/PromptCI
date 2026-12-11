@@ -20,6 +20,7 @@ import type { IssueSeverity, PromptCiIssue, Baseline } from '@promptci/core';
 import { loadConfig } from '../config.js';
 import { requireDirectoryOrExit } from '../lib/directory.js';
 import { formatSummary, anyIssuesMeetThreshold } from '../summary.js';
+import { annotationRoot, emitGithubOutput, findingsFromIssues, renderScanSummary } from '../github-output.js';
 
 export type ScanOptions = {
   scanPath?: string;
@@ -47,6 +48,10 @@ export type ScanOptions = {
   model?: string;
   /** #349: add a monthly figure to the estimated-cost section (overrides pricing.sessionsPerMonth). */
   sessionsPerMonth?: number;
+  /** #468: print findings as GitHub Actions annotations (workflow commands). */
+  githubAnnotations?: boolean;
+  /** #468: append a Markdown job summary to the file named by GITHUB_STEP_SUMMARY. */
+  githubSummary?: boolean;
 };
 
 const SEVERITY_VALUES: IssueSeverity[] = ['info', 'warning', 'high', 'critical'];
@@ -292,6 +297,26 @@ export async function runScan(options: ScanOptions): Promise<void> {
         previousEntry: written.archivedEntry,
       }),
     );
+  }
+
+  // #468: opt-in GitHub Actions output, before the gates below can exit. With a
+  // baseline loaded, only the findings that are not in it are annotated and listed.
+  if (options.githubAnnotations || options.githubSummary) {
+    const findings = findingsFromIssues(report.newIssues ?? report.issues, resolvedPath, annotationRoot(resolvedPath));
+    await emitGithubOutput({
+      annotations: options.githubAnnotations === true,
+      summary: options.githubSummary === true,
+      stdoutIsReport: effectiveJson === true || options.format === 'sarif',
+      findings,
+      renderSummary: (plan) =>
+        renderScanSummary({
+          healthScore: report.healthScore,
+          findings,
+          baselinedCount: report.newIssues !== undefined ? (report.baselinedIssues?.length ?? 0) : undefined,
+          topFixes: report.topFixes,
+          plan,
+        }),
+    });
   }
 
   // Fail-on check

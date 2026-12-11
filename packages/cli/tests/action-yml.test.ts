@@ -48,3 +48,28 @@ describe('action.yml CLI pin', () => {
     expect(actionYml).toContain('@promptci/cli@${PROMPTCI_CLI_VERSION}');
   });
 });
+
+describe('action.yml annotations and job summary (#468)', () => {
+  it('declares both inputs, on by default', () => {
+    for (const input of ['annotations', 'job_summary']) {
+      const block = new RegExp(`\\n  ${input}:[\\s\\S]*?default:\\s*'([^']+)'`).exec(actionYml);
+      expect(block, `action.yml should declare the ${input} input`).not.toBeNull();
+      expect(block![1]).toBe('true');
+    }
+  });
+
+  it('passes the inputs through env, never interpolated into the script', () => {
+    expect(actionYml).toContain('PROMPTCI_ANNOTATIONS: ${{ inputs.annotations }}');
+    expect(actionYml).toContain('PROMPTCI_JOB_SUMMARY: ${{ inputs.job_summary }}');
+    const script = actionYml.slice(actionYml.indexOf('run: |'));
+    expect(script).not.toContain('${{');
+  });
+
+  it('passes the flags on every CLI run, and only when the installed CLI knows them', () => {
+    expect(actionYml).toContain('*--github-annotations*) GH_FLAGS+=(--github-annotations)');
+    expect(actionYml).toContain('*--github-summary*) GH_FLAGS+=(--github-summary)');
+    const runs = actionYml.split('\n').filter(l => /npx --yes "\$CLI" (scan|review-diff)( |$)/.test(l) && !l.includes('--help'));
+    expect(runs).toHaveLength(4);
+    expect(actionYml.split('${GH_FLAGS[@]+"${GH_FLAGS[@]}"}').length - 1).toBe(runs.length + 1); // + the comment
+  });
+});

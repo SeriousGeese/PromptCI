@@ -25,6 +25,19 @@ inputs:
     description: 'Base branch to compare against'
     required: false
     default: 'main'
+  annotations:
+    description: >-
+      Show findings as inline annotations on the pull request's files. In
+      regression mode only the findings the pull request introduces are
+      annotated. Set to 'false' to turn off.
+    required: false
+    default: 'true'
+  job_summary:
+    description: >-
+      Write a job summary with the score, its change against the base, the new
+      findings and the top fixes. Set to 'false' to turn off.
+    required: false
+    default: 'true'
   cli_version:
     description: >-
       Version of @promptci/cli to install. Pinned by default so a release
@@ -66,6 +79,8 @@ runs:
         PROMPTCI_FAIL_ON: ${{ inputs.fail_on }}
         PROMPTCI_FAIL_ON_REGRESSION: ${{ inputs.fail_on_regression }}
         PROMPTCI_BASE_BRANCH: ${{ inputs.base_branch }}
+        PROMPTCI_ANNOTATIONS: ${{ inputs.annotations }}
+        PROMPTCI_JOB_SUMMARY: ${{ inputs.job_summary }}
         PROMPTCI_CLI_VERSION: ${{ inputs.cli_version }}
       run: |
         set -euo pipefail
@@ -75,6 +90,22 @@ runs:
         # so a release could turn a green pipeline red with no change on their
         # side. `--yes` keeps npx from prompting when the version is not cached.
         CLI="@promptci/cli@${PROMPTCI_CLI_VERSION}"
+
+        # Annotations and the job summary are produced by the CLI behind two
+        # flags; this step only switches them on. A CLI older than the flags
+        # (cli_version can pin one) rejects an option it does not know, so each
+        # flag is passed only when the installed CLI lists it in its help.
+        CLI_HELP="$(npx --yes "$CLI" scan --help 2>/dev/null || true)"
+        # Expanded below as ${GH_FLAGS[@]+"${GH_FLAGS[@]}"}: under `set -u`, bash
+        # before 4.4 (the macOS runners) treats a plain expansion of an empty
+        # array as an unset variable.
+        GH_FLAGS=()
+        if [ "$PROMPTCI_ANNOTATIONS" != "false" ]; then
+          case "$CLI_HELP" in *--github-annotations*) GH_FLAGS+=(--github-annotations) ;; esac
+        fi
+        if [ "$PROMPTCI_JOB_SUMMARY" != "false" ]; then
+          case "$CLI_HELP" in *--github-summary*) GH_FLAGS+=(--github-summary) ;; esac
+        fi
 
         if [ "$PROMPTCI_FAIL_ON_REGRESSION" = "true" ]; then
           # review-diff compares against origin/<base>. actions/checkout defaults
@@ -116,18 +147,22 @@ runs:
               --base "$BASE_REF" \
               --path "$PROMPTCI_PATH" \
               --fail-on-regression \
-              --fail-on "$PROMPTCI_FAIL_ON"
+              --fail-on "$PROMPTCI_FAIL_ON" \
+              ${GH_FLAGS[@]+"${GH_FLAGS[@]}"}
           else
             npx --yes "$CLI" review-diff \
               --base "$BASE_REF" \
               --path "$PROMPTCI_PATH" \
-              --fail-on-regression
+              --fail-on-regression \
+              ${GH_FLAGS[@]+"${GH_FLAGS[@]}"}
           fi
         else
           echo "Running PromptCI Scan..."
           if [ -n "$PROMPTCI_FAIL_ON" ]; then
-            npx --yes "$CLI" scan --path "$PROMPTCI_PATH" --fail-on "$PROMPTCI_FAIL_ON"
+            npx --yes "$CLI" scan --path "$PROMPTCI_PATH" --fail-on "$PROMPTCI_FAIL_ON" \
+              ${GH_FLAGS[@]+"${GH_FLAGS[@]}"}
           else
-            npx --yes "$CLI" scan --path "$PROMPTCI_PATH"
+            npx --yes "$CLI" scan --path "$PROMPTCI_PATH" \
+              ${GH_FLAGS[@]+"${GH_FLAGS[@]}"}
           fi
         fi

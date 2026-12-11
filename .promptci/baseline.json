@@ -1,1 +1,12 @@
-[]
+[
+  {
+    "id": "context-bloat-file-8ec9a00bfd09",
+    "category": "context_bloat",
+    "title": "Reference document is large",
+    "filePaths": [
+      "README.md"
+    ],
+    "severity": "info",
+    "fingerprint": "ad12559de7a70eb01a93b0845540262ebf637c8c4fae9f7d05b64699eb7c7c91"
+  }
+]
