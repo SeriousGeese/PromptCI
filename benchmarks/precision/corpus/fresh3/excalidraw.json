@@ -1,0 +1,48 @@
+{
+  "name": "excalidraw",
+  "set": "fresh3",
+  "url": "https://github.com/excalidraw/excalidraw",
+  "commit": "02fbf77ded170d9405ca7c4b94f30c4652d8278a",
+  "labels": [
+    {
+      "id": "duplicate-e544ce8d33b4",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "too_low"
+    },
+    {
+      "id": "missing-context-fb9da861bdb8",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "manifest-package-manager-mismatch",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ci-align-b12cf14b5fc6",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "typescript-missing-typecheck-guidance",
+      "bucket": "right",
+      "severityFit": "ok"
+    }
+  ]
+}

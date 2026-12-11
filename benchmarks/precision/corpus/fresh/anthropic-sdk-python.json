@@ -1,0 +1,216 @@
+{
+  "name": "anthropic-sdk-python",
+  "set": "fresh",
+  "url": "https://github.com/anthropics/anthropic-sdk-python",
+  "commit": "aa42e66e3bee28e1786f4dc652973fd5d3689765",
+  "labels": [
+    {
+      "id": "context-bloat-file-2d5d10cfc503",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "CLAUDE.md is 32,314 bytes, loaded every turn at the repo root.",
+      "evidence": [
+        "CLAUDE.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-d7488cf3301f",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The tracked file is lowercase tools.md (git ls-files), a human-facing user guide (\"Tools helpers\" for @beta_tool), not an agent instruction file.",
+      "evidence": [
+        "tools.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-total",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "CLAUDE.md alone is 32,314 chars, over the 30,000 total threshold, and it is what Claude Code loads at the root.",
+      "evidence": [
+        "CLAUDE.md:1"
+      ]
+    },
+    {
+      "id": "stale-ef30798095a6",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Section is the current public-surface/deprecation policy; \"deprecated\" is the topic (the @deprecated overload steps), not outdated content.",
+      "evidence": [
+        "CLAUDE.md:142",
+        "CLAUDE.md:151",
+        "CLAUDE.md:155"
+      ]
+    },
+    {
+      "id": "cmd-validity-d4971b9a88d6",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md shows `uv run python script.py` as a generic example of running your own script in the venv; no script.py is meant to exist.",
+      "evidence": [
+        "CONTRIBUTING.md:20",
+        "CONTRIBUTING.md:28"
+      ]
+    },
+    {
+      "id": "dead-ref-3f2eea3f5964",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "No .release-please-manifest.json is tracked; the repo has .version-manifest.json (contents {\".\": \"2.20.0\"}) and no release-please config, so the named file is stale or renamed.",
+      "evidence": [
+        "CLAUDE.md:17",
+        ".version-manifest.json:1"
+      ]
+    },
+    {
+      "id": "dead-ref-500a2f4ee85c",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Not missing: the file exists at src/anthropic/resources/beta/environments/work.py; CLAUDE.md abbreviates paths relative to src/anthropic/ (e.g.",
+      "evidence": [
+        "CLAUDE.md:27",
+        "src/anthropic/resources/beta/environments/work.py"
+      ]
+    },
+    {
+      "id": "dead-ref-ae62bf2a2ec6",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Not missing: the file exists at src/anthropic/lib/streaming/_messages.py; CLAUDE.md abbreviates paths relative to src/anthropic/ (e.g.",
+      "evidence": [
+        "CLAUDE.md:102",
+        "src/anthropic/lib/streaming/_messages.py"
+      ]
+    },
+    {
+      "id": "dead-ref-2293d9591d2a",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Not missing: the file exists at src/anthropic/lib/foundry.py; CLAUDE.md abbreviates paths relative to src/anthropic/ (e.g.",
+      "evidence": [
+        "CLAUDE.md:115",
+        "src/anthropic/lib/foundry.py"
+      ]
+    },
+    {
+      "id": "dead-ref-cb800b6d06bc",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Not missing: the file exists at src/anthropic/lib/tools/_files.py; CLAUDE.md abbreviates paths relative to src/anthropic/ (e.g.",
+      "evidence": [
+        "CLAUDE.md:139",
+        "src/anthropic/lib/tools/_files.py"
+      ]
+    },
+    {
+      "id": "dead-ref-87561e9e98b8",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Not missing: the file exists at src/anthropic/types/web_search_tool_20250305_param.py; CLAUDE.md abbreviates paths relative to src/anthropic/ (e.g.",
+      "evidence": [
+        "CLAUDE.md:148",
+        "src/anthropic/types/web_search_tool_20250305_param.py"
+      ]
+    },
+    {
+      "id": "dead-ref-4a08276fd953",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Not missing: the file exists at src/anthropic/lib/tools/_deprecations.py; CLAUDE.md abbreviates paths relative to src/anthropic/ (e.g.",
+      "evidence": [
+        "CLAUDE.md:155",
+        "src/anthropic/lib/tools/_deprecations.py"
+      ]
+    },
+    {
+      "id": "dead-ref-f99564e5666d",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Not missing: the file exists at src/anthropic/lib/tools/mcp.py; CLAUDE.md abbreviates paths relative to src/anthropic/ (e.g.",
+      "evidence": [
+        "CLAUDE.md:161",
+        "src/anthropic/lib/tools/mcp.py"
+      ]
+    },
+    {
+      "id": "dead-ref-855eb558423e",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Not missing: the file exists at src/anthropic/lib/_retry.py; CLAUDE.md abbreviates paths relative to src/anthropic/ (e.g.",
+      "evidence": [
+        "CLAUDE.md:220",
+        "src/anthropic/lib/_retry.py"
+      ]
+    },
+    {
+      "id": "dead-ref-2bac620080ba",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Not missing: the file exists at src/anthropic/lib/sessions/_accumulate.py; CLAUDE.md abbreviates paths relative to src/anthropic/ (e.g.",
+      "evidence": [
+        "CLAUDE.md:229",
+        "src/anthropic/lib/sessions/_accumulate.py"
+      ]
+    },
+    {
+      "id": "dead-ref-a90cb022671d",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Not missing: the file exists at src/anthropic/lib/credentials/_cache.py; CLAUDE.md abbreviates paths relative to src/anthropic/ (e.g.",
+      "evidence": [
+        "CLAUDE.md:244",
+        "src/anthropic/lib/credentials/_cache.py"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Claims 7 of 7 absent, but CLAUDE.md says to always use ./scripts/format, lint and test (verification loop, line 42) and \"One logical change per PR.",
+      "evidence": [
+        "CLAUDE.md:42",
+        "CLAUDE.md:362"
+      ]
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "CLAUDE.md has no rule telling the agent not to print or commit secrets; line 221 (\"Keep secrets out of exceptions, logs, and reprs\") is about SDK code design, not agent behaviour.",
+      "evidence": [
+        "CLAUDE.md:221"
+      ]
+    },
+    {
+      "id": "negative-overload-284e87966b65",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "CLAUDE.md is heavy on \"Don't\"/\"Avoid\"/\"never\" directives (e.g.",
+      "evidence": [
+        "CLAUDE.md:13",
+        "CLAUDE.md:15",
+        "CLAUDE.md:28",
+        "CLAUDE.md:144"
+      ]
+    },
+    {
+      "id": "negative-overload-1e1176b4338d",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "tools.md is a user-facing guide, not agent instructions; the quoted \"negative directives\" are descriptive prose (\"It won't have run yet.\", \"Here, break means the held call never runs.\").",
+      "evidence": [
+        "tools.md:1"
+      ]
+    },
+    {
+      "id": "buried-critical-084a5c26f754",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "tools.md is an SDK user guide, not an instruction file; the \"critical\" lines are behavioural notes about stop_reason and tool-call handling, not rules for an agent.",
+      "evidence": [
+        "tools.md:147",
+        "tools.md:172"
+      ]
+    }
+  ]
+}

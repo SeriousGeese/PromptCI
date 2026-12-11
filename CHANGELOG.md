@@ -14,6 +14,13 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Precision benchmark (#409).** `pnpm bench:precision` scans a labelled corpus of 32
+  open-source repositories (shallow clones at pinned commits, made at run time) with a built
+  `@promptci/core` and reports how many findings are right, per set and per check, scored and all,
+  against the committed v0.5.1 baseline. Sets are marked train or holdout; holdout sets report
+  numbers only. See [benchmarks/precision/README.md](benchmarks/precision/README.md). No change to
+  scan output.
+
 ## 0.5.1
 
 A precision release. A labelled audit of 26 open-source repositories found that most findings from

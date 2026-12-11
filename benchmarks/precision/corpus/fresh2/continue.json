@@ -1,0 +1,83 @@
+{
+  "name": "continue",
+  "set": "fresh2",
+  "url": "https://github.com/continuedev/continue",
+  "commit": "5522c6f44ca0ac3528b37244818fbfa39b5af470",
+  "labels": [
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md is 14,494 characters, true, but it is a human contributor guide that no agent loads by default and the finding says it costs nothing.",
+      "evidence": [
+        "continue/CONTRIBUTING.md"
+      ]
+    },
+    {
+      "id": "cmd-validity-bdca8c8d2df5",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The working directory is named in the same procedure: step 1 (line 82) says to navigate to the `docs` subdirectory before running `npm install` and `npm run dev`, and docs/package.json defines `dev`.",
+      "evidence": [
+        "continue/CONTRIBUTING.md:82-94",
+        "continue/docs/package.json"
+      ]
+    },
+    {
+      "id": "vague-179386936bf4",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "\"easy to use\" describes what Continue offers (LLM providers), not guidance to a reader or agent; the section that follows gives concrete numbered steps.",
+      "evidence": [
+        "continue/CONTRIBUTING.md:240-257"
+      ]
+    },
+    {
+      "id": "dead-ref-79dd3b8dd678",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "True stale reference: the repo only has gui/tailwind.config.cjs and docs-site/tailwind.config.ts, no tailwind.config.js.",
+      "evidence": [
+        "continue/CONTRIBUTING.md:216",
+        "git ls-files: gui/tailwind.config.cjs, docs-site/tailwind.config.ts"
+      ]
+    },
+    {
+      "id": "dead-ref-b7b3e6db27a2",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "extensions/cli/AGENTS.md:51 cites `src/mcp.ts`, which does not exist; the MCP code lives in src/services/MCPService.ts, mcpTransports.ts and mcpUtils.ts.",
+      "evidence": [
+        "continue/extensions/cli/AGENTS.md:51",
+        "git ls-files extensions/cli/src/services/MCPService.ts"
+      ]
+    },
+    {
+      "id": "dead-ref-0095e53d5d5e",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Line 61 documents hook config locations a user may create (project-level `.claude/settings.json`); it is a path the CLI reads, not a file claimed to ship with the repo.",
+      "evidence": [
+        "continue/extensions/cli/AGENTS.md:59-62"
+      ]
+    },
+    {
+      "id": "dead-ref-d284f1af3901",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Same line as the previous finding: `.continue/settings.json` is a user or project config path the CLI loads hooks from, listed as a precedence-ordered config location, not a file the repo promises.",
+      "evidence": [
+        "continue/extensions/cli/AGENTS.md:59-62"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Across the 3 scanned files (CONTRIBUTING.md, extensions/cli/AGENTS.md, README.md) there is no ask-when-unsure, read-before-edit, honesty, preservation or plan-first rule (the CLI AGENTS.md only has r…",
+      "evidence": [
+        "continue/extensions/cli/AGENTS.md:91-94"
+      ]
+    }
+  ]
+}

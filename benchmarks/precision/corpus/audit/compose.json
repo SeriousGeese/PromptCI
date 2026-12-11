@@ -1,0 +1,121 @@
+{
+  "name": "compose",
+  "set": "audit",
+  "url": "https://github.com/docker/compose",
+  "commit": "f45c4590a355d5beb880f302c0293894624b918d",
+  "labels": [
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md is genuinely about 18 KB, but it is a human-facing doc no harness loads by default (AGENTS.md links only its AI-assisted section); the finding itself says it costs nothing per turn an…",
+      "evidence": [
+        "CONTRIBUTING.md:1",
+        "AGENTS.md:3-4"
+      ]
+    },
+    {
+      "id": "missing-context-ab871bb8d5f1",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Of the 4 \"env vars\", AI_POLICY and AI_AGENT_DISCLOSURE are file names, COMPOSE_ is a truncated key prefix, and only E2E_KEEP_FAILED is a real (optional debug) variable; nothing is required for setup.",
+      "evidence": [
+        "AGENTS.md:3",
+        "AGENTS.md:23",
+        "AGENTS.md:59",
+        "AGENTS.md:106"
+      ]
+    },
+    {
+      "id": "vague-4863966d7db2",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "\"best practices\" is part of a human-facing description of the Docker community Forums in a table of chat/forum links, not guidance an agent follows.",
+      "evidence": [
+        "CONTRIBUTING.md:124-141"
+      ]
+    },
+    {
+      "id": "vague-feb916a5a496",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "\"Write clean code\" is real but vague phrasing in the human Conventions section; it is immediately made concrete (golangci-lint/gofumpt, `make lint`), and the section is not loaded by agents (AGENTS.m…",
+      "evidence": [
+        "CONTRIBUTING.md:182-186",
+        "AGENTS.md:3-4"
+      ]
+    },
+    {
+      "id": "vague-d646784df3d3",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "\"idiomatic Go\" appears in a pointer to read Effective Go and the Go blog, a concrete resource rather than a vague instruction, in a human-facing doc.",
+      "evidence": [
+        "CONTRIBUTING.md:392-394"
+      ]
+    },
+    {
+      "id": "dead-ref-ae9481b745e8",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "AI_AGENT_DISCLOSURE.md is intentionally absent from the repo: AGENTS.md tells the agent to create it in a PR it is asked to open, and CONTRIBUTING.md and the ai-disclosure-gate workflow say to remove…",
+      "evidence": [
+        "AGENTS.md:105-109",
+        "CONTRIBUTING.md:91-95",
+        ".github/workflows/ai-disclosure-gate.yml:16-25"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Claims scope control is missing, but AGENTS.md:101-103 is exactly that (\"Keep changes scoped to the task ...",
+      "evidence": [
+        "AGENTS.md:101-103",
+        "AGENTS.md:20-21",
+        "AGENTS.md:27-28"
+      ]
+    },
+    {
+      "id": "per-file-behavior-5cfe44bab292",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "CLAUDE.md is a symlink to AGENTS.md.",
+      "evidence": [
+        "CLAUDE.md (git ls-files -s: 120000 -> AGENTS.md)",
+        "AGENTS.md:81",
+        "AGENTS.md:101-103"
+      ]
+    },
+    {
+      "id": "security-pack-no-promptci-gitignore",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "True that .gitignore has no .promptci entry, but this is hygiene for PromptCI's own scan output in a repo that does not use PromptCI.",
+      "evidence": [
+        ".gitignore:1-6"
+      ]
+    },
+    {
+      "id": "action-pin-b0cb5e20b4bb",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "A reusable workflow is called at @main on purpose (docker/docs, same org) with an inline zizmor ignore and reason \"needs to validate against latest docs changes\"; true but CI supply-chain hygiene, no…",
+      "evidence": [
+        ".github/workflows/docs-upstream.yml:41"
+      ]
+    },
+    {
+      "id": "buried-critical-8612715b603d",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Substance holds: every strong rule (ALWAYS lint line 81, MUST sign off line 97, Never create PRs line 104) is in the bottom half of the 118-line file.",
+      "evidence": [
+        "AGENTS.md:81",
+        "AGENTS.md:97",
+        "AGENTS.md:104",
+        "AGENTS.md:66-68"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,858 @@
+{
+  "name": "pydantic-ai",
+  "set": "heldout",
+  "url": "https://github.com/pydantic/pydantic-ai",
+  "commit": "baef6a404b5ce21bf1b4143964f62e35c1917971",
+  "labels": [
+    {
+      "id": "duplicate-7fcfcd497ccb",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Sibling per-package rules that are scoped to different directories, so they never load together; the shared bullets are rewritten with package-specific names (_streaming.py vs _chat_model.py etc.) an…",
+      "evidence": [
+        "pydantic_ai_slim/pydantic_ai/models/anthropic/AGENTS.md:5",
+        "pydantic_ai_slim/pydantic_ai/models/openai/AGENTS.md:7-9"
+      ]
+    },
+    {
+      "id": "duplicate-257302d326be",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The two headings sit under different parents (## Key Fixtures at 171 vs ## Assertion Helpers at 247) and list different things (fixtures vs IsNow/IsStr helpers).",
+      "evidence": [
+        "tests/AGENTS.md:171-175",
+        "tests/AGENTS.md:247-250"
+      ]
+    },
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Root AGENTS.md is 20,863 bytes (~5k tokens), above the 20k threshold, and loads every turn.",
+      "evidence": [
+        "AGENTS.md (20,863 bytes via wc -c)"
+      ]
+    },
+    {
+      "id": "context-bloat-file-1b607d04b19c",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "docs/AGENTS.md is 8,862 bytes, just over the 8k warning line and only loaded when working under docs/.",
+      "evidence": [
+        "docs/AGENTS.md (8,862 bytes)"
+      ]
+    },
+    {
+      "id": "context-bloat-file-8435654abb70",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "pydantic_ai_slim/pydantic_ai/AGENTS.md is 8,432 bytes, barely over 8k.",
+      "evidence": [
+        "pydantic_ai_slim/pydantic_ai/AGENTS.md (8,432 bytes)"
+      ]
+    },
+    {
+      "id": "context-bloat-file-723db0834d80",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "durable_exec/AGENTS.md is 12,331 bytes of dense rules; stacked on root + parent it is also cut by the Codex limit (see the chain finding).",
+      "evidence": [
+        "pydantic_ai_slim/pydantic_ai/durable_exec/AGENTS.md (12,331 bytes)"
+      ]
+    },
+    {
+      "id": "context-bloat-file-733476b2090b",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "models/AGENTS.md is 19,108 bytes, nearly the high threshold, and the largest scoped file in the slim package; chain with root is 48 KB.",
+      "evidence": [
+        "pydantic_ai_slim/pydantic_ai/models/AGENTS.md (19,108 bytes)"
+      ]
+    },
+    {
+      "id": "context-bloat-file-237e1c162ca8",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "ui/AGENTS.md is 12,101 bytes, over the warning line; true.",
+      "evidence": [
+        "pydantic_ai_slim/pydantic_ai/ui/AGENTS.md (12,101 bytes)"
+      ]
+    },
+    {
+      "id": "context-bloat-file-8ec9a00bfd09",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "README.md is a human-facing doc no agent harness loads by default; the finding itself says it costs nothing per turn.",
+      "evidence": [
+        "README.md (26,972 chars)"
+      ]
+    },
+    {
+      "id": "context-bloat-file-f1d6c9a603af",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "src/pydantic_ai_harness/AGENTS.md is 12,218 bytes; true.",
+      "evidence": [
+        "src/pydantic_ai_harness/AGENTS.md (12,218 bytes)"
+      ]
+    },
+    {
+      "id": "context-bloat-file-2abab7fef8ac",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "src/pydantic_ai_pax/AGENTS.md is 51,463 bytes (~12.9k tokens); under Codex its 32 KiB budget with root leaves only ~11.9 KB of it, so most of the file is dropped.",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md (51,463 bytes)"
+      ]
+    },
+    {
+      "id": "context-bloat-file-84b37466a57c",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "tests/AGENTS.md is 44,864 bytes; under Codex only ~11.9 KB of it survives after root.",
+      "evidence": [
+        "tests/AGENTS.md (44,864 bytes)"
+      ]
+    },
+    {
+      "id": "context-bloat-file-d033522191a3",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "65,727 bytes = 20,863 + 44,864; verified by wc -c.",
+      "evidence": [
+        "AGENTS.md",
+        "git ls-files | grep -i codex (no config)"
+      ]
+    },
+    {
+      "id": "context-bloat-file-9a4619a5be7a",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "34,020 bytes = 20,863 + 8,862 + 4,295, verified; only ~1.2 KB over the limit, so only the tail of model_aliases/AGENTS.md is at risk.",
+      "evidence": [
+        "AGENTS.md",
+        "git ls-files | grep -i codex (no config)"
+      ]
+    },
+    {
+      "id": "context-bloat-file-c33323fb0426",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "33,081 bytes = 20,863 + 12,218, verified; over by 313 bytes, so only the last lines of the harness file are lost.",
+      "evidence": [
+        "AGENTS.md",
+        "git ls-files | grep -i codex (no config)"
+      ]
+    },
+    {
+      "id": "context-bloat-file-1b61cea7cd70",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "72,326 bytes = 20,863 + 51,463, verified; Codex drops over half of the Pax file.",
+      "evidence": [
+        "AGENTS.md",
+        "git ls-files | grep -i codex (no config)"
+      ]
+    },
+    {
+      "id": "context-bloat-file-19489654e233",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "33,990 bytes = 20,863 + 8,432 + 4,695, verified; over by ~1.2 KB.",
+      "evidence": [
+        "AGENTS.md",
+        "git ls-files | grep -i codex (no config)"
+      ]
+    },
+    {
+      "id": "context-bloat-file-85ef322d2aa6",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "41,626 bytes = 20,863 + 8,432 + 12,331, verified; about 9 KB of durable_exec rules is cut.",
+      "evidence": [
+        "AGENTS.md",
+        "git ls-files | grep -i codex (no config)"
+      ]
+    },
+    {
+      "id": "context-bloat-file-6ce9453e16c6",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "48,403 bytes = 20,863 + 8,432 + 19,108, verified; most of models/AGENTS.md is cut.",
+      "evidence": [
+        "AGENTS.md",
+        "git ls-files | grep -i codex (no config)"
+      ]
+    },
+    {
+      "id": "context-bloat-file-587f963525ca",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "33,853 bytes = 20,863 + 8,432 + 4,558, verified; over by ~1 KB.",
+      "evidence": [
+        "AGENTS.md",
+        "git ls-files | grep -i codex (no config)"
+      ]
+    },
+    {
+      "id": "context-bloat-file-14634e536f01",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "41,396 bytes = 20,863 + 8,432 + 12,101, verified; about 8.6 KB of ui rules is cut.",
+      "evidence": [
+        "AGENTS.md",
+        "git ls-files | grep -i codex (no config)"
+      ]
+    },
+    {
+      "id": "context-bloat-total",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Root 20,855 + pax 51,463 chars is real and loads for a session started in src/pydantic_ai_pax/ (CLAUDE.md symlinks to AGENTS.md).",
+      "evidence": [
+        "AGENTS.md",
+        "src/pydantic_ai_pax/AGENTS.md",
+        ".claude/skills/*"
+      ]
+    },
+    {
+      "id": "vague-028b17141949",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "\"delightful developer experience\" is in a short values list.",
+      "evidence": [
+        "AGENTS.md:15"
+      ]
+    },
+    {
+      "id": "vague-7736cfc59bd3",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The flagged text is only the heading \"## Best Practices\"; every bullet under it is specific (use snapshot(), test through public APIs, no line numbers in docstrings).",
+      "evidence": [
+        "tests/AGENTS.md:269-275"
+      ]
+    },
+    {
+      "id": "dead-ref-425d6c254f33",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Text at docs/AGENTS.md:59 cites ../cli.md as a link that would point at nothing; it is a deliberate negative example.",
+      "evidence": [
+        "docs/AGENTS.md:59",
+        "git ls-files docs/cli.md"
+      ]
+    },
+    {
+      "id": "dead-ref-7aa17a4923b3",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Path is relative to pydantic_ai/ (the sibling scope); pydantic_ai_slim/pydantic_ai/durable_exec/_run_context.py exists.",
+      "evidence": [
+        "pydantic_ai_slim/pydantic_ai/capabilities/AGENTS.md:15",
+        "pydantic_ai_slim/pydantic_ai/durable_exec/_run_context.py"
+      ]
+    },
+    {
+      "id": "dead-ref-2eb636179d19",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "pydantic_ai/settings.py is relative to pydantic_ai_slim/; pydantic_ai_slim/pydantic_ai/settings.py exists.",
+      "evidence": [
+        "pydantic_ai_slim/pydantic_ai/models/AGENTS.md:92",
+        "pydantic_ai_slim/pydantic_ai/settings.py"
+      ]
+    },
+    {
+      "id": "dead-ref-c6dc2c9161c9",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The reference is package-relative (the file documents src/pydantic_ai_pax/pydantic_ai_pax/); src/pydantic_ai_pax/pydantic_ai_pax/plugins/sign_in.py exists per git ls-files.",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:65",
+        "src/pydantic_ai_pax/pydantic_ai_pax/plugins/sign_in.py"
+      ]
+    },
+    {
+      "id": "dead-ref-844f329749b7",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The reference is package-relative (the file documents src/pydantic_ai_pax/pydantic_ai_pax/); src/pydantic_ai_pax/pydantic_ai_pax/runtime/plugin_loading.py exists per git ls-files.",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:122",
+        "src/pydantic_ai_pax/pydantic_ai_pax/runtime/plugin_loading.py"
+      ]
+    },
+    {
+      "id": "dead-ref-1486f0173bbc",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The reference is package-relative (the file documents src/pydantic_ai_pax/pydantic_ai_pax/); src/pydantic_ai_pax/pydantic_ai_pax/plugins/loader.py exists per git ls-files.",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:131",
+        "src/pydantic_ai_pax/pydantic_ai_pax/plugins/loader.py"
+      ]
+    },
+    {
+      "id": "dead-ref-51db89f7c423",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The reference is package-relative (the file documents src/pydantic_ai_pax/pydantic_ai_pax/); src/pydantic_ai_pax/pydantic_ai_pax/plugins/process_plugins.py exists per git ls-files.",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:133",
+        "src/pydantic_ai_pax/pydantic_ai_pax/plugins/process_plugins.py"
+      ]
+    },
+    {
+      "id": "dead-ref-02dc1bc09f20",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The reference is package-relative (the file documents src/pydantic_ai_pax/pydantic_ai_pax/); src/pydantic_ai_pax/pydantic_ai_pax/runtime/live_runtimes.py exists per git ls-files.",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:162",
+        "src/pydantic_ai_pax/pydantic_ai_pax/runtime/live_runtimes.py"
+      ]
+    },
+    {
+      "id": "dead-ref-d0b481adcae7",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The reference is package-relative (the file documents src/pydantic_ai_pax/pydantic_ai_pax/); src/pydantic_ai_pax/pydantic_ai_pax/runtime/process.py exists per git ls-files.",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:176",
+        "src/pydantic_ai_pax/pydantic_ai_pax/runtime/process.py"
+      ]
+    },
+    {
+      "id": "dead-ref-ce225180c52a",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The reference is package-relative (the file documents src/pydantic_ai_pax/pydantic_ai_pax/); src/pydantic_ai_pax/pydantic_ai_pax/runtime/session_runtime.py exists per git ls-files.",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:178",
+        "src/pydantic_ai_pax/pydantic_ai_pax/runtime/session_runtime.py"
+      ]
+    },
+    {
+      "id": "dead-ref-6eb49982bfbc",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The reference is package-relative (the file documents src/pydantic_ai_pax/pydantic_ai_pax/); src/pydantic_ai_pax/pydantic_ai_pax/ui/prompt/terminal.py exists per git ls-files.",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:188",
+        "src/pydantic_ai_pax/pydantic_ai_pax/ui/prompt/terminal.py"
+      ]
+    },
+    {
+      "id": "dead-ref-494f17fc8e37",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The reference is package-relative (the file documents src/pydantic_ai_pax/pydantic_ai_pax/); src/pydantic_ai_pax/pydantic_ai_pax/config/builtins.py exists per git ls-files.",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:225",
+        "src/pydantic_ai_pax/pydantic_ai_pax/config/builtins.py"
+      ]
+    },
+    {
+      "id": "dead-ref-1e622a77b52e",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": ".pax/settings.json is the user/project settings file Pax reads at run time (declared by project_settings.py), not a file in the repo.",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:242",
+        "git ls-files (no .pax/ dir)"
+      ]
+    },
+    {
+      "id": "dead-ref-08aaace708fa",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": ".clai/settings.json is the legacy fallback settings file Pax reads at run time, not a repo file; the sentence says \"fallback\".",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:242",
+        "git ls-files (no .clai/ dir)"
+      ]
+    },
+    {
+      "id": "dead-ref-3ca1363344a1",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The reference is package-relative (the file documents src/pydantic_ai_pax/pydantic_ai_pax/); src/pydantic_ai_pax/pydantic_ai_pax/runtime/permissions.py exists per git ls-files.",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:272",
+        "src/pydantic_ai_pax/pydantic_ai_pax/runtime/permissions.py"
+      ]
+    },
+    {
+      "id": "dead-ref-355c3a903416",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The reference is package-relative (the file documents src/pydantic_ai_pax/pydantic_ai_pax/); src/pydantic_ai_pax/pydantic_ai_pax/plugins/compatibility.py exists per git ls-files.",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:286",
+        "src/pydantic_ai_pax/pydantic_ai_pax/plugins/compatibility.py"
+      ]
+    },
+    {
+      "id": "dead-ref-aecdb7b934a5",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The reference is package-relative (the file documents src/pydantic_ai_pax/pydantic_ai_pax/); src/pydantic_ai_pax/pydantic_ai_pax/models/decision_model.py exists per git ls-files.",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:312",
+        "src/pydantic_ai_pax/pydantic_ai_pax/models/decision_model.py"
+      ]
+    },
+    {
+      "id": "dead-ref-f09f990a64d5",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The reference is package-relative (the file documents src/pydantic_ai_pax/pydantic_ai_pax/); src/pydantic_ai_pax/pydantic_ai_pax/ui/menus/slash_search.py exists per git ls-files.",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:388",
+        "src/pydantic_ai_pax/pydantic_ai_pax/ui/menus/slash_search.py"
+      ]
+    },
+    {
+      "id": "dead-ref-a366c6c682ee",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The reference is package-relative (the file documents src/pydantic_ai_pax/pydantic_ai_pax/); src/pydantic_ai_pax/pydantic_ai_pax/plugins/menus.py exists per git ls-files.",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:409",
+        "src/pydantic_ai_pax/pydantic_ai_pax/plugins/menus.py"
+      ]
+    },
+    {
+      "id": "dead-ref-016ca2129536",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "tests/menu_script.py does not exist; the file is tests/pax/menu_script.py, and the same file cites tests/pax/dialog_script.py three lines later (422), so this is a stale path rather than package-rela…",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:420",
+        "src/pydantic_ai_pax/AGENTS.md:422",
+        "tests/pax/menu_script.py"
+      ]
+    },
+    {
+      "id": "dead-ref-ceb6c8c00281",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The reference is package-relative (the file documents src/pydantic_ai_pax/pydantic_ai_pax/); src/pydantic_ai_pax/pydantic_ai_pax/plugins/keys.py exists per git ls-files.",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:422",
+        "src/pydantic_ai_pax/pydantic_ai_pax/plugins/keys.py"
+      ]
+    },
+    {
+      "id": "dead-ref-f5a1c6997c74",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The reference is package-relative (the file documents src/pydantic_ai_pax/pydantic_ai_pax/); src/pydantic_ai_pax/pydantic_ai_pax/ui/terminal_background.py exists per git ls-files.",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:458",
+        "src/pydantic_ai_pax/pydantic_ai_pax/ui/terminal_background.py"
+      ]
+    },
+    {
+      "id": "dead-ref-7ddca7842827",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The reference is package-relative (the file documents src/pydantic_ai_pax/pydantic_ai_pax/); src/pydantic_ai_pax/pydantic_ai_pax/config/__init__.py exists per git ls-files.",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:478",
+        "src/pydantic_ai_pax/pydantic_ai_pax/config/__init__.py"
+      ]
+    },
+    {
+      "id": "dead-ref-afd72bf02d08",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "tests/test_settings_compatibility.py does not exist; it is tests/pax/test_settings_compatibility.py.",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:545",
+        "tests/pax/test_settings_compatibility.py"
+      ]
+    },
+    {
+      "id": "dead-ref-9347f40cd79a",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The reference is package-relative (the file documents src/pydantic_ai_pax/pydantic_ai_pax/); src/pydantic_ai_pax/pydantic_ai_pax/config/features.py exists per git ls-files.",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:560",
+        "src/pydantic_ai_pax/pydantic_ai_pax/config/features.py"
+      ]
+    },
+    {
+      "id": "dead-ref-9882ba238b71",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The reference is package-relative (the file documents src/pydantic_ai_pax/pydantic_ai_pax/); src/pydantic_ai_pax/pydantic_ai_pax/ui/menus/diff_browser.py exists per git ls-files.",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md:620",
+        "src/pydantic_ai_pax/pydantic_ai_pax/ui/menus/diff_browser.py"
+      ]
+    },
+    {
+      "id": "dead-ref-1b726d747666",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "spinners.json is the user's own config file that the status row reads at run time (spinners.py/spinner_picker.py describe it as the user's file), not a repo file.",
+      "evidence": [
+        "tests/AGENTS.md:185",
+        "src/pydantic_ai_pax/pydantic_ai_pax/ui/menus/spinner_picker.py:1"
+      ]
+    },
+    {
+      "id": "dead-ref-2607420cbe11",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "capabilities/instrumentation.py is relative to pydantic_ai/; pydantic_ai_slim/pydantic_ai/capabilities/instrumentation.py exists.",
+      "evidence": [
+        "tests/AGENTS.md:340",
+        "pydantic_ai_slim/pydantic_ai/capabilities/instrumentation.py"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Claims no verification-loop guidance in 25 files, but AGENTS.md has a \"When to verify\" section (lines 144-151) plus make lint/typecheck/test (129-131), and harness AGENTS.md:160 says run Ruff, Pyrigh…",
+      "evidence": [
+        "AGENTS.md:129-131",
+        "AGENTS.md:144-151",
+        "src/pydantic_ai_harness/AGENTS.md:160"
+      ]
+    },
+    {
+      "id": "per-file-behavior-5cfe44bab292",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "CLAUDE.md is a git symlink (mode 120000) to the sibling AGENTS.md; the scanner read the 9-byte link text \"AGENTS.md\" as the file body.",
+      "evidence": [
+        "git ls-files -s CLAUDE.md -> 120000 47dc3e3d (blob \"AGENTS.md\")"
+      ]
+    },
+    {
+      "id": "per-file-behavior-cbb39ea1ac79",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "docs/CLAUDE.md is a git symlink (mode 120000) to the sibling AGENTS.md; the scanner read the 9-byte link text \"AGENTS.md\" as the file body.",
+      "evidence": [
+        "git ls-files -s docs/CLAUDE.md -> 120000 47dc3e3d (blob \"AGENTS.md\")"
+      ]
+    },
+    {
+      "id": "per-file-behavior-37c447d098be",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "docs/harness/CLAUDE.md is a git symlink (mode 120000) to the sibling AGENTS.md; the scanner read the 9-byte link text \"AGENTS.md\" as the file body.",
+      "evidence": [
+        "git ls-files -s docs/harness/CLAUDE.md -> 120000 47dc3e3d (blob \"AGENTS.md\")"
+      ]
+    },
+    {
+      "id": "per-file-behavior-59a5b3547644",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "docs/model_aliases/CLAUDE.md is a git symlink (mode 120000) to the sibling AGENTS.md; the scanner read the 9-byte link text \"AGENTS.md\" as the file body.",
+      "evidence": [
+        "git ls-files -s docs/model_aliases/CLAUDE.md -> 120000 47dc3e3d (blob \"AGENTS.md\")"
+      ]
+    },
+    {
+      "id": "per-file-behavior-a2ff51c0916d",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "docs/realtime/CLAUDE.md is a git symlink (mode 120000) to the sibling AGENTS.md; the scanner read the 9-byte link text \"AGENTS.md\" as the file body.",
+      "evidence": [
+        "git ls-files -s docs/realtime/CLAUDE.md -> 120000 47dc3e3d (blob \"AGENTS.md\")"
+      ]
+    },
+    {
+      "id": "per-file-behavior-8488c8f6494b",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "pydantic_ai_slim/pydantic_ai/agent/CLAUDE.md is a git symlink (mode 120000) to the sibling AGENTS.md; the scanner read the 9-byte link text \"AGENTS.md\" as the file body.",
+      "evidence": [
+        "git ls-files -s pydantic_ai_slim/pydantic_ai/agent/CLAUDE.md -> 120000 47dc3e3d (blob \"AGENTS.md\")"
+      ]
+    },
+    {
+      "id": "per-file-behavior-3bf6260f6f67",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "pydantic_ai_slim/pydantic_ai/capabilities/CLAUDE.md is a git symlink (mode 120000) to the sibling AGENTS.md; the scanner read the 9-byte link text \"AGENTS.md\" as the file body.",
+      "evidence": [
+        "git ls-files -s pydantic_ai_slim/pydantic_ai/capabilities/CLAUDE.md -> 120000 47dc3e3d (blob \"AGENTS.md\")"
+      ]
+    },
+    {
+      "id": "per-file-behavior-722d55b68eff",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "pydantic_ai_slim/pydantic_ai/CLAUDE.md is a git symlink (mode 120000) to the sibling AGENTS.md; the scanner read the 9-byte link text \"AGENTS.md\" as the file body.",
+      "evidence": [
+        "git ls-files -s pydantic_ai_slim/pydantic_ai/CLAUDE.md -> 120000 47dc3e3d (blob \"AGENTS.md\")"
+      ]
+    },
+    {
+      "id": "per-file-behavior-e697675d0e7d",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "pydantic_ai_slim/pydantic_ai/durable_exec/CLAUDE.md is a git symlink (mode 120000) to the sibling AGENTS.md; the scanner read the 9-byte link text \"AGENTS.md\" as the file body.",
+      "evidence": [
+        "git ls-files -s pydantic_ai_slim/pydantic_ai/durable_exec/CLAUDE.md -> 120000 47dc3e3d (blob \"AGENTS.md\")"
+      ]
+    },
+    {
+      "id": "per-file-behavior-f3837af1f244",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "pydantic_ai_slim/pydantic_ai/models/anthropic/CLAUDE.md is a git symlink (mode 120000) to the sibling AGENTS.md; the scanner read the 9-byte link text \"AGENTS.md\" as the file body.",
+      "evidence": [
+        "git ls-files -s pydantic_ai_slim/pydantic_ai/models/anthropic/CLAUDE.md -> 120000 47dc3e3d (blob \"AGENTS.md\")"
+      ]
+    },
+    {
+      "id": "per-file-behavior-d402472c5d81",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "pydantic_ai_slim/pydantic_ai/models/CLAUDE.md is a git symlink (mode 120000) to the sibling AGENTS.md; the scanner read the 9-byte link text \"AGENTS.md\" as the file body.",
+      "evidence": [
+        "git ls-files -s pydantic_ai_slim/pydantic_ai/models/CLAUDE.md -> 120000 47dc3e3d (blob \"AGENTS.md\")"
+      ]
+    },
+    {
+      "id": "per-file-behavior-3c37c924db80",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "pydantic_ai_slim/pydantic_ai/models/openai/CLAUDE.md is a git symlink (mode 120000) to the sibling AGENTS.md; the scanner read the 9-byte link text \"AGENTS.md\" as the file body.",
+      "evidence": [
+        "git ls-files -s pydantic_ai_slim/pydantic_ai/models/openai/CLAUDE.md -> 120000 47dc3e3d (blob \"AGENTS.md\")"
+      ]
+    },
+    {
+      "id": "per-file-behavior-d9caf99cdf89",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "pydantic_ai_slim/pydantic_ai/native_tools/CLAUDE.md is a git symlink (mode 120000) to the sibling AGENTS.md; the scanner read the 9-byte link text \"AGENTS.md\" as the file body.",
+      "evidence": [
+        "git ls-files -s pydantic_ai_slim/pydantic_ai/native_tools/CLAUDE.md -> 120000 47dc3e3d (blob \"AGENTS.md\")"
+      ]
+    },
+    {
+      "id": "per-file-behavior-9991ca550e29",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "pydantic_ai_slim/pydantic_ai/profiles/CLAUDE.md is a git symlink (mode 120000) to the sibling AGENTS.md; the scanner read the 9-byte link text \"AGENTS.md\" as the file body.",
+      "evidence": [
+        "git ls-files -s pydantic_ai_slim/pydantic_ai/profiles/CLAUDE.md -> 120000 47dc3e3d (blob \"AGENTS.md\")"
+      ]
+    },
+    {
+      "id": "per-file-behavior-fa28351d62b2",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "pydantic_ai_slim/pydantic_ai/providers/CLAUDE.md is a git symlink (mode 120000) to the sibling AGENTS.md; the scanner read the 9-byte link text \"AGENTS.md\" as the file body.",
+      "evidence": [
+        "git ls-files -s pydantic_ai_slim/pydantic_ai/providers/CLAUDE.md -> 120000 47dc3e3d (blob \"AGENTS.md\")"
+      ]
+    },
+    {
+      "id": "per-file-behavior-d7b4d9d96387",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "pydantic_ai_slim/pydantic_ai/realtime/CLAUDE.md is a git symlink (mode 120000) to the sibling AGENTS.md; the scanner read the 9-byte link text \"AGENTS.md\" as the file body.",
+      "evidence": [
+        "git ls-files -s pydantic_ai_slim/pydantic_ai/realtime/CLAUDE.md -> 120000 47dc3e3d (blob \"AGENTS.md\")"
+      ]
+    },
+    {
+      "id": "per-file-behavior-0fd204c2c680",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "pydantic_ai_slim/pydantic_ai/toolsets/CLAUDE.md is a git symlink (mode 120000) to the sibling AGENTS.md; the scanner read the 9-byte link text \"AGENTS.md\" as the file body.",
+      "evidence": [
+        "git ls-files -s pydantic_ai_slim/pydantic_ai/toolsets/CLAUDE.md -> 120000 47dc3e3d (blob \"AGENTS.md\")"
+      ]
+    },
+    {
+      "id": "per-file-behavior-7c06dca39c4e",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "pydantic_ai_slim/pydantic_ai/ui/CLAUDE.md is a git symlink (mode 120000) to the sibling AGENTS.md; the scanner read the 9-byte link text \"AGENTS.md\" as the file body.",
+      "evidence": [
+        "git ls-files -s pydantic_ai_slim/pydantic_ai/ui/CLAUDE.md -> 120000 47dc3e3d (blob \"AGENTS.md\")"
+      ]
+    },
+    {
+      "id": "per-file-behavior-e70cb8ca37d3",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "src/pydantic_ai_harness/CLAUDE.md is a git symlink (mode 120000) to the sibling AGENTS.md; the scanner read the 9-byte link text \"AGENTS.md\" as the file body.",
+      "evidence": [
+        "git ls-files -s src/pydantic_ai_harness/CLAUDE.md -> 120000 47dc3e3d (blob \"AGENTS.md\")"
+      ]
+    },
+    {
+      "id": "per-file-behavior-57639d5a7b28",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "tests/benchmarks/CLAUDE.md is a git symlink (mode 120000) to the sibling AGENTS.md; the scanner read the 9-byte link text \"AGENTS.md\" as the file body.",
+      "evidence": [
+        "git ls-files -s tests/benchmarks/CLAUDE.md -> 120000 47dc3e3d (blob \"AGENTS.md\")"
+      ]
+    },
+    {
+      "id": "per-file-behavior-1e145e7ce176",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "tests/CLAUDE.md is a git symlink (mode 120000) to the sibling AGENTS.md; the scanner read the 9-byte link text \"AGENTS.md\" as the file body.",
+      "evidence": [
+        "git ls-files -s tests/CLAUDE.md -> 120000 47dc3e3d (blob \"AGENTS.md\")"
+      ]
+    },
+    {
+      "id": "per-file-behavior-e6aee76eefcc",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "tests/harness/CLAUDE.md is a git symlink (mode 120000) to the sibling AGENTS.md; the scanner read the 9-byte link text \"AGENTS.md\" as the file body.",
+      "evidence": [
+        "git ls-files -s tests/harness/CLAUDE.md -> 120000 47dc3e3d (blob \"AGENTS.md\")"
+      ]
+    },
+    {
+      "id": "per-file-behavioral-gap-79e002a78735",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "src/pydantic_ai_pax/CLAUDE.md is a symlink to AGENTS.md (mode 120000), so the \"missing\" sentence is judged against the 9-byte link text; also compares against README.md, a human doc.",
+      "evidence": [
+        "git ls-files -s src/pydantic_ai_pax/CLAUDE.md -> 120000"
+      ]
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "No instruction in AGENTS.md/CLAUDE.md files tells the agent not to print or commit secrets (grep for secret/credential/api key found only cassette-scrubbing notes and CI notes).",
+      "evidence": [
+        "tests/AGENTS.md:17",
+        "tests/AGENTS.md:200",
+        "tests/AGENTS.md:357"
+      ]
+    },
+    {
+      "id": "ai-config-skill-fm-error-3709fd5be788",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The frontmatter is valid YAML: description is a plain multi-line scalar continued on the indented line 4 (no \": \" in it).",
+      "evidence": [
+        ".agents/skills/pre-push-review/SKILL.md:1-5"
+      ]
+    },
+    {
+      "id": "ai-config-skill-fm-error-d134e0a906a1",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Valid YAML: description continues as an indented plain scalar on line 4 with no \": \" or \"#\" in it.",
+      "evidence": [
+        ".agents/skills/pushing-commits-to-the-repo/SKILL.md:1-5"
+      ]
+    },
+    {
+      "id": "ai-config-skill-no-frontmatter-08b4e106c61c",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": ".claude/skills/branch-context/SKILL.md is a symlink (mode 120000) to .agents/skills/branch-context/SKILL.md, which has full name/description frontmatter.",
+      "evidence": [
+        ".claude/skills/branch-context/SKILL.md",
+        ".agents/skills/branch-context/SKILL.md:1-4"
+      ]
+    },
+    {
+      "id": "negative-overload-f5b5be78928d",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "AGENTS.md does phrase roughly half its directives as prohibitions (my regex count of never/do not/don't/avoid sentences is in the same range as the reported 15 of 37).",
+      "evidence": [
+        "AGENTS.md"
+      ]
+    },
+    {
+      "id": "negative-overload-d756629751b5",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "pydantic_ai_slim/pydantic_ai/durable_exec/AGENTS.md does phrase roughly half its directives as prohibitions (my regex count of never/do not/don't/avoid sentences is in the same range as the reported…",
+      "evidence": [
+        "pydantic_ai_slim/pydantic_ai/durable_exec/AGENTS.md"
+      ]
+    },
+    {
+      "id": "negative-overload-87f856d5f52a",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "pydantic_ai_slim/pydantic_ai/models/AGENTS.md does phrase roughly half its directives as prohibitions (my regex count of never/do not/don't/avoid sentences is in the same range as the reported 17 of…",
+      "evidence": [
+        "pydantic_ai_slim/pydantic_ai/models/AGENTS.md"
+      ]
+    },
+    {
+      "id": "negative-overload-4899b57ea5a2",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "pydantic_ai_slim/pydantic_ai/realtime/AGENTS.md does phrase roughly half its directives as prohibitions (my regex count of never/do not/don't/avoid sentences is in the same range as the reported 8 of…",
+      "evidence": [
+        "pydantic_ai_slim/pydantic_ai/realtime/AGENTS.md"
+      ]
+    },
+    {
+      "id": "negative-overload-526084077034",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "pydantic_ai_slim/pydantic_ai/ui/AGENTS.md does phrase roughly half its directives as prohibitions (my regex count of never/do not/don't/avoid sentences is in the same range as the reported 10 of 17).",
+      "evidence": [
+        "pydantic_ai_slim/pydantic_ai/ui/AGENTS.md"
+      ]
+    },
+    {
+      "id": "negative-overload-31d7656358e3",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "src/pydantic_ai_harness/AGENTS.md does phrase roughly half its directives as prohibitions (my regex count of never/do not/don't/avoid sentences is in the same range as the reported 15 of 34).",
+      "evidence": [
+        "src/pydantic_ai_harness/AGENTS.md"
+      ]
+    },
+    {
+      "id": "negative-overload-eedd9fb3ffbc",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "src/pydantic_ai_pax/AGENTS.md does phrase roughly half its directives as prohibitions (my regex count of never/do not/don't/avoid sentences is in the same range as the reported 62 of 105).",
+      "evidence": [
+        "src/pydantic_ai_pax/AGENTS.md"
+      ]
+    },
+    {
+      "id": "negative-overload-ec7352e8558e",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "tests/AGENTS.md does phrase roughly half its directives as prohibitions (my regex count of never/do not/don't/avoid sentences is in the same range as the reported 31 of 68).",
+      "evidence": [
+        "tests/AGENTS.md"
+      ]
+    },
+    {
+      "id": "buried-critical-912a30ccbe0a",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "tests/AGENTS.md is 371 lines and the flagged rules (e.g.",
+      "evidence": [
+        "tests/AGENTS.md:275",
+        "tests/AGENTS.md:283",
+        "tests/AGENTS.md:287"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,153 @@
+{
+  "name": "biome",
+  "set": "audit",
+  "url": "https://github.com/biomejs/biome",
+  "commit": "025a9d7182bee97727a2094b9e3c2b77c721922b",
+  "labels": [
+    {
+      "id": "duplicate-fa19d7e06e02",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The \"Analyzers and lint rules\", \"Parser\" and \"Formatter\" subsections are parallel one-sentence pointers to three different crate CONTRIBUTING pages; they are structurally similar boilerplate, not dup…",
+      "evidence": [
+        "CONTRIBUTING.md:331",
+        "CONTRIBUTING.md:335",
+        "CONTRIBUTING.md:339"
+      ]
+    },
+    {
+      "id": "duplicate-144f97cdda00",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Platinum and Gold sponsor tables in README share HTML boilerplate, not instruction text.",
+      "evidence": [
+        "biome/README.md:107",
+        "biome/README.md:125"
+      ]
+    },
+    {
+      "id": "duplicate-feaa89b4f268",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Two \"Debugging\" headings sit under different parents with different content: line 233 under Testing (dbg!",
+      "evidence": [
+        "CONTRIBUTING.md:233",
+        "CONTRIBUTING.md:286",
+        "CONTRIBUTING.md:254"
+      ]
+    },
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md is about 27k chars, true, but the finding says no agent loads it automatically and it costs nothing.",
+      "evidence": [
+        "CONTRIBUTING.md:1",
+        "AGENTS.md:52"
+      ]
+    },
+    {
+      "id": "stale-be1635d4edcf",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The \"Resources\" section lists talks (Rust Dublin October 2023, GitNation, a YouTube how-to).",
+      "evidence": [
+        "CONTRIBUTING.md:549",
+        "CONTRIBUTING.md:553"
+      ]
+    },
+    {
+      "id": "missing-context-57a2b147e686",
+      "bucket": "off_topic",
+      "severityFit": "too_high",
+      "reason": "Literally true: AGENTS.md, CONTRIBUTING.md and the skills README have no auth or secrets text.",
+      "evidence": [
+        "AGENTS.md:1"
+      ]
+    },
+    {
+      "id": "manifest-package-manager-mismatch",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "README shows end-user install commands for npm/yarn/bun users of the published package; contributor workflow is pnpm.",
+      "evidence": [
+        "biome/README.md"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "AGENTS.md has verification-loop text (\"Run the narrowest relevant tests first...",
+      "evidence": [
+        "AGENTS.md:24",
+        "AGENTS.md:27",
+        "AGENTS.md:26",
+        "AGENTS.md:19",
+        "AGENTS.md:13"
+      ]
+    },
+    {
+      "id": "security-pack-no-promptci-gitignore",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": ".promptci/ is the output of our own scan and is absent from the tracked repo; the project does not use PromptCI, so a missing ignore entry is not a defect.",
+      "evidence": [
+        ".gitignore:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-457da077621d",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The skill table cell shows the label `biome_js_type_info/CONTRIBUTING.md` but the link target is ../../../crates/biome_js_type_info/CONTRIBUTING.md, which exists and is tracked.",
+      "evidence": [
+        ".agents/skills/type-inference/SKILL.md:26",
+        "crates/biome_js_type_info/CONTRIBUTING.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-71c5fc89eb88",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Same label-vs-href mistake: the link resolves to crates/biome_module_graph/CONTRIBUTING.md, which exists.",
+      "evidence": [
+        ".agents/skills/type-inference/SKILL.md:27",
+        "crates/biome_module_graph/CONTRIBUTING.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-24d2deeeac28",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The link target ../../../crates/biome_module_graph/NARROWING.md exists and is tracked; only the displayed label omits crates/.",
+      "evidence": [
+        ".agents/skills/type-inference/SKILL.md:210",
+        "crates/biome_module_graph/NARROWING.md:1"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unscanned-files-569a76c484a6",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "True as a coverage note, but the unscanned items are .rs fixtures under doc-comments/evals/fixtures (sample inputs for the skill evals), not instructions an agent follows.",
+      "evidence": [
+        ".agents/skills/doc-comments/evals/fixtures/db.rs:1"
+      ]
+    },
+    {
+      "id": "negative-overload-f5b5be78928d",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "AGENTS.md really is prohibition-heavy: Do not use emojis, Do not claim..., Never revert..., Do not write PR descriptions, never replace or bypass the template, Do not narrate, Do not include suspecte…",
+      "evidence": [
+        "AGENTS.md:11",
+        "AGENTS.md:12",
+        "AGENTS.md:19",
+        "AGENTS.md:60",
+        "AGENTS.md:61",
+        "AGENTS.md:71"
+      ]
+    }
+  ]
+}

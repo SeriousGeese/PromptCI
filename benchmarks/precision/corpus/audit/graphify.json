@@ -1,0 +1,150 @@
+{
+  "name": "graphify",
+  "set": "audit",
+  "url": "https://github.com/Graphify-Labs/graphify",
+  "commit": "b2d70c5cfb1c125f26d323da933844a23802487d",
+  "labels": [
+    {
+      "id": "context-bloat-file-5353c59756b7",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "ARCHITECTURE.md is a 45 KB human reference doc; the finding itself says no instruction file imports it, so no agent loads it by default.",
+      "evidence": [
+        "ARCHITECTURE.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md is a human contributor doc, not loaded by any agent harness by default (AGENTS.md/GEMINI.md do not import it).",
+      "evidence": [
+        "AGENTS.md:1",
+        "GEMINI.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-8ec9a00bfd09",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "README.md is a human-facing doc and not auto-loaded; the finding admits it adds nothing per turn.",
+      "evidence": [
+        "README.md:1"
+      ]
+    },
+    {
+      "id": "dead-ref-9b0ba9be40f7",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "index.md is the file wiki.py writes into the generated wiki output dir at run time; the table row describes the function's output, not a repo file or an instruction to open it.",
+      "evidence": [
+        "ARCHITECTURE.md:40"
+      ]
+    },
+    {
+      "id": "dead-ref-d8c1fc8570c7",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "CODEBUDDY.md is a file graphify writes into a user's project for the CodeBuddy platform (prose describing the tool's install behaviour), not a file expected in this repo.",
+      "evidence": [
+        "README.md:346"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The 5 practices are genuinely absent as agent directives (AGENTS.md is 8 lines, GEMINI.md describes the MCP extension).",
+      "evidence": [
+        "AGENTS.md:5",
+        "GEMINI.md:12",
+        "CONTRIBUTING.md:131"
+      ]
+    },
+    {
+      "id": "per-file-behavior-aa20205b5067",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "GEMINI.md is the Gemini extension context file (gemini-extension.json contextFileName) and contains only setup and usage hints, no verification/honesty/scope rules.",
+      "evidence": [
+        "GEMINI.md:12",
+        "gemini-extension.json:10"
+      ]
+    },
+    {
+      "id": "ci-align-16a280ea633a",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "'monorepo' is an English word in README prose ('Running this across many repos or a monorepo?') and a sentence about npm monorepos, not a script or command the agent is told to run.",
+      "evidence": [
+        "README.md:144",
+        "README.md:464"
+      ]
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Env vars are read (GEMINI_API_KEY, GOOGLE_API_KEY etc.",
+      "evidence": [
+        "graphify/cli.py:3775",
+        "AGENTS.md:5"
+      ]
+    },
+    {
+      "id": "security-pack-no-promptci-gitignore",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "True that .gitignore lacks .promptci/, but that is hygiene about PromptCI's own scan output, not agent instructions.",
+      "evidence": [
+        ".gitignore:1"
+      ]
+    },
+    {
+      "id": "action-pin-79c22969aced",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "Unpinned GitHub Actions in ci.yml are CI supply-chain hygiene, not agent instruction or config.",
+      "evidence": [
+        ".github/workflows/ci.yml:19"
+      ]
+    },
+    {
+      "id": "action-pin-76fcacc44d75",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "CI supply-chain hygiene in a workflow file (actions/github-script@v7), not agent config.",
+      "evidence": [
+        ".github/workflows/pr-management.yml:27"
+      ]
+    },
+    {
+      "id": "action-pin-ded42f89a603",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "CI supply-chain hygiene in publish.yml; true (checkout@v4, setup-uv@v6, pypi-publish@release/v1) but not about agents.",
+      "evidence": [
+        ".github/workflows/publish.yml:32",
+        ".github/workflows/publish.yml:55"
+      ]
+    },
+    {
+      "id": "action-pin-668306a83297",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "CI supply-chain hygiene in release-graph.yml, not agent config.",
+      "evidence": [
+        ".github/workflows/release-graph.yml:15"
+      ]
+    },
+    {
+      "id": "action-pin-4009c786de2a",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "CI supply-chain hygiene in welcome.yml, not agent config.",
+      "evidence": [
+        ".github/workflows/welcome.yml:23"
+      ]
+    }
+  ]
+}

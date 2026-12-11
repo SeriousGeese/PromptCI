@@ -1,0 +1,217 @@
+{
+  "name": "deno",
+  "set": "fresh",
+  "url": "https://github.com/denoland/deno",
+  "commit": "e931a3e8eca045e54b02be05818067d3625820b4",
+  "labels": [
+    {
+      "id": "duplicate-39c40017bd3c",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Overview paragraphs nearly identical (copilot 19-28 vs CLAUDE 45-54, minor wording).",
+      "evidence": [
+        ".github/copilot-instructions.md:17-28",
+        "CLAUDE.md:43-54"
+      ]
+    },
+    {
+      "id": "duplicate-9684894cd0e5",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Key Directories lists match except copilot adds libs/ (line 35); minor and info-level.",
+      "evidence": [
+        ".github/copilot-instructions.md:30-39",
+        "CLAUDE.md:56-63"
+      ]
+    },
+    {
+      "id": "duplicate-7ddf56fece7b",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Key Files list is identical in both (copilot 43-47, CLAUDE 344-348).",
+      "evidence": [
+        ".github/copilot-instructions.md:41-47",
+        "CLAUDE.md:342-348"
+      ]
+    },
+    {
+      "id": "duplicate-2b37d4099c25",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Common Patterns bullets identical (copilot 51-55, CLAUDE 352-356).",
+      "evidence": [
+        ".github/copilot-instructions.md:49-55",
+        "CLAUDE.md:350-356"
+      ]
+    },
+    {
+      "id": "duplicate-9d4d64bd8d3e",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Test command lists are the same cargo test commands (copilot 100-118, CLAUDE 136-154).",
+      "evidence": [
+        ".github/copilot-instructions.md:100-118",
+        "CLAUDE.md:136-154"
+      ]
+    },
+    {
+      "id": "duplicate-cba78b0d7a58",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Subcommand steps 1-4 are identical (copilot 196-200, CLAUDE 268-272); CLAUDE adds example files.",
+      "evidence": [
+        ".github/copilot-instructions.md:194-200",
+        "CLAUDE.md:266-277"
+      ]
+    },
+    {
+      "id": "duplicate-1f1780d897d3",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Extension steps are the same five items with slightly different wording (copilot 204-208, CLAUDE 281-285).",
+      "evidence": [
+        ".github/copilot-instructions.md:202-208",
+        "CLAUDE.md:279-285"
+      ]
+    },
+    {
+      "id": "context-bloat-file-0f01752a45df",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "copilot-instructions.md is 12,567 bytes (finding: 12,469 chars).",
+      "evidence": [
+        ".github/copilot-instructions.md:228-343"
+      ]
+    },
+    {
+      "id": "context-bloat-file-2d5d10cfc503",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "CLAUDE.md is 11,866 bytes (finding: 11,862 chars), over the 8,000 threshold.",
+      "evidence": [
+        "CLAUDE.md:1-433"
+      ]
+    },
+    {
+      "id": "cmd-validity-03b7b227961a",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "./target/debug/deno is the output of the `cargo build` the same file tells you to run (line 64); a build artifact, not a repo file.",
+      "evidence": [
+        ".github/copilot-instructions.md:64",
+        ".github/copilot-instructions.md:70"
+      ]
+    },
+    {
+      "id": "cmd-validity-59b5f5d671a7",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "./target/debug/deno is a cargo build output (see line 64 `cargo build --bin deno`), not a checked-in script.",
+      "evidence": [
+        ".github/copilot-instructions.md:64",
+        ".github/copilot-instructions.md:223"
+      ]
+    },
+    {
+      "id": "cmd-validity-b42dfaaff135",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Command runs the binary produced by `cargo build` at CLAUDE.md:76-83; build artifact.",
+      "evidence": [
+        "CLAUDE.md:76",
+        "CLAUDE.md:88"
+      ]
+    },
+    {
+      "id": "cmd-validity-58f32f41890d",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Same build artifact; `path/to/file.ts` is a placeholder.",
+      "evidence": [
+        "CLAUDE.md:82",
+        "CLAUDE.md:95"
+      ]
+    },
+    {
+      "id": "cmd-validity-81d6b029a9ea",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Same build artifact run with flags; `script.ts` is a placeholder.",
+      "evidence": [
+        "CLAUDE.md:82",
+        "CLAUDE.md:98"
+      ]
+    },
+    {
+      "id": "cmd-validity-da30d5457988",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Bare ./target/debug/deno (REPL) is the cargo-built binary.",
+      "evidence": [
+        "CLAUDE.md:82",
+        "CLAUDE.md:101"
+      ]
+    },
+    {
+      "id": "cmd-validity-5ae9b2815098",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Line 175 says \"Do NOT run these directly with ./target/debug/deno test\", a prohibition naming the built binary; not an instruction to run a missing file.",
+      "evidence": [
+        "CLAUDE.md:175-176"
+      ]
+    },
+    {
+      "id": "missing-context-57a2b147e686",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Claim of no security/input-validation text is false: copilot-instructions.md:248-249 lists \"Security: unsafe blocks with incorrect safety invariants, unsanitized inputs at system boundaries\" as a rev…",
+      "evidence": [
+        ".github/copilot-instructions.md:248-249"
+      ]
+    },
+    {
+      "id": "missing-context-ab871bb8d5f1",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "UNORDERED_START/END are test-output matching tokens, not env vars (CLAUDE.md:252).",
+      "evidence": [
+        "CLAUDE.md:252",
+        "CLAUDE.md:319",
+        "CLAUDE.md:419"
+      ]
+    },
+    {
+      "id": "vague-f672e65c450c",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "\"be careful not to suggest fixes that require knowing the answer...\" is followed by a specific example about circular quote/comment detection (lines 290-295); concrete, not vague.",
+      "evidence": [
+        ".github/copilot-instructions.md:290-295"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Claim of 7 of 7 absent is false: ask-when-unsure is \"When in doubt, ask!\" (CLAUDE.md:433); scope control is \"Keep your changes minimal, don't do drive-by changes\" (CLAUDE.md:39, copilot:189); format/…",
+      "evidence": [
+        "CLAUDE.md:433",
+        "CLAUDE.md:39-41",
+        "CLAUDE.md:28-32",
+        ".github/copilot-instructions.md:189",
+        ".github/copilot-instructions.md:232-234"
+      ]
+    },
+    {
+      "id": "buried-critical-4b46862d887f",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Lines 177 (\"must NOT use chore:\") and 188 (\"Never force push\") are real rules in the bottom half of a 352-line file (177 is just past the middle); line 248 is a \"Security\" list item.",
+      "evidence": [
+        ".github/copilot-instructions.md:177",
+        ".github/copilot-instructions.md:188"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "name": "svelte",
+  "set": "audit",
+  "url": "https://github.com/sveltejs/svelte",
+  "commit": "a096d546d72fc0cb7586a8f111724f3da8b4e6c6",
+  "labels": [
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md is 11,184 chars (true), and AGENTS.md line 5 tells agents to read and follow it, so it is effectively part of the agent's reading.",
+      "evidence": [
+        "AGENTS.md:5",
+        "CONTRIBUTING.md:1"
+      ]
+    },
+    {
+      "id": "cmd-validity-d4be90ab39e1",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md says 'Run pnpm generate:types' with no directory.",
+      "evidence": [
+        "CONTRIBUTING.md:140",
+        "packages/svelte/package.json:168",
+        "package.json:16"
+      ]
+    },
+    {
+      "id": "missing-context-57a2b147e686",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "AGENTS.md has a '## Security Policy' section pointing to the security policy.",
+      "evidence": [
+        "AGENTS.md:9",
+        "AGENTS.md:11"
+      ]
+    },
+    {
+      "id": "missing-context-ab871bb8d5f1",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "PULL_REQUEST_TEMPLATE is a filename (AGENTS.md:7), not an env var.",
+      "evidence": [
+        "AGENTS.md:7",
+        "CONTRIBUTING.md:116",
+        "CONTRIBUTING.md:123"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The absences are real: AGENTS.md has nothing on reporting failures, read-before-edit, scope control, code preservation or planning.",
+      "evidence": [
+        "AGENTS.md:1",
+        "AGENTS.md:7"
+      ]
+    },
+    {
+      "id": "ci-align-97d28c24f8f8",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "autofix.yml is an 'Autofix Lint' workflow triggered by an issue comment or manual dispatch.",
+      "evidence": [
+        ".github/workflows/autofix.yml:1",
+        ".github/workflows/autofix.yml:62",
+        "package.json:19",
+        "CONTRIBUTING.md:147"
+      ]
+    },
+    {
+      "id": "security-pack-no-promptci-gitignore",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "True (.gitignore has no .promptci/ entry), but it is repo hygiene for PromptCI's own output, not agent instructions.",
+      "evidence": [
+        ".gitignore:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-8757ba97df46",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The skill names runtime internals in shorthand ('reactivity/batch.js' under the internal client runtime).",
+      "evidence": [
+        ".agents/skills/performance-investigation/SKILL.md:37",
+        "packages/svelte/src/internal/client/reactivity/batch.js"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-724f84796504",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The skill names runtime internals in shorthand ('reactivity/deriveds.js' under the internal client runtime).",
+      "evidence": [
+        ".agents/skills/performance-investigation/SKILL.md:37",
+        "packages/svelte/src/internal/client/reactivity/deriveds.js"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-9c78e6cb3196",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The skill names runtime internals in shorthand ('reactivity/sources.js' under the internal client runtime).",
+      "evidence": [
+        ".agents/skills/performance-investigation/SKILL.md:37",
+        "packages/svelte/src/internal/client/reactivity/sources.js"
+      ]
+    }
+  ]
+}

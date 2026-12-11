@@ -1,0 +1,363 @@
+{
+  "name": "zed",
+  "set": "fresh",
+  "url": "https://github.com/zed-industries/zed",
+  "commit": "9d8742092a526bc4ed23267ffca6d72cbbd701bf",
+  "labels": [
+    {
+      "id": "duplicate-f16a409a44ac",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Lines 21-25 and 327-331 are verbatim copies; docs/AGENTS.md is two guideline files concatenated.",
+      "evidence": [
+        "docs/AGENTS.md:19",
+        "docs/AGENTS.md:325"
+      ]
+    },
+    {
+      "id": "duplicate-fcf9cbb96fcf",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Terminology tables at 140-147 and 454-461 are the same list; the first adds qualifiers (e.g.",
+      "evidence": [
+        "docs/AGENTS.md:138",
+        "docs/AGENTS.md:452"
+      ]
+    },
+    {
+      "id": "duplicate-faf6b1331b4c",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Example block at 153-160 is identical to 345-352.",
+      "evidence": [
+        "docs/AGENTS.md:151",
+        "docs/AGENTS.md:343"
+      ]
+    },
+    {
+      "id": "duplicate-07358876e290",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Example at 164-166 is identical to 356-358.",
+      "evidence": [
+        "docs/AGENTS.md:162",
+        "docs/AGENTS.md:354"
+      ]
+    },
+    {
+      "id": "duplicate-742b78056e5e",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Example at 170-176 is identical to 362-368.",
+      "evidence": [
+        "docs/AGENTS.md:168",
+        "docs/AGENTS.md:360"
+      ]
+    },
+    {
+      "id": "duplicate-40b14223691b",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Example at 180-182 is identical to 372-374.",
+      "evidence": [
+        "docs/AGENTS.md:178",
+        "docs/AGENTS.md:370"
+      ]
+    },
+    {
+      "id": "duplicate-80a48967e2e2",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Settings file locations (settings.json paths) and keymap file locations (keymap.json paths) are parallel lists for two different files, not duplicate content.",
+      "evidence": [
+        "docs/AGENTS.md:479-483",
+        "docs/AGENTS.md:485-489"
+      ]
+    },
+    {
+      "id": "duplicate-1487c4336062",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Heading appears at 17 and 323; the second block repeats the first (Core Principles, What to Avoid).",
+      "evidence": [
+        "docs/AGENTS.md:17",
+        "docs/AGENTS.md:323"
+      ]
+    },
+    {
+      "id": "duplicate-f16a409a44ac",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Same heading pair as the high \"Core Principles\" finding (19 and 325); verbatim repeat.",
+      "evidence": [
+        "docs/AGENTS.md:19",
+        "docs/AGENTS.md:325"
+      ]
+    },
+    {
+      "id": "duplicate-104d87027db8",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Bullets at 29-32 repeat at 335-338; the lists end differently (line 33-34 vs 339 \"em or en dashes\"), so similar but not identical.",
+      "evidence": [
+        "docs/AGENTS.md:27",
+        "docs/AGENTS.md:333"
+      ]
+    },
+    {
+      "id": "duplicate-faf6b1331b4c",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Heading at 151 and 343 with identical bodies.",
+      "evidence": [
+        "docs/AGENTS.md:151",
+        "docs/AGENTS.md:343"
+      ]
+    },
+    {
+      "id": "duplicate-07358876e290",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Heading at 162 and 354, identical bodies.",
+      "evidence": [
+        "docs/AGENTS.md:162",
+        "docs/AGENTS.md:354"
+      ]
+    },
+    {
+      "id": "duplicate-742b78056e5e",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Heading at 168 and 360, identical bodies.",
+      "evidence": [
+        "docs/AGENTS.md:168",
+        "docs/AGENTS.md:360"
+      ]
+    },
+    {
+      "id": "duplicate-40b14223691b",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Heading at 178 and 370, identical bodies.",
+      "evidence": [
+        "docs/AGENTS.md:178",
+        "docs/AGENTS.md:370"
+      ]
+    },
+    {
+      "id": "duplicate-1312689b36bb",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "\"Settings Documentation\" (119-123) and \"Settings Documentation Pattern\" (406-423) both say Settings Editor first, JSON second, complete examples.",
+      "evidence": [
+        "docs/AGENTS.md:119",
+        "docs/AGENTS.md:406"
+      ]
+    },
+    {
+      "id": "duplicate-61405540628c",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "\"Examples\" (149) holds the same four good/bad examples that \"Examples of Good Copy\" (341) repeats.",
+      "evidence": [
+        "docs/AGENTS.md:149",
+        "docs/AGENTS.md:341"
+      ]
+    },
+    {
+      "id": "duplicate-01de6122857a",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "\"Formatting Requirements\" (246) is the Prettier check/run workflow; \"Formatting\" (445) is style rules for keybindings and code fences.",
+      "evidence": [
+        "docs/AGENTS.md:246",
+        "docs/AGENTS.md:445"
+      ]
+    },
+    {
+      "id": "duplicate-54e4980caef5",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "\"Must Not\" (493) and \"Must\" (502) are opposite rule lists under Safety Constraints, not overlapping.",
+      "evidence": [
+        "docs/AGENTS.md:493",
+        "docs/AGENTS.md:502"
+      ]
+    },
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "AGENTS.md is 12,112 bytes (finding says 12,106 chars), over the 8,000 threshold.",
+      "evidence": [
+        "AGENTS.md:1",
+        "AGENTS.md:186"
+      ]
+    },
+    {
+      "id": "context-bloat-file-1b607d04b19c",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "docs/AGENTS.md is 601 lines / 19,026 bytes and contains the duplicated halves, so trimming is concrete and available.",
+      "evidence": [
+        "docs/AGENTS.md:1",
+        "docs/AGENTS.md:601"
+      ]
+    },
+    {
+      "id": "context-bloat-total",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Root AGENTS.md 12.1k + docs/AGENTS.md 19.0k + skill descriptions (.agents/skills, .factory/skills SKILL.md files) is about 31.9k chars, loaded together for a session in docs/.",
+      "evidence": [
+        "AGENTS.md:1",
+        "docs/AGENTS.md:1",
+        ".agents/skills/gpui-test/SKILL.md:1"
+      ]
+    },
+    {
+      "id": "missing-context-57a2b147e686",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "No security/secret keywords in AGENTS.md, CONTRIBUTING.md, README.md or docs/AGENTS.md (grep confirmed).",
+      "evidence": [
+        "AGENTS.md:1"
+      ]
+    },
+    {
+      "id": "vague-43343818bba8",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "\"be careful\" at line 7 is immediately qualified: indexing that may panic when out of bounds.",
+      "evidence": [
+        "AGENTS.md:7"
+      ]
+    },
+    {
+      "id": "dead-ref-18bdce7c25f1",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "\"./chapter.md\" is inside a ```markdown example of SUMMARY.md format (lines 220-229), not a real reference.",
+      "evidence": [
+        "docs/AGENTS.md:218-229"
+      ]
+    },
+    {
+      "id": "dead-ref-755b73a87dc2",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "\"./nested.md\" is in the same SUMMARY.md example code block.",
+      "evidence": [
+        "docs/AGENTS.md:218-229"
+      ]
+    },
+    {
+      "id": "dead-ref-b369364defea",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Link at 319 is a cross-linking syntax example for pages inside docs/src/; the file exists at docs/src/ai/agent-panel.md (git ls-files).",
+      "evidence": [
+        "docs/AGENTS.md:317-321",
+        "docs/src/ai/agent-panel.md"
+      ]
+    },
+    {
+      "id": "dead-ref-04b0b5a1d7f3",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Link at 320 is a syntax example for anchors; docs/src/ai/llm-providers.md exists.",
+      "evidence": [
+        "docs/AGENTS.md:320",
+        "docs/src/ai/llm-providers.md"
+      ]
+    },
+    {
+      "id": "dead-ref-fd2fd2df0b09",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "\"../telemetry.md\" at 321 is an example of a parent-directory link from docs/src/ pages; docs/src/telemetry.md exists.",
+      "evidence": [
+        "docs/AGENTS.md:321",
+        "docs/src/telemetry.md"
+      ]
+    },
+    {
+      "id": "dead-ref-56bd05ca3c17",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "CHANGELOG.md is listed under \"Out-of-Scope (Do Not Modify)\"; a deny-list entry for a file absent at the root is harmless and no agent is sent to look for it.",
+      "evidence": [
+        "docs/AGENTS.md:385-391"
+      ]
+    },
+    {
+      "id": "dead-ref-fdf9f58278df",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "`CLAUDE.md` at line 389 names a category (\"CLAUDE.md, GEMINI.md, or other AI instruction files\") in a do-not-modify list, not a file to read.",
+      "evidence": [
+        "docs/AGENTS.md:389"
+      ]
+    },
+    {
+      "id": "dead-ref-b263efb3821f",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Same do-not-modify category list as CLAUDE.md; not a reference an agent must open.",
+      "evidence": [
+        "docs/AGENTS.md:389"
+      ]
+    },
+    {
+      "id": "dead-ref-be1826edd6c0",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Line 473 is in \"Recognized Rules Files\": file names the Zed product recognizes (documentation content about Zed), not paths in this repo.",
+      "evidence": [
+        "docs/AGENTS.md:465-477"
+      ]
+    },
+    {
+      "id": "dead-ref-093931398d06",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "AGENT.md at line 474 is in the same list of rules-file names Zed recognizes (product behaviour), not a repo reference.",
+      "evidence": [
+        "docs/AGENTS.md:465-477"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Claim is partly false.",
+      "evidence": [
+        "AGENTS.md:17",
+        "docs/AGENTS.md:5",
+        "docs/AGENTS.md:529",
+        "docs/AGENTS.md:589-590"
+      ]
+    },
+    {
+      "id": "negative-overload-f5b5be78928d",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Count is plausible (17 of 39); many lines are Avoid/Never/Do not.",
+      "evidence": [
+        "AGENTS.md:4",
+        "AGENTS.md:5",
+        "AGENTS.md:8",
+        "AGENTS.md:14"
+      ]
+    },
+    {
+      "id": "buried-critical-a94e88e09352",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Keyword hit is the \"### Must Not\" heading at 493 in the Safety Constraints block (491-508) of a 601-line file: a real constraint list in the lower half.",
+      "evidence": [
+        "docs/AGENTS.md:491-500"
+      ]
+    }
+  ]
+}

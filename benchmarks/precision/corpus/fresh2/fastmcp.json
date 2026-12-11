@@ -1,0 +1,190 @@
+{
+  "name": "fastmcp",
+  "set": "fresh2",
+  "url": "https://github.com/jlowin/fastmcp",
+  "commit": "fc89ea326a32e89882911e074275292966f2e57f",
+  "labels": [
+    {
+      "id": "duplicate-6c8e3fd1b3dd",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "\"Documentation\" (187-194) is about what to edit (Mintlify, generated files off limits, keep settings docs in sync); \"Documentation Guidelines\" (196-203) is how to write (examples, formatting, docstri…",
+      "evidence": [
+        "fastmcp/AGENTS.md:187-194",
+        "fastmcp/AGENTS.md:196-203"
+      ]
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-040c7055c559",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "WINDOWS-SYMLINK: CLAUDE.md is a mode 120000 symlink to AGENTS.md, checked out as a 9-byte stub, which is why \"Claude memory files\" is empty and the path text is blank.",
+      "evidence": [
+        "git ls-files -s CLAUDE.md (120000)",
+        "fastmcp/CLAUDE.md:1",
+        "fastmcp/AGENTS.md:64"
+      ]
+    },
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Root AGENTS.md is 22,210 characters (about 5.5k tokens) and loaded on each Codex/Claude turn.",
+      "evidence": [
+        "fastmcp/AGENTS.md:1-230"
+      ]
+    },
+    {
+      "id": "context-bloat-file-040c7055c559",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "ts/AGENTS.md is 76,964 characters (582 lines, about 19k tokens).",
+      "evidence": [
+        "fastmcp/ts/AGENTS.md:1-582",
+        "fastmcp/AGENTS.md:64"
+      ]
+    },
+    {
+      "id": "context-bloat-file-a150801bbd37",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Root 22,298 bytes plus ts/AGENTS.md 77,376 bytes is 99,674 bytes, over Codex's 32 KiB default chain limit, so most of ts/AGENTS.md is cut when Codex works in ts/.",
+      "evidence": [
+        "fastmcp/AGENTS.md:1-230",
+        "fastmcp/ts/AGENTS.md:1-582"
+      ]
+    },
+    {
+      "id": "context-bloat-total",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The always-loaded Codex context in ts/ is over 30,000 characters (32 KiB cap plus skill descriptions).",
+      "evidence": [
+        "fastmcp/AGENTS.md",
+        "fastmcp/ts/AGENTS.md"
+      ]
+    },
+    {
+      "id": "stale-0ec6ee5a80c0",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "README.md:49 says FastMCP 1.0 was incorporated into the official SDK in 2024.",
+      "evidence": [
+        "fastmcp/README.md:49"
+      ]
+    },
+    {
+      "id": "stale-07d4f67bd3d9",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "\"2025 legacy revision\" at ts/AGENTS.md:19 names an MCP protocol era (alongside 2026-07-28), not a stale date; the file is explaining a dual-era design.",
+      "evidence": [
+        "fastmcp/ts/AGENTS.md:19",
+        "fastmcp/ts/AGENTS.md:21"
+      ]
+    },
+    {
+      "id": "stale-48b9a3a6bac6",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The 2025 mentions in the Client section (line 381, \"2025-era wire\") are MCP protocol-era names that the current design depends on, not outdated content.",
+      "evidence": [
+        "fastmcp/ts/AGENTS.md:381"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "No ask-when-unsure, read-before-edit, honesty, scope-control or plan-first rule in the 4 scanned files.",
+      "evidence": [
+        "fastmcp/AGENTS.md:7-43"
+      ]
+    },
+    {
+      "id": "ci-align-b80cff159df6",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "ts-ci.yml:195 runs `npm run typecheck`, and neither AGENTS.md nor ts/AGENTS.md gives an agent that command (ts/AGENTS.md only says to run npm commands from ts/ and `npm ci`).",
+      "evidence": [
+        "fastmcp/.github/workflows/ts-ci.yml:195",
+        "fastmcp/ts/AGENTS.md:3",
+        "fastmcp/ts/CONTRIBUTING.md:9"
+      ]
+    },
+    {
+      "id": "ci-align-b12cf14b5fc6",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "ts-ci.yml:201 runs `npm run build`; no agent-loaded file says to run it.",
+      "evidence": [
+        "fastmcp/.github/workflows/ts-ci.yml:201",
+        "fastmcp/ts/CONTRIBUTING.md:10"
+      ]
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The \"environment variables\" are non-secret config names in ts/AGENTS.md (MCP_TRANSPORT, MCP_HOST, MCP_PORT, FASTMCP_LOG_LEVEL), and the pre-commit gitleaks hook is documented at AGENTS.md:38-41.",
+      "evidence": [
+        "fastmcp/ts/AGENTS.md:155",
+        "fastmcp/ts/AGENTS.md:169",
+        "fastmcp/AGENTS.md:38-41"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-d82d04e89644",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "skills/fastmcp-client-cli/SKILL.md:97 lists `./mcp.json` as one of the sources `fastmcp discover` scans in the user's project (line 68 calls it project-level mcp.json), and line 20 uses it as an exam…",
+      "evidence": [
+        "fastmcp/skills/fastmcp-client-cli/SKILL.md:20",
+        "fastmcp/skills/fastmcp-client-cli/SKILL.md:68",
+        "fastmcp/skills/fastmcp-client-cli/SKILL.md:97"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-4a81b2b9eb1f",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": ".agents/skills/docs/SKILL.md:70 and :76 run `npx --yes mint@latest ...`, an unpinned remote package.",
+      "evidence": [
+        "fastmcp/.agents/skills/docs/SKILL.md:70",
+        "fastmcp/.agents/skills/docs/SKILL.md:76"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-761bba68326f",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": ".agents/skills/release/SKILL.md:140 has `cd docs && npx --yes mint@latest broken-links`, an unpinned remote package.",
+      "evidence": [
+        "fastmcp/.agents/skills/release/SKILL.md:140"
+      ]
+    },
+    {
+      "id": "negative-overload-f5b5be78928d",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Root AGENTS.md has many true prohibitions (do not run the full suite locally, never pass comment bodies inline, do not edit generated docs; 28 negative lines of roughly 70 directives).",
+      "evidence": [
+        "fastmcp/AGENTS.md:24-26",
+        "fastmcp/AGENTS.md:124",
+        "fastmcp/AGENTS.md:41",
+        "fastmcp/AGENTS.md:64"
+      ]
+    },
+    {
+      "id": "negative-overload-2fc0ca82a497",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "ts/AGENTS.md is a design reference whose \"no/never/not\" lines describe API behaviour (callbacks do not live in config, headers never silent, URIs never altered).",
+      "evidence": [
+        "fastmcp/ts/AGENTS.md:25",
+        "fastmcp/ts/AGENTS.md:31",
+        "fastmcp/ts/AGENTS.md:230"
+      ]
+    }
+  ]
+}

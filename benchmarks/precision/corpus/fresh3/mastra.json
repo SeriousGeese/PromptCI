@@ -1,0 +1,173 @@
+{
+  "name": "mastra",
+  "set": "fresh3",
+  "url": "https://github.com/mastra-ai/mastra",
+  "commit": "cf5c44e14e7f458cdc57312bd57ab6a60924e574",
+  "labels": [
+    {
+      "id": "duplicate-04a565b17359",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-0762313e617b",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-d037545b717f",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-17367b018dbf",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-55b7cc4d8c2d",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-e67b2d7d4aec",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-76ca16592909",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-23427e785b9c",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "cmd-validity-d7ce60c8c8ab",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "cmd-validity-01f45b9731cc",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "missing-context-c1fbb98b2eea",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "manifest-package-manager-mismatch",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "vague-79a2c53d7352",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "vague-f123bbb8b550",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-7596696c99a8",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "do-not-edit-9765d347fdbc",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-93eb1240ad73",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-35e90c474f49",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-c6e2ee19ae9b",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-9cd5e6b59d1c",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-f813e672986a",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-df5a8e985b97",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-ff8cfbe41f41",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-934ed0ea3337",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-f6dfff74392b",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-7a35afbc0f9b",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-f6107b7a4ad2",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-83713fd55eda",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-4e47f943687b",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-mcp-unpinned-launch-0b88ed5cb23e",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "negative-overload-7640989bbc06",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    }
+  ]
+}

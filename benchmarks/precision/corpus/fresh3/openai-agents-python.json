@@ -1,0 +1,28 @@
+{
+  "name": "openai-agents-python",
+  "set": "fresh3",
+  "url": "https://github.com/openai/openai-agents-python",
+  "commit": "fde9e0b2adc6c6d16f7ddf458bd93da4c0a78f6b",
+  "labels": [
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "per-file-behavioral-gap-42fb8cd995f3",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    }
+  ]
+}

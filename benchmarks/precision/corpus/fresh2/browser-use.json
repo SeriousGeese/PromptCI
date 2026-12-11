@@ -1,0 +1,183 @@
+{
+  "name": "browser-use",
+  "set": "fresh2",
+  "url": "https://github.com/browser-use/browser-use",
+  "commit": "8e6a1c11b8f869f066a8331f6c53975480946aee",
+  "labels": [
+    {
+      "id": "duplicate-4ec409f72f3e",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "AGENTS.md and CLAUDE.md are deliberate copies (line 3 of each says the other has the same content); only the title and that sentence differ.",
+      "evidence": [
+        "browser-use/AGENTS.md:1-50",
+        "browser-use/CLAUDE.md:1-50",
+        "browser-use/AGENTS.md:3"
+      ]
+    },
+    {
+      "id": "context-bloat-file-8ec9a00bfd09",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "README.md is 26,297 bytes, true, but it is a human-facing doc no agent loads by default and the finding itself says it costs nothing per turn.",
+      "evidence": [
+        "browser-use/README.md"
+      ]
+    },
+    {
+      "id": "missing-context-ab871bb8d5f1",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The 4 env var names appear only in README.md (lines 127, 143, 162, 187), not in AGENTS.md or CLAUDE.md, and the repo has a .env.example, which the finding says would satisfy the check.",
+      "evidence": [
+        "browser-use/README.md:127",
+        "browser-use/README.md:143",
+        "browser-use/AGENTS.md:1-50",
+        "git ls-files: .env.example"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Claim of 0 of 7 does not hold: AGENTS.md lists the test/lint/type commands (33-39), requires a failing-first regression test per bug (47) and says never to create example files (50, scope control) an…",
+      "evidence": [
+        "browser-use/AGENTS.md:33-39",
+        "browser-use/AGENTS.md:44",
+        "browser-use/AGENTS.md:47",
+        "browser-use/AGENTS.md:50"
+      ]
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "True that no file tells the agent not to print or commit secrets, and the repo does take API keys (README.md:127).",
+      "evidence": [
+        "browser-use/AGENTS.md:1-50",
+        "browser-use/README.md:127"
+      ]
+    },
+    {
+      "id": "ai-config-skill-fm-error-6cd49023e83e",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Not a defect: metadata is a multi-line JSON-style YAML flow mapping (the openclaw metadata convention, trailing commas allowed).",
+      "evidence": [
+        "browser-use/skills/browser-use/SKILL.md:6",
+        "browser-use/skills/browser-use/SKILL.md:5-21"
+      ]
+    },
+    {
+      "id": "ai-config-skill-fm-error-8ef37499eea4",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Not a defect: metadata is a multi-line JSON-style YAML flow mapping (the openclaw metadata convention, trailing commas allowed).",
+      "evidence": [
+        "browser-use/skills/browser-use/SKILL.md:8",
+        "browser-use/skills/browser-use/SKILL.md:5-21"
+      ]
+    },
+    {
+      "id": "ai-config-skill-fm-error-9ddfd7b1b8bd",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Not a defect: metadata is a multi-line JSON-style YAML flow mapping (the openclaw metadata convention, trailing commas allowed).",
+      "evidence": [
+        "browser-use/skills/browser-use/SKILL.md:11",
+        "browser-use/skills/browser-use/SKILL.md:5-21"
+      ]
+    },
+    {
+      "id": "ai-config-skill-fm-error-c17e3c9343ac",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Not a defect: metadata is a multi-line JSON-style YAML flow mapping (the openclaw metadata convention, trailing commas allowed).",
+      "evidence": [
+        "browser-use/skills/browser-use/SKILL.md:12",
+        "browser-use/skills/browser-use/SKILL.md:5-21"
+      ]
+    },
+    {
+      "id": "ai-config-skill-fm-error-e73762d4992d",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Not a defect: metadata is a multi-line JSON-style YAML flow mapping (the openclaw metadata convention, trailing commas allowed).",
+      "evidence": [
+        "browser-use/skills/browser-use/SKILL.md:18",
+        "browser-use/skills/browser-use/SKILL.md:5-21"
+      ]
+    },
+    {
+      "id": "ai-config-skill-fm-error-861d59703f07",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Not a defect: metadata is a multi-line JSON-style YAML flow mapping (the openclaw metadata convention, trailing commas allowed).",
+      "evidence": [
+        "browser-use/skills/browser-use/SKILL.md:19",
+        "browser-use/skills/browser-use/SKILL.md:5-21"
+      ]
+    },
+    {
+      "id": "ai-config-skill-fm-error-f98c2dd5d4c4",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Not a defect: metadata is a multi-line JSON-style YAML flow mapping (the openclaw metadata convention, trailing commas allowed).",
+      "evidence": [
+        "browser-use/skills/browser-use/SKILL.md:20",
+        "browser-use/skills/browser-use/SKILL.md:5-21"
+      ]
+    },
+    {
+      "id": "ai-config-skill-fm-error-a75a8cd399ad",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Not a defect: metadata is a multi-line JSON-style YAML flow mapping (the openclaw metadata convention, trailing commas allowed).",
+      "evidence": [
+        "browser-use/skills/browser-use/SKILL.md:21",
+        "browser-use/skills/browser-use/SKILL.md:5-21"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-1c86ae951096",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "agent-workspace/agent_helpers.py is a run-time artifact: browser-harness creates the agent workspace dir (BH_AGENT_WORKSPACE, set to <state>/agent-workspace by the REPL session) and the agent writes…",
+      "evidence": [
+        "browser-use/skills/browser-use/SKILL.md:26",
+        "browser-use/skills/browser-use/SKILL.md:137",
+        "browser-use/browser_use/repl/session.py:386-388",
+        "browser-use/browser_use/browser/browser.py:453"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-remote-exec-59e9499b4963",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "quickstart.md:164 does tell the agent to run `curl -fsSL https://browser-use.com/profile.sh | sh`, a genuine pipe-to-shell.",
+      "evidence": [
+        "browser-use/skills/cloud/references/quickstart.md:164"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-remote-exec-6f9f19d23ae6",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "sessions.md:92 and :103 both have the same `curl -fsSL https://browser-use.com/profile.sh | sh` line.",
+      "evidence": [
+        "browser-use/skills/cloud/references/sessions.md:92",
+        "browser-use/skills/cloud/references/sessions.md:103"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-remote-exec-6023548a4055",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "qa/SKILL.md:50 pipes astral.sh/uv/install.sh into sh, guarded by `command -v uv ||` so only when uv is missing.",
+      "evidence": [
+        "browser-use/skills/qa/SKILL.md:50",
+        "browser-use/skills/qa/SKILL.md:55"
+      ]
+    }
+  ]
+}

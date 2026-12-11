@@ -1,0 +1,79 @@
+{
+  "name": "tldraw",
+  "set": "heldout",
+  "url": "https://github.com/tldraw/tldraw",
+  "commit": "e51ff9807f92406b208234311eaa6ff479ecacc7",
+  "labels": [
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "AGENTS.md is 14,118 bytes and CLAUDE.md is just `@AGENTS.md`, so it loads every turn.",
+      "evidence": [
+        "tldraw/AGENTS.md",
+        "tldraw/CLAUDE.md:1"
+      ]
+    },
+    {
+      "id": "cmd-validity-09599987a990",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The `yarn …` at line 7 is a prohibition (\"Use pnpm, not npm or yarn ...",
+      "evidence": [
+        "tldraw/AGENTS.md:7"
+      ]
+    },
+    {
+      "id": "missing-context-57a2b147e686",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Claim says no validation keywords exist, but AGENTS.md covers validators/validation helpers and a supply-chain rule on install scripts.",
+      "evidence": [
+        "tldraw/AGENTS.md:28",
+        "tldraw/AGENTS.md:131",
+        "tldraw/AGENTS.md:200"
+      ]
+    },
+    {
+      "id": "manifest-package-manager-mismatch",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "AGENTS.md says pnpm throughout.",
+      "evidence": [
+        "tldraw/AGENTS.md:7",
+        "tldraw/AGENTS.md:44",
+        "tldraw/AGENTS.md:47-51",
+        "tldraw/README.md:46",
+        "tldraw/README.md:71"
+      ]
+    },
+    {
+      "id": "dead-ref-1466067c9ac1",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "`skill-name/SKILL.md` is a naming-convention placeholder; the real skills exist at skills/<name>/SKILL.md.",
+      "evidence": [
+        "tldraw/AGENTS.md:169"
+      ]
+    },
+    {
+      "id": "dead-ref-798ef61b8d1d",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "README describes a RELEASE_NOTES.md generated into published npm packages from 5.1.x (\"check these files in your node_modules\").",
+      "evidence": [
+        "tldraw/README.md:103"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Mostly true: no report-failures, ask-when-unsure, read-before-edit or plan-first rules.",
+      "evidence": [
+        "tldraw/AGENTS.md:12",
+        "tldraw/AGENTS.md:11"
+      ]
+    }
+  ]
+}
