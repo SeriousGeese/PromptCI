@@ -180,9 +180,11 @@ meaning changes, because labels and users' baselines match on ids.
      very same text (`CLAUDE.md -> AGENTS.md`, or a CLAUDE.md copied word for word from
      AGENTS.md). The gap is then the repository's, which the repository-level practices finding
      reports.
-   - A missing rule the whole set lacks is reported on the ancestor file the agent loads in its
-     own right, not again on every nested file below it. When that ancestor forwards to
-     AGENTS.md, the gap is again the repository's.
+   - A file with no rules of its own that its set settles gets no missing-rule findings either
+     (as AP4 already did for a file with the no-guidance finding). A rule the set lacks is then
+     missing from the companion's text, not something to add to this file.
+   - A nested memory file under an ancestor memory file of its family is still no target at all
+     (#277), so a set-wide gap is never repeated on it.
    - A source of guidance in a human-facing doc still counts: on the training labels, a file
      with no rules while CONTRIBUTING.md has some is a right finding.
    - A file outside every load set (no agent reads it) is judged alone, as before.

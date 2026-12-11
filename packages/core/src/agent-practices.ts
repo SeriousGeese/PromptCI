@@ -1069,22 +1069,12 @@ export function detectAgentPractices(
     );
   };
   /**
-   * True when the agent reads `file` below a file it loads in its own right (not through an
-   * import) from an ancestor directory: a nested CLAUDE.md under the root CLAUDE.md, or under
-   * a root `CLAUDE.md -> AGENTS.md`.
+   * #410: files with no guidance of their own that the coarse check settled on their load set
+   * (a companion has guidance, or another agent holds the same text). Like AP4 below, the
+   * per-check loop skips them: a rule their set lacks is a gap in the companion's text, not
+   * something to add to a file that carries no rules.
    */
-  const inheritsRules = (file: InstructionFile): boolean => {
-    const dir = path.posix.dirname(fileIdPath(file));
-    const target = perFileBehaviorTarget(file);
-    const set = target && loadSetOf(file, target);
-    return (set?.context.spans ?? []).some((span) => {
-      if (span.reason === 'import' || span.file === (resolveLoaded(model, file) ?? file)) return false;
-      const spanDir = path.posix.dirname(span.loadedAs ?? fileIdPath(span.file));
-      return spanDir !== dir && (spanDir === '.' || dir.startsWith(`${spanDir}/`));
-    });
-  };
-  // Files whose agent's load set settles the question, for the gap loop below.
-  const judgedOnLoadSet = new Set<InstructionFile>();
+  const settledOnLoadSet = new Set<InstructionFile>();
 
   // AP4: files that already get the coarse "no behavioral guidance at all"
   // finding below. The per-check loop further down skips these — without
@@ -1120,7 +1110,7 @@ export function detectAgentPractices(
     // guidance, the agent has it; when another agent holds the very same text, the gap is shared.
     const set = loadSetOf(file, target);
     if (set && (companions(file, set).some(hasBehavioralGuidance) || sharesItsText(set, target.agentId))) {
-      if (sharesItsText(set, target.agentId)) judgedOnLoadSet.add(file);
+      settledOnLoadSet.add(file);
       continue;
     }
 
@@ -1188,13 +1178,10 @@ export function detectAgentPractices(
       // AP4: already covered by the coarser "no behavioral guidance at all"
       // finding above — don't also pile on a granular per-check issue.
       if (filesWithNoGuidanceFinding.has(file.path)) continue;
+      if (settledOnLoadSet.has(file)) continue;
       // #410: a gap in text another agent holds identically is the repository's (see sharesItsText).
-      if (judgedOnLoadSet.has(file)) continue;
       const set = loadSetOf(file, target);
       if (set && sharesItsText(set, target.agentId)) continue;
-      // #410: a rule the whole set lacks is missing from its ancestor rule file too. That file is
-      // judged on its own (or forwards, and the gap is the repository's), so a nested file does not repeat it.
-      if (set && inheritsRules(file)) continue;
 
       // #410: the rule counts as there when any file the agent reads with this one states it.
       const readTogether = [file, ...(set ? companions(file, set) : [])];

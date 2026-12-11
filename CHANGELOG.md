@@ -86,14 +86,13 @@ into the GitHub release notes when you publish, then move them under that versio
 - **Per-file guidance checks judge what the agent reads with the file (#410).** "No behavioral
   guidance in X" and "Missing critical guidance ... in X" now look at every file X's agent loads
   with it, not at X alone.
-  - A nested `CLAUDE.md` under a root `CLAUDE.md` that has (or imports) the rules is no longer
-    reported, and neither is a `.github/copilot-instructions.md` beside an `AGENTS.md` Copilot
-    reads.
+  - A `.github/copilot-instructions.md`, `.clinerules` or Cursor rule beside an `AGENTS.md` its
+    agent reads is no longer reported for rules that AGENTS.md states.
   - A `CLAUDE.md` that links to, or copies word for word, the `AGENTS.md` another agent reads in
     the same directory is not judged apart from it. Its gaps are the repository's, which the
     repository-level practices finding reports.
-  - A rule missing from a whole load set is reported once, on the ancestor file, instead of on
-    each nested file.
+  - A file with no rules of its own that its load set settles gets no "Missing critical guidance"
+    findings: a rule the set lacks is missing from the file that supplies the rules.
 - **Link stubs resolve where instruction text is read (#410).** On a checkout without symlink
   support, git writes a committed link as a small file that holds the target path. A file in that
   state now reads the same as the link it stands for, at every point the scan reads it.

@@ -3,8 +3,8 @@
  * reads with it (agentLoadSet), not on the file alone. A rule the agent gets
  * from another file of its load set is not missing; a gap in text another
  * agent holds identically is the repository's, reported by the repository-level
- * practices finding; and a gap a nested file inherits from its ancestor rule
- * file is reported once, on the ancestor.
+ * practices finding; and a file with no rules of its own whose set has some is
+ * settled by its set, with no per-rule gaps of the companion's text.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -81,7 +81,7 @@ describe('#410: a CLAUDE.md that is AGENTS.md is not judged apart from it', () =
   });
 });
 
-describe('#410: a nested file is judged with the files its agent reads above it', () => {
+describe('#410: a file is judged with the files its agent reads with it', () => {
   it('reports a nested CLAUDE.md with no guidance when Claude reads nothing else there (must still report)', async () => {
     const report = await scan({ repoPath: copyFixture('fixture-per-file-load-set') });
     expect(perFile(report)).toEqual([['per-file-behavior', 'No behavioral guidance in packages/web/CLAUDE.md']]);
@@ -89,6 +89,27 @@ describe('#410: a nested file is judged with the files its agent reads above it'
 
   it('stays clean when the root CLAUDE.md imports AGENTS.md and Copilot reads AGENTS.md (must stay clean)', async () => {
     expect(perFile(await scan({ repoPath: copyFixture('fixture-per-file-load-set-clean') }))).toEqual([]);
+  });
+
+  it('still reports a rule Copilot\'s set lacks: the root AGENTS.md beside .github/ is no ancestor', async () => {
+    const repo = repoWith({
+      'AGENTS.md': AGENTS,
+      '.github/copilot-instructions.md': '# Copilot\n\nRun `pnpm test` before you say a change is done.\n',
+      'CONTRIBUTING.md': CONTRIBUTING,
+    });
+    expect(perFile(await scan({ repoPath: repo }))).toContainEqual([
+      'per-file-behavioral-gap',
+      'Missing critical guidance "code preservation" in .github/copilot-instructions.md',
+    ]);
+  });
+
+  it('reports no rule gap on a Copilot file with no rules of its own: the gap is in the AGENTS.md it reads', async () => {
+    const repo = repoWith({
+      'AGENTS.md': AGENTS,
+      '.github/copilot-instructions.md': '# Copilot\n\nUse React function components.\n',
+      'CONTRIBUTING.md': CONTRIBUTING,
+    });
+    expect(perFile(await scan({ repoPath: repo }))).toEqual([]);
   });
 
   it('reports a rule the root CLAUDE.md lacks once, on the root, not again on each nested CLAUDE.md', async () => {
