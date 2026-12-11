@@ -16,7 +16,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
 import { gitEnv, readPathHistory, runGit, type GitRunner } from '../src/git-history.js';
 import { applyLineEditsToText } from '../src/line-edits.js';
-import { detectDeadReferences } from '../src/dead-references.js';
+import { detectDeadReferences, occursOnceStandalone } from '../src/dead-references.js';
 import { parseSections } from '../src/scanner.js';
 import type { InstructionFile, PromptCiIssue } from '../src/types.js';
 import { makeTempRepo, writeFile } from './ai-config-helpers.js';
@@ -259,6 +259,23 @@ describe('dead references and git history (#398)', { timeout: 30_000 }, () => {
     const [issue] = await deadRefs(repo);
     expect(issue!.summary).toContain('moved to "docs/release-guide.md"');
     expect(markers()).toBe('');
+  });
+
+  it('rewrites a written path only where it stands alone, never as a prefix of a longer name', () => {
+    // Prefix of a longer dotted name: not rewritten.
+    expect(occursOnceStandalone('Keep a copy at docs/a.md.bak for now.', 'docs/a.md')).toBe(false);
+    expect(occursOnceStandalone('Settings live in `config.v1.2`.', 'config.v1')).toBe(false);
+    expect(occursOnceStandalone('See docs/a.md-old', 'docs/a.md')).toBe(false);
+    expect(occursOnceStandalone('See docs/a.md/x', 'docs/a.md')).toBe(false);
+    expect(occursOnceStandalone('See old/docs/a.md', 'docs/a.md')).toBe(false);
+    expect(occursOnceStandalone('See docs/a.md and docs/a.md', 'docs/a.md')).toBe(false);
+    // A whole path, including one that ends the sentence or the line: rewritten.
+    expect(occursOnceStandalone('See docs/a.md.', 'docs/a.md')).toBe(true);
+    expect(occursOnceStandalone('See docs/a.md', 'docs/a.md')).toBe(true);
+    expect(occursOnceStandalone('Settings live in `config.v1`.', 'config.v1')).toBe(true);
+    expect(occursOnceStandalone('See docs/a.md#setup or docs/a.md:12', 'docs/a.md')).toBe(false); // twice
+    expect(occursOnceStandalone('See docs/a.md#setup', 'docs/a.md')).toBe(true);
+    expect(occursOnceStandalone('(docs/a.md), then', 'docs/a.md')).toBe(true);
   });
 
   it('runs git with no inherited GIT_* variable and without global or system config', () => {

@@ -1887,12 +1887,23 @@ function historyEdit(occ: Occurrence, kind: RefKind, verdict: HistoryVerdict, to
   if (!replacement || /[\s`]/.test(replacement)) return undefined;
   if (written.startsWith('./') && !replacement.startsWith('.')) replacement = `./${replacement}`;
   if (replacement === written) return undefined;
-  const at = occ.lineText.indexOf(written);
-  if (at === -1 || countOccurrences(occ.lineText, written) !== 1) return undefined;
-  const before = occ.lineText[at - 1] ?? '';
-  const after = occ.lineText[at + written.length] ?? '';
-  if (/[\w./\\-]/.test(before) || /[\w/\\-]/.test(after)) return undefined;
+  if (!occursOnceStandalone(occ.lineText, written)) return undefined;
   return { filePath: occ.filePath, line: occ.line, find: written, replace: replacement };
+}
+
+/**
+ * #398: `written` occurs exactly once in `lineText`, and that occurrence is a
+ * whole path: no path character before it, and none after it. A `.` after it
+ * ends a sentence (`see docs/a.md.`) unless a path character follows, which
+ * makes it part of a longer name (`docs/a.md.bak`, `config.v1.2`): then the
+ * text is only a prefix of another path and must not be rewritten.
+ */
+export function occursOnceStandalone(lineText: string, written: string): boolean {
+  const at = lineText.indexOf(written);
+  if (at === -1 || countOccurrences(lineText, written) !== 1) return false;
+  const before = lineText[at - 1] ?? '';
+  const after = lineText.slice(at + written.length, at + written.length + 2);
+  return !/[\w./\\-]/.test(before) && !/^(?:[\w/\\-]|\.[\w/\\-])/.test(after);
 }
 
 /** A rename chain as text: `"a" -> "b" (in 0123456789ab, 2024-05-01)`. */
