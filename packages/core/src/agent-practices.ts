@@ -76,16 +76,18 @@ function leadInUnits(content: string): string[] {
 }
 
 /**
- * Running a check: "run" / "rerun" / "execute" ("is run" too), then a check an agent
- * can run (lint, tests, format, typecheck, build) later on the same unit, so "write
- * tests and run the app" does not count.
+ * Running a check: "run" / "rerun" / "execute" ("is run" too) with a check an agent
+ * can run (lint, tests, format, typecheck, build) within the next three words or
+ * tokens: "run the formatter", "run `make lint`", "is run to format". So "write
+ * tests and run the app" and "run `git pull` and see that tests exist" do not count.
  */
-const RUN_A_CHECK = inOrderOnOneLine(
-  /\b(?:re-?)?run\b|\bexecute\b/i,
-  /\b(?:lint(?:s|er|ers|ing)?|tests?|format(?:s|ter|ters|ting)?|type-?check(?:s|er|ing)?|build)\b/i,
-);
-/** "Don't run the tests before pushing" is the opposite of a verification loop. */
-const NOT_RUN_RE = /\b(?:don(?:'|’)?t|do\s+not|never|no\s+need\s+to)\s+(?:\w+\s+)?(?:re-?)?run\b/i;
+const RUN_A_CHECK =
+  /\b(?:(?:re-?)?run|execute)\s+(?:\S+\s+){0,2}\S*?\b(?:lint(?:s|er|ers|ing)?|tests?|format(?:s|ter|ters|ting)?|type-?check(?:s|er|ing)?|build)\b/i;
+/** "run these / the following (commands)" pointing at a list, with a check named in that list. */
+const RUN_LISTED_RE = /\b(?:(?:re-?)?run|execute)\s+(?:all\s+(?:of\s+)?)?(?:these|those|the\s+following)\b/i;
+const CHECK_WORD_RE = /\b(?:lint(?:s|er|ers|ing)?|tests?|format(?:s|ter|ters|ting)?|type-?check(?:s|er|ing)?|build)\b/i;
+/** A negated run and the rest of its clause: "don't run the e2e suite locally" is no rule to run it. */
+const NOT_RUN_CLAUSE_RE = /\b(?:don(?:'|’)?t|do\s+not|never|no\s+need\s+to)\s+(?:\w+\s+)?(?:re-?)?run\b[^.;!?\n]*/gi;
 /** Before a hand-off: committing or pushing, or opening a pull/merge request. */
 const HANDOFF_RE =
   /\bbefore\s+(?:you\s+)?(?:commit(?:ting)?|push(?:ing)?|(?:creat|open|submit|send|request)\w*\s+(?:a\s+|an\s+|the\s+|your\s+)?(?:pull\s+request|pr|merge\s+request|mr|patch))\b/i;
@@ -98,7 +100,11 @@ const HANDOFF_RE =
  */
 const RUN_CHECKS_BEFORE_HANDOFF: TextMatcher = {
   test: (text) =>
-    leadInUnits(text).some((unit) => HANDOFF_RE.test(unit) && RUN_A_CHECK.test(unit) && !NOT_RUN_RE.test(unit)),
+    leadInUnits(text).some((unit) => {
+      if (!HANDOFF_RE.test(unit)) return false;
+      const affirmed = unit.replace(NOT_RUN_CLAUSE_RE, ' ');
+      return RUN_A_CHECK.test(affirmed) || (RUN_LISTED_RE.test(affirmed) && CHECK_WORD_RE.test(affirmed));
+    }),
 };
 
 interface PracticeCheck {
@@ -216,7 +222,8 @@ const CHECKS: PracticeCheck[] = [
     phrasings: [
       // #389: "When in doubt, ask!" Only with the asking: "when in doubt, use the
       // default" is a fallback, not a rule to surface doubt.
-      /\b(?:if|when)\s+in\s+(?:any\s+)?doubt\b[\s,;:–—-]*(?:please\s+|just\s+|always\s+)?(?:ask|check\s+with|confirm\s+with|consult)\b/i,
+      // "check with" / "consult" only with a person: "consult the style guide" is a pointer.
+      /\b(?:if|when)\s+in\s+(?:any\s+)?doubt\b[\s,;:–—-]*(?:please\s+|just\s+|always\s+)?(?:ask\b|(?:check\s+with|confirm\s+with|consult)\s+(?:the\s+|a\s+|your\s+)?(?:user|me|us|maintainers?|owners?|team|human|reviewers?|developer)\b)/i,
     ],
     recommendation:
       'Add a rule such as: "If you are uncertain about the correct approach, say so and ask before proceeding rather than guessing."',

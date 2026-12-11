@@ -387,6 +387,8 @@ describe('detectMissingContext — #372', () => {
       '- **Security**: TBD\n\nRun `pnpm test`.',
       '- Security: see the wiki page.\n\nRun `pnpm test`.',
       '- **Security**: not applicable here.\n\nRun `pnpm test`.',
+      '- Security: handled by the platform team.\n\nRun `pnpm test`.',
+      '- Security: out of scope for this package.\n\nRun `pnpm test`.',
       '- Security\n\nRun `pnpm test`.',
       '```md\n- Security: escape every value that reaches a shell command.\n```\n\nRun `pnpm test`.',
     ]) {

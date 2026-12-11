@@ -32,6 +32,14 @@ function namesIn(dir: string, cache: ListingCache): ReadonlySet<string> | null {
   return names;
 }
 
+/** Whether `names` holds `segment` once both are in Unicode composed form (only checked for a non-ASCII name). */
+function hasComposed(names: ReadonlySet<string>, segment: string): boolean {
+  if (/^[\x20-\x7e]*$/.test(segment)) return false;
+  const wanted = segment.normalize('NFC');
+  for (const name of names) if (name.normalize('NFC') === wanted) return true;
+  return false;
+}
+
 /**
  * True when every segment of the repo-relative `relPath` is listed with exactly
  * that spelling in its parent directory under `root`. A directory that cannot be
@@ -43,7 +51,8 @@ export function hasExactCase(root: string, relPath: string, cache: ListingCache 
     if (segment === '' || segment === '.') continue;
     if (segment === '..') return true;
     const names = namesIn(dir, cache);
-    if (names !== null && !names.has(segment)) return false;
+    // macOS may list a name decomposed (NFD): compare composed forms before calling it a miss.
+    if (names !== null && !names.has(segment) && !hasComposed(names, segment)) return false;
     dir = path.join(dir, segment);
   }
   return true;

@@ -289,7 +289,7 @@ function hasSecurityListItem(content: string): boolean {
     // A pointer ("see the wiki") or a placeholder is a mention, not guidance.
     if (
       text.split(/\s+/).length >= 3 &&
-      !/^(?:none|tbd|todo|n\/a|not\s+applicable|coming\s+soon|see\b|refer\s+to\b|read\b)/i.test(text)
+      !/^(?:none|tbd|todo|wip|pending|n\/a|not\s+applicable|not\s+covered|out\s+of\s+scope|coming\s+soon|to\s+be\s+(?:written|added|done)|(?:handled|owned|covered)\s+by|see\b|refer\s+to\b|read\b)/i.test(text)
     ) {
       return true;
     }

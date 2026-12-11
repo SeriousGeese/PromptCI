@@ -74,6 +74,7 @@ describe('#389: plain-language practices', () => {
       '- Before committing, make sure `tools/fmt.sh` is run to format your code',
       'Run these before you open a pull request:\n\n- `make lint`\n- `make check` - the test suite',
       'Before pushing, rerun `just test`.',
+      "Run lint and tests before committing; don't run the e2e suite locally.",
     ]) {
       expect(notFound(content), content).not.toContain('verification loop');
     }
@@ -86,6 +87,8 @@ describe('#389: plain-language practices', () => {
       'Run these before you open a pull request:\n\nSome prose.\n\n- `make lint`',
       '```sh\n# run make lint before committing\n```',
       "Don't run the full test suite before committing.",
+      'Before committing, run `git pull` and see that tests exist.',
+      'Before committing:\n\n- run the app\n- write tests',
     ]) {
       expect(notFound(content), content).toContain('verification loop');
     }
@@ -117,6 +120,7 @@ describe('#389: plain-language practices', () => {
     expect(notFound('When in doubt, ask! The maintainers are helpful.')).not.toContain('ask when unsure');
     expect(notFound('When in doubt, check with a maintainer.')).not.toContain('ask when unsure');
     expect(notFound('When in doubt, use the default timeout.')).toContain('ask when unsure');
+    expect(notFound('When in doubt, consult the style guide.')).toContain('ask when unsure');
   });
 });
 
