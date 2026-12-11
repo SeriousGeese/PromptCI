@@ -18,6 +18,7 @@ import type { IgnoreVerdict } from './gitignore.js';
 import { hasTemplateSegment } from './reference-context.js';
 import { UNSCORED_TAG } from './health-score.js';
 import { ciRuns, identifyTaskInSegment } from './ci-alignment.js';
+import { packageManagerHits } from './package-manager-hits.js';
 import type { CiRun, CommonTask } from './ci-alignment.js';
 
 /**
@@ -1708,6 +1709,19 @@ function ciContradiction(
   return { tool, task, ciPm: ci.pm, run: ci.run };
 }
 
+/**
+ * #399 (PR #405): the scored package-manager-mismatch finding (manifest-consistency)
+ * already tells this file to use CI's manager instead of this one: the repository's
+ * manager is CI's, and it counts a mention of this manager here. The CI
+ * contradiction then stands down, so one mismatch is reported once.
+ */
+function mismatchReported(context: RepoContext, file: InstructionFile, c: CiContradiction): boolean {
+  const preferred = context.packageJson.packageManagerName;
+  if (preferred === 'unknown' || preferred !== c.ciPm) return false;
+  const own = new RegExp(`^${c.tool}\\s`, 'i');
+  return packageManagerHits(file, file.content, preferred).some((hit) => own.test(hit.text));
+}
+
 function ciContradictionIssue(file: InstructionFile, cmd: ExtractedCommand, c: CiContradiction): PromptCiIssue {
   const ciCommand = c.run.segment.length > 120 ? `${c.run.segment.slice(0, 117)}...` : c.run.segment;
   return {
@@ -2022,7 +2036,7 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
           const key = contradiction && `${file.path}|${contradiction.tool}`;
           if (contradiction && key && !contradicted.has(key)) {
             contradicted.add(key);
-            issues.push(ciContradictionIssue(file, cmd, contradiction));
+            if (!mismatchReported(context, file, contradiction)) issues.push(ciContradictionIssue(file, cmd, contradiction));
           }
         }
         continue;

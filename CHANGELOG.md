@@ -24,7 +24,9 @@ into the GitHub release notes when you publish, then move them under that versio
   - New finding: a package-manager command that runs the `test`, `lint`, `build`, `typecheck` or
     `format` script which CI runs in the same directory only with another package manager, when
     the lockfile or `packageManager` field names CI's manager too ("Command may not match CI").
-    At most one per file and manager, and never for a command a workflow runs itself.
+    At most one per file and manager, and never for a command a workflow runs itself. It stands
+    down when the "Possible package manager mismatch" finding already reports that manager in the
+    same file, so one mismatch is reported once.
   - Every command finding now carries a tier tag after `unscored`: `command-tier:manifest` (the
     manifest for the command's directory exists and does not define the script, target or recipe),
     `command-tier:ci-contradiction`, or `command-tier:hint` (anything else). All stay unscored

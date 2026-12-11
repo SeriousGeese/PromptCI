@@ -266,9 +266,32 @@ describe('CI contradiction near misses (#399)', () => {
       'package.json': '{"scripts":{"test":"x","lint":"y"}}',
       'pnpm-lock.yaml': '',
       '.github/workflows/ci.yml': `${PNPM_CI}      - run: pnpm lint\n`,
+      'AGENTS.md': 'Run `yarn test`, then `yarn lint`.\n',
+    };
+    expect(await titles(files)).toEqual([`Command may not match CI: \`yarn test\` [${COMMAND_TIER_TAGS.ciContradiction}]`]);
+  });
+
+  it('stands down when the scored package-manager mismatch already reports that manager in the file', async () => {
+    const files = {
+      'package.json': '{"scripts":{"test":"x","lint":"y"}}',
+      'pnpm-lock.yaml': '',
+      '.github/workflows/ci.yml': `${PNPM_CI}      - run: pnpm lint\n`,
       'AGENTS.md': 'Run `npm test`, then `npm run lint`.\n',
     };
-    expect(await titles(files)).toEqual([`Command may not match CI: \`npm test\` [${COMMAND_TIER_TAGS.ciContradiction}]`]);
+    const root = repo(files);
+    const report = await scan({ repoPath: root });
+    // The scored finding names this file for npm ...
+    const mismatch = report.issues.find((i) => i.id === 'manifest-package-manager-mismatch');
+    expect(mismatch?.filePaths.map((p) => path.basename(p))).toEqual(['AGENTS.md']);
+    // ... so the CI contradiction says nothing about the same npm-for-pnpm mismatch.
+    expect(report.issues.filter((i) => (i.tags ?? []).includes(COMMAND_TIER_TAGS.ciContradiction))).toEqual([]);
+    // Another file with only `npm test`, which the scored check does not count, keeps its finding.
+    const other = repo({ ...files, 'AGENTS.md': 'Run `npm test`.\n' });
+    const otherReport = await scan({ repoPath: other });
+    expect(otherReport.issues.some((i) => i.id === 'manifest-package-manager-mismatch')).toBe(false);
+    expect(otherReport.issues.filter((i) => (i.tags ?? []).includes(COMMAND_TIER_TAGS.ciContradiction)).map((i) => i.title)).toEqual([
+      'Command may not match CI: `npm test`',
+    ]);
   });
 });
 
