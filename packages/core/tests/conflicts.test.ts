@@ -110,8 +110,9 @@ describe('detectConflicts', () => {
       (i) => i.category === 'conflict' && i.title.toLowerCase().includes('jest'),
     );
     expect(jestConflict).toBeDefined();
-    expect(jestConflict!.severity).toBe('high');
-    expect(jestConflict!.confidence).toBeGreaterThanOrEqual(0.7);
+    expect(jestConflict!.confidence).toBeGreaterThanOrEqual(0.7); // #412: full confidence, reported as a warning hint
+    expect(jestConflict!.severity).toBe('warning');
+    expect(jestConflict!.tags).toContain('unscored');
   });
 
   // ── "always X" vs "never X" ──────────────────────────────────────────────
@@ -145,7 +146,7 @@ describe('detectConflicts', () => {
       (i) => i.category === 'conflict' && i.title.toLowerCase().includes('trailing commas'),
     );
     expect(conflict).toBeDefined();
-    expect(conflict!.severity).toBe('high');
+    expect(conflict!.confidence).toBeGreaterThanOrEqual(0.7); // #412: full confidence, reported as a warning hint
     expect(conflict!.confidence).toBe(0.8);
   });
 
@@ -173,7 +174,7 @@ describe('detectConflicts', () => {
     const issues = detectConflicts([makeFile([secA], '/repo/AGENTS.md'), importing(makeFile([secB], '/repo/CLAUDE.md'), 'AGENTS.md')]);
     const pandasConflict = issues.find((i) => i.title.toLowerCase().includes('pandas'));
     expect(pandasConflict).toBeDefined();
-    expect(pandasConflict!.severity).toBe('high');
+    expect(pandasConflict!.confidence).toBeGreaterThanOrEqual(0.7); // #412: full confidence, reported as a warning hint
   });
 
   // ── "must X" vs "avoid X" ────────────────────────────────────────────────
@@ -350,7 +351,7 @@ describe('detectConflicts', () => {
     const conflict = issues.find((i) => i.category === 'conflict');
     expect(conflict).toBeDefined();
     expect(conflict!.confidence).toBeGreaterThanOrEqual(0.7);
-    expect(conflict!.severity).toBe('high');
+    expect(conflict!.confidence).toBeGreaterThanOrEqual(0.7); // #412: full confidence, reported as a warning hint
   });
 
   it('assigns warning severity for confidence < 0.7', () => {
@@ -428,8 +429,8 @@ describe('detectConflicts', () => {
       (i) => i.category === 'conflict' && i.title.toLowerCase().includes('jest'),
     );
     expect(jestConflict).toBeDefined();
-    expect(jestConflict!.severity).toBe('high');
-    expect(jestConflict!.confidence).toBeGreaterThanOrEqual(0.7);
+    expect(jestConflict!.confidence).toBeGreaterThanOrEqual(0.7); // #412: full confidence, reported as a warning hint
+    expect(jestConflict!.severity).toBe('warning');
   });
 });
 
@@ -1271,7 +1272,7 @@ describe('detectConflicts — BUG-008 method-call subject truncation', () => {
       (i) => i.category === 'conflict' && i.title.toLowerCase().includes('jest'),
     );
     expect(jestConflict).toBeDefined();
-    expect(jestConflict!.severity).toBe('high');
+    expect(jestConflict!.confidence).toBeGreaterThanOrEqual(0.7); // #412: full confidence, reported as a warning hint
   });
 });
 
@@ -1791,5 +1792,27 @@ describe('Next.js Pages Router vs App Router (#187)', () => {
     const dir = path.resolve(__dirname, '../../../examples/fixture-nextjs-routers-coexist');
     const { issues } = await scan({ repoPath: dir, projectType: 'typescript' });
     expect(issues.filter((i) => /routing|router/i.test(i.title + ' ' + i.summary))).toEqual([]);
+  });
+});
+
+describe('#412 review: a description is not a stance', () => {
+  const pairOf = (agentsLine: string, claudeLine: string): string[] => {
+    const a = makeFile([makeSection({ filePath: '/repo/AGENTS.md', text: `## Notes\n${agentsLine}` })], '/repo/AGENTS.md');
+    const c = makeFile([makeSection({ text: `## Rules\n${claudeLine}` })]);
+    return detectConflicts([a, importing(c, 'AGENTS.md')]).map((i) => i.title);
+  };
+
+  it.each([
+    ['uses / avoid', 'The legacy importer uses Redis.', 'Avoid Redis.'],
+    ['uses / migrating away from', 'The legacy importer uses Redis.', 'We are migrating away from Redis.'],
+  ])('MUST NOT fire: a description of code (%s)', (_label, description, rule) => {
+    expect(pairOf(description, rule)).toEqual([]);
+  });
+
+  it.each([
+    ['a stated practice / avoid', 'This project uses Redis.', 'Avoid Redis.'],
+    ['a rule / migrating away from', 'Use Redis.', 'We are migrating away from Redis.'],
+  ])('MUST fire: %s', (_label, positive, negative) => {
+    expect(pairOf(positive, negative).length).toBeGreaterThan(0);
   });
 });

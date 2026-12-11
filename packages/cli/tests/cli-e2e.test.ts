@@ -21,6 +21,7 @@ const CLI_PATH = path.resolve(__dirname, '../dist/cli.cjs');
 const FIXTURES = path.resolve(__dirname, '../../../examples');
 const CONFLICTS_FIXTURE = path.join(FIXTURES, 'fixture-conflicts');
 const BASIC_FIXTURE = path.join(FIXTURES, 'fixture-basic');
+const VERSION_CONFLICT_FIXTURE = path.join(FIXTURES, 'fixture-conflict-scope');
 const PROJECT_ROOT = path.resolve(__dirname, '../../..');
 
 beforeAll(() => {
@@ -124,15 +125,16 @@ describe('CLI meta commands', () => {
 
 describe('scan --fail-on (CLI layer)', () => {
   it('exits 1 when --fail-on high and a high issue is present', () => {
-    // fixture-conflicts reliably produces at least one "high" conflict issue
-    const { status, stderr } = cli(['scan', '--path', CONFLICTS_FIXTURE, '--fail-on', 'high']);
+    // fixture-conflict-scope holds a Python 2 vs 3 version conflict, reported at high. (Directive
+    // conflicts are warning hints at most since #412.)
+    const { status, stderr } = cli(['scan', '--path', VERSION_CONFLICT_FIXTURE, '--fail-on', 'high']);
     expect(status).toBe(1);
     expect(stderr).toContain('Failed:');
     expect(stderr).toContain('"high"');
   });
 
   it('exits 0 when --fail-on critical and no critical issues are present', () => {
-    // fixture-conflicts has high/warning/info but no critical
+    // fixture-conflicts has warning/info but no critical
     const { status } = cli(['scan', '--path', CONFLICTS_FIXTURE, '--fail-on', 'critical']);
     expect(status).toBe(0);
   });

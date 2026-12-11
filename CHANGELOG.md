@@ -14,6 +14,21 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Directive conflicts are unscored hints, warning at most (#412).** "Possible conflicting
+  instruction" findings no longer count toward the health score and are never reported at high:
+  no labelled precision-corpus set holds a conflict judged right, so their precision is not yet
+  measured (#443 collects examples so they can be scored again). Version and
+  competing-technology conflicts are unchanged.
+- **Conflicting directives read sentence roles and the load model (#412).** A directive word now
+  counts only in a sentence that gives a rule (a directive or a conditional) or states the project's
+  practice ("We use Redux", "This project uses Lombok"); headings, table cells, examples, questions
+  and pointers to other documents are skipped, a list item that is one quoted rule is read as that
+  rule, and a description pairs only with its mirror (two copies of one statement whose polarity
+  word drifted). A prohibition of a subcommand (`make test`) no longer conflicts with endorsing the
+  tool (`make`). Pairs are placed with the load model's `shareLoadSet`: when one side is loaded only
+  for part of the work (a scoped rule against an always-loaded file) the finding says so, and files
+  no agent loads together are still reported as information. On the precision corpus the train
+  sets report no conflict (was 1, labelled wrong) and the holdout set 10 instead of 18.
 - **A one-letter shell variable is a template-slot git ref (#412).** `…/r.git@$X` is read as a pin
   the reader fills in, like `@${REV}`, instead of an unpinned branch.
 - **Negative-instruction ratio counts rule sentences (#412).** The negative-overload hint keeps its

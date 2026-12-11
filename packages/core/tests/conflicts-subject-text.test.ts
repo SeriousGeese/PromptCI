@@ -97,6 +97,15 @@ describe('rules that agree are not reported as conflicts', () => {
     for (const issue of issues) expect(issue.title).toBe('Possible conflicting instruction: npm run dev');
   });
 
+  it('MUST NOT fire: a tool, and a prohibition of one of its subcommands (#412)', () => {
+    expect(
+      detectConflicts([
+        file('/repo/AGENTS.md', 'We use `make` to manage most commands.'),
+        file('/repo/CLAUDE.md', 'Avoid `make test` locally; CI runs it.'),
+      ]),
+    ).toEqual([]);
+  });
+
   it('MUST fire: one command, and the same command with arguments', () => {
     const issues = detectConflicts([
       file('/repo/AGENTS.md', 'Always use `pnpm install`.'),

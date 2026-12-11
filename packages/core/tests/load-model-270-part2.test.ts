@@ -153,14 +153,15 @@ describe('#270 wording names agents with the right verb', () => {
 });
 
 describe('#270 suppression annotations and the load model', () => {
-  it('keeps a conflict scored when the importing file carries a file-finding suppression', async () => {
+  it('keeps a conflict co-loaded when the importing file carries a file-finding suppression', async () => {
     const marker = formatFileFindingSuppression('negative-overload-000000000000', 'Kept on purpose.');
     const root = tmpRepo({
       'CLAUDE.md': `${marker}\n\n@AGENTS.md\n\n## Git\n\nNever push directly to main.\n`,
       'AGENTS.md': '# Agents\n\n## Git\n\nAlways push directly to main.\n',
     });
     const conflicts = (await scan({ repoPath: root })).issues.filter((i) => i.category === 'conflict');
-    expect(conflicts.some((c) => c.severity === 'high')).toBe(true);
+    // #412: a directive conflict is a warning hint at most; drift between files no agent co-loads is info.
+    expect(conflicts.some((c) => c.severity === 'warning')).toBe(true);
   });
 });
 
