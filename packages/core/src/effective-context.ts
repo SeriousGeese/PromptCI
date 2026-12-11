@@ -242,12 +242,30 @@ function claudeAgentsNotRead(model: LoadModel, ctx: EffectiveContext): PromptCiI
   if (!claude) return [];
   const out: PromptCiIssue[] = [];
   const memoryFiles = model.files.filter(isClaudeMemoryFile);
-  const memory = memoryFiles.map(rel).sort();
-  // A CLAUDE.md that names AGENTS.md at all (a pointer, a link, "see AGENTS.md") shows the
+  // #394: a symlinked CLAUDE.md (`CLAUDE.md -> AGENTS.md`, a link or its folded stub on a checkout
+  // without link support) is a memory file too. It carries its real file's text, which is what
+  // Claude Code loads.
+  const linkedMemory = (model.aliases ?? []).filter(isClaudeMemoryFile);
+  const memory = [...memoryFiles, ...linkedMemory].map(rel).sort();
+  // A CLAUDE.md that names AGENTS.md at all (a pointer, "see AGENTS.md") shows the
   // split is known: Claude Code can open it when told to, so the finding stays silent.
   if (memoryFiles.some((f) => f.content.includes('AGENTS.md'))) return [];
+  // A linked one's text is the AGENTS.md it links to, which may name itself ("keep AGENTS.md
+  // current"): only a path to the ignored file itself (`ts/AGENTS.md`) points Claude Code at it,
+  // written from the repository root or from the linked file's own directory, never a bare
+  // `AGENTS.md`, and as a whole path (`other-ts/AGENTS.md` is another file).
+  const namesPath = (text: string, p: string) =>
+    p.includes('/') &&
+    // Preceded by the start, a space or opening punctuation, or a `./` that starts a path.
+    new RegExp('(?<=^|[\\s`\'"(\\[<:]|(?<![\\w.])\\./)' + p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w-])').test(text);
+  const namedByLink = (ignoredPath: string) =>
+    linkedMemory.some((f) => {
+      const fromTarget = path.posix.relative(path.posix.dirname(f.aliasOf ?? rel(f)), ignoredPath);
+      return namesPath(f.content, ignoredPath) || namesPath(f.content, fromTarget);
+    });
   for (const ignored of claude.ignored) {
     if (!ignored.path.endsWith('AGENTS.md')) continue;
+    if (namedByLink(ignored.path)) continue;
     const file = model.files.find((f) => rel(f) === ignored.path)!;
     out.push({
       id: issueId('loader-claude-agents-md-not-read', ignored.path),
