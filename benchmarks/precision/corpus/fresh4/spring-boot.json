@@ -1,0 +1,23 @@
+{
+  "name": "spring-boot",
+  "set": "fresh4",
+  "url": "https://github.com/spring-projects/spring-boot",
+  "commit": "1e2393bdd5d150bbc9b8defdcc8385f798785c3c",
+  "labels": [
+    {
+      "id": "missing-context-de4eb8572d87",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "jvm-missing-test-commands",
+      "bucket": "right",
+      "severityFit": "ok"
+    }
+  ]
+}

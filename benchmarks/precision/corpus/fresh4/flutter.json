@@ -1,0 +1,48 @@
+{
+  "name": "flutter",
+  "set": "fresh4",
+  "url": "https://github.com/flutter/flutter",
+  "commit": "95acbc6ae4272c5e3b6c1d88de819fc45200c150",
+  "labels": [
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "cmd-validity-3a00b2da0ef6",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "cmd-validity-0f9b1127dbb8",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "cmd-validity-f9bce7ea8246",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "missing-context-57a2b147e686",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "per-file-behavior-d3d3751e4d14",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "right",
+      "severityFit": "too_high"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "name": "rea",
+  "set": "fresh4",
+  "url": "https://github.com/morluto/rea",
+  "commit": "b00c9fc8913a42e60c584a409a7c5bf1e2595e5d",
+  "labels": [
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "cmd-validity-2ef823aff384",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-24f9b944c053",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-f5f1e3344dc9",
+      "bucket": "right",
+      "severityFit": "too_high"
+    }
+  ]
+}

@@ -1,0 +1,1463 @@
+{
+  "name": "ecc",
+  "set": "fresh4",
+  "url": "https://github.com/affaan-m/ECC",
+  "commit": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+  "labels": [
+    {
+      "id": "duplicate-9538848a5ce9",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-31a4a7f6131b",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-1d903d5d6a42",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-146064f91a70",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-edf9ccf52908",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-7b4147c996b1",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-d3f5a73ceb85",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-c66cee4aa327",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-4d1a3f02ff84",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-dbe63ba7e142",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-b0a31f709fc6",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-8b8288008e93",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-6e425b3fbd72",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-60ac7fe119cf",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-5d943e9ccf42",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-3bd695e1088a",
+      "bucket": "off_topic",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-5f80cf40e437",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-7b7cdbb1e4b3",
+      "bucket": "off_topic",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-b6ff7c920a57",
+      "bucket": "off_topic",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-2a0addde9873",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-6064f820b81c",
+      "bucket": "off_topic",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-c35a8bbf0a5b",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-a8635093b2b8",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-c9bfc6bab873",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-34d6de07836d",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-b6c529b7c37a",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-1eecd314aad7",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-58bfd8b930ff",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-9b7aab93730b",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-947d85dd4284",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-ee1395e09e27",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-77770a3b3dc1",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-77e3de2e52d3",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "competing-tech-255a7e8a6219",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "competing-tech-2fa74c9b5bfc",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-dc2999c49452",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-f2a434097953",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-1cd3ef46b3bb",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-837cee1f9978",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-9fbc276bdcb5",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-7d8f5beb2549",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-f656acf4599a",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-1ecd503f7108",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-c1110ec20f7a",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-7c2c23fc7b7a",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-29c577f63620",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-b1e3b5ac14e6",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-5296d4fe1c28",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-052d09bcfb71",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-dd034ade59aa",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-2e2f25890e2a",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-fb68298b8fa8",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-14082e61dc6a",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-6acebc0808cd",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-9adb47cdc57e",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-f8a09daf472d",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-c667944067d7",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-ec6b9e032285",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-2f7aed61bd63",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-ace02284df94",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-0d7622960a17",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-75da5b40f416",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-3cb31a221c33",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-9a5e23ecc454",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-c4a54de83257",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-54ff414a4aa6",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-bd33736e101d",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-318b8434e49f",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-a6a88a0714bd",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-24aed810520f",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-94d80c66fae3",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-40981d724f29",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-2232d19796d9",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-21c672228c05",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-fba564d8b7df",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-4a3ed903b6c9",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-7c7c54f928f1",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-cursor-md-rule-ignored-9200a70bdbb3",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-dc2999c49452",
+      "bucket": "off_topic",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "context-bloat-file-1cd3ef46b3bb",
+      "bucket": "off_topic",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "context-bloat-file-8ec9a00bfd09",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-total",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "stale-59898939d2e3",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "cmd-validity-c84debd175f4",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "cmd-validity-3eeca23bad94",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "cmd-validity-94d4758427e7",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "cmd-validity-7460fd3418f0",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "manifest-missing-script:CONTRIBUTING.md:dev",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "manifest-package-manager-mismatch",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "dep-staleness-missing-package-7d1760d7097d",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dep-staleness-missing-package-e486d8420519",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "vague-b208acccc028",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "vague-6bf0a0c1e179",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "vague-0135f0516c6b",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "vague-820763aedf72",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "vague-d3a3c0236d0f",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "vague-a3c26f8743b2",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-0095e53d5d5e",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-5c4366196f9e",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-c671e5068da9",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-2d4b6b4dfe51",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-e18f9a30d411",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-78730ab985c2",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-568ed0628578",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-493498fbc83c",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-76e95cf4fc3d",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-eec6c2a9367d",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-4deaf4dce809",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-b64e6dc21345",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-2f0e302e4387",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-6b16aaf9be82",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-cbb95c2d2c18",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-0aaa701a097c",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-744d2a1b1fef",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-a787f43eb79d",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-7ad39621b901",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "per-file-behavior-cf91ee0e84b8",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "per-file-behavior-102203e40f33",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "per-file-behavior-7692e25b5329",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "per-file-behavior-5cfe44bab292",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "per-file-behavioral-gap-412126a2f37a",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "per-file-behavioral-gap-30ae1dd8dabd",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "per-file-behavioral-gap-72cb05da2d0a",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "per-file-behavioral-gap-770faec493b3",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "per-file-behavioral-gap-23a137b710cd",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "prompt-cache-large-table-4e6168b6ba34",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "prompt-cache-large-table-9563a966a5f1",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "prompt-cache-large-table-916022a289ee",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "prompt-cache-large-table-c1caaed0fcb1",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "prompt-cache-large-table-c158cdd2a6ec",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-7875d1f789e2",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-097aeb1f45a3",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-8cd3a8e84277",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-83aca3c6b476",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-5b8f443aaea3",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-63013a1ab087",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-1acaed78a67b",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-df403f975d63",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-54f4f22d58fb",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-7c2acb70bd69",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-b39cdeeda436",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-4a08147c515e",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-269b71f06584",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-2122138dcf5e",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-303466c5e5f3",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-d0133320789d",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-d3a12446c4d3",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-75fa9842248b",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-75da2b7ef5f7",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-984490e83a05",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-cf6064caa89a",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-c3d0df28bbc9",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-20b2a17a658b",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-1088f5dd1e25",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-d3cf1c90d200",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-a12c9c9342d5",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-b8eef018cb8c",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-f693ff838d0a",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-2ba3ddbb3bad",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-177227fa7f55",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-ae554c275685",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-16075ef6bd79",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-50ac4cf2ad62",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-09390b20b71e",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-6d2bee19b1bd",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-b45bb979c40c",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-c206e07af5a2",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-495d6ac12e32",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-53daec9c17b9",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-f39d7ddd7e6e",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-49845c001b2d",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-e58309f60d23",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-dc45b9d751bd",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-a12db48adacf",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-0019cae5deea",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-933a8d5b2130",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-a3eb73da3efb",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-2ed9321c3fcf",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-e2a28057ef94",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-3d45e30bdd5c",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-f10f3c931307",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-202aa660d67c",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-ee11cdad2562",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-eedcccd98ae0",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-a408d9250089",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-fc9b09a5fa5e",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-e3c93053dcee",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-30b71f5e946e",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-aad09f1962f5",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-2f2990656503",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-eb95960513d6",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-4878d588449e",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-dbcac78ae7f4",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-519c07b71fbd",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-3b0d9fc60854",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-33e69ecd4f5d",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-794f49840859",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-63245fb62262",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-ccbfe8b0a8dd",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-0ea8b43ebb96",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-fc3c64b6d81f",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-b09b001e7fba",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-9857815bcc30",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-d518ff42ccb4",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-e6af681bbadf",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-e94dd3e28658",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-ff8521278c4c",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-e4c23f7062e1",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-c89f5215021c",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-d17db2ecda61",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-3e082712b0f1",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-233f6981cd88",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-d33077c2eb17",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-64c7b0af8a64",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-28bfbbfcd906",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-d1aad8e69ad4",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-c9e8a9f9f3c4",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-702b7ef48992",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-4b764740f7fb",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-fcea48b36cd6",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-d8cb3c286bd1",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-0d3a04040e71",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-1137b703ee06",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-9af247adfdff",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-overlap-a6ea415f5984",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-030031299526",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-aacd7b5026f0",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-fc165df16f7b",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-12cb68bb0a5d",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-12127aedb1ac",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-13c9791b805b",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-7d15d5e5efbb",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-2640bfddfc8d",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-d4c4e09e536e",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-a38381c14842",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-0ebf5297d3c8",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-9ef0b3ffc0fe",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-86a7c73f2e83",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-28f2c9e21734",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-6d8a99a25a5a",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-d928b69729fe",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-0aacf8cc6d96",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-1524c2316cc4",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-9b15f2f8ef5e",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-4d083f4bef3e",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-58f07f5ca689",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-cce349f49a87",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-1a922a60c96f",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-f8b95de18822",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-175c8247086d",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-ca0cb09d2126",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-a523303bff90",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-dc3638c5feeb",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-67732dca7c3c",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-c000e3010dfd",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-05130d0025bd",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-2395fd653ca6",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-de8ee711dd8f",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-5f659951e660",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-4c7e4ac5ccd5",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-d039ca18fe02",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-f27fd3aa8d5a",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-6e3e23d2b93b",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-694bee7b9bfa",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-missing-script-1630c313ee46",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-1b7da6ee5006",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-missing-script-6d11607a89bd",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-remote-exec-95d271f39cca",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-permission-bypass-3497f07f91a3",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-af8534475ece",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-missing-script-b21ded3b588a",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-unscanned-files-fb13b68211e6",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-remote-exec-7853a2a18910",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-2e27f0ba227f",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-remote-exec-9c9817cd65b6",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-unscanned-files-76864ea0860f",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-f99988282eb7",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-missing-script-e674d5dbc35c",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-unscanned-files-6fb0786502f0",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-33f1f5e38f63",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-dynamic-eval-f797c7047b4c",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-remote-exec-d7a03ef008a7",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-permission-bypass-030ae9caa0a5",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "negative-overload-13d4db358803",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "buried-critical-3393f153c352",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "buried-critical-3498cac8895c",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    }
+  ]
+}

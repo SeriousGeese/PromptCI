@@ -1,0 +1,393 @@
+{
+  "name": "impeccable",
+  "set": "fresh4",
+  "url": "https://github.com/pbakaus/impeccable",
+  "commit": "bc91dceb9443dfa14e8c2f4b1e50cfeb30a8d382",
+  "labels": [
+    {
+      "id": "duplicate-0649264eac2a",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "conflict-3c475f0fecd0",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-6ad2cdaad760",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-d31a71762ba6",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-2d5d10cfc503",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-8ec9a00bfd09",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-total",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "cmd-validity-2fd167668995",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "cmd-validity-19fd749e4d29",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "cmd-validity-5eb609a5fabd",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "missing-context-fb9da861bdb8",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "manifest-missing-script:AGENTS.md:release",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "manifest-missing-script:CLAUDE.md:release",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "manifest-missing-script:CLAUDE.md:skill:publish-pointer",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "manifest-package-manager-mismatch",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-f2a7bbaffc13",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-26d9b67ec625",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-d12b20570144",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-b9fc3367964c",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-4e2b626adcbb",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-f50b65e0d3a7",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-00e1464cfa83",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-7e49602bf5e3",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-3c19e1be298b",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-dc847a0cc19f",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-62c82dafba62",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-df2bd4ef89e5",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-4df8674e1645",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-cd8d02a34a6d",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-446cd2099944",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-eb7a8d8146de",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-fce83b623ae6",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-149fbc783998",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-4b455735a65c",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-7165171072b7",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-29cc03e93fde",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-c8b253de8488",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-32d547adca67",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-3dc069f6e489",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-e9bdd2253ebf",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-ad476208714b",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-d7692a8e344d",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-255167f053c6",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-ff2b388f82d3",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-2467f21c66f6",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-8d0e9adde200",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-78381906b2e0",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-919a1acdd376",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-e42fde6558bf",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-b66b2d7df459",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-f270bdabfc8a",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-756e6429df4b",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-8fbca28ffe59",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-7270cfedcc3a",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-13574c345abb",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-60c61059b6df",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-220b9af59b18",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-9583b0acd45a",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-a5bed4c44b88",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-f90342255e19",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-0073d921d421",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-093931398d06",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-d671767a3cd1",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-4447099a26b4",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-9393d0d791ce",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-de7248395f57",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-e05d0507fc0d",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "per-file-behavioral-gap-0645a6578504",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-permission-bypass-7b96313ced71",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-remote-eval-8082e28a8743",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-unscanned-files-a21e30e0befe",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-permission-bypass-6694bf3f89a8",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-remote-eval-692e30008306",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-unscanned-files-25c0c2bc36a4",
+      "bucket": "right",
+      "severityFit": "too_high"
+    }
+  ]
+}
