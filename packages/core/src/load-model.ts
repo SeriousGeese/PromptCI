@@ -495,9 +495,9 @@ export function buildLoadModel(
   const listedFor = (agent: AgentId, cwd: string) =>
     listings.filter((l) => l.agent === agent && inChain(l.dir, cwd)).reduce((sum, l) => sum + l.chars, 0);
 
-  // The importer of each file an `@` import pulled in, for its span's provenance (#410).
-  const importedVia = new Map<InstructionFile, InstructionFile>();
-  const expandImports = (seed: InstructionFile[], hops: number): InstructionFile[] => {
+  // `via`, when given, records the importer of each file an `@` import pulls in, for the
+  // span provenance of the one context being built (#410).
+  const expandImports = (seed: InstructionFile[], hops: number, via?: Map<InstructionFile, InstructionFile>): InstructionFile[] => {
     const out: InstructionFile[] = [];
     const seen = new Set<InstructionFile>(seed);
     let frontier = seed;
@@ -508,7 +508,7 @@ export function buildLoadModel(
           const t = aliasTargets.get(target);
           if (!t || seen.has(t)) continue;
           seen.add(t);
-          if (!importedVia.has(t)) importedVia.set(t, file);
+          via?.set(t, file);
           out.push(t);
           next.push(t);
         }
@@ -525,16 +525,28 @@ export function buildLoadModel(
 
   // Provenance of a seed file: why it is loaded and, for a symlinked name, the name the agent used.
   type Seed = { real: InstructionFile; reason: LoadReason; loadedAs?: string };
+  // `loadedAs` is the alias's own file id, the form resolveLoaded looks up.
   const seedOf = (e: Entry, reason: LoadReason): Seed =>
-    e.entry === e.real ? { real: e.real, reason } : { real: e.real, reason, loadedAs: e.rel };
-  const spansOf = (files: readonly InstructionFile[], seeds: readonly Seed[], fallbackReason: LoadReason): LoadSpan[] =>
+    e.entry === e.real ? { real: e.real, reason } : { real: e.real, reason, loadedAs: fileIdPath(e.entry) };
+  const spansOf = (
+    files: readonly InstructionFile[],
+    seeds: readonly Seed[],
+    via: ReadonlyMap<InstructionFile, InstructionFile>,
+    fallbackReason: LoadReason,
+  ): LoadSpan[] =>
     files.map((file) => {
       const seed = seeds.find((s) => s.real === file);
       if (seed) return { file, reason: seed.reason, ...(seed.loadedAs !== undefined ? { loadedAs: seed.loadedAs } : {}) };
-      const via = importedVia.get(file);
-      return via ? { file, reason: 'import' as const, via } : { file, reason: fallbackReason };
+      const importer = via.get(file);
+      return importer ? { file, reason: 'import' as const, via: importer } : { file, reason: fallbackReason };
     });
-  const makeContext = (agent: AgentId | undefined, cwd: string, list: InstructionFile[], seeds: readonly Seed[] = []): AgentContext => {
+  const makeContext = (
+    agent: AgentId | undefined,
+    cwd: string,
+    list: InstructionFile[],
+    seeds: readonly Seed[] = [],
+    via: ReadonlyMap<InstructionFile, InstructionFile> = new Map(),
+  ): AgentContext => {
     const unique: InstructionFile[] = [];
     const external: InstructionFile[] = [];
     for (const f of list) {
@@ -553,7 +565,7 @@ export function buildLoadModel(
       ...(listed > 0 ? { listingChars: listed } : {}),
       chars,
       tokens,
-      spans: spansOf(unique, seeds, agent ? 'rule' : 'fallback'),
+      spans: spansOf(unique, seeds, via, agent ? 'rule' : 'fallback'),
     };
   };
   const cwdsOf = (dirs: Iterable<string>): string[] => [...new Set(['', ...dirs])].sort((a, b) => depth(a) - depth(b) || compareRel(a, b));
@@ -579,7 +591,8 @@ export function buildLoadModel(
       const rules = chainOrder(claudeRules.filter((e) => inChain(e.dir, cwd) && always(e)));
       const seed = [...memory, ...rules].map((e) => e.real);
       const seeds = [...memory.map((e) => seedOf(e, memoryReason)), ...rules.map((e) => seedOf(e, 'rule'))];
-      const ctx = makeContext('claude-code', cwd, [...seed, ...expandImports(seed, CLAUDE_IMPORT_HOPS)], seeds);
+      const via = new Map<InstructionFile, InstructionFile>();
+      const ctx = makeContext('claude-code', cwd, [...seed, ...expandImports(seed, CLAUDE_IMPORT_HOPS, via)], seeds, via);
       contexts.push(ctx);
       for (const f of ctx.files) sessionFiles.add(f);
     }
@@ -614,13 +627,14 @@ export function buildLoadModel(
       }
       // Skill descriptions Codex lists, within its default budget (#319); outside the AGENTS.md byte limit.
       const listed = Math.min(listedFor('codex', cwd), CODEX_SKILL_LISTING_MAX_CHARS);
+      // `loaded` is a prefix of `chain`, so position i is chainEntries[i]; a cut falls on the last one read.
       const cut = codexCutOff(chain);
-      const spans: LoadSpan[] = loaded.map((file) => {
-        const { reason, loadedAs } = seedOf(chainEntries.find((e) => e.real === file)!, 'agents-chain');
+      const spans: LoadSpan[] = loaded.map((file, i) => {
+        const { reason, loadedAs } = seedOf(chainEntries[i]!, 'agents-chain');
         return {
           file, reason,
           ...(loadedAs !== undefined ? { loadedAs } : {}),
-          ...(cut && cut.file === file ? { endLine: cut.line } : {}),
+          ...(cut && i === loaded.length - 1 ? { endLine: cut.line } : {}),
         };
       });
       contexts.push({
@@ -663,7 +677,8 @@ export function buildLoadModel(
       const seedEntries = chainOrder(geminiFiles.filter((e) => inChain(e.dir, cwd)));
       const seed = seedEntries.map((e) => e.real);
       const seeds = seedEntries.map((e) => seedOf(e, 'memory'));
-      const ctx = makeContext('gemini-cli', cwd, [...seed, ...expandImports(seed, GEMINI_IMPORT_HOPS)], seeds);
+      const via = new Map<InstructionFile, InstructionFile>();
+      const ctx = makeContext('gemini-cli', cwd, [...seed, ...expandImports(seed, GEMINI_IMPORT_HOPS, via)], seeds, via);
       contexts.push(ctx);
       for (const f of ctx.files) sessionFiles.add(f);
     }
@@ -762,10 +777,14 @@ export function coLoaded(model: LoadModel, a: InstructionFile, b: InstructionFil
  *    lazily (a scoped rule, a subdirectory memory file once the agent works there).
  *  - `on-request`: one is a README or CONTRIBUTING nothing imports, which agents
  *    open on their own but never load.
- *  - `never`: no agent the scan models holds both: sibling packages' AGENTS.md for
- *    Codex, rules with disjoint globs, a command and an unrelated file.
+ *  - `never`: no agent the scan models holds both: rules with disjoint globs, a
+ *    command and an unrelated file. (Sibling packages' AGENTS.md are `same-session`:
+ *    Codex never holds both, but an agent that loads subdirectory files lazily may.)
  *
- * `shareLoadSet(...).level !== 'never'` agrees with {@link coLoaded}; each check
+ * For two scanned files, as whole files, `shareLoadSet(...).level !== 'never'`
+ * agrees with {@link coLoaded}. Unlike coLoaded it also resolves a symlinked
+ * name to its real file and honours line ranges. Files the scan did not read
+ * (an import target outside the discovery patterns) share nothing. Each check
  * picks the level it needs (Docs/load-model.md lists them).
  */
 export type CoLoadLevel = 'same-file' | 'same-context' | 'same-session' | 'on-request' | 'never';
@@ -794,7 +813,7 @@ export type LoadSetShare = {
  * no such file.
  */
 export function resolveLoaded(model: LoadModel, ref: InstructionFile | string): InstructionFile | undefined {
-  const rel = typeof ref === 'string' ? ref : fileIdPath(ref);
+  const rel = typeof ref === 'string' ? path.posix.normalize(ref.replace(/\\/g, '/')).replace(/^\.\//, '') : fileIdPath(ref);
   if (typeof ref !== 'string' && model.files.includes(ref)) return ref;
   const direct = model.files.find((f) => fileIdPath(f) === rel);
   if (direct) return direct;
@@ -838,7 +857,8 @@ export function shareLoadSet(model: LoadModel, a: SpanRef, b: SpanRef): LoadSetS
   if (fa === fb) return { level: 'same-file', contexts: witnesses, agents: agentsOf(witnesses) };
   if (neverLoadedTogether(fa, fb)) return never;
   if (inBoth.length > 0) return { level: 'same-context', contexts: witnesses, agents: agentsOf(witnesses) };
-  const sessions = model.sessions.filter((s) => s.files.has(fa) && s.files.has(fb));
+  // Codex loads nothing lazily: its sessions are its contexts, already asked above with its byte limit.
+  const sessions = model.sessions.filter((s) => s.agent !== 'codex' && s.files.has(fa) && s.files.has(fb));
   if (sessions.length > 0) return { level: 'same-session', contexts: [], agents: agentsOf(sessions) };
   const onDemand = isOnDemandFileType(fa.fileType) || isOnDemandFileType(fb.fileType);
   if (!onDemand && (model.referenceDocs.includes(fa) || model.referenceDocs.includes(fb))) {

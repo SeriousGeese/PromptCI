@@ -60,7 +60,8 @@ type LoadSpan = {
 };
 ```
 
-The spans come from the builder itself. Each agent block already knows why it adds a file (a
+`spans` covers `files`. It does not cover `external`, the import targets the scan did not read,
+which count toward size only. The spans come from the builder itself. Each agent block already knows why it adds a file (a
 memory chain, an always-on rule, an import expansion), so it records the reason at that point.
 Nothing re-derives the reason afterwards. Every context the builder makes has `spans`. The field
 is optional only so that hand-built contexts in tests still type-check.
@@ -74,13 +75,17 @@ closely any one agent holds both. A symlinked name resolves to its real file.
 | --- | --- |
 | `same-file` | Both spans are in one file. |
 | `same-context` | An agent loads both at launch in one working directory, on every turn. A span past Codex's byte limit does not count as loaded by Codex. |
-| `same-session` | One agent may hold both in one session, at least one of them loaded lazily: a scoped rule, or a subdirectory memory file once the agent works there. |
+| `same-session` | One agent may hold both in one session, at least one of them loaded lazily: a scoped rule, or a subdirectory memory file once the agent works there. Sibling packages' `AGENTS.md` land here: Codex never holds both, but Claude Code may. |
 | `on-request` | One is a README or CONTRIBUTING that nothing imports. Agents open these on their own but do not load them. |
-| `never` | No modelled agent holds both: sibling packages' `AGENTS.md` for Codex, rules with disjoint globs, a command and an unrelated file. |
+| `never` | No modelled agent holds both: rules with disjoint globs, a command and an unrelated file. |
 
 The answer also names the witnessing contexts (agent and working directory) and the agents
-involved. `level !== 'never'` matches the existing `coLoaded`, and a test pins that
-equivalence. Callers of `coLoaded` (conflicts, canonical-owner, custom rules) are not moved.
+involved. For `same-session`, it names only the agents. For two scanned files compared whole,
+`level !== 'never'` matches the existing `coLoaded`, and a test pins that equivalence.
+`shareLoadSet` goes further than `coLoaded` in two ways: it resolves a symlinked name to its
+real file, and it honours line ranges. A file the scan did not read shares nothing with any
+other file. That includes an import target outside the discovery patterns, which counts toward
+context size only. Callers of `coLoaded` (conflicts, canonical-owner, custom rules) are not moved.
 `loadSetsOf(model, file)` lists the contexts that load a file, with its span in each.
 `resolveLoaded(model, ref)` maps a path or a file object to the scanned real file. It looks
 files up by repo-relative path, so a file object from the prose-masked view of the same scan
