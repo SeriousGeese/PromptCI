@@ -133,6 +133,9 @@ describe('a stub whose target the scan did not discover reads like the link', ()
     expect(byRel.get('AGENTS.md')?.content).toBe(RULES);
     expect(byRel.get('CLAUDE.md')?.aliasOf).toBe('AGENTS.md');
     expect(byRel.get('CLAUDE.md')?.content).toBe(RULES);
+    // Both names carry the file their text comes from, for relative references (#411).
+    expect(byRel.get('AGENTS.md')?.realRelativePath).toBe('docs/r.txt');
+    expect(byRel.get('CLAUDE.md')?.realRelativePath).toBe('docs/r.txt');
   });
 
   it('scans two stubs to one undiscovered file once, the second as an alias, with no duplicate finding', async () => {

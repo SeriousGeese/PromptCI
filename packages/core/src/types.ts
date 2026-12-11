@@ -150,9 +150,9 @@ export type InstructionFile = {
    */
   aliasOf?: string;
   /**
-   * #411: set when this name is a link and its text was read from another file: that
-   * file's path relative to the scan root, forward slashes. Relative links in the text
-   * were written from that file's directory, not the link's.
+   * The repository path (forward slashes) of the file whose text this is, when that is not
+   * `relativePath`: a link (or a link stub) read under its own name. A relative reference in
+   * the text is relative to this file's directory, not the link's (#410, #411).
    */
   realRelativePath?: string;
   fileType: FileType;

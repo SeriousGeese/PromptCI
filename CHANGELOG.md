@@ -84,7 +84,9 @@ into the GitHub release notes when you publish, then move them under that versio
   - An `@` import target that is such a stub is counted as the file it links to, not as the path
     text (#403).
   - A `CLAUDE.md` (or another discovered name) that links to a file the scan patterns do not cover
-    is scanned with that file's text.
+    is scanned with that file's text. The file records where its text comes from in the new
+    `InstructionFile.realRelativePath`, as an alias does, so checks can resolve relative
+    references from the real file's folder (#411).
   - A stub that dangles, names a directory, or leaves the repository is scanned as before.
   - A one-line file that git tracks as a regular file is still read as itself.
   - Checkouts with symlink support see no change.

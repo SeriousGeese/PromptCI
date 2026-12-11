@@ -378,6 +378,11 @@ function textSymlinkTarget(
   return oracle.isSymlink(rel) ? target : undefined;
 }
 
+/** `{ realRelativePath }` when the text's own file is not the name it is listed under. */
+function realPathOf(real: string | undefined, listed: string | undefined): { realRelativePath?: string } {
+  return real !== undefined && real !== listed ? { realRelativePath: real } : {};
+}
+
 /** `link` as an alias of `real`: the real content and sections (parsed under the link's own path), the link's name and type. */
 function aliasOfReal(link: InstructionFile, real: InstructionFile): InstructionFile {
   return {
@@ -387,6 +392,7 @@ function aliasOfReal(link: InstructionFile, real: InstructionFile): InstructionF
     fileType: link.fileType,
     sections: parseSections(real.content, link.path, link.relativePath),
     aliasOf: real.relativePath,
+    ...realPathOf(real.realRelativePath ?? real.relativePath, link.relativePath),
   };
 }
 
@@ -492,7 +498,8 @@ export function readUnfoldedStubs(result: ScanFilesResult, tree: RepoTree): Scan
     }
     const read = target !== undefined ? tree.readText(rel, { maxBytes: MAX_FILE_SIZE }) : undefined;
     if (read?.state === 'found' && !isBinaryText(read.content)) {
-      const file = withContent(stub, read.content);
+      const real = path.relative(tree.root, target!).split(path.sep).join('/');
+      const file = { ...withContent(stub, read.content), ...realPathOf(real, rel) };
       files.push(file);
       byTarget.set(target!, file);
       replaced.set(rel, file);
