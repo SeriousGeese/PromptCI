@@ -14,6 +14,12 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **"Do not edit" header needs a header (#412).** The do-not-edit and misleading auto-generated
+  header checks now count "do not edit / modify / change" only as a header about the file: inside
+  an HTML comment, or followed by nothing but "this file", "manually", "by hand" or punctuation in
+  its sentence. A content rule that starts the same way ("Do not change the design system tokens
+  without review") is no longer reported. On the precision corpus do-not-edit reports no findings
+  on the train sets instead of 2 (both wrong) and 1 on the holdout set instead of 2 (both wrong).
 - **Stale instructions read sentence roles (#412).** Years, cleanup keywords, "deprecated" and
   old versions are matched sentence by sentence, so a match no longer joins two lines ("Node" at
   the end of one line and a list number on the next) and the negation look-back stays inside the

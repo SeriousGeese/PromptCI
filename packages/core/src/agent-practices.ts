@@ -32,6 +32,7 @@ import { legacyFingerprint } from './baseline.js';
 import { aliasesWithNewType, groupAliasesByTarget } from './alias-files.js';
 import { NO_CHANGE_TAG, UNSCORED_TAG } from './health-score.js';
 import { BEHAVIOUR_EVALS_METHOD } from './behaviour-evals.js';
+import { doNotEditHeader } from './do-not-edit-header.js';
 import { importingToolFor, resolvedImports } from './mirror-import.js';
 import type { RepoTree } from './repo-tree.js';
 import { inOrderOnOneLine } from './linear-text.js';
@@ -354,9 +355,9 @@ const CHECKS: PracticeCheck[] = [
 
 // ── Do-not-edit header check ──────────────────────────────────────────────────
 
-// BUG-007: Broadened to match "DO NOT EDIT" anywhere in a line (not just at line
-// start) so "<!-- AUTO-GENERATED — DO NOT EDIT MANUALLY -->" is caught.
-const DO_NOT_EDIT_RE = /\bdo\s+not\s+(edit|modify|change)\b/im;
+// BUG-007: "DO NOT EDIT" is matched anywhere in a line (not just at line start) so
+// "<!-- AUTO-GENERATED — DO NOT EDIT MANUALLY -->" is caught. #412: only as a header
+// (see do-not-edit-header.ts), not a rule about something else.
 
 // BUG-H1: Also explicitly match HTML-comment auto-generated headers:
 //   <!-- AUTO-GENERATED — DO NOT EDIT -->
@@ -1320,7 +1321,8 @@ export function detectAgentPractices(
   // header but are clearly human-maintained (no generator comment nearby).
   for (const file of files) {
     const first500 = file.content.slice(0, 500);
-    const doNotEditMatch = DO_NOT_EDIT_RE.exec(first500);
+    const header = doNotEditHeader(file.content);
+    const doNotEditMatch = header && { 0: header.match, index: header.index };
     const hasDoNotEdit = !!doNotEditMatch;
     const hasGeneratorNote = AUTO_GENERATED_RE.test(first500);
     // AP2: DO_NOT_EDIT_RE searches the first 500 chars of the file, not just
