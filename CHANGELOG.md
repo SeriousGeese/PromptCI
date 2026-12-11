@@ -19,6 +19,27 @@ into the GitHub release notes when you publish, then move them under that versio
   records as mode 120000) is now listed as a Claude memory file. When the file it links to names a
   nested AGENTS.md by path, that AGENTS.md is no longer reported. A linked file that only names
   itself ("keep this AGENTS.md current") still leaves a nested AGENTS.md reported.
+
+- **Path and command checks are unscored hints (#395).** Findings from four checks now carry the
+  `unscored` tag: they are still reported in the report, `report.json`, SARIF and the baseline,
+  but cost no health-score points and rank after every scored finding in top fixes.
+  - The checks: dead references in instruction files (`dead-ref-*`), files a skill references
+    that do not exist (`ai-config-skill-dead-ref-*`), command validity (`cmd-validity-*`,
+    including the working-directory note) and outdated content ("Instruction may reference
+    outdated content", `stale-*`). The "check incomplete" and "Could not parse" findings these
+    checks emit are unscored too.
+  - Why: on 16 repositories nobody had tuned the checks on, 4% of the instruction-file dead
+    references were right (5 of 107), 3% of the skill ones (1 of 32), 22% of command findings
+    (8 of 35) and none of the outdated-content ones (0 of 5). Each round of fixes removed the
+    shapes it saw, and the next set of repositories brought new ones. The other checks held up on
+    the same repositories (large files 55 of 57, total context 6 of 6).
+  - Policy: a check counts toward the health score only once it is about 80% right on
+    repositories it was not tuned on.
+  - Severity is unchanged and stays at `warning` or below, so `--fail-on high` never gates on
+    these findings. `--fail-on warning` and `--fail-on-new warning` still do. Health scores rise
+    on repositories that had these findings. Finding ids and baseline fingerprints do not change.
+  - The skill frontmatter check stays scored; its parser is fixed in #393.
+
 - **Fewer false command-validity findings (#388).**
   - A `./target/<profile>/<bin>` command is no longer reported missing when the same instruction
     file runs a fenced `cargo build` that writes that profile (`debug` by default, `release` for

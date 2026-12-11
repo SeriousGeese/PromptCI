@@ -23,7 +23,7 @@ const SEVERITY_WEIGHT: Record<IssueSeverity, number> = {
  * score while still penalising repos that genuinely have many issues.
  */
 const CATEGORY_DEDUCTION_CAP: Partial<Record<IssueCategory, number>> = {
-  structure: 30,          // dead references
+  structure: 30,          // dead references before #395; now other structure findings
   stale_instruction: 15,
   duplicate: 20,
   vague_guidance: 10,
@@ -60,6 +60,12 @@ const TAG_DEDUCTION_CAP: Record<string, number> = {
  * GitHub Actions finding. They still appear in the report, the JSON and SARIF,
  * the baseline and `--fail-on`; they rank after every scored finding in top
  * fixes.
+ *
+ * Since PromptCI#395 it also marks checks not yet accurate enough to score:
+ * dead references (instruction files and skills), command validity and the
+ * stale-content check. They were right on 4%, 3%, 22% and 0% of findings on
+ * repositories nobody tuned them on; a check counts toward the score once it is
+ * about 80% right there. Their findings stay at `warning` or below.
  */
 export const UNSCORED_TAG = 'unscored';
 

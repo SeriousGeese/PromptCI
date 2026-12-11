@@ -548,13 +548,23 @@ promptci scan --fail-on-new warning   # in CI: fail only on findings added since
 
 ### Unscored findings
 
-Two checks fire on nearly every repository, so they are reported but do not count toward the
-health score: the repository-level agent-practice finding (common practices no instruction file
-mentions) and the per-workflow unpinned GitHub Actions finding (reported only with the opt-in
-`actionPinning` config key). Both are `info` and carry the
-`unscored` tag; `@promptci/core` exports `UNSCORED_TAG` and `isScored(issue)` for consumers that
-re-score or filter findings, and `computeHealthScore` skips them. Third-party unpinned actions
-are `info` like GitHub's own, so `--fail-on warning` does not fail on them.
+Some findings are reported but do not count toward the health score. They carry the `unscored`
+tag; `@promptci/core` exports `UNSCORED_TAG` and `isScored(issue)` for consumers that re-score or
+filter findings, and `computeHealthScore` skips them. They still appear in the report, the JSON,
+SARIF and the baseline, and rank after every scored finding in top fixes.
+
+Two checks fire on nearly every repository, so they say little about any one: the
+repository-level agent-practice finding (common practices no instruction file mentions) and the
+per-workflow unpinned GitHub Actions finding (reported only with the opt-in `actionPinning`
+config key). Both are `info`. Third-party unpinned actions are `info` like GitHub's own, so
+`--fail-on warning` does not fail on them.
+
+Four checks are not yet accurate enough to score (#395): dead references in instruction files,
+files a skill references that do not exist, command validity, and outdated content ("Instruction
+may reference outdated content"). On repositories they were not tuned on, they were right on 4%,
+3%, 22% and 0% of their findings. A check counts toward the score once it is about 80% right on
+repositories it was not tuned on. Their findings stay at `warning` or below, so `--fail-on high`
+does not fail on them; `--fail-on warning` and `--fail-on-new warning` still do.
 
 ### Findings that suggest no change
 
