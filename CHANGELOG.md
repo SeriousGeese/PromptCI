@@ -18,7 +18,7 @@ into the GitHub release notes when you publish, then move them under that versio
   old versions are matched sentence by sentence, so a match no longer joins two lines ("Node" at
   the end of one line and a list number on the next) and the negation look-back stays inside the
   sentence. Headings, table cells, examples, references, quotations, link text and prohibitions
-  ("do not add workarounds") are skipped. On the precision corpus the check reports 4 findings on
+  ("do not add workarounds") are skipped; HTML comments are still read. On the precision corpus the check reports 4 findings on
   the train sets instead of 6 and 2 on the holdout set instead of 3; none of either was labelled
   right, so it stays an unscored hint.
 - **Buried critical reads sentence roles (#412).** The hint is reported only when one of the

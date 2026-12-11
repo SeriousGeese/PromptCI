@@ -26,7 +26,8 @@ import { stripCodeBlocks } from './markdown-fences.js';
 import { snippet } from './evidence.js';
 import { sectionIdPath } from './finding-id.js';
 import { UNSCORED_TAG } from './health-score.js';
-import { sentenceRoles, type RoledSentence } from './sentence-roles.js';
+import { sentenceRoles, type RoledSentence, type RoleLayer } from './sentence-roles.js';
+import type { Block } from './sentences.js';
 
 // ─── Pattern definitions ──────────────────────────────────────────────────────
 
@@ -92,7 +93,9 @@ const CLEANUP_KEYWORD_RE =
 
 /** "avoid a hack", "prefer X over adding a workaround": a rule against the thing, not a marker. */
 function isStandingRuleContext(text: string, index: number): boolean {
-  const before = text.slice(Math.max(0, index - 60), index).toLowerCase();
+  // #412: the look-back stops at the blank line that separates two sentences.
+  const window = text.slice(Math.max(0, index - 60), index);
+  const before = window.slice(window.lastIndexOf('\n\n') + 1).toLowerCase();
   return /\b(?:avoid|don['’]?t|do\s+not|never|no|over|instead\s+of|rather\s+than)\s+(?:[\w-]+\s+){0,3}$/.test(before);
 }
 
@@ -289,15 +292,17 @@ const NO_CLAIM_ROLES = new Set(['heading', 'table-cell', 'example', 'reference']
 /**
  * The claim-making sentences of `section`, joined by blank lines (so a match or a negation window
  * never crosses from one sentence into the next), with link text and quotations (and code spans,
- * unless kept) blanked out.
+ * unless kept) blanked out, followed by the raw text of the section's HTML comments (TODO and
+ * workaround notes live there).
  */
 function claimProse(
   file: InstructionFile,
   section: InstructionSection,
   keepCode: boolean,
-  skipLine: (line: number) => boolean = () => false,
+  skip: (s: RoledSentence) => boolean = () => false,
 ): string {
-  const all = sentenceRoles(file.content).sentences;
+  const roles = sentenceRoles(file.content);
+  const all = roles.sentences;
   let lo = 0;
   let hi = all.length;
   while (lo < hi) {
@@ -308,10 +313,28 @@ function claimProse(
   const parts: string[] = [];
   for (let k = lo; k < all.length && all[k]!.startLine <= section.endLine; k++) {
     const s = all[k]!;
-    if (NO_CLAIM_ROLES.has(s.role) || s.directive?.polarity === 'dont' || skipLine(s.startLine)) continue;
+    if (NO_CLAIM_ROLES.has(s.role) || s.directive?.polarity === 'dont' || skip(s)) continue;
     parts.push(blankSpans(s, keepCode));
   }
+  for (const b of commentBlocks(roles, section)) parts.push(file.content.slice(b.start, b.end));
   return parts.join('\n\n');
+}
+
+/** The HTML-comment blocks that start inside `section`'s lines (blocks come in line order). */
+function commentBlocks(roles: RoleLayer, section: InstructionSection): Block[] {
+  const blocks = roles.layer.blocks;
+  let lo = 0;
+  let hi = blocks.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (blocks[mid]!.startLine < section.startLine) lo = mid + 1;
+    else hi = mid;
+  }
+  const out: Block[] = [];
+  for (let k = lo; k < blocks.length && blocks[k]!.startLine <= section.endLine; k++) {
+    if (blocks[k]!.kind === 'html-comment') out.push(blocks[k]!);
+  }
+  return out;
 }
 
 /** A sentence's text with link text, quotations (and code spans, unless kept) blanked; offsets kept. */
@@ -349,7 +372,18 @@ export function detectStaleInstructions(files: InstructionFile[]): PromptCiIssue
 
       const text = section.text;
       const sectionLines = text.split(/\r?\n/);
-      const isCitation = (line: number) => isDatedCitation(sectionLines[line - section.startLine] ?? '');
+      // A sentence that lies wholly on dated-citation lines ("- [Talk, March 2023](…)") dates a
+      // past event. Each line is judged once.
+      const citation = new Map<number, boolean>();
+      const isCitationLine = (line: number) => {
+        let hit = citation.get(line);
+        if (hit === undefined) citation.set(line, (hit = isDatedCitation(sectionLines[line - section.startLine] ?? '')));
+        return hit;
+      };
+      const isCitation = (s: RoledSentence) => {
+        for (let line = s.startLine; line <= s.endLine; line++) if (!isCitationLine(line)) return false;
+        return true;
+      };
       const textNoCode = claimProse(file, section, false);
       const textNoFencedCode = claimProse(file, section, true);
       const yearText = claimProse(file, section, false, isCitation);

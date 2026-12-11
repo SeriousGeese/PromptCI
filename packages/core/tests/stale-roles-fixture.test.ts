@@ -46,4 +46,25 @@ describe('stale per sentence (#412)', async () => {
     const content = '## Setup\nNever push on Fridays. The service targets Node 12 for builds.\n';
     expect(detectStaleInstructions([file(content)] as never)).toHaveLength(1);
   });
+
+  it('reads cleanup keywords inside HTML comments', () => {
+    expect(detectStaleInstructions([file('## Setup\n<!-- TODO remove this workaround -->\nRun the build.\n')] as never)).toHaveLength(1);
+  });
+
+  it('still reads a sentence that continues past a dated citation line', () => {
+    const year = new Date().getFullYear() - 3;
+    const content = `## Setup\n- [Talk ${year}](http://x)\n  Since ${year - 1} we must pin the old build.\n`;
+    expect(detectStaleInstructions([file(content)] as never)).toHaveLength(1);
+  });
+
+  it('does not let a previous sentence negate a cleanup marker', () => {
+    expect(detectStaleInstructions([file('## Setup\n- Answer yes or no\n- Temporary workaround for X\n')] as never)).toHaveLength(1);
+  });
+
+  it('stays linear on one long cited list line', () => {
+    const content = '## Setup\n- [x](http://y) ' + 'Use A. '.repeat(20_000) + '\n';
+    const t = performance.now();
+    detectStaleInstructions([file(content)] as never);
+    expect(performance.now() - t).toBeLessThan(3000);
+  });
 });
