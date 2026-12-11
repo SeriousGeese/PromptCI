@@ -310,6 +310,8 @@ async function readInstructionFile(
     // Root-relative, forward slashes: the location-independent form finding
     // ids hash (finding-id.ts), identical on every OS and checkout path.
     const relativePath = path.relative(repoRoot, absPath).replace(/\\/g, '/');
+    // #411: a link scanned under its own name keeps where its text really lives.
+    const realRelativePath = path.relative(realRoot, real).replace(/\\/g, '/');
     const sections = parseSections(content, absPath, relativePath);
     const lineCount = splitLines(content).length;
     const charCount = content.length;
@@ -317,6 +319,7 @@ async function readInstructionFile(
     return {
       path: absPath,
       relativePath,
+      ...(realRelativePath !== relativePath ? { realRelativePath } : {}),
       fileType: deriveFileType(typeRelPath),
       content,
       sections,

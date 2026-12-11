@@ -58,6 +58,9 @@ import type { Lookup } from './repo-tree.js';
 import { forwardIndexOf } from './linear-text.js';
 import { UNSCORED_TAG } from './health-score.js';
 import { PACKAGE_MANIFESTS, dirsWith, repoMapOf } from './repo-map.js';
+import { lineStructure } from './command-context.js';
+import type { LineStructure } from './command-context.js';
+import { directoryContext } from './dir-context.js';
 import { countOccurrences } from './line-edits.js';
 import { EDIT_SIMILARITY } from './git-history.js';
 import type { PathFate, PathHistory, RenameStep } from './git-history.js';
@@ -1198,7 +1201,7 @@ function existsAsSuffix(
  * workspaces, Python projects, Cargo crates, Go modules). Read from the
  * repository map (#411); trees the suffix search never enters are left out.
  */
-function buildManifestDirs(tree: RepoTree): Set<string> {
+export function buildManifestDirs(tree: RepoTree): Set<string> {
   const dirs = new Set<string>();
   for (const dir of dirsWith(repoMapOf(tree), PACKAGE_MANIFESTS)) {
     if (dir === '.') dirs.add('');
@@ -1226,9 +1229,11 @@ function buildManifestDirs(tree: RepoTree): Set<string> {
  *    pyproject.toml declares as a uv workspace member: `airflow/cli/parser.py`
  *    in the root AGENTS.md for `core/src/airflow/cli/parser.py`.
  *
- * A file in a sibling package, or one found only by searching the whole tree
- * (`scripts/deploy.sh` for `tools/scripts/deploy.sh`), is not one of these: it
- * is still reported, with its hint when it is the only candidate. The WHOLE
+ * #411: so is a path that exactly one package holds right at its root
+ * (`scripts/x.mjs` for `apps/vscode/scripts/x.mjs`). A file deeper in a sibling
+ * package, or one found only by searching the whole tree (`deploy.sh` under
+ * `tools/ci/scripts/`), is not one of these: it is still reported, with its hint
+ * when it is the only candidate. The WHOLE
  * written path must match, so `tests/x.py` is never resolved by
  * `tests/pax/x.py`. A copy under a fixture, test, example or vendor tree the
  * path does not name, or an ignored one, does not count. Read from the name
@@ -1294,7 +1299,12 @@ function resolvesAsPackagePath(ref: string, fileDir: string, ctx: JudgeContext):
       return true;
     }
   }
-  return false;
+  // #411: a path written relative to another package's root (`scripts/package-standalone.mjs`
+  // for `apps/vscode/scripts/package-standalone.mjs`), when exactly one package holds it right
+  // at its root: instructions about a package write paths from there. Two such packages, or
+  // a copy deeper inside one, stay reported: only the author knows which was meant.
+  // An incomplete walk may have missed a second holder: then this leniency is lost.
+  return hits.length === 1 && ctx.nameIndex().complete && manifestDirs.has(hits[0]!.slice(0, hits[0]!.length - written.length - 1));
 }
 
 /**
@@ -1514,6 +1524,22 @@ const UNJUDGED = 'unjudged';
  * root, or is not specific enough to judge; {@link UNJUDGED} when the answer
  * depends on a directory that could not be listed.
  */
+/**
+ * #411: whether the repository holds `ref` resolved from `dir`: inside the root, not
+ * absolute, and found (a file, or for a path kind a file or directory). Never a leniency.
+ */
+/** #411: directory-context lookups per instruction file (each reads the text around one line). */
+const MAX_CONTEXT_LOOKUPS_PER_FILE = 200;
+
+function foundFrom(tree: RepoTree, dir: string, ref: string, kind: RefKind): boolean {
+  const target = kind === 'rootedPath' || kind === 'linkPath' ? stripFragment(ref) : ref;
+  if (target === '' || isAbsoluteAnywhere(target) || target.startsWith('~')) return false;
+  const abs = path.resolve(dir, target.replace(/\\/g, '/'));
+  if (!isWithinRoot(tree.root, abs)) return false;
+  const found = tree.lookup(abs);
+  return found.state === 'found' && (kind === 'file' ? !found.isDir : true);
+}
+
 function judgeReference(
   ref: string,
   kind: RefKind,
@@ -1767,6 +1793,11 @@ const NON_CANDIDATE_DIRS: ReadonlySet<string> = new Set([
   'test', 'tests', '__tests__', 'fixtures', 'fixture', '__fixtures__', 'testdata',
   'example', 'examples', 'sample', 'samples', 'vendor', 'vendors', 'third_party', 'third-party', 'external',
 ]);
+
+/** #411: whether a repo-relative directory lies in a test, fixture, example or vendored tree. */
+export function inNonCandidateTree(dir: string): boolean {
+  return dir.split('/').some((s) => NON_CANDIDATE_DIRS.has(s.toLowerCase()));
+}
 
 /**
  * Can `rel` (a repo-relative file or directory) be named as where `ref` went?
@@ -2027,6 +2058,15 @@ export function detectDeadReferences(
 
   for (const file of files) {
     const fileDir = path.dirname(file.path);
+    // #411: a link scanned under its own name (`CONTRIBUTING.md` -> `docs/contributing.md`)
+    // holds text written from the real file's directory: a reference that resolves from
+    // there is not broken either.
+    const realDirAbs = file.realRelativePath !== undefined ? path.resolve(tree.root, path.posix.dirname(file.realRelativePath)) : undefined;
+    const realDir = realDirAbs !== undefined && realDirAbs !== fileDir && isWithinRoot(tree.root, realDirAbs) ? realDirAbs : undefined;
+    const fileRelRaw = path.relative(tree.root, fileDir).split(path.sep).join('/');
+    const fileRel = fileRelRaw === '' || fileRelRaw === '..' || fileRelRaw.startsWith('../') || path.isAbsolute(fileRelRaw) ? '.' : fileRelRaw;
+    let structure: LineStructure | undefined;
+    const contextPlaced = new Map<string, boolean>();
     const refs = collectRefs(file.content, {
       skipSourceBackticks: SKIP_SOURCE_BACKTICK_FILE_TYPES.has(file.fileType),
       importFile: importingToolFor(file.path) !== undefined,
@@ -2089,6 +2129,30 @@ export function detectDeadReferences(
       if (sentencePaths?.some((dir) => isInstallTimeDir(dir, fileDir, ctx!))) continue;
       const confidence = judgeReference(ref, kind, codeSpan ?? false, fileDir, ctx, importLine === true);
       if (confidence === null) continue;
+      // The judge's null also means "not judged" (ignored, outside the root, no anchor): only a
+      // path the repository holds from there counts.
+      if (realDir !== undefined && foundFrom(tree, realDir, ref, kind)) continue;
+      // #411: a path in a code span is read from the directory the text around it points at
+      // ("4. **CLI** — `packages/@n8n/cli/`" above "`docs/commands/package.md`"): the
+      // directory-context reader proposes, the repository confirms. A link is written
+      // relative to its file, so it is never moved.
+      if (confidence !== UNJUDGED && codeSpan === true && linkRaw === undefined && (kind === 'file' || kind === 'rootedPath')) {
+        const key = `${line}\u0000${ref}`;
+        let placed = contextPlaced.get(key);
+        // Bounded per file: past the budget a reference only loses this leniency.
+        if (placed === undefined && contextPlaced.size < MAX_CONTEXT_LOOKUPS_PER_FILE) {
+          structure ??= lineStructure(file.content);
+          const candidates = directoryContext(structure, line, ref, tree, fileRel).candidates();
+          // Found from the candidate, or written relative to the package holding it (the
+          // `src/<namespace>/` layout): both read real files, never the judge's other nulls.
+          placed = candidates.some((c) => {
+            const dir = path.resolve(tree.root, c.dir);
+            return foundFrom(tree, dir, ref, kind) || (kind === 'file' && resolvesAsPackagePath(ref, dir, ctx!));
+          });
+          contextPlaced.set(key, placed);
+        }
+        if (placed === true) continue;
+      }
       // A name the line offers in its place exists where this one would be (the
       // file's directory or the root, never "anywhere by name": not a code span
       // to the judge): the line describes one file. A list where no name
