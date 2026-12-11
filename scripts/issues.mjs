@@ -47,7 +47,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 function repoPath(input) {
   const resolved = path.resolve(ROOT, input);
-  const relative = path.relative(ROOT, resolved);
+  let existing = resolved;
+  while (!fs.existsSync(existing)) existing = path.dirname(existing);
+  const realRoot = fs.realpathSync(ROOT);
+  const realExisting = fs.realpathSync(existing);
+  const relative = path.relative(realRoot, realExisting);
   if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
     throw new Error(`output path must stay inside the repository: ${input}`);
   }
@@ -292,7 +296,11 @@ function cmdTree(opts) {
   const subs = fetchSubIssues(repo, epic.number);
   const base = { ...fetchContext(repo), openNumbers: new Set(subs.filter((s) => s.state === 'OPEN').map((s) => s.number)) };
   // Blockers outside the epic still count when they are open.
-  const outside = [...new Set(subs.flatMap((s) => [...s.blockedBy.map((b) => b.number), ...ownProseBlockers(s.body)]))].filter((n) => !subs.some((s) => s.number === n));
+  const outside = [...new Set(subs.flatMap((s) => [
+    ...s.blockedBy.map((b) => b.number),
+    ...ownProseBlockers(s.body),
+    ...parentProseBlockers(epic.body, s.number),
+  ]))].filter((n) => !subs.some((s) => s.number === n));
   if (outside.length) for (const o of fetchIssues(repo, outside)) if (o.state === 'OPEN') base.openNumbers.add(o.number);
 
   const rows = subs.map((s) => ({ issue: s, verdict: classify(s, { ...base, parentBody: epic.body }) }));
