@@ -234,6 +234,9 @@ function run(shell: CompletionShell, args: string[], file: string) {
   return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
 }
 
+// pwsh takes over a second to start, and one test starts it several times.
+const SHELL_TEST_TIMEOUT_MS = 120_000;
+
 const syntaxArgs = (shell: CompletionShell, file: string): string[] =>
   shell === 'powershell' ? ['-NoProfile', '-NonInteractive', '-Command', PWSH_PARSE] : ['-n', file];
 
@@ -264,7 +267,7 @@ describe('completion scripts in their shells', () => {
       const r = run(shell, syntaxArgs(shell, file), file);
       expect(r.stderr).toBe('');
       expect(r.status).toBe(0);
-    });
+    }, SHELL_TEST_TIMEOUT_MS);
 
     it.skipIf(!AVAILABLE[shell])(
       `${shell}: descriptions full of quotes, brackets and colons still parse${skipNote(shell)}`,
@@ -274,13 +277,14 @@ describe('completion scripts in their shells', () => {
         expect(r.stderr).toBe('');
         expect(r.status).toBe(0);
       },
+      SHELL_TEST_TIMEOUT_MS,
     );
 
     it.skipIf(!AVAILABLE[shell])(`${shell}: a syntax error is caught (positive control)${skipNote(shell)}`, () => {
       const broken = shell === 'powershell' ? 'switch ($x) {\n' : shell === 'fish' ? 'function f\n' : 'f() {\n';
       const file = write(`broken.${ext}`, broken);
       expect(run(shell, syntaxArgs(shell, file), file).status).not.toBe(0);
-    });
+    }, SHELL_TEST_TIMEOUT_MS);
   }
 
   // Behaviour, not just syntax: what the shell offers for a command line. zsh has
@@ -328,7 +332,7 @@ describe('completion scripts in their shells', () => {
         expect(offered, c.line).toEqual(expect.arrayContaining(c.expected));
         for (const word of c.absent ?? []) expect(offered, c.line).not.toContain(word);
       }
-    });
+    }, SHELL_TEST_TIMEOUT_MS);
   }
 });
 
