@@ -99,6 +99,20 @@ describe('parseFrontmatter: broken shapes still reported (#393)', () => {
     expect(fm(['---', 'tools:', '  "read": true', '---']).errors[0]).toContain('Nested frontmatter key');
   });
 
+  it('keeps the old reading of a next-line flow value with text after it, or a mismatched bracket', () => {
+    expect(fm(['---', 'k:', '  [a] junk', '---']).errors).toEqual(['Unparseable frontmatter line 3: [a] junk']);
+    expect(fm(['---', 'k:', '  [a}', '---']).errors).toEqual(['Unparseable frontmatter line 3: [a}']);
+    expect(fm(['---', 'k:', '  {a: 1} junk', '---']).errors[0]).toContain('Nested frontmatter key');
+  });
+
+  it('stays linear on a long plain continuation', () => {
+    const lines = ['---', 'd: x', ...Array.from({ length: 40_000 }, () => '  word word word'), '---'];
+    const t0 = performance.now();
+    const r = fm(lines);
+    expect(performance.now() - t0).toBeLessThan(2_000);
+    expect((r.data.d as string).length).toBe(1 + 40_000 * 15);
+  });
+
   it('stays linear on a long run of unclosed brackets', () => {
     const lines = ['---', ...Array.from({ length: 20_000 }, (_, i) => `k${i}: [x,`), '---'];
     const t0 = performance.now();

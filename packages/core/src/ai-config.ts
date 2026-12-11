@@ -717,9 +717,12 @@ export function parseFrontmatter(content: string): Frontmatter {
   result.present = true;
 
   let lastListKey: string | null = null;
-  // Plain scalar that may continue on following indented lines, and its lines so far.
+  // Plain scalar that may continue on following indented lines, its folded text so far, and
+  // the blank lines seen since its last line (each folds to a newline). Appended in place, so
+  // a long continuation stays linear.
   let plainKey: string | null = null;
-  let plainParts: string[] = [];
+  let plainText = '';
+  let plainBreaks = 0;
   // After one spanning value fails to close, later ones are read one line at a time, so a
   // hostile block of unclosed brackets cannot make the parse quadratic.
   let spanningFailed = false;
@@ -765,7 +768,7 @@ export function parseFrontmatter(content: string): Frontmatter {
       break;
     }
     if (trimmed === '') {
-      if (plainKey !== null) plainParts.push('');
+      if (plainKey !== null) plainBreaks++;
       continue;
     }
     if (trimmed.startsWith('#')) {
@@ -779,8 +782,9 @@ export function parseFrontmatter(content: string): Frontmatter {
     // More-indented text after `key: plain words` continues that scalar.
     if (plainKey !== null && isScalarText) {
       const text = stripTrailingComment(trimmed);
-      plainParts.push(text);
-      result.data[plainKey] = parseScalar(foldLines(plainParts));
+      plainText += (plainBreaks ? '\n'.repeat(plainBreaks) : ' ') + text;
+      plainBreaks = 0;
+      result.data[plainKey] = plainText;
       if (text !== trimmed) plainKey = null; // a comment ends a plain scalar
       continue;
     }
@@ -799,11 +803,14 @@ export function parseFrontmatter(content: string): Frontmatter {
         i = spanning.end;
         continue;
       }
-      // A one-line value must be the whole line: `"a": 1` is a quoted mapping key, not a scalar.
+      // A one-line value must close and be the whole line: `"a": 1` is a quoted mapping key,
+      // and `[a] b` or `[a}` is not YAML.
       const q = trimmed[0]!;
-      const close = q === '"' || q === "'" ? closingQuote(trimmed, q, 1) : -1;
-      const rest = close === -1 ? '' : stripTrailingComment(trimmed.slice(close)).trim();
-      if (spanning.kind === 'single' && rest === '') {
+      const close = q === '"' || q === "'"
+        ? closingQuote(trimmed, q, 1)
+        : feedFlow({ stack: [], quote: '', lastSig: '', parts: [] }, trimmed);
+      const whole = close >= 0 && stripTrailingComment(trimmed.slice(close)).trim() === '';
+      if (spanning.kind === 'single' && whole) {
         result.data[lastListKey] = parseScalar(trimmed);
         lastListKey = null;
         continue;
@@ -816,7 +823,8 @@ export function parseFrontmatter(content: string): Frontmatter {
       // fall through: the line keeps its old reading
     } else if (lastListKey !== null && result.data[lastListKey] === null && isScalarText) {
       const text = stripTrailingComment(trimmed);
-      plainParts = [text];
+      plainText = text;
+      plainBreaks = 0;
       result.data[lastListKey] = parseScalar(text);
       plainKey = text === trimmed ? lastListKey : null;
       lastListKey = null;
@@ -891,7 +899,8 @@ export function parseFrontmatter(content: string): Frontmatter {
     if (spanning.kind === 'single' && !NOT_PLAIN_START_RE.test(valueTrimmed) &&
         stripTrailingComment(valueTrimmed) === valueTrimmed) {
       plainKey = key;
-      plainParts = [valueTrimmed];
+      plainText = valueTrimmed;
+      plainBreaks = 0;
     }
   }
 
