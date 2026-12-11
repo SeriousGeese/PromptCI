@@ -78,6 +78,23 @@ into the GitHub release notes when you publish, then move them under that versio
   `examples/`, a linked one, or an incomplete map keeps the old mention rule, and
   `--project-type dotnet` always wins. The repository map now records .NET solution and project
   files.
+- **Installing this repository's own package is not a package-manager mismatch (#410).**
+  `npm install @scope/pkg` (or `yarn add`, `bun add`) where every package named is one the
+  repository's own manifests declare is how a user installs the published package, as a package
+  README says, not a command for working in the repository. It no longer counts toward "Possible
+  package manager mismatch". A bare install, or one that names any other package, still counts.
+- **Link stubs resolve where instruction text is read (#410).** On a checkout without symlink
+  support, git writes a committed link as a small file that holds the target path. A file in that
+  state now reads the same as the link it stands for, at every point the scan reads it.
+  - An `@` import target that is such a stub is counted as the file it links to, not as the path
+    text (#403).
+  - A `CLAUDE.md` (or another discovered name) that links to a file the scan patterns do not cover
+    is scanned with that file's text. The file records where its text comes from in the new
+    `InstructionFile.realRelativePath`, as an alias does, so checks can resolve relative
+    references from the real file's folder (#411).
+  - A stub that dangles, names a directory, or leaves the repository is scanned as before.
+  - A one-line file that git tracks as a regular file is still read as itself.
+  - Checkouts with symlink support see no change.
 
 ## 0.5.1
 

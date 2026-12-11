@@ -4,7 +4,7 @@ import { discoverAiConfigFiles, listFiles, resolveReadableWithinRoot } from './a
 import type { AiConfigFiles } from './ai-config.js';
 import { detectProjectType, detectProjectTypeFromContent } from './project-type.js';
 import micromatch from 'micromatch';
-import { MAX_FILE_SIZE, isBinary, parseSections, scanFilesWithAliases } from './scanner.js';
+import { MAX_FILE_SIZE, isBinaryText, parseSections, scanFilesWithAliases } from './scanner.js';
 import type { ManifestData } from './manifest-consistency.js';
 import { discoverWorkspaceManifests } from './workspace-manifests.js';
 import type { WorkspaceManifest } from './workspace-manifests.js';
@@ -415,8 +415,8 @@ export function isExcludedPath(posix: string, exclude: string[]): boolean {
  * produces, under the same size/binary guards (the supply-chain detector reads
  * and reports oversized or binary skills on its own).
  */
-async function readSkillFile(repoRoot: string, relativePath: string, absPath: string): Promise<InstructionFile | undefined> {
-  return readTextFileAs(repoRoot, relativePath, absPath, 'skill');
+function readSkillFile(tree: RepoTree, relativePath: string, absPath: string): InstructionFile | undefined {
+  return readTextFileAs(tree, relativePath, absPath, 'skill');
 }
 
 /** How many unscanned import targets one scan reads at most (#272). */
@@ -434,7 +434,7 @@ const EXTERNAL_IMPORT_HOPS = 5;
  * always-loaded file imports it directly.
  */
 async function readExternalImports(
-  repoRoot: string,
+  tree: RepoTree,
   seeds: readonly InstructionFile[],
   known: ReadonlyMap<string, InstructionFile>,
   exclude: string[],
@@ -454,9 +454,9 @@ async function readExternalImports(
           continue;
         }
         if (out.length >= MAX_EXTERNAL_IMPORTS) return out;
-        // Symlink-aware: a committed link whose target leaves the repository is not read.
-        if (!resolveReadableWithinRoot(repoRoot, target)) continue;
-        const read = await readTextFileAs(repoRoot, target, path.resolve(repoRoot, target), 'unknown');
+        // Read through the tree (#410): a committed link, or its stub on a checkout without link
+        // support, reads as the file it links to, and one whose target leaves the repository is not read.
+        const read = readTextFileAs(tree, target, path.resolve(tree.root, target), 'unknown');
         if (!read) continue;
         out.push(read);
         next.push(read);
@@ -467,22 +467,21 @@ async function readExternalImports(
   return out;
 }
 
-async function readTextFileAs(
-  repoRoot: string,
+/**
+ * Read an instruction file the scanner's patterns did not discover, through the
+ * scan's tree (#410): inside the root only, under the scanner's size and binary
+ * guards, and a link stub reads as the file it links to.
+ */
+function readTextFileAs(
+  tree: RepoTree,
   relativePath: string,
   absPath: string,
   fileType: InstructionFile['fileType'],
-): Promise<InstructionFile | undefined> {
-  let buffer: Buffer;
-  try {
-    const stat = await fs.stat(resolveWithinRoot(repoRoot, relativePath));
-    if (!stat.isFile() || stat.size > MAX_FILE_SIZE) return undefined;
-    buffer = await fs.readFile(resolveWithinRoot(repoRoot, relativePath));
-  } catch {
-    return undefined;
-  }
-  if (isBinary(buffer)) return undefined;
-  const content = buffer.toString('utf-8');
+): InstructionFile | undefined {
+  const read = tree.readText(relativePath, { maxBytes: MAX_FILE_SIZE });
+  if (read.state !== 'found') return undefined;
+  const content = read.content;
+  if (isBinaryText(content)) return undefined;
   const lines = content.split('\n');
   if (content.endsWith('\n')) lines.pop();
   return {
@@ -589,7 +588,7 @@ export async function buildRepoContext(input: ScanInput): Promise<RepoContext> {
   for (const rel of aiConfig.allSkills ?? []) {
     const abs = path.resolve(repoRoot, rel);
     if (scannedPaths.has(abs)) continue;
-    const skillFile = await readSkillFile(repoRoot, rel, abs);
+    const skillFile = readSkillFile(tree, rel, abs);
     if (skillFile) onDemandFiles.push(skillFile);
   }
   onDemandFiles.sort((a, b) => a.path.localeCompare(b.path));
@@ -642,7 +641,7 @@ export async function buildRepoContext(input: ScanInput): Promise<RepoContext> {
   // nothing loads would spend the read cap on targets no context counts.
   const scannedModel = buildLoadModel(files, aliasFiles, { listed });
   const seeds = [...new Set(scannedModel.contexts.flatMap((c) => c.files))];
-  const external = await readExternalImports(repoRoot, seeds, known, input.exclude ?? []);
+  const external = await readExternalImports(tree, seeds, known, input.exclude ?? []);
   const loadExtras: LoadExtras = { ...(external.length > 0 ? { external } : {}), listed };
   const loadModel = external.length > 0 ? buildLoadModel(files, aliasFiles, loadExtras) : scannedModel;
 

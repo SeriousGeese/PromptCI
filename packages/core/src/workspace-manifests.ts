@@ -28,6 +28,8 @@ export type WorkspaceManifest = {
   /** Repo-relative POSIX directory of the package ('.' = repo root). */
   dir: string;
   name?: string;
+  /** `"private": true`: the package is never published (#410). */
+  private?: boolean;
   scripts: Record<string, string>;
   /**
    * Names from dependencies, devDependencies, peerDependencies and
@@ -153,6 +155,7 @@ export function parseWorkspaceManifest(dir: string, raw: string): WorkspaceManif
     dependencies: [...dependencies].sort(),
     versions,
     bins: binNames(obj),
+    ...(obj.private === true ? { private: true } : {}),
   };
 }
 

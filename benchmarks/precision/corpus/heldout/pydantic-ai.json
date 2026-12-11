@@ -853,6 +853,25 @@
         "tests/AGENTS.md:283",
         "tests/AGENTS.md:287"
       ]
+    },
+    {
+      "id": "conflict-8c5922803644",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "CONTRIBUTING.md says the project uses make for most commands; AGENTS.md says to avoid two slow make targets. A scoped exception, not a contradiction.",
+      "evidence": [
+        "docs/contributing.md:121-136",
+        "AGENTS.md:144-152"
+      ]
+    },
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "True size, but CONTRIBUTING.md (link to docs/contributing.md) is a human contributor guide that AGENTS.md and CLAUDE.md never mention; no agent loads it by default.",
+      "evidence": [
+        "docs/contributing.md:1"
+      ]
     }
   ]
 }

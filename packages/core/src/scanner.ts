@@ -9,6 +9,7 @@ import { RepoTree } from './repo-tree.js';
 import { hasExactCase } from './exact-case.js';
 import type { ListingCache } from './exact-case.js';
 import type { GitSymlinkOracle } from './git-symlinks.js';
+import { linkStubTarget } from './git-symlinks.js';
 import {
   SCAN_IGNORE_DIRS,
   defaultInstructionPatterns,
@@ -377,6 +378,11 @@ function textSymlinkTarget(
   return oracle.isSymlink(rel) ? target : undefined;
 }
 
+/** `{ realRelativePath }` when the text's own file is not the name it is listed under. */
+function realPathOf(real: string | undefined, listed: string | undefined): { realRelativePath?: string } {
+  return real !== undefined && real !== listed ? { realRelativePath: real } : {};
+}
+
 /** `link` as an alias of `real`: the real content and sections (parsed under the link's own path), the link's name and type. */
 function aliasOfReal(link: InstructionFile, real: InstructionFile): InstructionFile {
   return {
@@ -386,6 +392,7 @@ function aliasOfReal(link: InstructionFile, real: InstructionFile): InstructionF
     fileType: link.fileType,
     sections: parseSections(real.content, link.path, link.relativePath),
     aliasOf: real.relativePath,
+    ...realPathOf(real.realRelativePath ?? real.relativePath, link.relativePath),
   };
 }
 
@@ -430,6 +437,83 @@ export function foldTextSymlinks(files: InstructionFile[], aliases: InstructionF
   });
   for (const [rel, target] of real) out.push(aliasOfReal(byRelativePath.get(rel)!, target));
   return { files: folded, aliases: out };
+}
+
+/** `file` with `content` read in its place, every derived field rebuilt. */
+function withContent(file: InstructionFile, content: string): InstructionFile {
+  return {
+    ...file,
+    content,
+    sections: parseSections(content, file.path, file.relativePath),
+    lineCount: splitLines(content).length,
+    charCount: content.length,
+    estimatedTokens: Math.round(content.length / 4),
+  };
+}
+
+/** True when the first {@link BINARY_CHECK_BYTES} of decoded text hold a NUL: at least as many raw bytes as {@link isBinary} reads. */
+export function isBinaryText(content: string): boolean {
+  return content.slice(0, BINARY_CHECK_BYTES).includes('\0');
+}
+
+/**
+ * #410: a link stub {@link foldTextSymlinks} could not fold, because its target
+ * is not a discovered file, reads as a link does on a checkout with link
+ * support:
+ *  - the first stub (by path) to an in-repository file gets that file's text,
+ *    scanned under the link's name, as readInstructionFile does for a real link;
+ *  - a further stub to the same file is an alias of the first, as two real
+ *    links to one file are (grouped by real path in scanFilesWithAliases);
+ *  - an alias that stood for a re-read stub is rebuilt with the new text.
+ * A stub that dangles, names a directory, cycles, leaves the repository or
+ * reaches a discovered file (the fold declined it: a chain over
+ * MAX_TEXT_SYMLINK_HOPS) is left as it was: dropping a file on the index's word alone is the riskier
+ * error. Only a file git records as a link (mode 120000) is a stub; a
+ * hand-written one-line file stays a file. A hosted scan from an inventory has
+ * no index, so it has no stubs either.
+ */
+export function readUnfoldedStubs(result: ScanFilesResult, tree: RepoTree): ScanFilesResult {
+  const oracle = tree.gitSymlinks();
+  const isStub = (file: InstructionFile) =>
+    file.relativePath !== undefined && file.charCount <= MAX_TEXT_SYMLINK_CHARS + 16 &&
+    linkStubTarget(file.content) !== undefined && oracle.isSymlink(file.relativePath);
+  const stubs = result.files.filter(isStub);
+  if (stubs.length === 0) return result;
+  const stubSet = new Set(stubs);
+  const files = result.files.filter((f) => !stubSet.has(f));
+  const aliases = [...result.aliases];
+  // Resolved target (absolute, as the tree resolves it) -> the file that stands for it.
+  const byTarget = new Map<string, InstructionFile>();
+  const discovered = new Set(files.flatMap((f) => (f.relativePath !== undefined ? [path.resolve(tree.root, f.relativePath)] : [])));
+  const replaced = new Map<string, InstructionFile>();
+  for (const stub of [...stubs].sort((x, y) => x.relativePath!.localeCompare(y.relativePath!))) {
+    const rel = stub.relativePath!;
+    const found = tree.lookup(rel, { followLinkedFile: true });
+    const target = found.state === 'found' && !found.isDir && !discovered.has(found.path) ? found.path : undefined;
+    const held = target !== undefined ? byTarget.get(target) : undefined;
+    if (held) {
+      aliases.push(aliasOfReal(stub, held));
+      replaced.set(rel, held);
+      continue;
+    }
+    const read = target !== undefined ? tree.readText(rel, { maxBytes: MAX_FILE_SIZE }) : undefined;
+    if (read?.state === 'found' && !isBinaryText(read.content)) {
+      const real = path.relative(tree.root, target!).split(path.sep).join('/');
+      const file = { ...withContent(stub, read.content), ...realPathOf(real, rel) };
+      files.push(file);
+      byTarget.set(target!, file);
+      replaced.set(rel, file);
+    } else {
+      files.push(stub);
+    }
+  }
+  return {
+    files,
+    aliases: aliases.map((alias) => {
+      const real = alias.aliasOf !== undefined ? replaced.get(alias.aliasOf) : undefined;
+      return real ? aliasOfReal(alias, real) : alias;
+    }),
+  };
 }
 
 /**
@@ -586,7 +670,7 @@ export async function scanFilesWithAliases(input: ScanInput, tree?: RepoTree): P
     if (real !== null) canonicalByReal.set(real, file);
   }
 
-  const linked = foldTextSymlinks(files, aliases, repoTree.gitSymlinks());
+  const linked = readUnfoldedStubs(foldTextSymlinks(files, aliases, repoTree.gitSymlinks()), repoTree);
   linked.files.sort((a, b) => a.path.localeCompare(b.path));
   linked.aliases.sort((a, b) => a.path.localeCompare(b.path));
   return linked;
