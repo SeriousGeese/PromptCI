@@ -2081,13 +2081,20 @@ export function gitSourceRef(source: string): string | undefined {
  * `#{{ sha }}`, `@${REV}`. The command names a pin, from the run's own record; it is not a moving
  * branch. GIT_SOURCE_RE stops at `<`, so the slot is read from the text after the match.
  */
-const TEMPLATE_SLOT_RE = /^(?:<[^<>\s]{1,80}>|\{\{[^{}]{1,80}\}\}|\$\{[A-Za-z_]\w{0,60}\}|\$[A-Z_][A-Z0-9_]{1,60}\b)/;
+const TEMPLATE_SLOT_RE =
+  /^(?:<[^<>\s]{1,80}>|\{\{[^{}]{1,80}\}\}|\$\{[A-Za-z_]\w{0,60}\}|\$[A-Z_][A-Z0-9_]{1,60})(?=$|[\s&#'"`),;])/;
 
 function templateRef(text: string, g: Found): boolean {
-  const ref = gitSourceRef(g.match[0]);
-  if (ref === undefined) return false;
-  // The match may stop inside the slot ("@{{ rev }}" at the space), so read on from the ref's start.
-  return TEMPLATE_SLOT_RE.test(text.slice(g.index + g.match[0].length - ref.length));
+  const source = g.match[0];
+  if (gitSourceRef(source) === undefined) return false;
+  // Where the ref starts, as gitSourceRef reads it: after `#` (npm), else after the last `@`.
+  const hash = source.indexOf('#');
+  const fromHash = hash >= 0 && !/^(?:egg|subdirectory)=/.test(source.slice(hash + 1));
+  const noFrag = hash >= 0 ? source.slice(0, hash) : source;
+  const start = fromHash ? hash + 1 : noFrag.lastIndexOf('@') + 1;
+  // The match may stop inside the slot ("@{{ rev }}" at the space, "@<rev>" at `<`), so read on
+  // from the ref's start in the line.
+  return TEMPLATE_SLOT_RE.test(text.slice(g.index + start));
 }
 
 function isUnpinnedRemoteSpec(spec: string): boolean {

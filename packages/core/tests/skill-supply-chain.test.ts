@@ -592,6 +592,7 @@ describe('unpinned-remote-dep', () => {
     ['pip git URL without ref', 'pip install git+https://github.com/o/r.git'],
     ['pip git URL on a branch', 'pip install git+https://github.com/o/r.git@main'],
     ['a placeholder after a branch-like text', 'pip install git+https://github.com/o/r.git <rev>'],
+    ['a slot glued to a branch', 'pip install git+https://github.com/o/r.git@<x>main'],
     ['npx @latest', 'npx -y @scope/tool@latest init'],
     ['npm GitHub shorthand', 'npm install example-org/tool'],
     ['cargo --git without --rev', 'cargo install --git https://github.com/o/r'],
@@ -622,6 +623,15 @@ describe('unpinned-remote-dep', () => {
     const dir = repo();
     skill(dir, ['Run npm install and then run tests/foo.js to check.']);
     expect(scanRepo(dir)).toEqual([]);
+  });
+
+  it('reads the ref, not what follows it, in a requirements line (#412 review)', () => {
+    const dir = repo();
+    skill(dir, ['body']);
+    writeFile(dir, '.claude/skills/demo/requirements.txt',
+      'git+https://github.com/o/r@main#egg=$VAR\ngit+https://github.com/o/s@<rev>#egg=s\n');
+    const lines = scanRepo(dir).filter((i) => rule(i) === 'unpinned-remote-dep').flatMap((i) => i.locations.map((l) => l.startLine));
+    expect(lines).toEqual([1]);
   });
 
   it('flags unpinned bundled manifests and unversioned remote imports', () => {
