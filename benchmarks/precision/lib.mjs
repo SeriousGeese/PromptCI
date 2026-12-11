@@ -186,7 +186,13 @@ export function largestRepo(results, withName) {
   let total = 0;
   for (const r of results) {
     total += r.tally.all.total;
-    if (!top || r.tally.all.total > top.tally.all.total) top = r;
+    if (
+      !top ||
+      r.tally.all.total > top.tally.all.total ||
+      (r.tally.all.total === top.tally.all.total && byCodePoint(r.name, top.name) < 0)
+    ) {
+      top = r;
+    }
   }
   if (!top) return null;
   const findings = top.tally.all.total;
