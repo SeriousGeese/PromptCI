@@ -329,7 +329,7 @@ export type LoadSpan = {
   reason: LoadReason;
   /** For `import`: the file whose `@` import pulled this one in. */
   via?: InstructionFile;
-  /** Repo-relative name the agent loads it under, when that is an alias of `file`. */
+  /** Repo-relative name the agent loads it under, when that is an alias of `file` (for `import`, the name the import used). */
   loadedAs?: string;
   /** Last line read, when the agent stops part-way through the file. */
   endLine?: number;
@@ -495,9 +495,12 @@ export function buildLoadModel(
   const listedFor = (agent: AgentId, cwd: string) =>
     listings.filter((l) => l.agent === agent && inChain(l.dir, cwd)).reduce((sum, l) => sum + l.chars, 0);
 
-  // `via`, when given, records the importer of each file an `@` import pulls in, for the
-  // span provenance of the one context being built (#410).
-  const expandImports = (seed: InstructionFile[], hops: number, via?: Map<InstructionFile, InstructionFile>): InstructionFile[] => {
+  /** How an `@` import reached a file: its importer and, through a symlinked name, that name. */
+  type ImportEdge = { from: InstructionFile; as?: string };
+  // `via`, when given, records the importer of each file an `@` import pulls in, and the
+  // symlinked name the import used when it names an alias, for the span provenance of the
+  // one context being built (#410).
+  const expandImports = (seed: InstructionFile[], hops: number, via?: Map<InstructionFile, ImportEdge>): InstructionFile[] => {
     const out: InstructionFile[] = [];
     const seen = new Set<InstructionFile>(seed);
     let frontier = seed;
@@ -508,7 +511,7 @@ export function buildLoadModel(
           const t = aliasTargets.get(target);
           if (!t || seen.has(t)) continue;
           seen.add(t);
-          via?.set(t, file);
+          via?.set(t, target === fileIdPath(t) ? { from: file } : { from: file, as: target });
           out.push(t);
           next.push(t);
         }
@@ -531,21 +534,22 @@ export function buildLoadModel(
   const spansOf = (
     files: readonly InstructionFile[],
     seeds: readonly Seed[],
-    via: ReadonlyMap<InstructionFile, InstructionFile>,
+    via: ReadonlyMap<InstructionFile, ImportEdge>,
     fallbackReason: LoadReason,
   ): LoadSpan[] =>
     files.map((file) => {
       const seed = seeds.find((s) => s.real === file);
       if (seed) return { file, reason: seed.reason, ...(seed.loadedAs !== undefined ? { loadedAs: seed.loadedAs } : {}) };
-      const importer = via.get(file);
-      return importer ? { file, reason: 'import' as const, via: importer } : { file, reason: fallbackReason };
+      const edge = via.get(file);
+      if (!edge) return { file, reason: fallbackReason };
+      return { file, reason: 'import' as const, via: edge.from, ...(edge.as !== undefined ? { loadedAs: edge.as } : {}) };
     });
   const makeContext = (
     agent: AgentId | undefined,
     cwd: string,
     list: InstructionFile[],
     seeds: readonly Seed[] = [],
-    via: ReadonlyMap<InstructionFile, InstructionFile> = new Map(),
+    via: ReadonlyMap<InstructionFile, ImportEdge> = new Map(),
   ): AgentContext => {
     const unique: InstructionFile[] = [];
     const external: InstructionFile[] = [];
@@ -591,7 +595,7 @@ export function buildLoadModel(
       const rules = chainOrder(claudeRules.filter((e) => inChain(e.dir, cwd) && always(e)));
       const seed = [...memory, ...rules].map((e) => e.real);
       const seeds = [...memory.map((e) => seedOf(e, memoryReason)), ...rules.map((e) => seedOf(e, 'rule'))];
-      const via = new Map<InstructionFile, InstructionFile>();
+      const via = new Map<InstructionFile, ImportEdge>();
       const ctx = makeContext('claude-code', cwd, [...seed, ...expandImports(seed, CLAUDE_IMPORT_HOPS, via)], seeds, via);
       contexts.push(ctx);
       for (const f of ctx.files) sessionFiles.add(f);
@@ -677,7 +681,7 @@ export function buildLoadModel(
       const seedEntries = chainOrder(geminiFiles.filter((e) => inChain(e.dir, cwd)));
       const seed = seedEntries.map((e) => e.real);
       const seeds = seedEntries.map((e) => seedOf(e, 'memory'));
-      const via = new Map<InstructionFile, InstructionFile>();
+      const via = new Map<InstructionFile, ImportEdge>();
       const ctx = makeContext('gemini-cli', cwd, [...seed, ...expandImports(seed, GEMINI_IMPORT_HOPS, via)], seeds, via);
       contexts.push(ctx);
       for (const f of ctx.files) sessionFiles.add(f);

@@ -80,6 +80,17 @@ describe('#410 load spans: each file in a context says why it is there', () => {
     ]);
   });
 
+  it('names the symlinked name an @ import used, while the span holds the real file', () => {
+    const real = file('shared/rules.md', '# Rules\n\nRun tests.\n', 'docs');
+    const link = file('docs/rules.md', real.content, 'docs', 'shared/rules.md');
+    const claude = file('CLAUDE.md', '# Project\n\n@docs/rules.md\n', 'claude');
+    const gemini = file('GEMINI.md', '# Project\n\n@shared/rules.md\n', 'gemini');
+    const model = buildLoadModel([real, claude, gemini], [link]);
+    expect(spanOf(model, 'claude-code', '')).toContainEqual({ file: 'shared/rules.md', reason: 'import', via: 'CLAUDE.md', loadedAs: 'docs/rules.md' });
+    // Imported by its own name: no loadedAs.
+    expect(spanOf(model, 'gemini-cli', '')).toContainEqual({ file: 'shared/rules.md', reason: 'import', via: 'GEMINI.md' });
+  });
+
   it('names, in each context, the importer that context loads', () => {
     const shared = file('docs/shared.md', '# Shared\n\nShared rules.\n', 'docs');
     const a = file('packages/a/CLAUDE.md', '# A\n\n@../../docs/shared.md\n', 'claude');
