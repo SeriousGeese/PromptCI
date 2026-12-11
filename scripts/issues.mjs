@@ -45,6 +45,15 @@ import {
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+function repoPath(input) {
+  const resolved = path.resolve(ROOT, input);
+  const relative = path.relative(ROOT, resolved);
+  if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+    throw new Error(`output path must stay inside the repository: ${input}`);
+  }
+  return resolved;
+}
+
 function parseArgs(argv) {
   const [cmd, ...rest] = argv;
   const opts = { cmd, nums: [] };
@@ -157,8 +166,8 @@ function fetchContext(repo) {
       .filter(Boolean)
       .map((l) => l.split('\trefs/heads/')[1])
       .filter((b) => b && b !== 'main');
-  } catch {
-    process.stderr.write('warning: could not list remote branches; the branch check was skipped\n');
+  } catch (error) {
+    throw new Error(`could not list remote branches: ${firstLine(error)}`);
   }
   return { prs, branches };
 }
@@ -405,9 +414,9 @@ function cmdHandoff(opts) {
     return 0;
   }
   const date = new Date().toISOString().slice(0, 10);
-  const file = opts.out ? path.resolve(opts.out) : path.join(ROOT, '.handoffs', handoffFileName(date, opts.nums));
+  const file = opts.out ? repoPath(opts.out) : path.join(ROOT, '.handoffs', handoffFileName(date, opts.nums));
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, md);
+  fs.writeFileSync(file, md, { flag: 'wx' });
   console.log(file);
   console.log('Fill the TODO(writer) sections before handing it over.');
   return 0;
