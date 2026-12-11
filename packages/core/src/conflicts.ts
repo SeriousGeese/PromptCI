@@ -26,6 +26,7 @@ import type { LoadModel } from './load-model.js';
 import { isOnDemandFileType } from './types.js';
 import { UNSCORED_TAG } from './health-score.js';
 import { isReleaseFact, numberInSamePhrase } from './version-mention.js';
+import { isRule, sentenceRoles, type RoledSentence } from './sentence-roles.js';
 
 /**
  * #270: why two files that disagree are not a contradiction one agent sees, or
@@ -1665,34 +1666,72 @@ const COMPETING_PAIRS: CompetingPairDef[] = [
   { termA: 'gorm', termB: 'sqlx', dimension: 'Go data-access library' },
 ];
 
-/** Directive verbs signalling a technology is being actively recommended. */
-const TECH_DIRECTIVE_RE = /\b(?:use|prefer|always|must|should|follow|rely\s+on|stick\s+to|require)\b/i;
-
 /**
- * C5: a directive verb and the tech term must co-occur, but requiring them on
- * the exact SAME physical line missed two common layouts:
- *   - a hard line-wrap ("Use\nZustand for all state")
- *   - a heading naming the term with the directive on the very next line
- *     ("## Zustand\nUse this for all state management.")
- * Checking each line AND each pair of adjacent lines joined by a space covers
- * both without needing full logical-line/paragraph segmentation — this is a
- * boolean co-occurrence check, not subject extraction, so the lower-fidelity
- * join is a safe, low-risk fit.
+ * #412: how a file mentions a competing term, read sentence by sentence through the sentence-role
+ * layer. A mention counts only in a sentence that makes a claim (not a heading, table cell, example,
+ * reference or prohibition) and only outside code spans, quotations and link text: "`--kebab-case`
+ * flag", "the `PascalCase` story title" and "do not use Redux" name the term without choosing it.
+ * 'rule' when one such sentence is a rule (directive or conditional), else 'mention', else null.
+ * For a file-naming pair the sentence must be about files: "kebab-case files" and "PascalCase
+ * classes" are compatible conventions for different things.
  */
-function hasDirectiveNearTerm(content: string, termRe: RegExp): boolean {
-  const lines = content.split('\n').map((l) => l.trim());
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    if (termRe.test(line) && TECH_DIRECTIVE_RE.test(line)) return true;
-
-    const next = lines[i + 1];
-    if (line && next) {
-      const joined = `${line} ${next}`;
-      if (termRe.test(joined) && TECH_DIRECTIVE_RE.test(joined)) return true;
+function termUse(file: InstructionFile, termRe: RegExp, aboutFiles: boolean): 'rule' | 'mention' | null {
+  if (!termRe.test(file.content)) return null;
+  const roles = sentenceRoles(file.content);
+  const blocks = roles.layer.blocks;
+  let found: 'mention' | null = null;
+  // "## Zustand" over "Use this for all client state.": the heading names what the first sentence
+  // under it chooses.
+  let heading: RoledSentence | null = null;
+  // "Use these libraries:" over "- Zustand": each list item completes the rule.
+  let listLead = false;
+  for (const s of roles.sentences) {
+    const block = blocks[s.block]!;
+    if (block.kind !== 'list-item') listLead = false;
+    if (s.role === 'heading') {
+      heading = termRe.test(s.text) && termOutsideSpans(s, termRe) ? s : null;
+      continue;
     }
+    const fromHeading = heading;
+    heading = null;
+    const inList = listLead && block.kind === 'list-item';
+    if (block.kind === 'paragraph' && isRule(s) && s.directive?.polarity !== 'dont' && /:\s*$/.test(s.text)) listLead = true;
+    if (COMPETING_NO_CLAIM_ROLES.has(s.role)) continue;
+    // "Never use Redux; use Zustand": the prohibition's own clause names the term without choosing
+    // it, the clause after it chooses.
+    const from = s.directive?.polarity === 'dont' ? positiveClauseStart(s.text) : 0;
+    if (from < 0) continue;
+    const named = termOutsideSpans(s, termRe, from);
+    if (!named && !fromHeading) continue;
+    if (aboutFiles && !FILE_NAMING_RE.test(s.text) && !(fromHeading && FILE_NAMING_RE.test(fromHeading.text))) continue;
+    if (isRule(s) || (named && inList)) return 'rule';
+    if (named) found = 'mention';
   }
+  return found;
+}
 
+/** Where the clause after a prohibition starts ("; use …", ", but use …", "instead, …"), or -1. */
+function positiveClauseStart(text: string): number {
+  const m = /;\s*|,?\s+(?:but|instead)\b,?\s*|,\s*(?=(?:use|prefer|choose|pick)\b)/i.exec(text);
+  if (!m) return -1;
+  const start = m.index + m[0].length;
+  return /\b(?:not|never|don['’]?t|avoid|no)\b/i.test(text.slice(start)) ? -1 : start;
+}
+
+const COMPETING_NO_CLAIM_ROLES = new Set(['heading', 'table-cell', 'example', 'reference', 'question']);
+const FILE_NAMING_RE = /\b(?:file\s*names?|filenames?|files?|director(?:y|ies)|folders?|file\s+paths?)\b/i;
+
+/** Whether `termRe` matches `s.text` at or after `from`, outside its code spans, quotations and link text. */
+function termOutsideSpans(s: RoledSentence, termRe: RegExp, from = 0): boolean {
+  const re = new RegExp(termRe.source, 'gi');
+  re.lastIndex = from;
+  const spans = [...s.codeSpans, ...s.quoteSpans, ...s.linkSpans];
+  for (let m = re.exec(s.text); m; m = re.exec(s.text)) {
+    const start = m.index;
+    const end = start + m[0].length;
+    if (!spans.some(([a, b]) => start < b && a < end)) return true;
+    if (m[0].length === 0) re.lastIndex++;
+  }
   return false;
 }
 
@@ -1710,15 +1749,16 @@ export function detectCompetingTechConflicts(files: InstructionFile[], model: Lo
 
   const issues: PromptCiIssue[] = [];
   const reported = new Set<string>();
-  const strippedContentByPath = new Map(files.map((f) => [f.path, stripCodeBlocks(f.content)]));
-  const searchableContent = (file: InstructionFile) => strippedContentByPath.get(file.path) ?? file.content;
 
   for (const pair of COMPETING_PAIRS) {
     const reA = competingTermRegex(pair.termA);
     const reB = competingTermRegex(pair.termB);
+    const aboutFiles = pair.dimension === 'file naming convention';
 
-    const filesWithA = files.filter((f) => reA.test(searchableContent(f)));
-    const filesWithB = files.filter((f) => reB.test(searchableContent(f)));
+    const usesA = new Map(files.map((f) => [f, termUse(f, reA, aboutFiles)] as const));
+    const usesB = new Map(files.map((f) => [f, termUse(f, reB, aboutFiles)] as const));
+    const filesWithA = files.filter((f) => usesA.get(f) !== null);
+    const filesWithB = files.filter((f) => usesB.get(f) !== null);
 
     if (filesWithA.length === 0 || filesWithB.length === 0) continue;
 
@@ -1731,8 +1771,8 @@ export function detectCompetingTechConflicts(files: InstructionFile[], model: Lo
     if (fullyOverlapping) continue;
 
     // At least one mention must be in a directive context to reduce noise.
-    const hasDirectiveA = filesWithA.some((f) => hasDirectiveNearTerm(searchableContent(f), reA));
-    const hasDirectiveB = filesWithB.some((f) => hasDirectiveNearTerm(searchableContent(f), reB));
+    const hasDirectiveA = filesWithA.some((f) => usesA.get(f) === 'rule');
+    const hasDirectiveB = filesWithB.some((f) => usesB.get(f) === 'rule');
     if (!hasDirectiveA && !hasDirectiveB) continue;
 
     const pairKey = [pair.termA.toLowerCase(), pair.termB.toLowerCase()].sort().join('|');
