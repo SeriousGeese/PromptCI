@@ -405,24 +405,8 @@ describe('runReviewDiff CLI command', () => {
     expect(exitCode).toBeUndefined();
   });
 
-  it('rejects an invalid --fail-on value before scanning', async () => {
-    await initRepo(tmpDir);
-    await writeFiles(tmpDir, { 'CLAUDE.md': '## Rules\n' });
-    commitAll(tmpDir, 'base');
-
-    await expect(
-      runReviewDiff({
-        baseBranch: 'main',
-        scanPath: tmpDir,
-        json: false,
-        failOnRegression: false,
-        failOn: 'blocker' as never,
-      }),
-    ).rejects.toThrow('process.exit(1)');
-
-    expect(exitCode).toBe(1);
-    expect(stderrOutput).toContain('invalid --fail-on value "blocker"');
-  });
+  // An invalid --fail-on value is rejected by Commander (.choices() in cli.ts)
+  // before runReviewDiff runs; cli-e2e.test.ts covers it through the binary.
 
   it('removes the temporary worktrees even when a gate fails the run', async () => {
     await initRepo(tmpDir);

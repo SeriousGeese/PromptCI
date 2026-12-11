@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { Command } from 'commander';
-import { runScan } from './commands/scan.js';
+import { Command, Option } from 'commander';
+import { runScan, FORMAT_VALUES, SEVERITY_VALUES } from './commands/scan.js';
 import { runScore } from './commands/score.js';
 import { runInit } from './commands/init.js';
 import { runFix } from './commands/fix.js';
@@ -10,6 +10,7 @@ import { runDoctor } from './commands/doctor.js';
 import { runBadge } from './commands/badge.js';
 import { runReport } from './commands/report.js';
 import { getNewVersionNotice } from './commands/version-notice.js';
+import { registerCompletionCommand } from './commands/completion.js';
 
 // Single source of truth for the version: esbuild resolves this require at
 // build time and inlines package.json into the CJS bundle, so --version and
@@ -19,7 +20,7 @@ import { getNewVersionNotice } from './commands/version-notice.js';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { version: VERSION } = require('../package.json') as { version: string };
 
-const program = new Command();
+export const program = new Command();
 
 program
   .name('promptci')
@@ -41,9 +42,11 @@ program
   .description('Scan instruction files and generate a health report')
   .option('--path <dir>', 'target directory to scan (default: current directory)')
   .option('--json', 'print JSON report to stdout (report files are still written: to .promptci/, or to the --output paths)')
-  .option(
-    '--format <format>',
-    'output format for stdout and the extra report file: json or sarif (default: human-readable summary; markdown/JSON reports are always written)',
+  .addOption(
+    new Option(
+      '--format <format>',
+      'output format for stdout and the extra report file: json or sarif (default: human-readable summary; markdown/JSON reports are always written)',
+    ).choices(FORMAT_VALUES),
   )
   .option(
     '--output <file>',
@@ -53,15 +56,19 @@ program
     '--json-output <file>',
     'write the JSON report to this path (default: <output>.json with --output, else .promptci/report.json)',
   )
-  .option(
-    '--fail-on <severity>',
-    'exit non-zero if any issue meets or exceeds this severity (info|warning|high|critical)',
+  .addOption(
+    new Option(
+      '--fail-on <severity>',
+      'exit non-zero if any issue meets or exceeds this severity (info|warning|high|critical)',
+    ).choices(SEVERITY_VALUES),
   )
   .option('--baseline <path>', 'load baseline from file (relative to scan path)')
   .option('--update-baseline', 'run scan and write result as the new baseline')
-  .option(
-    '--fail-on-new <severity>',
-    'exit non-zero only if NEW issues (not in baseline) meet this threshold; requires --baseline',
+  .addOption(
+    new Option(
+      '--fail-on-new <severity>',
+      'exit non-zero only if NEW issues (not in baseline) meet this threshold; requires --baseline',
+    ).choices(SEVERITY_VALUES),
   )
   .option('--fail-on-budget', 'exit non-zero if any context bloat issue is found')
   .option('--context-budget <chars>', 'override total context budget (in characters)')
@@ -155,9 +162,11 @@ program
   .option('--path <dir>', 'target directory (default: current directory)')
   .option('--json', 'print structured comparison JSON to stdout')
   .option('--fail-on-regression', 'exit non-zero if score decreases or new issues are introduced')
-  .option(
-    '--fail-on <severity>',
-    'exit non-zero if any issue on this branch is at or above severity (info/warning/high/critical)',
+  .addOption(
+    new Option(
+      '--fail-on <severity>',
+      'exit non-zero if any issue on this branch is at or above severity (info/warning/high/critical)',
+    ).choices(SEVERITY_VALUES),
   )
   .option(
     '--working-tree',
@@ -267,11 +276,14 @@ contextCommand
     await runContextOptimize({ scanPath: opts.path, dryRun: opts.dryRun, write: opts.write });
   });
 
+registerCompletionCommand(program);
+
 // Commands that must stay fully offline and write nothing. The update probe is
 // the CLI's only network touch (and writes ~/.promptci/update-check.json), so
 // it never runs for these. `report` builds a feedback URL and must not touch
-// the network at all (#413).
-const OFFLINE_COMMANDS = new Set(['score', 'report']);
+// the network at all (#413). `completion` prints a script that a shell profile
+// evaluates on every start (#467).
+const OFFLINE_COMMANDS = new Set(['score', 'report', 'completion']);
 
 async function main(): Promise<void> {
   // Start the best-effort update check once the command is known, so its
@@ -290,7 +302,11 @@ async function main(): Promise<void> {
   if (message) process.stderr.write(message);
 }
 
-main().catch((err: unknown) => {
-  console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
-  process.exit(1);
-});
+// Run only as the entry point: tests import `program` to walk the real command
+// tree (#467) and must not start a scan by doing so.
+if (require.main === module) {
+  main().catch((err: unknown) => {
+    console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  });
+}

@@ -66,8 +66,19 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # The completion scripts (#467) are checked by their own shells during
+      # Test. bash and pwsh ship on the runner image; zsh and fish do not, and
+      # apt is the cheapest way to get them (no third-party action to pin).
+      - name: Install zsh and fish
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends zsh fish
+
+      # PROMPTCI_REQUIRE_SHELLS turns "shell not on PATH, check skipped" into a
+      # failure here, so a runner image that drops a shell cannot quietly stop
+      # the syntax checks.
       - name: Test
         run: pnpm test
+        env:
+          PROMPTCI_REQUIRE_SHELLS: bash,zsh,fish,powershell
 
       # @promptci/core is bundled into cli.cjs as a frozen esbuild snapshot
       # (core is a devDependency of cli, not a runtime one), so nothing on

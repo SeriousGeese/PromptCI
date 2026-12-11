@@ -83,6 +83,9 @@ promptci doctor --path <dir>                # check a specific directory
 # Setup
 promptci init                               # create .promptci/config.json and add the .promptci/ ignore rules
 
+# Shell completion (prints a script; writes nothing, no network)
+promptci completion <shell>                 # bash, zsh, fish or powershell (see below for the profile line)
+
 promptci --version
 promptci --help
 ```
@@ -337,6 +340,39 @@ Nothing is sent: the command makes no network request (not even the daily versio
 writes no files. `--open` hands the URL to your system's browser opener; if none is available,
 the printed URL still works. Review the form, remove anything private, and submit it only if you
 want to.
+
+## `completion`: tab completion for your shell
+
+`promptci completion <shell>` prints a completion script for `bash`, `zsh`, `fish` or
+`powershell`. Add the line for your shell to its profile, then open a new shell:
+
+```bash
+# bash: in ~/.bashrc
+eval "$(promptci completion bash)"
+
+# zsh: in ~/.zshrc, after compinit
+source <(promptci completion zsh)
+
+# fish: in ~/.config/fish/config.fish
+promptci completion fish | source
+
+# PowerShell: in $PROFILE
+promptci completion powershell | Out-String | Invoke-Expression
+```
+
+The line needs `promptci` on your `PATH`, so it suits a global install
+(`npm install -g @promptci/cli`).
+
+The script is generated from the CLI's own command tree each time the line runs, so it always
+matches the installed version: it completes commands (including nested ones such as
+`context analyze`), flags, and the fixed values an option declares: the severities after
+`--fail-on` and `--fail-on-new`, and `json` or `sarif` after `--format`. An option that takes a
+free value, such as `--path <dir>`, completes file names.
+
+The script is static. The shell never runs `promptci` when you press tab, and values that depend
+on your repository (finding ids, model names from your config) are not completed. Printing it
+writes no files, makes no network request and skips the new-version notice. An unknown shell name
+exits 1 and lists the supported ones.
 
 ## `severityThreshold` config key
 

@@ -16,12 +16,6 @@ import {
   renderReviewDiffSummary,
 } from '../github-output.js';
 
-const SEVERITY_VALUES: IssueSeverity[] = ['info', 'warning', 'high', 'critical'];
-
-function isValidSeverity(v: string): v is IssueSeverity {
-  return (SEVERITY_VALUES as string[]).includes(v);
-}
-
 async function pathExists(p: string): Promise<boolean> {
   try {
     await fs.access(p);
@@ -108,13 +102,8 @@ export async function runReviewDiff(options: ReviewDiffOptions): Promise<void> {
   const rawPath = options.scanPath ?? process.cwd();
   const resolvedPath = path.resolve(rawPath);
 
-  // Validate before the two scans and the temporary worktrees, not after them.
-  if (options.failOn !== undefined && !isValidSeverity(options.failOn)) {
-    console.error(
-      `Error: invalid --fail-on value "${options.failOn}". Must be one of: ${SEVERITY_VALUES.join(', ')}`,
-    );
-    process.exit(1);
-  }
+  // --fail-on is validated by Commander (.choices() in cli.ts), before the two
+  // scans and the temporary worktrees.
 
   // 1. Verify git repository and locate its root
   let repoRoot: string;

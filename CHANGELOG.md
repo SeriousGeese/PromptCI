@@ -24,6 +24,20 @@ into the GitHub release notes when you publish, then move them under that versio
   id, detectors, categories, default severity, scored or hint status and agents, and `findRule` to
   resolve a finding id to its entry. [Docs/detector-catalog.md](Docs/detector-catalog.md) lists
   every check from it. Metadata only: scan output is unchanged.
+- **`promptci completion <shell>` prints a tab-completion script (#467).** `bash`, `zsh`, `fish`
+  and `powershell` are supported; `promptci completion --help` and
+  [Docs/cli-reference.md](Docs/cli-reference.md) give the line to add to each shell's profile. The
+  script is generated from the command tree when the line runs, so it completes every command
+  (nested ones too), flag and declared fixed value of the installed version. It is static: the shell
+  never runs `promptci` on tab, and printing it writes nothing and makes no network request.
+- **`--format`, `--fail-on` and `--fail-on-new` declare their values; help and error wording change
+  (#467).** `scan --format`, `scan --fail-on`, `scan --fail-on-new` and `review-diff --fail-on`
+  accept exactly the values they did before, and completion now offers them. `--help` lists them
+  after the description, as `(choices: "info", "warning", "high", "critical")`. An invalid value
+  still exits 1 before any work is done, but the message is now Commander's: `error: option
+  '--fail-on <severity>' argument 'blocker' is invalid. Allowed choices are info, warning, high,
+  critical.` where it used to read `Error: invalid --fail-on value "blocker". Must be one of: info,
+  warning, high, critical`. A script that matches on the old text needs updating.
 - **Directive conflicts are unscored hints, warning at most (#412).** "Possible conflicting
   instruction" findings no longer count toward the health score and are never reported at high:
   no labelled precision-corpus set holds a conflict judged right, so their precision is not yet

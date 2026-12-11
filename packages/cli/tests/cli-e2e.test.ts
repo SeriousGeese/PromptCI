@@ -164,6 +164,75 @@ describe('scan --fail-on (CLI layer)', () => {
     const { status, stderr } = cli(['scan', '--path', BASIC_FIXTURE, '--fail-on', 'blocker']);
     expect(status).toBe(1);
     expect(stderr).toContain('invalid');
+    expect(stderr).toContain("'blocker'");
+    expect(stderr).toContain('info, warning, high, critical');
+  });
+});
+
+// ── fixed-value options are declared with .choices() (#467) ────────────────────
+//
+// These replace the unit tests of the hand validation that runScan and
+// runReviewDiff used to carry: Commander now rejects the value before either
+// runs, so the binary is the layer that can show it.
+
+describe('fixed-value options reject anything outside their choices', () => {
+  // A directory that is neither a git repository nor a scan target: a command
+  // that got as far as doing work would complain about that instead.
+  let empty: string;
+  beforeAll(() => {
+    empty = fs.mkdtempSync(path.join(os.tmpdir(), 'promptci-e2e-choices-'));
+    return () => fs.rmSync(empty, { recursive: true, force: true });
+  });
+
+  const SEVERITIES = 'info, warning, high, critical';
+  const INVALID: Array<{ name: string; args: string[]; value: string; allowed: string }> = [
+    { name: 'scan --format', args: ['scan', '--format', 'yaml'], value: 'yaml', allowed: 'json, sarif' },
+    { name: 'scan --fail-on', args: ['scan', '--fail-on', 'blocker'], value: 'blocker', allowed: SEVERITIES },
+    {
+      name: 'scan --fail-on-new',
+      args: ['scan', '--baseline', '.promptci/baseline.json', '--fail-on-new', 'extreme'],
+      value: 'extreme',
+      allowed: SEVERITIES,
+    },
+    { name: 'review-diff --fail-on', args: ['review-diff', '--fail-on', 'blocker'], value: 'blocker', allowed: SEVERITIES },
+  ];
+
+  for (const c of INVALID) {
+    it(`${c.name}: an invalid value exits 1, lists the allowed values and does no work`, () => {
+      const { status, stdout, stderr } = cli([...c.args, '--path', empty]);
+      expect(status).toBe(1);
+      expect(stderr).toContain(`'${c.value}'`);
+      expect(stderr).toContain(`Allowed choices are ${c.allowed}.`);
+      expect(stderr.trim().split('\n')).toHaveLength(1);
+      expect(stdout).toBe('');
+      expect(fs.readdirSync(empty)).toEqual([]);
+    });
+  }
+
+  it('every allowed value is still accepted', () => {
+    for (const severity of ['info', 'warning', 'high', 'critical']) {
+      for (const args of [
+        ['scan', '--path', BASIC_FIXTURE, '--fail-on', severity],
+        ['scan', '--path', BASIC_FIXTURE, '--baseline', '.promptci/no-such-baseline.json', '--fail-on-new', severity],
+        ['review-diff', '--path', empty, '--fail-on', severity],
+      ]) {
+        expect(cli(args).stderr, args.join(' ')).not.toContain('Allowed choices');
+      }
+    }
+    for (const format of ['json', 'sarif']) {
+      const { status, stderr } = cli(['scan', '--path', BASIC_FIXTURE, '--format', format]);
+      expect(stderr).not.toContain('Allowed choices');
+      expect(status).toBe(0);
+    }
+  });
+
+  it('--help lists the choices', () => {
+    const scan = cli(['scan', '--help']).stdout.replace(/\s+/g, ' ');
+    expect(scan).toContain('(choices: "json", "sarif")');
+    expect(scan.split('(choices: "info", "warning", "high", "critical")')).toHaveLength(3);
+    expect(cli(['review-diff', '--help']).stdout.replace(/\s+/g, ' ')).toContain(
+      '(choices: "info", "warning", "high", "critical")',
+    );
   });
 });
 
