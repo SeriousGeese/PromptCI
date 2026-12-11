@@ -723,8 +723,8 @@ function commandSnippets(text) {
   let inComment = false;
   lines(text).forEach((l, idx) => {
     const n = idx + 1;
-    if (inComment) { if (l.includes('-->')) inComment = false; return; }
-    if (!inFence && /<!--/.test(l) && !/-->/.test(l)) { inComment = true; return; }
+    if (inComment) { if (/--!?>/.test(l)) inComment = false; return; }
+    if (!inFence && /<!--/.test(l) && !/--!?>/.test(l)) { inComment = true; return; }
     const fence = /^\s*(`{3,}|~{3,})/.exec(l);
     if (fence) {
       if (!inFence) { inFence = fence[1][0]; fenceCd = undefined; afterClone = false; }
