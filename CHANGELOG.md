@@ -47,25 +47,28 @@ into the GitHub release notes when you publish, then move them under that versio
 - **Fewer false dead-reference findings on unseen repositories (#387).** A check on five repositories
   the detector had never been tuned against found 22 of 23 findings wrong. Each shape below now
   stays silent; its near miss is still reported:
-  - a link to a lone page name behind `./` or `../` inside a ```` ```markdown ```` fence, or written
-    whole in a code span (`` `[Panel](./panel.md)` ``), is example syntax for another page, whose
-    directory the file does not say. A target that spells out directories (`./docs/guide.md`), and
-    a link in any other fence or in prose, is still checked;
-  - a list item that opens with a code span under a heading such as "Do Not Modify" or "Out of
-    scope" names a file to leave alone. An item there that opens with words ("Regenerate with
-    `scripts/gen.sh`"), and the same wording in a body sentence ("a manual edit is overwritten"),
+  - a link to a lone page name behind one `./` or `../` inside a ```` ```markdown ```` fence, or in
+    a code span holding nothing but the link (`` `[Panel](./panel.md)` ``), is example syntax for
+    another page, whose directory the file does not say. A target that spells out directories
+    (`./docs/guide.md`), a link in a longer code span, and a link in any other fence or in prose,
     is still checked;
-  - a bare list of four or more AI tool instruction-file names (`AGENT.md`, `GEMINI.md`, ...) says
-    which files a tool reads. A list whose items describe the repository's own files is checked;
-  - a bare file name in the same sentence as a `node_modules/` or gitignored directory ("read the
-    docs in `node_modules/pkg/docs/` (start with `intro.md` there)") is a file inside it, present
-    only after install or a build. A name in the next sentence, or beside a committed directory, is
-    checked;
+  - the code spans that open a list item under a heading such as "Do Not Modify" or "Out of scope"
+    ("- `CHANGELOG.md`, `README.md` at the root") name files to leave alone. A later span on the
+    item, an item there that opens with words ("Regenerate with `scripts/gen.sh`"), and the same
+    wording in a body sentence ("a manual edit is overwritten"), are still checked;
+  - a bare list of five or more AI tool instruction-file names (`AGENT.md`, `GEMINI.md`, ...) at one
+    indent says which files a tool reads. A list whose items describe the repository's own files
+    is checked;
+  - a bare file name that follows a `node_modules/...` directory, or a gitignored directory written
+    with a trailing `/`, in the same clause ("read the docs in `node_modules/pkg/docs/` (start with
+    `intro.md` there)") is a file inside it, present only after install or a build. A name in the
+    next sentence or clause (after `;` or ", then"), before the directory, or beside a committed
+    directory, is checked;
   - a code-span path written relative to the import package the file's own `pyproject.toml`
-    declares (hatch `packages`, poetry `packages`, setuptools `package-dir` or `packages.find`)
-    resolves when exactly one declared package has the whole path: `lib/x.py` in the root
-    CLAUDE.md for `src/pkg/lib/x.py`. A path only a nested or sibling package has, or one two
-    declared packages both have, is still reported.
+    declares (hatch `packages`, poetry `packages`, or a package with an `__init__.py` under a
+    setuptools `package-dir` or `packages.find` root) resolves when exactly one declared package
+    has the whole path: `lib/x.py` in the root CLAUDE.md for `src/pkg/lib/x.py`. A path only a
+    nested or sibling package has, or one two declared packages both have, is still reported.
 
 - **Fewer false Node.js version findings (#380).** The `engines.node` check and the Node.js rows of
   the version-conflict check now read a version the same way:

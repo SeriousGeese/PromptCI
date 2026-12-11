@@ -30,12 +30,14 @@ A table of contents entry looks like this:
 ```
 
 - See [the panel page](./panel-page.md) for details.
+- A longer span such as `open [notes](./span-notes.md) first` is not bare link syntax.
 
 ## Out of scope (Do Not Modify)
 
 - `HISTORY.md` and `LICENSE-NOTES.md` at the repository root
 - `CLAUDE.md`, `GEMINI.md`, or other tool instruction files
 - Regenerate the reference pages with `scripts/regen-pages.sh` instead.
+- `HISTORY.md` is generated; run `scripts/make-history.sh` to refresh it.
 
 ## Resolves: recognised instruction files
 
@@ -66,12 +68,14 @@ The editor recognises these rule files, in priority order:
 - When the kit misbehaves, read the docs in `node_modules/@acme/kit/docs/`
   (start with `kit-intro.md` and
   `kit-map.md` there).
-- The site builds into `generated/site/`; open `gen-index.md` to check it.
+- The site builds into `generated/site/` (open `gen-index.md` there to check it).
 
 ## Still broken: names outside such a sentence
 
 - Read the docs in `node_modules/@acme/kit/docs/`. Then update `kit-notes.md`.
-- The scripts live in `tools/scripts/`; `tools-notes.md` lists them.
+- The scripts live in `tools/scripts/` (see `tools-notes.md` there).
+- Never edit `generated/site/`; change `gen-config.md` instead.
+- Update `gen-changes.md`, then rebuild `generated/site/`.
 
 ## Resolves: paths relative to the declared package
 

@@ -51,7 +51,7 @@ import type { Lookup } from './repo-tree.js';
 import { forwardIndexOf } from './linear-text.js';
 import {
   alternativeFileNames,
-  denyListLines,
+  denyListEntries,
   hasDotTwin,
   hasTemplateSegment,
   imperativeCreationTarget,
@@ -838,7 +838,7 @@ function collectRefs(
     if (fenceLines[line - 1]?.inFence) return true;
     return (backticksBefore(index) - backticksBefore(lineOffsets[line - 1] ?? 0)) % 2 === 1;
   };
-  const pushLink = (ref: string, evidence: string, index: number, linkRaw?: string): void => {
+  const pushLink = (ref: string, evidence: string, index: number, linkRaw?: string, linkEnd?: number): void => {
     if (!ref || isExternalRef(ref)) return;
     const line = lineForOffset(lineOffsets, index);
     // pcic-oonz: a link written inside a fence or a code span is sample text.
@@ -852,15 +852,18 @@ function collectRefs(
       indentedLines[line - 1] === true ||
       inRanges(commentRanges, index);
     // #387: link SYNTAX shown as an example of Markdown, in a ```markdown fence or
-    // as a whole `[label](./x.md)` code span, belongs to the page it is an
-    // example of. A lone page name behind `./` or `../` is relative to that
-    // page, whose directory the instruction file does not say, so it cannot be
-    // judged from here. A target that spells out directories
-    // (`./docs/runbook.md`, `docs/guide.md`) names this repository's layout and
-    // is still checked (pcic-oonz), as is a link in any other fence.
+    // as a code span holding nothing but `[label](./x.md)`, belongs to the page
+    // it is an example of. A lone page name behind one `./` or `../` is relative
+    // to that page, whose directory the instruction file does not say, so it
+    // cannot be judged from here. A target that spells out directories
+    // (`./docs/runbook.md`, `../../x.md`, `docs/guide.md`) names this
+    // repository's layout and is still checked (pcic-oonz), as is a link in any
+    // other fence or inside a longer code span.
     if (
-      /^(?:\.\.?\/)+[^/\\]+$/.test(ref) &&
-      (fence?.inFence === true ? MARKDOWN_FENCE_LANGS.has(fence.lang) : inCode(index))
+      /^\.\.?\/[^/\\]+$/.test(ref) &&
+      (fence?.inFence === true
+        ? MARKDOWN_FENCE_LANGS.has(fence.lang)
+        : linkEnd !== undefined && content[index - 1] === '`' && content[linkEnd] === '`')
     ) {
       return;
     }
@@ -875,7 +878,7 @@ function collectRefs(
   for (const link of markdownLinks(content)) {
     if (link.index >= 2 && content[link.index - 2] === '[' && content[link.index - 1] === '!') continue;
     const raw = link.target;
-    pushLink(stripFragment(stripLinkTitle(raw)), `[...](${raw})`, link.index, raw);
+    pushLink(stripFragment(stripLinkTitle(raw)), `[...](${raw})`, link.index, raw, link.index + link.text.length);
   }
 
   for (const link of nestedMarkdownLinks(content)) {
@@ -1045,13 +1048,13 @@ function collectRefs(
   const absentByLine = new Map<number, string[]>();
   // #387: per occurrence, never file-wide: the same name cited elsewhere is still checked.
   const inFenceByLine = fenceLines.map((l) => l.inFence);
-  const denyLines = denyListLines(contentLines, inFenceByLine);
+  const denyEntries = denyListEntries(contentLines, inFenceByLine);
   const recognisedNames = recognisedNameListEntries(contentLines, inFenceByLine);
   return found.filter(({ ref, line, codeSpan }) => {
     if (templatedOutputs.has(ref)) return false;
     // A file under a "Do Not Modify" / "Out of scope" heading is one to leave
     // alone; when it is absent, no agent is sent to look for it.
-    if (codeSpan && denyLines.has(line)) return false;
+    if (codeSpan && denyEntries.has(`${line}:${ref}`)) return false;
     // A bare list of tool instruction-file names says which files a tool reads.
     if (codeSpan && recognisedNames.has(`${line}:${ref.replace(/^\.\//, '')}`)) return false;
     if (codeSpan) {
@@ -1247,7 +1250,14 @@ function resolvesAsPackagePath(ref: string, fileDir: string, ctx: JudgeContext):
   if (declared.dirs.size > 0 || declared.parents.size > 0) {
     const inDeclared = hits.filter((rel) => {
       const base = rel.slice(0, rel.length - written.length - 1);
-      return packageOf(base) === own && (declared.dirs.has(base) || declared.parents.has(path.posix.dirname(base)));
+      if (packageOf(base) !== own) return false;
+      if (declared.dirs.has(base)) return true;
+      // Below a declared source root, only a regular package (one with an
+      // `__init__.py`) is a package that root ships.
+      return (
+        declared.parents.has(path.posix.dirname(base)) &&
+        ctx.tree.lookup(path.join(ctx.tree.root, base, '__init__.py')).state === 'found'
+      );
     });
     if (inDeclared.length === 1) return true;
   }
@@ -1403,9 +1413,26 @@ function readDeclaredSources(tree: RepoTree, pkg: string): DeclaredSources {
   const out: DeclaredSources = { dirs: new Set(), parents: new Set() };
   const read = tree.readText(path.join(tree.root, pkg, 'pyproject.toml'), { maxBytes: 1024 * 1024 });
   if (read.state !== 'found') return out;
-  const text = read.content.replace(/\r\n/g, '\n');
+  // Comments dropped line by line (a `#` outside a quoted string), so a quoted
+  // path in a comment is never read as a declaration.
+  const text = read.content
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line) => {
+      let quote = '';
+      for (let i = 0; i < line.length; i++) {
+        const c = line[i]!;
+        if (quote) {
+          if (c === quote) quote = '';
+        } else if (c === '"' || c === "'") quote = c;
+        else if (c === '#') return line.slice(0, i);
+      }
+      return line;
+    })
+    .join('\n');
   const sections = new Map<string, string>();
-  const headerRe = /^\[([^\]\n]+)\][^\n]*$/gm;
+  // A table header: `[tool.x]` alone on its line, not an array element such as `["a"]`.
+  const headerRe = /^\[([A-Za-z_][\w.\-" ]*)\][ \t]*$/gm;
   const headers = [...text.matchAll(headerRe)];
   headers.forEach((h, i) => {
     const start = h.index! + h[0].length;
