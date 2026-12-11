@@ -31,6 +31,12 @@ into the GitHub release notes when you publish, then move them under that versio
     blob filter compares object ids only, so it reads no missing blob on any git version. It
     therefore detects only moves without edits, and says so on a removal. A partial clone with
     any other filter is not read.
+  - Safe on a repository you do not trust: git runs with no inherited `GIT_*` variable, without
+    the user's global or the system config, and with every setting that could run a program
+    (external diff and attribute diff drivers, textconv, pager, hooks, fsmonitor, signature
+    checks) or reach a remote pinned off on the command line, which outranks the repository's own
+    `.git/config`. A repository owned by another user is refused by git's ownership check and
+    reads as no history.
   - `ScanInput.gitHistory: false` turns it off for library callers; a scan given `knownPaths`
     never runs git.
 

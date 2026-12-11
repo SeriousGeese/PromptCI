@@ -21,12 +21,18 @@
  * (git 2.44+), and a blob-filtered partial clone detects exact renames only
  * (`-M100%`, which compares object ids and reads no blob), so the answer does
  * not depend on which blobs happen to be cached locally, and an older git never
- * fetches either. Environment variables that point git at another repository,
- * index or object store, inject config, or replace objects are dropped, and
- * the settings that could change the output or run other programs
- * (`diff.renameLimit`, `core.quotepath`, external diff, textconv, signature
- * checks, fsmonitor) are pinned on the command line. The same repository state
- * gives the same answer. A timeout and an output cap are failsafes only (the
+ * fetches either (`protocol.allow=never` refuses every transport besides).
+ *
+ * The scanned repository may be hostile, its `.git/config` and
+ * `.gitattributes` included. Every inherited `GIT_*` variable is dropped, the
+ * user's global and the system config are switched off, and every setting
+ * that could run a program or change the output (external diff, textconv,
+ * pager, hooks, fsmonitor, signature checks, replace refs, rename detection
+ * limits, path quoting) is pinned on the command line, which outranks the
+ * repository's config (see {@link PINNED}). One consequence: a repository owned
+ * by another user is refused by git's ownership check (a `safe.directory`
+ * entry lives in the global config, which is not read), and reads as no history.
+ * The same repository state gives the same answer. A timeout and an output cap are failsafes only (the
  * output at the commit limit is a few MB on the largest repositories measured):
  * hitting either reads as "no history".
  */
@@ -49,11 +55,32 @@ const SHORT_SHA = 12;
 const GIT_TIMEOUT_MS = 60_000;
 const GIT_MAX_BUFFER = 256 * 1024 * 1024;
 
-/** Variables that would make git read some other repository, index, object store or config. */
-const DROPPED_ENV = [
-  'GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY',
-  'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_NAMESPACE', 'GIT_CONFIG', 'GIT_CONFIG_PARAMETERS',
-  'GIT_CONFIG_COUNT', 'GIT_GRAFT_FILE', 'GIT_REPLACE_REF_BASE', 'GIT_SHALLOW_FILE',
+/**
+ * The null device as git spells it on every platform (Git for Windows maps
+ * `/dev/null` itself, and does NOT accept Node's `\\.\nul`).
+ */
+const GIT_NULL = '/dev/null';
+
+/**
+ * Settings pinned on every git call, ahead of the subcommand. The scanned
+ * repository's own `.git/config` and `.gitattributes` may be hostile (a pull
+ * request head, a customer repository): none of these lets them run a program,
+ * reach the network or change the output. Command-line `-c` outranks repository
+ * config. `--no-ext-diff`, `--no-textconv` and `--no-show-signature` on the log
+ * itself cover attribute-selected diff drivers.
+ */
+const PINNED = [
+  '--no-replace-objects',
+  '--no-pager',
+  '-c', 'core.fsmonitor=false',
+  '-c', `core.hooksPath=${GIT_NULL}`,
+  '-c', 'diff.external=',
+  '-c', 'core.pager=cat',
+  '-c', 'protocol.allow=never',
+  '-c', 'log.showSignature=false',
+  '-c', 'core.quotepath=false',
+  '-c', 'diff.renames=true',
+  '-c', 'diff.renameLimit=1000',
 ];
 
 /**
@@ -62,20 +89,33 @@ const DROPPED_ENV = [
  */
 export type GitRunner = (args: readonly string[], cwd: string) => string | undefined;
 
-export const runGit: GitRunner = (args, cwd) => {
-  const env: Record<string, string | undefined> = { ...process.env };
-  for (const key of Object.keys(env)) {
-    // Case-insensitive on Windows; GIT_CONFIG_KEY_<n>/GIT_CONFIG_VALUE_<n> go with GIT_CONFIG_COUNT.
-    const upper = key.toUpperCase();
-    if (DROPPED_ENV.includes(upper) || upper.startsWith('GIT_CONFIG_KEY_') || upper.startsWith('GIT_CONFIG_VALUE_')) delete env[key];
-  }
+/**
+ * The environment git runs with: every inherited `GIT_*` variable dropped (none
+ * can then point git at another repository, index or object store, inject
+ * config, or name an external diff, pager, editor or ssh command), the user's
+ * global and the system config switched off so the same repository gives the
+ * same answer on any machine, and our own settings added. The repository's own
+ * config is still read: that is where a partial clone says it is one.
+ */
+export function gitEnv(base: Readonly<Record<string, string | undefined>> = process.env): Record<string, string | undefined> {
+  const env: Record<string, string | undefined> = {};
+  // Case-insensitive on Windows: `Git_Dir` is GIT_DIR there.
+  for (const [key, value] of Object.entries(base)) if (!key.toUpperCase().startsWith('GIT_')) env[key] = value;
+  env.GIT_CONFIG_NOSYSTEM = '1';
+  env.GIT_CONFIG_SYSTEM = GIT_NULL;
+  env.GIT_CONFIG_GLOBAL = GIT_NULL;
   // Never fetch a missing object from a promisor remote, never prompt, never take a lock, no replace refs.
   env.GIT_NO_LAZY_FETCH = '1';
   env.GIT_TERMINAL_PROMPT = '0';
   env.GIT_OPTIONAL_LOCKS = '0';
   env.GIT_NO_REPLACE_OBJECTS = '1';
+  return env;
+}
+
+export const runGit: GitRunner = (args, cwd) => {
+  const env = gitEnv();
   try {
-    return execFileSync('git', [...args], {
+    return execFileSync('git', [...PINNED, ...args], {
       cwd,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
@@ -200,11 +240,6 @@ export function readPathHistory(repoRoot: string, run: GitRunner = runGit, limit
 
   const out = run(
     [
-      '--no-replace-objects',
-      '-c', 'core.quotepath=false',
-      '-c', 'core.fsmonitor=false',
-      '-c', 'diff.renameLimit=1000',
-      '--no-pager',
       'log',
       '-z',
       '--topo-order',

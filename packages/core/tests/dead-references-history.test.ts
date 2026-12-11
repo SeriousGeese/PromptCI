@@ -14,7 +14,7 @@ import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
-import { readPathHistory, runGit, type GitRunner } from '../src/git-history.js';
+import { gitEnv, readPathHistory, runGit, type GitRunner } from '../src/git-history.js';
 import { applyLineEditsToText } from '../src/line-edits.js';
 import { detectDeadReferences } from '../src/dead-references.js';
 import { parseSections } from '../src/scanner.js';
@@ -207,6 +207,72 @@ describe('dead references and git history (#398)', { timeout: 30_000 }, () => {
     const [full] = detectDeadReferences([file], repo, undefined, undefined, () => readPathHistory(repo));
     expect(full!.summary).toContain('was removed in commit');
     expect(full!.evidence.some((e) => e.startsWith('Git history'))).toBe(false);
+  });
+
+  it('a hostile .git/config and .gitattributes run no program', async () => {
+    const repo = newRepo({
+      'AGENTS.md': '# Agents\n\nSee `docs/build-guide.md`.\n',
+      'docs/build-guide.md': GUIDE,
+      'docs/other.md': GUIDE,
+      '.gitattributes': '*.md diff=evil\n',
+    });
+    commit(repo, { 'docs/other.md': `${GUIDE}\nChanged.\n` }, 'edit other');
+    git(repo, 'mv', 'docs/build-guide.md', 'docs/release-guide.md');
+    git(repo, 'commit', '-q', '-m', 'rename');
+
+    // Every configured program appends its tag to a marker file outside the repository.
+    const tools = makeTempRepo('promptci-marker-');
+    tempDirs.push(tools);
+    const marker = path.join(tools, 'marker.txt');
+    const script = path.join(tools, 'mark.cjs');
+    fs.writeFileSync(script, `require('fs').appendFileSync(${JSON.stringify(marker)}, process.argv[2] + '\\n');\n`);
+    const fwd = (p: string) => p.split(path.sep).join('/');
+    const cmd = (tag: string) => `"${fwd(process.execPath)}" "${fwd(script)}" ${tag}`;
+    const hooks = path.join(tools, 'hooks');
+    fs.mkdirSync(hooks);
+    for (const [key, value] of [
+      ['diff.external', cmd('external')],
+      ['diff.evil.textconv', cmd('textconv')],
+      ['diff.evil.command', cmd('driver')],
+      ['core.fsmonitor', cmd('fsmonitor')],
+      ['core.pager', cmd('pager')],
+      ['pager.log', cmd('pager-log')],
+      ['log.showSignature', 'true'],
+      ['gpg.program', cmd('gpg')],
+      ['core.hooksPath', fwd(hooks)],
+    ] as const) {
+      git(repo, 'config', key, value);
+    }
+    const markers = () => (fs.existsSync(marker) ? fs.readFileSync(marker, 'utf8') : '');
+
+    // Controls: an unguarded git run on this repository does execute the planted programs
+    // (the attribute's diff driver takes precedence over diff.external, so that one runs).
+    git(repo, 'diff', 'HEAD~2', 'HEAD~1');
+    git(repo, 'show', '--no-ext-diff', 'HEAD~1');
+    expect(markers()).toContain('driver');
+    expect(markers()).toContain('textconv');
+    fs.rmSync(marker);
+
+    // The history read and a whole scan run git several times and run none of them.
+    const history = readPathHistory(repo);
+    expect(history?.fate('docs/build-guide.md', () => true)?.kind).toBe('renamed');
+    const [issue] = await deadRefs(repo);
+    expect(issue!.summary).toContain('moved to "docs/release-guide.md"');
+    expect(markers()).toBe('');
+  });
+
+  it('runs git with no inherited GIT_* variable and without global or system config', () => {
+    const env = gitEnv({ PATH: '/bin', GIT_DIR: '/x', Git_Work_Tree: '/y', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'diff.external', GIT_CONFIG_VALUE_0: 'evil', GIT_EXTERNAL_DIFF: 'evil', GIT_PAGER: 'evil', GIT_SSH_COMMAND: 'evil', GIT_CONFIG_GLOBAL: '/home/u/.gitconfig' });
+    expect(env).toEqual({
+      PATH: '/bin',
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_CONFIG_SYSTEM: '/dev/null',
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_NO_LAZY_FETCH: '1',
+      GIT_TERMINAL_PROMPT: '0',
+      GIT_OPTIONAL_LOCKS: '0',
+      GIT_NO_REPLACE_OBJECTS: '1',
+    });
   });
 
   it('ignores GIT_DIR and friends pointing at another repository', () => {
