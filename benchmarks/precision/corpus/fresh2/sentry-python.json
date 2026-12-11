@@ -84,6 +84,17 @@
         "sentry-python/AGENTS.md:15",
         "sentry-python/AGENTS.md:38-39"
       ]
+    },
+    {
+      "id": "ci-align-e42b14361fc9",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "CI runs tox with postgres, mysql, redis and docker:dind services; AGENTS.md documents tox and no instruction file mentions them, while the asyncpg tests say they need Postgres.",
+      "evidence": [
+        "sentry-python/.github/workflows/test-integrations-dbs.yml:23",
+        "sentry-python/AGENTS.md:5",
+        "sentry-python/tests/integrations/asyncpg/test_asyncpg.py:4"
+      ]
     }
   ]
 }

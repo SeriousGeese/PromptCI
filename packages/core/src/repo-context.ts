@@ -299,7 +299,8 @@ export function parsePackageJsonFacts(raw: string | undefined, lockfiles: string
   return facts;
 }
 
-function extractWorkflowCommands(filePath: string, content: string): WorkflowCommand[] {
+/** The `run:` scripts of a workflow or composite action, each with the line of its key. */
+export function extractWorkflowCommands(filePath: string, content: string): WorkflowCommand[] {
   const lines = content.split(/\r?\n/);
   const commands: WorkflowCommand[] = [];
 

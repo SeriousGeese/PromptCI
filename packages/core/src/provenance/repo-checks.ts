@@ -868,6 +868,17 @@ export const REPO_CHECKS_PROVENANCE: readonly CheckProvenance[] = [
     sources: [TS_NOEMIT],
     lastVerified: VERIFIED,
   },
+  {
+    id: 'ci-alignment/service-unmentioned',
+    detector: 'ci-alignment',
+    title: 'A CI test job needs a service the instructions never mention',
+    kind: 'repo-fact',
+    claim:
+      'A gating workflow job that runs a documented test command and declares services, a non-toolchain container or a docker compose start, in a repository whose instruction files never name that service or Docker, runs its tests against something an agent following the instructions will not have started.',
+    appliesTo: 'all',
+    sources: [],
+    lastVerified: { date: '2026-12-11', by: 'agent run 2026-12-11 (issue #472), pending human review' },
+  },
 
   // ── conflicts ───────────────────────────────────────────────────────────────
   {
