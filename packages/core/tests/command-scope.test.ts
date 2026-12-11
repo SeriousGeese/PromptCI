@@ -181,10 +181,10 @@ describe('a manifest that was listed but not read says nothing (hosted scans)', 
     noEdit(issues);
   });
 
-  it('offers no edit when the manifest walk hit its directory limit', async () => {
-    const dirs: Record<string, string> = {};
-    for (let i = 0; i < 2100; i++) dirs[`d${String(i).padStart(3, '0')}/keep.txt`] = 'x';
-    const issues = await findings({ 'package.json': ROOT, ...dirs, 'CLAUDE.md': '# P\n\n```sh\nnpm run bild\n```\n' });
+  it('offers no edit when the manifest walk hit its depth limit', async () => {
+    // #411: the repository map walks 32 levels; a directory below that could hold a manifest nobody read.
+    const deep = `${Array.from({ length: 34 }, (_, i) => `d${i}`).join('/')}/keep.txt`;
+    const issues = await findings({ 'package.json': ROOT, [deep]: 'x', 'CLAUDE.md': '# P\n\n```sh\nnpm run bild\n```\n' });
     expect(brief(issues)).toEqual(['warning:npm run bild']);
     noEdit(issues);
   }, 60000);

@@ -10,6 +10,7 @@ import type { MakefileFacts } from './makefile.js';
 import { RepoTree, incompleteCheckIssue, isAbsoluteAnywhere, treeFor } from './repo-tree.js';
 import { closestUniqueMatch, isMechanicalRename } from './close-match.js';
 import { htmlCommentLines } from './sample-text.js';
+import { npmScripts, readNpmManifest, repoMapOf } from './repo-map.js';
 import { commandContext, directoryTokens, lineStructure } from './command-context.js';
 import type { CommandContext, LineStructure } from './command-context.js';
 import type { Lookup, UncheckedRef } from './repo-tree.js';
@@ -238,59 +239,6 @@ function missingUnless(found: Lookup, message: string): Verdict {
   return null;
 }
 
-/**
- * The name and scripts of a package.json; `null` when there is none to read;
- * `unreadable` when a directory on the way could not be listed, so whether the
- * script exists is unknown; `corrupt` when the manifest is not a JSON object (the
- * detector says so in one info finding when it relied on that manifest, and
- * checks nothing against it); `unfetched` when a caller's inventory says the
- * manifest is there but its bytes were never fetched (pcic-csf) — nothing failed,
- * so callers stay silent rather than warn.
- */
-/** A package.json larger than this is not read: a hostile or generated manifest must not stall a scan. */
-const MAX_MANIFEST_BYTES = 512 * 1024;
-
-function readPackageScripts(
-  tree: RepoTree,
-  packageJsonPath: string,
-): { name?: string; scripts: Record<string, string> } | null | 'unreadable' | 'unfetched' | 'corrupt' {
-  // pcic-x1vl: looked up through the tree, so a manifest path that leaves the
-  // root (`cd` through a link out of the tree) is never touched, and a
-  // manifest committed as a link out of the tree is not read.
-  const found = tree.lookup(packageJsonPath);
-  if (found.state === 'unreadable') return 'unreadable';
-  if (found.state !== 'found' || found.isDir) return null;
-  // pcic-csf: a caller's inventory can say the manifest is there without its
-  // bytes being on disk. Its scripts are then unknown, not absent — reporting
-  // them missing is the false positive the inventory exists to remove. The two
-  // "cannot read" answers stay apart: `unreadable` is a real failure the scan
-  // should name, `unfetched` is nothing to name (see RepoTree.readText).
-  const read = tree.readText(packageJsonPath, { maxBytes: MAX_MANIFEST_BYTES });
-  if (read.state === 'unreadable') return 'unreadable';
-  // Oversized is treated like listed-but-not-downloaded (pcic-1ik0.2): the scripts are unknown,
-  // not absent, and there is nothing a user could fix, so no finding and no warning.
-  if (read.state === 'unfetched' || read.state === 'too-large') return 'unfetched';
-  if (read.state !== 'found') return null;
-  try {
-    const raw = read.content;
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    // A manifest that is not a JSON object is corrupt, not absent.
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return 'corrupt';
-    const scripts = typeof parsed.scripts === 'object' && parsed.scripts !== null && !Array.isArray(parsed.scripts)
-      ? Object.fromEntries(
-          Object.entries(parsed.scripts).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
-        )
-      : {};
-    return {
-      name: typeof parsed.name === 'string' ? parsed.name : undefined,
-      scripts,
-    };
-  } catch {
-    // Corrupt JSON is not "no scripts": whether the script exists is unknown.
-    return 'corrupt';
-  }
-}
-
 // ── Where a script lives outside the root manifest (pcic-1ik0.2) ───────────────
 
 /**
@@ -312,10 +260,6 @@ type ScriptScope = {
  */
 const SCRIPT_PATTERN_RE = /[*?<>{}[\]$`]|%\w+%/;
 
-/** Directories walked looking for package.json files, and how deep: bounded so a huge repo cannot stall a scan. */
-const MAX_MANIFEST_DIRS = 2000;
-const MAX_MANIFEST_DEPTH = 12;
-
 /** Manifests a finding relied on (named by the text, or the directory a `cd` entered) that turned out to be corrupt. */
 const corruptUsed = new WeakMap<RepoTree, Set<string>>();
 function noteCorrupt(tree: RepoTree, manifest: string): void {
@@ -328,8 +272,8 @@ type PackageIndex = {
   /** Scripts by repo-relative POSIX directory, for every manifest that was read. */
   scripts: Map<string, Record<string, string>>;
   /** Manifests a caller's inventory lists but never fetched: they may define anything. */
-  unfetched: string[];
-  /** The walk did not see the whole tree (directory cap, depth cap, an unreadable directory or manifest). */
+  unfetched: readonly string[];
+  /** The walk did not see the whole tree (a bound, an unreadable directory or manifest). */
   incomplete: boolean;
   /**
    * Evidence of a layout the walk cannot read as one package: another manifest format
@@ -341,60 +285,15 @@ type PackageIndex = {
 const packageIndexCache = new WeakMap<RepoTree, PackageIndex>();
 
 /**
- * Scripts of every package.json under the root outside `.git` and `node_modules`
- * (dot directories are walked: `.github/actions/release/package.json` is a package).
- * Breadth-first and sorted, so the same repository always yields the same index;
- * and it says when it is not the whole picture, so that a caller can tell "defined
- * nowhere" from "not seen".
+ * Scripts of every package.json under the root outside `.git` and `node_modules`,
+ * read from the repository map (#411), which says when it is not the whole
+ * picture so that a caller can tell "defined nowhere" from "not seen".
  */
 function packageIndex(tree: RepoTree): PackageIndex {
   const cached = packageIndexCache.get(tree);
   if (cached) return cached;
-  const index: PackageIndex = { scripts: new Map(), unfetched: [], incomplete: false, foreign: false };
-  const queue: Array<{ dir: string; depth: number }> = [{ dir: '', depth: 0 }];
-  for (let next = 0; next < queue.length; next++) {
-    if (next >= MAX_MANIFEST_DIRS) {
-      index.incomplete = true;
-      break;
-    }
-    const { dir, depth } = queue[next]!;
-    const abs = dir ? path.join(tree.root, dir) : tree.root;
-    const listing = tree.entries(abs);
-    if (listing === 'unreadable') index.incomplete = true;
-    if (typeof listing === 'string') continue;
-    const names = [...listing.keys()].sort();
-    if (names.includes('package.json')) {
-      const pkg = readPackageScripts(tree, path.join(abs, 'package.json'));
-      if (pkg === 'unfetched') index.unfetched.push(dir || '.');
-      else if (pkg === 'unreadable' || pkg === 'corrupt') index.incomplete = true;
-      else if (pkg) index.scripts.set(dir || '.', pkg.scripts);
-    }
-    if (names.some((n) => FOREIGN_MANIFESTS.has(n))) index.foreign = true;
-    for (const deno of ['deno.json', 'deno.jsonc']) {
-      if (!names.includes(deno)) continue;
-      const text = tree.readText(path.join(abs, deno), { maxBytes: MAX_MANIFEST_BYTES });
-      // Tasks are deno's scripts. A file that cannot be read may hold them.
-      if (text.state !== 'found' || /"tasks"\s*:/.test(text.content)) index.foreign = true;
-    }
-    for (const name of names) {
-      const entry = listing.get(name)!;
-      if (entry.isSymbolicLink()) {
-        // A link that leaves the repository points at content this scan never reads.
-        const target = tree.lookup(path.join(abs, name)).state;
-        if (target === 'outside') index.foreign = true;
-        else if (target === 'unreadable') index.incomplete = true;
-        continue;
-      }
-      if (!entry.isDirectory()) continue;
-      if (name === 'node_modules' || name === '.git') continue;
-      // A directory below the depth bound could hold a manifest nobody read.
-      if (depth >= MAX_MANIFEST_DEPTH) {
-        index.incomplete = true;
-        continue;
-      }
-      queue.push({ dir: dir ? `${dir}/${name}` : name, depth: depth + 1 });
-    }
-  }
+  const map = repoMapOf(tree);
+  const index: PackageIndex = { scripts: npmScripts(map), unfetched: map.unfetched, incomplete: map.incomplete, foreign: map.foreign };
   packageIndexCache.set(tree, index);
   return index;
 }
@@ -411,8 +310,6 @@ function packagesDefining(context: RepoContext, tree: RepoTree, script: string):
 
 /** Files at the repository root that declare a multi-package layout. */
 const WORKSPACE_FILES = ['pnpm-workspace.yaml', 'lerna.json', 'nx.json', 'turbo.json', 'rush.json', '.gitmodules'];
-/** Manifests of other package managers: a repository holding one is not certainly a single npm package. */
-const FOREIGN_MANIFESTS: ReadonlySet<string> = new Set(['package.yaml', 'package.json5', 'rush.json']);
 const singlePackageCache = new WeakMap<RepoTree, boolean>();
 
 /**
@@ -559,7 +456,7 @@ function workspaceHasScript(
   let unknown = !complete;
   let silent = false;
   for (const candidate of candidates) {
-    const pkg = readPackageScripts(tree, candidate);
+    const pkg = readNpmManifest(tree, candidate);
     if (pkg === 'unreadable') unknown = true;
     if (pkg === 'unfetched' || pkg === 'corrupt') silent = true;
     if (!pkg || pkg === 'unreadable' || pkg === 'unfetched' || pkg === 'corrupt') continue;
@@ -1056,7 +953,7 @@ function findMissingScript(
 
   const inSubdir = cwd !== '.' && cwd !== '';
   const dirPkg = inSubdir
-    ? readPackageScripts(tree, path.join(tree.root, cwd, 'package.json'))
+    ? readNpmManifest(tree, path.join(tree.root, cwd, 'package.json'))
     : null;
   // pcic-csf: the manifest is there but was never fetched. Nothing failed and
   // there is no location to name, so say nothing at all — a "check incomplete"
@@ -1136,7 +1033,7 @@ function findMissingScript(
       let settled = false;
       if (!scope?.explicitRoot) {
         for (const dir of scope?.hintDirs?.() ?? []) {
-          const pkg = readPackageScripts(tree, path.join(tree.root, dir, 'package.json'));
+          const pkg = readNpmManifest(tree, path.join(tree.root, dir, 'package.json'));
           // Listed by a caller's inventory but never fetched: the script may be there. Say nothing.
           if (pkg === 'unfetched') settled = true;
           else if (pkg === 'corrupt') {

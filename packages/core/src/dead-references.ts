@@ -57,6 +57,7 @@ import { RepoTree, errorCode, incompleteCheckIssue, isAbsoluteAnywhere } from '.
 import type { Lookup } from './repo-tree.js';
 import { forwardIndexOf } from './linear-text.js';
 import { UNSCORED_TAG } from './health-score.js';
+import { PACKAGE_MANIFESTS, dirsWith, repoMapOf } from './repo-map.js';
 import { countOccurrences } from './line-edits.js';
 import { EDIT_SIMILARITY } from './git-history.js';
 import type { PathFate, PathHistory, RenameStep } from './git-history.js';
@@ -1134,12 +1135,11 @@ function underOutputDir(ref: string): boolean {
 }
 
 /** Trees never searched for an abbreviated path (dependencies, VCS, worktrees, engine caches). */
-const SUFFIX_SEARCH_IGNORE = [
-  ...[
-    ...OUTPUT_DIRS, '.git', 'worktrees', '.worktrees', 'Library', 'Temp', 'Logs', 'vendor',
-    '.venv', 'venv', '__pycache__', 'Pods', '.gradle', '.cache', '.idea',
-  ].map((d) => `**/${d}/**`),
-];
+const SUFFIX_SEARCH_IGNORED_DIRS: ReadonlySet<string> = new Set([
+  ...OUTPUT_DIRS, '.git', 'worktrees', '.worktrees', 'Library', 'Temp', 'Logs', 'vendor',
+  '.venv', 'venv', '__pycache__', 'Pods', '.gradle', '.cache', '.idea',
+]);
+const SUFFIX_SEARCH_IGNORE = [...SUFFIX_SEARCH_IGNORED_DIRS].map((d) => `**/${d}/**`);
 
 /**
  * Runs one repository walk. `complete` is false when any directory could not
@@ -1193,17 +1193,16 @@ function existsAsSuffix(
 }
 
 /**
- * #378: package manifests. A directory holding one is a package root that its
- * own documentation writes paths relative to (npm/pnpm/yarn workspaces,
- * Python projects, Cargo crates, Go modules).
+ * #378: repo-relative directories ('' = root) holding a package manifest: a
+ * package root that its own documentation writes paths relative to (npm/pnpm/yarn
+ * workspaces, Python projects, Cargo crates, Go modules). Read from the
+ * repository map (#411); trees the suffix search never enters are left out.
  */
-const PACKAGE_MANIFESTS = ['package.json', 'pyproject.toml', 'setup.py', 'setup.cfg', 'Cargo.toml', 'go.mod'];
-
-/** Repo-relative directories ('' = root) holding a package manifest, from the name index. */
-function buildManifestDirs(index: NameIndex): Set<string> {
+function buildManifestDirs(tree: RepoTree): Set<string> {
   const dirs = new Set<string>();
-  for (const name of PACKAGE_MANIFESTS) {
-    for (const rel of index.paths.get(name) ?? []) dirs.add(rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '');
+  for (const dir of dirsWith(repoMapOf(tree), PACKAGE_MANIFESTS)) {
+    if (dir === '.') dirs.add('');
+    else if (!dir.split('/').some((segment) => SUFFIX_SEARCH_IGNORED_DIRS.has(segment))) dirs.add(dir);
   }
   return dirs;
 }
@@ -2066,12 +2065,12 @@ export function detectDeadReferences(
         suffixCache: new Map(),
         nameIndex,
         dirIndex: () => (dirIndexCache ??= buildDirIndex(nameIndex())),
-        manifestDirs: () => (manifestDirsCache ??= buildManifestDirs(nameIndex())),
+        manifestDirs: () => (manifestDirsCache ??= buildManifestDirs(tree)),
         packagePathHits: new Map(),
         declaredMembers: (pkg) => {
           let members = declaredMembersCache.get(pkg);
           if (members === undefined) {
-            members = readDeclaredMembers(tree, pkg, manifestDirsCache ??= buildManifestDirs(nameIndex()));
+            members = readDeclaredMembers(tree, pkg, manifestDirsCache ??= buildManifestDirs(tree));
             declaredMembersCache.set(pkg, members);
           }
           return members;

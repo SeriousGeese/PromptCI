@@ -28,6 +28,28 @@ The scan pipeline lives in `packages/core/src/scan.ts`: discover files, detect p
 run detectors, apply inline suppressions, compute the health score, and assemble a
 `ScanReport`. Canonical types are in `packages/core/src/types.ts`.
 
+## The repository map
+
+Path and command checks ask "does this exist, and where?". They answer it from one repository map
+(`packages/core/src/repo-map.ts`, #411), built on first use and shared by every check of a scan:
+
+- **Directories with manifests.** One breadth-first walk of the tree (everything but `.git` and
+  `node_modules`, dot directories included) records each directory that holds a package manifest
+  (`package.json`, `pyproject.toml`, `setup.py`, `setup.cfg`, `Cargo.toml`, `go.mod`), a workspace
+  file (`pnpm-workspace.yaml`, `go.work`) or a build file (Makefile, justfile).
+- **Scripts.** The name and scripts of every `package.json`, or why they are unknown: a manifest a
+  caller's inventory lists without its bytes, one that cannot be read, or one that is not JSON.
+- **Package roots.** `packageRootOf(map, dir)` is the nearest directory at or above `dir` holding a
+  package manifest: the package a file belongs to, which its own documentation writes paths from.
+- **Completeness.** The walk is bounded (50,000 directories, 32 levels). When it stops early, or
+  cannot list a directory, the map is `incomplete`, and checks treat "not in the map" as "not seen",
+  never as "absent".
+
+The map does not decide what instruction text means: which directory a command runs in, or which
+package a path is written relative to. The text proposes a directory; the map confirms what is in it.
+command-validity (its package index) and dead-references (package roots for package-relative paths)
+read the map today.
+
 The CLI (`packages/cli`) is a Commander wrapper over `@promptci/core`, bundled into a single
 `dist/cli.cjs` with esbuild.
 
