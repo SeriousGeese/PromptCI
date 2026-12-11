@@ -13,7 +13,7 @@
 
 import * as crypto from 'node:crypto';
 import type { InstructionFile, ProjectType, PromptCiIssue } from './types.js';
-import { fencedBlockContents } from './markdown-fences.js';
+import { fencedBlockContents, stripCodeBlocks } from './markdown-fences.js';
 
 const PROJECT_TYPE_RULES: Record<
   Exclude<ProjectType, 'auto' | 'unknown'>,
@@ -264,9 +264,43 @@ function hasSecuritySection(content: string): boolean {
   return false;
 }
 
+/**
+ * #389: a list item whose lead term is "Security", set off like a label
+ * (`3. **Security** — unsanitized inputs at system boundaries`, `- Security: ...`),
+ * over some guidance: a review priority or a rule about security, the list form
+ * of a security section. The word inside a sentence ("see the security docs") is
+ * a mention, not a rule, and an item with no guidance after the label, or only a
+ * placeholder, does not count either. Fenced code is left out.
+ */
+const SECURITY_ITEM_RE =
+  /^\s*(?:[-*+]|\d{1,3}[.)])\s+(?:\*\*|__)?security(?::(?:\*\*|__)|(?:\*\*|__)?\s*(?::|—|–|--?(?=\s)))[ \t]*(.*)$/i;
+
+function hasSecurityListItem(content: string): boolean {
+  const lines = stripCodeBlocks(content).split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const m = SECURITY_ITEM_RE.exec(lines[i]!);
+    if (!m) continue;
+    const body = [m[1]!.trim()];
+    // Continuation lines: indented text of the same item, up to the next item or blank line.
+    for (let j = i + 1; j < lines.length && /^\s+\S/.test(lines[j]!) && !/^\s*(?:[-*+]|\d{1,3}[.)])\s/.test(lines[j]!); j++) {
+      body.push(lines[j]!.trim());
+    }
+    const text = body.join(' ').trim();
+    // A pointer ("see the wiki") or a placeholder is a mention, not guidance.
+    if (
+      text.split(/\s+/).length >= 3 &&
+      !/^(?:none|tbd|todo|wip|pending|n\/a|not\s+applicable|not\s+covered|out\s+of\s+scope|coming\s+soon|to\s+be\s+(?:written|added|done)|(?:handled|owned|covered)\s+by|see\b|refer\s+to\b|read\b)/i.test(text)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function checkSecurityRules(files: InstructionFile[]): PromptCiIssue | null {
   const combined = files.map((f) => f.content).join('\n');
-  const hasSecurity = hasSecuritySection(combined) || SECURITY_PATTERNS.some((p) => p.test(combined));
+  const hasSecurity =
+    hasSecuritySection(combined) || hasSecurityListItem(combined) || SECURITY_PATTERNS.some((p) => p.test(combined));
   if (hasSecurity) return null;
 
   return {

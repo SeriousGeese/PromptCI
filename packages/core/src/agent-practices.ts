@@ -41,6 +41,72 @@ import type { LoadModel } from './load-model.js';
 
 // ── Practice checks ──────────────────────────────────────────────────────────
 
+/** A list item line: `-`, `*`, `+` or `1.` / `1)` followed by text. */
+const LIST_ITEM_RE = /^\s*(?:[-*+]|\d{1,3}[.)])\s+\S/;
+/** List items a lead-in line takes with it (see leadInUnits). */
+const MAX_LEAD_IN_ITEMS = 12;
+
+/**
+ * #389: the text units a verification-loop rule is judged on. Each line is one
+ * unit; a lead-in line ending in a colon also takes the list that follows it
+ * (blank lines between them allowed), since "run these before you open a pull
+ * request:" names its commands in that list. Fenced code is left out.
+ */
+function leadInUnits(content: string): string[] {
+  const lines = stripCodeBlocks(content).split(/\r?\n/);
+  const units: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    units.push(line);
+    if (!/:\s*$/.test(line)) continue;
+    const items: string[] = [];
+    // At most MAX_LEAD_IN_ITEMS items, so a long run of lines ending in colons stays linear.
+    for (let j = i + 1; j < lines.length && items.length < MAX_LEAD_IN_ITEMS; j++) {
+      const next = lines[j]!;
+      if (next.trim() === '') {
+        if (items.length > 0 && !LIST_ITEM_RE.test(lines[j + 1] ?? '')) break;
+        continue;
+      }
+      if (!LIST_ITEM_RE.test(next)) break;
+      items.push(next);
+    }
+    if (items.length > 0) units.push([line, ...items].join(' '));
+  }
+  return units;
+}
+
+/**
+ * Running a check: "run" / "rerun" / "execute" ("is run" too) with a check an agent
+ * can run (lint, tests, format, typecheck, build) within the next three words or
+ * tokens: "run the formatter", "run `make lint`", "is run to format". So "write
+ * tests and run the app" and "run `git pull` and see that tests exist" do not count.
+ */
+const RUN_A_CHECK =
+  /\b(?:(?:re-?)?run|execute)\s+(?:\S+\s+){0,2}\S*?\b(?:lint(?:s|er|ers|ing)?|tests?|format(?:s|ter|ters|ting)?|type-?check(?:s|er|ing)?|build)\b/i;
+/** "run these / the following (commands)" pointing at a list, with a check named in that list. */
+const RUN_LISTED_RE = /\b(?:(?:re-?)?run|execute)\s+(?:all\s+(?:of\s+)?)?(?:these|those|the\s+following)\b/i;
+const CHECK_WORD_RE = /\b(?:lint(?:s|er|ers|ing)?|tests?|format(?:s|ter|ters|ting)?|type-?check(?:s|er|ing)?|build)\b/i;
+/** A negated run and the rest of its clause: "don't run the e2e suite locally" is no rule to run it. */
+const NOT_RUN_CLAUSE_RE = /\b(?:don(?:'|’)?t|do\s+not|never|no\s+need\s+to)\s+(?:\w+\s+)?(?:re-?)?run\b[^.;!?\n]*/gi;
+/** Before a hand-off: committing or pushing, or opening a pull/merge request. */
+const HANDOFF_RE =
+  /\bbefore\s+(?:you\s+)?(?:commit(?:ting)?|push(?:ing)?|(?:creat|open|submit|send|request)\w*\s+(?:a\s+|an\s+|the\s+|your\s+)?(?:pull\s+request|pr|merge\s+request|mr|patch))\b/i;
+
+/**
+ * #389: a verification loop in plain language: one line (or a lead-in and its list)
+ * that runs a check (lint, tests, format, typecheck, build) before a hand-off
+ * (commit, push, pull request). All three parts are required, so a file that only
+ * says where the tests live, or what to write before committing, does not count.
+ */
+const RUN_CHECKS_BEFORE_HANDOFF: TextMatcher = {
+  test: (text) =>
+    leadInUnits(text).some((unit) => {
+      if (!HANDOFF_RE.test(unit)) return false;
+      const affirmed = unit.replace(NOT_RUN_CLAUSE_RE, ' ');
+      return RUN_A_CHECK.test(affirmed) || (RUN_LISTED_RE.test(affirmed) && CHECK_WORD_RE.test(affirmed));
+    }),
+};
+
 interface PracticeCheck {
   id: string;
   title: string;
@@ -49,6 +115,14 @@ interface PracticeCheck {
   summary: string;
   /** At least one pattern must match somewhere across all files to pass. */
   patterns: TextMatcher[];
+  /**
+   * #389: plain-language forms of the same practice ("When in doubt, ask!", "One
+   * logical change per PR"). They count wherever the practice is looked for in a
+   * file, but never name a file as the SOURCE of the guidance in the per-file
+   * checks, so recognising them clears a "not found" without raising a new
+   * per-file gap elsewhere.
+   */
+  phrasings?: TextMatcher[];
   recommendation: string;
   confidence: number;
   fixRecipe?: string;
@@ -84,6 +158,9 @@ const CHECKS: PracticeCheck[] = [
       /before\s+(finishing|completing|submitting|pushing|closing)/i,
       /work\s+is\s+not\s+complete\s+until/i,
     ],
+    // #389: "Before committing, run the formatter and linter"; "run these before
+    // you open a pull request:" followed by a list of make/script targets.
+    phrasings: [RUN_CHECKS_BEFORE_HANDOFF],
     recommendation:
       'Add an explicit rule such as: "Before saying done, run pnpm lint && pnpm typecheck && pnpm test && pnpm build. ' +
       'Work is not complete until all checks pass." Name every gate the repository has (lint, typecheck, tests) in that step, not the tests alone.',
@@ -142,6 +219,12 @@ const CHECKS: PracticeCheck[] = [
       /\breport\s+uncertainty\b/i,
       /\backnowledge\s+(?:when|uncertainty|any\s+uncertainty)\b/i,
     ],
+    phrasings: [
+      // #389: "When in doubt, ask!" Only with the asking: "when in doubt, use the
+      // default" is a fallback, not a rule to surface doubt.
+      // "check with" / "consult" only with a person: "consult the style guide" is a pointer.
+      /\b(?:if|when)\s+in\s+(?:any\s+)?doubt\b[\s,;:–—-]*(?:please\s+|just\s+|always\s+)?(?:ask\b|(?:check\s+with|confirm\s+with|consult)\s+(?:the\s+|a\s+|your\s+)?(?:user|me|us|maintainers?|owners?|team|human|reviewers?|developer)\b)/i,
+    ],
     recommendation:
       'Add a rule such as: "If you are uncertain about the correct approach, say so and ask before proceeding rather than guessing."',
     confidence: 0.75,
@@ -194,6 +277,18 @@ const CHECKS: PracticeCheck[] = [
       /small\s+(change|diff|edit|pr|commit)/i,
       /targeted\s+(change|edit|fix)/i,
       /prefer\s+(small|focused|minimal)\s+(diff|change|pr)/i,
+    ],
+    phrasings: [
+      // #389: plain-language forms. "Keep your changes minimal"; "Prefer smaller,
+      // focused updates"; "One logical change per PR"; "avoid drive-by changes";
+      // "never ... as a side effect of an unrelated change". Each names the change
+      // being kept small or the unrelated work being ruled out, so "unrelated test
+      // failures" or "a small helper" does not count.
+      /\bkeep\s+(?:your\s+|the\s+|each\s+)?(?:changes?|diffs?|edits?|prs?|pull\s+requests?|commits?|patch(?:es)?|updates?)\s+(?:as\s+)?(?:minimal|small|focused|scoped|tight|narrow)\b/i,
+      /\bprefer\s+(?:smaller|small|focused|minimal|narrow)\b[\s,]*(?:(?:and\s+)?(?:focused|minimal|small|scoped)\b[\s,]*)?(?:diffs?|changes?|edits?|prs?|pull\s+requests?|commits?|patch(?:es)?|updates?)\b/i,
+      /\bone\s+(?:logical\s+|focused\s+|single\s+)?(?:change|concern|fix)\s+per\s+(?:pr|pull\s+request|commit|patch|merge\s+request)\b/i,
+      /\b(?:no|avoid|(?:don(?:'|’)?t|do\s+not|never)\s+(?:do|make))\s+(?:any\s+)?drive-?by\s+(?:changes?|edits?|fix(?:es)?|refactor\w*)\b/i,
+      /\b(?:never|don(?:'|’)?t|do\s+not|avoid)\s+["'“‘]?(?:touch|chang|edit|modif|fix|refactor|includ|bundl|fold|mix|add|improv|drop|remov|delet|rewrit|reformat)\w*["'”’]?[^.!?\n]{0,80}\bunrelated\s+(?:to\s+[^.!?\n]{0,40}?\b(?:change|task|pr|pull\s+request|issue|fix)\b|changes?\b|code\b|edits?\b|fix(?:es)?\b|refactor\w*|files?\b)/i,
     ],
     recommendation:
       'Add a rule such as: "Prefer focused, minimal diffs. Do not rewrite or refactor code unrelated to the current task."',
@@ -861,7 +956,7 @@ function missingChecks(files: readonly InstructionFile[]): PracticeCheck[] {
   return CHECKS.filter((check) => {
     // BUG-002: Verification loop requires an imperative agent directive, not a checklist item.
     const contentToSearch = check.id === 'no-verification-loop' ? combinedContentNoChecklists : combinedContent;
-    return !matchesAny(contentToSearch, check.patterns);
+    return !matchesAny(contentToSearch, check.patterns) && !matchesAny(contentToSearch, check.phrasings ?? []);
   });
 }
 
@@ -1034,7 +1129,8 @@ export function detectAgentPractices(
       // finding above — don't also pile on a granular per-check issue.
       if (filesWithNoGuidanceFinding.has(file.path)) continue;
 
-      const hasThisGuidance = matchesAny(stripChecklistLines(file.content), check.patterns);
+      const ownText = stripChecklistLines(file.content);
+      const hasThisGuidance = matchesAny(ownText, check.patterns) || matchesAny(ownText, check.phrasings ?? []);
       if (!hasThisGuidance) {
         const hash = crypto.createHash('sha1').update(`behavior-gap:${fileIdPath(file)}:${check.id}`).digest('hex').slice(0, 12);
         issues.push({

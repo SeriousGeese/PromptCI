@@ -6,6 +6,8 @@ import type { FileType, InstructionFile, InstructionSection, ScanInput } from '.
 import { scanFencedLines } from './markdown-fences.js';
 import { isWithinRoot, realPath, realPathWithinRoot } from './path-containment.js';
 import { RepoTree } from './repo-tree.js';
+import { hasExactCase } from './exact-case.js';
+import type { ListingCache } from './exact-case.js';
 import type { GitSymlinkOracle } from './git-symlinks.js';
 import {
   SCAN_IGNORE_DIRS,
@@ -518,7 +520,12 @@ export async function scanFilesWithAliases(input: ScanInput, tree?: RepoTree): P
 
   const fileRels: string[] = [];
   const linkRels: string[] = [];
+  // #389: a fixed name (`TOOLS.md`) matched only with the case the directory
+  // records, so a lowercase `tools.md` is not read as the persona file on a
+  // case-insensitive filesystem, exactly as a Linux checkout behaves.
+  const listings: ListingCache = new Map();
   for (const entry of entries) {
+    if (!hasExactCase(repoRoot, entry.path, listings)) continue;
     if (entry.dirent.isSymbolicLink()) linkRels.push(entry.path);
     else if (entry.dirent.isFile()) fileRels.push(entry.path);
   }

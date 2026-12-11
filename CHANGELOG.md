@@ -28,6 +28,22 @@ into the GitHub release notes when you publish, then move them under that versio
     gets the working-directory note when a declared workspace package defines the script. A
     negated sentence, or a script only a non-workspace directory defines, still does.
 
+- **Agent practices written in plain language, and file names with the wrong case (#389).**
+  - "Some common agent-practice guidance was not found" now recognises a few common plain-language
+    forms: a check run before a hand-off ("Before committing, run the formatter and linter", or
+    "run these before you open a pull request:" followed by a list of lint and test targets);
+    scope control ("Keep your changes minimal", "Prefer smaller, focused updates", "One logical
+    change per PR", "avoid drive-by changes", "never ... as part of an unrelated change"); and
+    "When in doubt, ask". Near misses are still reported: a file that only says where the tests
+    live, "When in doubt, use the default", or "unrelated test failures". These forms clear a
+    "not found" line but do not make a file the source of a new per-file gap finding.
+  - Instruction and config files are matched only with the case their directory records. On a
+    case-insensitive filesystem (Windows, default macOS) a lower-case `tools.md` user guide was
+    read as the `TOOLS.md` persona file, which a Linux checkout never did.
+  - "No security or secret-handling rules found" now counts a list item labelled Security over
+    some guidance (`3. **Security** - unescaped values reaching the shell`), like a Security
+    heading. A mention of the word, or `- **Security**: TBD`, still does not count.
+
 - **Fewer false Node.js version findings (#380).** The `engines.node` check and the Node.js rows of
   the version-conflict check now read a version the same way:
   - the `engines.node` check takes the #371 rule from the conflict checks: the number belongs to
