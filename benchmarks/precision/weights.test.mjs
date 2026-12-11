@@ -7,6 +7,7 @@ import {
   MIN_JUDGED,
   SEVERITY_POINTS,
   checkWeight,
+  parseScoring,
   renderScoring,
   serializeWeights,
   trainCounts,
@@ -30,6 +31,13 @@ describe('precision benchmark scoring variants', () => {
   it('carries severity x confidence on matched rows', () => {
     const [row] = matchFindings([{ id: 'a', severity: 'high', confidence: 0.5, tags: [] }], []);
     expect(row.points).toBe(5);
+  });
+
+  it('parses --scoring', () => {
+    expect(parseScoring('all')).toEqual(['binary', 'weighted', 'weighted-scored']);
+    expect(parseScoring('weighted,binary,weighted')).toEqual(['weighted', 'binary']);
+    expect(() => parseScoring('binary,squared')).toThrow(/unknown --scoring variant squared/);
+    expect(() => parseScoring(',')).toThrow(/at least one/);
   });
 
   it('computes the Wilson lower bound', () => {

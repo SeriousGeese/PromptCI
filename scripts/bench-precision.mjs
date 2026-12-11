@@ -26,7 +26,7 @@ import {
   tally,
 } from '../benchmarks/precision/lib.mjs';
 import {
-  SCORING_VARIANTS,
+  parseScoring,
   renderScoring,
   serializeWeights,
   trainCounts,
@@ -61,7 +61,7 @@ function parseArgs(argv) {
     else if (a === '--fail-on-drop') opts.failOnDrop = Number(val());
     else if (a === '--write-baseline') opts.writeBaseline = val();
     else if (a === '--label') opts.label = val();
-    else if (a === '--scoring') opts.scoring = val() === 'all' ? [...SCORING_VARIANTS] : val().split(',');
+    else if (a === '--scoring') opts.scoring = parseScoring(val());
     else if (a === '--weights') opts.weights = val();
     else if (a === '--write-weights') opts.writeWeights = val();
     else if (a === '-h' || a === '--help') opts.help = true;
@@ -69,7 +69,6 @@ function parseArgs(argv) {
   }
   if (opts.role && !['train', 'holdout'].includes(opts.role)) throw new Error('--role is train or holdout');
   if (opts.failOnDrop !== undefined && !(opts.failOnDrop >= 0)) throw new Error('--fail-on-drop needs a number of points');
-  for (const v of opts.scoring ?? []) if (!SCORING_VARIANTS.includes(v)) throw new Error(`unknown --scoring variant ${v}`);
   return opts;
 }
 

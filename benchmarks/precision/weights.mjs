@@ -19,6 +19,15 @@ export const MIN_JUDGED = 5;
 /** binary: as the scanner scores. weighted: every finding at its check's weight. weighted-scored: scored findings only. */
 export const SCORING_VARIANTS = ['binary', 'weighted', 'weighted-scored'];
 
+/** The `--scoring` value: `all`, or a comma list of variants, in the order given, without repeats. */
+export function parseScoring(value) {
+  if (value === 'all') return [...SCORING_VARIANTS];
+  const out = [...new Set(value.split(',').map((v) => v.trim()).filter(Boolean))];
+  if (!out.length) throw new Error('--scoring needs at least one variant');
+  for (const v of out) if (!SCORING_VARIANTS.includes(v)) throw new Error(`unknown --scoring variant ${v}`);
+  return out;
+}
+
 /** Wilson score interval lower bound for `right` successes in `n` trials. */
 export function wilsonLowerBound(right, n, z = 1.96) {
   if (n <= 0) return 0;
@@ -81,14 +90,14 @@ export function variantPoints(rows, variants, weights) {
       p[r.bucket] += d;
       p.total += d;
     }
-    for (const k of Object.keys(p)) p[k] = Math.round(p[k] * 100) / 100;
     out[v] = p;
   }
   return out;
 }
 
 function share(p) {
-  return p.total ? `${Math.round((100 * p.right) / p.total)}% (${p.right} of ${p.total})` : 'n/a';
+  const r = (x) => Math.round(x * 100) / 100;
+  return p.total ? `${Math.round((100 * p.right) / p.total)}% (${r(p.right)} of ${r(p.total)})` : 'n/a';
 }
 
 /**
