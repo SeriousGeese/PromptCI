@@ -8,5 +8,15 @@
     ],
     "severity": "info",
     "fingerprint": "ad12559de7a70eb01a93b0845540262ebf637c8c4fae9f7d05b64699eb7c7c91"
+  },
+  {
+    "id": "context-bloat-file-3f454a98e586",
+    "category": "context_bloat",
+    "title": "Reference document is large",
+    "filePaths": [
+      "CONTRIBUTING.md"
+    ],
+    "severity": "info",
+    "fingerprint": "daef26ce28308ac6592883f742633dcf7415ca0895f307b1e8a764fcca56d43a"
   }
 ]
