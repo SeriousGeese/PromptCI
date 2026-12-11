@@ -232,15 +232,22 @@ describe('tool-specific checks see aliases (platform independent)', () => {
     '# Dev\n\nAlways run the tests and verify the change before you say it is done. Be honest about failures: report failures honestly. ' +
     'Prefer focused diffs, keep scope tight, and read a file before you edit it. Ask when unsure.\n';
 
-  it('runs the per-agent behavior checks for CLAUDE.md -> AGENTS.md', () => {
-    const agents = synthetic('AGENTS.md', '# Agents\n\nBe nice. Use TypeScript.\n', 'agents');
+  it('runs the per-agent behavior checks for CLAUDE.md -> a file of no tool', () => {
+    const notes = synthetic('docs/notes.md', '# Notes\n\nBe nice. Use TypeScript.\n', 'unknown');
     const guide = synthetic('CONTRIBUTING.md', GUIDED, 'unknown');
-    const alias = synthetic('CLAUDE.md', agents.content, 'claude', 'AGENTS.md');
-    const noAlias = detectAgentPractices([agents, guide]).filter((i) => i.title.includes('CLAUDE.md'));
-    const withAlias = detectAgentPractices([agents, guide], [alias]).filter((i) => i.title.includes('CLAUDE.md'));
+    const alias = synthetic('CLAUDE.md', notes.content, 'claude', 'docs/notes.md');
+    const noAlias = detectAgentPractices([notes, guide]).filter((i) => i.id.startsWith('per-file-'));
+    const withAlias = detectAgentPractices([notes, guide], [alias]).filter((i) => i.id.startsWith('per-file-'));
     expect(noAlias).toEqual([]);
     expect(withAlias.length).toBeGreaterThan(0);
     expect(withAlias[0]!.filePaths[0]).toBe(alias.path);
+  });
+
+  it('#410: does not judge CLAUDE.md -> AGENTS.md apart from the AGENTS.md Codex reads', () => {
+    const agents = synthetic('AGENTS.md', '# Agents\n\nBe nice. Use TypeScript.\n', 'agents');
+    const guide = synthetic('CONTRIBUTING.md', GUIDED, 'unknown');
+    const alias = synthetic('CLAUDE.md', agents.content, 'claude', 'AGENTS.md');
+    expect(detectAgentPractices([agents, guide], [alias]).filter((i) => i.id.startsWith('per-file-'))).toEqual([]);
   });
 
   it('stays quiet when the aliased content has the guidance', () => {
