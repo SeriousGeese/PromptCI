@@ -882,7 +882,7 @@ export const REPO_CHECKS_PROVENANCE: readonly CheckProvenance[] = [
     thresholds: [
       { name: 'subject word overlap for a partial match', value: 0.5, unit: 'Jaccard similarity', where: 'conflicts.ts:detectConflicts', source: 'unverified' },
       { name: 'minimum confidence to report', value: 0.4, unit: 'confidence score', where: 'conflicts.ts:detectConflicts', source: 'unverified' },
-      { name: 'confidence at which severity becomes high', value: 0.7, unit: 'confidence score', where: 'conflicts.ts:detectConflicts', source: 'unverified' },
+      { name: 'confidence of a full contradiction (a directive conflict is a warning hint at most since #412)', value: 0.7, unit: 'confidence score', where: 'conflicts.ts:detectConflicts', source: 'unverified' },
       { name: 'subject words kept after a directive', value: 3, unit: 'words', where: 'conflicts.ts:extractSubjectWords', source: 'unverified' },
       { name: 'subject words kept before a directive', value: 4, unit: 'words', where: 'conflicts.ts:extractSubjectWordsBefore', source: 'unverified' },
       { name: 'minimum tokens per side for a partial match', value: 2, unit: 'words', where: 'conflicts.ts:detectConflicts', source: 'unverified' },

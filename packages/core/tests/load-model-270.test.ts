@@ -441,13 +441,14 @@ describe('#270 second-pass review of PR #271', () => {
     expect(memoryConflicts.some((c) => c.severity !== 'info')).toBe(true);
   });
 
-  it('keeps a command that CLAUDE.md imports co-loaded with it, so their conflict stays scored', async () => {
+  it('keeps a command that CLAUDE.md imports co-loaded with it, so their conflict is not demoted to drift', async () => {
     const root = tmpRepo({
       'CLAUDE.md': '@.claude/commands/hotfix.md\n\n## Git\n\nNever push directly to main.\n',
       '.claude/commands/hotfix.md': '# Hotfix\n\n## Git\n\nAlways push directly to main.\n',
     });
     const conflicts = (await scan({ repoPath: root })).issues.filter((i) => i.category === 'conflict');
-    expect(conflicts.some((c) => c.severity === 'high')).toBe(true);
+    // #412: a directive conflict is a warning hint at most; drift between files no agent co-loads is info.
+    expect(conflicts.some((c) => c.severity === 'warning')).toBe(true);
   });
 
   it('counts no command toward flagged-section tokens when no agent file was scanned', async () => {

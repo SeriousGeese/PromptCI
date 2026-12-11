@@ -18,11 +18,11 @@ import * as crypto from 'node:crypto';
 import * as path from 'node:path';
 import type { InstructionFile, InstructionSection, PromptCiIssue } from './types.js';
 import { legacyFingerprint } from './baseline.js';
-import { blankCodeBlockLines, stripCodeBlocks } from './markdown-fences.js';
+import { blankCodeBlockLines } from './markdown-fences.js';
 import { sectionIdPath } from './finding-id.js';
 import { neverLoadedTogether, ruleActivation } from './rule-activation.js';
-import { agentList, agentsReading, buildLoadModel, coLoaded } from './load-model.js';
-import type { LoadModel } from './load-model.js';
+import { agentList, agentsReading, buildLoadModel, coLoaded, shareLoadSet } from './load-model.js';
+import type { CoLoadLevel, LoadModel } from './load-model.js';
 import { isOnDemandFileType } from './types.js';
 import { UNSCORED_TAG } from './health-score.js';
 import { isReleaseFact, numberInSamePhrase } from './version-mention.js';
@@ -70,6 +70,53 @@ function demoteIfApart(issue: PromptCiIssue, model: LoadModel, files: readonly I
       "overrides the rule for that task. Point a tool's file only at a file that tool reads (a CLAUDE.md or " +
       'GEMINI.md reads another file only through an @ import).',
     tags: [...(issue.tags ?? []), UNSCORED_TAG],
+  };
+}
+
+/**
+ * #412: how closely the two sentences share a load set decides what the finding is (#410's
+ * shareLoadSet). Read together every turn (one file, or one context): as found. Held in one session
+ * but one side loaded lazily (a scoped rule, a nested memory file): said so, since the
+ * agent holds both only for part of the work, which the summary says. A README or CONTRIBUTING read on request: as found,
+ * as before. Never together: demoted to unscored information, as #270 does.
+ */
+function scopeByLoadSet(
+  issue: PromptCiIssue,
+  model: LoadModel,
+  pos: DirectiveMatch,
+  neg: DirectiveMatch,
+  pf: InstructionFile,
+  nf: InstructionFile,
+): PromptCiIssue {
+  // Sentence lines count from the section's first line.
+  const span = (file: InstructionFile, d: DirectiveMatch) =>
+    d.sentence
+      ? { file, startLine: d.section.startLine + d.sentence.startLine - 1, endLine: d.section.startLine + d.sentence.endLine - 1 }
+      : { file };
+  const level: CoLoadLevel = shareLoadSet(model, span(pf, pos), span(nf, neg)).level;
+  // A README or CONTRIBUTING the agent is pointed at counts as read with the rules, as before (#270).
+  if (level === 'same-file' || level === 'same-context' || level === 'on-request') return issue;
+  if (level === 'same-session') {
+    return {
+      ...issue,
+      summary: `${issue.summary} One side is loaded only for part of the work (a scoped rule or a nested instruction file), so an agent holds both only there.`,
+    };
+  }
+  return demoteIfApart(issue, model, [pf, nf], true);
+}
+
+/**
+ * #412: a directive conflict is a hint, not a defect. No labelled corpus set holds a conflict
+ * judged right (train 0 of 5, holdout 0 of 10 after the role gate), so its precision is not
+ * measured: it is reported at warning at most and does not count toward the health score until
+ * real examples let it be scored again.
+ */
+function asHint(issue: PromptCiIssue): PromptCiIssue {
+  const tags = issue.tags ?? [];
+  return {
+    ...issue,
+    severity: issue.severity === 'high' || issue.severity === 'critical' ? 'warning' : issue.severity,
+    tags: tags.includes(UNSCORED_TAG) ? tags : [...tags, UNSCORED_TAG],
   };
 }
 
@@ -137,7 +184,7 @@ const LEADING_DIRECTIVE_VERBS = new Set([
 /**
  * pcic-1ik0.25: how far past (or before) its anchor a directive's subject is read. A subject is a few
  * words, so this changes nothing on ordinary text; it keeps a long logical line (one 300 KB line, or
- * thousands of lines with no terminal punctuation, which buildLogicalLines joins) from being re-read
+ * thousands of lines with no terminal punctuation, which logicalLinesWithStarts joins) from being re-read
  * from every anchor on it, which was quadratic (seconds per 100 KB).
  */
 const SUBJECT_WINDOW = 400;
@@ -283,7 +330,14 @@ function sameCommand(a: string, b: string): boolean {
 function sameSubject(pos: DirectiveMatch, neg: DirectiveMatch): boolean {
   const posSpan = codeSpanOf(pos);
   const negSpan = codeSpanOf(neg);
-  return posSpan === undefined || negSpan === undefined || sameCommand(posSpan, negSpan);
+  if (posSpan === undefined || negSpan === undefined) return true;
+  // #412: a prohibition of a subcommand of the command endorsed ("we use `make`" / "avoid
+  // `make test`") rules out one use of the tool, not the tool: narrower, not opposite. Extra flags
+  // (`pnpm install --frozen-lockfile`) still run the endorsed command.
+  const posWords = posSpan.split(' ');
+  const negWords = negSpan.split(' ');
+  if (negWords.length > posWords.length && !negWords[posWords.length]!.startsWith('-') && sameCommand(posSpan, negSpan)) return false;
+  return sameCommand(posSpan, negSpan);
 }
 
 /**
@@ -332,6 +386,14 @@ interface PairDef {
    * Redux" → "redux").
    */
   allowSingleTokenMatch?: boolean;
+  /**
+   * #412: which side's own wording states a stance, so a description there counts as one: "X is
+   * acceptable", "CLI framework: Cobra", "— not Cobra", "X is preferred", "we are migrating away
+   * from X". A plain "use"/"uses" is not such wording ("the importer uses Redis" describes code):
+   * it counts as a description only when the sentence states the project's practice ("We use",
+   * "This project uses"; STANCE_RE). Any other side needs a rule (a directive or a conditional).
+   */
+  stated?: 'positive' | 'negative' | 'both';
 }
 
 const DIRECTIVE_PAIRS: PairDef[] = [
@@ -351,6 +413,7 @@ const DIRECTIVE_PAIRS: PairDef[] = [
     // allowSingleTokenMatch: the positive often has "redux toolkit" (2 words) while
     // the negative has "redux" (1 word, since the sentence ends after the library name).
     label: 'use / migrating away from',
+    stated: 'negative',
     positivePattern: /\buse\s+/i,
     negativePattern: /\b(?:migrat(?:ing|e|ed)\s+(?:away\s+from|off\s+of)\s+|moving\s+away\s+from\s+|switch(?:ing|ed)?\s+(?:away\s+from|off\s+of)\s+|dropping\s+)/i,
     skipLeadingVerb: false,
@@ -362,6 +425,7 @@ const DIRECTIVE_PAIRS: PairDef[] = [
     // extractPositiveSubjectBefore: positive "X is acceptable" extracts before the copula;
     // negative "Never use X" extracts AFTER the verb (handled by default).
     label: 'acceptable / never',
+    stated: 'positive',
     positivePattern: /\b(?:is|are)\s+acceptable\b/i,
     negativePattern: /\bnever\s+use\s+|\b(?:do\s+not|don['']t)\s+use\s+/i,
     skipLeadingVerb: false,
@@ -383,6 +447,7 @@ const DIRECTIVE_PAIRS: PairDef[] = [
     // Negative restricted to em/en-dash phrases ("— not X") and "not using X" to avoid
     // false positives from contrast clauses like "use Jinja there, not Python".
     label: 'declared stack / not',
+    stated: 'both',
     positivePattern: /\b(?:framework|library|runtime|sdk|engine|package|tool|stack|lang(?:uage)?|cli)\b[^:\n]{0,20}:\s*/i,
     negativePattern: /[—–]\s*not\s+|\bnot\s+using\s+/i,
     skipLeadingVerb: false,
@@ -418,6 +483,7 @@ const DIRECTIVE_PAIRS: PairDef[] = [
     // "preferred" is an endorsement; "only acceptable" restricts to an edge case.
     // The subject comes BEFORE the copula ("are/is"), so we use extractSubjectBefore.
     label: 'preferred / only acceptable',
+    stated: 'both',
     positivePattern: /\b(?:is|are)\s+(?:generally\s+|usually\s+)?preferred\b/i,
     negativePattern: /\b(?:is|are)\s+only\s+acceptable\b|\b(?:acceptable|allowed)\s+only\b/i,
     skipLeadingVerb: false,
@@ -427,6 +493,10 @@ const DIRECTIVE_PAIRS: PairDef[] = [
 
 interface DirectiveMatch {
   section: InstructionSection;
+  /** #412: the sentence the directive's anchor sits in, read from the section's text (its lines count from the section's first). */
+  sentence?: RoledSentence;
+  /** #412: the sentence describes rather than directs; it pairs only with its mirror. */
+  described?: boolean;
   pairIndex: number;
   polarity: 'positive' | 'negative';
   subject: string;
@@ -652,14 +722,9 @@ function extractSubjectWordsBefore(line: string, anchorIndex: number, maxWords =
  * a wrap is extracted exactly once — testing both would let the second half
  * of a wrapped negative sentence ALSO be misread as an unrelated standalone
  * positive directive.
- */
-function buildLogicalLines(section: InstructionSection): string[] {
-  return logicalLinesWithStarts(section).map((l) => l.text);
-}
-
-/**
- * {@link buildLogicalLines} with, for each logical line, the 0-based index in `text`
- * of the physical line it starts on. Exported for the instruction-change gate
+ *
+ * Each logical line comes with the 0-based index in `text` of the physical line it
+ * starts on. Exported for the instruction-change gate
  * (pcic-k1t3.3), which reports base and head line numbers; pass text whose code
  * blocks are blanked (`blankCodeBlockLines`) so those indices stay valid.
  */
@@ -777,10 +842,138 @@ function insideSpan(spans: Array<[number, number]>, index: number): boolean {
   return lo < spans.length && spans[lo]![0] < index && index < spans[lo]![1];
 }
 
+/** #412: a section's sentences with their roles, and where each of its lines starts. */
+type FileRoles = { sentences: RoledSentence[]; blockKinds: string[]; lineStart: number[] };
+
+function fileRolesOf(content: string): FileRoles {
+  const lineStart = [0];
+  for (let i = content.indexOf('\n'); i !== -1; i = content.indexOf('\n', i + 1)) lineStart.push(i + 1);
+  const { layer, sentences } = sentenceRoles(content);
+  return { sentences, blockKinds: layer.blocks.map((b) => b.kind), lineStart };
+}
+
+/** The sentence holding file offset `offset`, else the first one after it on the same line. */
+function sentenceAtOffset(roles: FileRoles, offset: number): RoledSentence | undefined {
+  const list = roles.sentences;
+  let lo = 0;
+  let hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (list[mid]!.start <= offset) lo = mid + 1;
+    else hi = mid;
+  }
+  const at = list[lo - 1];
+  if (at && offset < at.end) return at;
+  const next = list[lo];
+  return next && next.startLine === firstAbove(roles.lineStart, offset) ? next : undefined;
+}
+
+/** Sentences that make no claim of their own: a directive word there is not given to the reader. */
+const NO_CLAIM_ROLES = new Set(['heading', 'table-cell', 'example', 'question', 'reference']);
+
+/**
+ * #412: whether the sentence an anchor sits in can carry this side of the pair. A rule (directive
+ * or conditional) can; a description only where the pair is about a stated stance; a heading,
+ * table cell, example, question or pointer elsewhere never does.
+ */
+function admits(
+  sentence: RoledSentence | undefined,
+  pair: PairDef,
+  polarity: 'positive' | 'negative',
+  roles: FileRoles,
+): 'rule' | 'described' | false {
+  if (!sentence) return false;
+  if (quotedRuleItem(sentence, roles)) return 'rule';
+  if (NO_CLAIM_ROLES.has(sentence.role)) return false;
+  if (sentence.role === 'directive' || sentence.role === 'conditional') return 'rule';
+  if (pair.stated === 'both' || pair.stated === polarity) return 'rule';
+  if (polarity === 'positive' && STANCE_RE.test(sentence.text)) return 'rule';
+  return 'described';
+}
+
+/**
+ * A list item that is one quotation and nothing else (`- "Always use semicolons"`) is the rule
+ * written in quotes, not a quoted example (PR #251 review): it is read as the sentence inside.
+ */
+const quotedRuleItems = new WeakMap<RoledSentence, boolean>();
+function quotedRuleItem(sentence: RoledSentence, roles: FileRoles): boolean {
+  if (sentence.role !== 'example' || roles.blockKinds[sentence.block] !== 'list-item') return false;
+  let known = quotedRuleItems.get(sentence);
+  if (known === undefined) quotedRuleItems.set(sentence, (known = readsAsQuotedRule(sentence)));
+  return known;
+}
+
+function readsAsQuotedRule(sentence: RoledSentence): boolean {
+  const [span, more] = sentence.quoteSpans;
+  if (!span || more || span[0] !== 0 || !/^[\s.!?,;:]*$/.test(sentence.text.slice(span[1]))) return false;
+  const inner = sentenceRoles(sentence.text.slice(1, span[1] - 1)).sentences;
+  return inner.length === 1 && isRule(inner[0]!);
+}
+
+/** Words that set a statement's polarity, removed when two statements are compared as mirrors. */
+const POLARITY_WORDS_RE = /\b(?:always|never|not|no|don['’]t|doesn['’]t|isn['’]t|aren['’]t|avoid|must|should|prefer(?:red)?|use[sd]?)\b/gi;
+
+/**
+ * #412: two descriptions that say the same thing with opposite polarity words ("…and is never
+ * edited after merge" / "…and is always edited after merge") contradict each other even though
+ * neither is an imperative: one copy of a mirrored statement drifted. A description paired with
+ * anything else is not read as a directive.
+ */
+function mirrored(a: RoledSentence | undefined, b: RoledSentence | undefined): boolean {
+  if (!a || !b) return false;
+  const bare = (s: RoledSentence) => s.text.replace(POLARITY_WORDS_RE, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  return bare(a) === bare(b);
+}
+
+/**
+ * A project stating its own practice ("We use Redux for global state", "This project uses Lombok",
+ * "Our team prefers default exports"): a convention the reader is held to, though not phrased as
+ * an imperative. Read on the positive side of any pair.
+ */
+const STANCE_RE = /^(?:[-*+]\s+|\d+[.)]\s+)?(?:we|our\s+(?:team|project|codebase|repo(?:sitory)?)|this\s+(?:project|repo(?:sitory)?|codebase|package|app(?:lication)?|service|library))\b/i;
+
 /** Extract all directive matches from a section (over its logical lines). */
 function extractDirectives(section: InstructionSection): DirectiveMatch[] {
+  const roles = fileRolesOf(section.text);
   const results: DirectiveMatch[] = [];
-  const lines = buildLogicalLines({ ...section, text: stripCodeBlocks(section.text) });
+  // Code blocks are blanked, not removed, so each logical line knows the physical line it starts on.
+  const logical = logicalLinesWithStarts({ text: blankCodeBlockLines(section.text) });
+  const lines = logical.map((l) => l.text);
+  const rawLines = section.text.split('\n');
+  // #412: the sentence an index in a logical line falls in. A logical line is its physical lines,
+  // trimmed and joined with single spaces.
+  // Segment starts are built once per logical line and binary-searched, so a wrapped line of
+  // many physical lines stays linear however many anchors it holds.
+  const segments = new Map<number, number[]>();
+  const segmentsOf = (li: number): number[] => {
+    let starts = segments.get(li);
+    if (!starts) {
+      starts = [];
+      const end = li + 1 < logical.length ? logical[li + 1]!.start : rawLines.length;
+      let from = 0;
+      for (let k = logical[li]!.start; k < Math.max(end, logical[li]!.start + 1) && k < rawLines.length; k++) {
+        starts.push(from);
+        from += rawLines[k]!.trim().length + 1;
+      }
+      segments.set(li, starts);
+    }
+    return starts;
+  };
+  const sentenceAt = (li: number, index: number): RoledSentence | undefined => {
+    const starts = segmentsOf(li);
+    let lo = 0;
+    let hi = starts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (starts[mid]! <= index) lo = mid;
+      else hi = mid - 1;
+    }
+    const k = logical[li]!.start + lo;
+    const raw = rawLines[k];
+    const lineStart = roles.lineStart[k];
+    if (raw === undefined || lineStart === undefined) return undefined;
+    return sentenceAtOffset(roles, lineStart + (raw.length - raw.trimStart().length) + Math.max(0, index - starts[lo]!));
+  };
   const quoted = new Map<string, Array<[number, number]>>();
   const quotedIn = (line: string): Array<[number, number]> => {
     let spans = quoted.get(line);
@@ -791,7 +984,8 @@ function extractDirectives(section: InstructionSection): DirectiveMatch[] {
   for (let pi = 0; pi < DIRECTIVE_PAIRS.length; pi++) {
     const pair = DIRECTIVE_PAIRS[pi];
 
-    for (const line of lines) {
+    for (let li = 0; li < lines.length; li++) {
+      const line = lines[li]!;
       const skip = pair.skipLeadingVerb ?? false;
       // extractSubjectBefore applies to both polarities (symmetric copula pairs)
       const beforeBoth = pair.extractSubjectBefore ?? false;
@@ -821,11 +1015,13 @@ function extractDirectives(section: InstructionSection): DirectiveMatch[] {
         const subject = negBefore
           ? normalizeSubject(extractSubjectWordsBefore(line, negMatch.index, 4))
           : normalizeSubject(extractSubjectWords(line, anchorEnd, 3, skip));
-        if (subject.length >= 2 && !isGenericSubject(subject)) {
+        const sentence = sentenceAt(li, negMatch.index);
+        const admitted = admits(sentence, pair, 'negative', roles);
+        if (subject.length >= 2 && !isGenericSubject(subject) && admitted) {
           // BUG-011: detect scoped prohibition ("don't use X for Y")
           const hasQualifier = !negBefore && detectQualifierAfterSubject(line, anchorEnd, subject, skip);
           results.push({
-            section, pairIndex: pi, polarity: 'negative', subject, matchedLine: line, hasQualifier,
+            section, sentence, described: admitted === 'described', pairIndex: pi, polarity: 'negative', subject, matchedLine: line, hasQualifier,
             anchorEnd: negBefore ? undefined : anchorEnd, skip,
           });
         }
@@ -847,9 +1043,11 @@ function extractDirectives(section: InstructionSection): DirectiveMatch[] {
         const subject = posBefore
           ? normalizeSubject(extractSubjectWordsBefore(line, posMatch.index, 4))
           : normalizeSubject(extractSubjectWords(line, posMatch.index + posMatch.text.length, 3, skip));
-        if (subject.length >= 2 && !isGenericSubject(subject)) {
+        const sentence = sentenceAt(li, posMatch.index);
+        const admitted = admits(sentence, pair, 'positive', roles);
+        if (subject.length >= 2 && !isGenericSubject(subject) && admitted) {
           results.push({
-            section, pairIndex: pi, polarity: 'positive', subject, matchedLine: line,
+            section, sentence, described: admitted === 'described', pairIndex: pi, polarity: 'positive', subject, matchedLine: line,
             anchorEnd: posBefore ? undefined : posMatch.index + posMatch.text.length, skip,
           });
         }
@@ -1006,6 +1204,7 @@ export function detectConflicts(files: InstructionFile[], model: LoadModel = bui
 
       // Both sides must be about the same subject (sameSubject); this only vetoes.
       if (!sameSubject(pos, neg)) continue;
+      if ((pos.described || neg.described) && !mirrored(pos.sentence, neg.sentence)) continue;
       // Scoped ("for Y", or "to <do Y>" that the positive does not share): not absolute (BUG-011, #371).
       const scoped = scopedAgainst(neg, pos);
       const sim = pos.subject === neg.subject ? 1 : subjectSimilarity(pos.subject, neg.subject);
@@ -1125,7 +1324,7 @@ export function detectConflicts(files: InstructionFile[], model: LoadModel = bui
       });
       const pf = fileByPath.get(pos.section.filePath);
       const nf = fileByPath.get(neg.section.filePath);
-      if (pf && nf) issues[before] = demoteIfApart(issues[before]!, model, [pf, nf]);
+      if (pf && nf) issues[before] = scopeByLoadSet(issues[before]!, model, pos, neg, pf, nf);
     }
   }
 
@@ -1179,6 +1378,7 @@ export function detectConflicts(files: InstructionFile[], model: LoadModel = bui
         if (scopedAgainst(neg, pos)) continue;
         // Two different commands that normalise alike (`npm run dev:authoring`, `npm run dev`).
         if (!sameSubject(pos, neg)) continue;
+        if ((pos.described || neg.described) && !mirrored(pos.sentence, neg.sentence)) continue;
         if (apartScopes(pos, neg)) continue;
 
         if (alreadyReported(pos.section, neg.section, -1, subject)) continue;
@@ -1223,12 +1423,12 @@ export function detectConflicts(files: InstructionFile[], model: LoadModel = bui
           recommendation: 'Review these instructions together and consolidate into one clear directive.',
           confidence: 0.5,
         };
-        issues.push(pf && nf ? demoteIfApart(crossPair, model, [pf, nf]) : crossPair);
+        issues.push(pf && nf ? scopeByLoadSet(crossPair, model, pos, neg, pf, nf) : crossPair);
       }
     }
   }
 
-  return issues;
+  return issues.map(asHint);
 }
 
 // ── BUG-002: Version conflict detector ───────────────────────────────────────

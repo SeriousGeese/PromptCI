@@ -40,6 +40,12 @@ const fixture = (name: string) => path.resolve(__dirname, '../../../examples', n
 const conflictTitles = async (name: string) =>
   (await scan({ repoPath: fixture(name) })).issues.filter((i) => i.category === 'conflict').map((i) => `${i.severity} ${i.title}`);
 
+/**
+ * #412 reports a directive conflict as a hint, at warning at most; these cases still tell a full
+ * contradiction (confidence 0.8, reported at high before #412) from a scoped one by confidence.
+ */
+const strength = (i: { confidence?: number; severity: string }): string => ((i.confidence ?? 0) >= 0.7 ? 'high' : i.severity);
+
 describe('directive conflicts (#371)', () => {
   it('does not pair a purpose-scoped prohibition with an ordinary use', () => {
     expect(conflicts('- Use Larkspur formatter in pre-commit hooks.', "- Don't use Larkspur formatter to rewrite generated files.")).toEqual([]);
@@ -52,7 +58,7 @@ describe('directive conflicts (#371)', () => {
       ['Always use pnpm to install dependencies.', 'Never use pnpm to install dependencies.'],
     ] as const) {
       const issues = conflicts(a, b);
-      expect(issues.map((i) => i.severity), `${a} / ${b}`).toEqual(['high']);
+      expect(issues.map(strength), `${a} / ${b}`).toEqual(['high']);
     }
   });
 
@@ -66,13 +72,13 @@ describe('directive conflicts (#371)', () => {
       'Use npm (to install deps).',
       'Use npm to install deps.',
     ]) {
-      expect(conflicts(positive, 'Never use npm to install deps.').map((i) => i.severity), positive).toEqual(['high']);
+      expect(conflicts(positive, 'Never use npm to install deps.').map(strength), positive).toEqual(['high']);
     }
   });
 
   it('compares a purpose past its simple inflections, not its synonyms', () => {
-    expect(conflicts('Use pnpm to install deps.', 'Never use pnpm to installing deps.').map((i) => i.severity)).toEqual(['high']);
-    expect(conflicts('Use pnpm to installs deps.', 'Never use pnpm to installed deps.').map((i) => i.severity)).toEqual(['high']);
+    expect(conflicts('Use pnpm to install deps.', 'Never use pnpm to installing deps.').map(strength)).toEqual(['high']);
+    expect(conflicts('Use pnpm to installs deps.', 'Never use pnpm to installed deps.').map(strength)).toEqual(['high']);
     expect(conflicts('Use pnpm to run tests.', 'Never use pnpm to execute tests.')).toEqual([]);
   });
 
@@ -90,13 +96,13 @@ describe('directive conflicts (#371)', () => {
 
   it('still reports an absolute prohibition against a use, once and at high', () => {
     const issues = conflicts('- Use Larkspur formatter on every changed file.', "- Don't use Larkspur formatter.");
-    expect(issues.map((i) => `${i.severity} ${i.title}`)).toEqual(['high Possible conflicting instruction: Larkspur formatter']);
+    expect(issues.map((i) => `${i.severity} ${i.title}`)).toEqual(['warning Possible conflicting instruction: Larkspur formatter']);
   });
 
   it('keeps "to" after a verb other than use absolute: a destination, not a purpose', () => {
     const issues = conflicts('Always push directly to main.', 'Never push directly to main.');
     expect(issues).toHaveLength(1);
-    expect(issues[0]!.severity).toBe('high');
+    expect(strength(issues[0]!)).toBe('high');
   });
 
   it('reports a pair matched by several pair definitions once', () => {
@@ -104,7 +110,7 @@ describe('directive conflicts (#371)', () => {
     // used to report the same two sentences again at warning.
     const issues = conflicts('Always rebase feature branches.', 'Never rebase feature branches.');
     expect(issues).toHaveLength(1);
-    expect(issues[0]!.severity).toBe('high');
+    expect(strength(issues[0]!)).toBe('high');
   });
 });
 
@@ -164,8 +170,8 @@ describe('version conflicts (#371)', () => {
 describe('conflict scope fixtures (#371)', () => {
   it('fixture-conflict-scope: the near misses are reported, each once', async () => {
     expect((await conflictTitles('fixture-conflict-scope')).sort()).toEqual([
-      'high Possible conflicting instruction: Larkspur formatter',
       'high Version conflict: Python (2 vs 3)',
+      'warning Possible conflicting instruction: Larkspur formatter',
     ]);
   });
 
