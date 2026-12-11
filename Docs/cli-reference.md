@@ -280,8 +280,7 @@ promptci scan
 promptci report conflict-84deddc9d191 --open
 ```
 
-The finding id is the `id` field in `.promptci/report.json` (also shown in `.promptci/latest.md`
-and the SARIF output). The command reads that file — it does not rescan — so run `promptci scan`
+The finding id is the `id` field in `.promptci/report.json` (also shown in `.promptci/latest.md`). The command reads that file — it does not rescan — so run `promptci scan`
 first, or pass `--report <file>` (relative to `--path`). Suppressed findings can be reported too.
 When several findings share an id, the first is used and a note says so.
 
@@ -289,9 +288,13 @@ The URL fills in the form's title, issue id, the finding (id, category, severity
 repo-relative `file:line`), the instruction line it points at, and the version of the running
 CLI (the bundled `@promptci/core` always has the same version). The line is read from the scanned
 file: within a section-wide location, the line that carries the finding's evidence. A location
-outside the scanned directory is never read; the finding's first evidence line is used instead.
+outside the scanned directory is never read or named; the finding's first evidence line is used
+instead. For a `security` finding the line is never read either: its evidence is already redacted
+and the raw line would carry the secret. In any other quoted line a token-shaped run (24 or more
+letters and digits) is masked to its first four characters.
 Pick the category in the form yourself (its dropdown cannot be prefilled), and say why the
-finding is wrong. Long fields are truncated so the URL stays under 6,000 characters.
+finding is wrong. Long fields are truncated so the URL stays under 2,000 characters, which every browser opener
+accepts.
 
 Nothing is sent: the command makes no network request (not even the daily version check) and
 writes no files. `--open` hands the URL to your system's browser opener; if none is available,

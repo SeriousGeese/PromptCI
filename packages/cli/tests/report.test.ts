@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import {
   buildReportIssueUrl,
   capText,
+  maskTokens,
   MAX_URL_LENGTH,
   runReport,
   toReportedFinding,
@@ -17,6 +18,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CLI_PATH = path.resolve(__dirname, '../dist/cli.cjs');
 const PROJECT_ROOT = path.resolve(__dirname, '../../..');
 const CONFLICTS_FIXTURE = path.join(PROJECT_ROOT, 'examples', 'fixture-conflicts');
+
+// Made-up credentials, assembled at runtime so no key-shaped literal is
+// committed (GitHub push protection rejects one even in a test).
+const FAKE_GH_TOKEN = 'ghp' + '_Q7rT2mZ9kLp4Wx8vB3nH6jD1sF5gA0cYeRu2';
+const FAKE_STRIPE_KEY = 'sk' + '_live_' + '9aB8cD7eF6gH5iJ4kL3mN2oP1';
 
 const FINDING: ReportedFinding = {
   id: 'vague-a1b2c3',
@@ -123,20 +129,52 @@ describe('buildReportIssueUrl', () => {
     const p = params(url); // throws on a broken %XX escape
     const source = p.get('source')!;
     expect(source.endsWith('…[truncated]')).toBe(true);
-    expect(source).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/); // no lone high surrogate
+    // A split surrogate pair would be encoded as U+FFFD by URLSearchParams.
+    expect(source).not.toContain('\uFFFD');
     expect(p.get('title')!.endsWith('…[truncated]')).toBe(true);
   });
 
-  it('stays under the cap even for an absurdly long finding id', () => {
-    const url = buildReportIssueUrl({ finding: { ...FINDING, id: 'x'.repeat(20_000) }, version: '1' });
+  it.each([
+    ['ASCII', 'x'.repeat(20_000)],
+    ['accented', 'é'.repeat(700)],
+    ['CJK', '漢'.repeat(400)],
+  ])('stays valid and under the cap, keeping every field, for an absurdly long %s id', (_label, id) => {
+    const url = buildReportIssueUrl({
+      finding: { ...FINDING, id, title: 'é'.repeat(400) },
+      quotedLine: '漢'.repeat(400),
+      version: '0.5.1',
+    });
     expect(url.length).toBeLessThanOrEqual(MAX_URL_LENGTH);
     expect(() => decodeURIComponent(url)).not.toThrow();
+    const p = params(url);
+    for (const key of ['template', 'title', 'issue-id', 'finding', 'version']) expect(p.get(key)).toBeTruthy();
+    expect(p.get('version')).toBe('0.5.1');
+    expect(p.get('finding')).not.toContain('\uFFFD');
+  });
+
+  it('never puts an absolute or escaping location path in the URL', () => {
+    for (const filePath of ['/home/someone/secret-client/CLAUDE.md', 'C:\\Users\\someone\\CLAUDE.md', '../other/CLAUDE.md']) {
+      const url = buildReportIssueUrl({ finding: { ...FINDING, location: { filePath, startLine: 3 } }, version: '1' });
+      expect(params(url).get('finding')).toContain('location: (outside the scanned directory)');
+      expect(url).not.toContain('someone');
+      expect(url).not.toContain('other');
+    }
   });
 });
 
-describe('capText / toReportedFinding', () => {
+describe('capText / maskTokens / toReportedFinding', () => {
   it('leaves short text alone', () => {
     expect(capText('abc', 10)).toBe('abc');
+  });
+
+  it('masks token-shaped runs and leaves ordinary words, paths and hashes-without-letters alone', () => {
+    expect(maskTokens(`Deploy token: ${FAKE_GH_TOKEN} here`)).toBe(
+      'Deploy token: ghp_…[masked] here',
+    );
+    expect(maskTokens('Run pnpm lint before committing to packages/cli/src')).toBe(
+      'Run pnpm lint before committing to packages/cli/src',
+    );
+    expect(maskTokens('internationalization_responsibilities')).toBe('internationalization_responsibilities');
   });
 
   it('rejects malformed issues and keeps only a positive integer start line', () => {
@@ -179,6 +217,36 @@ describe('runReport', () => {
     expect(err).toEqual([]);
     expect(opener).not.toHaveBeenCalled();
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('never quotes a security finding\'s raw line: the redacted evidence stands in', async () => {
+    const token = FAKE_GH_TOKEN;
+    const dir = repo({
+      'CLAUDE.md': `# Deploy\nDeploy token: ${token}\n`,
+      '.promptci/report.json': reportJson([
+        rawIssue({
+          id: 'inline-secret-1',
+          category: 'security',
+          locations: [{ filePath: 'CLAUDE.md', startLine: 2 }],
+          evidence: ['Line 2: GitHub token ghp_Q7rT… (40 characters)'],
+        }),
+      ]),
+    });
+    const { out, sinks } = capture();
+    const { url } = await runReport({ findingId: 'inline-secret-1', scanPath: dir, version: '1', ...sinks });
+    expect(params(url).get('source')).toBe('Line 2: GitHub token ghp_Q7rT… (40 characters)');
+    expect(url).not.toContain('2mZ9kLp4');
+    expect(out.join('')).not.toContain('2mZ9kLp4');
+  });
+
+  it('masks a token on a quoted line of any other finding', async () => {
+    const dir = repo({
+      'CLAUDE.md': `# x\nUse key ${FAKE_STRIPE_KEY} for staging\n`,
+      '.promptci/report.json': reportJson([rawIssue()]),
+    });
+    const { sinks } = capture();
+    const { url } = await runReport({ findingId: FINDING.id, scanPath: dir, version: '1', ...sinks });
+    expect(params(url).get('source')).toBe('Use key sk_l…[masked] for staging');
   });
 
   it('quotes the range line that carries the evidence, not the section heading', async () => {
@@ -373,6 +441,11 @@ describe('promptci report (compiled binary): no network, no writes', () => {
     expect(url).not.toContain(encodeURIComponent(fixture));
     expect(fs.readFileSync(path.join(fixture, '.promptci', 'report.json'), 'utf8')).toBe(reportBefore);
     expect(fs.readdirSync(home)).toEqual([]);
+  });
+
+  it('positive control: the same guard and environment do trip on `scan` (writes + update probe)', () => {
+    const { stderr } = run(['scan', '--path', fixture]);
+    expect(stderr).toContain('GUARD VIOLATION');
   });
 
   it('exits 1 with a message for an unknown id', () => {

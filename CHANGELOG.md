@@ -30,7 +30,8 @@ into the GitHub release notes when you publish, then move them under that versio
   finding id, its category, title, severity and location, the instruction line it points at and
   the PromptCI version filled in, and with `--open` opens it in your browser. The command makes
   no network request and skips the daily update check: nothing is sent unless you submit the
-  form, which you can edit first. The absolute repository path is never included.
+  form, which you can edit first. No absolute path is included, a security finding is quoted only
+  by its redacted evidence, and token-shaped text on a quoted line is masked.
 
 ## 0.5.1
 

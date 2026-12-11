@@ -22,12 +22,13 @@ export const ISSUE_REPO_URL = 'https://github.com/SeriousGeese/PromptCI';
 export const ISSUE_TEMPLATE = '01-false-positive.yml';
 export const DEFAULT_REPORT_PATH = path.join('.promptci', 'report.json');
 /**
- * Upper bound for the whole encoded URL. GitHub rejects new-issue URLs around
- * 8 KB; 6000 leaves room for browsers and proxies that are stricter.
+ * Upper bound for the whole encoded URL. GitHub accepts about 8 KB, but the
+ * Windows shell opener and some browsers cut a URL at 2,083 characters, so
+ * `--open` would silently lose fields past that.
  */
-export const MAX_URL_LENGTH = 6000;
+export const MAX_URL_LENGTH = 2000;
 
-const FIELD_CAPS = { title: 200, line: 500 } as const;
+const FIELD_CAPS = { title: 200, line: 500, id: 120, short: 40 } as const;
 const TRUNCATED = ' …[truncated]';
 
 /** The finding fields the command reads from report.json, validated. */
@@ -106,24 +107,46 @@ export function toReportedFinding(raw: unknown): ReportedFinding | null {
   return finding;
 }
 
+/** True for a location path that is absolute or climbs out of the scan root. */
+function leavesRoot(filePath: string): boolean {
+  return path.isAbsolute(filePath) || path.win32.isAbsolute(filePath) || /(^|[\\/])\.\.([\\/]|$)/.test(filePath);
+}
+
 function formatLocation(loc: ReportedFinding['location']): string {
   if (!loc) return '(no location)';
+  // report.json keeps an absolute path for a location outside the scanned
+  // directory; it can name the user's home directory, so it never goes out.
+  if (leavesRoot(loc.filePath)) return '(outside the scanned directory)';
   return loc.startLine ? `${loc.filePath}:${loc.startLine}` : loc.filePath;
 }
 
-function buildUrl(input: ReportIssueInput, quoted: string | undefined, titleCap: number): string {
-  const { finding, version } = input;
+/**
+ * A token-shaped run (24+ characters of key alphabet, mixing letters and
+ * digits) is masked to its first 4 characters. A line quoted from disk is
+ * unredacted, unlike the evidence the secret detector writes, and a wrongly
+ * flagged line can still sit next to a real credential.
+ */
+export function maskTokens(line: string): string {
+  return line.replace(/[A-Za-z0-9_\-+/=]{24,}/g, (run) =>
+    /[A-Za-z]/.test(run) && /[0-9]/.test(run) ? `${run.slice(0, 4)}…[masked]` : run,
+  );
+}
+
+function buildUrl(input: ReportIssueInput, quoted: string | undefined, titleCap: number, idCap: number): string {
+  const { finding } = input;
+  const id = capText(finding.id, idCap);
+  const version = capText(input.version, FIELD_CAPS.short);
   const findingText = [
-    `id: ${finding.id}`,
-    `check (category): ${finding.category}`,
-    `severity: ${finding.severity}`,
+    `id: ${id}`,
+    `check (category): ${capText(finding.category, FIELD_CAPS.short)}`,
+    `severity: ${capText(finding.severity, FIELD_CAPS.short)}`,
     `title: ${capText(finding.title, titleCap)}`,
     `location: ${formatLocation(finding.location)}`,
   ].join('\n');
   const params = new URLSearchParams();
   params.set('template', ISSUE_TEMPLATE);
-  params.set('title', `[FP] ${finding.id}: ${capText(finding.title, titleCap)}`);
-  params.set('issue-id', finding.id);
+  params.set('title', `[FP] ${id}: ${capText(finding.title, titleCap)}`);
+  params.set('issue-id', id);
   // The form's `category` dropdown does not take a URL prefill (verified on
   // github.com), so the category travels in the `finding` text instead.
   params.set('finding', findingText);
@@ -142,13 +165,17 @@ function buildUrl(input: ReportIssueInput, quoted: string | undefined, titleCap:
 export function buildReportIssueUrl(input: ReportIssueInput): string {
   let lineCap: number = FIELD_CAPS.line;
   let titleCap: number = FIELD_CAPS.title;
+  let idCap: number = FIELD_CAPS.id;
   for (;;) {
     const quoted = input.quotedLine && lineCap > 0 ? capText(input.quotedLine, lineCap) : undefined;
-    const url = buildUrl(input, quoted, titleCap);
+    const url = buildUrl(input, quoted, titleCap, idCap);
     if (url.length <= MAX_URL_LENGTH) return url;
     if (lineCap > 0) lineCap = lineCap > 40 ? Math.floor(lineCap / 2) : 0;
-    else if (titleCap > 40) titleCap = Math.floor(titleCap / 2);
-    else return url.slice(0, MAX_URL_LENGTH).replace(/%[0-9A-Fa-f]?$/, '');
+    else if (titleCap > 20) titleCap = Math.floor(titleCap / 2);
+    else if (idCap > 20) idCap = Math.floor(idCap / 2);
+    // Every field is now capped short as text (at most a few hundred encoded
+    // characters even in 4-byte UTF-8), so this is unreachable in practice.
+    else return url;
   }
 }
 
@@ -165,7 +192,10 @@ const MAX_RANGE_LINES = 200;
  */
 export async function readQuotedLine(scanRoot: string, finding: ReportedFinding): Promise<string | undefined> {
   const loc = finding.location;
-  if (!loc?.startLine || path.isAbsolute(loc.filePath)) return undefined;
+  // A security finding's evidence is already redacted by its detector; the
+  // raw line would carry the secret itself.
+  if (finding.category === 'security') return undefined;
+  if (!loc?.startLine || leavesRoot(loc.filePath)) return undefined;
   const target = resolveReadableWithinRoot(scanRoot, path.resolve(scanRoot, loc.filePath));
   if (target === null) return undefined;
   try {
@@ -175,11 +205,11 @@ export async function readQuotedLine(scanRoot: string, finding: ReportedFinding)
     if (loc.endLine && evidence) {
       const last = Math.min(loc.endLine, loc.startLine + MAX_RANGE_LINES - 1);
       for (let n = loc.startLine; n <= last; n++) {
-        if (lines[n - 1]?.includes(evidence)) return lines[n - 1].trim();
+        if (lines[n - 1]?.includes(evidence)) return maskTokens(lines[n - 1].trim());
       }
     }
     const line = lines[loc.startLine - 1]?.trim();
-    return line ? line : undefined;
+    return line ? maskTokens(line) : undefined;
   } catch {
     return undefined;
   }
