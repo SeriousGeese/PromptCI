@@ -4,6 +4,7 @@
     "heldout": { "role": "train", "note": "Held out of rounds 1-2, then used to tune: now train." },
     "fresh": { "role": "train", "note": "Unseen at round 3, then used to tune: now train." },
     "fresh2": { "role": "train", "note": "Unseen at round 4, then used to tune: now train." },
-    "fresh3": { "role": "holdout", "note": "Unseen until v0.5.1. Scan and report numbers only; do not read its labels or tune on its findings." }
+    "fresh3": { "role": "holdout", "note": "Unseen until v0.5.1. Scan and report numbers only; do not read its labels or tune on its findings." },
+    "fresh4": { "role": "holdout", "note": "Unseen until the AI-signals work (#449): 18 repositories picked by surface presence, not scanner output. Scan and report numbers only; do not read its labels or tune on its findings." }
   }
 }

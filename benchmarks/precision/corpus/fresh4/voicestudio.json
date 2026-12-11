@@ -1,0 +1,113 @@
+{
+  "name": "voicestudio",
+  "set": "fresh4",
+  "url": "https://github.com/debpalash/VoiceStudio",
+  "commit": "ecd41591cbe2ee7c2079983cfb8e274fdc5ce189",
+  "labels": [
+    {
+      "id": "duplicate-7c4d2e98e88b",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-bba1cdf5b455",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-987117a03463",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-252efdb9d2a8",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-f26da4514601",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-3a5e04be350f",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-111c8034a072",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "context-bloat-file-2d5d10cfc503",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-8ec9a00bfd09",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "cmd-validity-ab2e44be1793",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "missing-context-ab871bb8d5f1",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "missing-context-fb9da861bdb8",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-73b3a480c72c",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "dead-ref-f08bd6b4f6f7",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "per-file-behavioral-gap-9290750a29c4",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "python-missing-pytest-guidance",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-f3b61825975c",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-4dee55bbe8e7",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-missing-script-e4bff4aef39c",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    }
+  ]
+}

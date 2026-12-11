@@ -1,0 +1,133 @@
+{
+  "name": "vllm",
+  "set": "fresh4",
+  "url": "https://github.com/vllm-project/vllm",
+  "commit": "46d586a3fd4a1cfbde1e340c85cb19b230c2d7de",
+  "labels": [
+    {
+      "id": "context-bloat-file-99e813000bec",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "context-bloat-file-c6ea4db07f95",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "context-bloat-file-0ff6c11f032d",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "context-bloat-file-24b8448380ac",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-364af23d116d",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-total",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "cmd-validity-9cf4b80ffaab",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "missing-context-c1fbb98b2eea",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "manifest-80d63bd383b6",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "dead-ref-8c8392be1f26",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "dead-ref-28879e3d3077",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "dead-ref-82c0fdc46fe5",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "dead-ref-a62aa471d856",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "dead-ref-29afd93a91a2",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "dead-ref-0c5241ab2128",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "prompt-cache-large-table-96d44a0a9ed5",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-b7b098ffe668",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-28609b395e70",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-0377f50bee9a",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-d47c1fbe7c05",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-b7699f082190",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-5e3ce804ff26",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "buried-critical-a3b697b11133",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "buried-critical-d84b6cf2284d",
+      "bucket": "right",
+      "severityFit": "ok"
+    }
+  ]
+}

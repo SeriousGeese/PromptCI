@@ -1,0 +1,28 @@
+{
+  "name": "comfyui",
+  "set": "fresh4",
+  "url": "https://github.com/Comfy-Org/ComfyUI",
+  "commit": "35415aed11de69d5aee991790e29648e3dabfacd",
+  "labels": [
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "missing-context-57a2b147e686",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "buried-critical-8612715b603d",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    }
+  ]
+}
