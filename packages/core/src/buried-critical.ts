@@ -54,6 +54,9 @@ const HIGH_SEVERITY_KEYWORDS: RegExp[] = [
   /\bdangerous\b/i,
 ];
 
+/** A heading that is itself a prohibition, so the list under it is a block of rules. */
+const PROHIBITION_HEADING_RE = /\b(?:never|must\s+not|do\s+not|don['’]t|forbidden|prohibited|not\s+allowed)\b/i;
+
 const MIN_LINES = 100; // only long files can meaningfully "bury" content
 const BOTTOM_HALF_RATIO_THRESHOLD = 0.6; // > 60% of keyword lines in bottom half
 
@@ -104,13 +107,20 @@ export function detectBuriedCriticalInstructions(files: InstructionFile[]): Prom
     const bottomRatio = bottomHalfCount / keywordLines.length;
     if (bottomRatio <= BOTTOM_HALF_RATIO_THRESHOLD) continue;
 
-    // The first late rule or heading carrying a keyword, by sentence.
+    // The first late rule carrying a keyword on one of its bottom-half lines, or a heading that is
+    // itself a prohibition ("### Must Not"); a topic heading ("## Security") names no rule.
     let lateRule: { line: number; text: string } | undefined;
     for (const sentence of sentenceRoles(file.content).sentences) {
       if (sentence.endLine <= midpoint) continue;
-      if (!isRule(sentence) && sentence.role !== 'heading') continue;
-      if (!lineHasKeyword(sentence.text)) continue;
-      lateRule = { line: Math.max(sentence.startLine, midpoint + 1), text: sentence.text };
+      const heading = sentence.role === 'heading';
+      if (!isRule(sentence) && !heading) continue;
+      if (heading && !PROHIBITION_HEADING_RE.test(sentence.text)) continue;
+      let line = 0;
+      for (let ln = Math.max(sentence.startLine, midpoint + 1); ln <= sentence.endLine && !line; ln++) {
+        if (lineHasKeyword(lines[ln - 1] ?? '')) line = ln;
+      }
+      if (!line) continue;
+      lateRule = { line, text: sentence.text };
       break;
     }
     if (!lateRule) continue;

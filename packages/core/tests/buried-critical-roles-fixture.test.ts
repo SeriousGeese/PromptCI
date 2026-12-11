@@ -21,3 +21,32 @@ describe('fixture-buried-critical-roles and its clean twin', () => {
     expect(buried((await scan({ repoPath: CLEAN })).issues)).toEqual([]);
   });
 });
+
+describe('buried critical: late rule gate (#412 review)', async () => {
+  const { detectBuriedCriticalInstructions } = await import('../src/buried-critical.js');
+  const file = (lines: string[]) => ({
+    path: '/repo/AGENTS.md',
+    fileType: 'agents',
+    content: lines.join('\n') + '\n',
+    sections: [],
+    lineCount: lines.length,
+    charCount: 0,
+    estimatedTokens: 0,
+  });
+  const filler = (n: number) => Array.from({ length: n }, (_, i) => `The worker copies partition ${i} to storage.`);
+
+  it('does not count a topic heading as a late rule', () => {
+    const lines = [...filler(105), '## Critical sections', 'Locks guard the queue.', ...filler(10)];
+    expect(detectBuriedCriticalInstructions([file(lines)] as never)).toEqual([]);
+  });
+
+  it('counts a prohibition heading', () => {
+    const lines = [...filler(105), '### Must Not', '- touch the billing tables.', ...filler(10)];
+    expect(detectBuriedCriticalInstructions([file(lines)] as never)).toHaveLength(1);
+  });
+
+  it('needs the keyword on a bottom-half line of a sentence that spans the midpoint', () => {
+    const lines = [...filler(59), 'You must never', 'push to main.', ...filler(38), 'The cache never expires.', 'Lock-free queues avoid critical sections.', ...filler(19)];
+    expect(detectBuriedCriticalInstructions([file(lines)] as never)).toEqual([]);
+  });
+});
