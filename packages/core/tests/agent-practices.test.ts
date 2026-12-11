@@ -765,8 +765,8 @@ describe('detectAgentPractices — per-file behavioral gaps', () => {
     expect(issues.some((i) => i.title.includes('CLAUDE.md'))).toBe(false);
   });
 
-  it('flags copilot-instructions.md with no behavioral guidance when AGENTS.md has it', () => {
-    const copilot = makeTypedFile(
+  const plainCopilot = () =>
+    makeTypedFile(
       [
         '# GitHub Copilot Instructions',
         'Use TypeScript strict mode.',
@@ -775,9 +775,11 @@ describe('detectAgentPractices — per-file behavioral gaps', () => {
       '/repo/.github/copilot-instructions.md',
       'copilot',
     );
-    const agents = makeTypedFile(behavioralGuidance, '/repo/AGENTS.md', 'agents');
 
-    const issues = detectAgentPractices([copilot, agents]);
+  it('flags copilot-instructions.md with no behavioral guidance when only a file Copilot does not read has it', () => {
+    const cursor = makeTypedFile(behavioralGuidance, '/repo/.cursorrules', 'cursor');
+
+    const issues = detectAgentPractices([plainCopilot(), cursor]);
     const perFileIssue = issues.find(
       (i) => i.title === 'No behavioral guidance in .github/copilot-instructions.md',
     );
@@ -785,7 +787,14 @@ describe('detectAgentPractices — per-file behavioral gaps', () => {
     expect(perFileIssue).toBeDefined();
     expect(perFileIssue!.severity).toBe('info');
     expect(perFileIssue!.filePaths).toEqual(['/repo/.github/copilot-instructions.md']);
-    expect(perFileIssue!.evidence).toContain('Some behavioral guidance appears in AGENTS.md.');
+    expect(perFileIssue!.evidence).toContain('Some behavioral guidance appears in .cursorrules.');
+  });
+
+  it('#410: does not flag copilot-instructions.md when the AGENTS.md Copilot reads with it has the guidance', () => {
+    const agents = { ...makeTypedFile(behavioralGuidance, '/repo/AGENTS.md', 'agents'), relativePath: 'AGENTS.md' };
+    const copilot = { ...plainCopilot(), relativePath: '.github/copilot-instructions.md' };
+    const issues = detectAgentPractices([copilot, agents]);
+    expect(issues.filter((i) => /^per-file-/.test(i.id)).map((i) => i.title)).toEqual([]);
   });
 
   it('does NOT flag CLAUDE.md that already has behavioral guidance', () => {

@@ -163,20 +163,29 @@ reason. Those reads move onto `loadSetsOf` and span `loadedAs` when each check m
 
 The openai-agents-python and sentry-python findings do not read stub text. Their `CLAUDE.md` is
 already an alias carrying `AGENTS.md`'s text. They are wrong because the per-file check judges a
-symlinked name as if it were a separate file. The fix is to move that check onto the model
-(below), and its regression test lands in that PR. The read layer does not fix it.
+symlinked name as if it were a separate file. Moving that check onto the model (below) fixes
+it; `tests/agent-practices-410.test.ts` holds the regression test. The read layer does not.
 
 ## Migrating the checks
 
 Each migration is its own PR with train and holdout numbers. A finding id changes only when its
 meaning changes, because labels and users' baselines match on ids.
 
-1. **Per-file behaviour and missing critical guidance** (agent-practices). Judge the file on the
-   load set of the agent it is for, at the file's own directory. A symlinked name is the agent's
-   view of its real file, and a gap in that file belongs to the repository-level practices
-   finding. A file the agent never loads on its own (Copilot's `excludeAgent: "coding-agent"`)
-   is not judged for that agent. A source of guidance in a human-facing doc still counts: on the
-   training labels, a file with no rules while CONTRIBUTING.md has some is a right finding.
+1. **Per-file behaviour and missing critical guidance** (agent-practices). Done: a tool's file
+   is judged on `agentLoadSet(model, file, agent)`, the files its agent reads with it at the
+   file's own directory (a file read on demand is judged with the context it joins).
+   - No-guidance finding: skipped when another file of the set has behavioural guidance.
+   - Missing-rule finding: a rule counts as present when any file of the set states it.
+   - Either finding is skipped when another agent's context at the same directory holds the
+     very same text (`CLAUDE.md -> AGENTS.md`, or a CLAUDE.md copied word for word from
+     AGENTS.md). The gap is then the repository's, which the repository-level practices finding
+     reports.
+   - A missing rule the whole set lacks is reported on the ancestor file the agent loads in its
+     own right, not again on every nested file below it. When that ancestor forwards to
+     AGENTS.md, the gap is again the repository's.
+   - A source of guidance in a human-facing doc still counts: on the training labels, a file
+     with no rules while CONTRIBUTING.md has some is a right finding.
+   - A file outside every load set (no agent reads it) is judged alone, as before.
 2. **Duplicates**. Cross-file section duplicates and mirrors are reported only for pairs at
    `same-context`. In-file heading duplicates are `same-file` and do not change here.
 3. **Context size**. Already per context. This step moves the per-file size findings onto spans,

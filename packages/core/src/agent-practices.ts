@@ -36,8 +36,9 @@ import { importingToolFor, resolvedImports } from './mirror-import.js';
 import type { RepoTree } from './repo-tree.js';
 import { inOrderOnOneLine } from './linear-text.js';
 import type { TextMatcher } from './linear-text.js';
-import { AGENT_IDS, agentList, coverageGroups } from './load-model.js';
-import type { LoadModel } from './load-model.js';
+import { AGENT_IDS, agentList, agentLoadSet, buildLoadModel, coverageGroups, resolveLoaded } from './load-model.js';
+import type { AgentId, AgentLoadSet, LoadModel } from './load-model.js';
+import { sameInstructionText } from './effective-context.js';
 
 // ── Practice checks ──────────────────────────────────────────────────────────
 
@@ -623,7 +624,7 @@ function targetName(file: InstructionFile, usualName: string): string {
  * name 0.4.17 used as the label for every file of that kind, kept for the fingerprint and
  * to compare two files' kinds), `agent` the tool that reads it.
  */
-type BehaviorTarget = { label: string; kind: string; agent: string };
+type BehaviorTarget = { label: string; kind: string; agent: string; agentId: AgentId };
 
 /** The repository path a finding shows for a file; its base name for a fixture built without one. */
 function shownPath(file: InstructionFile): string {
@@ -640,17 +641,18 @@ function perFileBehaviorTarget(file: InstructionFile): BehaviorTarget | undefine
       label: named ? `Cursor rules file ${fileIdPath(file)}` : 'Cursor rules file',
       kind: 'Cursor rules file',
       agent: 'Cursor agents',
+      agentId: 'cursor',
     };
   }
 
   // BUG-19: `.windsurfrules` is scanned but previously typed 'unknown', so it
   // never matched a per-agent target and the per-file behavior checks skipped it.
   if (isWindsurfRulesFile(file)) {
-    return { label: targetName(file, '.windsurfrules'), kind: '.windsurfrules', agent: 'Windsurf agents' };
+    return { label: targetName(file, '.windsurfrules'), kind: '.windsurfrules', agent: 'Windsurf agents', agentId: 'windsurf' };
   }
 
   if (isClaudeInstructionsFile(file)) {
-    return { label: targetName(file, 'CLAUDE.md'), kind: 'CLAUDE.md', agent: 'Claude' };
+    return { label: targetName(file, 'CLAUDE.md'), kind: 'CLAUDE.md', agent: 'Claude', agentId: 'claude-code' };
   }
 
   if (isCopilotInstructionsFile(file)) {
@@ -658,6 +660,7 @@ function perFileBehaviorTarget(file: InstructionFile): BehaviorTarget | undefine
       label: targetName(file, '.github/copilot-instructions.md'),
       kind: '.github/copilot-instructions.md',
       agent: 'GitHub Copilot',
+      agentId: 'copilot',
     };
   }
 
@@ -668,11 +671,11 @@ function perFileBehaviorTarget(file: InstructionFile): BehaviorTarget | undefine
   // that a sibling provides is not a gap. Persona files (SOUL.md etc.) are not
   // tool-specific rule files, so they are not per-agent targets either.
   if (file.fileType === 'gemini') {
-    return { label: targetName(file, 'GEMINI.md'), kind: 'GEMINI.md', agent: 'Gemini CLI' };
+    return { label: targetName(file, 'GEMINI.md'), kind: 'GEMINI.md', agent: 'Gemini CLI', agentId: 'gemini-cli' };
   }
 
   if (file.fileType === 'cline' && path.basename(file.path) === '.clinerules') {
-    return { label: targetName(file, '.clinerules'), kind: '.clinerules', agent: 'Cline' };
+    return { label: targetName(file, '.clinerules'), kind: '.clinerules', agent: 'Cline', agentId: 'cline' };
   }
 
   return undefined;
@@ -1000,8 +1003,11 @@ export function detectAgentPractices(
   aliases: InstructionFile[] = [],
   /** The scan's view of the repository, to resolve an `@` import of a file outside the scanned set (#205). */
   tree?: RepoTree,
-  /** False when the caller runs detectMissingPractices itself, per agent (#270). */
-  options: { combined?: boolean } = {},
+  /**
+   * `combined`: false when the caller runs detectMissingPractices itself, per agent (#270).
+   * `model`: the scan's load model (#410); built from `files` and `aliases` when absent.
+   */
+  options: { combined?: boolean; model?: LoadModel } = {},
 ): PromptCiIssue[] {
   if (files.length === 0) return [];
   // Files the per-agent checks run over: every scanned file plus the symlink aliases that are a different tool's file.
@@ -1034,6 +1040,52 @@ export function detectAgentPractices(
   const hasBehavioralGuidance = (file: InstructionFile) =>
     matchesAny(stripChecklistLines(file.content), KEY_BEHAVIORAL_PATTERNS);
 
+  // #410: a per-agent file is judged on what its agent holds with it (agentLoadSet), not alone.
+  const model = options.model ?? buildLoadModel(files, aliases);
+  const loadSets = new Map<InstructionFile, AgentLoadSet | undefined>();
+  const loadSetOf = (file: InstructionFile, target: BehaviorTarget): AgentLoadSet | undefined => {
+    if (!loadSets.has(file)) loadSets.set(file, agentLoadSet(model, file, target.agentId));
+    return loadSets.get(file);
+  };
+  /** The other rule files the agent reads with `file`: commands and prompts are not standing rules. */
+  const companions = (file: InstructionFile, set: AgentLoadSet): InstructionFile[] => {
+    const self = resolveLoaded(model, file) ?? file;
+    return set.files.filter((f) => f !== self && !isTaskPromptFile(f));
+  };
+  /**
+   * True when another agent, in the same working directory, holds text identical to what this
+   * file's agent holds (`CLAUDE.md -> AGENTS.md`, or a CLAUDE.md copied from AGENTS.md, read
+   * beside the same AGENTS.md by Codex). A guidance gap there is the repository's, which the
+   * repository-level practices finding reports, not this agent's: the advice to add rules to
+   * this file would be advice to edit the shared text.
+   */
+  const sharesItsText = (set: AgentLoadSet, agent: AgentId): boolean => {
+    if (set.lazy) return false;
+    const mine = set.files.map((f) => f.content);
+    return model.contexts.some(
+      (c) =>
+        c.agent !== undefined && c.agent !== agent && c.cwd === set.context.cwd && c.files.length === mine.length &&
+        c.files.every((f, i) => sameInstructionText(f.content, mine[i]!)),
+    );
+  };
+  /**
+   * True when the agent reads `file` below a file it loads in its own right (not through an
+   * import) from an ancestor directory: a nested CLAUDE.md under the root CLAUDE.md, or under
+   * a root `CLAUDE.md -> AGENTS.md`.
+   */
+  const inheritsRules = (file: InstructionFile): boolean => {
+    const dir = path.posix.dirname(fileIdPath(file));
+    const target = perFileBehaviorTarget(file);
+    const set = target && loadSetOf(file, target);
+    return (set?.context.spans ?? []).some((span) => {
+      if (span.reason === 'import' || span.file === (resolveLoaded(model, file) ?? file)) return false;
+      const spanDir = path.posix.dirname(span.loadedAs ?? fileIdPath(span.file));
+      return spanDir !== dir && (spanDir === '.' || dir.startsWith(`${spanDir}/`));
+    });
+  };
+  // Files whose agent's load set settles the question, for the gap loop below.
+  const judgedOnLoadSet = new Set<InstructionFile>();
+
   // AP4: files that already get the coarse "no behavioral guidance at all"
   // finding below. The per-check loop further down skips these — without
   // this, a file missing ALL guidance got the coarse warning PLUS up to 5
@@ -1061,6 +1113,14 @@ export function detectAgentPractices(
       if (forwarding.kind === 'import' && forwarding.unread !== undefined) {
         issues.push(unreadImportIssue(file, forwarding.unread));
       }
+      continue;
+    }
+
+    // #410: the agent reads this file together with others. When one of them has behavioral
+    // guidance, the agent has it; when another agent holds the very same text, the gap is shared.
+    const set = loadSetOf(file, target);
+    if (set && (companions(file, set).some(hasBehavioralGuidance) || sharesItsText(set, target.agentId))) {
+      if (sharesItsText(set, target.agentId)) judgedOnLoadSet.add(file);
       continue;
     }
 
@@ -1128,9 +1188,20 @@ export function detectAgentPractices(
       // AP4: already covered by the coarser "no behavioral guidance at all"
       // finding above — don't also pile on a granular per-check issue.
       if (filesWithNoGuidanceFinding.has(file.path)) continue;
+      // #410: a gap in text another agent holds identically is the repository's (see sharesItsText).
+      if (judgedOnLoadSet.has(file)) continue;
+      const set = loadSetOf(file, target);
+      if (set && sharesItsText(set, target.agentId)) continue;
+      // #410: a rule the whole set lacks is missing from its ancestor rule file too. That file is
+      // judged on its own (or forwards, and the gap is the repository's), so a nested file does not repeat it.
+      if (set && inheritsRules(file)) continue;
 
-      const ownText = stripChecklistLines(file.content);
-      const hasThisGuidance = matchesAny(ownText, check.patterns) || matchesAny(ownText, check.phrasings ?? []);
+      // #410: the rule counts as there when any file the agent reads with this one states it.
+      const readTogether = [file, ...(set ? companions(file, set) : [])];
+      const hasThisGuidance = readTogether.some((f) => {
+        const text = stripChecklistLines(f.content);
+        return matchesAny(text, check.patterns) || matchesAny(text, check.phrasings ?? []);
+      });
       if (!hasThisGuidance) {
         const hash = crypto.createHash('sha1').update(`behavior-gap:${fileIdPath(file)}:${check.id}`).digest('hex').slice(0, 12);
         issues.push({

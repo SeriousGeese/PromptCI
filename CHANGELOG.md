@@ -83,6 +83,17 @@ into the GitHub release notes when you publish, then move them under that versio
   repository's own manifests declare is how a user installs the published package, as a package
   README says, not a command for working in the repository. It no longer counts toward "Possible
   package manager mismatch". A bare install, or one that names any other package, still counts.
+- **Per-file guidance checks judge what the agent reads with the file (#410).** "No behavioral
+  guidance in X" and "Missing critical guidance ... in X" now look at every file X's agent loads
+  with it, not at X alone.
+  - A nested `CLAUDE.md` under a root `CLAUDE.md` that has (or imports) the rules is no longer
+    reported, and neither is a `.github/copilot-instructions.md` beside an `AGENTS.md` Copilot
+    reads.
+  - A `CLAUDE.md` that links to, or copies word for word, the `AGENTS.md` another agent reads in
+    the same directory is not judged apart from it. Its gaps are the repository's, which the
+    repository-level practices finding reports.
+  - A rule missing from a whole load set is reported once, on the ancestor file, instead of on
+    each nested file.
 - **Link stubs resolve where instruction text is read (#410).** On a checkout without symlink
   support, git writes a committed link as a small file that holds the target path. A file in that
   state now reads the same as the link it stands for, at every point the scan reads it.

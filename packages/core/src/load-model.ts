@@ -850,6 +850,40 @@ export function loadSetsOf(model: LoadModel, ref: InstructionFile | string): Arr
   return out;
 }
 
+/** What one agent holds together with a file, where the file first applies (see {@link agentLoadSet}). */
+export type AgentLoadSet = {
+  /** The session the set is taken from. */
+  context: AgentContext;
+  /** Every file in the set: the context's files, plus the file itself when it loads lazily. */
+  files: InstructionFile[];
+  /** True when the file is a scoped rule or another file the agent loads on top of `context`. */
+  lazy: boolean;
+};
+
+/**
+ * The text `agent` holds together with `ref` (#410), for a check that judges a
+ * file by what the agent actually reads rather than the file alone:
+ *
+ *  - a file the agent loads at launch: its context in the shallowest working
+ *    directory that loads it, which is where the file first applies (a root
+ *    CLAUDE.md: the root session; a nested one: the session in its directory);
+ *  - a file it loads lazily (a scoped rule, a path-specific instructions file):
+ *    that file on top of the deepest session start at or above its directory;
+ *  - undefined when the agent never loads the file on its own.
+ */
+export function agentLoadSet(model: LoadModel, ref: InstructionFile | string, agent: AgentId): AgentLoadSet | undefined {
+  const file = resolveLoaded(model, ref);
+  if (!file) return undefined;
+  const mine = model.contexts.filter((c) => c.agent === agent);
+  const byDepth = (list: AgentContext[]) => [...list].sort((a, b) => depth(a.cwd) - depth(b.cwd) || compareRel(a.cwd, b.cwd));
+  const holding = byDepth(mine.filter((c) => c.files.includes(file)));
+  if (holding.length > 0) return { context: holding[0]!, files: [...holding[0]!.files], lazy: false };
+  if (!model.sessions.some((s) => s.agent === agent && s.files.has(file))) return undefined;
+  const home = ownerDir(typeof ref === 'string' ? ref : fileIdPath(ref));
+  const base = byDepth(mine.filter((c) => inChain(c.cwd, home))).pop();
+  return base ? { context: base, files: [...base.files, file], lazy: true } : undefined;
+}
+
 /**
  * Do two spans ever share a load set, and how closely (#410)? The scoping
  * question a cross-file check asks before it pairs two sentences: a conflict or
