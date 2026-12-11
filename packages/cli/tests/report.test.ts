@@ -325,6 +325,22 @@ describe('runReport', () => {
     expect(again.url).not.toContain('SECRET');
   });
 
+  it('warns when the located file exists but cannot be read, then quotes the evidence', async () => {
+    // A directory where the file should be: EISDIR, not a missing path.
+    const dir = repo({ 'CLAUDE.md/x': '', '.promptci/report.json': reportJson([rawIssue()]) });
+    const { err, sinks } = capture();
+    const { url } = await runReport({ findingId: FINDING.id, scanPath: dir, version: '1', ...sinks });
+    expect(params(url).get('source')).toBe('write good code (lowercased evidence)');
+    expect(err.join('')).toMatch(/could not read CLAUDE\.md \(E/);
+  });
+
+  it('stays quiet when the located file is simply gone', async () => {
+    const dir = repo({ '.promptci/report.json': reportJson([rawIssue()]) });
+    const { err, sinks } = capture();
+    await runReport({ findingId: FINDING.id, scanPath: dir, version: '1', ...sinks });
+    expect(err).toEqual([]);
+  });
+
   it('errors clearly for an unknown id, a missing report and a malformed report', async () => {
     const dir = repo({ '.promptci/report.json': reportJson([rawIssue()]) });
     const { sinks } = capture();

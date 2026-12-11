@@ -188,9 +188,14 @@ const MAX_RANGE_LINES = 200;
  * occurs verbatim on one of its lines, that line is quoted, since the range's
  * first line is usually just the heading; otherwise the start line is. A
  * location that leaves the root (`..`, absolute, or a symlink out) is never
- * read; the caller falls back to the finding's first evidence line.
+ * read; the caller falls back to the finding's first evidence line. A read
+ * failure other than a missing file is passed to `warn` before that fallback.
  */
-export async function readQuotedLine(scanRoot: string, finding: ReportedFinding): Promise<string | undefined> {
+export async function readQuotedLine(
+  scanRoot: string,
+  finding: ReportedFinding,
+  warn: (text: string) => void = () => {},
+): Promise<string | undefined> {
   const loc = finding.location;
   // A security finding's evidence is already redacted by its detector; the
   // raw line would carry the secret itself.
@@ -210,7 +215,10 @@ export async function readQuotedLine(scanRoot: string, finding: ReportedFinding)
     }
     const line = lines[loc.startLine - 1]?.trim();
     return line ? maskTokens(line) : undefined;
-  } catch {
+  } catch (e) {
+    if (!isMissingPathError(e)) {
+      warn(`Note: could not read ${loc.filePath} (${errorDetail(e)}); quoting the finding's evidence instead.\n`);
+    }
     return undefined;
   }
 }
@@ -290,7 +298,7 @@ export async function runReport(options: ReportOptions): Promise<ReportResult> {
     err(`Note: ${matching.length} findings share id "${finding.id}"; reporting the first ("${finding.title}").\n`);
   }
 
-  const quotedLine = (await readQuotedLine(scanRoot, finding)) ?? finding.evidence;
+  const quotedLine = (await readQuotedLine(scanRoot, finding, err)) ?? finding.evidence;
   const url = buildReportIssueUrl({ finding, quotedLine, version: options.version });
 
   out(
