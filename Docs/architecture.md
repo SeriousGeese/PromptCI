@@ -82,3 +82,11 @@ The CLI (`packages/cli`) is a Commander wrapper over `@promptci/core`, bundled i
 - `scripts/` holds the repo's own automation: `check-version-sync.mjs` (keeps the cli/core
   versions in lockstep), `health-badge.mjs` (regenerates the README badge JSON from a scan), and
   the PR auto-review tooling (`pr-review.sh`, `review-prompt.md`).
+
+## Sentence roles
+
+Wording checks read instruction text through `packages/core/src/sentences.ts` (Markdown blocks and
+sentences with absolute source spans) and `packages/core/src/sentence-roles.ts` (each sentence's
+role: directive, conditional, description, example, question, reference, heading or table cell;
+directives carry polarity, verb, object and scope). Both are memoized per file content and linear
+in the text. Design, grammar and measured precision: [sentence-roles.md](sentence-roles.md).
