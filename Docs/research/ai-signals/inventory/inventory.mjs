@@ -79,7 +79,7 @@ function loadRepos() {
   const repos = [];
   for (const [set, meta] of Object.entries(sets)) {
     const dir = path.join(benchRoot, 'corpus', set);
-    if (!fs.existsSync(dir)) continue;
+    if (!fs.existsSync(dir)) throw new Error(`${set}: corpus directory is missing`);
     for (const file of fs
       .readdirSync(dir)
       .filter((f) => f.endsWith('.json'))

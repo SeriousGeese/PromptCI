@@ -31,7 +31,7 @@ before it is designed. It does not propose detectors, thresholds or precision nu
   (#449), is picked up on the next run with no code change. From each corpus file the script
   keeps only `name`, `url` and `commit`. Labels are never read into the output.
 - **Train vs holdout.** The 26 train repos (audit, heldout, fresh, fresh2) get a `detail` block
-  per surface, with values and `path:line` citations. The 6 holdout repos (fresh3) get
+  per surface, with values and `path:line` citations. The 24 holdout repos (fresh3 and fresh4) get
   presence, counts and sizes only. Holdout output has no values, no excerpts and no line
   numbers; its only paths are top-level and `vendor/`-style directory names. Train data is for
   finding and designing signals. The holdout counts below are prevalence only. They must not be
@@ -228,7 +228,7 @@ As of this branch (`packages/core/src`, read 2026-12-11).
 
 ## Surprises
 
-1. **S2 has no trigger in the corpus.** None of the 32 repos commits a deny or ask rule, in any
+1. **S2 has no trigger in the corpus.** None of the 50 repos commits a deny or ask rule, in any
    format: Claude Code, Gemini, Cursor CLI or Codex. None commits `.claude/settings.local.json`
    either. The only permission rules anywhere are allow lists, in three repos of the heldout set (a train set):
    - `n8n-io/n8n@80410074f1b9:.claude/settings.json`: 12 rules
