@@ -541,14 +541,158 @@ function parseScalar(raw: string): FrontmatterValue {
   return value;
 }
 
+/** State of a flow collection (`[...]` / `{...}`) read across lines. */
+type FlowScan = { stack: string[]; quote: string; lastSig: string; parts: string[] };
+
+/**
+ * Feed one line of a flow collection. Returns the index just past the bracket
+ * that closes the outermost collection, -1 while it is still open, or -2 on a
+ * closing bracket that does not match its opener. Quotes open only at the
+ * start of a flow item (after `[`, `{`, `,` or `:`), so an apostrophe inside a
+ * plain word is content; a `#` after whitespace starts a comment.
+ */
+function feedFlow(s: FlowScan, text: string): number {
+  let prev = '';
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (s.quote) {
+      if (s.quote === '"' && c === '\\') { i++; prev = ''; continue; }
+      if (c === s.quote) {
+        if (s.quote === "'" && text[i + 1] === "'") { i++; continue; }
+        s.quote = '';
+        s.lastSig = c;
+      }
+      prev = c;
+      continue;
+    }
+    if (c === '#' && (prev === '' || /\s/.test(prev))) {
+      s.parts.push(text.slice(0, i).trim());
+      return -1;
+    }
+    if (/\s/.test(c)) { prev = c; continue; }
+    if ((c === '"' || c === "'") && (s.lastSig === '' || '[{,:'.includes(s.lastSig))) {
+      s.quote = c;
+    } else if (c === '[' || c === '{') {
+      s.stack.push(c);
+    } else if (c === ']' || c === '}') {
+      if (s.stack.pop() !== (c === ']' ? '[' : '{')) return -2;
+      if (s.stack.length === 0) {
+        s.parts.push(text.slice(0, i + 1).trim());
+        return i + 1;
+      }
+    }
+    s.lastSig = c;
+    prev = c;
+  }
+  s.parts.push(text.trim());
+  return -1;
+}
+
+/**
+ * Index just past the quote that closes a quoted scalar, scanning `text` from
+ * `from` (already inside the quotes), or -1 when the line ends first. `\x`
+ * escapes inside double quotes and `''` inside single quotes are content.
+ */
+function closingQuote(text: string, quote: string, from: number): number {
+  for (let i = from; i < text.length; i++) {
+    const c = text[i]!;
+    if (quote === '"' && c === '\\') { i++; continue; }
+    if (c === quote) {
+      if (quote === "'" && text[i + 1] === "'") { i++; continue; }
+      return i + 1;
+    }
+  }
+  return -1;
+}
+
+/** YAML line folding: lines join with a space, and each blank line between them becomes a newline. */
+function foldLines(parts: string[]): string {
+  let out = '';
+  let breaks = 0;
+  let started = false;
+  for (const p of parts) {
+    if (p === '') {
+      if (started) breaks++;
+      continue;
+    }
+    out = started ? out + (breaks ? '\n'.repeat(breaks) : ' ') + p : p;
+    started = true;
+    breaks = 0;
+  }
+  return out;
+}
+
+type SpanningValue =
+  | { kind: 'single' }
+  | { kind: 'ok'; end: number; value: FrontmatterValue }
+  | { kind: 'error'; error: string };
+
+/**
+ * A flow collection or quoted scalar that opens in `text` on line `start` (0-based) and
+ * closes on a later line, as valid YAML allows. 'single' means the value is not one of
+ * those or closes on its own line, so the one-line reading applies. A multi-line flow
+ * sequence of scalars becomes a string list; a flow mapping keeps its text, folded onto one
+ * line. Reaching the closing fence first, a mismatched bracket, or text after the close is
+ * an error that names the key and the line.
+ */
+function readSpanningValue(lines: string[], start: number, text: string, key: string): SpanningValue {
+  const t = text.trim();
+  const first = t[0];
+  const opened = `key \`${key}\` opened on line ${start + 1}`;
+  if (first === '[' || first === '{') {
+    const s: FlowScan = { stack: [], quote: '', lastSig: '', parts: [] };
+    if (feedFlow(s, t) !== -1) return { kind: 'single' };
+    for (let j = start + 1; j < lines.length; j++) {
+      const line = lines[j]!;
+      if (FENCE_RE.test(line)) break;
+      const r = feedFlow(s, line);
+      if (r === -2) return { kind: 'error', error: `Mismatched bracket on frontmatter line ${j + 1} in the flow value of ${opened}` };
+      if (r === -1) continue;
+      if (stripTrailingComment(line.slice(r)).trim() !== '') {
+        return { kind: 'error', error: `Unexpected text after the flow value of ${opened}, on line ${j + 1}` };
+      }
+      const joined = s.parts.filter((p) => p !== '').join(' ');
+      return { kind: 'ok', end: j, value: first === '[' ? parseScalar(joined) : joined };
+    }
+    return { kind: 'error', error: `Unclosed flow ${first === '[' ? 'sequence' : 'mapping'} for ${opened}` };
+  }
+  if (first === '"' || first === "'") {
+    if (closingQuote(t, first, 1) !== -1) return { kind: 'single' };
+    const parts = [t.slice(1).trim()];
+    for (let j = start + 1; j < lines.length; j++) {
+      const line = lines[j]!;
+      if (FENCE_RE.test(line)) break;
+      const r = closingQuote(line, first, 0);
+      if (r === -1) { parts.push(line.trim()); continue; }
+      if (stripTrailingComment(line.slice(r)).trim() !== '') {
+        return { kind: 'error', error: `Unexpected text after the quoted value of ${opened}, on line ${j + 1}` };
+      }
+      parts.push(line.slice(0, r - 1).trim());
+      return { kind: 'ok', end: j, value: foldLines(parts) };
+    }
+    return { kind: 'error', error: `Unclosed quoted value for ${opened}` };
+  }
+  return { kind: 'single' };
+}
+
+/** An indented line that YAML would read as a mapping key (`key:` / `key: value`), not scalar text. */
+const MAPPING_INDICATOR_RE = /:(?:\s|$)/;
+/** Indented with spaces only: YAML forbids tabs in indentation, so a tab keeps the old reading. */
+const SPACE_INDENTED_RE = /^ +\S/;
+/** A plain scalar can continue on the next indented line; these first characters start something else. */
+const NOT_PLAIN_START_RE = /^["'[{|>&*!%@`]/;
+
 /**
  * Parse a minimal YAML frontmatter block from the top of a document.
  *
  * Handles the subset these config files actually use: top-level `key: value`
  * scalars, quoted strings, booleans/numbers, inline `[a, b]` sequences, block
- * lists (`  - item`), and `|`/`>` block scalars. Nested mappings are recorded
- * as errors rather than silently dropped, since none of the audited surfaces
- * use them and a nested block is far more likely to be a mistake.
+ * lists (`  - item`), and `|`/`>` block scalars. As YAML allows, a plain scalar
+ * may continue on more-indented lines, a quoted scalar or flow collection
+ * (`[...]` / `{...}`, trailing commas included) may span lines, and a key's
+ * value may start on the indented line after it. Nested block mappings are
+ * recorded as errors rather than silently dropped, since most audited surfaces
+ * do not use them and a nested block is far more likely to be a mistake.
  *
  * This is deliberately not a full YAML engine — it exists to answer "is the
  * frontmatter structurally sane and what are its top-level keys", not to load
@@ -573,6 +717,12 @@ export function parseFrontmatter(content: string): Frontmatter {
   result.present = true;
 
   let lastListKey: string | null = null;
+  // Plain scalar that may continue on following indented lines, and its lines so far.
+  let plainKey: string | null = null;
+  let plainParts: string[] = [];
+  // After one spanning value fails to close, later ones are read one line at a time, so a
+  // hostile block of unclosed brackets cannot make the parse quadratic.
+  let spanningFailed = false;
   let blockScalarKey: string | null = null;
   let blockScalarFold = false;
   let blockScalarLines: string[] = [];
@@ -614,7 +764,64 @@ export function parseFrontmatter(content: string): Frontmatter {
       result.bodyStartLine = i + 2;
       break;
     }
-    if (trimmed === '' || trimmed.startsWith('#')) continue;
+    if (trimmed === '') {
+      if (plainKey !== null) plainParts.push('');
+      continue;
+    }
+    if (trimmed.startsWith('#')) {
+      plainKey = null; // a comment line ends a plain scalar
+      continue;
+    }
+
+    const isScalarText = SPACE_INDENTED_RE.test(line) && !/^-(?:\s|$)/.test(trimmed) &&
+      !MAPPING_INDICATOR_RE.test(trimmed);
+
+    // More-indented text after `key: plain words` continues that scalar.
+    if (plainKey !== null && isScalarText) {
+      const text = stripTrailingComment(trimmed);
+      plainParts.push(text);
+      result.data[plainKey] = parseScalar(foldLines(plainParts));
+      if (text !== trimmed) plainKey = null; // a comment ends a plain scalar
+      continue;
+    }
+    plainKey = null;
+
+    // The value of an empty-valued key may start on the next indented line: a flow
+    // collection, a quoted scalar, or plain text.
+    if (lastListKey !== null && result.data[lastListKey] === null && SPACE_INDENTED_RE.test(line) &&
+        /^["'[{]/.test(trimmed)) {
+      const spanning: SpanningValue = spanningFailed
+        ? { kind: 'single' }
+        : readSpanningValue(lines, i, trimmed, lastListKey);
+      if (spanning.kind === 'ok') {
+        result.data[lastListKey] = spanning.value;
+        lastListKey = null;
+        i = spanning.end;
+        continue;
+      }
+      // A one-line value must be the whole line: `"a": 1` is a quoted mapping key, not a scalar.
+      const q = trimmed[0]!;
+      const close = q === '"' || q === "'" ? closingQuote(trimmed, q, 1) : -1;
+      const rest = close === -1 ? '' : stripTrailingComment(trimmed.slice(close)).trim();
+      if (spanning.kind === 'single' && rest === '') {
+        result.data[lastListKey] = parseScalar(trimmed);
+        lastListKey = null;
+        continue;
+      }
+      if (spanning.kind === 'error') {
+        result.errors.push(spanning.error);
+        spanningFailed = true;
+        lastListKey = null;
+      }
+      // fall through: the line keeps its old reading
+    } else if (lastListKey !== null && result.data[lastListKey] === null && isScalarText) {
+      const text = stripTrailingComment(trimmed);
+      plainParts = [text];
+      result.data[lastListKey] = parseScalar(text);
+      plainKey = text === trimmed ? lastListKey : null;
+      lastListKey = null;
+      continue;
+    }
 
     // Block list item belonging to the most recent empty-valued key.
     const listMatch = /^(\s*)-\s+(.*)$/.exec(line);
@@ -666,8 +873,26 @@ export function parseFrontmatter(content: string): Frontmatter {
       continue;
     }
 
-    result.data[key] = parseScalar(rawValue);
     lastListKey = null;
+    const spanning: SpanningValue = spanningFailed
+      ? { kind: 'single' }
+      : readSpanningValue(lines, i, rawValue, key);
+    if (spanning.kind === 'ok') {
+      result.data[key] = spanning.value;
+      i = spanning.end;
+      continue;
+    }
+    if (spanning.kind === 'error') {
+      result.errors.push(spanning.error);
+      spanningFailed = true;
+    }
+    result.data[key] = parseScalar(rawValue);
+    // A plain value with no trailing comment may continue on the next indented lines.
+    if (spanning.kind === 'single' && !NOT_PLAIN_START_RE.test(valueTrimmed) &&
+        stripTrailingComment(valueTrimmed) === valueTrimmed) {
+      plainKey = key;
+      plainParts = [valueTrimmed];
+    }
   }
 
   if (blockScalarKey !== null) flushBlockScalar();

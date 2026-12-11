@@ -40,6 +40,14 @@ into the GitHub release notes when you publish, then move them under that versio
     on repositories that had these findings. Finding ids and baseline fingerprints do not change.
   - The skill frontmatter check stays scored; its parser is fixed in #393.
 
+- **Frontmatter values that span lines are read as YAML reads them (#393).** A flow mapping or
+  sequence (`{...}` / `[...]`, trailing commas included) that continues over several lines, a plain
+  value continued on more-indented lines, a quoted value that spans lines, and a value that starts
+  on the line after its key no longer raise a frontmatter structure finding (on a skill, subagent
+  or rule file alike). A flow collection that reaches the closing `---` without
+  closing, a mismatched bracket, text after the closing bracket or quote, and an unclosed quoted
+  value are now reported by name, with the line the value opened on. A tab-indented continuation
+  line and a missing closing `---` are still reported.
 - **Fewer false command-validity findings (#388).**
   - A `./target/<profile>/<bin>` command is no longer reported missing when the same instruction
     file runs a fenced `cargo build` that writes that profile (`debug` by default, `release` for
