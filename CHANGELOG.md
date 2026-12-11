@@ -92,6 +92,19 @@ into the GitHub release notes when you publish, then move them under that versio
   closing, a mismatched bracket, text after the closing bracket or quote, and an unclosed quoted
   value are now reported by name, with the line the value opened on. A tab-indented continuation
   line and a missing closing `---` are still reported.
+- **The pull request gate reports references a change breaks (#397).** `diffInstructionChanges`
+  takes four new optional inputs (`deleted`, `renamed`, `headPaths`, `manifests`) and returns
+  `brokenReferences` and `removedCommands`: a link, `@path` import, code-span path or skill bundled
+  file on the head ref that resolved to a file the change deletes or renames, and a command whose
+  package script, Makefile target or justfile recipe the change removes. Only references that
+  resolved on the base ref and not on the head ref count. A rename carries the new path and, when
+  every occurrence can be rewritten exactly, `fixEdits`. Links, live `@path` imports, skill files
+  and commands block; `@path` mentions, code-span paths, layout entries and sample text are for a
+  person to read. `promptci
+  review-diff` now runs it (JSON `brokenReferences`), and a blocking one fails
+  `--fail-on-regression`. `diffInstructionChanges`, `InstructionChangeInput`,
+  `InstructionChangeReport`, `InstructionChangeFinding`, `GateFile` and `GATE_MAX_FILE_BYTES` move
+  from internal to supported exports ([Docs/core-api.md](Docs/core-api.md)).
 - **Fewer false command-validity findings (#388).**
   - A `./target/<profile>/<bin>` command is no longer reported missing when the same instruction
     file runs a fenced `cargo build` that writes that profile (`debug` by default, `release` for

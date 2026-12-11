@@ -77,7 +77,7 @@ function isNestedGeminiMemory(norm: string): boolean {
 //
 // A root-relative path has no leading slash (e.g. `.claude/foo.md`), so normalise
 // to a leading-slash, forward-slash form before the directory-substring checks.
-function deriveFileType(relPath: string): FileType {
+export function deriveFileType(relPath: string): FileType {
   const norm = '/' + relPath.replace(/\\/g, '/').replace(/^\/+/, '');
   const base = norm.slice(norm.lastIndexOf('/') + 1);
 

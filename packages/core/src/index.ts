@@ -181,4 +181,5 @@ export type {
   ScopeChange,
   IncompleteCheck,
 } from './instruction-change-gate.js';
+export type { BrokenReference, BrokenReferenceForm, RemovedCommand, RemovedCommandTool } from './pr-broken-references.js';
 export type { HiddenTextRule } from './skill-supply-chain.js';

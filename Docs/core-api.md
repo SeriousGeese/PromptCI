@@ -226,6 +226,20 @@ Where each check's claims come from.
 | `ProvenanceTool` | type | A tool a record applies to. |
 | `SourceStance` | type | How a source bears on a claim: `supports`, `contradicts` or `context`. |
 
+### Pull request gate
+
+Compare a pull request's instruction files on its base and head refs, with no model call
+(`promptci review-diff` calls it; its other result types stay internal).
+
+| Export | Kind | What it is |
+| --- | --- | --- |
+| `diffInstructionChanges` | value | Reports what a change does to instruction files: rules removed or weakened, new injections, MCP servers, settings, and references it breaks (#397). |
+| `InstructionChangeInput` | type | What `diffInstructionChanges` takes. |
+| `InstructionChangeReport` | type | What `diffInstructionChanges` returns. |
+| `InstructionChangeFinding` | type | One flat finding of an `InstructionChangeReport`. |
+| `GateFile` | type | One file's text at one ref. |
+| `GATE_MAX_FILE_BYTES` | value | Files over this size are not read; each is reported as incomplete. |
+
 `RepoContext` is supported as a value you pass from `buildRepoContext` to `runDetectors` or
 `detectInlineSecrets`. Its fields are how the detectors see a repository and change whenever a
 detector needs something new, so reading them is not supported.
@@ -288,17 +302,12 @@ internally. The module column names the source file in `packages/core/src/`.
 | `isScored` | value | `health-score.ts` |
 | `detectHooksSettings` | value | `hooks-settings-detector.ts` |
 | `GATE_MAX_FILES` | value | `instruction-change-gate.ts` |
-| `GATE_MAX_FILE_BYTES` | value | `instruction-change-gate.ts` |
-| `GateFile` | type | `instruction-change-gate.ts` |
 | `GateLine` | type | `instruction-change-gate.ts` |
 | `HARMLESS_SETTINGS` | value | `instruction-change-gate.ts` |
 | `INSTRUCTION_CHANGE_TAG` | value | `instruction-change-gate.ts` |
 | `IncompleteCheck` | type | `instruction-change-gate.ts` |
 | `InjectionChange` | type | `instruction-change-gate.ts` |
-| `InstructionChangeFinding` | type | `instruction-change-gate.ts` |
 | `InstructionChangeFindingKind` | type | `instruction-change-gate.ts` |
-| `InstructionChangeInput` | type | `instruction-change-gate.ts` |
-| `InstructionChangeReport` | type | `instruction-change-gate.ts` |
 | `McpServerChange` | type | `instruction-change-gate.ts` |
 | `RuleCategory` | type | `instruction-change-gate.ts` |
 | `RuleChange` | type | `instruction-change-gate.ts` |
@@ -306,7 +315,6 @@ internally. The module column names the source file in `packages/core/src/`.
 | `ScopeChange` | type | `instruction-change-gate.ts` |
 | `SettingChange` | type | `instruction-change-gate.ts` |
 | `SkillSourceChange` | type | `instruction-change-gate.ts` |
-| `diffInstructionChanges` | value | `instruction-change-gate.ts` |
 | `detectInstructionHiddenText` | value | `instruction-hidden-text.ts` |
 | `AGENT_IDS` | value | `load-model.ts` |
 | `AGENT_LABELS` | value | `load-model.ts` |
@@ -335,6 +343,10 @@ internally. The module column names the source file in `packages/core/src/`.
 | `detectNegativeInstructionOverload` | value | `negative-instructions.ts` |
 | `realPathWithinRoot` | value | `path-containment.ts` |
 | `resolveWithinRoot` | value | `path-containment.ts` |
+| `BrokenReference` | type | `pr-broken-references.ts` |
+| `BrokenReferenceForm` | type | `pr-broken-references.ts` |
+| `RemovedCommand` | type | `pr-broken-references.ts` |
+| `RemovedCommandTool` | type | `pr-broken-references.ts` |
 | `detectProjectTypeFromContent` | value | `project-type.ts` |
 | `PROMPTCI_GITIGNORE_LINES` | value | `promptci-gitignore.ts` |
 | `PROVENANCE_MAX_AGE_DAYS` | value | `provenance/check.ts` |

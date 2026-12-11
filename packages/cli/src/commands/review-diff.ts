@@ -6,6 +6,8 @@ import { scan, filterNewIssues, createBaseline } from '@promptci/core';
 import type { IssueSeverity, PromptCiIssue } from '@promptci/core';
 import { loadConfig, type CliConfig } from '../config.js';
 import { meetsThreshold } from '../summary.js';
+import { checkBrokenReferences, brokenReferencesFailed } from './review-diff-gate.js';
+import type { BrokenReferenceCheck } from './review-diff-gate.js';
 
 const SEVERITY_VALUES: IssueSeverity[] = ['info', 'warning', 'high', 'critical'];
 
@@ -230,6 +232,19 @@ export async function runReviewDiff(options: ReviewDiffOptions): Promise<void> {
     const baseReport = await scan({ repoPath: baseScanRoot, ...scanOptions });
     const currentReport = await scan({ repoPath: headScanRoot, ...scanOptions });
 
+    // #397: references this change breaks (deleted or renamed files, removed scripts), over the
+    // whole repository: an instruction file anywhere may point at what the change removed.
+    let broken: BrokenReferenceCheck | undefined;
+    try {
+      broken = await checkBrokenReferences(repoRoot, baseCommit, headCommit, baseWorktree, headCommit ? headWorktree : repoRoot);
+    } catch (err) {
+      // Fail closed: a check that could not run is a blocking finding, not a silent pass.
+      const why = err instanceof Error ? (err.message.split('\n')[0] ?? 'unknown error') : String(err);
+      broken = { findings: [brokenReferencesFailed(why)] };
+    }
+    const brokenFindings = broken?.findings ?? [];
+    const blockingBroken = brokenFindings.filter((f) => f.blocking);
+
     // 5. Compute Deltas
     //
     // Fingerprints include file paths, so both sides must normalise to the
@@ -309,6 +324,18 @@ export async function runReviewDiff(options: ReviewDiffOptions): Promise<void> {
           severity: i.severity,
           title: i.title,
         })),
+        // #397: repo-relative paths; a `blocking` one counts as a regression.
+        brokenReferences: brokenFindings.map((f) => ({
+          id: f.id,
+          kind: f.kind,
+          blocking: f.blocking,
+          title: f.title,
+          path: f.path,
+          ...(f.line !== undefined ? { line: f.line } : {}),
+          detail: f.detail,
+          ...(f.newPath !== undefined ? { newPath: f.newPath } : {}),
+          ...(f.fixEdits ? { fixEdits: f.fixEdits } : {}),
+        })),
       };
       process.stdout.write(JSON.stringify(output, null, 2) + '\n');
     } else {
@@ -337,6 +364,16 @@ export async function runReviewDiff(options: ReviewDiffOptions): Promise<void> {
         }
       }
 
+      if (brokenFindings.length > 0) {
+        console.log('\n[!] References this change breaks:');
+        for (const f of brokenFindings) {
+          const where = `${f.path}${f.line !== undefined ? `:${f.line}` : ''}`;
+          const label = f.blocking ? '\x1b[31mBLOCKING\x1b[0m' : '\x1b[33mREVIEW\x1b[0m';
+          console.log(`  - ${label}: ${f.title}${where ? ` (${where})` : ''}`);
+          console.log(`    ${f.detail}`);
+        }
+      }
+
       if (resolvedIssues.length > 0) {
         console.log('\n[-] Resolved Issues:');
         for (const issue of resolvedIssues) {
@@ -350,7 +387,7 @@ export async function runReviewDiff(options: ReviewDiffOptions): Promise<void> {
     // The two gates are independent and both are evaluated: a branch that
     // introduces no regression can still carry pre-existing issues above the
     // --fail-on threshold, and the GitHub Action passes both at once.
-    if (options.failOnRegression && (scoreDelta < 0 || newIssues.length > 0)) {
+    if (options.failOnRegression && (scoreDelta < 0 || newIssues.length > 0 || blockingBroken.length > 0)) {
       failed = true;
       if (!options.json) {
         console.error('\n\x1b[31mFailed: Regression detected in instruction files.\x1b[0m');

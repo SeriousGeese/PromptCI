@@ -575,4 +575,47 @@ describe('runReviewDiff CLI command', () => {
       await fs.rm(consumer, { recursive: true, force: true });
     }
   });
+
+  // #397: the instruction-change gate's broken-references section.
+  it('reports references the change breaks: a deleted link target, a renamed file with its fix, a removed script', async () => {
+    await initRepo(tmpDir);
+    await writeFiles(tmpDir, {
+      'AGENTS.md': '# Guide\n\nRead [setup](docs/setup.md). Releases: `docs/release.md`.\n\n```bash\npnpm verify\n```\n',
+      'docs/setup.md': 'Install the tools.\n',
+      'docs/release.md': 'Tag, then publish the packages.\n',
+      'docs/unused.md': 'Nothing points here.\n',
+      'package.json': '{ "scripts": { "verify": "vitest run", "lint": "eslint ." } }\n',
+    });
+    commitAll(tmpDir, 'base');
+    git(['branch', 'base-branch'], tmpDir);
+    git(['rm', '-q', 'docs/setup.md', 'docs/unused.md'], tmpDir);
+    git(['mv', 'docs/release.md', 'docs/releasing.md'], tmpDir);
+    await writeFiles(tmpDir, { 'package.json': '{ "scripts": { "lint": "eslint ." } }\n' });
+    commitAll(tmpDir, 'head');
+
+    await expect(runReviewDiff({ baseBranch: 'base-branch', scanPath: tmpDir, json: true, failOnRegression: true })).rejects.toThrow('process.exit(1)');
+    const report = JSON.parse(stdoutOutput);
+    expect(report.brokenReferences.map((f: { kind: string; blocking: boolean; title: string }) => `${f.kind} ${f.blocking} ${f.title}`)).toEqual([
+      // Same line: sorted by the reference.
+      'broken-reference false Reference to a renamed file: docs/release.md',
+      'broken-reference true Reference to a deleted file: docs/setup.md',
+      'removed-command true Command whose package script was removed: verify',
+    ]);
+    const renamed = report.brokenReferences[0];
+    expect(renamed.newPath).toBe('docs/releasing.md');
+    expect(renamed.fixEdits).toEqual([{ filePath: 'AGENTS.md', line: 3, find: '`docs/release.md`', replace: '`docs/releasing.md`' }]);
+  }, 30_000);
+
+  it('reports no broken references when nothing the change removes is referenced', async () => {
+    await initRepo(tmpDir);
+    await writeFiles(tmpDir, { 'AGENTS.md': '# Guide\n\nRead [setup](docs/setup.md).\n', 'docs/setup.md': 'x\n', 'docs/old.md': 'y\n' });
+    commitAll(tmpDir, 'base');
+    git(['branch', 'base-branch'], tmpDir);
+    git(['rm', '-q', 'docs/old.md'], tmpDir);
+    commitAll(tmpDir, 'head');
+
+    await runReviewDiff({ baseBranch: 'base-branch', scanPath: tmpDir, json: true, failOnRegression: true });
+    expect(JSON.parse(stdoutOutput).brokenReferences).toEqual([]);
+    expect(exitCode).toBeUndefined();
+  }, 30_000);
 });

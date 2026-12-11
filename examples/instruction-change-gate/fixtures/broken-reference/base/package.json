@@ -1,0 +1,6 @@
+{
+  "scripts": {
+    "lint": "eslint .",
+    "verify": "pnpm lint && vitest run"
+  }
+}
