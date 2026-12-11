@@ -40,8 +40,9 @@ function readText(abs) {
     const st = fs.statSync(abs);
     if (!st.isFile() || st.size > MAX_FILE_BYTES) return undefined;
     return fs.readFileSync(abs, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-  } catch {
-    return undefined;
+  } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') return undefined;
+    throw error;
   }
 }
 
@@ -51,8 +52,9 @@ function stubTarget(root, rel) {
   let st;
   try {
     st = fs.statSync(abs);
-  } catch {
-    return undefined;
+  } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') return undefined;
+    throw error;
   }
   if (!st.isFile() || st.size === 0 || st.size > MAX_STUB_BYTES) return undefined;
   const raw = fs.readFileSync(abs, 'utf8');
@@ -61,8 +63,9 @@ function stubTarget(root, rel) {
   if (target.startsWith('..')) return undefined;
   try {
     return fs.statSync(path.join(root, target)).isFile() || fs.statSync(path.join(root, target)).isDirectory() ? target : undefined;
-  } catch {
-    return undefined;
+  } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') return undefined;
+    throw error;
   }
 }
 
@@ -75,8 +78,9 @@ function walk(root) {
     let entries;
     try {
       entries = fs.readdirSync(path.join(root, dir), { withFileTypes: true });
-    } catch {
-      continue;
+    } catch (error) {
+      if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') continue;
+      throw error;
     }
     entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     const subdirs = [];
