@@ -48,6 +48,11 @@ into the GitHub release notes when you publish, then move them under that versio
   directories and 32 levels (it stopped at 2,000 and 12), so in a large monorepo a script defined in
   a deeply nested package is found where it is, rather than the check reporting that it could not
   see the whole repository. No finding changed on the 32 labelled corpus repositories.
+- **"Possible reference to missing script" reads the repository layout (#411).** In a repository
+  without a root package.json, ci-alignment no longer reports a script that a nested package defines
+  (`ui/package.json`, a separate workspace under `products/`), and it reads commands the way the
+  command checks do (code spans, shell blocks, "run pnpm …"), so a noun such as "pnpm commands" in
+  prose is not a script. Findings now carry the line of the command.
 
 ## 0.5.1
 
