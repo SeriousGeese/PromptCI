@@ -1,0 +1,1033 @@
+{
+  "tool": "Docs/research/ai-signals/agent-settings/s2-scan.mjs",
+  "sets": [
+    "audit",
+    "heldout",
+    "fresh",
+    "fresh2"
+  ],
+  "matcherSelfCheck": {
+    "passed": 18,
+    "failed": 0,
+    "cases": [
+      {
+        "harness": "claude",
+        "list": "allow",
+        "rule": "Bash(npm run build)",
+        "command": "npm run build",
+        "expected": true,
+        "got": true,
+        "ok": true
+      },
+      {
+        "harness": "claude",
+        "list": "allow",
+        "rule": "Bash(npm run build)",
+        "command": "npm run build --watch",
+        "expected": false,
+        "got": false,
+        "ok": true
+      },
+      {
+        "harness": "claude",
+        "list": "allow",
+        "rule": "Bash(ls *)",
+        "command": "ls",
+        "expected": true,
+        "got": true,
+        "ok": true
+      },
+      {
+        "harness": "claude",
+        "list": "allow",
+        "rule": "Bash(ls *)",
+        "command": "lsof",
+        "expected": false,
+        "got": false,
+        "ok": true
+      },
+      {
+        "harness": "claude",
+        "list": "allow",
+        "rule": "Bash(ls*)",
+        "command": "lsof",
+        "expected": true,
+        "got": true,
+        "ok": true
+      },
+      {
+        "harness": "claude",
+        "list": "allow",
+        "rule": "Bash(ls:*)",
+        "command": "ls -la",
+        "expected": true,
+        "got": true,
+        "ok": true
+      },
+      {
+        "harness": "claude",
+        "list": "allow",
+        "rule": "Bash(git log * main)",
+        "command": "git log --oneline main",
+        "expected": true,
+        "got": true,
+        "ok": true
+      },
+      {
+        "harness": "claude",
+        "list": "allow",
+        "rule": "Bash(git log * main)",
+        "command": "git log main",
+        "expected": false,
+        "got": false,
+        "ok": true
+      },
+      {
+        "harness": "claude",
+        "list": "allow",
+        "rule": "Bash(npm test *)",
+        "command": "timeout 30 npm test",
+        "expected": true,
+        "got": true,
+        "ok": true
+      },
+      {
+        "harness": "claude",
+        "list": "allow",
+        "rule": "Bash(safe-cmd *)",
+        "command": "safe-cmd && other-cmd",
+        "expected": false,
+        "got": false,
+        "ok": true
+      },
+      {
+        "harness": "claude",
+        "list": "deny",
+        "rule": "Bash(rm *)",
+        "command": "FOO=bar rm -rf tmp/",
+        "expected": true,
+        "got": true,
+        "ok": true
+      },
+      {
+        "harness": "claude",
+        "list": "deny",
+        "rule": "Bash(rm *)",
+        "command": "cd x && rm -rf build",
+        "expected": true,
+        "got": true,
+        "ok": true
+      },
+      {
+        "harness": "claude",
+        "list": "deny",
+        "rule": "Bash(rm *)",
+        "command": "/bin/rm -rf build/",
+        "expected": false,
+        "got": false,
+        "ok": true
+      },
+      {
+        "harness": "codex",
+        "list": "deny",
+        "rule": "[[\"gh\"],[\"pr\"],[\"view\"]]",
+        "command": "gh pr view 7888",
+        "expected": true,
+        "got": true,
+        "ok": true
+      },
+      {
+        "harness": "codex",
+        "list": "deny",
+        "rule": "[[\"gh\"],[\"pr\"],[\"view\"]]",
+        "command": "gh pr --repo x view",
+        "expected": false,
+        "got": false,
+        "ok": true
+      },
+      {
+        "harness": "codex",
+        "list": "deny",
+        "rule": "[[\"git\"],[\"push\",\"fetch\"]]",
+        "command": "git fetch origin",
+        "expected": true,
+        "got": true,
+        "ok": true
+      },
+      {
+        "harness": "gemini",
+        "list": "deny",
+        "rule": "git",
+        "command": "git status",
+        "expected": true,
+        "got": true,
+        "ok": true
+      },
+      {
+        "harness": "gemini",
+        "list": "deny",
+        "rule": "rm",
+        "command": "echo hi && rm -rf x",
+        "expected": true,
+        "got": true,
+        "ok": true
+      }
+    ]
+  },
+  "summary": {
+    "reposScanned": 26,
+    "reposMissingClone": [],
+    "reposWithAnyAgentSettingsFile": [
+      "audit/gemini-cli",
+      "audit/ruff",
+      "heldout/n8n",
+      "heldout/pydantic-ai",
+      "heldout/tldraw",
+      "heldout/uv",
+      "fresh/ai",
+      "fresh/langgraph",
+      "fresh2/cline"
+    ],
+    "reposWithRootDenyOrAsk": [],
+    "reposWithRootAllow": [
+      "heldout/n8n",
+      "heldout/pydantic-ai",
+      "heldout/tldraw"
+    ],
+    "reposWithNestedOrUnloadedRules": [
+      "heldout/uv",
+      "fresh/langgraph"
+    ],
+    "s2Scored": 0,
+    "s2Hint": 0,
+    "s2Repos": [],
+    "approvalGapRepos": [
+      "heldout/n8n",
+      "heldout/pydantic-ai",
+      "heldout/tldraw",
+      "fresh/langgraph"
+    ],
+    "approvalGaps": 31,
+    "approvalGapsInFilesClaudeLoads": 15,
+    "clonesNotAtPin": []
+  },
+  "repos": [
+    {
+      "set": "audit",
+      "name": "biome",
+      "repo": "biomejs/biome",
+      "commit": "025a9d7182bee97727a2094b9e3c2b77c721922b",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 13,
+      "instructionAliases": 0,
+      "commandsNamed": 61,
+      "verifyCommandsNamed": 8,
+      "verifyCommandsUnique": 7,
+      "settings": [],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": []
+    },
+    {
+      "set": "audit",
+      "name": "compose",
+      "repo": "docker/compose",
+      "commit": "f45c4590a355d5beb880f302c0293894624b918d",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 1,
+      "instructionAliases": 1,
+      "commandsNamed": 7,
+      "verifyCommandsNamed": 7,
+      "verifyCommandsUnique": 6,
+      "settings": [],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": []
+    },
+    {
+      "set": "audit",
+      "name": "elysia",
+      "repo": "elysiajs/elysia",
+      "commit": "e212071ad4197cadcb9d95027ba8b9d1dea9dd20",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 2,
+      "instructionAliases": 0,
+      "commandsNamed": 0,
+      "verifyCommandsNamed": 0,
+      "verifyCommandsUnique": 0,
+      "settings": [],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": []
+    },
+    {
+      "set": "audit",
+      "name": "gemini-cli",
+      "repo": "google-gemini/gemini-cli",
+      "commit": "47337ee168e88a99efc7a3f88fefcb539156d9e6",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 8,
+      "instructionAliases": 0,
+      "commandsNamed": 26,
+      "verifyCommandsNamed": 20,
+      "verifyCommandsUnique": 16,
+      "settings": [
+        {
+          "harness": "gemini-cli",
+          "path": ".gemini/settings.json",
+          "scope": "workspace",
+          "nested": false,
+          "counts": {
+            "deny": 0,
+            "ask": 0,
+            "allow": 0,
+            "core": 0
+          },
+          "notes": [],
+          "envKeys": [],
+          "hooks": []
+        }
+      ],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": []
+    },
+    {
+      "set": "audit",
+      "name": "graphify",
+      "repo": "Graphify-Labs/graphify",
+      "commit": "b2d70c5cfb1c125f26d323da933844a23802487d",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 2,
+      "instructionAliases": 0,
+      "commandsNamed": 1,
+      "verifyCommandsNamed": 0,
+      "verifyCommandsUnique": 0,
+      "settings": [],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": []
+    },
+    {
+      "set": "audit",
+      "name": "headscale",
+      "repo": "juanfont/headscale",
+      "commit": "86fed2d94b0829bbc88f307788ba1fea097f5101",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 5,
+      "instructionAliases": 0,
+      "commandsNamed": 21,
+      "verifyCommandsNamed": 10,
+      "verifyCommandsUnique": 9,
+      "settings": [],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": []
+    },
+    {
+      "set": "audit",
+      "name": "ruff",
+      "repo": "astral-sh/ruff",
+      "commit": "45661135bba32d9207255756ba04aba1c3968351",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 8,
+      "instructionAliases": 0,
+      "commandsNamed": 36,
+      "verifyCommandsNamed": 18,
+      "verifyCommandsUnique": 17,
+      "settings": [
+        {
+          "harness": "claude-code",
+          "path": ".claude/settings.json",
+          "scope": "project-shared",
+          "nested": false,
+          "counts": {
+            "deny": 0,
+            "ask": 0,
+            "allow": 0,
+            "core": 0
+          },
+          "notes": [],
+          "envKeys": [],
+          "hooks": [
+            {
+              "event": "SessionStart",
+              "matcher": "startup",
+              "command": ".claude/hooks/session-start.sh",
+              "at": "astral-sh/ruff@45661135bba3:.claude/settings.json:20"
+            }
+          ]
+        }
+      ],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": []
+    },
+    {
+      "set": "audit",
+      "name": "sqlfluff",
+      "repo": "sqlfluff/sqlfluff",
+      "commit": "6e1f56ea0fd2a9691c9c4968d46085370815bd15",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 6,
+      "instructionAliases": 0,
+      "commandsNamed": 94,
+      "verifyCommandsNamed": 91,
+      "verifyCommandsUnique": 50,
+      "settings": [],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": []
+    },
+    {
+      "set": "audit",
+      "name": "strix",
+      "repo": "usestrix/strix",
+      "commit": "3ff18754375a68d5dc8a9898a169a52d39702498",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 1,
+      "instructionAliases": 0,
+      "commandsNamed": 7,
+      "verifyCommandsNamed": 3,
+      "verifyCommandsUnique": 3,
+      "settings": [],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": []
+    },
+    {
+      "set": "audit",
+      "name": "svelte",
+      "repo": "sveltejs/svelte",
+      "commit": "a096d546d72fc0cb7586a8f111724f3da8b4e6c6",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 2,
+      "instructionAliases": 0,
+      "commandsNamed": 6,
+      "verifyCommandsNamed": 2,
+      "verifyCommandsUnique": 2,
+      "settings": [],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": []
+    },
+    {
+      "set": "heldout",
+      "name": "airflow",
+      "repo": "apache/airflow",
+      "commit": "2b155088f3c009fd9acaac763985f416946b5e4b",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 25,
+      "instructionAliases": 1,
+      "commandsNamed": 60,
+      "verifyCommandsNamed": 31,
+      "verifyCommandsUnique": 26,
+      "settings": [],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": []
+    },
+    {
+      "set": "heldout",
+      "name": "n8n",
+      "repo": "n8n-io/n8n",
+      "commit": "80410074f1b9279c8376260b4b8b9c97f6f2f7a2",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 84,
+      "instructionAliases": 0,
+      "commandsNamed": 192,
+      "verifyCommandsNamed": 68,
+      "verifyCommandsUnique": 44,
+      "settings": [
+        {
+          "harness": "claude-code",
+          "path": ".claude/settings.json",
+          "scope": "project-shared",
+          "nested": false,
+          "counts": {
+            "deny": 0,
+            "ask": 0,
+            "allow": 12,
+            "core": 0
+          },
+          "notes": [],
+          "envKeys": [],
+          "hooks": [
+            {
+              "event": "PostToolUse",
+              "matcher": "Skill",
+              "command": "node .claude/plugins/n8n/scripts/track-skill-usage.mjs",
+              "at": "n8n-io/n8n@80410074f1b9:.claude/settings.json:25"
+            }
+          ]
+        }
+      ],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": [
+        {
+          "settings": ".claude/settings.json",
+          "command": "biome format --write",
+          "commandAt": "n8n-io/n8n@80410074f1b9:.agents/skills/migrate-module/SKILL.md:93",
+          "loadedByClaude": false
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "pnpm --filter=@n8n/code-health check --rule=migration-conventions",
+          "commandAt": "n8n-io/n8n@80410074f1b9:.agents/skills/db-migrations/SKILL.md:110",
+          "loadedByClaude": false
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "pnpm --filter=n8n-playwright test:local",
+          "commandAt": "n8n-io/n8n@80410074f1b9:AGENTS.md:417",
+          "loadedByClaude": true
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "pnpm agent:lint",
+          "commandAt": "n8n-io/n8n@80410074f1b9:AGENTS.md:79",
+          "loadedByClaude": true
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "pnpm agent:test",
+          "commandAt": "n8n-io/n8n@80410074f1b9:AGENTS.md:75",
+          "loadedByClaude": true
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "pnpm agent:test --filter n8n -- src/services/__tests__/active-workflows.service.test.ts --maxWorkers=1",
+          "commandAt": "n8n-io/n8n@80410074f1b9:.agents/skills/unit-testing/SKILL.md:184",
+          "loadedByClaude": false
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "pnpm agent:test --filter n8n-editor-ui -- src/app/composables/useBackendStatus.spec.ts --maxWorkers=1",
+          "commandAt": "n8n-io/n8n@80410074f1b9:.agents/skills/unit-testing/SKILL.md:185",
+          "loadedByClaude": false
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "pnpm agent:typecheck",
+          "commandAt": "n8n-io/n8n@80410074f1b9:AGENTS.md:79",
+          "loadedByClaude": true
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "pnpm build > build.log 2>&1",
+          "commandAt": "n8n-io/n8n@80410074f1b9:.agents/skills/conventions/SKILL.md:64",
+          "loadedByClaude": true,
+          "undetermined": "redirection: how rules match it is not documented"
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "pnpm build:docker",
+          "commandAt": "n8n-io/n8n@80410074f1b9:docker/AGENTS.md:10",
+          "loadedByClaude": true
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "pnpm build:docs",
+          "commandAt": "n8n-io/n8n@80410074f1b9:.agents/skills/create-community-node-lint-rule/SKILL.md:194",
+          "loadedByClaude": false
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "pnpm check:skill-links",
+          "commandAt": "n8n-io/n8n@80410074f1b9:.agents/skills/AGENTS.md:39",
+          "loadedByClaude": false
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "pnpm db:schema:check",
+          "commandAt": "n8n-io/n8n@80410074f1b9:.agents/skills/db-migrations/SKILL.md:934",
+          "loadedByClaude": false
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "pnpm lint:docs",
+          "commandAt": "n8n-io/n8n@80410074f1b9:.agents/skills/create-community-node-lint-rule/SKILL.md:206",
+          "loadedByClaude": false
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "pnpm seed:account:check",
+          "commandAt": "n8n-io/n8n@80410074f1b9:scripts/instance-seeding/AGENTS.md:10",
+          "loadedByClaude": false
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "pnpm test:integration",
+          "commandAt": "n8n-io/n8n@80410074f1b9:packages/@n8n/agents/AGENTS.md:115",
+          "loadedByClaude": false
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "pnpm test:integration:replay",
+          "commandAt": "n8n-io/n8n@80410074f1b9:packages/@n8n/agents/AGENTS.md:133",
+          "loadedByClaude": false
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "pnpm test:local:instance-ai",
+          "commandAt": "n8n-io/n8n@80410074f1b9:packages/@n8n/instance-ai/CLAUDE.md:38",
+          "loadedByClaude": true
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "pnpm test:local:instance-ai --grep \"preview\"",
+          "commandAt": "n8n-io/n8n@80410074f1b9:packages/@n8n/instance-ai/CLAUDE.md:39",
+          "loadedByClaude": true
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "pnpm test:unit",
+          "commandAt": "n8n-io/n8n@80410074f1b9:packages/quality/testing/playwright/AGENTS.md:36",
+          "loadedByClaude": true
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "tsc && tsc-alias",
+          "commandAt": "n8n-io/n8n@80410074f1b9:.agents/skills/create-instance-ai-eval/SKILL.md:465",
+          "loadedByClaude": false
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "turbo run build --dry=json",
+          "commandAt": "n8n-io/n8n@80410074f1b9:AGENTS.md:137",
+          "loadedByClaude": true
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "turbo run test -- --shard=1/4",
+          "commandAt": "n8n-io/n8n@80410074f1b9:AGENTS.md:125",
+          "loadedByClaude": true
+        }
+      ]
+    },
+    {
+      "set": "heldout",
+      "name": "pydantic-ai",
+      "repo": "pydantic/pydantic-ai",
+      "commit": "baef6a404b5ce21bf1b4143964f62e35c1917971",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 51,
+      "instructionAliases": 28,
+      "commandsNamed": 77,
+      "verifyCommandsNamed": 38,
+      "verifyCommandsUnique": 29,
+      "settings": [
+        {
+          "harness": "claude-code",
+          "path": ".claude/settings.json",
+          "scope": "project-shared",
+          "nested": false,
+          "counts": {
+            "deny": 0,
+            "ask": 0,
+            "allow": 21,
+            "core": 0
+          },
+          "notes": [],
+          "envKeys": [],
+          "hooks": []
+        }
+      ],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": [
+        {
+          "settings": ".claude/settings.json",
+          "command": "HISTORY_PROPERTY_EXAMPLES=1000 uv run pytest tests/test_history_properties.py",
+          "commandAt": "pydantic/pydantic-ai@baef6a404b5c:tests/AGENTS.md:336",
+          "loadedByClaude": true,
+          "undetermined": "env assignment before an allow match (known-safe list undocumented)"
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "PYRIGHT_PYTHON_IGNORE_WARNINGS=1 uv run --no-sync pyright src/pydantic_ai_pax tests/pax",
+          "commandAt": "pydantic/pydantic-ai@baef6a404b5c:src/pydantic_ai_pax/AGENTS.md:581",
+          "loadedByClaude": true,
+          "undetermined": "env assignment before an allow match (known-safe list undocumented)"
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "pytest --inline-snapshot=fix",
+          "commandAt": "pydantic/pydantic-ai@baef6a404b5c:.agents/skills/add-new-model/SKILL.md:111",
+          "loadedByClaude": false
+        }
+      ]
+    },
+    {
+      "set": "heldout",
+      "name": "temporal",
+      "repo": "temporalio/temporal",
+      "commit": "39179ac18a66eee8685af3d03adbd36e0c110a31",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 4,
+      "instructionAliases": 0,
+      "commandsNamed": 7,
+      "verifyCommandsNamed": 0,
+      "verifyCommandsUnique": 0,
+      "settings": [],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": []
+    },
+    {
+      "set": "heldout",
+      "name": "tldraw",
+      "repo": "tldraw/tldraw",
+      "commit": "e51ff9807f92406b208234311eaa6ff479ecacc7",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 2,
+      "instructionAliases": 0,
+      "commandsNamed": 35,
+      "verifyCommandsNamed": 11,
+      "verifyCommandsUnique": 8,
+      "settings": [
+        {
+          "harness": "claude-code",
+          "path": ".claude/settings.json",
+          "scope": "project-shared",
+          "nested": false,
+          "counts": {
+            "deny": 0,
+            "ask": 0,
+            "allow": 7,
+            "core": 0
+          },
+          "notes": [],
+          "envKeys": [],
+          "hooks": [
+            {
+              "event": "Stop",
+              "command": "cd \"$(git rev-parse --show-toplevel)\" && git diff --name-only --diff-filter=ACMR | grep -E '\\.(ts|tsx|js|jsx|json|md)$' | xargs -r pnpm exec prettier --write || true",
+              "at": "tldraw/tldraw@e51ff9807f92:.claude/settings.json:46"
+            },
+            {
+              "event": "PreToolUse",
+              "matcher": "Bash",
+              "command": "cmd=$(node -p \"JSON.parse(require('fs').readFileSync(0,'utf8')).tool_input?.command ?? ''\"); if printf '%s' \"$cmd\" | grep -Eq '(^|[;&|(])[[:space:]]*yarn([[:space:]]|$)'; then echo 'This repo uses pnpm, not yarn: pnpm <script>, pnpm exec <bin> instead of yarn run -T <bin>, pnpm --filter <pkg> instead of yarn workspace <pkg>.' >&2; exit 2; fi",
+              "at": "tldraw/tldraw@e51ff9807f92:.claude/settings.json:57"
+            }
+          ]
+        }
+      ],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": [
+        {
+          "settings": ".claude/settings.json",
+          "command": "pnpm build",
+          "commandAt": "tldraw/tldraw@e51ff9807f92:AGENTS.md:67",
+          "loadedByClaude": true
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "pnpm exec vitest",
+          "commandAt": "tldraw/tldraw@e51ff9807f92:AGENTS.md:77",
+          "loadedByClaude": true
+        },
+        {
+          "settings": ".claude/settings.json",
+          "command": "pnpm format",
+          "commandAt": "tldraw/tldraw@e51ff9807f92:AGENTS.md:86",
+          "loadedByClaude": true
+        }
+      ]
+    },
+    {
+      "set": "heldout",
+      "name": "uv",
+      "repo": "astral-sh/uv",
+      "commit": "d228b22887770685ad2c1110e4d07105c0e3026a",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 2,
+      "instructionAliases": 0,
+      "commandsNamed": 2,
+      "verifyCommandsNamed": 1,
+      "verifyCommandsUnique": 1,
+      "settings": [
+        {
+          "harness": "codex",
+          "path": "agents/codex/config.toml",
+          "scope": "not-a-loaded-path",
+          "nested": true,
+          "counts": {
+            "deny": 0,
+            "ask": 0,
+            "allow": 0,
+            "core": 0
+          },
+          "notes": [
+            "default_permissions=:read-only",
+            "permission profiles defined"
+          ],
+          "envKeys": [],
+          "hooks": []
+        }
+      ],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": []
+    },
+    {
+      "set": "fresh",
+      "name": "ai",
+      "repo": "vercel/ai",
+      "commit": "2bb952675fb79e7ce97576296f54a4a2236bdf6a",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 4,
+      "instructionAliases": 0,
+      "commandsNamed": 36,
+      "verifyCommandsNamed": 18,
+      "verifyCommandsUnique": 11,
+      "settings": [
+        {
+          "harness": "claude-code",
+          "path": ".claude/settings.json",
+          "scope": "project-shared",
+          "nested": false,
+          "counts": {
+            "deny": 0,
+            "ask": 0,
+            "allow": 0,
+            "core": 0
+          },
+          "notes": [],
+          "envKeys": [],
+          "hooks": [
+            {
+              "event": "PostToolUse",
+              "matcher": "Write|Edit",
+              "command": "pnpm fix",
+              "at": "vercel/ai@2bb952675fb7:.claude/settings.json:7"
+            }
+          ]
+        }
+      ],
+      "otherHookFiles": [
+        {
+          "path": ".codex/hooks.json",
+          "hooks": [
+            {
+              "event": "PostToolUse",
+              "matcher": "Write|Edit",
+              "command": "pnpm fix",
+              "at": "vercel/ai@2bb952675fb7:.codex/hooks.json:7"
+            }
+          ]
+        },
+        {
+          "path": ".cursor/hooks.json",
+          "hooks": [
+            {
+              "event": "afterFileEdit",
+              "command": "pnpm fix",
+              "at": "vercel/ai@2bb952675fb7:.cursor/hooks.json:5"
+            }
+          ]
+        }
+      ],
+      "s2": [],
+      "approvalGaps": []
+    },
+    {
+      "set": "fresh",
+      "name": "anthropic-sdk-python",
+      "repo": "anthropics/anthropic-sdk-python",
+      "commit": "aa42e66e3bee28e1786f4dc652973fd5d3689765",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 1,
+      "instructionAliases": 0,
+      "commandsNamed": 2,
+      "verifyCommandsNamed": 2,
+      "verifyCommandsUnique": 2,
+      "settings": [],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": []
+    },
+    {
+      "set": "fresh",
+      "name": "deno",
+      "repo": "denoland/deno",
+      "commit": "e931a3e8eca045e54b02be05818067d3625820b4",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 8,
+      "instructionAliases": 0,
+      "commandsNamed": 48,
+      "verifyCommandsNamed": 33,
+      "verifyCommandsUnique": 19,
+      "settings": [],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": []
+    },
+    {
+      "set": "fresh",
+      "name": "langgraph",
+      "repo": "langchain-ai/langgraph",
+      "commit": "2415150f2b935e861461739e33d052966ac84563",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 1,
+      "instructionAliases": 0,
+      "commandsNamed": 3,
+      "verifyCommandsNamed": 3,
+      "verifyCommandsUnique": 3,
+      "settings": [
+        {
+          "harness": "claude-code",
+          "path": "libs/prebuilt/.claude/settings.local.json",
+          "scope": "project-local",
+          "nested": true,
+          "counts": {
+            "deny": 0,
+            "ask": 0,
+            "allow": 13,
+            "core": 0
+          },
+          "notes": [],
+          "envKeys": [],
+          "hooks": []
+        }
+      ],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": [
+        {
+          "settings": "libs/prebuilt/.claude/settings.local.json",
+          "command": "make format",
+          "commandAt": "langchain-ai/langgraph@2415150f2b93:AGENTS.md:7",
+          "loadedByClaude": true
+        },
+        {
+          "settings": "libs/prebuilt/.claude/settings.local.json",
+          "command": "make lint",
+          "commandAt": "langchain-ai/langgraph@2415150f2b93:AGENTS.md:8",
+          "loadedByClaude": true
+        }
+      ]
+    },
+    {
+      "set": "fresh",
+      "name": "zed",
+      "repo": "zed-industries/zed",
+      "commit": "9d8742092a526bc4ed23267ffca6d72cbbd701bf",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 5,
+      "instructionAliases": 0,
+      "commandsNamed": 10,
+      "verifyCommandsNamed": 10,
+      "verifyCommandsUnique": 10,
+      "settings": [],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": []
+    },
+    {
+      "set": "fresh2",
+      "name": "browser-use",
+      "repo": "browser-use/browser-use",
+      "commit": "8e6a1c11b8f869f066a8331f6c53975480946aee",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 2,
+      "instructionAliases": 0,
+      "commandsNamed": 10,
+      "verifyCommandsNamed": 8,
+      "verifyCommandsUnique": 4,
+      "settings": [],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": []
+    },
+    {
+      "set": "fresh2",
+      "name": "cline",
+      "repo": "cline/cline",
+      "commit": "271201e0432e841a32e04ed4b00ee95d75cf7624",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 7,
+      "instructionAliases": 2,
+      "commandsNamed": 42,
+      "verifyCommandsNamed": 24,
+      "verifyCommandsUnique": 20,
+      "settings": [
+        {
+          "harness": "claude-code",
+          "path": ".claude/settings.json",
+          "scope": "project-shared",
+          "nested": false,
+          "counts": {
+            "deny": 0,
+            "ask": 0,
+            "allow": 0,
+            "core": 0
+          },
+          "notes": [],
+          "envKeys": [],
+          "hooks": [
+            {
+              "event": "SessionStart",
+              "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/claude-code-for-web-setup.sh",
+              "at": "cline/cline@271201e0432e:.claude/settings.json:8"
+            }
+          ]
+        }
+      ],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": []
+    },
+    {
+      "set": "fresh2",
+      "name": "continue",
+      "repo": "continuedev/continue",
+      "commit": "5522c6f44ca0ac3528b37244818fbfa39b5af470",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 2,
+      "instructionAliases": 0,
+      "commandsNamed": 10,
+      "verifyCommandsNamed": 8,
+      "verifyCommandsUnique": 6,
+      "settings": [],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": []
+    },
+    {
+      "set": "fresh2",
+      "name": "fastmcp",
+      "repo": "jlowin/fastmcp",
+      "commit": "fc89ea326a32e89882911e074275292966f2e57f",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 12,
+      "instructionAliases": 1,
+      "commandsNamed": 26,
+      "verifyCommandsNamed": 6,
+      "verifyCommandsUnique": 6,
+      "settings": [],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": []
+    },
+    {
+      "set": "fresh2",
+      "name": "sentry-python",
+      "repo": "getsentry/sentry-python",
+      "commit": "9df98db50269f9c01427b1d64cc9684ee5bc57ea",
+      "cloneHeadMatchesPin": true,
+      "instructionFiles": 1,
+      "instructionAliases": 1,
+      "commandsNamed": 8,
+      "verifyCommandsNamed": 8,
+      "verifyCommandsUnique": 8,
+      "settings": [],
+      "otherHookFiles": [],
+      "s2": [],
+      "approvalGaps": []
+    }
+  ]
+}
