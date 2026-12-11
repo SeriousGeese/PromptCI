@@ -789,7 +789,13 @@ export function coLoaded(model: LoadModel, a: InstructionFile, b: InstructionFil
  */
 export type CoLoadLevel = 'same-file' | 'same-context' | 'same-session' | 'on-request' | 'never';
 
-/** A file, or a line range of one. A path is repo-relative POSIX and may name a symlinked file. */
+/**
+ * A file, or a line range of one. A path is repo-relative POSIX and may name a symlinked file.
+ * Against a context that reads only part of a file (Codex's byte limit), a span counts as
+ * loaded when the agent reads any of it: a whole file, or a range starting before the cut.
+ * The question is whether the agent holds both texts at all, so a partly read span still
+ * shares; a span that starts past the cut does not.
+ */
 export type SpanRef = {
   file: InstructionFile | string;
   /** 1-based, inclusive. Omitted: the whole file. */

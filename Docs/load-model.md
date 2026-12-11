@@ -74,7 +74,7 @@ closely any one agent holds both. A symlinked name resolves to its real file.
 | Level | Meaning |
 | --- | --- |
 | `same-file` | Both spans are in one file. |
-| `same-context` | An agent loads both at launch in one working directory, on every turn. A span past Codex's byte limit does not count as loaded by Codex. |
+| `same-context` | An agent loads both at launch in one working directory, on every turn. A span that starts past Codex's byte limit does not count as loaded by Codex; one it reads part of does. |
 | `same-session` | One agent may hold both in one session, at least one of them loaded lazily: a scoped rule, or a subdirectory memory file once the agent works there. Sibling packages' `AGENTS.md` land here: Codex never holds both, but Claude Code may. |
 | `on-request` | One is a README or CONTRIBUTING that nothing imports. Agents open these on their own but do not load them. |
 | `never` | No modelled agent holds both: rules with disjoint globs, a command and an unrelated file. |
