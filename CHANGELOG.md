@@ -14,6 +14,18 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+## 0.5.1
+
+A precision release. A labelled audit of 26 open-source repositories found that most findings from
+the path and command checks were wrong on repositories they had not been tuned on, so those checks
+now report as unscored hints (#395), several misreads are fixed, and pull-request review gains a
+check for references a change breaks (#397). Health scores rise for most repositories: the hint
+checks no longer cost points. On the labelled sets, scored findings went from about 30% right at
+0.5.0 to 71-86% right.
+
+No supported export of `@promptci/core` was removed. `diffInstructionChanges` and the exports
+`promptci review-diff` uses for broken references are now supported (see Docs/core-api.md).
+
 - **Dead-reference findings read git history (#398).** When a referenced file is missing, the
   scan looks up its exact path in the repository's history: one pass per scan of local git
   commands, run only when a dead reference is found. Renamed, the finding says where it moved
