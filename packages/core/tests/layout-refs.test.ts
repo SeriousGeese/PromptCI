@@ -149,15 +149,16 @@ describe('a link scanned under its own name (#411)', () => {
   it('a real symlink records where its text lives (skipped without symlink permission)', async () => {
     const repo = makeTempRepo('promptci-layout-link-');
     try {
-      writeFile(repo, 'docs/contributing.md', '# Contributing\n\nRead [the guide](./guide.md) first.\n');
+      writeFile(repo, 'docs/agent-guide.md', '# Agents\n\nRead [the guide](./guide.md) first.\n');
       writeFile(repo, 'docs/guide.md', '# Guide\n');
       try {
-        fs.symlinkSync('docs/contributing.md', path.join(repo, 'CONTRIBUTING.md'));
+        fs.symlinkSync('docs/agent-guide.md', path.join(repo, 'AGENTS.md'));
       } catch {
         return; // no symlink permission on this machine (Windows without developer mode)
       }
       const report = await scan({ repoPath: repo });
-      expect(report.files.some((f) => f.path.endsWith('CONTRIBUTING.md'))).toBe(true);
+      const agents = report.filesScanned.find((f) => f.relativePath === 'AGENTS.md');
+      expect(agents?.realRelativePath).toBe('docs/agent-guide.md');
       expect(pathFindings(report.issues)).toEqual([]);
     } finally {
       fs.rmSync(repo, { recursive: true, force: true });
