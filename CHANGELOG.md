@@ -24,6 +24,12 @@ into the GitHub release notes when you publish, then move them under that versio
   id, detectors, categories, default severity, scored or hint status and agents, and `findRule` to
   resolve a finding id to its entry. [Docs/detector-catalog.md](Docs/detector-catalog.md) lists
   every check from it. Metadata only: scan output is unchanged.
+- **`promptci completion <shell>` prints a tab-completion script (#467).** `bash`, `zsh`, `fish`
+  and `powershell` are supported; `promptci completion --help` and
+  [Docs/cli-reference.md](Docs/cli-reference.md) give the line to add to each shell's profile. The
+  script is generated from the command tree when the line runs, so it completes every command
+  (nested ones too), flag and declared fixed value of the installed version. It is static: the shell
+  never runs `promptci` on tab, and printing it writes nothing and makes no network request.
 - **Directive conflicts are unscored hints, warning at most (#412).** "Possible conflicting
   instruction" findings no longer count toward the health score and are never reported at high:
   no labelled precision-corpus set holds a conflict judged right, so their precision is not yet

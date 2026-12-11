@@ -10,6 +10,7 @@ import { runDoctor } from './commands/doctor.js';
 import { runBadge } from './commands/badge.js';
 import { runReport } from './commands/report.js';
 import { getNewVersionNotice } from './commands/version-notice.js';
+import { registerCompletionCommand } from './commands/completion.js';
 
 // Single source of truth for the version: esbuild resolves this require at
 // build time and inlines package.json into the CJS bundle, so --version and
@@ -19,7 +20,7 @@ import { getNewVersionNotice } from './commands/version-notice.js';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { version: VERSION } = require('../package.json') as { version: string };
 
-const program = new Command();
+export const program = new Command();
 
 program
   .name('promptci')
@@ -267,11 +268,14 @@ contextCommand
     await runContextOptimize({ scanPath: opts.path, dryRun: opts.dryRun, write: opts.write });
   });
 
+registerCompletionCommand(program);
+
 // Commands that must stay fully offline and write nothing. The update probe is
 // the CLI's only network touch (and writes ~/.promptci/update-check.json), so
 // it never runs for these. `report` builds a feedback URL and must not touch
-// the network at all (#413).
-const OFFLINE_COMMANDS = new Set(['score', 'report']);
+// the network at all (#413). `completion` prints a script that a shell profile
+// evaluates on every start (#467).
+const OFFLINE_COMMANDS = new Set(['score', 'report', 'completion']);
 
 async function main(): Promise<void> {
   // Start the best-effort update check once the command is known, so its
@@ -290,7 +294,11 @@ async function main(): Promise<void> {
   if (message) process.stderr.write(message);
 }
 
-main().catch((err: unknown) => {
-  console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
-  process.exit(1);
-});
+// Run only as the entry point: tests import `program` to walk the real command
+// tree (#467) and must not start a scan by doing so.
+if (require.main === module) {
+  main().catch((err: unknown) => {
+    console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  });
+}
