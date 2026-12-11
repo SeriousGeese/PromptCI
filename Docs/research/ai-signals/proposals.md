@@ -5,10 +5,11 @@ signals outside the instruction text that plausibly change how well coding agent
 started from five candidates, S1 to S5, chosen for value against false-positive risk. This page
 gives each one a verdict, with its evidence, and says what was built.
 
-**Outcome in one line:** all five are precise on train but rare, and none can reach a scored
-precision figure on the holdout sets. S1 and S4 are built as **unscored `info` hints**: they cost
-nothing when silent and are right when they fire. S2, S3 and S5 are **rejected**. The pilot
-telemetry points at a different failure mode, which is filed for research (#474).
+**Outcome in one line:** all five were selected for low false-positive risk, but they are rare,
+and none can reach a scored precision figure on the holdout sets. S1 and S4 are built as
+**unscored `info` hints**: they cost nothing when silent and are right when they fire. S2, S3 and
+S5 are **rejected**. The pilot telemetry points at a different failure mode, which is filed for
+research (#474).
 
 ## How the candidates were judged
 
@@ -33,7 +34,7 @@ Each candidate was measured the same way:
 | S4 | The CI test job needs a service the instructions never mention | 1 | ~5 to 8 | Partly supported, through network dependence | **Build as an unscored hint** (#472) |
 | S3 | No targeted test command documented | 4 to 5 | ~4 to 5 | Not supported: 221 targeted test runs against 36 whole-suite runs | Rejected |
 | S5 | A large generated or vendored tree the agent does not ignore | 8 | ~7 to 10 | Contradicted: 0 of 773 file reads were generated or vendored | Rejected |
-| S2 | A committed deny or ask rule blocks a required command | 0 (0 of 32, holdout included) | 0 to 3 | Not observable: approvals were bypassed | Rejected |
+| S2 | A committed deny or ask rule blocks a required command | 0 | 0 to 3 | Not observable: approvals were bypassed | Rejected |
 
 ### S1: build (#471)
 
