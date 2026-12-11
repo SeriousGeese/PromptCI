@@ -119,6 +119,8 @@ export type RepoContext = {
   vagueGuidanceSeverity?: 'info' | 'warning';
   /** #370: the opt-in `action-pinning` check runs only when this is true (`actionPinning` config key). */
   actionPinning?: boolean;
+  /** #398: dead-reference findings may consult git history (see ScanInput.gitHistory). */
+  gitHistory?: boolean;
   /**
    * Load-on-demand skill/agent bodies (`.claude/skills/**`, `.claude/agents/**`).
    * Kept out of `files` so the always-loaded prose/bloat detectors never see
@@ -665,6 +667,7 @@ export async function buildRepoContext(input: ScanInput): Promise<RepoContext> {
     fileContextBudget: input.fileContextBudget ?? modelPreset?.fileContextBudget,
     vagueGuidanceSeverity: input.vagueGuidanceSeverity,
     ...(input.actionPinning === true ? { actionPinning: true } : {}),
+    ...(input.gitHistory !== false && input.knownPaths === undefined ? { gitHistory: true } : {}),
     onDemandFiles,
     ...(aliasFiles.length > 0 ? { aliasFiles } : {}),
     customRules,

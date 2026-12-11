@@ -464,6 +464,15 @@ export type ScanInput = {
    */
   actionPinning?: boolean;
   /**
+   * #398: read the repository's git history (one local `git log`, no network)
+   * so a dead-reference finding can say where a renamed file went, with an
+   * edit, or in which commit it was removed. On by default; it only runs when
+   * a dead reference is found, the scan root is the top of a git work tree and
+   * the clone is not shallow. `false` never runs git. Always off with
+   * `knownPaths`, whose directory on disk is not the repository.
+   */
+  gitHistory?: boolean;
+  /**
    * #349: the `pricing` block of `.promptci/config.json` (default model, the
    * repository's own rates, sessions per month) for the estimated-cost section.
    */

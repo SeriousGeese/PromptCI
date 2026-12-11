@@ -33,6 +33,12 @@
  * link is ever rewritten, and never one in a fence, code span, indented code
  * block or HTML comment.
  *
+ * When the scan has git history (#398, see git-history.ts), a missing FILE is
+ * looked up by its exact resolved path: renamed to a path that exists now, the
+ * finding names it and carries the edit (replacing the basename guess);
+ * removed, the finding says in which commit. A shallow clone, a scan root that
+ * is not the top of a work tree, or no git leaves every finding as it was.
+ *
  * Findings are heuristic — wording is intentionally cautious.
  */
 
@@ -50,6 +56,8 @@ import { RepoTree, errorCode, incompleteCheckIssue, isAbsoluteAnywhere } from '.
 import type { Lookup } from './repo-tree.js';
 import { forwardIndexOf } from './linear-text.js';
 import { UNSCORED_TAG } from './health-score.js';
+import { countOccurrences } from './line-edits.js';
+import type { PathFate, PathHistory, RenameStep } from './git-history.js';
 import {
   alternativeFileNames,
   denyListEntries,
@@ -1686,20 +1694,10 @@ function movedLinkEdit(
   // slash. A directory link resolves to a tree, not to a name the file index
   // can identify, and an extension-less target could match a same-named file
   // that is not what the link meant.
-  if (kind !== 'file' || linkRaw.endsWith('/')) return undefined;
-  if (linkRaw !== linkRaw.trim() || linkRaw.startsWith('<')) return undefined;
-  if (stripLinkTitle(linkRaw) !== linkRaw) return undefined; // carries a title
-  // Plain path characters only. The nested-link pattern can capture a target
-  // that still carries the shape of the link around it — seen live as
-  // `([detail](docs/agents/ci-and-deploys.md` — and splicing a replacement
-  // into the `](` of a DIFFERENT link would corrupt both. Brackets,
-  // parentheses, whitespace and backticks are rejected outright, and a target
-  // that needs them stays advisory.
-  if (/[()[\]\s`]/.test(linkRaw)) return undefined;
+  if (kind !== 'file' || !isPlainLinkTarget(linkRaw)) return undefined;
 
   const hash = linkRaw.indexOf('#');
   const targetPath = hash === -1 ? linkRaw : linkRaw.slice(0, hash);
-  const fragment = hash === -1 ? '' : linkRaw.slice(hash);
   const base = path.basename(targetPath.replace(/\\/g, '/').replace(/\/+$/, ''));
   if (!base) return undefined;
 
@@ -1710,10 +1708,34 @@ function movedLinkEdit(
   const candidates = (index.paths.get(base) ?? []).filter((rel) => isCandidatePath(rel, targetPath, ctx, false));
   if (candidates.length !== 1) return undefined;
 
-  const absCandidate = path.resolve(ctx.tree.root, candidates[0]!);
+  return linkEditTo(filePath, line, lineText, linkRaw, path.resolve(ctx.tree.root, candidates[0]!));
+}
+
+/**
+ * A raw inline-link target that can be rewritten in place: a file (no trailing
+ * slash), no angle brackets, no title, no surrounding whitespace, and plain path
+ * characters only. The nested-link pattern can capture a target that still
+ * carries the shape of the link around it — seen live as
+ * `([detail](docs/agents/ci-and-deploys.md` — and splicing a replacement into
+ * the `](` of a DIFFERENT link would corrupt both. Brackets, parentheses,
+ * whitespace and backticks are rejected outright, and a target that needs them
+ * stays advisory.
+ */
+function isPlainLinkTarget(linkRaw: string): boolean {
+  if (linkRaw.endsWith('/')) return false;
+  if (linkRaw !== linkRaw.trim() || linkRaw.startsWith('<')) return false;
+  if (stripLinkTitle(linkRaw) !== linkRaw) return false; // carries a title
+  return !/[()[\]\s`]/.test(linkRaw);
+}
+
+/** The `](target)` substitution re-pointing an inline link at `absTarget`, or `undefined` (pcic-oonz, #398). */
+function linkEditTo(filePath: string, line: number, lineText: string, linkRaw: string, absTarget: string): FixEdit | undefined {
+  if (!isPlainLinkTarget(linkRaw)) return undefined;
+  const hash = linkRaw.indexOf('#');
+  const fragment = hash === -1 ? '' : linkRaw.slice(hash);
   // A file cannot be the fix for a link inside itself.
-  if (absCandidate === path.resolve(filePath)) return undefined;
-  const relative = path.relative(path.dirname(filePath), absCandidate).split(path.sep).join('/');
+  if (absTarget === path.resolve(filePath)) return undefined;
+  const relative = path.relative(path.dirname(filePath), absTarget).split(path.sep).join('/');
   if (!relative) return undefined;
   // The new target is written into `](…)` as-is, so it must need no escaping.
   // A repository file whose path holds a space, a bracket, a parenthesis, `#`,
@@ -1787,6 +1809,131 @@ function uniqueNameCandidate(ref: string, kind: RefKind, ctx: JudgeContext): str
   return hits.length === 1 && hits[0] !== written ? hits[0] : undefined;
 }
 
+// ── What git history says about a missing target (#398) ──────────────────────
+
+/** One place a reference was written, kept so the history lookup can run after grouping. */
+type Occurrence = {
+  filePath: string;
+  line: number;
+  lineText: string;
+  ref: string;
+  linkRaw?: string;
+  inCodeContext?: boolean;
+  importLine?: boolean;
+};
+
+type HistoryVerdict = { fate: PathFate; base: string };
+
+/** Stable identity of a fate, so occurrences that agree can be told from ones that do not. */
+function fateKey(fate: PathFate): string {
+  return fate.kind === 'renamed' ? `renamed:${fate.to}` : `deleted:${fate.path}:${fate.commit}`;
+}
+
+/**
+ * #398: the fate git history records for the EXACT path one occurrence resolves
+ * to (from its file's directory, then from the root, as the judge resolves it),
+ * `undefined` when history says nothing, `'ambiguous'` when the two resolutions
+ * have different histories.
+ */
+function occurrenceFate(
+  occ: Occurrence,
+  kind: RefKind,
+  ctx: JudgeContext,
+  history: PathHistory,
+): HistoryVerdict | undefined | 'ambiguous' {
+  const pathLike = kind === 'rootedPath' || kind === 'linkPath';
+  const target = pathLike ? stripFragment(occ.ref) : occ.ref;
+  if (isAbsoluteAnywhere(target)) return undefined;
+  const root = ctx.tree.root;
+  const fileDir = path.dirname(occ.filePath);
+  const exists = (rel: string): boolean => {
+    const abs = path.resolve(root, rel);
+    return isWithinRoot(root, abs) && ctx.tree.lookup(abs).state === 'found' && ctx.isIgnored(rel) === false;
+  };
+  const verdicts: HistoryVerdict[] = [];
+  for (const base of new Set(occ.importLine ? [fileDir] : [fileDir, root])) {
+    const abs = path.resolve(base, target);
+    if (!isWithinRoot(root, abs)) continue;
+    const rel = path.relative(root, abs).split(path.sep).join('/');
+    if (!rel || rel.startsWith('../')) continue;
+    const fate = history.fate(rel, exists);
+    if (fate) verdicts.push({ fate, base });
+  }
+  if (verdicts.length === 0) return undefined;
+  return new Set(verdicts.map((v) => fateKey(v.fate))).size === 1 ? verdicts[0] : 'ambiguous';
+}
+
+/**
+ * #398: the substitution that re-points one occurrence at the path a rename
+ * moved it to, or `undefined`. An inline link is rewritten like pcic-oonz's
+ * moved-link edit (from the linking file's directory). Any other form (a code
+ * span, a bare path in prose, a reference definition, an `@` import) has the
+ * written path replaced by the new path from the same base the old one was
+ * read from, when the written path occurs once on its line with no path
+ * character on either side. A reference inside a fence or code sample is never
+ * rewritten.
+ */
+function historyEdit(occ: Occurrence, kind: RefKind, verdict: HistoryVerdict, to: string, root: string): FixEdit | undefined {
+  if (occ.inCodeContext === true) return undefined;
+  const absTarget = path.resolve(root, to);
+  if (occ.linkRaw !== undefined) return linkEditTo(occ.filePath, occ.line, occ.lineText, occ.linkRaw, absTarget);
+  const pathLike = kind === 'rootedPath' || kind === 'linkPath';
+  const written = pathLike ? stripFragment(occ.ref) : occ.ref;
+  if (!written || /[\s`\\]/.test(written)) return undefined;
+  let replacement = path.relative(verdict.base, absTarget).split(path.sep).join('/');
+  if (!replacement || /[\s`]/.test(replacement)) return undefined;
+  if (written.startsWith('./') && !replacement.startsWith('.')) replacement = `./${replacement}`;
+  if (replacement === written) return undefined;
+  const at = occ.lineText.indexOf(written);
+  if (at === -1 || countOccurrences(occ.lineText, written) !== 1) return undefined;
+  const before = occ.lineText[at - 1] ?? '';
+  const after = occ.lineText[at + written.length] ?? '';
+  if (/[\w./\\-]/.test(before) || /[\w/\\-]/.test(after)) return undefined;
+  return { filePath: occ.filePath, line: occ.line, find: written, replace: replacement };
+}
+
+/** A rename chain as text: `"a" -> "b" (in 0123456789ab, 2024-05-01)`. */
+function describeSteps(steps: readonly RenameStep[]): string {
+  return steps.map((s) => `"${s.from}" moved to "${s.to}" in commit ${s.commit} (${s.date})`).join(', then ');
+}
+
+/**
+ * #398: the history part of a dead-reference finding. Every occurrence has to
+ * agree on one fate (an occurrence history says nothing about, or two that
+ * resolve to different histories, give no history text at all). A rename whose
+ * last name exists now carries an edit per occurrence, all or nothing; a
+ * deletion is text only.
+ */
+function historyFinding(
+  occurrences: readonly Occurrence[],
+  kind: RefKind,
+  ctx: JudgeContext,
+  history: PathHistory,
+): { text: string; edits?: FixEdit[] } | undefined {
+  const verdicts: HistoryVerdict[] = [];
+  for (const occ of occurrences) {
+    const verdict = occurrenceFate(occ, kind, ctx, history);
+    if (verdict === undefined || verdict === 'ambiguous') return undefined;
+    verdicts.push(verdict);
+  }
+  if (verdicts.length === 0 || new Set(verdicts.map((v) => fateKey(v.fate))).size !== 1) return undefined;
+  const { fate } = verdicts[0]!;
+  if (fate.kind === 'deleted') {
+    const removed = `"${fate.path}" was removed in commit ${fate.commit} (${fate.date})`;
+    // A partial clone detects only unedited moves (git-history.ts): say so rather than imply a deletion.
+    const caveat = history.exactRenamesOnly ? '; in a partial clone a move with edits also reads as a removal' : '';
+    return { text: ` Git history shows ${fate.steps.length > 0 ? `${describeSteps(fate.steps)}, and ${removed}` : removed}${caveat}.` };
+  }
+  const text = ` Git history shows ${describeSteps(fate.steps)}; "${fate.to}" exists now.`;
+  const edits: FixEdit[] = [];
+  for (let i = 0; i < occurrences.length; i++) {
+    const edit = historyEdit(occurrences[i]!, kind, verdicts[i]!, fate.to, ctx.tree.root);
+    if (edit === undefined) return { text };
+    if (!edits.some((e) => e.filePath === edit.filePath && e.line === edit.line && e.find === edit.find)) edits.push(edit);
+  }
+  return { text, edits };
+}
+
 // ── Detector ─────────────────────────────────────────────────────────────────
 
 /**
@@ -1819,6 +1966,12 @@ export function detectDeadReferences(
    * package of that name. Omitted, scope-qualified paths are judged as written.
    */
   workspaces?: ReadonlyArray<{ dir: string; name?: string }>,
+  /**
+   * #398: the repository's git history, read on first call (so a scan with no
+   * dead reference never runs git). Omitted, or answering `undefined`, every
+   * finding reads as it did before.
+   */
+  readHistory?: () => PathHistory | undefined,
 ): PromptCiIssue[] {
   const packageDirs = new Map<string, string>();
   for (const pkg of workspaces ?? []) if (pkg.name?.startsWith('@') && !packageDirs.has(pkg.name)) packageDirs.set(pkg.name, pkg.dir);
@@ -1840,6 +1993,8 @@ export function detectDeadReferences(
      * finding as fixed while half of it is still wrong.
      */
     allRewritable: boolean;
+    /** #398: every place the reference was written, for the history lookup. */
+    occurrences: Occurrence[];
   }>();
 
   const tree = sharedTree ?? new RepoTree(repoRoot);
@@ -1956,9 +2111,11 @@ export function detectDeadReferences(
           minConfidence: confidence,
           edits: [],
           allRewritable: true,
+          occurrences: [],
         });
       }
       const entry = byRef.get(normRef)!;
+      entry.occurrences.push({ filePath: file.path, line, lineText: fileLineTexts[line - 1] ?? '', ref, linkRaw, inCodeContext, importLine });
 
       // pcic-oonz: can THIS occurrence be re-pointed at the file it names?
       const edit =
@@ -1985,7 +2142,11 @@ export function detectDeadReferences(
   const issues: PromptCiIssue[] = [];
   const MIN_CONFIDENCE_THRESHOLD = MIN_CONFIDENCE;
 
-  for (const [normRef, { displayRef, kind, filePaths, fileLines, evidenceLines, minConfidence, edits, allRewritable }] of byRef) {
+  // #398: one history pass per scan, read only once a finding needs it.
+  let historyCache: PathHistory | undefined | null = null;
+  const history = (): PathHistory | undefined => (historyCache === null ? (historyCache = readHistory?.()) : historyCache);
+
+  for (const [normRef, { displayRef, kind, filePaths, fileLines, evidenceLines: refEvidence, minConfidence, edits: nameEdits, allRewritable: nameRewritable, occurrences }] of byRef) {
     // BUG-002: Skip findings below the minimum confidence threshold.
     // Low-confidence source-code path references are almost certainly architecture docs.
     if (minConfidence < MIN_CONFIDENCE_THRESHOLD) continue;
@@ -1996,13 +2157,28 @@ export function detectDeadReferences(
     const noun = isDir ? 'directory' : pathLike ? 'path' : 'file';
     const name = path.basename(stripFragment(displayRef).replace(/\/+$/, ''));
 
+    // #398: what git history says happened to the exact path. Files only: git
+    // records files, and a directory reference has no one path to look up.
+    const repoHistory = ctx && !isDir && readHistory ? history() : undefined;
+    const fromHistory = repoHistory && ctx ? historyFinding(occurrences, kind, ctx, repoHistory) : undefined;
+    let evidenceLines = refEvidence;
+    if (repoHistory?.capped && !fromHistory && occurrences.every((occ) => occurrenceFate(occ, kind, ctx!, repoHistory) === undefined)) {
+      evidenceLines = [...refEvidence, `Git history: only the most recent ${repoHistory.limit} commits were searched; no rename or removal of this path was found there.`];
+    }
+    // A history answer replaces the basename guess and its edit (pcic-oonz):
+    // a rename names the new path itself, and a removal contradicts "moved".
+    const edits = fromHistory ? (fromHistory.edits ?? []) : nameEdits;
+    const allRewritable = fromHistory ? fromHistory.edits !== undefined : nameRewritable;
+
     // pcic-1ik0.4: when the repository holds exactly one thing of that name, say so.
     // Text only, worded as a possibility: the name matching is evidence of where
     // it may have gone, not of what the author meant.
-    const candidate = ctx ? uniqueNameCandidate(displayRef, kind, ctx) : undefined;
-    const candidateHint = candidate
-      ? ` The only ${noun === 'directory' ? 'directory' : 'file'} named "${name}" in the repository is "${candidate}${isDir ? '/' : ''}"; it may be what was meant.`
-      : '';
+    const candidate = ctx && !fromHistory ? uniqueNameCandidate(displayRef, kind, ctx) : undefined;
+    const candidateHint = fromHistory
+      ? fromHistory.text
+      : candidate
+        ? ` The only ${noun === 'directory' ? 'directory' : 'file'} named "${name}" in the repository is "${candidate}${isDir ? '/' : ''}"; it may be what was meant.`
+        : '';
 
     issues.push({
       id: issueId(normRef),
@@ -2026,8 +2202,10 @@ export function detectDeadReferences(
       ...(allRewritable && edits.length > 0
         ? {
             fixRecipe:
-              `Re-point the link${edits.length > 1 ? 's' : ''} at the one file of that name in the ` +
-              `repository: ${[...new Set(edits.map((e) => `\`${e.find}\` -> \`${e.replace}\``))].join(', ')}.`,
+              (fromHistory
+                ? `Re-point the reference${edits.length > 1 ? 's' : ''} at where git history shows the file moved: `
+                : `Re-point the link${edits.length > 1 ? 's' : ''} at the one file of that name in the repository: `) +
+              `${[...new Set(edits.map((e) => `\`${e.find}\` -> \`${e.replace}\``))].join(', ')}.`,
             // `applyFixRecipe` rewrites exactly those `](target)` spans.
             autoApplySafe: true,
             fixEdits: edits,

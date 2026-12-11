@@ -14,6 +14,20 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Dead-reference findings read git history (#398).** When a referenced file is missing, the
+  scan looks up its exact path in the repository's history (one local `git log` per scan, run
+  only when a dead reference is found; no network). Renamed, the finding says where it moved and
+  in which commit, following a chain of renames to the name that exists now, and `promptci fix`
+  can re-point the reference there. Removed, the finding says in which commit. A path history
+  never saw reads as before. Nothing changes on a shallow clone, without git, or when the scan
+  root is not the top of the work tree. The findings stay unscored (#395); whether renamed ones
+  should count is a separate, measured decision.
+  - Bounded: the most recent 10,000 commits; a finding notes when that limit cut the search
+    short. A partial clone (`--filter=blob:none`) detects only moves without edits, and says so
+    on a removal.
+  - `ScanInput.gitHistory: false` turns it off for library callers; a scan given `knownPaths`
+    never runs git.
+
 - **Command checks read the CI workflows as ground truth (#399).** A documented command that a
   workflow runs in the same directory (the step's `working-directory`, the job's or workflow's
   `defaults.run.working-directory`, or a `cd` earlier in the script) is never reported, however its
