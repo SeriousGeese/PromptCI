@@ -53,6 +53,15 @@ into the GitHub release notes when you publish, then move them under that versio
   (`ui/package.json`, a separate workspace under `products/`), and it reads commands the way the
   command checks do (code spans, shell blocks, "run pnpm …"), so a noun such as "pnpm commands" in
   prose is not a script. Findings now carry the line of the command.
+- **Commands placed by the steps before them (#411).** "Command may need a working directory" now
+  reads an earlier step of the same list that says to change directory ("navigate to the `docs`
+  subdirectory", a lone `` `cd apps/vscode` ``) as placing the commands after it, as it already read an
+  earlier `cd` in the same block. A `cd` chained to another command (`cd x && npm test`) still places
+  only that command, and "from the repository root" still wins. Files a command runs (`node x.mjs`,
+  `bun x.ts`) are now looked up in the directories the text names too, so a file under a heading that
+  names its package is no longer reported missing; a file that exists only in a package nothing near
+  the command names is reported as "Command may need a working directory" (info, same finding id)
+  instead of "Possible reference to missing command or file".
 
 ## 0.5.1
 

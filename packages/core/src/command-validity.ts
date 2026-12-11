@@ -10,7 +10,7 @@ import type { MakefileFacts } from './makefile.js';
 import { RepoTree, incompleteCheckIssue, treeFor } from './repo-tree.js';
 import { closestUniqueMatch, isMechanicalRename } from './close-match.js';
 import { htmlCommentLines } from './sample-text.js';
-import { npmScripts, readNpmManifest, repoMapOf } from './repo-map.js';
+import { PACKAGE_MANIFESTS, dirsWith, npmScripts, readNpmManifest, repoMapOf } from './repo-map.js';
 import { lineStructure } from './command-context.js';
 import type { CommandContext } from './command-context.js';
 import { directoryContext, resolveCwd, splitOnAmpersand, withinRoot } from './dir-context.js';
@@ -61,14 +61,15 @@ import type { CiRun, CommonTask } from './ci-alignment.js';
  *    wide scope (the whole heading chain, block, paragraph, enclosing list items,
  *    table, blockquote and `<details>` summary, and a trailing comment);
  *  - the command is not in a comment or an indented block, and runs from the root
- *    with no `cd` before it in its block and no `--cwd`/`--prefix`/`-C`.
+ *    with no `cd` before it in its block, no earlier step of its procedure that
+ *    changes directory (#411) and no `--cwd`/`--prefix`/`-C`.
  */
 function editBlocker(
   cmd: ExtractedCommand,
   lines: readonly string[],
   inComment: boolean,
   context: CommandContext,
-  earlierCd: boolean,
+  dirChange: string | undefined,
   singlePackage: boolean,
   viaRoot: boolean,
 ): string | undefined {
@@ -77,7 +78,7 @@ function editBlocker(
   if (typeof cmd.cwd === 'string' && cmd.cwd !== '.' && cmd.cwd !== '') return 'this command runs from another directory';
   // `-C site`, `-Csite`, `--cwd site`, `--cwd=site`.
   if (/\s(?:--cwd|--dir|--prefix)(?:\s|=)|\s-C/.test(cmd.text)) return 'this command runs from another directory';
-  if (earlierCd) return 'an earlier line of its block changes directory';
+  if (dirChange) return dirChange;
   if (context.cautionary) return 'the text around this command reads as an example not to follow, or as a warning';
   if (!singlePackage) return 'this repository has more than one package, which makes the manifest the command runs against uncertain';
   if (!viaRoot) return 'the closest name is not in the root manifest';
@@ -225,7 +226,36 @@ type ScriptScope = {
   explicitRoot?: boolean;
   /** Called with the other package directories that define the script, when only those do. */
   elsewhere?: (script: string, dirs: string[]) => void;
+  /** #411: called with the package directories that hold a file the command runs, when only those do. */
+  fileElsewhere?: (file: string, dirs: string[]) => void;
 };
+
+/**
+ * #411: a file a command run from the repository root names, missing there, may be
+ * relative to another directory. A directory the text around the command points at
+ * that holds it settles the command (`null`); package directories that hold it are
+ * passed to `scope.fileElsewhere` and the missing-file verdict stands, for the caller
+ * to word as a working-directory note. Text that says the command runs at the root
+ * places it there: nothing else is tried.
+ */
+function fileFromContext(tree: RepoTree, file: string, scope: ScriptScope | undefined, verdict: Verdict): Verdict {
+  if (!scope || scope.explicitRoot || typeof verdict !== 'string') return verdict;
+  for (const dir of scope.hintDirs?.() ?? []) {
+    const found = locate(tree, path.join(tree.root, dir), file);
+    if (found.state === 'found') return null;
+    if (found.state === 'unreadable') return UNJUDGED;
+  }
+  if (scope.fileElsewhere) {
+    const dirs = dirsWith(repoMapOf(tree), PACKAGE_MANIFESTS).filter(
+      (dir) =>
+        dir !== '.' &&
+        !dir.split('/').some((segment) => segment.startsWith('.')) &&
+        locate(tree, path.join(tree.root, dir), file).state === 'found',
+    );
+    if (dirs.length > 0) scope.fileElsewhere(file, dirs);
+  }
+  return verdict;
+}
 
 /**
  * A script token that is a glob or placeholder (`build*`, `test:<name>`,
@@ -1014,10 +1044,11 @@ function validatePackageManagerScript(
     if (!explicitRun && BUN_BUILTINS.has(scriptName)) return null;
     if (isLikelyFilePath(scriptName)) {
       if (baseDir && /\.[cm]?[jt]sx?$/.test(scriptName)) {
-        return missingUnless(
+        const verdict = missingUnless(
           locate(tree, baseDir, scriptName),
           `File "${scriptName}" referenced by "bun" does not appear to exist in the repository`,
         );
+        return cwd === '.' ? fileFromContext(tree, scriptName, scope, verdict) : verdict;
       }
       return null;
     }
@@ -1559,10 +1590,11 @@ function validateSegment(
         if (ignored === true || ignored === 'unfetched') return null;
         if (ignored === 'unreadable') return UNJUDGED;
       }
-      const verdict = missingUnless(
+      const missing = missingUnless(
         found,
         `File "${filePart}" referenced by "${tool}" does not appear to exist in the repository`,
       );
+      const verdict = cwd === '.' ? fileFromContext(tree, filePart, opts.scope, missing) : missing;
       if (verdict !== null) return verdict;
     }
   }
@@ -1745,6 +1777,7 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
       const cwd = cmd.cwd === undefined ? '.' : cmd.cwd;
       let rewrite: ScriptRewrite | undefined;
       let elsewhere: { script: string; dirs: string[] } | undefined;
+      let fileElsewhere: { file: string; dirs: string[] } | undefined;
       // pcic-1ik0.2: what the text around the command says, read only when it is needed (#411: dir-context.ts).
       const dc = directoryContext(structure, cmd.line, cmd.text, tree, nearDir);
       const framingOf = (): CommandContext => dc.framing();
@@ -1762,6 +1795,7 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
           hintDirs,
           get explicitRoot() { return cwd === '.' && framingOf().explicitRoot; },
           elsewhere: (script, dirs) => { elsewhere = { script, dirs }; },
+          fileElsewhere: (file, dirs) => { fileElsewhere = { file, dirs }; },
         },
       });
       if (!error) {
@@ -1814,7 +1848,11 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
             contentLines,
             commentLines[cmd.line - 1] === true,
             framingOf(),
-            blockCd.any,
+            blockCd.any
+              ? 'an earlier line of its block changes directory'
+              : dc.earlierSteps().length > 0
+                ? 'an earlier step of its procedure changes directory'
+                : undefined,
             singlePackageRepo(context, tree),
             rewrite?.viaRoot === true,
           )
@@ -1857,6 +1895,33 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
             'so a reader or an agent runs it in the right place. If the script was renamed or removed, update the instruction file.',
           confidence: 0.6,
           // #399: the script exists, only elsewhere: a hint, not a manifest miss.
+          tags: [UNSCORED_TAG, COMMAND_TIER_TAGS.hint],
+        });
+        continue;
+      }
+
+      if (fileElsewhere) {
+        // #411: the file exists, relative to a package directory the text does not point at.
+        const named = fileElsewhere.dirs.slice(0, 3).map((d) => `${d}/${fileElsewhere!.file}`);
+        const more = fileElsewhere.dirs.length - named.length;
+        const where = `${named.join(', ')}${more > 0 ? ` and ${more} more` : ''}`;
+        const dir = fileElsewhere.dirs[0]!;
+        issues.push({
+          // The same id as the missing-file finding it replaces, as for a script found elsewhere.
+          id: issueId(fileIdPath(file), cmd.text),
+          severity: 'info',
+          category: 'command_validity',
+          title: `Command may need a working directory: \`${cmd.text.split(/\s+/).slice(0, 3).join(' ')}\``,
+          summary:
+            `"${fileElsewhere.file}" is not at the repository root, but ${where} exists. ` +
+            'Nothing near the command names that directory, so it may be meant to run from there.',
+          filePaths: [file.path],
+          locations: [{ filePath: file.path, startLine: cmd.line, endLine: cmd.line }],
+          evidence: [`Command: \`${cmd.text}\``, `In file: ${file.path}`, `Found at: ${where}`],
+          recommendation:
+            `If the command runs from \`${dir}/\`, say so next to it (for example "from \`${dir}/\`", or \`cd ${dir} && ${cmd.text}\`) ` +
+            'so a reader or an agent runs it in the right place. If the file moved or was removed, update the instruction file.',
+          confidence: 0.6,
           tags: [UNSCORED_TAG, COMMAND_TIER_TAGS.hint],
         });
         continue;

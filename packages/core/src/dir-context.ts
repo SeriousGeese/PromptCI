@@ -1,5 +1,5 @@
 import * as path from 'node:path';
-import { commandContext, directoryTokens } from './command-context.js';
+import { commandContext, directoryTokens, earlierStepDirs } from './command-context.js';
 import type { CommandContext, LineStructure } from './command-context.js';
 import { repoMapOf, packageRootOf } from './repo-map.js';
 import { isAbsoluteAnywhere } from './repo-tree.js';
@@ -10,6 +10,8 @@ import type { RepoTree } from './repo-tree.js';
  * instruction file says that line runs. A command can be placed by
  *  - its own line (`cd dir && cmd`, read by the command extractor as its `cwd`);
  *  - an earlier line of its fenced block that changes directory;
+ *  - an earlier step of the list it is a step of that says to change directory
+ *    ("navigate to the `docs` subdirectory", `` `cd apps/vscode` ``);
  *  - what frames it: its paragraph or list lead-in, the comments above it, its
  *    heading, enclosing list items, a `<details>` summary, a table header;
  *  - the package the instruction file itself sits in.
@@ -159,17 +161,20 @@ export function resolveHintDirs(tokens: readonly string[], fileDir: string, tree
 }
 
 /** Where a candidate directory came from, nearest to the command first. */
-export type DirSource = 'file' | 'block-cd' | 'framing';
+export type DirSource = 'file' | 'block-cd' | 'earlier-step' | 'framing';
 
 export type DirectoryContext = {
   /** The text framing the command (caution, explicit root, package-folder phrasing), read on first use. */
   framing(): CommandContext;
   /** What the earlier lines of the command's fenced block do to the working directory. */
   readonly blockCd: { any: boolean; dir: string | null };
+  /** Directory tokens the earlier steps of the command's procedure say to change into, unchecked. */
+  earlierSteps(): readonly string[];
   /**
    * Existing directories the context points at, without duplicates, in this order:
    * the instruction file's own directory and its package root, the directory an
-   * earlier `cd` of the block left, then the directories its framing text names.
+   * earlier `cd` of the block left, those its earlier steps say to change into, then
+   * the directories its framing text names.
    */
   candidates(): readonly { dir: string; source: DirSource }[];
 };
@@ -191,9 +196,12 @@ export function directoryContext(
   const framingOf = (): CommandContext => (framing ??= commandContext(s, line, command, namesDirectory));
   const blockCd = earlierCd(s, line);
   let candidates: { dir: string; source: DirSource }[] | undefined;
+  let steps: string[] | undefined;
+  const stepsOf = (): string[] => (steps ??= earlierStepDirs(s, line));
   return {
     framing: framingOf,
     blockCd,
+    earlierSteps: stepsOf,
     candidates() {
       if (candidates) return candidates;
       const out: { dir: string; source: DirSource }[] = [];
@@ -215,6 +223,7 @@ export function directoryContext(
         add(root === '.' ? [fileDir] : [fileDir, root], 'file');
       }
       if (blockCd.dir !== null && blockCd.dir !== '.') add(resolveHintDirs([blockCd.dir], fileDir, tree), 'block-cd');
+      add(resolveHintDirs(stepsOf(), fileDir, tree), 'earlier-step');
       add(resolveHintDirs(directoryTokens(framingOf().text), fileDir, tree), 'framing');
       return (candidates = out);
     },

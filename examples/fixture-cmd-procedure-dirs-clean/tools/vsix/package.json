@@ -1,0 +1,5 @@
+{
+  "name": "procedure-vsix",
+  "private": true,
+  "scripts": { "watch": "node bundle.mjs --watch" }
+}
