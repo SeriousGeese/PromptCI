@@ -309,7 +309,11 @@ function slugOf(url) {
 }
 
 function scanRepo(cache, pin) {
-  const root = path.join(cache, pin.set, pin.name);
+  const cacheRoot = path.resolve(cache);
+  const root = path.resolve(cacheRoot, pin.set, pin.name);
+  if (root !== cacheRoot && !root.startsWith(`${cacheRoot}${path.sep}`)) {
+    throw new Error(`${pin.set}/${pin.name}: repository path escapes the cache directory`);
+  }
   const head = git(root, ['rev-parse', 'HEAD']).toString('utf8').trim();
   if (head !== pin.commit) throw new Error(`${pin.set}/${pin.name}: HEAD ${head} is not the pin ${pin.commit}`);
   if (git(root, ['status', '--porcelain', '--untracked-files=no']).length > 0) throw new Error(`${pin.set}/${pin.name}: tracked files modified`);
@@ -367,17 +371,15 @@ function scanRepo(cache, pin) {
   // Claude Code Read deny rules in the shared settings file.
   const claudeReadDeny = [];
   if (paths.includes('.claude/settings.json')) {
-    try {
-      const j = JSON.parse(fs.readFileSync(path.join(root, '.claude/settings.json'), 'utf8'));
-      for (const rule of j?.permissions?.deny ?? []) {
-        const m = /^Read\((.*)\)$/.exec(String(rule));
-        if (!m) continue;
-        const spec = m[1];
-        // //abs and ~/home never name repo paths; /x and ./x and x are read from the repo root (see code-reading.md).
-        if (spec.startsWith('//') || spec.startsWith('~/')) continue;
-        claudeReadDeny.push(spec.replace(/^\.\//, ''));
-      }
-    } catch { /* unparseable: no rules */ }
+    const j = JSON.parse(fs.readFileSync(path.join(root, '.claude/settings.json'), 'utf8'));
+    for (const rule of j?.permissions?.deny ?? []) {
+      const m = /^Read\((.*)\)$/.exec(String(rule));
+      if (!m) continue;
+      const spec = m[1];
+      // //abs and ~/home never name repo paths; /x and ./x and x are read from the repo root (see code-reading.md).
+      if (spec.startsWith('//') || spec.startsWith('~/')) continue;
+      claudeReadDeny.push(spec.replace(/^\.\//, ''));
+    }
   }
   const claudeDenyRules = parseIgnore(claudeReadDeny.join('\n'));
   // Codex permission profiles in the project config: presence only (beta; semantics not modelled).
