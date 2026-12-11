@@ -22,7 +22,7 @@ import * as crypto from 'node:crypto';
 import * as path from 'node:path';
 import type { FileMigration, InstructionFile, PromptCiIssue } from './types.js';
 import { fileIdPath } from './finding-id.js';
-import { AGENT_IDS, AGENT_LABELS, codexCutOff } from './load-model.js';
+import { AGENT_IDS, AGENT_LABELS, codexCutOff, isLinkedName, textSource } from './load-model.js';
 import type { AgentContext, AgentId, LoadModel } from './load-model.js';
 import { CODEX_PROJECT_DOC_MAX_BYTES, LOADER_TABLE_REVISION } from './loader-table.js';
 import { parseFrontmatter } from './ai-config.js';
@@ -260,7 +260,7 @@ function claudeAgentsNotRead(model: LoadModel, ctx: EffectiveContext): PromptCiI
     new RegExp('(?<=^|[\\s`\'"(\\[<:]|(?<![\\w.])\\./)' + p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w-])').test(text);
   const namedByLink = (ignoredPath: string) =>
     linkedMemory.some((f) => {
-      const fromTarget = path.posix.relative(path.posix.dirname(f.aliasOf ?? rel(f)), ignoredPath);
+      const fromTarget = path.posix.relative(path.posix.dirname(textSource(f)), ignoredPath);
       return namesPath(f.content, ignoredPath) || namesPath(f.content, fromTarget);
     });
   for (const ignored of claude.ignored) {
@@ -303,7 +303,7 @@ function cursorMdRules(model: LoadModel): PromptCiIssue[] {
   for (const f of model.files.filter(isCursorMdRule).sort((a, b) => (rel(a) < rel(b) ? -1 : 1))) {
     const from = rel(f);
     const to = from.replace(/\.md$/i, '.mdc');
-    const free = !taken.has(to) && f.aliasOf === undefined;
+    const free = !taken.has(to) && !isLinkedName(f);
     const prepend = parseFrontmatter(f.content).present ? '' : mdcFrontmatter(`Migrated from ${path.posix.basename(from)}`);
     const migrations: FileMigration[] = free ? [{ op: 'move', from, to, ...(prepend ? { prepend } : {}) }] : [];
     out.push({
@@ -335,7 +335,7 @@ function cursorrulesMigration(model: LoadModel): PromptCiIssue[] {
   const legacy = model.files.find((f) => f.fileType === 'cursor' && rel(f) === '.cursorrules');
   if (!legacy) return [];
   const taken = model.files.some((f) => rel(f) === CURSORRULES_MIGRATION_TARGET);
-  const free = !taken && legacy.aliasOf === undefined && legacy.content.trim() !== '';
+  const free = !taken && !isLinkedName(legacy) && legacy.content.trim() !== '';
   // A .cursorrules that already starts with frontmatter keeps it; a second block would break the rule.
   const prepend = parseFrontmatter(legacy.content).present ? undefined : mdcFrontmatter('Project rules (migrated from .cursorrules)');
   return [
@@ -395,7 +395,7 @@ function junieGuidelines(model: LoadModel, ctx: EffectiveContext): PromptCiIssue
   // Junie reads the legacy file: offer the move to its current name when it is one file.
   const single = guidelines.length === 1 && rel(guidelines[0]!) === '.junie/guidelines.md' ? guidelines[0]! : undefined;
   if (single) {
-    const free = single.aliasOf === undefined;
+    const free = !isLinkedName(single);
     out.push({
       id: issueId('migrate-junie-guidelines-to-agents', rel(single)),
       severity: 'info',
@@ -430,9 +430,9 @@ export function sameInstructionText(a: string, b: string): boolean {
  * no import to approve.
  */
 function claudeMirrorMigration(model: LoadModel): PromptCiIssue[] {
-  const claude = model.files.find((f) => f.fileType === 'claude' && rel(f) === 'CLAUDE.md' && f.aliasOf === undefined);
+  const claude = model.files.find((f) => f.fileType === 'claude' && rel(f) === 'CLAUDE.md' && !isLinkedName(f));
   const agents = model.files.find(isRootAgentsMd);
-  if (!claude || !agents || agents.aliasOf !== undefined) return [];
+  if (!claude || !agents || isLinkedName(agents)) return [];
   if (!sameInstructionText(claude.content, agents.content)) return [];
   // Any other memory file (nested, .claude/CLAUDE.md, CLAUDE.local.md) keeps Claude Code off AGENTS.md somewhere.
   if (model.files.some((f) => f !== claude && f.fileType === 'claude' && (isClaudeMemoryFile(f) || rel(f) === '.claude/CLAUDE.md'))) return [];
