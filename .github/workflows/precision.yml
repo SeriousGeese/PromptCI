@@ -1,0 +1,114 @@
+name: Precision benchmark
+
+# Measures how many findings are right on the labelled corpus in
+# benchmarks/precision/ (see its README) and fails when scored precision on a
+# set drops by more than DROP_LIMIT points against the committed baseline.
+#
+# - Train sets: on pull requests that touch the scanner or the corpus, nightly,
+#   and on demand.
+# - Holdout sets: on release pull requests (version bumps, which touch the
+#   package.json files) and on demand. Their report lists numbers only, and a
+#   drop there fails the check like any other.
+#
+# Clones are shallow, pinned, and cached between runs; scanning is offline.
+
+on:
+  pull_request:
+    branches: [main]
+    # `edited` so retitling a pull request to a version bump runs the holdout sets.
+    types: [opened, synchronize, reopened, edited]
+    paths:
+      - 'packages/core/src/**'
+      - 'benchmarks/precision/**'
+      - 'scripts/bench-*.mjs'
+      - '.github/workflows/precision.yml'
+      # Version bumps: the release pull request runs the holdout sets too.
+      - 'packages/*/package.json'
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+    inputs:
+      role:
+        description: 'Sets to run: train, holdout or all'
+        required: false
+        default: 'train'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DROP_LIMIT: '2'
+  PROMPTCI_BENCH_CACHE: ${{ github.workspace }}/../promptci-bench
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      # Which sets to run. Release PRs are the version-bump PRs the release
+      # skill opens ("chore: bump version to X").
+      - name: Select sets
+        id: select
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_ROLE: ${{ github.event.inputs.role }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          role=train
+          if [ "$EVENT" = workflow_dispatch ]; then role="${INPUT_ROLE:-train}"; fi
+          case "$PR_TITLE" in "chore: bump version"*) role=all ;; esac
+          case "$role" in train|holdout|all) ;; *) echo "role must be train, holdout or all" >&2; exit 1 ;; esac
+          if [ "$role" = all ]; then echo "args=" >> "$GITHUB_OUTPUT"; else echo "args=--role $role" >> "$GITHUB_OUTPUT"; fi
+          echo "role=$role" >> "$GITHUB_OUTPUT"
+
+      - name: Restore clones
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.PROMPTCI_BENCH_CACHE }}
+          key: precision-clones-${{ steps.select.outputs.role }}-${{ hashFiles('benchmarks/precision/corpus/**/*.json', 'benchmarks/precision/sets.json') }}
+          restore-keys: precision-clones-${{ steps.select.outputs.role }}-
+
+      - name: Run benchmark
+        env:
+          ARGS: ${{ steps.select.outputs.args }}
+        run: |
+          # shellcheck disable=SC2086
+          set +e
+          pnpm -s bench:precision $ARGS --fail-on-drop "$DROP_LIMIT" --json precision.json > precision.md
+          rc=$?
+          set -e
+          cat precision.md
+          # The report goes to the summary whether or not the check fails.
+          cat precision.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: precision-report
+          path: |
+            precision.md
+            precision.json
+          if-no-files-found: ignore

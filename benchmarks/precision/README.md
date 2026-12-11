@@ -81,6 +81,41 @@ holdout sets no reason or evidence). With `--scan` it also fails on findings tha
 (one label per occurrence of an id; labels with the same id match findings in file order) and
 counts labels for findings the build no longer reports, which are kept. `pnpm test` runs the schema check over the whole corpus.
 
+## Adding a repository or a set
+
+1. Pick repositories nobody has tuned on: public, with agent instruction files, at a fixed commit.
+2. For a new set, add it to [`sets.json`](sets.json) with `"role": "holdout"`. A new unseen set is
+   added before each release cycle and starts as holdout.
+3. `pnpm bench:label add --set <set> --repo <name> --url <https URL> --commit <sha>` for each one.
+4. `pnpm bench:label brief --set <set> --repo <name> --out brief.md`, and give the brief to a
+   labeller who has not worked on the detectors. On a holdout set the committed labels keep only
+   `id`, `bucket` and `severityFit`; the labeller's reasons stay outside this repository.
+5. `pnpm bench:label validate --set <set> --scan` until it reports no problems.
+6. Regenerate the baseline so the new set has a line to compare against:
+   `pnpm bench:precision --write-baseline benchmarks/precision/baseline-<version>.json` with the
+   released build (`--core`), and point `DEFAULT_BASELINE` in `scripts/bench-precision.mjs` at it.
+
+## Promoting a set from holdout to train
+
+Promote a holdout set once a release has been measured on it, in its own PR:
+
+1. Change its `role` to `train` in `sets.json`.
+2. Add the labeller's reasons (one short sentence each) and `path:line` evidence to its labels;
+   `pnpm bench:label validate` then requires them.
+3. Add a fresh holdout set before the next release, so there is always one nobody has tuned on.
+
+From then on detector work may read the set's labels and findings.
+
+## Continuous integration
+
+[`.github/workflows/precision.yml`](../../.github/workflows/precision.yml) runs the train sets on
+pull requests that touch `packages/core/src`, the corpus or the runner, nightly, and on demand,
+and the holdout sets too on version-bump pull requests (titled `chore: bump version…`, which touch
+the `package.json` files), or on demand with `role: holdout` or `all`. It fails when scored
+precision on any set it ran, holdout included, falls by more than 2 points against the baseline,
+and writes the report to the job summary and a `precision-report` artifact. Clones are cached
+between runs, keyed on the corpus files.
+
 ## Corpus files
 
 `corpus/<set>/<repo>.json` holds the repository URL, the pinned commit, and one label per finding:

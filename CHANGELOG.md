@@ -14,6 +14,11 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Precision benchmark in CI (#409).** A Precision benchmark workflow runs the train sets on pull
+  requests that touch the scanner or the corpus, nightly and on demand, and the holdout sets on
+  version-bump pull requests; it fails when scored precision on a set drops by more than 2 points.
+  The benchmark README covers adding a repository, labelling it and promoting a set from holdout
+  to train, and CONTRIBUTING's detector checklist points at it. No change to scan output.
 - **Precision benchmark (#409).** `pnpm bench:precision` scans a labelled corpus of 32
   open-source repositories (shallow clones at pinned commits, made at run time) with a built
   `@promptci/core` and reports how many findings are right, per set and per check, scored and all,
