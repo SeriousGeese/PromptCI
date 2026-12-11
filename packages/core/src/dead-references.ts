@@ -838,6 +838,11 @@ function collectRefs(
     if (fenceLines[line - 1]?.inFence) return true;
     return (backticksBefore(index) - backticksBefore(lineOffsets[line - 1] ?? 0)) % 2 === 1;
   };
+  /** #387: the code span closing at `end` holds nothing but one `[label](target)`. */
+  const isBareLinkSpan = (end: number): boolean => {
+    const open = content.lastIndexOf('`', end - 1);
+    return open !== -1 && /^\[[^\]`\n]*\]\([^)`\s]+\)$/.test(content.slice(open + 1, end));
+  };
   const pushLink = (ref: string, evidence: string, index: number, linkRaw?: string, linkEnd?: number): void => {
     if (!ref || isExternalRef(ref)) return;
     const line = lineForOffset(lineOffsets, index);
@@ -863,7 +868,7 @@ function collectRefs(
       /^\.\.?\/[^/\\]+$/.test(ref) &&
       (fence?.inFence === true
         ? MARKDOWN_FENCE_LANGS.has(fence.lang)
-        : linkEnd !== undefined && content[index - 1] === '`' && content[linkEnd] === '`')
+        : linkEnd !== undefined && content[linkEnd] === '`' && inCode(index) && isBareLinkSpan(linkEnd))
     ) {
       return;
     }
@@ -891,7 +896,13 @@ function collectRefs(
     // link's target, which put the finding on the wrong line and starved the
     // moved-link recipe of the `](target)` it looks for. The captured target
     // belongs to the final `](`, so that is where the reference lives.
-    pushLink(stripFragment(stripLinkTitle(raw)), `[...](${raw})`, link.index + link.text.lastIndexOf(']('), raw);
+    pushLink(
+      stripFragment(stripLinkTitle(raw)),
+      `[...](${raw})`,
+      link.index + link.text.lastIndexOf(']('),
+      raw,
+      link.index + link.text.length,
+    );
   }
 
   // Reference-style link definitions: [ref]: docs/missing.md "Title"

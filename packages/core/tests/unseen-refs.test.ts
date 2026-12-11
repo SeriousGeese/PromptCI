@@ -87,6 +87,8 @@ describe('fixture-unseen-refs', () => {
       .map((i) => `${i.locations?.[0]?.startLine}: ${i.evidence.join(' | ')}`)
       .sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
     expect(deadRefs).toEqual([
+      // docs/AGENTS.md: a prose `../` link is checked; the bare code-span one after it is not.
+      '5: Reference: [...](../parent-notes.md)',
       // A target that spells out directories, a link outside a Markdown sample,
       // or one inside a longer code span, is still checked.
       '24: Reference: [...](docs/sample-guide.md)',

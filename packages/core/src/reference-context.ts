@@ -358,11 +358,10 @@ export function denyListEntries(lines: readonly string[], inFence: readonly bool
     if (!inDeny) continue;
     const marker = LIST_ITEM_RE.exec(line);
     if (!marker) continue;
-    let rest = line.slice(marker[0].length);
-    for (let m = /^`([^`]+)`[ \t]*(?:,[ \t]*)?(?:(?:and|or)[ \t]+)?/.exec(rest); m; m = /^`([^`]+)`[ \t]*(?:,[ \t]*)?(?:(?:and|or)[ \t]+)?/.exec(rest)) {
-      out.add(`${i + 1}:${m[1]!.trim()}`);
-      rest = rest.slice(m[0].length);
-    }
+    // Sticky, so a long run of spans is read in one pass.
+    const opening = /`([^`]+)`[ \t]*(?:,[ \t]*)?(?:(?:and|or)[ \t]+)?/y;
+    opening.lastIndex = marker[0].length;
+    for (let m = opening.exec(line); m; m = opening.exec(line)) out.add(`${i + 1}:${m[1]!.trim()}`);
   }
   return out;
 }
@@ -413,6 +412,9 @@ export function recognisedNameListEntries(lines: readonly string[], inFence: rea
   return out;
 }
 
+/** The most directory spans returned for one name (the nearest ones). */
+const MAX_LOCATING = 8;
+
 /**
  * For a bare file name, the directory spans that locate it: code spans of at
  * least two segments ending in `/` (or holding a `node_modules` segment) that
@@ -445,6 +447,11 @@ export function sentencePathSpans(
     if (open === -1 || LIST_ITEM_RE.test(text) || /^\s*\|/.test(text)) open = i;
     paraStart[i] = open;
   }
+  const locates = (span: string): boolean => {
+    if (/\s/.test(span)) return false;
+    const segments = span.split('/').filter((s) => s !== '' && s !== '.');
+    return segments.length >= 2 && (span.endsWith('/') || segments.includes('node_modules'));
+  };
   type Span = { at: number; text: string };
   const clausesOf = new Map<number, Array<{ end: number; spans: Span[] }>>();
   const split = (first: number): Array<{ end: number; spans: Span[] }> => {
@@ -465,7 +472,8 @@ export function sentencePathSpans(
       else if (c === '`') {
         if (spanStart === -1) spanStart = i;
         else {
-          spans.push({ at: spanStart, text: content.slice(spanStart + 1, i) });
+          const text = content.slice(spanStart + 1, i);
+          if (locates(text)) spans.push({ at: spanStart, text });
           spanStart = -1;
         }
       } else if (spanStart === -1) {
@@ -475,11 +483,6 @@ export function sentencePathSpans(
     }
     close(end);
     return out;
-  };
-  const locates = (span: string): boolean => {
-    if (/\s/.test(span)) return false;
-    const segments = span.split('/').filter((s) => s !== '' && s !== '.');
-    return segments.length >= 2 && (span.endsWith('/') || segments.includes('node_modules'));
   };
   return (offset, line) => {
     const first = paraStart[line - 1] ?? -1;
@@ -496,6 +499,16 @@ export function sentencePathSpans(
       if (clauses[mid]!.end < offset) lo = mid + 1;
       else hi = mid;
     }
-    return clauses[lo]!.spans.filter((s) => s.at < offset && locates(s.text)).map((s) => s.text);
+    // Locating spans only, nearest first and at most MAX_LOCATING of them, found
+    // by binary search: one line of thousands of spans stays linear.
+    const spans = clauses[lo]!.spans;
+    let lo2 = 0;
+    let hi2 = spans.length;
+    while (lo2 < hi2) {
+      const mid = (lo2 + hi2) >> 1;
+      if (spans[mid]!.at < offset) lo2 = mid + 1;
+      else hi2 = mid;
+    }
+    return spans.slice(Math.max(0, lo2 - MAX_LOCATING), lo2).map((s) => s.text);
   };
 }
