@@ -155,6 +155,39 @@ Or run the CLI directly:
 npx @promptci/cli review-diff --base origin/main --fail-on-regression --fail-on high
 ```
 
+### What a failing pull request looks like
+
+Each finding the pull request introduces is marked on its file and line. In the log:
+
+```text
+::warning file=CLAUDE.md,line=14,title=PromptCI%3A Broken file reference%3A setup.md::This instruction file references "docs/setup.md" which does not appear to exist. …
+```
+
+The run's summary page gets this Markdown:
+
+```markdown
+## PromptCI branch review
+
+**Health score: 96 → 94 (-2)** compared to `origin/main`
+
+New findings: 1 warning · Resolved: 0
+
+### New findings
+
+| Severity | Finding | Location |
+| --- | --- | --- |
+| warning | Broken file reference: setup.md | `CLAUDE.md:14` |
+
+### Top fixes
+
+1. **Broken file reference: setup.md**: Verify the path is correct, or remove the reference.
+```
+
+GitHub keeps about 10 annotations of each level per step; the highest severities come
+first and the summary says how many were left out. Turn either part off with
+`annotations: 'false'` or `job_summary: 'false'`. A `cli_version` older than the flags runs
+as before, without them. Details: [Docs/cli-reference.md](Docs/cli-reference.md#github-actions-output).
+
 ### SARIF / GitHub Security tab
 
 See [Docs/cli-reference.md](Docs/cli-reference.md#sarif) for `--format sarif` and upload-sarif setup.

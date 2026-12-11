@@ -78,6 +78,8 @@ program
     '--sessions-per-month <n>',
     'add a monthly figure to the estimated-cost section; overrides pricing.sessionsPerMonth',
   )
+  .option('--github-annotations', 'print findings as GitHub Actions annotations (workflow commands)')
+  .option('--github-summary', 'append a Markdown job summary to the file named by GITHUB_STEP_SUMMARY')
   .action(async (opts: {
     path?: string;
     json?: boolean;
@@ -94,6 +96,8 @@ program
     targetModel?: string;
     model?: string;
     sessionsPerMonth?: string;
+    githubAnnotations?: boolean;
+    githubSummary?: boolean;
   }) => {
     await runScan({
       scanPath: opts.path,
@@ -112,6 +116,8 @@ program
       targetModel: opts.targetModel,
       model: opts.model,
       sessionsPerMonth: opts.sessionsPerMonth !== undefined ? Number(opts.sessionsPerMonth) : undefined,
+      githubAnnotations: opts.githubAnnotations,
+      githubSummary: opts.githubSummary,
     });
   });
 
@@ -157,6 +163,8 @@ program
     '--working-tree',
     'compare the working tree instead of the HEAD commit (includes uncommitted edits)',
   )
+  .option('--github-annotations', 'print new findings as GitHub Actions annotations (workflow commands)')
+  .option('--github-summary', 'append a Markdown job summary to the file named by GITHUB_STEP_SUMMARY')
   .action(async (opts: {
     base?: string;
     path?: string;
@@ -164,6 +172,8 @@ program
     failOnRegression?: boolean;
     failOn?: string;
     workingTree?: boolean;
+    githubAnnotations?: boolean;
+    githubSummary?: boolean;
   }) => {
     await runReviewDiff({
       baseBranch: opts.base || 'main',
@@ -172,6 +182,8 @@ program
       failOnRegression: opts.failOnRegression || false,
       failOn: opts.failOn as import('@promptci/core').IssueSeverity | undefined,
       workingTree: opts.workingTree || false,
+      githubAnnotations: opts.githubAnnotations,
+      githubSummary: opts.githubSummary,
     });
   });
 

@@ -8,6 +8,13 @@ import { loadConfig, type CliConfig } from '../config.js';
 import { meetsThreshold } from '../summary.js';
 import { checkBrokenReferences, brokenReferencesFailed } from './review-diff-gate.js';
 import type { BrokenReferenceCheck } from './review-diff-gate.js';
+import {
+  annotationRoot,
+  emitGithubOutput,
+  findingsFromBrokenReferences,
+  findingsFromIssues,
+  renderReviewDiffSummary,
+} from '../github-output.js';
 
 const SEVERITY_VALUES: IssueSeverity[] = ['info', 'warning', 'high', 'critical'];
 
@@ -41,6 +48,10 @@ export type ReviewDiffOptions = {
    * reported as a regression introduced by the PR.
    */
   workingTree?: boolean;
+  /** #468: print the new findings as GitHub Actions annotations (workflow commands). */
+  githubAnnotations?: boolean;
+  /** #468: append a Markdown job summary to the file named by GITHUB_STEP_SUMMARY. */
+  githubSummary?: boolean;
 };
 
 /**
@@ -380,6 +391,31 @@ export async function runReviewDiff(options: ReviewDiffOptions): Promise<void> {
           console.log(`  - \x1b[32mRESOLVED\x1b[0m: ${issue.title}`);
         }
       }
+    }
+
+    // #468: opt-in GitHub Actions output: the new findings and the references the
+    // change breaks, never the findings the base already had.
+    if (options.githubAnnotations || options.githubSummary) {
+      const root = annotationRoot(repoRoot);
+      const newFindings = findingsFromIssues(newIssues, resolvedPath, root);
+      const brokenReferences = findingsFromBrokenReferences(brokenFindings, repoRoot, root);
+      await emitGithubOutput({
+        annotations: options.githubAnnotations === true,
+        summary: options.githubSummary === true,
+        stdoutIsReport: options.json,
+        findings: [...newFindings, ...brokenReferences],
+        renderSummary: (plan) =>
+          renderReviewDiffSummary({
+            baseRef: options.baseBranch,
+            baseScore,
+            currentScore,
+            newFindings,
+            resolvedCount: resolvedIssues.length,
+            brokenReferences,
+            topFixes: currentReport.topFixes,
+            plan,
+          }),
+      });
     }
 
     // 7. Exit Code Enforcement
