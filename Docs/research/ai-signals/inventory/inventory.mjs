@@ -165,8 +165,8 @@ function parseJsonish(text) {
     }
     try {
       return JSON.parse(out.replace(/,(\s*[}\]])/g, '$1'));
-    } catch {
-      return null;
+    } catch (error) {
+      throw error;
     }
   }
 }
