@@ -127,6 +127,11 @@ Detector changes shift results for every user, so they carry extra requirements.
    impact section. Never tune on a holdout set. A noisy rule is worse than no rule.
 5. **Reuse the canonical types.** `PromptCiIssue`, `IssueCategory`, and `IssueSeverity` live in
    `packages/core/src/types.ts`. Do not redefine them locally.
+6. **Register the check.** Every finding id has one entry in the rule registry
+   (`packages/core/src/rule-registry.ts`): its detector, categories, default severity, scored or
+   hint status and agents. A new id shape needs a new entry, and a change to any of those facts
+   needs the entry changed with it; the registration test fails otherwise. Then run
+   `pnpm build && pnpm catalog` and commit `Docs/detector-catalog.md`.
 
 ## Pull requests
 

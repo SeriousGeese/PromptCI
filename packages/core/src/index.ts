@@ -135,6 +135,11 @@ export type { ScanPathEntry, SelectScanPathsOptions, SelectScanPathsResult } fro
 // pcic-kvv3.1: provenance of every check family (kind, claim, sources, appliesTo, lastVerified).
 export * from './provenance/index.js';
 
+// #459: the rule registry, the one source for each check's id, detector, categories,
+// default severity, scoring and agents.
+export { RULE_REGISTRY, SUPPRESSION_DETECTOR_ID, findRule, matchingRules, rulesForDetector } from './rule-registry.js';
+export type { RuleEntry, RuleIdForm, RuleScoring } from './rule-registry.js';
+
 // pcic-k1t3.2: the loader table (what each agent surface loads, with sources and a
 // checked-on date) and the per-agent effective context a scan reports.
 export {

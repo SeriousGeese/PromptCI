@@ -226,6 +226,41 @@ Where each check's claims come from.
 | `ProvenanceTool` | type | A tool a record applies to. |
 | `SourceStance` | type | How a source bears on a claim: `supports`, `contradicts` or `context`. |
 
+### Rule registry
+
+One entry per check: the one source for a check's id, the detectors that emit it, its categories,
+default severity, scored or hint status and the agents it is about. It is metadata, read by
+documentation and tooling; the scan does not consult it. [detector-catalog.md](detector-catalog.md)
+lists every entry.
+
+An entry stands for one finding-id shape, the finest grain an id resolves to. `idForm` says how a
+finding id is built from the entry's `id`: `exact` (the id itself), `hashed` (`<id>-<12 hex digits>`)
+or `keyed` (`<id>:<key>`). `defaultSeverity` and `scoring` are `varies` where the check sets them per
+finding, and `categories` lists every category it can carry. No finding id matches two entries.
+
+```ts
+import { RULE_REGISTRY, findRule } from '@promptci/core';
+
+const rule = findRule(issue.id); // RuleEntry | undefined
+if (rule && rule.scoring === 'hint') {
+  // reported, but it costs no health-score points
+}
+for (const entry of RULE_REGISTRY) {
+  // fixed order: by detector in scan order, then the suppression check
+}
+```
+
+| Export | Kind | What it is |
+| --- | --- | --- |
+| `RULE_REGISTRY` | value | Every check, frozen, in a fixed order. |
+| `findRule` | value | The entry for a finding id (`PromptCiIssue.id`), or `undefined` when no check has that id shape. |
+| `rulesForDetector` | value | The entries one detector emits, in registry order. |
+| `matchingRules` | value | Every entry a finding id matches: at most one. For a consumer that wants to check that itself. |
+| `SUPPRESSION_DETECTOR_ID` | value | The detector name of the scan's own `promptci-ignore` annotation check, which is not a detector. |
+| `RuleEntry` | type | One registry entry. |
+| `RuleIdForm` | type | How a finding id is built from an entry's `id`: `exact`, `hashed` or `keyed`. |
+| `RuleScoring` | type | `scored`, `hint` or `varies`. |
+
 ### Pull request gate
 
 Compare a pull request's instruction files on its base and head refs, with no model call
