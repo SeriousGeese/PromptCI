@@ -37,9 +37,10 @@ function splitCommand(command: string): string[] {
 
 /**
  * Normalizes a single command segment to identify a CommonTask.
- * Returns the task name if recognised, otherwise null.
+ * Returns the task name if recognised, otherwise null. Exported for
+ * command-validity's CI contradiction check (#399), so both read a task the same way.
  */
-function identifyTaskInSegment(segment: string): CommonTask | null {
+export function identifyTaskInSegment(segment: string): CommonTask | null {
   const cmd = segment.toLowerCase();
 
   // Package-manager run patterns: "pnpm run lint", "npm test", "yarn build", etc.
@@ -272,6 +273,244 @@ function gatingWorkflows(workflows: RepoContext['workflows']): (filePath: string
     const v = verdict.get(norm(filePath));
     return v === undefined || v === true;
   };
+}
+
+// ── What CI runs, and where (#399) ────────────────────────────────────────────
+
+/**
+ * One shell command a workflow step runs, with the directory it runs in.
+ * `cwd` is repo-relative POSIX (`.` for the root), or `null` when it cannot be
+ * known: a `${{ }}` or `$VAR` directory, a `cd` this cannot follow, or a
+ * workflow whose text was not read (excluded or oversized). An unknown
+ * directory never stands in for the root.
+ */
+export type CiRun = {
+  /** Repo-relative POSIX path of the workflow file. */
+  filePath: string;
+  /** Line of the step's `run:` key. */
+  line: number;
+  /** The command, env assignments in front of it removed. */
+  segment: string;
+  cwd: string | null;
+  /** Whether the workflow gates a change (see {@link gatingWorkflows}). */
+  gating: boolean;
+};
+
+const indentOf = (line: string): number => /^\s*/.exec(line)![0].length;
+const isBlankOrComment = (line: string): boolean => !line.trim() || /^\s*#/.test(line);
+
+/** `a/./b/../c` from `base`, repo-relative POSIX; `null` outside the root or not knowable from the text. */
+function joinRepoDir(base: string | null, target: string): string | null {
+  if (base === null) return null;
+  let t = target.trim().replace(/^['"]|['"]$/g, '');
+  // The checkout root under its usual names: an absolute path to the root, whatever `base` is.
+  const ROOT_RE = /^(?:\$\{\{\s*github\.workspace\s*\}\}|\$\{?GITHUB_WORKSPACE\}?)(?=\/|$)/;
+  if (ROOT_RE.test(t)) {
+    base = '.';
+    t = t.replace(ROOT_RE, '.');
+  }
+  if (!t || t.startsWith('/') || t.startsWith('~') || /^[A-Za-z]:/.test(t) || /[$`%<>{}*?]/.test(t) || t.startsWith('-')) {
+    return null;
+  }
+  const parts = base === '.' ? [] : base.split('/');
+  for (const seg of t.replace(/\\/g, '/').split('/')) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') {
+      if (parts.pop() === undefined) return null;
+    } else parts.push(seg);
+  }
+  return parts.length === 0 ? '.' : parts.join('/');
+}
+
+/** The value of `key:` among `lines[from..to)` at exactly `indent`, with the index of its line. */
+function keyAt(lines: string[], from: number, to: number, indent: number, key: string): { at: number; value: string } | undefined {
+  const re = new RegExp(`^\\s*(?:-\\s+)?${key}\\s*:(.*)$`);
+  for (let i = from; i < to; i++) {
+    const line = lines[i]!;
+    if (isBlankOrComment(line)) continue;
+    const m = re.exec(line);
+    if (!m) continue;
+    // The key's own column: after a list dash when the line starts an item.
+    const col = line.indexOf(key);
+    if (col === indent) return { at: i, value: m[1]!.replace(/\s+#.*$/, '').trim() };
+  }
+  return undefined;
+}
+
+/** The end (exclusive) of the block whose header is `lines[at]`: the next line at or above its indent. */
+function blockEnd(lines: string[], at: number, indent: number): number {
+  for (let i = at + 1; i < lines.length; i++) {
+    if (isBlankOrComment(lines[i]!)) continue;
+    if (indentOf(lines[i]!) <= indent) return i;
+  }
+  return lines.length;
+}
+
+/** `defaults: run: working-directory:` inside `lines[from..to)`, keys at `indent`; `undefined` when not set. */
+function defaultsWorkingDirectory(lines: string[], from: number, to: number, indent: number): string | undefined {
+  const defaults = keyAt(lines, from, to, indent, 'defaults');
+  if (!defaults) return undefined;
+  const dEnd = blockEnd(lines, defaults.at, indent);
+  const firstChild = lines.slice(defaults.at + 1, dEnd).find((l) => !isBlankOrComment(l));
+  if (!firstChild) return undefined;
+  const run = keyAt(lines, defaults.at + 1, dEnd, indentOf(firstChild), 'run');
+  if (!run) return undefined;
+  const rEnd = blockEnd(lines, run.at, indentOf(firstChild));
+  const runChild = lines.slice(run.at + 1, rEnd).find((l) => !isBlankOrComment(l));
+  if (!runChild) return undefined;
+  return keyAt(lines, run.at + 1, rEnd, indentOf(runChild), 'working-directory')?.value;
+}
+
+/**
+ * The directory a `run:` step starts in: the step's own `working-directory`, else
+ * its job's `defaults.run.working-directory`, else the workflow's, else the
+ * checkout root. A `working-directory` under `with:` is an action input, not the
+ * step's directory, so only a key beside `run:` counts.
+ */
+function stepWorkingDirectory(lines: string[], runAt: number): string | null {
+  const runLine = lines[runAt]!;
+  const keyCol = runLine.indexOf('run');
+  // The step: the list item holding the `run:` key.
+  let start = runAt;
+  if (!/^\s*-\s/.test(runLine)) {
+    for (start = runAt - 1; start >= 0; start--) {
+      const l = lines[start]!;
+      if (isBlankOrComment(l)) continue;
+      if (indentOf(l) < keyCol) break;
+    }
+    if (start < 0 || !/^\s*-\s/.test(lines[start]!)) return null; // not a step this can read
+  }
+  const dashCol = indentOf(lines[start]!);
+  const end = blockEnd(lines, start, dashCol);
+  const own = keyAt(lines, start, end, keyCol, 'working-directory');
+  if (own) return own.value ? joinRepoDir('.', own.value) : null;
+
+  // The job: the line above the `steps:` key that holds this step (the list may sit
+  // at the key's own indent: `steps:` then `- run:` in the same column).
+  let stepsAt = start - 1;
+  for (; stepsAt >= 0; stepsAt--) {
+    const l = lines[stepsAt]!;
+    if (isBlankOrComment(l)) continue;
+    if (indentOf(l) < dashCol || (indentOf(l) === dashCol && !/^\s*-(?:\s|$)/.test(l))) break;
+  }
+  if (stepsAt < 0 || !/^\s*steps\s*:/.test(lines[stepsAt]!)) return null;
+  const jobKeyIndent = indentOf(lines[stepsAt]!);
+  let jobAt = stepsAt - 1;
+  for (; jobAt >= 0; jobAt--) {
+    const l = lines[jobAt]!;
+    if (!isBlankOrComment(l) && indentOf(l) < jobKeyIndent) break;
+  }
+  if (jobAt < 0) return null;
+  const jobDir = defaultsWorkingDirectory(lines, jobAt + 1, blockEnd(lines, jobAt, indentOf(lines[jobAt]!)), jobKeyIndent);
+  if (jobDir !== undefined) return jobDir ? joinRepoDir('.', jobDir) : null;
+  const top = defaultsWorkingDirectory(lines, 0, lines.length, 0);
+  if (top !== undefined) return top ? joinRepoDir('.', top) : null;
+  return '.';
+}
+
+/**
+ * One shell line split into the commands it runs: at `&&`, `||`, `;` and `|`
+ * outside quotes, so a command quoted in an `echo` message is not read as one CI
+ * runs. A command inside quotes, `$( )` or backticks is not split out at all.
+ */
+function shellCommands(line: string): string[] {
+  const out: string[] = [];
+  let current = '';
+  let quote: string | null = null;
+  let substitution = 0; // depth of `$(`
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]!;
+    if (ch === '\\' && quote !== "'") {
+      current += ch + (line[i + 1] ?? '');
+      i++;
+      continue;
+    }
+    if (quote) {
+      if (ch === quote) quote = null;
+      current += ch;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      quote = ch;
+      current += ch;
+      continue;
+    }
+    if (ch === '$' && line[i + 1] === '(') substitution++;
+    else if (ch === ')' && substitution > 0) substitution--;
+    if (ch === '#' && (current === '' || /\s$/.test(current))) break; // a comment to the end of the line
+    if (substitution === 0 && (ch === ';' || ch === '|' || (ch === '&' && line[i + 1] === '&'))) {
+      if (ch !== ';' && line[i + 1] === ch) i++;
+      out.push(current);
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  out.push(current);
+  return out;
+}
+
+/** The commands of one `run:` script, in order, each with the directory the earlier `cd`s leave. */
+function runScriptSegments(script: string, start: string | null): Array<{ segment: string; cwd: string | null }> {
+  const out: Array<{ segment: string; cwd: string | null }> = [];
+  let cwd = start;
+  // `run: "pnpm test"`: the quotes are YAML's, not the shell's.
+  const unquoted = /^(['"])[^\n]*\1$/.test(script) ? script.slice(1, -1) : script;
+  // A trailing backslash continues the command on the next line.
+  for (const line of unquoted.replace(/\\\r?\n\s*/g, ' ').split(/\r?\n/)) {
+    // A `( ... )` subshell's `cd` ends with it: the directory before it is restored.
+    const subshells: Array<string | null> = [];
+    for (const raw of shellCommands(line)) {
+      const trimmed = raw.trim();
+      const opens = /^[({\s]*/.exec(trimmed)![0].replace(/[\s{]/g, '').length;
+      const closes = /[)}\s]*$/.exec(trimmed)![0].replace(/[\s}]/g, '').length;
+      for (let k = 0; k < opens; k++) subshells.push(cwd);
+      // `V=$(cd x && pwd)`: a value computed in a subshell, not a command of this script.
+      const assignsSubstitution = /^[A-Za-z_]\w*=["']?\$\(/.test(trimmed);
+      // `{ ...; }` and `( ... )` group commands; `VAR=x cmd` sets the environment of one.
+      const segment = assignsSubstitution ? '' : trimmed
+        .replace(/^[({]+\s*|\s*[)}]+$/g, '')
+        .replace(/^(?:[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)\s+)+/, '');
+      if (segment) {
+        const cd = /^(?:cd|pushd)\s+(\S+)\s*$/.exec(segment);
+        if (cd) cwd = joinRepoDir(cwd, cd[1]!);
+        else if (/^(?:cd|pushd|popd)\b/.test(segment)) cwd = null;
+        else out.push({ segment, cwd });
+      }
+      for (let k = 0; k < closes && subshells.length > 0; k++) cwd = subshells.pop()!;
+    }
+    // A subshell left open on this line: whatever it changed is not known after it.
+    if (subshells.length > 0) cwd = null;
+  }
+  return out;
+}
+
+const ciRunsCache = new WeakMap<RepoContext, CiRun[]>();
+
+/**
+ * #399: every command the repository's workflows run, with the directory each runs
+ * in (`working-directory`, job and workflow `defaults.run.working-directory`, and
+ * `cd` earlier in the same script). Commands CI runs are ground truth for the
+ * command checks: they pass on every push.
+ */
+export function ciRuns(context: RepoContext): CiRun[] {
+  const cached = ciRunsCache.get(context);
+  if (cached) return cached;
+  const norm = (p: string) => p.replace(/\\/g, '/');
+  const sources = new Map((context.workflows.sources ?? []).map((s) => [norm(s.filePath), s.content.split(/\r?\n/)]));
+  const gates = gatingWorkflows(context.workflows);
+  const runs: CiRun[] = [];
+  for (const wc of context.workflows.commands) {
+    const filePath = norm(wc.filePath);
+    const lines = sources.get(filePath);
+    const start = lines && lines[wc.line - 1] !== undefined ? stepWorkingDirectory(lines, wc.line - 1) : null;
+    const gating = gates(filePath);
+    for (const { segment, cwd } of runScriptSegments(wc.command, start)) {
+      runs.push({ filePath, line: wc.line, segment, cwd, gating });
+    }
+  }
+  ciRunsCache.set(context, runs);
+  return runs;
 }
 
 // ── Check 1: CI runs a task that instructions do not mention ──────────────────

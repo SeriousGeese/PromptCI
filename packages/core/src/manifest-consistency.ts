@@ -28,6 +28,7 @@ import { anyWorkspaceHasScript, isKnownBinary } from './workspace-manifests.js';
 import { treeFor } from './repo-tree.js';
 import { walk } from './dead-references.js';
 import { collectCiPackageManagers } from './ci-alignment.js';
+import { negationTester, packageManagerHits } from './package-manager-hits.js';
 import type { RepoTree } from './repo-tree.js';
 import { MAX_RECIPE_EDITS, packageManagerSwapEdits, pipToPoetryEdits, versionMentionEdits } from './manifest-fix-edits.js';
 import { forwardExec, forwardIndexOf, lineNumberIndex, lineStartIndex } from './linear-text.js';
@@ -702,46 +703,6 @@ function hasJsVersionIntent(content: string, index: number): boolean {
   return /\b(use|using|target|support|supports|compatibility|compatible|avoid|maintain|migration|migrate|features?|apis?)\b/i.test(window);
 }
 
-/**
- * Returns true when a line (the one holding a match) reads as a negation or
- * advisory non-use (e.g. "do not use npm", "avoid npm", "don't use npm").
- * Used to avoid false-positives on correct guidance.
- */
-function isNegationContext(line: string): boolean {
-  return /\b(?:do\s+not|don'?t|avoid|never|instead\s+of|not\s+use|refrain\s+from)\b/i.test(line);
-}
-
-/**
- * `test` applied to the line (without its "\n") holding an offset of `content`, each line tested
- * at most once. Testing the line afresh at every match was quadratic on a long line holding
- * thousands of matches, the shape a hostile instruction file takes.
- */
-function lineTester(content: string, test: (line: string) => boolean): (index: number) => boolean {
-  const starts = [0];
-  for (let at = content.indexOf('\n'); at !== -1; at = content.indexOf('\n', at + 1)) starts.push(at + 1);
-  const memo = new Map<number, boolean>();
-  return (index) => {
-    let lo = 0;
-    let hi = starts.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >> 1;
-      if (starts[mid]! <= index) lo = mid;
-      else hi = mid - 1;
-    }
-    let result = memo.get(lo);
-    if (result === undefined) {
-      const end = lo + 1 < starts.length ? starts[lo + 1]! - 1 : content.length;
-      result = test(content.slice(starts[lo], end));
-      memo.set(lo, result);
-    }
-    return result;
-  };
-}
-
-/** {@link isNegationContext} for the line holding each offset of `content`. */
-function negationTester(content: string): (index: number) => boolean {
-  return lineTester(content, isNegationContext);
-}
 
 /**
  * Detect when instructions tell the agent to use a different package manager
@@ -756,29 +717,8 @@ function checkPackageManagerMismatch(context: RepoContext): PromptCiIssue | null
   const preferred = packageJson.packageManagerName;
   if (preferred === 'unknown') return null;
 
-  const alternatives: { name: string; label: string }[] = [
-    { name: 'npm', label: 'npm' },
-    { name: 'pnpm', label: 'pnpm' },
-    { name: 'yarn', label: 'Yarn' },
-    { name: 'bun', label: 'Bun' },
-  ].filter((a) => a.name !== preferred);
-
   /** Every command-like mention of another manager in `content` that counts against it. */
-  const hitsIn = (file: InstructionFile, content: string): PackageManagerHit[] => {
-    const hits: PackageManagerHit[] = [];
-    const negated = negationTester(content);
-    const installsPnpm = lineTester(content, (line) => /\bnpm\s+(?:install|i)\s+-g\s+pnpm\b/i.test(line));
-    for (const alt of alternatives) {
-      // Match commands like "npm install", "yarn add", "bun run"
-      const re = new RegExp(`\\b${alt.name}\\s+(?:install|add|run|exec|dlx|i)\\b`, 'gi');
-      let match: RegExpExecArray | null;
-      while ((match = re.exec(content)) !== null) {
-        if (preferred === 'pnpm' && installsPnpm(match.index)) continue;
-        if (!negated(match.index)) hits.push({ file, index: match.index, text: match[0] });
-      }
-    }
-    return hits;
-  };
+  const hitsIn = (file: InstructionFile, content: string): PackageManagerHit[] => packageManagerHits(file, content, preferred);
 
   const hits = files.flatMap((file) => hitsIn(file, file.content));
   const offendingFiles = files.filter((file) => hits.some((h) => h.file === file));
