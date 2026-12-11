@@ -1,0 +1,1793 @@
+[
+ {
+  "h": "00023f9f56e6f41651701b5bd3e2a1d309418300",
+  "t": "ec97924ace7a",
+  "set": "fresh2",
+  "file": "fastmcp/.agents/skills/docs/SKILL.md",
+  "line": 65,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "0003a0d168db0694abb3247531396c9b374eb8a7",
+  "t": "5e37a6a19c93",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/testmax-n8n-ai/SKILL.md",
+  "line": 700,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "0003d80b46dcc653b898cccddc030456860f22b3",
+  "t": "a1a5963e3ebc",
+  "set": "heldout",
+  "file": "n8n/packages/cli/src/modules/skills/AGENTS.md",
+  "line": 155,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "00088c848d3334f584f1f62f98f64d944a97f28c",
+  "t": "0e88f9eb803e",
+  "set": "heldout",
+  "file": "pydantic-ai/.agents/skills/adopt-pr/SKILL.md",
+  "line": 326,
+  "kind": "list-item",
+  "gold": "D-"
+ },
+ {
+  "h": "000bfe765eff338ba5ea011497f203593d122278",
+  "t": "dd2e4c09ded3",
+  "set": "heldout",
+  "file": "temporal/AGENTS.md",
+  "line": 32,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "000e433dd9986090bf753a864d24d61d54da5da6",
+  "t": "c7fc53091bb0",
+  "set": "heldout",
+  "file": "tldraw/AGENTS.md",
+  "line": 97,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "000ee2e94c20d9c7e0365365ca2a52653bd39c6e",
+  "t": "d91837adabaa",
+  "set": "heldout",
+  "file": "pydantic-ai/.agents/skills/add-new-model/SKILL.md",
+  "line": 69,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "000fef5fc191c1295b0b4b7c74fd3fa251976d77",
+  "t": "704a20386d98",
+  "set": "audit",
+  "file": "strix/AGENTS.md",
+  "line": 57,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "000fffc3d5b41a43be99ca9810adacb91a37460c",
+  "t": "6e50aea79b15",
+  "set": "heldout",
+  "file": "n8n/packages/nodes-base/AGENTS.md",
+  "line": 48,
+  "kind": "paragraph",
+  "gold": "D-"
+ },
+ {
+  "h": "0010151fa219301cb361bb2a3c9285b3f95bcbbf",
+  "t": "b6c89ddc3e67",
+  "set": "heldout",
+  "file": "n8n/packages/@n8n/cli/skills/n8n-cli/SKILL.md",
+  "line": 352,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "00109a98b5d3a7d3ddccfd692cf55585cdd208e2",
+  "t": "6221ff8c190a",
+  "set": "heldout",
+  "file": "n8n/packages/@n8n/cli/skills/n8n-cli/SKILL.md",
+  "line": 39,
+  "kind": "table-cell",
+  "gold": "X"
+ },
+ {
+  "h": "00142a1611a8f7e74694c674706ff38c0430aa19",
+  "t": "151941b8e70e",
+  "set": "heldout",
+  "file": "n8n/packages/@n8n/instance-ai/skills/n8n-docs-assistant/SKILL.md",
+  "line": 38,
+  "kind": "list-item",
+  "gold": "C+"
+ },
+ {
+  "h": "001876ebe8afc36d2fd2e5755fd4d5c48088e98f",
+  "t": "19660eb6eb10",
+  "set": "heldout",
+  "file": "n8n/packages/@n8n/instance-ai/skills/debugging-executions/SKILL.md",
+  "line": 185,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "001a03fc88663f2d2f725b13d8f25072d5bc3819",
+  "t": "a2d253162307",
+  "set": "heldout",
+  "file": "tldraw/skills/take/SKILL.md",
+  "line": 42,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "001a4ae58cb869864b169da7c0249058d2052cad",
+  "t": "1da081729a72",
+  "set": "heldout",
+  "file": "n8n/.github/CLAUDE.md",
+  "line": 31,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "001efd665c15a91c7fc92a710d56c0e7bdade064",
+  "t": "73f34b8daeaa",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/create-agent-builder-eval/SKILL.md",
+  "line": 183,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "001f030088f85dda5d6bb46787e59974e05205f4",
+  "t": "0d3cae7f6b1a",
+  "set": "heldout",
+  "file": "tldraw/skills/write-pr/SKILL.md",
+  "line": 33,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "001f0d74701a86e00c690e935d51952f4f46932f",
+  "t": "3631922f9f33",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/migrate-module/SKILL.md",
+  "line": 52,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "00205085a0b73498cfebfeef7f09803708825a03",
+  "t": "8ff5be0845b1",
+  "set": "heldout",
+  "file": "pydantic-ai/pydantic_ai_slim/pydantic_ai/.agents/skills/migrating-agno-to-pydantic-ai/SKILL.md",
+  "line": 20,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "002270bc6ba92fd634b934b05903f422f681340b",
+  "t": "a4b8015c68be",
+  "set": "heldout",
+  "file": "n8n/packages/@n8n/ai-utilities/AGENTS.md",
+  "line": 25,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "002399fba4d428db6f96d4b99bbcf876fb14388d",
+  "t": "19d4430a3603",
+  "set": "heldout",
+  "file": "tldraw/apps/mcp-app/.claude/skills/migrate-oai-app/SKILL.md",
+  "line": 47,
+  "kind": "table-cell",
+  "gold": "X"
+ },
+ {
+  "h": "00255bcceb3425cdedbd64c39002c1a61ea2b4ac",
+  "t": "0b76e267d944",
+  "set": "heldout",
+  "file": "tldraw/skills/dotcom-release-crew/SKILL.md",
+  "line": 75,
+  "kind": "table-cell",
+  "gold": "X"
+ },
+ {
+  "h": "002b87815c9904c85c578101f0f6d34f44600954",
+  "t": "b2cd8e5dd3d5",
+  "set": "heldout",
+  "file": "airflow/.agents/skills/airflow-performance-harness/SKILL.md",
+  "line": 61,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "00323209876f6246235ef74ba2d8d795547c2255",
+  "t": "c7ea8ea572f0",
+  "set": "fresh",
+  "file": "ai/skills/add-harness-package/SKILL.md",
+  "line": 164,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "003360d2f84824ceeeec829d2a62a0cdf4ba0f04",
+  "t": "3039d0ce9b5d",
+  "set": "heldout",
+  "file": "n8n/packages/cli/AGENTS.md",
+  "line": 41,
+  "kind": "paragraph",
+  "gold": "D+"
+ },
+ {
+  "h": "00342d607ff0aa6b19d08f32b4c686ea8f64c579",
+  "t": "d3173ea6e13b",
+  "set": "audit",
+  "file": "gemini-cli/tools/caretaker-agent/cloudrun/triage-worker/.gemini/skills/quality/SKILL.md",
+  "line": 8,
+  "kind": "paragraph",
+  "gold": "D+"
+ },
+ {
+  "h": "003494a48e98d5516a530edf5d29b7ae9c644d90",
+  "t": "739b8739a459",
+  "set": "heldout",
+  "file": "airflow/.agents/skills/prepare-providers-documentation/SKILL.md",
+  "line": 740,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "003709f75efc3a14e5336f70cb847dc63b537ba1",
+  "t": "1eab3313df8b",
+  "set": "heldout",
+  "file": "pydantic-ai/pydantic_ai_slim/pydantic_ai/.agents/skills/migrating-pi-to-pydantic-ai/SKILL.md",
+  "line": 39,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "0039cafda4d957d4e109f80af2ef627e54db9627",
+  "t": "b454b34b0fe4",
+  "set": "heldout",
+  "file": "airflow/scripts/ci/prek/AGENTS.md",
+  "line": 45,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "0039e5e2f45d72ddb0015a6233189e6e72edf376",
+  "t": "c3f0529f0544",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/public-api/SKILL.md",
+  "line": 55,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "003a8404d76286fce28419c83171fc60ee560dba",
+  "t": "82d63106c120",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/testmax-n8n-ai/SKILL.md",
+  "line": 321,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "003c9226ec32c8bc33c2ca489aa80b54250ed07f",
+  "t": "c56a3fffdca5",
+  "set": "fresh2",
+  "file": "fastmcp/.agents/skills/docs/SKILL.md",
+  "line": 16,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "003d6e895b388e1b1c91a56acbe47af5c7c88d76",
+  "t": "37ae2a3c6f2a",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/testmax-n8n-ai/SKILL.md",
+  "line": 96,
+  "kind": "paragraph",
+  "gold": "C+"
+ },
+ {
+  "h": "003dc2f56ab5585c7458c6bc6baec8da478bb775",
+  "t": "687beb342658",
+  "set": "heldout",
+  "file": "pydantic-ai/tests/harness/AGENTS.md",
+  "line": 13,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "003e2b3f4fb31b36df68efbd78b9004c817459a9",
+  "t": "523dc478b03f",
+  "set": "heldout",
+  "file": "pydantic-ai/.agents/skills/adding-a-provider-api-feature/SKILL.md",
+  "line": 91,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "004433a3fd52defe60fc0848e9beff2c5648b970",
+  "t": "5d20d0fee3b9",
+  "set": "heldout",
+  "file": "n8n/packages/frontend/@n8n/design-system/AGENTS.md",
+  "line": 377,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "00469eb19b1fd69bd7a040492f33d18201f7add2",
+  "t": "0fc9f196ee31",
+  "set": "fresh2",
+  "file": "fastmcp/.agents/skills/docs/SKILL.md",
+  "line": 17,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "004c9ee7f09aab8b7230db4b8c810779b2d13cb1",
+  "t": "8a789b1b81a7",
+  "set": "heldout",
+  "file": "pydantic-ai/.agents/skills/refresh-issue-brief/SKILL.md",
+  "line": 42,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "004df6a3c4951e8dca417078e3f7048cd0032c7b",
+  "t": "b6a747373108",
+  "set": "fresh",
+  "file": "ai/AGENTS.md",
+  "line": 25,
+  "kind": "table-cell",
+  "gold": "X"
+ },
+ {
+  "h": "004ffebb56e40cfe6952145610eb3ebd21e1849d",
+  "t": "7c2be5e20d8c",
+  "set": "fresh",
+  "file": "zed/.factory/skills/humanizer/SKILL.md",
+  "line": 383,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "005306a3d65eff4ab1bd095f30357552f4873335",
+  "t": "d15e3b937f87",
+  "set": "fresh",
+  "file": "zed/AGENTS.md",
+  "line": 79,
+  "kind": "paragraph",
+  "gold": "D+"
+ },
+ {
+  "h": "00536f5b2b00779156b950fadd688c04bd1bd1ca",
+  "t": "ce2917eeadb5",
+  "set": "audit",
+  "file": "biome/.agents/skills/biome-code-review/SKILL.md",
+  "line": 73,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "00561da64015d62aafc81cfa7f645bfaefdc4b70",
+  "t": "a81672fb31f1",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/gh-stack/SKILL.md",
+  "line": 892,
+  "kind": "table-cell",
+  "gold": "X"
+ },
+ {
+  "h": "005635aaf9bf5113ee8524fe83b8e17b5c8bdc79",
+  "t": "5068f2e728c2",
+  "set": "heldout",
+  "file": "pydantic-ai/tests/AGENTS.md",
+  "line": 340,
+  "kind": "paragraph",
+  "gold": "D+"
+ },
+ {
+  "h": "0056f372cd9e760a7f93eae83239a5acee3176e3",
+  "t": "e2f5cb23b093",
+  "set": "heldout",
+  "file": "n8n/packages/cli/src/modules/knowledge/AGENTS.md",
+  "line": 23,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "005976d39c16c59613b81eb3829285ff2cac2997",
+  "t": "75f18f74f139",
+  "set": "heldout",
+  "file": "temporal/.github/copilot-instructions.md",
+  "line": 45,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "0059a6f28ec082e90ac0117daa8538754d9e6989",
+  "t": "94a44250eebc",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/gh-stack/SKILL.md",
+  "line": 870,
+  "kind": "table-cell",
+  "gold": "X"
+ },
+ {
+  "h": "005b2fd06836b0b69624607251636e6c030bebad",
+  "t": "35e12ae1d93a",
+  "set": "audit",
+  "file": "biome/.agents/skills/parser-development/SKILL.md",
+  "line": 101,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "005b85b3cb514ca833e1fd133483c76fab8b3f1e",
+  "t": "f3e4fadb9e37",
+  "set": "heldout",
+  "file": "n8n/packages/modules/mcp-servers/backend/src/AGENTS.md",
+  "line": 71,
+  "kind": "table-header",
+  "gold": "X"
+ },
+ {
+  "h": "005da4a110501bc7c290b7584b0f35928629d0db",
+  "t": "3ec560c100a4",
+  "set": "heldout",
+  "file": "n8n/packages/modules/mcp-servers/backend/src/AGENTS.md",
+  "line": 145,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "005f9777d0bd4224500b14b01aec8a5186d6a045",
+  "t": "d4df1fc29685",
+  "set": "fresh2",
+  "file": "fastmcp/AGENTS.md",
+  "line": 217,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "00607d35db2db84df3a5674da362c6233e7c788b",
+  "t": "f71a2453a648",
+  "set": "heldout",
+  "file": "pydantic-ai/.agents/skills/pushing-commits-to-the-repo/SKILL.md",
+  "line": 49,
+  "kind": "paragraph",
+  "gold": "C-"
+ },
+ {
+  "h": "0062a7b2b89c94b1ac55127e9ef4bf966a1ff825",
+  "t": "c2000d2d4212",
+  "set": "heldout",
+  "file": "airflow/.agents/skills/prepare-providers-documentation/SKILL.md",
+  "line": 977,
+  "kind": "paragraph",
+  "gold": "C+"
+ },
+ {
+  "h": "0064b103472bb97d4724a95b8cb00c0383416316",
+  "t": "a4efb40fdb96",
+  "set": "audit",
+  "file": "strix/skills/managed-pentesting-with-strix/SKILL.md",
+  "line": 51,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "00671afce3803f1a1c404ca98aba01af7c94a531",
+  "t": "deb4300a82b8",
+  "set": "heldout",
+  "file": "pydantic-ai/.agents/skills/pushing-commits-to-the-repo/SKILL.md",
+  "line": 459,
+  "kind": "paragraph",
+  "gold": "D+"
+ },
+ {
+  "h": "0067416c0963885f588e72717e769925bdac3142",
+  "t": "3ddbc1ed2ff4",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/gh-stack/SKILL.md",
+  "line": 834,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "0069334a603a080015f96ed32f1f4aa9d468521e",
+  "t": "2fd098cf70e8",
+  "set": "fresh2",
+  "file": "cline/.cline/skills/desktop-whats-new/SKILL.md",
+  "line": 35,
+  "kind": "list-item",
+  "gold": "E"
+ },
+ {
+  "h": "006f4f4253990fb5f09e01cb8c58cc68391d4f7f",
+  "t": "e8b7685d5e54",
+  "set": "heldout",
+  "file": "tldraw/skills/update-release-notes/SKILL.md",
+  "line": 120,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "006fd2460890f0aa9c402db326ae1edfc1c35b77",
+  "t": "7246ac647566",
+  "set": "heldout",
+  "file": "airflow/.agents/skills/prepare-providers-documentation/SKILL.md",
+  "line": 763,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "006fd4a8f79bedc9e6944364837f5dd59f5521e5",
+  "t": "497abe03c4f1",
+  "set": "heldout",
+  "file": "pydantic-ai/.github/workflows/AGENTS.md",
+  "line": 802,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "00700cda60e2f1b01250957dc3f388d7368a83ac",
+  "t": "4bd46e9fe903",
+  "set": "audit",
+  "file": "ruff/.agents/skills/minimizing-ty-ecosystem-changes/SKILL.md",
+  "line": 174,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "00701b13152cada4400fe018eee0bbc80f6d7224",
+  "t": "0c9998da961f",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/prototype-design/SKILL.md",
+  "line": 122,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "007102a3457ed4924cbed807712ccab4ba48017a",
+  "t": "53b99f1903a3",
+  "set": "fresh2",
+  "file": "fastmcp/.agents/skills/review-pr/SKILL.md",
+  "line": 81,
+  "kind": "paragraph",
+  "gold": "C+"
+ },
+ {
+  "h": "0073a8ff233ab805ad63101c56ea04fe55429ddd",
+  "t": "272a30435b7e",
+  "set": "fresh2",
+  "file": "fastmcp/ts/AGENTS.md",
+  "line": 277,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "0075f648096c0a8ed56c46abbf3cb696574a8fca",
+  "t": "c40d666c585c",
+  "set": "heldout",
+  "file": "tldraw/skills/clean-copy/SKILL.md",
+  "line": 23,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "0078b88a49f5f923df187755fdc9921bf4262a94",
+  "t": "b06c05584608",
+  "set": "heldout",
+  "file": "pydantic-ai/.agents/skills/complete-partial-pr/SKILL.md",
+  "line": 209,
+  "kind": "paragraph",
+  "gold": "D+"
+ },
+ {
+  "h": "007c9deee58d3a059298f155f96188ea2c8f41e2",
+  "t": "0524e601315a",
+  "set": "heldout",
+  "file": "pydantic-ai/.agents/skills/driving-several-prs/SKILL.md",
+  "line": 52,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "00816d9281091fad3598e6b3de1169395c49612f",
+  "t": "4d272fad6508",
+  "set": "heldout",
+  "file": "tldraw/skills/update-release-notes/SKILL.md",
+  "line": 52,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "0081f70f9de7c0f2e6ff8febe9b9429e43d6e50f",
+  "t": "d1ec64bfcf38",
+  "set": "heldout",
+  "file": "pydantic-ai/pydantic_ai_slim/pydantic_ai/.agents/skills/migrating-claude-agent-sdk-to-pydantic-ai/SKILL.md",
+  "line": 40,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "00834288d11c4a5c0ee804ca072436100f5ec90e",
+  "t": "620cbecda8bf",
+  "set": "heldout",
+  "file": "n8n/packages/@n8n/instance-ai/skills/debugging-executions/SKILL.md",
+  "line": 104,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "00859ea808bf805f4cc3df19d497ca577d44c20a",
+  "t": "6e5489e911db",
+  "set": "fresh",
+  "file": "deno/CLAUDE.md",
+  "line": 216,
+  "kind": "paragraph",
+  "gold": "E"
+ },
+ {
+  "h": "008622fda1c2156a63f24b7a4d07f342b5e7ee84",
+  "t": "e28662444a80",
+  "set": "heldout",
+  "file": "pydantic-ai/.agents/skills/docs-parity-reviewer/SKILL.md",
+  "line": 49,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "008673ea3b7f5bd06ddbaf6d7df73bc53612f6c4",
+  "t": "b78af24f32f0",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/public-api/SKILL.md",
+  "line": 188,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "0086e387ed24938ccd8d44f8cdb9dc4ce454098d",
+  "t": "1aae58a4aaed",
+  "set": "fresh",
+  "file": "ai/AGENTS.md",
+  "line": 359,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "0086f6f9d49cfac04cd23ff0231925953d27297b",
+  "t": "1a041775fe8d",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/create-agent-builder-eval/SKILL.md",
+  "line": 384,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "008a99b510c09e7c0dc625e6079e5d2afacbbd72",
+  "t": "123ac794eea9",
+  "set": "heldout",
+  "file": "tldraw/skills/clean-copy/SKILL.md",
+  "line": 35,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "008cfa301438d3be1a2ee1df0b4b8715ae8897c3",
+  "t": "02673ecd5bb1",
+  "set": "heldout",
+  "file": "tldraw/AGENTS.md",
+  "line": 18,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "009297b0625a7115f26c14ca71dd84f00d916b0b",
+  "t": "9ec6c7b8f359",
+  "set": "heldout",
+  "file": "uv/AGENTS.md",
+  "line": 31,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "00939a2f80822fce2d0cf62a4e3652b4cecdfad1",
+  "t": "bdf26fc71d85",
+  "set": "heldout",
+  "file": "n8n/packages/@n8n/instance-ai/skills/intent-recognition/SKILL.md",
+  "line": 23,
+  "kind": "paragraph",
+  "gold": "D+"
+ },
+ {
+  "h": "009715aabf6a9a6f7d502129448089cd8d92b13c",
+  "t": "6ae003f5dd07",
+  "set": "heldout",
+  "file": "pydantic-ai/.agents/skills/pushing-commits-to-the-repo/SKILL.md",
+  "line": 7,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "00993af01efbe481b70b1d3ba1bc318c3384a7e1",
+  "t": "256057a6fc90",
+  "set": "heldout",
+  "file": "n8n/packages/@n8n/cli/skills/n8n-cli/SKILL.md",
+  "line": 425,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "009b9dcfa4fa36bd4a6f7305fc0b1e869e4d52d7",
+  "t": "adf53a676e43",
+  "set": "fresh",
+  "file": "ai/skills/update-provider-models/SKILL.md",
+  "line": 141,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "009d2801006e029897a054efee234772e053a925",
+  "t": "1b6453892473",
+  "set": "heldout",
+  "file": "pydantic-ai/.agents/skills/poweruser-feature-audit/SKILL.md",
+  "line": 153,
+  "kind": "table-cell",
+  "gold": "X"
+ },
+ {
+  "h": "009d59110f263730af192036fed06a88b999c283",
+  "t": "8940815f4e5b",
+  "set": "heldout",
+  "file": "airflow/providers/AGENTS.md",
+  "line": 11,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "009ee7201cd89b00b2795bde9b6d00f6c1d4f6d2",
+  "t": "b298f34fe98d",
+  "set": "heldout",
+  "file": "pydantic-ai/pydantic_ai_slim/pydantic_ai/.agents/skills/migrating-mastra-to-pydantic-ai/SKILL.md",
+  "line": 35,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "009f6ecfaad1a9625629b12a912ca39d1c6b0854",
+  "t": "9be32c9f6178",
+  "set": "heldout",
+  "file": "tldraw/apps/mcp-app/.claude/skills/migrate-oai-app/SKILL.md",
+  "line": 130,
+  "kind": "table-cell",
+  "gold": "X"
+ },
+ {
+  "h": "00a078dd025bb7fe5f2b4a19ad04e8f86dad3b33",
+  "t": "9c0960805d3d",
+  "set": "heldout",
+  "file": "tldraw/skills/issue/SKILL.md",
+  "line": 40,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "00a245095ca0d43e97196c0170a6a3de06bdfdb2",
+  "t": "f44e2fe677c0",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/create-issue/SKILL.md",
+  "line": 17,
+  "kind": "paragraph",
+  "gold": "D+"
+ },
+ {
+  "h": "00a7c06fa9ff9775de6117b98700cd11576cf4cb",
+  "t": "408d85901d89",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/create-agent-runtime-eval/SKILL.md",
+  "line": 80,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "00aa45b7be9c97ff06d1ca8ae178b13a2db07861",
+  "t": "c7ad0ebeba92",
+  "set": "heldout",
+  "file": "n8n/packages/@n8n/instance-ai/skills/app-builder/SKILL.md",
+  "line": 79,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "00abe615efdf8260b1c47261e02046cac70396cc",
+  "t": "c426c3eca506",
+  "set": "heldout",
+  "file": "tldraw/skills/update-release-notes/SKILL.md",
+  "line": 181,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "00ac23b65ad2b7e976958568cf3d0239f1a5989a",
+  "t": "bdb9849f4216",
+  "set": "heldout",
+  "file": "pydantic-ai/pydantic_ai_slim/pydantic_ai/capabilities/AGENTS.md",
+  "line": 8,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "00ad364e1aff6d87abdf9833ab1a9d213aaf8b85",
+  "t": "6f5ad4354abc",
+  "set": "audit",
+  "file": "gemini-cli/tools/caretaker-agent/cloudrun/triage-worker/.gemini/skills/effort/SKILL.md",
+  "line": 33,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "00ae9a470cb3b9ef96c6cb01e5bcec0ed2a6ec37",
+  "t": "d745eed31ec8",
+  "set": "audit",
+  "file": "gemini-cli/.gemini/skills/behavioral-evals/SKILL.md",
+  "line": 22,
+  "kind": "list-item",
+  "gold": "Q"
+ },
+ {
+  "h": "00afe7690a559acddef3eb5dd494c84cc8a5f2bb",
+  "t": "959be9c13678",
+  "set": "fresh2",
+  "file": "fastmcp/skills/fastmcp-client-cli/SKILL.md",
+  "line": 78,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "00b1dfbaa507ad06f687a309def295873a097114",
+  "t": "710427019286",
+  "set": "heldout",
+  "file": "pydantic-ai/src/pydantic_ai_pax/AGENTS.md",
+  "line": 529,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "00b2906b790f3dd085b1c9e88f96a53276b397ca",
+  "t": "e9ff006c8af2",
+  "set": "heldout",
+  "file": "pydantic-ai/pydantic_ai_slim/pydantic_ai/.agents/skills/building-pydantic-ai-agents/SKILL.md",
+  "line": 39,
+  "kind": "paragraph",
+  "gold": "D+"
+ },
+ {
+  "h": "00b6a4405e92772e6e7b58d18e695076d443f868",
+  "t": "91d20f43e999",
+  "set": "heldout",
+  "file": "tldraw/skills/dotcom-release-marketing/SKILL.md",
+  "line": 20,
+  "kind": "list-item",
+  "gold": "R"
+ },
+ {
+  "h": "00b739d6c0cf9f3d6d0d7e9d89d2d21bfe323454",
+  "t": "12632d14dc45",
+  "set": "heldout",
+  "file": "airflow/providers/common/ai/src/airflow/providers/common/ai/example_dags/skills/aip-tracker/SKILL.md",
+  "line": 129,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "00b8371985650cd86c920c36a3d1c3983e7d6c66",
+  "t": "6eef6648406c",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/create-issue/SKILL.md",
+  "line": 151,
+  "kind": "table-cell",
+  "gold": "X"
+ },
+ {
+  "h": "00b935578a9eb984199bef93ed43ea73c4d447b4",
+  "t": "7ba7d2512d36",
+  "set": "heldout",
+  "file": "n8n/packages/frontend/AGENTS.md",
+  "line": 12,
+  "kind": "list-item",
+  "gold": "D-"
+ },
+ {
+  "h": "00bb7e7f507130eadcb23f51bca51f670b84dce2",
+  "t": "194a430f5c42",
+  "set": "audit",
+  "file": "gemini-cli/tools/gemini-cli-bot/.gemini/skills/critique/SKILL.md",
+  "line": 18,
+  "kind": "paragraph",
+  "gold": "C+"
+ },
+ {
+  "h": "00bc05b3e127d5a7c811c7fc2d152495fb3a6c9e",
+  "t": "cc2b04470237",
+  "set": "fresh2",
+  "file": "browser-use/skills/qa/SKILL.md",
+  "line": 57,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "00bc1e16f809b85d390457238f53c39de82e9244",
+  "t": "cf70b615cfac",
+  "set": "heldout",
+  "file": "n8n/packages/@n8n/ai-workflow-builder.ee/AGENTS.md",
+  "line": 7,
+  "kind": "paragraph",
+  "gold": "D+"
+ },
+ {
+  "h": "00be950368a9ac2a3a5d968e75a9f544272f4feb",
+  "t": "fdf5dbaa5c19",
+  "set": "heldout",
+  "file": "n8n/packages/@n8n/agents/AGENTS.md",
+  "line": 80,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "00c056ce1b7d0b74c52fe767dcff85e30675002f",
+  "t": "7547bb927e92",
+  "set": "heldout",
+  "file": "tldraw/skills/write-issue/SKILL.md",
+  "line": 47,
+  "kind": "table-cell",
+  "gold": "X"
+ },
+ {
+  "h": "00c5877fb8f690a18d1bb77892201a48c5a1c7c2",
+  "t": "d78df89cbf06",
+  "set": "heldout",
+  "file": "tldraw/apps/mcp-app/.claude/skills/migrate-oai-app/SKILL.md",
+  "line": 111,
+  "kind": "table-cell",
+  "gold": "X"
+ },
+ {
+  "h": "00c6bfa4c8e4c2b2038dcd6f744de009633389d5",
+  "t": "52ae476a2782",
+  "set": "fresh2",
+  "file": "fastmcp/ts/AGENTS.md",
+  "line": 407,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "00cab039f1a891af0f78d590aa7dcfc46da5c066",
+  "t": "e2743076cbcb",
+  "set": "audit",
+  "file": "sqlfluff/sqlfluffrs/AGENTS.md",
+  "line": 40,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "00cb316b80def1b6e5a08fb468c26e4fcba1fd42",
+  "t": "5a6d0ded2110",
+  "set": "audit",
+  "file": "biome/.agents/skills/lint-rule-development/SKILL.md",
+  "line": 69,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "00cc9b75b7070361bdabf628d3dc1640e60d195a",
+  "t": "09d03600208c",
+  "set": "heldout",
+  "file": "tldraw/skills/write-issue/SKILL.md",
+  "line": 97,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "00cd75f966b95757009193dd46a7d10c65594ab7",
+  "t": "02a169f71e62",
+  "set": "fresh",
+  "file": "ai/skills/migrate-ai-sdk-v6-to-v7/SKILL.md",
+  "line": 82,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "00cf1c6092f80596f04388235000f5b81af73b80",
+  "t": "8c856cc271a6",
+  "set": "heldout",
+  "file": "tldraw/skills/dotcom-release-marketing/SKILL.md",
+  "line": 14,
+  "kind": "paragraph",
+  "gold": "D+"
+ },
+ {
+  "h": "00d1278cbc6a597a03c9b470f89e3dbfd4244dcf",
+  "t": "327dd1f6f7c2",
+  "set": "fresh",
+  "file": "zed/AGENTS.md",
+  "line": 81,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "00d2b36cadbbc89b7b6f875502e50de978ef5652",
+  "t": "4ccd21958be2",
+  "set": "audit",
+  "file": "graphify/skills/graphify/SKILL.md",
+  "line": 229,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "00d3b29f7c0384c8d0f68d4957ef3a2f5201d638",
+  "t": "9eedde18e998",
+  "set": "heldout",
+  "file": "pydantic-ai/.agents/skills/initialize-worktree/SKILL.md",
+  "line": 19,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "00d41c223efb6dd5a9170f56074a7212e6714733",
+  "t": "d245fe43a371",
+  "set": "heldout",
+  "file": "n8n/AGENTS.md",
+  "line": 192,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "00d7c8961584e80172bf4926dd1d675fcc4ecd5c",
+  "t": "b75404b0f603",
+  "set": "fresh2",
+  "file": "browser-use/skills/x402/SKILL.md",
+  "line": 116,
+  "kind": "list-item",
+  "gold": "E"
+ },
+ {
+  "h": "00da5206f2ae41e1eb644674221e507a72e5557c",
+  "t": "52d3985cbe75",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/create-agent-builder-eval/SKILL.md",
+  "line": 180,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "00dbf8d553182b7c9e691722d28d660adc176f0d",
+  "t": "8246ad907b40",
+  "set": "heldout",
+  "file": "tldraw/apps/mcp-app/.claude/skills/add-app-to-server/SKILL.md",
+  "line": 75,
+  "kind": "table-cell",
+  "gold": "X"
+ },
+ {
+  "h": "00df041cdad7da44c6fa4080a69e82bf4cbeee62",
+  "t": "6752f198b564",
+  "set": "fresh",
+  "file": "zed/.agents/skills/zed-cherry-pick/SKILL.md",
+  "line": 99,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "00e185dc499c090ca5dda0afe9949b727d8c95ae",
+  "t": "5614fd83d7c1",
+  "set": "fresh",
+  "file": "anthropic-sdk-python/CLAUDE.md",
+  "line": 260,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "00e784ca6c1092312ff39871ee84ddc842bce23d",
+  "t": "2489c38e9187",
+  "set": "fresh2",
+  "file": "fastmcp/ts/AGENTS.md",
+  "line": 169,
+  "kind": "paragraph",
+  "gold": "D-"
+ },
+ {
+  "h": "00e8fef4ae13aab89a0a669bfb64c59dd2a4eb4b",
+  "t": "6664e3d4c314",
+  "set": "fresh",
+  "file": "ai/skills/add-harness-package/SKILL.md",
+  "line": 120,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "00ea45a549b9cfddc9b1494060bd9c4acfea85e5",
+  "t": "cffcf642e68f",
+  "set": "heldout",
+  "file": "pydantic-ai/pydantic_ai_slim/pydantic_ai/.agents/skills/migrating-openai-agents-sdk-to-pydantic-ai/SKILL.md",
+  "line": 33,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "00ed3f5da8c0c3df01000b49d0dfd15e1f3d9577",
+  "t": "f12b716a0a62",
+  "set": "heldout",
+  "file": "pydantic-ai/AGENTS.md",
+  "line": 25,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "00edb5a13e4980afcb4c4b9774a9371247a25dfe",
+  "t": "e7fb4d48d9ae",
+  "set": "heldout",
+  "file": "n8n/packages/@n8n/instance-ai/skills/agent-builder/SKILL.md",
+  "line": 311,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "00ee7ba656474c861cb56df23f0eb6bcb8f56ec1",
+  "t": "0d7068875258",
+  "set": "heldout",
+  "file": "n8n/packages/cli/src/modules/skills/AGENTS.md",
+  "line": 191,
+  "kind": "table-cell",
+  "gold": "X"
+ },
+ {
+  "h": "00f3beed4ae9c235c9290743389d4343b709d35a",
+  "t": "ee65bdb9b8b2",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/create-agent-runtime-eval/SKILL.md",
+  "line": 53,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "00f8099d5b3b3534ea24ff543033362ec652f79b",
+  "t": "cae7ad21043f",
+  "set": "audit",
+  "file": "gemini-cli/tools/gemini-cli-bot/.gemini/skills/critique/SKILL.md",
+  "line": 48,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "00f8847065cf069f28e3933c264e570a495438af",
+  "t": "daa54975394b",
+  "set": "heldout",
+  "file": "n8n/packages/cli/src/modules/knowledge/AGENTS.md",
+  "line": 108,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "00fbf347272fdfb5ee0b97d7f4c404192cf117fe",
+  "t": "73107c62dd25",
+  "set": "heldout",
+  "file": "pydantic-ai/.github/workflows/AGENTS.md",
+  "line": 327,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "00ff02392dfa5d31a58acda9369a76dc6d9a7d00",
+  "t": "6bfc735212cb",
+  "set": "fresh",
+  "file": "deno/.claude/skills/issue-triage/SKILL.md",
+  "line": 168,
+  "kind": "paragraph",
+  "gold": "D+"
+ },
+ {
+  "h": "010365495f7fba26444eb53fef9ab15ac17967f8",
+  "t": "4db775db2829",
+  "set": "heldout",
+  "file": "pydantic-ai/pydantic_ai_slim/pydantic_ai/.agents/skills/migrating-vercel-ai-sdk-and-eve-to-pydantic-ai/SKILL.md",
+  "line": 26,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "0109fbbaa0e0e5f37475e3254775e32d56d94f2d",
+  "t": "ee24f3e8eea8",
+  "set": "audit",
+  "file": "ruff/.agents/skills/triage-ty-issue/SKILL.md",
+  "line": 321,
+  "kind": "paragraph",
+  "gold": "C+"
+ },
+ {
+  "h": "010a16c638b4b0c15b1adcec143af23a306b043c",
+  "t": "14b8aecd3aaa",
+  "set": "heldout",
+  "file": "pydantic-ai/.agents/skills/add-new-model/SKILL.md",
+  "line": 188,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "010eed6b7ffe89c7f8f47cce02d3e102068d2cf1",
+  "t": "041cb8e6bc2f",
+  "set": "fresh",
+  "file": "zed/.agents/skills/gpui-test/SKILL.md",
+  "line": 11,
+  "kind": "paragraph",
+  "gold": "D+"
+ },
+ {
+  "h": "010f89c77301b42c48190748b6f70c1e7718c3e0",
+  "t": "fc3ab2be8b61",
+  "set": "fresh2",
+  "file": "cline/.cline/skills/publish-desktop/SKILL.md",
+  "line": 58,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "01123ff171b9305c3de9299819278044c425eb06",
+  "t": "75c657101845",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/reproduce-bug/SKILL.md",
+  "line": 42,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "0114843758291a7a45111d798e5e3e25704f2b50",
+  "t": "2488c9f31d96",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/create-agent-runtime-eval/SKILL.md",
+  "line": 113,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "011524b49a9a9928ff10cd52dd5cda2bec769aba",
+  "t": "b36f8241999a",
+  "set": "audit",
+  "file": "strix/skills/application-security-testing/SKILL.md",
+  "line": 39,
+  "kind": "table-cell",
+  "gold": "X"
+ },
+ {
+  "h": "0115618b2d21b8696430e945db71de0f589fe64d",
+  "t": "fad245d654d3",
+  "set": "fresh",
+  "file": "zed/.agents/skills/gpui-test/SKILL.md",
+  "line": 133,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "01161b597d6ca90ace2594d887e5ba1d7994e7d1",
+  "t": "886f2d76282f",
+  "set": "heldout",
+  "file": "tldraw/skills/write-pr/SKILL.md",
+  "line": 86,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "011643a55ed89d17b35fb623aebe572cd826e3e8",
+  "t": "b65fafaa8c0b",
+  "set": "heldout",
+  "file": "n8n/scripts/instance-seeding/AGENTS.md",
+  "line": 59,
+  "kind": "table-header",
+  "gold": "X"
+ },
+ {
+  "h": "01171711c86ffec6cf80b859d875bbdd16a7be94",
+  "t": "93b0845da9d0",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/telemetry/SKILL.md",
+  "line": 57,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "0117987d2ab12514b0c9e01087102cf3b8f2cefc",
+  "t": "d26d07c5ddc4",
+  "set": "heldout",
+  "file": "pydantic-ai/tests/AGENTS.md",
+  "line": 340,
+  "kind": "paragraph",
+  "gold": "D+"
+ },
+ {
+  "h": "01185deae786cf980396d98c6f291218946a7929",
+  "t": "f3fb2ae5aa54",
+  "set": "audit",
+  "file": "gemini-cli/tools/caretaker-agent/cloudrun/triage-worker/.gemini/skills/effort/SKILL.md",
+  "line": 35,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "011ca40278231e07c3c92cda372df6549f3e22e6",
+  "t": "ba264fb5c1e1",
+  "set": "fresh2",
+  "file": "continue/.claude/skills/docs-style/SKILL.md",
+  "line": 24,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "011e50bfb32367114bf3b8d109f9bc174e55c52e",
+  "t": "3b7fe87699e7",
+  "set": "heldout",
+  "file": "airflow/task-sdk/src/airflow/sdk/execution_time/schema/AGENTS.md",
+  "line": 46,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "0121dbad9ca5def21a1ca2442a7008b9ad595453",
+  "t": "88ea1c2b861c",
+  "set": "audit",
+  "file": "biome/.agents/skills/diagnostics-development/SKILL.md",
+  "line": 100,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "01227600c112c925bee1c17df4be93031e021bfe",
+  "t": "24589fab70f7",
+  "set": "heldout",
+  "file": "tldraw/skills/write-pr/SKILL.md",
+  "line": 10,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "0123c934f6ab205cafcd635fed09cfa41bc2d112",
+  "t": "6b035e9b6002",
+  "set": "audit",
+  "file": "biome/.agents/skills/changeset/SKILL.md",
+  "line": 24,
+  "kind": "table-cell",
+  "gold": "X"
+ },
+ {
+  "h": "01278ad7db5a38def9a92d760ce2748e972aaf22",
+  "t": "0ddf28106f2e",
+  "set": "heldout",
+  "file": "tldraw/apps/mcp-app/.claude/skills/convert-web-app/SKILL.md",
+  "line": 88,
+  "kind": "table-cell",
+  "gold": "X"
+ },
+ {
+  "h": "0127fb9414760e7da77be88f1601bbade0aef85e",
+  "t": "4cf414e3b068",
+  "set": "fresh2",
+  "file": "fastmcp/.agents/skills/ts-docs/SKILL.md",
+  "line": 174,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "012e78f5a2265c487f3e40181fd678fa5053b4d5",
+  "t": "5d20d0fee3b9",
+  "set": "heldout",
+  "file": "tldraw/skills/write-docs/SKILL.md",
+  "line": 122,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "013054421dab57c75787aa1c965cbbf64a68e851",
+  "t": "3c831c0a3fc2",
+  "set": "heldout",
+  "file": "pydantic-ai/.agents/skills/add-new-model/SKILL.md",
+  "line": 146,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "013127c8e56e065538686da1e621db4a4632ab97",
+  "t": "192d90aeb03e",
+  "set": "audit",
+  "file": "biome/.agents/skills/doc-comments/SKILL.md",
+  "line": 64,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "01312a22f8ec7e962637ce5ce19029e72698c80f",
+  "t": "83c25885d0e1",
+  "set": "heldout",
+  "file": "tldraw/skills/write-tbp/SKILL.md",
+  "line": 96,
+  "kind": "list-item",
+  "gold": "Q"
+ },
+ {
+  "h": "0143a00953fc0ac9e0edb2389312cb29f776d2e2",
+  "t": "03978297fdb7",
+  "set": "heldout",
+  "file": "pydantic-ai/src/pydantic_ai_pax/AGENTS.md",
+  "line": 444,
+  "kind": "paragraph",
+  "gold": "D+"
+ },
+ {
+  "h": "0144000c2c01af3fbf242656bc047cfcd3b80096",
+  "t": "477e23ab14b5",
+  "set": "heldout",
+  "file": "tldraw/skills/skill-creator/SKILL.md",
+  "line": 260,
+  "kind": "paragraph",
+  "gold": "D+"
+ },
+ {
+  "h": "01444f58a39239a0832249b92dfeac9960176ac8",
+  "t": "f125f6231a4b",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/content-design/SKILL.md",
+  "line": 103,
+  "kind": "table-cell",
+  "gold": "X"
+ },
+ {
+  "h": "0144f597de8f3683996c403d2680a329d9267eae",
+  "t": "24590d8e8420",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/migrate-module/SKILL.md",
+  "line": 132,
+  "kind": "list-item",
+  "gold": "D-"
+ },
+ {
+  "h": "014548518684974ef5e2f29a1fcf4fa8766fd247",
+  "t": "08fa4d3c2389",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/testmax-assistant-ui/SKILL.md",
+  "line": 115,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "014691361c66840fdceacd0bf5f14abfcc38c1b8",
+  "t": "81cfc3b45306",
+  "set": "heldout",
+  "file": "pydantic-ai/.github/workflows/AGENTS.md",
+  "line": 802,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "01487fcb7fc8bde1e46b3eae021d89ca15de9d60",
+  "t": "9763fca7c3d6",
+  "set": "heldout",
+  "file": "n8n/packages/cli/src/modules/skills/AGENTS.md",
+  "line": 84,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "014e0fec69def530182c40c5ea98c51cfbfdcb74",
+  "t": "a9e4124360a3",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/prototype-design/SKILL.md",
+  "line": 36,
+  "kind": "table-cell",
+  "gold": "X"
+ },
+ {
+  "h": "014ed1761def341fdaf5593769d06aa6e47ce24a",
+  "t": "630836bbd709",
+  "set": "heldout",
+  "file": "n8n/packages/cli/src/modules/n8n-packages/CLAUDE.md",
+  "line": 57,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "01548fe020cefb0a17763582d9662f53ec7338ae",
+  "t": "4eff3a1b1cfd",
+  "set": "heldout",
+  "file": "pydantic-ai/pydantic_ai_slim/pydantic_ai/.agents/skills/building-pydantic-ai-agents/SKILL.md",
+  "line": 256,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "015e57704d7423e22c8a93966589acc38ef046a4",
+  "t": "a903207c2f64",
+  "set": "heldout",
+  "file": "airflow/.agents/skills/airflow-translations/SKILL.md",
+  "line": 235,
+  "kind": "paragraph",
+  "gold": "C+"
+ },
+ {
+  "h": "01621854f92c068b06bdabc09e2e0b47ac426517",
+  "t": "4d9399ea38f2",
+  "set": "heldout",
+  "file": "pydantic-ai/.agents/skills/i-have-adhd/SKILL.md",
+  "line": 29,
+  "kind": "paragraph",
+  "gold": "C+"
+ },
+ {
+  "h": "01624dc3f3c41c9d17e7b5a8a7bfea3206bfdd0a",
+  "t": "306199054325",
+  "set": "fresh",
+  "file": "langgraph/AGENTS.md",
+  "line": 66,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "016672eda4e60b316fbf6cd9a558dea2a08b9a1c",
+  "t": "3f908dcb2d58",
+  "set": "heldout",
+  "file": "n8n/packages/@n8n/instance-ai/skills/agent-builder/SKILL.md",
+  "line": 539,
+  "kind": "list-item",
+  "gold": "D-"
+ },
+ {
+  "h": "0166b733951895e8c3fec397e357d9ef12c2d2c1",
+  "t": "362153e640f9",
+  "set": "fresh",
+  "file": "ai/skills/add-harness-package/SKILL.md",
+  "line": 133,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "016a18428c774e57092ebb03a438baf5df9f655e",
+  "t": "85bb5d88d7f7",
+  "set": "heldout",
+  "file": "airflow/providers/elasticsearch/AGENTS.md",
+  "line": 11,
+  "kind": "table-header",
+  "gold": "X"
+ },
+ {
+  "h": "016a76fd014ea390a4bf11547985aaf06cf97ca2",
+  "t": "dcff15f4729e",
+  "set": "audit",
+  "file": "graphify/skills/graphify/SKILL.md",
+  "line": 479,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "0171ecba51428af125aadd40f26224353be44f22",
+  "t": "5033e409b329",
+  "set": "heldout",
+  "file": "pydantic-ai/src/pydantic_ai_harness/pydantic_ai_harness/.agents/skills/pydantic-ai-harness/SKILL.md",
+  "line": 39,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "0176f840bbccabd846264ad0b5e72ee13d840d6e",
+  "t": "7d8706ba45b7",
+  "set": "heldout",
+  "file": "pydantic-ai/.agents/skills/complete-partial-pr/SKILL.md",
+  "line": 117,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "01789fa88874fe4d5f4c9154f2f70dc01b805938",
+  "t": "71b04852d3dd",
+  "set": "heldout",
+  "file": "n8n/packages/modules/mcp-servers/backend/src/AGENTS.md",
+  "line": 95,
+  "kind": "table-cell",
+  "gold": "X"
+ },
+ {
+  "h": "0179caf4ad11319d83f4e97260fa127d8fba82ff",
+  "t": "14f65223e131",
+  "set": "heldout",
+  "file": "n8n/packages/@n8n/db/AGENTS.md",
+  "line": 19,
+  "kind": "paragraph",
+  "gold": "D+"
+ },
+ {
+  "h": "018052cd8f5bcfce0de0368f739c7169255acf46",
+  "t": "17bad1aaf84a",
+  "set": "heldout",
+  "file": "tldraw/skills/translate/SKILL.md",
+  "line": 90,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "01835f12a36f5cbd7e9e2362483a28f0c52511f8",
+  "t": "a52190e0d7eb",
+  "set": "fresh",
+  "file": "deno/.claude/skills/issue-triage/SKILL.md",
+  "line": 148,
+  "kind": "table-cell",
+  "gold": "X"
+ },
+ {
+  "h": "018849bdabaef99c3d589923e66b81e618947f18",
+  "t": "62bd8d4aa42e",
+  "set": "heldout",
+  "file": "n8n/packages/frontend/editor-ui/src/app/stores/workflowDocument/AGENTS.md",
+  "line": 57,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "01886269a04560ee2fd1cc5afa6fcdc30269ac24",
+  "t": "3991c8ee6791",
+  "set": "fresh",
+  "file": "ai/skills/develop-ai-functions-example/SKILL.md",
+  "line": 31,
+  "kind": "table-cell",
+  "gold": "X"
+ },
+ {
+  "h": "018866254a07ffa890776126494b502a9d10aa88",
+  "t": "7857cca53124",
+  "set": "fresh",
+  "file": "deno/.claude/skills/issue-triage/SKILL.md",
+  "line": 140,
+  "kind": "table-cell",
+  "gold": "X"
+ },
+ {
+  "h": "01890a022787c098614a61ecf53e81bbaf590e95",
+  "t": "b2314be2d1a8",
+  "set": "heldout",
+  "file": "n8n/packages/frontend/AGENTS.md",
+  "line": 73,
+  "kind": "list-item",
+  "gold": "X"
+ },
+ {
+  "h": "01897956b17e93963d0ebf322cb16dcabe202cc9",
+  "t": "22db48793257",
+  "set": "heldout",
+  "file": "tldraw/skills/pr-walkthrough/SKILL.md",
+  "line": 54,
+  "kind": "paragraph",
+  "gold": "D+"
+ },
+ {
+  "h": "018e8ac1c2d78b4937a6b584adbb1a0a4afbdbee",
+  "t": "e8b80654e503",
+  "set": "heldout",
+  "file": "n8n/packages/cli/src/modules/agents/AGENTS.md",
+  "line": 30,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "0193002edee1906efd7befe1ae5a359e99776e12",
+  "t": "f48a8f0212d2",
+  "set": "audit",
+  "file": "ruff/.agents/skills/summarise-ecosystem-results/SKILL.md",
+  "line": 10,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "0193d9b74fa4749c44d8fd9427b4c1de3561326e",
+  "t": "6c03f98ab3e3",
+  "set": "fresh2",
+  "file": "sentry-python/AGENTS.md",
+  "line": 29,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "01950af64a92685106fc48496e256c40cfba1fd9",
+  "t": "e6fd09ce9e64",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/migrate-module/SKILL.md",
+  "line": 147,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "0198a37536fda2657158f6fb8f0d7c336110d598",
+  "t": "553106fad80a",
+  "set": "heldout",
+  "file": "n8n/AGENTS.md",
+  "line": 267,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "0198bdfd7cf80ef8ba15c5dc70d7a5956471edbb",
+  "t": "e3e1bcb5dce7",
+  "set": "heldout",
+  "file": "tldraw/apps/mcp-app/.claude/skills/convert-web-app/SKILL.md",
+  "line": 201,
+  "kind": "heading",
+  "gold": "H"
+ },
+ {
+  "h": "01992c2dd1e274a21bc7f52130cfdc06f503b399",
+  "t": "a7892e62e7c6",
+  "set": "audit",
+  "file": "strix/skills/managed-pentesting-with-strix/SKILL.md",
+  "line": 136,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "019d97c443012ff7e5b743e2b90639d0a4bdee7a",
+  "t": "71fe65b00e69",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/db-migrations/SKILL.md",
+  "line": 339,
+  "kind": "paragraph",
+  "gold": "D+"
+ },
+ {
+  "h": "019eb770742350100781e90cf5304a404652a636",
+  "t": "c81b9d109d73",
+  "set": "heldout",
+  "file": "n8n/.agents/skills/db-migrations/SKILL.md",
+  "line": 647,
+  "kind": "paragraph",
+  "gold": "X"
+ },
+ {
+  "h": "01a228a7c2a3cf5f791f898fce21b30376641118",
+  "t": "e744ee4c10fc",
+  "set": "audit",
+  "file": "biome/.agents/skills/doc-comments/SKILL.md",
+  "line": 123,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "01a231be20c7b8bf0824443351cc3a0ec097881e",
+  "t": "183f8cc850d6",
+  "set": "audit",
+  "file": "gemini-cli/.gemini/skills/pr-address-comments/SKILL.md",
+  "line": 11,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "01a43d06d02d56eac9756a6847a28ff94b71aec9",
+  "t": "dcfbaa492056",
+  "set": "fresh",
+  "file": "deno/CLAUDE.md",
+  "line": 271,
+  "kind": "list-item",
+  "gold": "D+"
+ },
+ {
+  "h": "01a67312c9c6ad2ba4bbd560c6b815ede99d7aef",
+  "t": "6169c0a7edef",
+  "set": "fresh",
+  "file": "ai/AGENTS.md",
+  "line": 270,
+  "kind": "table-cell",
+  "gold": "X"
+ }
+]
