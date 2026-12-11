@@ -8,6 +8,7 @@ import { detectCommandValidity } from './command-validity.js';
 import { detectContextBloat } from './context-bloat.js';
 import { detectDependencyStaleness } from './dependency-staleness.js';
 import { detectDeadReferences } from './dead-references.js';
+import { readPathHistory } from './git-history.js';
 import { detectDuplicates, detectDuplicateHeadings } from './duplicates.js';
 import { detectManifestConsistency } from './manifest-consistency.js';
 import { checkCopilotTopicSilences, detectMissingContext } from './missing-context.js';
@@ -127,7 +128,15 @@ export const DETECTORS: DetectorDefinition[] = [
   },
   {
     id: 'dead-references',
-    run: (context) => detectDeadReferences(context.files, context.repoRoot, context.tree, context.workspaces),
+    run: (context) =>
+      detectDeadReferences(
+        context.files,
+        context.repoRoot,
+        context.tree,
+        context.workspaces,
+        // #398: opt-out (`gitHistory: false`), and never for a hand-built context.
+        context.gitHistory === true ? () => readPathHistory(context.repoRoot) : undefined,
+      ),
   },
   {
     id: 'agent-practices',

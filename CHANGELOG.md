@@ -14,6 +14,32 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Dead-reference findings read git history (#398).** When a referenced file is missing, the
+  scan looks up its exact path in the repository's history: one pass per scan of local git
+  commands, run only when a dead reference is found. Renamed, the finding says where it moved
+  and in which commit, following a chain of renames to the name that exists now; when every
+  rename kept at least 90% of the file, `promptci fix` can re-point the reference there (a looser
+  rename is named with its similarity, as text only, and replaces the basename guess). Removed,
+  the finding adds the commit to what it said before. A path history never saw reads as before.
+  Nothing changes on a shallow clone, without git, or when the scan root is not the top of the
+  work tree. The findings stay unscored (#395); whether renamed ones should count is a separate,
+  measured decision.
+  - Bounded: the most recent 10,000 commits, in topological order; a finding notes when that
+    limit cut the search short. A git failure, a 60-second timeout or an oversized log reads as
+    no history. Renames made only while resolving a merge are not seen.
+  - No network: lazy fetching is switched off (git 2.44 and later), and a partial clone with a
+    blob filter compares object ids only, so it reads no missing blob on any git version. It
+    therefore detects only moves without edits, and says so on a removal. A partial clone with
+    any other filter is not read.
+  - Safe on a repository you do not trust: git runs with no inherited `GIT_*` variable, without
+    the user's global or the system config, and with every setting that could run a program
+    (external diff and attribute diff drivers, textconv, pager, hooks, fsmonitor, signature
+    checks) or reach a remote pinned off on the command line, which outranks the repository's own
+    `.git/config`. A repository owned by another user is refused by git's ownership check and
+    reads as no history.
+  - `ScanInput.gitHistory: false` turns it off for library callers; a scan given `knownPaths`
+    never runs git.
+
 - **Command checks read the CI workflows as ground truth (#399).** A documented command that a
   workflow runs in the same directory (the step's `working-directory`, the job's or workflow's
   `defaults.run.working-directory`, or a `cd` earlier in the script) is never reported, however its
