@@ -204,7 +204,7 @@ const OPT_OUT_VALUES = new Set(['true', 'yes', 'on', '1']);
  * `description: Deploy the staging build` (plain) or `description: "Deploy the` (quoted, closed on a later
  * line) with single spaces. A plain value ends at a comment (` # note`, or a `# note` line); a quoted one
  * may carry a comment after its closing quote, and its escapes (`\"`, `''`) count as one character each.
- * `parsed` is the parser's one-line value. Undefined when a quoted value never closes, or has text after
+ * `parsed` is the parser's value, a plain one already folded (#393). Undefined when a quoted value never closes, or has text after
  * its closing quote, which YAML rejects; '' when there is no string value.
  */
 function foldedValue(lines: readonly string[], keyLine: number | undefined, fenceEndLine: number, parsed: unknown): string | undefined {
@@ -213,34 +213,22 @@ function foldedValue(lines: readonly string[], keyLine: number | undefined, fenc
   const raw = first.slice(first.indexOf(':') + 1).trim();
   // A block scalar (`|`, `>`) is already joined by the parser.
   if (/^[|>]/.test(raw)) return parsed.trim();
-  const quoted = /^["']/.test(raw);
+  // The parser folds a plain value's continuation lines itself, ending it at a comment (#393).
+  if (!/^["']/.test(raw)) return parsed.trim();
   // YAML folds a line break to a space, or, when blank lines follow it, to one newline per blank line.
-  let value = quoted ? raw : parsed.trim();
+  let value = raw;
   let blanks = 0;
-  const fold = (text: string) => {
-    value += (blanks > 0 ? '\n'.repeat(blanks) : ' ') + text;
-    blanks = 0;
-  };
-  // A plain value with a comment on its first line ends there.
-  if (quoted || !/\s#/.test(raw)) {
-    for (let i = keyLine; i < fenceEndLine - 1; i++) {
-      const line = lines[i]!;
-      if (line.trim() === '') {
-        blanks++;
-        continue;
-      }
-      if (!/^\s/.test(line)) break;
-      if (quoted) {
-        fold(line.trim());
-        continue;
-      }
-      if (line.trim().startsWith('#')) break;
-      const comment = /\s#/.exec(line.trim());
-      fold(comment ? line.trim().slice(0, comment.index) : line.trim());
-      if (comment) break;
+  for (let i = keyLine; i < fenceEndLine - 1; i++) {
+    const line = lines[i]!;
+    if (line.trim() === '') {
+      blanks++;
+      continue;
     }
+    if (!/^\s/.test(line)) break;
+    value += (blanks > 0 ? '\n'.repeat(blanks) : ' ') + line.trim();
+    blanks = 0;
   }
-  return quoted ? quotedScalar(value) : value;
+  return quotedScalar(value);
 }
 
 /** YAML double-quoted escapes that stand for another character; any other escaped character stands for itself. */
