@@ -9,6 +9,7 @@ import { RepoTree } from './repo-tree.js';
 import { hasExactCase } from './exact-case.js';
 import type { ListingCache } from './exact-case.js';
 import type { GitSymlinkOracle } from './git-symlinks.js';
+import { linkStubTarget } from './git-symlinks.js';
 import {
   SCAN_IGNORE_DIRS,
   defaultInstructionPatterns,
@@ -432,6 +433,47 @@ export function foldTextSymlinks(files: InstructionFile[], aliases: InstructionF
   return { files: folded, aliases: out };
 }
 
+/** `file` with `content` read in its place, every derived field rebuilt. */
+function withContent(file: InstructionFile, content: string): InstructionFile {
+  return {
+    ...file,
+    content,
+    sections: parseSections(content, file.path, file.relativePath),
+    lineCount: splitLines(content).length,
+    charCount: content.length,
+    estimatedTokens: Math.round(content.length / 4),
+  };
+}
+
+/**
+ * #410: a link stub {@link foldTextSymlinks} could not fold, because its target
+ * is not a discovered file, reads as a link does on a checkout with link
+ * support: when the target is an in-repository file, the stub's name gets that
+ * file's text (scanned under the link's name, as readInstructionFile does for
+ * a real link). A stub that dangles, names a directory, cycles or leaves the
+ * repository is left as it was: dropping a file on the index's word alone is
+ * the riskier error. Only a file git records as a link (mode 120000) is a
+ * stub; a hand-written one-line file stays a file.
+ */
+export function readUnfoldedStubs(result: ScanFilesResult, tree: RepoTree): ScanFilesResult {
+  const oracle = tree.gitSymlinks();
+  let changed = false;
+  const files: InstructionFile[] = [];
+  for (const file of result.files) {
+    const rel = file.relativePath;
+    const isStub = rel !== undefined && file.charCount <= MAX_TEXT_SYMLINK_CHARS + 16 &&
+      linkStubTarget(file.content) !== undefined && oracle.isSymlink(rel);
+    const read = isStub ? tree.readText(rel, { maxBytes: MAX_FILE_SIZE }) : undefined;
+    if (read?.state === 'found' && !isBinary(Buffer.from(read.content, 'utf-8'))) {
+      files.push(withContent(file, read.content));
+      changed = true;
+    } else {
+      files.push(file);
+    }
+  }
+  return changed ? { files, aliases: result.aliases } : result;
+}
+
 /**
  * Discover and read instruction files, plus the symlinked names that point at
  * them.
@@ -586,7 +628,7 @@ export async function scanFilesWithAliases(input: ScanInput, tree?: RepoTree): P
     if (real !== null) canonicalByReal.set(real, file);
   }
 
-  const linked = foldTextSymlinks(files, aliases, repoTree.gitSymlinks());
+  const linked = readUnfoldedStubs(foldTextSymlinks(files, aliases, repoTree.gitSymlinks()), repoTree);
   linked.files.sort((a, b) => a.path.localeCompare(b.path));
   linked.aliases.sort((a, b) => a.path.localeCompare(b.path));
   return linked;

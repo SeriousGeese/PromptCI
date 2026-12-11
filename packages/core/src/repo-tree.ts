@@ -293,7 +293,14 @@ export class RepoTree {
     return (this.symlinks ??= createGitSymlinkOracle(this.root));
   }
 
-  lookup(candidate: string): Lookup {
+  /**
+   * Where `candidate` leads inside the root. A link stub in the middle of the
+   * path is always followed. One at the END is followed only with
+   * `followLinkedFile` (#410): a reader wants the linked file's text, as a
+   * checkout with link support gives it, while an existence check is answered
+   * the same either way (the stub is a file too).
+   */
+  lookup(candidate: string, options: { followLinkedFile?: boolean } = {}): Lookup {
     let target = path.resolve(this.root, candidate);
     let lastLink = '';
     for (let hop = 0; hop <= MAX_LINK_HOPS; hop++) {
@@ -314,7 +321,9 @@ export class RepoTree {
         const entryPath = path.join(dir, name);
         // A committed link checked out without symlink support is a small file holding its target.
         // Only asked where the path goes on below the file, which would otherwise be missing.
-        const stub = i < parts.length - 1 && !entry.isSymbolicLink() ? this.linkStub(entry, entryPath) : undefined;
+        const stub = (i < parts.length - 1 || options.followLinkedFile === true) && !entry.isSymbolicLink()
+          ? this.linkStub(entry, entryPath)
+          : undefined;
         if (entry.isSymbolicLink() || stub !== undefined) {
           let link: string;
           try {
@@ -397,9 +406,15 @@ export class RepoTree {
    *
    * Neither may be read as "absent": that is what keeps a hosted scan from
    * reporting a file it never downloaded as missing.
+   *
+   * A link stub (a committed symlink checked out as a small file holding its
+   * target, see git-symlinks.ts) reads as the file it links to, exactly like
+   * the link on a checkout with link support (#410).
    */
   readText(candidate: string, options: { maxBytes?: number } = {}): ReadResult {
-    const found = this.lookup(candidate);
+    // #410: the read layer. A file git records as a link reads as the file it links to on every
+    // checkout, so no caller ever sees a link stub's text.
+    const found = this.lookup(candidate, { followLinkedFile: true });
     if (found.state !== 'found') return { state: found.state };
     if (found.isDir) return { state: 'missing' };
     // The path `lookup` settled on may still BE a link on disk (see above).

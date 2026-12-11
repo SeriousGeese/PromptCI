@@ -1,0 +1,134 @@
+/**
+ * #410: link stubs are resolved at the read layer. A committed symlink checked
+ * out without link support (Windows, `core.symlinks = false`) is a small file
+ * holding its target; every read of instruction text, discovered or not, gets
+ * the linked file's text, as a checkout with link support does. Each case is a
+ * stub shape found on a real repository so far; stubs are plain files indexed
+ * as mode 120000, so the tests run without the privilege to create a link.
+ */
+
+import { execFileSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import { afterEach, describe, expect, it } from 'vitest';
+import { scan } from '../src/scan.js';
+import { buildRepoContext } from '../src/repo-context.js';
+import { RepoTree } from '../src/repo-tree.js';
+import { makeTempRepo, writeFile } from './ai-config-helpers.js';
+
+const tempDirs: string[] = [];
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
+
+function git(repo: string, ...args: string[]): string {
+  return execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+}
+
+/** A git repository with the given plain files; `links` are written as stubs and indexed as mode 120000. */
+function repoWith(files: Record<string, string>, links: Record<string, string> = {}): string {
+  const repo = makeTempRepo('promptci-read-layer-');
+  tempDirs.push(repo);
+  git(repo, 'init', '-q');
+  git(repo, 'config', 'core.symlinks', 'false');
+  for (const [rel, content] of Object.entries(files)) {
+    writeFile(repo, rel, content);
+    git(repo, 'add', '--', rel);
+  }
+  for (const [rel, target] of Object.entries(links)) {
+    writeFile(repo, rel, target);
+    const blob = git(repo, 'hash-object', '-w', '--', rel);
+    git(repo, 'update-index', '--add', '--cacheinfo', `120000,${blob},${rel}`);
+  }
+  return repo;
+}
+
+const RULES =
+  '# Rules\n\nRun `pnpm test` and confirm it passes before you say a change is done.\n' +
+  'If a command fails, report the failure; never claim success.\n';
+
+describe('RepoTree.readText reads a link stub as the file it links to', () => {
+  it('returns the linked file, while the stub still exists as a file', () => {
+    const repo = repoWith({ 'AGENTS.md': RULES }, { 'CLAUDE.md': 'AGENTS.md' });
+    const tree = new RepoTree(repo);
+    expect(tree.readText('CLAUDE.md')).toEqual({ state: 'found', content: RULES });
+    expect(tree.isFile('CLAUDE.md')).toBe(true);
+  });
+
+  it('reads a one-line file git tracks as a regular file as itself (near miss)', () => {
+    const repo = repoWith({ 'AGENTS.md': RULES, 'CLAUDE.md': 'AGENTS.md' });
+    expect(new RepoTree(repo).readText('CLAUDE.md')).toEqual({ state: 'found', content: 'AGENTS.md' });
+  });
+
+  it('does not follow a stub out of the repository', () => {
+    const repo = repoWith({ 'AGENTS.md': RULES }, { 'CLAUDE.md': '../outside.md' });
+    expect(new RepoTree(repo).readText('CLAUDE.md').state).toBe('outside');
+  });
+});
+
+describe('#379: nested CLAUDE.md stubs (pydantic-ai) are their AGENTS.md', () => {
+  it('scans each stub as an alias and reports no guidance gap for its text', async () => {
+    const repo = repoWith(
+      { 'AGENTS.md': RULES, 'pkg/AGENTS.md': `# Package\n\n${RULES}` },
+      { 'CLAUDE.md': 'AGENTS.md', 'pkg/CLAUDE.md': 'AGENTS.md' },
+    );
+    const report = await scan({ repoPath: repo });
+    const claude = report.filesScanned.filter((f) => f.relativePath?.endsWith('CLAUDE.md'));
+    expect(claude.map((f) => [f.relativePath, f.aliasOf])).toEqual([
+      ['CLAUDE.md', 'AGENTS.md'],
+      ['pkg/CLAUDE.md', 'pkg/AGENTS.md'],
+    ]);
+    expect(report.issues.filter((i) => /^per-file-behavior/.test(i.id))).toEqual([]);
+  });
+});
+
+describe('#394: the loader check reads a linked CLAUDE.md through its target (fastmcp)', () => {
+  it('does not report a nested AGENTS.md the linked root file names', async () => {
+    const repo = repoWith(
+      { 'AGENTS.md': '# Service\n\nRead `ts/AGENTS.md` before changing anything under `ts/`.\n', 'ts/AGENTS.md': '# TS\n\nBuild with tsc.\n' },
+      { 'CLAUDE.md': 'AGENTS.md' },
+    );
+    const report = await scan({ repoPath: repo });
+    expect(report.issues.filter((i) => /^loader-claude-agents-md-not-read-/.test(i.id))).toEqual([]);
+  });
+});
+
+describe('#403: an import target that is itself a link stub is read through it', () => {
+  it('counts the linked file, not the stub, in the importing context', async () => {
+    const shared = `# Shared\n\n${'- keep handlers beside their module.\n'.repeat(40)}`;
+    const repo = repoWith(
+      { 'CLAUDE.md': '# Project\n\n@.ai/rules.txt\n', 'handbook/shared.txt': shared },
+      { '.ai/rules.txt': '../handbook/shared.txt' },
+    );
+    const context = await buildRepoContext({ repoPath: repo });
+    const claude = context.loadModel!.contexts.find((c) => c.agent === 'claude-code')!;
+    expect(claude.external?.map((f) => [f.relativePath, f.content])).toEqual([['.ai/rules.txt', shared]]);
+  });
+
+  it('does not read an import stub that leaves the repository', async () => {
+    const repo = repoWith({ 'CLAUDE.md': '# Project\n\n@.ai/rules.txt\n' }, { '.ai/rules.txt': '../../elsewhere.txt' });
+    const context = await buildRepoContext({ repoPath: repo });
+    expect(context.loadModel!.contexts.find((c) => c.agent === 'claude-code')!.external).toBeUndefined();
+  });
+});
+
+describe('a stub whose target the scan did not discover reads like the link', () => {
+  it('scans the stub under its own name with the linked file\'s text', async () => {
+    const repo = repoWith({ 'docs/agents/claude.txt': RULES }, { 'CLAUDE.md': 'docs/agents/claude.txt' });
+    const report = await scan({ repoPath: repo });
+    const claude = report.filesScanned.find((f) => f.relativePath === 'CLAUDE.md');
+    expect(claude?.content).toBe(RULES);
+    expect(claude?.aliasOf).toBeUndefined();
+  });
+
+  it('leaves a dangling stub as it was rather than drop a file on the index alone', async () => {
+    const repo = repoWith({ 'AGENTS.md': RULES }, { 'CLAUDE.md': 'missing.md' });
+    const report = await scan({ repoPath: repo });
+    expect(report.filesScanned.find((f) => f.relativePath === 'CLAUDE.md')?.content).toBe('missing.md');
+  });
+
+  it('keeps a one-line CLAUDE.md git tracks as a regular file (near miss)', async () => {
+    const repo = repoWith({ 'CLAUDE.md': 'docs/agents/claude.txt', 'docs/agents/claude.txt': RULES });
+    const report = await scan({ repoPath: repo });
+    expect(report.filesScanned.find((f) => f.relativePath === 'CLAUDE.md')?.content).toBe('docs/agents/claude.txt');
+  });
+});

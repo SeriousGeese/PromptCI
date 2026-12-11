@@ -122,26 +122,44 @@ so in a comment. Whether the rule-file agents read `AGENTS.md` is one such assum
 ## Symlinks and stubs: one read layer
 
 On a checkout without link support (Windows without `core.symlinks`), a committed symlink becomes
-a small regular file that holds the target path. The scanner already folds such a stub into an
-alias of its target when git's index records mode 120000 (`foldTextSymlinks`, #383). Some readers
-still do this themselves or not at all:
+a small regular file that holds the target path. A file counts as such a stub only when git's
+index records it as mode 120000. A one-line file that git tracks as a regular file stays a file.
 
-- `readTextFileAs` in repo-context.ts reads `@` import targets and skills raw (#403).
-- `discoverAiConfigFiles` keeps its own `isLinkStub` filter.
-- agent-practices and effective-context look up `aliasOf` themselves.
+Instruction text reaches the scan in three ways. Each one now resolves stubs the same way a
+checkout with link support does:
 
-The read-layer PR adds one reader that every instruction-text read goes through: `readInstructionText(tree, rel)`.
-It resolves a link, or a stub that git records as a link, inside the repository, and refuses
-anything that leaves it. Those call sites move onto it, and the per-check lookups are deleted.
-That PR also adds a regression test for each stub case found so far: #379 (pydantic-ai's nested
-`CLAUDE.md` stubs), #394 (fastmcp's loader finding), #403 (an import target that is itself a
-stub), and openai-agents-python's `CLAUDE.md` link judged by the per-file guidance check. Each
-test uses a mode-120000 index entry.
+- **Discovered files.** `foldTextSymlinks` (#383) turns a stub whose target is another discovered
+  file into an alias of that file. `readUnfoldedStubs` (#410) handles the remaining stubs:
+  - If the target is an in-repository file the patterns did not discover, the stub's name gets
+    that file's text, just as a real link is read under its own name.
+  - If the link dangles, names a directory, or leaves the repository, the stub is left as it
+    was. Dropping a file on the index's word alone is the riskier error.
+- **Everything read through the scan's `RepoTree`.** `RepoTree.readText` follows a stub at the
+  end of a path, not only in the middle of one. Every reader that goes through the tree gets the
+  linked file's text: `@` import targets the patterns did not discover (#403), skills found
+  outside the patterns, and any detector that reads a file through `readText`. Existence checks
+  (`exists`, `isFile`) give the same answer either way, because a stub is a file too.
+- **Agent configuration discovery.** `discoverAiConfigFiles` leaves a stub out of its listing,
+  just as fast-glob leaves out a link. It uses the same shape check and the same index oracle.
 
-The openai-agents-python and sentry-python findings do not read stub text: their `CLAUDE.md` is
+Regression tests (`tests/read-layer-410.test.ts`, `tests/symlink-stubs.test.ts`) cover each stub
+case found so far, using mode-120000 index entries:
+
+- #379: pydantic-ai's nested `CLAUDE.md` stubs.
+- #394: fastmcp's loader finding.
+- #403: an import target that is itself a stub.
+- A stub to an undiscovered file.
+- A dangling stub, which is left as it was.
+- The near misses: a regular one-line file, and a stub that leaves the repository.
+
+Alias semantics are not stub reading and stay. A symlinked name stands for its real file, and a
+check may need to know that: agent-practices and effective-context read `aliasOf` for this
+reason. Those reads move onto `loadSetsOf` and span `loadedAs` when each check migrates.
+
+The openai-agents-python and sentry-python findings do not read stub text. Their `CLAUDE.md` is
 already an alias carrying `AGENTS.md`'s text. They are wrong because the per-file check judges a
-symlinked name as if it were a separate file. That is fixed by moving the check onto the model
-(below), not by the read layer.
+symlinked name as if it were a separate file. The fix is to move that check onto the model
+(below), and its regression test lands in that PR. The read layer does not fix it.
 
 ## Migrating the checks
 
