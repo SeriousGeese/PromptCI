@@ -8,6 +8,7 @@ import { runReviewDiff } from './commands/review-diff.js';
 import { runContextAnalyze, runContextOptimize } from './commands/context.js';
 import { runDoctor } from './commands/doctor.js';
 import { runBadge } from './commands/badge.js';
+import { runReport } from './commands/report.js';
 import { getNewVersionNotice } from './commands/version-notice.js';
 
 // Single source of truth for the version: esbuild resolves this require at
@@ -188,6 +189,25 @@ program
   });
 
 program
+  .command('report')
+  .description(
+    'Print a prefilled GitHub issue URL for a finding you believe is wrong (reads the last report.json; sends nothing)',
+  )
+  .argument('<finding-id>', 'the finding\'s `id` from .promptci/report.json')
+  .option('--path <dir>', 'directory that was scanned (default: current directory)')
+  .option('--report <file>', 'report.json to read, relative to --path (default: .promptci/report.json)')
+  .option('--open', 'also open the URL in your default browser')
+  .action(async (findingId: string, opts: { path?: string; report?: string; open?: boolean }) => {
+    await runReport({
+      findingId,
+      scanPath: opts.path,
+      report: opts.report,
+      open: opts.open === true,
+      version: VERSION,
+    });
+  });
+
+program
   .command('init')
   .description('Create a default .promptci/config.json in the target directory')
   .option('--path <dir>', 'target directory (default: current directory)')
@@ -231,8 +251,9 @@ contextCommand
 
 // Commands that must stay fully offline and write nothing. The update probe is
 // the CLI's only network touch (and writes ~/.promptci/update-check.json), so
-// it never runs for these.
-const OFFLINE_COMMANDS = new Set(['score']);
+// it never runs for these. `report` builds a feedback URL and must not touch
+// the network at all (#413).
+const OFFLINE_COMMANDS = new Set(['score', 'report']);
 
 async function main(): Promise<void> {
   // Start the best-effort update check once the command is known, so its

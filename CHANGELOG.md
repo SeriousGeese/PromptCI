@@ -24,6 +24,13 @@ into the GitHub release notes when you publish, then move them under that versio
   file for a new repository, `brief` writes the labelling brief for its unlabelled findings, and
   `validate` checks label files (schema, one label per finding with `--scan`, reasons and evidence
   on train sets only). No change to scan output.
+- **`promptci report <finding-id>` (#413).** Turns a finding you believe is wrong into a
+  prefilled false-positive issue on SeriousGeese/PromptCI. It reads the finding from the last
+  scan's `.promptci/report.json` (or `--report <file>`), prints a GitHub new-issue URL with the
+  finding id, its category, title, severity and location, the instruction line it points at and
+  the PromptCI version filled in, and with `--open` opens it in your browser. The command makes
+  no network request and skips the daily update check: nothing is sent unless you submit the
+  form, which you can edit first. The absolute repository path is never included.
 
 ## 0.5.1
 

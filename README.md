@@ -114,6 +114,7 @@ npx @promptci/cli init                         # create .promptci/config.json
 npx @promptci/cli fix                          # apply deterministic fix recipes
 npx @promptci/cli doctor                       # diagnose setup problems
 npx @promptci/cli badge                        # write a Shields.io JSON for a README score badge
+npx @promptci/cli report <finding-id> --open   # prefill an issue for a wrong finding (sends nothing)
 ```
 
 See [Docs/cli-reference.md](Docs/cli-reference.md) for the full command reference and
