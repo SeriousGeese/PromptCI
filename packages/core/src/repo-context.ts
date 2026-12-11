@@ -4,7 +4,7 @@ import { discoverAiConfigFiles, listFiles, resolveReadableWithinRoot } from './a
 import type { AiConfigFiles } from './ai-config.js';
 import { detectProjectType, detectProjectTypeFromContent } from './project-type.js';
 import micromatch from 'micromatch';
-import { MAX_FILE_SIZE, isBinary, parseSections, scanFilesWithAliases } from './scanner.js';
+import { MAX_FILE_SIZE, isBinaryText, parseSections, scanFilesWithAliases } from './scanner.js';
 import type { ManifestData } from './manifest-consistency.js';
 import { discoverWorkspaceManifests } from './workspace-manifests.js';
 import type { WorkspaceManifest } from './workspace-manifests.js';
@@ -481,7 +481,7 @@ function readTextFileAs(
   const read = tree.readText(relativePath, { maxBytes: MAX_FILE_SIZE });
   if (read.state !== 'found') return undefined;
   const content = read.content;
-  if (isBinary(Buffer.from(content, 'utf-8'))) return undefined;
+  if (isBinaryText(content)) return undefined;
   const lines = content.split('\n');
   if (content.endsWith('\n')) lines.pop();
   return {

@@ -126,6 +126,38 @@ describe('a stub whose target the scan did not discover reads like the link', ()
     expect(report.filesScanned.find((f) => f.relativePath === 'CLAUDE.md')?.content).toBe('missing.md');
   });
 
+  it('gives an alias through a re-read stub the final text (CLAUDE.md -> AGENTS.md -> undiscovered file)', async () => {
+    const repo = repoWith({ 'docs/r.txt': RULES }, { 'AGENTS.md': 'docs/r.txt', 'CLAUDE.md': 'AGENTS.md' });
+    const context = await buildRepoContext({ repoPath: repo });
+    const byRel = new Map([...context.files, ...(context.aliasFiles ?? [])].map((f) => [f.relativePath, f]));
+    expect(byRel.get('AGENTS.md')?.content).toBe(RULES);
+    expect(byRel.get('CLAUDE.md')?.aliasOf).toBe('AGENTS.md');
+    expect(byRel.get('CLAUDE.md')?.content).toBe(RULES);
+  });
+
+  it('scans two stubs to one undiscovered file once, the second as an alias, with no duplicate finding', async () => {
+    const repo = repoWith({ 'docs/r.txt': RULES }, { 'CLAUDE.md': 'docs/r.txt', 'GEMINI.md': 'docs/r.txt' });
+    const report = await scan({ repoPath: repo });
+    const byRel = new Map(report.filesScanned.map((f) => [f.relativePath, f]));
+    expect(byRel.get('CLAUDE.md')?.aliasOf).toBeUndefined();
+    expect(byRel.get('GEMINI.md')?.aliasOf).toBe('CLAUDE.md');
+    expect(report.issues.filter((i) => /^duplicate-/.test(i.id))).toEqual([]);
+  });
+
+  it('leaves a stub to a directory, and a cycle of stubs, as they were', async () => {
+    const dir = repoWith({ 'AGENTS.md': RULES, 'docs/a.txt': 'a\n' }, { 'CLAUDE.md': 'docs' });
+    expect((await scan({ repoPath: dir })).filesScanned.find((f) => f.relativePath === 'CLAUDE.md')?.content).toBe('docs');
+    const cycle = repoWith({}, { 'CLAUDE.md': 'GEMINI.md', 'GEMINI.md': 'CLAUDE.md' });
+    const files = (await scan({ repoPath: cycle })).filesScanned.map((f) => [f.relativePath, f.content]);
+    expect(files).toEqual([['CLAUDE.md', 'GEMINI.md'], ['GEMINI.md', 'CLAUDE.md']]);
+  });
+
+  it('does not read a binary target through a stub', async () => {
+    const repo = repoWith({ 'AGENTS.md': RULES, 'bin/blob.dat': `${'é'.repeat(400)}\u0000tail` }, { 'CLAUDE.md': 'bin/blob.dat' });
+    const report = await scan({ repoPath: repo });
+    expect(report.filesScanned.find((f) => f.relativePath === 'CLAUDE.md')?.content).toBe('bin/blob.dat');
+  });
+
   it('keeps a one-line CLAUDE.md git tracks as a regular file (near miss)', async () => {
     const repo = repoWith({ 'CLAUDE.md': 'docs/agents/claude.txt', 'docs/agents/claude.txt': RULES });
     const report = await scan({ repoPath: repo });

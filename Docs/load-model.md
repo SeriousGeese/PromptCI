@@ -131,9 +131,14 @@ checkout with link support does:
 - **Discovered files.** `foldTextSymlinks` (#383) turns a stub whose target is another discovered
   file into an alias of that file. `readUnfoldedStubs` (#410) handles the remaining stubs:
   - If the target is an in-repository file the patterns did not discover, the stub's name gets
-    that file's text, just as a real link is read under its own name.
-  - If the link dangles, names a directory, or leaves the repository, the stub is left as it
-    was. Dropping a file on the index's word alone is the riskier error.
+    that file's text, just as a real link is read under its own name. A second stub to the same
+    file becomes an alias of the first, and an alias that pointed at a re-read stub gets the new
+    text.
+  - If the link dangles, names a directory, cycles, leaves the repository, or reaches a
+    discovered file through a chain longer than the fold follows, the stub is left as it was.
+    Dropping a file on the index's word alone is the riskier error.
+  - A binary target is not read in.
+  - A hosted scan built from a file inventory has no git index, so it has no stubs.
 - **Everything read through the scan's `RepoTree`.** `RepoTree.readText` follows a stub at the
   end of a path, not only in the middle of one. Every reader that goes through the tree gets the
   linked file's text: `@` import targets the patterns did not discover (#403), skills found
