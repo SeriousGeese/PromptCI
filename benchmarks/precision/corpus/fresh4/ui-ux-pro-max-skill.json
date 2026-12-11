@@ -1,0 +1,203 @@
+{
+  "name": "ui-ux-pro-max-skill",
+  "set": "fresh4",
+  "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
+  "commit": "95b29e8302d486bb41278b3e0d3602637d7e059a",
+  "labels": [
+    {
+      "id": "duplicate-5d6afba8e7f7",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-8ec9a00bfd09",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "missing-context-ab871bb8d5f1",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "vague-41b76f000a16",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "vague-43363fbbcf5f",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-19f78fec6dde",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-8064551440e9",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-625d05060017",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-3245018bcf61",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-6c927367787c",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-6a00637cacbd",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-e4dee7cea189",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-56bd05ca3c17",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "per-file-behavior-7692e25b5329",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "per-file-behavior-5cfe44bab292",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ci-align-95a59db50a58",
+      "bucket": "off_topic",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "destructive-command-a8046fc3e1eb",
+      "bucket": "off_topic",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-75dbfa7a0c12",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-c1cc55090aca",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-5ad7de7d2681",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-a86154a71b80",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-668048c23b41",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-65cf6770946c",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-792f18e61e20",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-dc91c9d94dde",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-b611a98de90b",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-0832377a124c",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-e36e4bee51c7",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-c33d47333ef2",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-dead-ref-bf409682e837",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-0a32a97513ca",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-c456df3b4fd7",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-91fe1f98c819",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-3111a437fc73",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-2e03e9fa6af0",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-unscanned-files-2e03e9fa6af0",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "buried-critical-a632f0962556",
+      "bucket": "right",
+      "severityFit": "ok"
+    }
+  ]
+}
