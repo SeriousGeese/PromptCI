@@ -14,6 +14,14 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Negative-instruction ratio counts rule sentences (#412).** The negative-overload hint keeps its
+  definition (more than 40% of at least 8 directives are prohibitions) but counts directives from
+  the sentence-role layer: only rule sentences count, and a rule's polarity is its leading verb's.
+  Descriptions ("this module never checks membership"), headings, table cells, quoted examples,
+  questions and a negation inside a condition no longer count as prohibitions, and positive
+  directives without a marker word now count. The share reported is lower and far fewer files pass
+  the threshold: on the precision corpus the train sets report 2 findings instead of 30 and the
+  holdout set 6 instead of 38. It stays unscored information.
 - **Unpinned remote dependency: template refs are pins (#412).** A git source whose ref is a
   template slot the reader fills in (`…/tool@<tool-revision>`, `@{{ rev }}`, `@${TOOL_REV}`)
   names a pin from the run's own record and is no longer reported as unpinned. On the precision

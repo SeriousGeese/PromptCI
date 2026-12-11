@@ -118,4 +118,45 @@ describe('detectNegativeInstructionOverload', () => {
     // All prose directives are positive; the negatives live only in the fence.
     expect(detectNegativeInstructionOverload([makeFile(content)])).toEqual([]);
   });
+
+  describe('counts rule sentences only (#412)', () => {
+    const POSITIVES = [
+      '- Run the tests before every push.',
+      '- Keep handlers small.',
+      '- Use the Money type for amounts.',
+      '- Write a changelog entry for every change.',
+    ];
+    const NEGATIVES = [
+      '- Never log card numbers.',
+      '- Do not call the provider from handlers.',
+      '- Avoid retry loops.',
+      '- Do not edit generated clients.',
+    ];
+    const ratioOf = (lines: string[]) =>
+      detectNegativeInstructionOverload([makeFile(['# Rules', ...lines].join('\n'))])[0]?.summary.match(/\((\d+) of (\d+)\)/)?.slice(1);
+
+    it('reports a file where prohibitions are more than 40% of the rules', () => {
+      expect(ratioOf([...POSITIVES, ...NEGATIVES, '- Never commit secrets.'])).toEqual(['5', '9']);
+    });
+
+    it('does not count a description of behaviour as a prohibition', () => {
+      const lines = [...POSITIVES, ...POSITIVES.slice(0, 2), ...NEGATIVES.slice(0, 3), 'This module never checks membership.', 'The host cannot require it.'];
+      expect(ratioOf(lines)).toBeUndefined();
+    });
+
+    it('does not count a negation inside a condition as a prohibition', () => {
+      const lines = [...POSITIVES, ...POSITIVES.slice(0, 2), ...NEGATIVES.slice(0, 3), "- If the tests don't pass, ask before merging.", "- When a hook doesn't run, rerun it alone."];
+      expect(ratioOf(lines)).toBeUndefined();
+    });
+
+    it('reads a rule by its leading verb, so a parenthetical "never" stays positive', () => {
+      const lines = [...POSITIVES, ...NEGATIVES.slice(0, 3), '- Use bun (never npm).', '- Use pnpm workspaces (never nested installs).'];
+      expect(ratioOf(lines)).toBeUndefined();
+    });
+
+    it('does not count table cells or headings', () => {
+      const lines = [...POSITIVES, ...POSITIVES.slice(0, 2), ...NEGATIVES.slice(0, 3), '', '## Never do these', '', '| Rule | Never |', '| --- | --- |', '| do not push | never |'];
+      expect(ratioOf(lines)).toBeUndefined();
+    });
+  });
 });
