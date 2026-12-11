@@ -14,6 +14,11 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Unpinned remote dependency: template refs are pins (#412).** A git source whose ref is a
+  template slot the reader fills in (`…/tool@<tool-revision>`, `@{{ rev }}`, `@${TOOL_REV}`)
+  names a pin from the run's own record and is no longer reported as unpinned. On the precision
+  corpus the check reports 7 findings on the train sets, all right (was 8, 7 right); the holdout
+  set is unchanged (8, 2 right).
 - **Competing technologies read sentence roles (#412).** A term now counts only in a sentence that
   makes a claim, outside code spans, quotations and link text. Headings alone, table cells,
   examples, references and prohibitions ("Do not add Zustand stores") do not choose a technology;
