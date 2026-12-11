@@ -7,8 +7,9 @@
 import * as fs from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { RepoTree } from '../src/repo-tree.js';
-import { dirsWith, npmScripts, packageRootOf, repoMapOf } from '../src/repo-map.js';
-import { makeTempRepo, writeFile } from './ai-config-helpers.js';
+import * as path from 'node:path';
+import { buildRepoMap, dirsWith, npmScripts, packageRootOf, repoMapOf } from '../src/repo-map.js';
+import { makeTempRepo, trySymlink, writeFile } from './ai-config-helpers.js';
 
 const tempRepos: string[] = [];
 afterEach(() => {
@@ -51,14 +52,42 @@ describe('repoMapOf', () => {
     expect(dirsWith(map, ['Cargo.toml', 'pyproject.toml']).sort()).toEqual(['crates/core', 'py']);
   });
 
-  it('never enters node_modules or .git', () => {
+  it('never enters version control or dependency and cache trees', () => {
     const repo = repoWith({
       'package.json': pkg({}),
       'node_modules/dep/package.json': pkg({ x: 'x' }),
       'packages/a/node_modules/dep/package.json': pkg({ x: 'x' }),
       '.git/hooks/package.json': pkg({ x: 'x' }),
+      '.venv/lib/site/pyproject.toml': '[project]\n',
+      'ios/Pods/Dep/package.json': '{ not json',
     });
-    expect([...repoMapOf(new RepoTree(repo)).dirs.keys()]).toEqual(['.']);
+    const map = repoMapOf(new RepoTree(repo));
+    expect([...map.dirs.keys()]).toEqual(['.']);
+    // A corrupt vendored manifest in a skipped tree does not make the map incomplete.
+    expect(map.incomplete).toBe(false);
+  });
+
+  it('says it is incomplete when the walk stops at its directory or depth bound', () => {
+    const repo = repoWith({ 'package.json': pkg({}), 'a/b/c/package.json': pkg({ x: 'x' }), 'd/keep.txt': '' });
+    const tree = new RepoTree(repo);
+    expect(buildRepoMap(tree, { maxDirs: 2, maxDepth: 32 }).incomplete).toBe(true);
+    const shallow = buildRepoMap(tree, { maxDirs: 100, maxDepth: 2 });
+    expect(shallow.incomplete).toBe(true);
+    expect(shallow.dirs.has('a/b/c')).toBe(false);
+    expect(buildRepoMap(tree, { maxDirs: 100, maxDepth: 32 }).incomplete).toBe(false);
+  });
+
+  it('records a symlinked manifest apart: its scripts are read, but it does not make a package root', () => {
+    const repo = repoWith({ 'package.json': pkg({}), 'shared/package.json': pkg({ dev: 'x' }), 'shared/pyproject.toml': '[project]\n' });
+    const linkedPkg = trySymlink(path.join(repo, 'shared', 'package.json'), path.join(repo, 'web', 'package.json'));
+    const linkedPy = trySymlink(path.join(repo, 'shared', 'pyproject.toml'), path.join(repo, 'web', 'pyproject.toml'));
+    if (!linkedPkg || !linkedPy) return; // no symlink permission on this machine
+    const map = repoMapOf(new RepoTree(repo));
+    expect(map.dirs.get('web')!.files).toEqual([]);
+    expect(map.dirs.get('web')!.linked).toEqual(['package.json', 'pyproject.toml']);
+    expect(npmScripts(map).get('web')).toEqual({ dev: 'x' });
+    expect(dirsWith(map, ['pyproject.toml'])).toEqual(['shared']);
+    expect(packageRootOf(map, 'web/src')).toBe('.');
   });
 
   it('keeps an unreadable state apart from absence: a corrupt manifest leaves the map incomplete', () => {

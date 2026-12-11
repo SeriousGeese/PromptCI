@@ -59,6 +59,18 @@ export const MAX_MANIFEST_BYTES = 512 * 1024;
 const MAX_MAP_DIRS = 50_000;
 const MAX_MAP_DEPTH = 32;
 
+/**
+ * Directories never walked: version control, and trees that hold installed
+ * dependencies or caches, never the repository's own packages. A vendored
+ * copy of a third-party package.json there is not a script this repository
+ * defines, and walking them would spend the bound before the real packages.
+ */
+const SKIPPED_DIRS: ReadonlySet<string> = new Set([
+  '.git', 'node_modules', 'bower_components', 'jspm_packages', '.yarn',
+  '.venv', 'venv', '__pycache__', '.tox', '.nox', '.mypy_cache', '.pytest_cache',
+  'Pods', '.gradle', '.cache',
+]);
+
 /** The name and scripts of a package.json. */
 export type NpmManifest = { name?: string; scripts: Record<string, string> };
 
@@ -74,8 +86,14 @@ export type NpmManifestRead = NpmManifest | 'unreadable' | 'unfetched' | 'corrup
 export type MapDir = {
   /** Repo-relative POSIX path, `.` for the root. */
   dir: string;
-  /** The manifest and build file names present, sorted. */
+  /** The manifest and build file names present as regular files, sorted. */
   files: readonly string[];
+  /**
+   * Manifest and build file names present as symbolic links, sorted. Not a
+   * package root on their own (a link may point anywhere); a linked
+   * package.json inside the tree is still read for its scripts.
+   */
+  linked: readonly string[];
   /** The package.json, when `files` has one. */
   npm?: NpmManifestRead;
 };
@@ -139,20 +157,28 @@ const mapCache = new WeakMap<RepoTree, RepoMap>();
 /**
  * The repository map of `tree`, built on first use and shared by every check
  * of the scan (the tree is one per scan). Walks everything under the root but
- * `.git` and `node_modules`; dot directories are walked
- * (`.github/actions/release/package.json` is a package). Links are not
- * followed: one that leaves the repository marks the map `foreign`.
+ * version control and dependency or cache trees ({@link SKIPPED_DIRS}); dot
+ * directories are walked (`.github/actions/release/package.json` is a
+ * package). Links are not followed: one that leaves the repository marks the
+ * map `foreign`.
  */
 export function repoMapOf(tree: RepoTree): RepoMap {
   const cached = mapCache.get(tree);
   if (cached) return cached;
+  const map = buildRepoMap(tree);
+  mapCache.set(tree, map);
+  return map;
+}
+
+/** The walk behind {@link repoMapOf}; the bounds are parameters only so tests can reach them. */
+export function buildRepoMap(tree: RepoTree, bounds = { maxDirs: MAX_MAP_DIRS, maxDepth: MAX_MAP_DEPTH }): RepoMap {
   const dirs = new Map<string, MapDir>();
   const unfetched: string[] = [];
   let incomplete = false;
   let foreign = false;
   const queue: Array<{ dir: string; depth: number }> = [{ dir: '', depth: 0 }];
   for (let next = 0; next < queue.length; next++) {
-    if (next >= MAX_MAP_DIRS) {
+    if (next >= bounds.maxDirs) {
       incomplete = true;
       break;
     }
@@ -162,10 +188,11 @@ export function repoMapOf(tree: RepoTree): RepoMap {
     if (listing === 'unreadable') incomplete = true;
     if (typeof listing === 'string') continue;
     const names = [...listing.keys()].sort();
-    const present = names.filter((n) => MAP_FILES.has(n) && !listing.get(n)!.isDirectory());
-    if (present.length > 0) {
-      const entry: MapDir = { dir: dir || '.', files: present };
-      if (present.includes('package.json')) {
+    const files = names.filter((n) => MAP_FILES.has(n) && listing.get(n)!.isFile());
+    const linked = names.filter((n) => MAP_FILES.has(n) && listing.get(n)!.isSymbolicLink());
+    if (files.length > 0 || linked.length > 0) {
+      const entry: MapDir = { dir: dir || '.', files, linked };
+      if (files.includes('package.json') || linked.includes('package.json')) {
         const npm = readNpmManifest(tree, path.join(abs, 'package.json'));
         if (npm === 'unfetched') unfetched.push(dir || '.');
         else if (npm === 'unreadable' || npm === 'corrupt') incomplete = true;
@@ -173,6 +200,7 @@ export function repoMapOf(tree: RepoTree): RepoMap {
       }
       dirs.set(dir || '.', entry);
     }
+    const present = [...files, ...linked];
     if (present.some((n) => FOREIGN_MANIFESTS.has(n))) foreign = true;
     for (const deno of ['deno.json', 'deno.jsonc']) {
       if (!present.includes(deno)) continue;
@@ -189,19 +217,16 @@ export function repoMapOf(tree: RepoTree): RepoMap {
         else if (target === 'unreadable') incomplete = true;
         continue;
       }
-      if (!item.isDirectory()) continue;
-      if (name === 'node_modules' || name === '.git') continue;
+      if (!item.isDirectory() || SKIPPED_DIRS.has(name)) continue;
       // A directory below the depth bound could hold a manifest nobody read.
-      if (depth >= MAX_MAP_DEPTH) {
+      if (depth >= bounds.maxDepth) {
         incomplete = true;
         continue;
       }
       queue.push({ dir: dir ? `${dir}/${name}` : name, depth: depth + 1 });
     }
   }
-  const map: RepoMap = { dirs, incomplete, foreign, unfetched };
-  mapCache.set(tree, map);
-  return map;
+  return { dirs, incomplete, foreign, unfetched };
 }
 
 // ── Queries ──────────────────────────────────────────────────────────────────
