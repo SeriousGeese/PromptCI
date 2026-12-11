@@ -1676,33 +1676,55 @@ const COMPETING_PAIRS: CompetingPairDef[] = [
  * classes" are compatible conventions for different things.
  */
 function termUse(file: InstructionFile, termRe: RegExp, aboutFiles: boolean): 'rule' | 'mention' | null {
+  if (!termRe.test(file.content)) return null;
+  const roles = sentenceRoles(file.content);
+  const blocks = roles.layer.blocks;
   let found: 'mention' | null = null;
   // "## Zustand" over "Use this for all client state.": the heading names what the first sentence
   // under it chooses.
   let heading: RoledSentence | null = null;
-  for (const s of sentenceRoles(file.content).sentences) {
+  // "Use these libraries:" over "- Zustand": each list item completes the rule.
+  let listLead = false;
+  for (const s of roles.sentences) {
+    const block = blocks[s.block]!;
+    if (block.kind !== 'list-item') listLead = false;
     if (s.role === 'heading') {
       heading = termRe.test(s.text) && termOutsideSpans(s, termRe) ? s : null;
       continue;
     }
     const fromHeading = heading;
     heading = null;
-    if (COMPETING_NO_CLAIM_ROLES.has(s.role) || s.directive?.polarity === 'dont') continue;
-    const named = termRe.test(s.text) && termOutsideSpans(s, termRe);
+    const inList = listLead && block.kind === 'list-item';
+    if (block.kind === 'paragraph' && isRule(s) && s.directive?.polarity !== 'dont' && /:\s*$/.test(s.text)) listLead = true;
+    if (COMPETING_NO_CLAIM_ROLES.has(s.role)) continue;
+    // "Never use Redux; use Zustand": the prohibition's own clause names the term without choosing
+    // it, the clause after it chooses.
+    const from = s.directive?.polarity === 'dont' ? positiveClauseStart(s.text) : 0;
+    if (from < 0) continue;
+    const named = termOutsideSpans(s, termRe, from);
     if (!named && !fromHeading) continue;
     if (aboutFiles && !FILE_NAMING_RE.test(s.text) && !(fromHeading && FILE_NAMING_RE.test(fromHeading.text))) continue;
-    if (isRule(s)) return 'rule';
+    if (isRule(s) || (named && inList)) return 'rule';
     if (named) found = 'mention';
   }
   return found;
 }
 
-const COMPETING_NO_CLAIM_ROLES = new Set(['heading', 'table-cell', 'example', 'reference', 'question']);
-const FILE_NAMING_RE = /\b(?:file\s*names?|filenames?|files?|director(?:y|ies)|folders?|paths?)\b/i;
+/** Where the clause after a prohibition starts ("; use …", ", but use …", "instead, …"), or -1. */
+function positiveClauseStart(text: string): number {
+  const m = /;\s*|,?\s+(?:but|instead)\b,?\s*|,\s*(?=(?:use|prefer|choose|pick)\b)/i.exec(text);
+  if (!m) return -1;
+  const start = m.index + m[0].length;
+  return /\b(?:not|never|don['’]?t|avoid|no)\b/i.test(text.slice(start)) ? -1 : start;
+}
 
-/** Whether `termRe` matches `s.text` somewhere outside its code spans, quotations and link text. */
-function termOutsideSpans(s: RoledSentence, termRe: RegExp): boolean {
+const COMPETING_NO_CLAIM_ROLES = new Set(['heading', 'table-cell', 'example', 'reference', 'question']);
+const FILE_NAMING_RE = /\b(?:file\s*names?|filenames?|files?|director(?:y|ies)|folders?|file\s+paths?)\b/i;
+
+/** Whether `termRe` matches `s.text` at or after `from`, outside its code spans, quotations and link text. */
+function termOutsideSpans(s: RoledSentence, termRe: RegExp, from = 0): boolean {
   const re = new RegExp(termRe.source, 'gi');
+  re.lastIndex = from;
   const spans = [...s.codeSpans, ...s.quoteSpans, ...s.linkSpans];
   for (let m = re.exec(s.text); m; m = re.exec(s.text)) {
     const start = m.index;

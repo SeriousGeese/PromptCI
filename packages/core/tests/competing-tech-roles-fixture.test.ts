@@ -56,4 +56,32 @@ describe('competing tech per sentence (#412)', () => {
     ]);
     expect(clash).toHaveLength(1);
   });
+
+  it('reads the positive clause of a prohibition', () => {
+    const issues = detectCompetingTechConflicts([
+      file('/repo/AGENTS.md', 'Never use Redux; use Zustand for state.\n'),
+      file('/repo/web/AGENTS.md', 'Use Redux for state.\n'),
+    ]);
+    expect(issues).toHaveLength(1);
+  });
+
+  it('reads list items under a rule that ends in a colon', () => {
+    const issues = detectCompetingTechConflicts([
+      file('/repo/AGENTS.md', 'Use these libraries:\n\n- Zustand\n'),
+      file('/repo/web/AGENTS.md', 'Use these libraries:\n\n- Redux\n'),
+    ]);
+    expect(issues).toHaveLength(1);
+  });
+
+  it('pairs named and default exports', () => {
+    expect(detectCompetingTechConflicts([file('/repo/AGENTS.md', 'Use named exports.\n'), file('/repo/web/AGENTS.md', 'Use default exports.\n')])).toHaveLength(1);
+  });
+
+  it('does not read URL paths as file naming', () => {
+    const issues = detectCompetingTechConflicts([
+      file('/repo/AGENTS.md', 'Use kebab-case for URL paths.\n'),
+      file('/repo/web/AGENTS.md', 'Use PascalCase for component files.\n'),
+    ]);
+    expect(issues).toEqual([]);
+  });
 });

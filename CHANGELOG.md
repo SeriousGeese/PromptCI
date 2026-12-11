@@ -19,6 +19,10 @@ into the GitHub release notes when you publish, then move them under that versio
   examples, references and prohibitions ("Do not add Zustand stores") do not choose a technology;
   a heading still lends its term to the rule under it. A file-naming pair needs both sentences to
   be about files ("kebab-case files" and "PascalCase classes" do not clash). At least one side must
+  still be a rule; the clause after a prohibition ("Never use Redux; use Zustand") and list items
+  under a rule ending in a colon still choose. On the precision corpus the check reports no
+  findings on the train sets instead of 1 and 1 on the holdout set instead of 4, none of them
+  labelled right.
   still be a rule. On the precision corpus the check reports no findings instead of 1 on the train
   sets and 4 on the holdout set, none of them labelled right.
 - **"Do not edit" header needs a header (#412).** The do-not-edit and misleading auto-generated
