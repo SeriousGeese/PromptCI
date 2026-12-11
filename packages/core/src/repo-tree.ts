@@ -281,10 +281,17 @@ export class RepoTree {
    * (one small in-root file), so git's metadata is read only for a file that
    * looks like a stub. An entry from a caller's inventory is never a stub.
    */
-  private linkStub(entry: TreeEntry, entryPath: string): string | undefined {
+  private linkStub(entry: TreeEntry, entryPath: string, finalIn?: string): string | undefined {
     if (INVENTORY_ENTRIES.has(entry) || typeof entry.isFile !== 'function' || !entry.isFile()) return undefined;
     const target = readLinkStub(entryPath);
     if (target === undefined) return undefined;
+    // A file at the END of a path (#410) is asked about only when its text names something in
+    // the root, or a place outside it (refused as a link would be): an ordinary one-line file
+    // (a compact package.json) never reaches git's metadata, which may sit above the root.
+    if (finalIn !== undefined) {
+      const landing = this.linkTargetWithinRoot(finalIn, target);
+      if (landing !== null && this.lookup(path.relative(this.root, landing)).state === 'missing') return undefined;
+    }
     return this.gitSymlinks().isSymlink(this.relative(entryPath)) ? target : undefined;
   }
 
@@ -321,8 +328,9 @@ export class RepoTree {
         const entryPath = path.join(dir, name);
         // A committed link checked out without symlink support is a small file holding its target.
         // Only asked where the path goes on below the file, which would otherwise be missing.
-        const stub = (i < parts.length - 1 || options.followLinkedFile === true) && !entry.isSymbolicLink()
-          ? this.linkStub(entry, entryPath)
+        const last = i === parts.length - 1;
+        const stub = (!last || options.followLinkedFile === true) && !entry.isSymbolicLink()
+          ? this.linkStub(entry, entryPath, last ? dir : undefined)
           : undefined;
         if (entry.isSymbolicLink() || stub !== undefined) {
           let link: string;
