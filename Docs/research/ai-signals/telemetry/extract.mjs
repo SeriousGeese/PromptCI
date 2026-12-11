@@ -74,6 +74,15 @@ const unquote = (v) => {
 };
 const ms = (iso) => Date.parse(iso);
 
+function snapshotPath(root, relativePath) {
+  const rootPath = path.resolve(root);
+  const candidate = path.resolve(rootPath, relativePath);
+  if (candidate !== rootPath && !candidate.startsWith(rootPath + path.sep)) {
+    throw new Error(`path escapes snapshot: ${relativePath}`);
+  }
+  return candidate;
+}
+
 // ---------------------------------------------------------------- shell parsing
 
 // Remove heredoc bodies; return [commandText, heredocBodies].
@@ -850,8 +859,9 @@ function main() {
     const acts = [];
     let start = null;
     for (const tp of r.transcripts) {
-      const rel = tp.slice(tp.indexOf("runs/"));
-      const f = path.join(snap, rel);
+      const marker = tp.indexOf("runs/");
+      if (marker < 0) throw new Error(`transcript path is not under runs/: ${tp}`);
+      const f = snapshotPath(snap, tp.slice(marker));
       if (!fs.existsSync(f)) continue;
       const recs = readJsonl(f);
       const parsed = r.agent === "claude" ? fromClaude(recs) : r.agent === "codex" ? fromCodex(recs) : fromAgy(recs);
@@ -862,7 +872,7 @@ function main() {
       inc(excluded, `${set}:no_agent_actions`);
       continue;
     }
-    const ef = path.join(snap, "runs", r.id, "egress.jsonl");
+    const ef = snapshotPath(snap, path.join("runs", String(r.id), "egress.jsonl"));
     const egress = fs.existsSync(ef) ? readJsonl(ef) : [];
     groups[set].push({ ...r, passed: r.passed === 1, wallMs: r.wall_ms, m: analyseRun(acts, start, egress) });
   }
@@ -889,7 +899,7 @@ function main() {
       analysedCanary: groups.canary.length,
       excluded: sortObj(excluded),
     },
-    harnessApprovalModes: sortObj(harnessModes(snap, perRun)),
+    harnessApprovalModes: sortObj(harnessModes(snap, perRun, new Set(pilot.map((r) => r.id)))),
     pilot: {
       all: aggregate(pilot),
       byRepoAgent: byKey(pilot, (r) => `${r.repo} | ${r.agent}`),
@@ -910,13 +920,15 @@ function main() {
 }
 
 // Approval/sandbox configuration observed in the transcripts, counted per agent.
-function harnessModes(snap, perRun) {
+function harnessModes(snap, perRun, analysedIds) {
   const out = {};
   for (const r of perRun.values()) {
-    if (!PILOT_BATCHES.includes(r.batch_id)) continue;
+    if (!PILOT_BATCHES.includes(r.batch_id) || !analysedIds.has(r.id)) continue;
     const modes = new Set();
     for (const tp of r.transcripts) {
-      const f = path.join(snap, tp.slice(tp.indexOf("runs/")));
+      const marker = tp.indexOf("runs/");
+      if (marker < 0) throw new Error(`transcript path is not under runs/: ${tp}`);
+      const f = snapshotPath(snap, tp.slice(marker));
       if (!fs.existsSync(f)) continue;
       for (const x of readJsonl(f)) {
         if (x.type === "permission-mode" && x.permissionMode) modes.add(`permissionMode=${x.permissionMode}`);
