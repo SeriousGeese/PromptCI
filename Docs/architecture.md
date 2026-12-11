@@ -58,6 +58,12 @@ the directories its lead-in, heading, enclosing list items or table name. A cand
 command only when the map confirms it (that directory defines the script, or holds the file), and
 text that says the command runs at the repository root overrides every candidate.
 
+Detectors that compare or judge instruction text across files read it through the load model
+(`packages/core/src/load-model.ts`), built once per scan. For each agent and working directory,
+the load model records which files are in context, why each one is there, and how closely two
+spans of text are ever loaded together. [load-model.md](load-model.md) covers its types, the
+documented per-tool rules it encodes, and the co-load level each check uses.
+
 The CLI (`packages/cli`) is a Commander wrapper over `@promptci/core`, bundled into a single
 `dist/cli.cjs` with esbuild.
 
