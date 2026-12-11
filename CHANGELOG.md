@@ -14,6 +14,13 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Competing technologies read sentence roles (#412).** A term now counts only in a sentence that
+  makes a claim, outside code spans, quotations and link text. Headings alone, table cells,
+  examples, references and prohibitions ("Do not add Zustand stores") do not choose a technology;
+  a heading still lends its term to the rule under it. A file-naming pair needs both sentences to
+  be about files ("kebab-case files" and "PascalCase classes" do not clash). At least one side must
+  still be a rule. On the precision corpus the check reports no findings instead of 1 on the train
+  sets and 4 on the holdout set, none of them labelled right.
 - **"Do not edit" header needs a header (#412).** The do-not-edit and misleading auto-generated
   header checks now count "do not edit / modify / change" only as a header about the file: inside
   an HTML comment, or followed by nothing but "this file", "manually", "by hand" or punctuation in
