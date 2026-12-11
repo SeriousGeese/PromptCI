@@ -14,6 +14,8 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **A one-letter shell variable is a template-slot git ref (#412).** `…/r.git@$X` is read as a pin
+  the reader fills in, like `@${REV}`, instead of an unpinned branch.
 - **Negative-instruction ratio counts rule sentences (#412).** The negative-overload hint keeps its
   definition (more than 40% of at least 8 directives are prohibitions) but counts directives from
   the sentence-role layer: only rule sentences count, and a rule's polarity is its leading verb's.

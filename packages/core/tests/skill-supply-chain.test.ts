@@ -613,10 +613,18 @@ describe('unpinned-remote-dep', () => {
     ['a <placeholder> revision', 'uv run --with "tool @ git+https://github.com/o/r@<tool-revision>" python x.py'],
     ['a {{ template }} ref', 'pip install git+https://github.com/o/r.git@{{ rev }}'],
     ['a ${VAR} ref', 'pip install git+https://github.com/o/r.git@${TOOL_REV}'],
+    // #433 review: a one-letter shell variable is a slot too.
+    ['a one-letter $X ref', 'pip install git+https://github.com/o/r.git@$X'],
   ])('does not flag %s', (_label, command) => {
     const dir = repo();
     skill(dir, ['```bash', command, '```']);
     expect(scanRepo(dir)).toEqual([]);
+  });
+
+  it.each(['$X-main', '$Xfoo/', '$X.', '$1', '$x'])('still flags a ref that only starts like a shell variable: %s (#433 review)', (ref) => {
+    const dir = repo();
+    skill(dir, ['```bash', `pip install git+https://github.com/o/r.git@${ref}`, '```']);
+    expect(only(scanRepo(dir), 'unpinned-remote-dep').severity).toBe('warning');
   });
 
   it('only reads commands from code, not prose', () => {
