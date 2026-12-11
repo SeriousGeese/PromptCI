@@ -25,19 +25,51 @@ function gitZ(args: string[], cwd: string): string[] {
     .filter((s) => s !== '');
 }
 
-async function readCapped(root: string, rel: string): Promise<string | undefined> {
+/** A file's text, or why it was not read: a link (its target may sit outside the checkout), over the size cap, or unreadable. */
+async function readCapped(root: string, rel: string): Promise<{ text: string } | { skipped: string }> {
   const abs = path.join(root, ...rel.split('/'));
   try {
     const stat = await fs.lstat(abs);
-    // A link is not followed: its target may sit outside the checkout.
-    if (!stat.isFile() || stat.size > GATE_MAX_FILE_BYTES) return undefined;
-    return await fs.readFile(abs, 'utf8');
-  } catch {
-    return undefined;
+    if (stat.isSymbolicLink()) return { skipped: 'it is a symbolic link, which is not followed' };
+    if (!stat.isFile()) return { skipped: 'it is not a regular file' };
+    if (stat.size > GATE_MAX_FILE_BYTES) return { skipped: `it is over ${GATE_MAX_FILE_BYTES} bytes` };
+    return { text: await fs.readFile(abs, 'utf8') };
+  } catch (err) {
+    return { skipped: `it could not be read (${err instanceof Error ? err.message.split('\n')[0] : String(err)})` };
   }
 }
 
 export type BrokenReferenceCheck = { findings: InstructionChangeFinding[] };
+
+/**
+ * A part of the check that could not run. Listed for a reviewer and, like a file the scans
+ * cannot read, not a regression: only a check that could not run at all fails the run
+ * (see `brokenReferencesFailed`).
+ */
+function gap(where: string, why: string): InstructionChangeFinding {
+  return {
+    id: `incomplete:broken-references:${where}`,
+    kind: 'incomplete',
+    severity: 'warning',
+    blocking: false,
+    title: 'Part of this change could not be checked for broken references',
+    path: where,
+    detail: `${where} was not read, so references in it to deleted or renamed files and removed scripts were not checked: ${why}.`,
+  };
+}
+
+/** The finding for a broken-references check that could not run at all: blocking, so the run fails closed. */
+export function brokenReferencesFailed(why: string): InstructionChangeFinding {
+  return {
+    id: 'incomplete:broken-references',
+    kind: 'incomplete',
+    severity: 'warning',
+    blocking: true,
+    title: 'References to deleted or renamed files could not be checked',
+    path: '',
+    detail: `The broken-references check did not run (${why}), so this change was not checked for references it breaks.`,
+  };
+}
 
 /**
  * The broken-references findings between `baseCommit` (checked out at `baseRoot`) and the
@@ -73,10 +105,12 @@ export async function checkBrokenReferences(
       i += 2;
     }
   }
+  const deletedSet = new Set(deleted);
+  const gaps: InstructionChangeFinding[] = [];
   const basePaths = gitZ(['ls-tree', '-r', '-z', '--name-only', '--full-tree', baseCommit], repoRoot);
   const headPaths = headCommit
     ? gitZ(['ls-tree', '-r', '-z', '--name-only', '--full-tree', headCommit], repoRoot)
-    : gitZ(['ls-files', '-z', '--cached', '--others', '--exclude-standard'], repoRoot).filter((p) => !deleted.includes(p));
+    : gitZ(['ls-files', '-z', '--cached', '--others', '--exclude-standard'], repoRoot).filter((p) => !deletedSet.has(p));
   const headSet = new Set(headPaths);
   const baseSet = new Set(basePaths);
 
@@ -96,26 +130,41 @@ export async function checkBrokenReferences(
   for (const p of [...prose].sort()) {
     const b = baseSet.has(p) ? await readCapped(baseRoot, p) : undefined;
     const h = headSet.has(p) ? await readCapped(headRoot, p) : undefined;
-    if (b !== undefined && h !== undefined && b === h) unchanged.push({ path: p, content: h });
+    // Only the head side carries references; a base file that was not read just counts as changed.
+    if (h && 'skipped' in h) gaps.push(gap(p, h.skipped));
+    const bt = b && 'text' in b ? b.text : undefined;
+    const ht = h && 'text' in h ? h.text : undefined;
+    if (bt !== undefined && ht !== undefined && bt === ht) unchanged.push({ path: p, content: ht });
     else {
-      if (b !== undefined) base.push({ path: p, content: b });
-      if (h !== undefined) head.push({ path: p, content: h });
+      if (bt !== undefined) base.push({ path: p, content: bt });
+      if (ht !== undefined) head.push({ path: p, content: ht });
     }
   }
   const manifests = { base: [] as GateFile[], head: [] as GateFile[] };
-  for (const p of headPaths.filter((x) => MANIFEST_RE.test(x) && !/(?:^|\/)node_modules\//.test(x)).sort().slice(0, MAX_HEAD_MANIFESTS)) {
+  const headManifests = headPaths.filter((x) => MANIFEST_RE.test(x) && !/(?:^|\/)node_modules\//.test(x)).sort();
+  if (headManifests.length > MAX_HEAD_MANIFESTS) {
+    gaps.push(gap(headManifests[MAX_HEAD_MANIFESTS]!, `only the first ${MAX_HEAD_MANIFESTS} manifests are read, so a script defined past them could read as removed`));
+  }
+  for (const p of headManifests.slice(0, MAX_HEAD_MANIFESTS)) {
     const h = await readCapped(headRoot, p);
-    if (h !== undefined) manifests.head.push({ path: p, content: h });
+    if ('text' in h) manifests.head.push({ path: p, content: h.text });
+    else if (changed.has(p)) gaps.push(gap(p, h.skipped));
   }
   for (const p of [...changed].filter((x) => MANIFEST_RE.test(x) && baseSet.has(x)).sort()) {
     const b = await readCapped(baseRoot, p);
-    if (b !== undefined) manifests.base.push({ path: p, content: b });
+    if ('text' in b) manifests.base.push({ path: p, content: b.text });
+    else gaps.push(gap(p, b.skipped));
   }
 
   const report = diffInstructionChanges({ base, head, unchanged, deleted, renamed, headPaths, manifests });
   return {
-    findings: report.findings.filter(
-      (f) => f.kind === 'broken-reference' || f.kind === 'removed-command' || (f.kind === 'incomplete' && /broken references|removed scripts|deleted or renamed|scripts were removed/.test(f.detail)),
-    ),
+    findings: [
+      ...report.findings.filter((f) => f.kind === 'broken-reference' || f.kind === 'removed-command'),
+      // The gate's own gaps in this section (a manifest that is not valid JSON, a cap): listed, not a regression.
+      ...report.findings
+        .filter((f) => f.kind === 'incomplete' && /broken references|removed scripts|deleted or renamed|scripts were removed/.test(f.detail))
+        .map((f) => ({ ...f, blocking: false })),
+      ...gaps,
+    ],
   };
 }

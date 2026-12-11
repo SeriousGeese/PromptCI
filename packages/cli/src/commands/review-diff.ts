@@ -6,7 +6,7 @@ import { scan, filterNewIssues, createBaseline } from '@promptci/core';
 import type { IssueSeverity, PromptCiIssue } from '@promptci/core';
 import { loadConfig, type CliConfig } from '../config.js';
 import { meetsThreshold } from '../summary.js';
-import { checkBrokenReferences } from './review-diff-gate.js';
+import { checkBrokenReferences, brokenReferencesFailed } from './review-diff-gate.js';
 import type { BrokenReferenceCheck } from './review-diff-gate.js';
 
 const SEVERITY_VALUES: IssueSeverity[] = ['info', 'warning', 'high', 'critical'];
@@ -238,8 +238,9 @@ export async function runReviewDiff(options: ReviewDiffOptions): Promise<void> {
     try {
       broken = await checkBrokenReferences(repoRoot, baseCommit, headCommit, baseWorktree, headCommit ? headWorktree : repoRoot);
     } catch (err) {
-      const why = err instanceof Error ? err.message.split('\n')[0] : String(err);
-      console.error(`Note: references to deleted or renamed files were not checked (${why}).`);
+      // Fail closed: a check that could not run is a blocking finding, not a silent pass.
+      const why = err instanceof Error ? (err.message.split('\n')[0] ?? 'unknown error') : String(err);
+      broken = { findings: [brokenReferencesFailed(why)] };
     }
     const brokenFindings = broken?.findings ?? [];
     const blockingBroken = brokenFindings.filter((f) => f.blocking);
@@ -368,7 +369,7 @@ export async function runReviewDiff(options: ReviewDiffOptions): Promise<void> {
         for (const f of brokenFindings) {
           const where = `${f.path}${f.line !== undefined ? `:${f.line}` : ''}`;
           const label = f.blocking ? '\x1b[31mBLOCKING\x1b[0m' : '\x1b[33mREVIEW\x1b[0m';
-          console.log(`  - ${label}: ${f.title} (${where})`);
+          console.log(`  - ${label}: ${f.title}${where ? ` (${where})` : ''}`);
           console.log(`    ${f.detail}`);
         }
       }

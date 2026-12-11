@@ -19,13 +19,17 @@
  *    renames, and commands it names whose package script, Makefile target or justfile recipe
  *    the PR removes (`brokenReferences`, `removedCommands`; #397, see pr-broken-references.ts).
  *    Only references that resolved on the base ref and do not on the head ref count. A link,
- *    an import or a skill's own bundled file blocks; a code-span path, a layout entry and
- *    anything in sample text (a fence, an indented block, an HTML comment) is reported for a
- *    person to read. A rename carries the new path and, when every occurrence can be rewritten
- *    exactly, `fixEdits`. The section runs only when the caller passes `deleted`, `renamed` or
- *    `manifests`; reference suppressions in the head text are read as the detectors read them.
+ *    a live `@path` import or a skill's own bundled file blocks; an `@path` mention, a
+ *    code-span path, a layout entry and any reference in sample text (a fence, an indented
+ *    block, an HTML comment) is reported for a person to read. A removed command blocks,
+ *    shell fence included (a fenced command is the instruction), unless it sits in an HTML
+ *    comment or an indented block. A rename carries the new path and, when every occurrence
+ *    can be rewritten exactly, `fixEdits`. The section runs only when the caller passes
+ *    `deleted`, `renamed` or `manifests`. Unlike the rest of the gate, it reads the head text
+ *    the way the detectors do, so how the head frames a reference (as sample text) can make it
+ *    advisory.
  *
- * Nothing in the head can quiet it: it reads no `promptci-ignore` annotation and no
+ * Outside that section nothing in the head can quiet the gate: it reads no `promptci-ignore` annotation and no
  * config, and text the head frames as documentation (a fence, quotes, "for example")
  * lowers an injection's severity but never makes it pass. The caller passes CODEOWNERS
  * from the BASE ref. Whatever the gate cannot evaluate (an unparseable config, a file
@@ -1708,6 +1712,7 @@ export function diffInstructionChanges(input: InstructionChangeInput): Instructi
     link: 'link',
     import: 'import',
     'skill-file': "reference to the skill's own file",
+    mention: 'path in an @ mention',
     'code-span': 'path in a code span',
     layout: 'path in a layout list',
   };

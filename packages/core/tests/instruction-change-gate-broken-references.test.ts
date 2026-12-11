@@ -107,6 +107,20 @@ describe('diffInstructionChanges: broken references (#397)', () => {
     expect(single.findings[0]!.fixEdits).toEqual([{ filePath: 'docs/AGENTS.md', line: 1, find: '](./api/old.md#auth)', replace: '](./api/v2/new.md#auth)' }]);
   });
 
+  it('blocks on a live @ import in CLAUDE.md; an @ mention in AGENTS.md is advisory', () => {
+    const base = tree({ 'CLAUDE.md': '@docs/guide.md\n', 'AGENTS.md': 'See @docs/guide.md for more.\n', 'docs/guide.md': 'x\n' });
+    const head = tree({ 'CLAUDE.md': base.get('CLAUDE.md')!, 'AGENTS.md': base.get('AGENTS.md')!, 'docs/other.md': 'x\n' });
+    const report = diffInstructionChanges(pr(base, head));
+    expect(report.brokenReferences.map((b) => [b.path, b.form])).toEqual([
+      ['AGENTS.md', 'mention'],
+      ['CLAUDE.md', 'import'],
+    ]);
+    expect(summary(pr(base, head))).toEqual([
+      'broken-reference advisory AGENTS.md:1 Reference to a deleted file: docs/guide.md',
+      'broken-reference blocking CLAUDE.md:1 Reference to a deleted file: docs/guide.md',
+    ]);
+  });
+
   it('does not report a reference already broken on the base ref', () => {
     // docs/gone.md never existed; the PR deletes something else.
     const base = tree({ 'AGENTS.md': 'Read [this](docs/gone.md).\n', 'docs/other.md': 'x\n' });

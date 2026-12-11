@@ -98,8 +98,9 @@ into the GitHub release notes when you publish, then move them under that versio
   file on the head ref that resolved to a file the change deletes or renames, and a command whose
   package script, Makefile target or justfile recipe the change removes. Only references that
   resolved on the base ref and not on the head ref count. A rename carries the new path and, when
-  every occurrence can be rewritten exactly, `fixEdits`. Links, imports, skill files and commands
-  block; code-span paths, layout entries and sample text are for a person to read. `promptci
+  every occurrence can be rewritten exactly, `fixEdits`. Links, live `@path` imports, skill files
+  and commands block; `@path` mentions, code-span paths, layout entries and sample text are for a
+  person to read. `promptci
   review-diff` now runs it (JSON `brokenReferences`), and a blocking one fails
   `--fail-on-regression`. `diffInstructionChanges`, `InstructionChangeInput`,
   `InstructionChangeReport`, `InstructionChangeFinding`, `GateFile` and `GATE_MAX_FILE_BYTES` move

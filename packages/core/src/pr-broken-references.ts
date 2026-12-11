@@ -57,8 +57,8 @@ import { hasTemplateSegment } from './reference-context.js';
 type TextFile = { path: string; content: string };
 type Gap = { path?: string; reason: string };
 
-/** How a reference is written. Links, imports and a skill's own bundled files are followed by tools; the rest are prose. */
-export type BrokenReferenceForm = 'link' | 'import' | 'skill-file' | 'code-span' | 'layout';
+/** How a reference is written. Links, live `@path` imports and a skill's own bundled files are followed by tools; the rest (an `@path` mention in a file no tool imports from, a code span, a layout entry) are prose. */
+export type BrokenReferenceForm = 'link' | 'import' | 'skill-file' | 'mention' | 'code-span' | 'layout';
 
 export type BrokenReference = {
   /** The instruction file on the head ref that makes the reference. */
@@ -247,7 +247,7 @@ function occurrencesIn(file: TextFile, isSkill: boolean): Occurrence[] {
     if (!bareName && candidates.length === 0) continue;
     const form: BrokenReferenceForm =
       // A directory code span (`src/api/`) carries no codeSpan flag; its evidence is the span.
-      r.importLine || r.atRef ? 'import' : r.codeSpan || r.evidence.startsWith('`') ? 'code-span' : r.linkRaw !== undefined || r.evidence.startsWith('[') ? 'link' : 'layout';
+      r.importLine ? 'import' : r.atRef ? 'mention' : r.codeSpan || r.evidence.startsWith('`') ? 'code-span' : r.linkRaw !== undefined || r.evidence.startsWith('[') ? 'link' : 'layout';
     const text = lineAt(r.line);
     const inExample = r.inCodeContext === true || example[r.line - 1] === true;
     let rewrite: Occurrence['rewrite'];
@@ -266,7 +266,7 @@ function occurrencesIn(file: TextFile, isSkill: boolean): Occurrence[] {
       if (written.slice(at.length) === r.ref) {
         rewrite = (fresh) => (PLAIN_PATH_RE.test(fresh) && once(text, `\`${written}\``) ? { find: `\`${written}\``, replace: `\`${at}${fresh}\`` } : undefined);
       }
-    } else if (form === 'import') {
+    } else if (form === 'import' || form === 'mention') {
       const find = `@${r.ref}`;
       rewrite = (fresh) => {
         if (!PLAIN_PATH_RE.test(fresh) || !once(text, find)) return undefined;
@@ -275,7 +275,7 @@ function occurrencesIn(file: TextFile, isSkill: boolean): Occurrence[] {
         return after === undefined || /[\s,;:)\]'"`]/.test(after) ? { find, replace: `@${fresh}` } : undefined;
       };
     }
-    out.push({ file: file.path, fileDir, line: r.line, ref, form, candidates, bareName, directory, prose: form === 'code-span' || form === 'layout', inExample, rewrite });
+    out.push({ file: file.path, fileDir, line: r.line, ref, form, candidates, bareName, directory, prose: form === 'mention' || form === 'code-span' || form === 'layout', inExample, rewrite });
   }
   return out;
 }

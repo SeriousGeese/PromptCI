@@ -516,8 +516,8 @@ From `git diff --name-status -M` it takes the files the change deletes or rename
 manifests it changes the package scripts, Makefile targets and justfile recipes it removes. It
 then reads every instruction file, skill and rules file on the head side and reports:
 
-- a reference to a deleted or renamed file: a Markdown link, an `@path` import, a path in a code
-  span or a layout list, or a file a skill bundles (`scripts/fill.py` in a SKILL.md), resolved the
+- a reference to a deleted or renamed file: a Markdown link, an `@path` import or mention, a
+  path in a code span or a layout list, or a file a skill bundles (`scripts/fill.py` in a SKILL.md), resolved the
   way the scan resolves it (from the file's own directory, then the repository root; a bare name in
   a code span by that name anywhere);
 - a command that runs a removed script, target or recipe (`pnpm verify`, `npm run docs`,
@@ -528,10 +528,14 @@ reference that was already broken is left to the scan. For a rename, the finding
 and, when every occurrence in the file can be rewritten exactly, carries `fixEdits` that re-point
 it. The JSON output lists them under `brokenReferences`.
 
-A link, an import, a skill's own bundled file and a command count as a regression under
-`--fail-on-regression` (`"blocking": true`). A path in a code span or a layout list, and anything
-in sample text (a code fence, an indented block, an HTML comment), is listed for a person to read
-and does not fail the run. The same break can also appear among the new issues, as a new
+A link, a live `@path` import (in a file whose tool loads imports, such as `CLAUDE.md`), a
+skill's own bundled file and a command count as a regression under `--fail-on-regression`
+(`"blocking": true`). A command in a shell fence counts too, since the fence is the instruction.
+An `@path` mention elsewhere, a path in a code span or a layout list, and any reference in sample
+text (a code fence, an indented block, an HTML comment) is listed for a person to read and does not
+fail the run. A file the check could not read (a link, over the size cap, a manifest that is not
+valid JSON) is listed as `incomplete` and does not fail the run either; if the check cannot run at
+all, that is a blocking `incomplete` entry and the run fails. The same break can also appear among the new issues, as a new
 dead-reference or command-validity finding from the scan.
 
 Not read: `pyproject.toml` scripts, commands that pick another package or directory (`--filter`,
