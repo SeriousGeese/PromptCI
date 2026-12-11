@@ -1,0 +1,23 @@
+{
+  "name": "spring-framework",
+  "set": "fresh4",
+  "url": "https://github.com/spring-projects/spring-framework",
+  "commit": "c4ba29fd168efee91a5640c32604ee53363c071f",
+  "labels": [
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "missing-context-ab871bb8d5f1",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok"
+    }
+  ]
+}

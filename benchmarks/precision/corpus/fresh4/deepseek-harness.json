@@ -1,0 +1,163 @@
+{
+  "name": "deepseek-harness",
+  "set": "fresh4",
+  "url": "https://github.com/deepseek-ai/deepseek-harness",
+  "commit": "741a7ae1a55f760398cf93ae3fd9dbd97cb07e90",
+  "labels": [
+    {
+      "id": "loader-claude-agents-md-not-read-98ebfe860c26",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-7438c908f054",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-aa0966a2bf89",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-66b5476cdcb0",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-507858a4a298",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-465605bc4f13",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-fe37cbd39b76",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-600000eb871f",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-e7239df9dadf",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-01876927711e",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-74725349b868",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-f3ab18234ae3",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-b2d3e5d96bbe",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-494649e18b65",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-bc93664887a8",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-3796c15b6b39",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-d0cc4c035536",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-1b607d04b19c",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "context-bloat-file-c379f2db0ff3",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-c24fa2d03b47",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-total",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "cmd-validity-49055e3a719b",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "missing-context-ab871bb8d5f1",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-845cf2d1ba4a",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-240806c8284f",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-df1e65bab861",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "dead-ref-6b16aaf9be82",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "prompt-cache-large-table-88f6c0b593ba",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "buried-critical-8612715b603d",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    }
+  ]
+}

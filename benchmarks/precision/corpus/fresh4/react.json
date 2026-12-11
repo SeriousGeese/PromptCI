@@ -1,0 +1,43 @@
+{
+  "name": "react",
+  "set": "fresh4",
+  "url": "https://github.com/react/react",
+  "commit": "d1a08db8453db70462bb43f156b2b34203d45ca3",
+  "labels": [
+    {
+      "id": "context-bloat-file-d0d23ed3903a",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "cmd-validity-c648243cfd75",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "missing-context-57a2b147e686",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "manifest-missing-script:compiler/CLAUDE.md:snap",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "per-file-behavioral-gap-0645a6578504",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ci-align-b12cf14b5fc6",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    }
+  ]
+}
