@@ -61,17 +61,19 @@ const CORPUS_DIR = path.join(PROMPTCI_ROOT, 'benchmarks/precision/corpus');
 const byStr = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const uniqSorted = (xs) => [...new Set(xs)].sort(byStr);
 const lines = (text) => text.replace(/^\uFEFF/, '').split(/\r?\n/);
+const isEnoent = (error) => error !== null && typeof error === 'object' && 'code' in error && error.code === 'ENOENT';
 function readText(abs) {
   try {
     const buf = fs.readFileSync(abs);
     if (buf.subarray(0, 512).includes(0)) return null; // binary
     return buf.toString('utf8');
-  } catch {
-    return null;
+  } catch (error) {
+    if (isEnoent(error)) return null;
+    throw error;
   }
 }
 const isFile = (abs) => {
-  try { return fs.statSync(abs).isFile(); } catch { return false; }
+  try { return fs.statSync(abs).isFile(); } catch (error) { if (isEnoent(error)) return false; throw error; }
 };
 
 /** Every file under root, repo-relative POSIX, sorted; `skipDir(name)` prunes. */
@@ -83,8 +85,9 @@ function walk(root, skipDir) {
     let entries;
     try {
       entries = fs.readdirSync(path.join(root, rel), { withFileTypes: true });
-    } catch {
-      continue;
+    } catch (error) {
+      if (isEnoent(error)) continue;
+      throw error;
     }
     for (const e of entries) {
       const r = rel ? `${rel}/${e.name}` : e.name;
@@ -187,7 +190,7 @@ function discoverInstructionFiles(repo, allFiles) {
   for (const rel of [...picked].sort(byStr)) {
     const abs = path.join(repo, rel);
     let size;
-    try { size = fs.statSync(abs).size; } catch { continue; }
+    try { size = fs.statSync(abs).size; } catch (error) { if (isEnoent(error)) continue; throw error; }
     if (size > MAX_FILE_SIZE) continue;
     const text = readText(abs);
     if (text === null) continue;
