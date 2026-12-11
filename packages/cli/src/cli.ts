@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { Command } from 'commander';
-import { runScan } from './commands/scan.js';
+import { Command, Option } from 'commander';
+import { runScan, FORMAT_VALUES, SEVERITY_VALUES } from './commands/scan.js';
 import { runScore } from './commands/score.js';
 import { runInit } from './commands/init.js';
 import { runFix } from './commands/fix.js';
@@ -42,9 +42,11 @@ program
   .description('Scan instruction files and generate a health report')
   .option('--path <dir>', 'target directory to scan (default: current directory)')
   .option('--json', 'print JSON report to stdout (report files are still written: to .promptci/, or to the --output paths)')
-  .option(
-    '--format <format>',
-    'output format for stdout and the extra report file: json or sarif (default: human-readable summary; markdown/JSON reports are always written)',
+  .addOption(
+    new Option(
+      '--format <format>',
+      'output format for stdout and the extra report file: json or sarif (default: human-readable summary; markdown/JSON reports are always written)',
+    ).choices(FORMAT_VALUES),
   )
   .option(
     '--output <file>',
@@ -54,15 +56,19 @@ program
     '--json-output <file>',
     'write the JSON report to this path (default: <output>.json with --output, else .promptci/report.json)',
   )
-  .option(
-    '--fail-on <severity>',
-    'exit non-zero if any issue meets or exceeds this severity (info|warning|high|critical)',
+  .addOption(
+    new Option(
+      '--fail-on <severity>',
+      'exit non-zero if any issue meets or exceeds this severity (info|warning|high|critical)',
+    ).choices(SEVERITY_VALUES),
   )
   .option('--baseline <path>', 'load baseline from file (relative to scan path)')
   .option('--update-baseline', 'run scan and write result as the new baseline')
-  .option(
-    '--fail-on-new <severity>',
-    'exit non-zero only if NEW issues (not in baseline) meet this threshold; requires --baseline',
+  .addOption(
+    new Option(
+      '--fail-on-new <severity>',
+      'exit non-zero only if NEW issues (not in baseline) meet this threshold; requires --baseline',
+    ).choices(SEVERITY_VALUES),
   )
   .option('--fail-on-budget', 'exit non-zero if any context bloat issue is found')
   .option('--context-budget <chars>', 'override total context budget (in characters)')
@@ -156,9 +162,11 @@ program
   .option('--path <dir>', 'target directory (default: current directory)')
   .option('--json', 'print structured comparison JSON to stdout')
   .option('--fail-on-regression', 'exit non-zero if score decreases or new issues are introduced')
-  .option(
-    '--fail-on <severity>',
-    'exit non-zero if any issue on this branch is at or above severity (info/warning/high/critical)',
+  .addOption(
+    new Option(
+      '--fail-on <severity>',
+      'exit non-zero if any issue on this branch is at or above severity (info/warning/high/critical)',
+    ).choices(SEVERITY_VALUES),
   )
   .option(
     '--working-tree',

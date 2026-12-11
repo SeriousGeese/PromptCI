@@ -147,17 +147,8 @@ describe('runScan (integration)', () => {
     expect(parsed.schemaVersion).toBe('0.1');
   });
 
-  it('exits non-zero on an invalid --format value', async () => {
-    const { runScan } = await import('../src/commands/scan.js');
-    let threw = false;
-    try {
-      await runScan({ scanPath: tmpDir, format: 'yaml' as never });
-    } catch {
-      threw = true;
-    }
-    expect(threw).toBe(true);
-    expect(exitCode).toBe(1);
-  });
+  // An invalid --format value is rejected by Commander (.choices() in cli.ts)
+  // before runScan runs; cli-e2e.test.ts covers it through the binary.
 
   it('writes markdown to --output path', async () => {
     const outFile = path.join(tmpDir, 'custom-report.md');
@@ -553,24 +544,8 @@ describe('runScan — baseline behaviour', () => {
     expect(wrote).toBe(false);
   });
 
-  it('rejects an invalid --fail-on-new severity', async () => {
-    const { runScan } = await import('../src/commands/scan.js');
-
-    let threw = false;
-    try {
-      await runScan({
-        scanPath: tmpDir,
-        baseline: '.promptci/baseline.json',
-        failOnNew: 'extreme' as never,
-      });
-    } catch {
-      threw = true;
-    }
-
-    expect(threw).toBe(true);
-    expect(exitCode).toBe(1);
-    expect(stderrOutput).toContain('invalid --fail-on-new value');
-  });
+  // An invalid --fail-on-new severity is rejected by Commander (.choices() in
+  // cli.ts) before runScan runs; cli-e2e.test.ts covers it through the binary.
 
   it('--fail-on-new fires against a missing baseline file (everything is new)', async () => {
     await writeFile(tmpDir, 'CLAUDE.md', 'Be helpful.\nDo good work.\nWrite code.');

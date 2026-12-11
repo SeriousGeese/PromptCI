@@ -365,8 +365,9 @@ The line needs `promptci` on your `PATH`, so it suits a global install
 
 The script is generated from the CLI's own command tree each time the line runs, so it always
 matches the installed version: it completes commands (including nested ones such as
-`context analyze`), flags, and the fixed values an option declares. An option that takes a free
-value, such as `--path <dir>`, completes file names.
+`context analyze`), flags, and the fixed values an option declares: the severities after
+`--fail-on` and `--fail-on-new`, and `json` or `sarif` after `--format`. An option that takes a
+free value, such as `--path <dir>`, completes file names.
 
 The script is static. The shell never runs `promptci` when you press tab, and values that depend
 on your repository (finding ids, model names from your config) are not completed. Printing it

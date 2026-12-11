@@ -54,15 +54,14 @@ export type ScanOptions = {
   githubSummary?: boolean;
 };
 
-const SEVERITY_VALUES: IssueSeverity[] = ['info', 'warning', 'high', 'critical'];
-const FORMAT_VALUES = ['json', 'sarif'] as const;
+// The values --fail-on, --fail-on-new and --format accept. cli.ts declares them
+// with Commander's .choices(), which rejects anything else (exit 1, listing
+// these) before runScan is called and lets `promptci completion` offer them.
+export const SEVERITY_VALUES: IssueSeverity[] = ['info', 'warning', 'high', 'critical'];
+export const FORMAT_VALUES = ['json', 'sarif'] as const;
 
 function isValidSeverity(v: string): v is IssueSeverity {
   return (SEVERITY_VALUES as string[]).includes(v);
-}
-
-function isValidFormat(v: string): v is 'json' | 'sarif' {
-  return (FORMAT_VALUES as readonly string[]).includes(v);
 }
 
 export async function runScan(options: ScanOptions): Promise<void> {
@@ -112,27 +111,6 @@ export async function runScan(options: ScanOptions): Promise<void> {
 
   const effectiveFailOn: IssueSeverity | undefined =
     options.failOn ?? config.severityThreshold;
-
-  if (effectiveFailOn !== undefined && !isValidSeverity(effectiveFailOn)) {
-    console.error(
-      `Error: invalid --fail-on value "${effectiveFailOn}". Must be one of: ${SEVERITY_VALUES.join(', ')}`,
-    );
-    process.exit(1);
-  }
-
-  if (options.failOnNew !== undefined && !isValidSeverity(options.failOnNew)) {
-    console.error(
-      `Error: invalid --fail-on-new value "${options.failOnNew}". Must be one of: ${SEVERITY_VALUES.join(', ')}`,
-    );
-    process.exit(1);
-  }
-
-  if (options.format !== undefined && !isValidFormat(options.format)) {
-    console.error(
-      `Error: invalid --format value "${options.format}". Must be one of: ${FORMAT_VALUES.join(', ')}`,
-    );
-    process.exit(1);
-  }
 
   // --fail-on-new compares against a baseline; without one there is nothing to
   // diff against and the gate can never fire. Fail loudly rather than running

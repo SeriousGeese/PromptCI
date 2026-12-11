@@ -82,8 +82,67 @@ const OFFERS: Record<CompletionShell, (script: string, cmdPath: string, word: st
   },
 };
 
+/** Per shell: does the script offer `value` after option `flag` of command `path`? */
+const OFFERS_VALUE: Record<CompletionShell, (script: string, cmdPath: string, flag: string, value: string) => boolean> = {
+  bash: (script, cmdPath, flag, value) => {
+    const line = script.split('\n').find((l) => l.includes(`'${cmdPath} ${flag}'`) && l.includes(`) words='`));
+    return line !== undefined && /\) words='(.*)' ;;$/.exec(line)![1].split(' ').includes(value);
+  },
+  zsh: (script, cmdPath, flag, value) => {
+    const fn = `_${cmdPath.replace(/[^A-Za-z0-9_]/g, '_')}`;
+    const body = new RegExp(`^${fn}\\(\\) \\{\\n([\\s\\S]*?)\\n\\}$`, 'm').exec(script)?.[1] ?? '';
+    const spec = new RegExp(`^ +'(\\([^)]*\\))?${escapeRegExp(flag)}[=+].*:\\(([^)]*)\\)'`, 'm').exec(body);
+    return spec !== null && spec[2].split(' ').includes(value);
+  },
+  fish: (script, cmdPath, flag, value) => {
+    const line = script
+      .split('\n')
+      .find((l) => l.includes(`-n '__promptci_at \\'${cmdPath}\\''`) && l.includes(` -l '${flag.slice(2)}' `));
+    const list = line === undefined ? null : / -x -a '([^']*)' /.exec(line);
+    return list !== null && list[1].split(' ').includes(value);
+  },
+  powershell: (script, cmdPath, flag, value) => OFFERS.powershell(script, `${cmdPath} ${flag}`, value),
+};
+
 describe('completion scripts cover the real command tree', () => {
   const tree = registered(program);
+
+  // Every option in the real tree that declares fixed values with .choices().
+  const withChoices = (cmd: Command, parents: string[] = []): Array<{ path: string; flag: string; values: string[] }> => {
+    const here = [...parents, cmd.name()];
+    return [
+      ...cmd.options
+        .filter((o) => !o.hidden && o.long && o.argChoices)
+        .map((o) => ({ path: here.join(' '), flag: o.long!, values: [...o.argChoices!] })),
+      ...cmd.commands.flatMap((c) => withChoices(c, here)),
+    ];
+  };
+
+  it('the severity and format options declare their fixed values', () => {
+    const severities = ['info', 'warning', 'high', 'critical'];
+    expect(withChoices(program)).toEqual([
+      { path: 'promptci scan', flag: '--format', values: ['json', 'sarif'] },
+      { path: 'promptci scan', flag: '--fail-on', values: severities },
+      { path: 'promptci scan', flag: '--fail-on-new', values: severities },
+      { path: 'promptci review-diff', flag: '--fail-on', values: severities },
+    ]);
+  });
+
+  for (const shell of COMPLETION_SHELLS) {
+    it(`${shell}: every fixed value of every option that declares choices is completed`, () => {
+      const script = generateCompletion(program, shell);
+      const missing: string[] = [];
+      for (const option of withChoices(program)) {
+        for (const value of option.values) {
+          if (!OFFERS_VALUE[shell](script, option.path, option.flag, value)) {
+            missing.push(`${option.path} ${option.flag} ${value}`);
+          }
+        }
+        expect(OFFERS_VALUE[shell](script, option.path, option.flag, 'no-such-value')).toBe(false);
+      }
+      expect(missing).toEqual([]);
+    });
+  }
 
   it('reads a non-trivial tree from the real program', () => {
     const paths = tree.map((n) => n.path);
@@ -296,6 +355,14 @@ describe('completion scripts in their shells', () => {
     // `scan` after --label is that option's value, not the subcommand.
     { line: 'promptci badge --label scan --o', program: 'real', expected: ['--output'], absent: ['--json'] },
     { line: 'promptci completion ', program: 'real', expected: [...COMPLETION_SHELLS] },
+    { line: 'promptci scan --format ', program: 'real', expected: ['json', 'sarif'], absent: ['--json'] },
+    { line: 'promptci scan --fail-on-new w', program: 'real', expected: ['warning'], absent: ['info'] },
+    {
+      line: 'promptci review-diff --fail-on ',
+      program: 'real',
+      expected: ['info', 'warning', 'high', 'critical'],
+      absent: ['--json'],
+    },
     { line: 'promptci lint --severity ', program: 'hostile', expected: ['info', 'warning', 'high'], absent: ['--out'] },
     { line: 'promptci l --no', program: 'hostile', expected: ['--no-color'] },
   ];
