@@ -14,6 +14,13 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Format migrations leave link stubs alone (#410).** On a checkout without symlink support,
+  a `.cursorrules`, `.cursor/rules/*.md` or `.junie/guidelines.md` that is a committed link is
+  now treated as the link it stands for: the finding still explains the change but no longer
+  offers to move the stub, which would move the link and leave its text behind. A root
+  `CLAUDE.md` or `AGENTS.md` that is such a link gets no "remove the CLAUDE.md mirror" finding,
+  as a real symlink already did not. A real symlink to a file the scan did not discover is
+  treated the same way.
 - **Precision benchmark in CI (#409).** A Precision benchmark workflow runs the train sets on pull
   requests that touch the scanner or the corpus, nightly and on demand, and the holdout sets on
   version-bump pull requests; it fails when scored precision on a set drops by more than 2 points.

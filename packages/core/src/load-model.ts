@@ -838,6 +838,23 @@ function contextReads(ctx: AgentContext, file: InstructionFile, span: SpanRef): 
   return endLine === undefined || (span.startLine ?? 1) <= endLine;
 }
 
+/**
+ * #410: whether `file` is a name for another file's text: a symlink, a folded alias, or a link
+ * stub read as its target on a checkout without link support. Moving or rewriting it would not
+ * move the text, so a fix offers no file operation on it.
+ */
+export function isLinkedName(file: InstructionFile): boolean {
+  return file.aliasOf !== undefined || file.realRelativePath !== undefined;
+}
+
+/**
+ * #410: the repository path (forward slashes) of the file whose text `file` carries, its own when
+ * it is no link. A relative path in the text is written from this file's directory.
+ */
+export function textSource(file: InstructionFile): string {
+  return file.realRelativePath ?? file.aliasOf ?? fileIdPath(file);
+}
+
 /** The contexts that load `ref` every turn, with its provenance in each (#410). */
 export function loadSetsOf(model: LoadModel, ref: InstructionFile | string): Array<{ context: AgentContext; span: LoadSpan }> {
   const file = resolveLoaded(model, ref);

@@ -95,7 +95,7 @@ still resolves.
 
 | Check | Pairs reported when | Owner |
 | --- | --- | --- |
-| duplicates (cross-file sections, mirrors) | `same-context`: the text is paid for twice in one context | #410 |
+| duplicates (cross-file sections, mirrors) | unchanged: every pair, with the cost worded by `coLoaded` (#270). Scoping to `same-context` was measured and dropped, see Migrating step 2 | #410 |
 | per-file behaviour / missing critical guidance | judged on the context at the file's own directory, for the agent the file is for | #410 |
 | missing practices (repo level) | per agent, on that agent's files (already: `coverageGroups`) | #410 |
 | context size | per context (already: `largestContext`, Codex chain) | #410 |
@@ -188,25 +188,45 @@ meaning changes, because labels and users' baselines match on ids.
    - A source of guidance in a human-facing doc still counts: on the training labels, a file
      with no rules while CONTRIBUTING.md has some is a right finding.
    - A file outside every load set (no agent reads it) is judged alone, as before.
-2. **Duplicates**. Cross-file section duplicates and mirrors are reported only for pairs at
-   `same-context`. In-file heading duplicates are `same-file` and do not change here.
-3. **Context size**. Already per context. This step moves the per-file size findings onto spans,
-   so a symlinked name and a Codex cut-off read the same as the context totals, and keeps the
-   findings that are right (79 of 79 on the holdout set).
-4. **Loader findings**. effective-context reads aliases and memory files through `loadSetsOf` and
-   spans instead of its own lookups.
+2. **Duplicates**. Not migrated. Measured against the labels:
+   - Reporting cross-file pairs only at `same-context` dropped 3 right findings on the training
+     sets (the elysia and browser-use `AGENTS.md`/`CLAUDE.md` mirrors, airflow's sibling
+     provider `AGENTS.md` files with the names swapped) for 2 wrong ones, and every right
+     duplicate on the holdout set (5 of 16 → 0 of 8).
+   - The labels split by shape, not by load set. Mirrors (copies that are most of each file)
+     are right whether or not an agent reads both: their risk is drift, not tokens. Partial
+     overlaps between files no context reads together (n8n's one-line pointers, pydantic-ai's
+     sibling package rules) are the wrong ones.
+   - A rule built on that, keeping a non-co-loaded cluster only when its sections cover half of
+     each file, removed 1 wrong finding on train and no right one, but on the holdout set it went
+     from 3/22 to 1/17 (2 right findings lost, all in one repository). It did not land.
+   A next attempt should start from the mirror/partial split and look for what else the holdout
+   losses share, without reading holdout labels. In-file heading duplicates are `same-file` and
+   do not change.
+3. **Context size**. Done without a code change: the totals are per context, and the per-file
+   size findings already decide whether a file is loaded through `agentLoadedFiles` (a link
+   stub read as its target is sized as the text it carries, since #421). The boundary test below
+   keeps it that way.
+4. **Loader findings**. Done: effective-context asks `isLinkedName` whether a file is a name for
+   another file's text, and `textSource` which file that is, instead of reading `aliasOf`. A link
+   stub read as its target (no `aliasOf`, a `realRelativePath`) is a link too, so a format
+   migration offers no move of it.
 
 ## Keeping checks on the model
 
-A test enforces the boundary. It lists the detector modules that #410 migrated, then fails if
-any of them:
+A test (`load-model-boundary-410.test.ts`) enforces the boundary. It lists the detector modules
+that #410 migrated, then fails if any of them, outside comments:
 
-- reads `InstructionFile.content` of a file it did not get from the load model; or
-- calls `fs.readFile`, `readLinkStub` or `aliasOf` on its own.
+- imports `fs`;
+- calls `readLinkStub`, `linkStubTarget` or `gitSymlinks` (the read layer's job); or
+- reads `aliasOf` or `realRelativePath` itself instead of `isLinkedName`, `textSource` or
+  `resolveLoaded`.
 
 A lint-style scan of the source is enough, because detectors are pure functions of their
-inputs. The list grows as more checks migrate. #411 and #412 can add their detectors when they
-move.
+inputs. It does not try to prove that every `content` read is of a file the model handed over;
+the migrated modules take their files from the model or from the scan's file list. The list
+grows as more checks migrate (agent-practices, context-bloat, duplicates and effective-context so far); #411 and #412 can add
+their detectors when they move.
 
 ## Measuring
 

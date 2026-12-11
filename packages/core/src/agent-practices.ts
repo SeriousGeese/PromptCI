@@ -819,11 +819,11 @@ function forwardingAdvice(file: InstructionFile, target: { label: string }, sour
  * content, so the per-file behavior checks apply to it as the CLAUDE.md it is.
  * An alias whose target is the same kind of file as the real one adds nothing.
  */
-function aliasesWithNewTarget(files: InstructionFile[], aliases: InstructionFile[]): InstructionFile[] {
+function aliasesWithNewTarget(model: LoadModel, aliases: InstructionFile[]): InstructionFile[] {
   return aliases.filter((alias) => {
     const target = perFileBehaviorTarget(alias);
     if (!target) return false;
-    const canonical = files.find((f) => f.relativePath === alias.aliasOf);
+    const canonical = resolveLoaded(model, alias);
     return canonical === undefined || perFileBehaviorTarget(canonical)?.kind !== target.kind;
   });
 }
@@ -1013,8 +1013,9 @@ export function detectAgentPractices(
   // Files the per-agent checks run over: every scanned file plus the symlink aliases that are a different tool's file.
   // #277: minus subdirectory memory files, which their agent always reads after an ancestor one, never alone.
   // The ancestor may be a symlink (`CLAUDE.md -> AGENTS.md`): the agent loads it under its own name all the same.
+  const model = options.model ?? buildLoadModel(files, aliases);
   const memoryFiles = [...files, ...aliases];
-  const targetFiles = [...files, ...aliasesWithNewTarget(files, aliases)].filter((f) => !inheritsAncestorMemory(f, memoryFiles));
+  const targetFiles = [...files, ...aliasesWithNewTarget(model, aliases)].filter((f) => !inheritsAncestorMemory(f, memoryFiles));
 
   const issues: PromptCiIssue[] = [];
   // ── Per-practice checks (scan combined content) ───────────────────────────
@@ -1043,7 +1044,6 @@ export function detectAgentPractices(
     matchesAny(stripChecklistLines(file.content), KEY_BEHAVIORAL_PATTERNS);
 
   // #410: a per-agent file is judged on what its agent holds with it (agentLoadSet), not alone.
-  const model = options.model ?? buildLoadModel(files, aliases);
   const loadSets = new Map<InstructionFile, AgentLoadSet | undefined>();
   const loadSetOf = (file: InstructionFile, target: BehaviorTarget): AgentLoadSet | undefined => {
     if (!loadSets.has(file)) loadSets.set(file, agentLoadSet(model, file, target.agentId));
