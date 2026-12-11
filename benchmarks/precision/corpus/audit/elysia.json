@@ -21,8 +21,7 @@
       "reason": "Files are identical (true), but the advice to delete CLAUDE.md rests on \"Claude Code reads AGENTS.md when there is no CLAUDE.md\".",
       "evidence": [
         "CLAUDE.md:1-75",
-        "AGENTS.md:1-75",
-        "ruff CLAUDE.md:1 (@AGENTS.md import, for comparison)"
+        "AGENTS.md:1-75"
       ]
     },
     {
