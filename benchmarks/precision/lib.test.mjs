@@ -5,9 +5,12 @@ import {
   buildSummary,
   checkOf,
   compareSummaries,
+  judgedShare,
   largestDrop,
+  largestRepo,
   loadCorpus,
   matchFindings,
+  perRepoAverage,
   renderMarkdown,
   tally,
 } from './lib.mjs';
@@ -71,6 +74,46 @@ describe('precision benchmark summary', () => {
     expect(renderMarkdown(s)).not.toContain('c-000000000000');
   });
 
+  it('puts the per-repo average and largest-repo share beside the pooled figures', () => {
+    const s = buildSummary({
+      core: { version: 't' },
+      sets,
+      results: [
+        result('tr', 'big', ['right', 'wrong', 'wrong', 'wrong']),
+        result('tr', 'small', ['right']),
+        result('tr', 'murky', ['unclear']),
+        result('ho', 'hidden-big', ['wrong', 'wrong', 'off_topic']),
+        result('ho', 'hidden-small', ['right']),
+      ],
+    });
+    expect(s.sets.tr.scored).toMatchObject({ right: 2, total: 6 });
+    expect(s.sets.tr.perRepoAverage.scored).toEqual({ precision: 0.625, repos: 2, excluded: 1 });
+    expect(s.sets.tr.perRepoAverage.all).toEqual({ precision: 0.625, repos: 2, excluded: 1 });
+    expect(s.sets.tr.largestRepo).toEqual({ name: 'big', findings: 4, share: 4 / 6 });
+    expect(s.sets.ho.perRepoAverage.scored).toEqual({ precision: 0.5, repos: 2, excluded: 0 });
+    expect(s.sets.ho.largestRepo).toEqual({ findings: 3, share: 0.75 });
+    expect(s.sets.ho.repos['hidden-big']).toEqual({ commit: 'abc', healthScore: 90, findings: 3 });
+    const md = renderMarkdown(s);
+    expect(md).toContain('| tr | train | 2/6 (33%) | 63% (2 repos, 1 not judged) |');
+    expect(md).toContain('| big: 4/6 (67%) |');
+    expect(md).toContain('| ho | holdout | 1/4 (25%) | 50% (2 repos) |');
+    expect(md).toContain('| 3/4 (75%) |');
+    expect(md).not.toContain('hidden-');
+  });
+
+  it('still compares with a baseline written before the per-repo fields existed', () => {
+    const base = buildSummary({ core: { version: 'a' }, sets, results: [result('tr', 'r1', ['right', 'right'])] });
+    for (const s of Object.values(base.sets)) {
+      delete s.perRepoAverage;
+      delete s.largestRepo;
+    }
+    const cur = buildSummary({ core: { version: 'b' }, sets, results: [result('tr', 'r1', ['right', 'wrong'])] });
+    const cmp = compareSummaries(base, cur);
+    expect(largestDrop(cmp)).toEqual({ drop: 50, compared: 1 });
+    expect(renderMarkdown(cur, cmp)).toContain('1/2 (50%) (baseline 100%) | 50% (1 repo) |');
+    expect(renderMarkdown(base)).toContain('| tr | train | 2/2 (100%) | — |');
+  });
+
   it('reports drops and disappeared right findings against a baseline', () => {
     const base = buildSummary({ core: { version: 'a' }, sets, results: [result('tr', 'r1', ['right', 'right'])] });
     const cur = buildSummary({ core: { version: 'b' }, sets, results: [result('tr', 'r1', ['right', 'wrong'])] });
@@ -91,6 +134,36 @@ describe('precision benchmark summary', () => {
     const cmp = compareSummaries(base, cur);
     expect(cmp.sets.tr.partial).toBe(true);
     expect(largestDrop(cmp)).toEqual({ drop: 0, compared: 0 });
+  });
+});
+
+describe('precision benchmark per-repo average', () => {
+  const counts = (o) => ({ right: 0, wrong: 0, off_topic: 0, unclear: 0, unlabelled: 0, total: 0, ...o });
+
+  it('takes right / judged, leaving unclear and unlabelled out of the denominator', () => {
+    expect(judgedShare(counts({ right: 1, wrong: 1, off_topic: 2, unclear: 3, unlabelled: 4, total: 11 }))).toBe(0.25);
+    expect(judgedShare(counts({ unclear: 2, unlabelled: 1, total: 3 }))).toBeNull();
+    expect(judgedShare(counts({}))).toBeNull();
+  });
+
+  it('weights every judged repository equally and counts the ones left out', () => {
+    const m = perRepoAverage([
+      counts({ right: 1, wrong: 3, total: 4 }),
+      counts({ right: 1, total: 1 }),
+      counts({ unclear: 2, total: 2 }),
+      counts({}),
+    ]);
+    expect(m).toEqual({ precision: 0.625, repos: 2, excluded: 2 });
+    expect(perRepoAverage([])).toEqual({ precision: null, repos: 0, excluded: 0 });
+    expect(perRepoAverage([counts({ unlabelled: 1, total: 1 })])).toEqual({ precision: null, repos: 0, excluded: 1 });
+  });
+
+  it('finds the largest repository and names it only when asked', () => {
+    const r = (name, total) => ({ name, tally: { all: counts({ total }) } });
+    expect(largestRepo([r('a', 1), r('b', 3), r('c', 3), r('d', 1)], true)).toEqual({ name: 'b', findings: 3, share: 0.375 });
+    expect(largestRepo([r('a', 1), r('b', 3)], false)).toEqual({ findings: 3, share: 0.75 });
+    expect(largestRepo([r('a', 0)], true)).toEqual({ name: 'a', findings: 0, share: null });
+    expect(largestRepo([], true)).toBeNull();
   });
 });
 

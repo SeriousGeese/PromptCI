@@ -44,6 +44,19 @@ never guessed. **Precision is right / total**, with unlabelled and unclear findi
 so a change that adds findings scores lower until they are labelled.
 
 **Scored** findings are those the health score counts (no `unscored` tag); **all** includes hints.
+
+The set-level figures are **pooled**: every finding in the set counts once, so a repository with
+many findings weighs as much as all of those findings. One noisy repository can then decide a
+set's number. Beside each pooled column the table shows the **per-repo avg** (macro-average): each
+repository's right / judged (judged = right + wrong + off-topic, as for the
+[scoring weights](#scoring-variants)), averaged with equal weight per repository. Repositories with
+nothing judged are left out of that average and counted (`2 not judged`). **Largest repo** is the
+share of the set's findings (all findings) that come from its biggest repository. A per-repo
+average well away from the pooled figure, or a large share, means the pooled number mostly
+describes a few repositories. For holdout sets the largest repository is not named. Pooled stays
+the headline: `--fail-on-drop` and the baseline comparison use pooled scored precision only, and
+`--json` carries the per-repo figures as `perRepoAverage` and `largestRepo` for each set.
+
 Against a baseline the report shows per-check changes, right findings no longer reported (a
 regression to explain), findings whose label or scoring changed, and new findings. Set-level
 numbers are compared only for sets run in full; `--write-baseline` needs the whole corpus.
