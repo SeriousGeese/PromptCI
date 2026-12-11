@@ -2078,11 +2078,11 @@ export function gitSourceRef(source: string): string | undefined {
 
 /**
  * #412: a git source whose ref is a template slot the reader fills in: `…/mypy_primer@<revision>`,
- * `#{{ sha }}`, `@${REV}`. The command names a pin, from the run's own record; it is not a moving
+ * `#{{ sha }}`, `@${REV}`, `@$X`. The command names a pin, from the run's own record; it is not a moving
  * branch. GIT_SOURCE_RE stops at `<`, so the slot is read from the text after the match.
  */
 const TEMPLATE_SLOT_RE =
-  /^(?:<[^<>\s]{1,80}>|\{\{[^{}]{1,80}\}\}|\$\{[A-Za-z_]\w{0,60}\}|\$[A-Z_][A-Z0-9_]{1,60})(?=$|[\s&#'"`),;])/;
+  /^(?:<[^<>\s]{1,80}>|\{\{[^{}]{1,80}\}\}|\$\{[A-Za-z_]\w{0,60}\}|\$[A-Z_][A-Z0-9_]{0,60})(?=$|[\s&#'"`),;])/;
 
 function templateRef(text: string, g: Found): boolean {
   const source = g.match[0];

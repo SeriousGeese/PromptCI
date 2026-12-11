@@ -4,10 +4,12 @@
  */
 import { describe, it, expect } from 'vitest';
 import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { scan } from '../src/scan.js';
 
-const TRIGGER = path.resolve(__dirname, '../../../examples/fixture-skill-template-ref');
-const CLEAN = path.resolve(__dirname, '../../../examples/fixture-skill-template-ref-clean');
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const TRIGGER = path.resolve(HERE, '../../../examples/fixture-skill-template-ref');
+const CLEAN = path.resolve(HERE, '../../../examples/fixture-skill-template-ref-clean');
 const unpinned = (issues: Array<{ id: string }>) => issues.filter((i) => i.id.startsWith('skill-supply-chain-unpinned-remote-dep-'));
 
 describe('fixture-skill-template-ref and its clean twin', () => {
