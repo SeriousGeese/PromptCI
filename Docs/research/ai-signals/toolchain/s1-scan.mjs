@@ -45,7 +45,8 @@ function walk(root) {
     let entries;
     try {
       entries = fs.readdirSync(path.join(root, rel), { withFileTypes: true });
-    } catch {
+    } catch (error) {
+      if (error?.code !== 'ENOENT') throw error;
       return;
     }
     entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
@@ -82,14 +83,16 @@ function readText(root, rel) {
   let text;
   try {
     text = fs.readFileSync(path.join(root, rel), 'utf8');
-  } catch {
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error;
     return null;
   }
   const target = symlinkStubTarget(root, rel, text);
   if (target !== null) {
     try {
       return { text: fs.readFileSync(path.join(root, target), 'utf8'), stubOf: target };
-    } catch {
+    } catch (error) {
+      if (error?.code !== 'ENOENT') throw error;
       return null;
     }
   }
@@ -287,8 +290,8 @@ function readPins(root, files) {
       let obj;
       try {
         obj = JSON.parse(text);
-      } catch {
-        continue;
+      } catch (error) {
+        throw new Error(`Invalid JSON in ${rel}`, { cause: error });
       }
       if (typeof obj?.packageManager === 'string') {
         const m = /^(pnpm|yarn|npm|bun)@(.+)$/.exec(obj.packageManager);
@@ -951,8 +954,8 @@ function readMissingLockfiles(root, files) {
       let obj;
       try {
         obj = JSON.parse(r?.text ?? '');
-      } catch {
-        continue;
+      } catch (error) {
+        throw new Error(`Invalid JSON in ${rel}`, { cause: error });
       }
       const deps = Object.keys(obj?.dependencies ?? {}).length + Object.keys(obj?.devDependencies ?? {}).length;
       if (deps > 0 && !has(dir, LOCKFILES.npm, true)) out.push({ ecosystem: 'npm', path: rel, deps, private: obj?.private === true });
