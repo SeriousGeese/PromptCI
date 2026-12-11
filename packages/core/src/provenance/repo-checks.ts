@@ -691,9 +691,9 @@ export const REPO_CHECKS_PROVENANCE: readonly CheckProvenance[] = [
     appliesTo: 'all',
     sources: [],
     thresholds: [
-      { name: 'MAX_MANIFEST_DIRS', value: 2000, unit: 'directories', where: 'command-validity.ts:MAX_MANIFEST_DIRS', source: 'unverified' },
-      { name: 'MAX_MANIFEST_DEPTH', value: 12, unit: 'directory levels', where: 'command-validity.ts:MAX_MANIFEST_DEPTH', source: 'unverified' },
-      { name: 'MAX_MANIFEST_BYTES', value: 524288, unit: 'bytes per package.json', where: 'command-validity.ts:MAX_MANIFEST_BYTES', source: 'unverified' },
+      { name: 'MAX_MAP_DIRS', value: 50000, unit: 'directories walked by the repository map', where: 'repo-map.ts:MAX_MAP_DIRS', source: 'unverified' },
+      { name: 'MAX_MAP_DEPTH', value: 32, unit: 'directory levels walked by the repository map', where: 'repo-map.ts:MAX_MAP_DEPTH', source: 'unverified' },
+      { name: 'MAX_MANIFEST_BYTES', value: 524288, unit: 'bytes per package.json', where: 'repo-map.ts:MAX_MANIFEST_BYTES', source: 'unverified' },
       { name: 'MAX_TOKENS', value: 24, unit: 'directory names read from the text around a command', where: 'command-context.ts:MAX_TOKENS', source: 'unverified' },
       { name: 'MAX_WORKSPACE_MANIFESTS', value: 200, unit: 'package.json files', where: 'workspace-manifests.ts:MAX_WORKSPACE_MANIFESTS', source: 'unverified' },
       { name: 'CLOSE_MATCH_MAX_DISTANCE', value: 2, unit: 'edits', where: 'close-match.ts:CLOSE_MATCH_MAX_DISTANCE', source: 'unverified' },

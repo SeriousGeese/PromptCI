@@ -42,6 +42,12 @@ into the GitHub release notes when you publish, then move them under that versio
   binary scoring and two measured-weight variants (per-check Wilson lower bound from the train
   sets, committed as `weights-v0.5.1.json`; `--write-weights` refreshes it). Neither variant beats
   binary on the holdout set, so there is no scanner option. No change to scan output.
+- **One repository map for the path and command checks (#411).** Where packages live is now read
+  once per scan into a repository map (`packages/core/src/repo-map.ts`) that command-validity and
+  dead-references share, instead of each walking the tree its own way. The walk now reaches 50,000
+  directories and 32 levels (it stopped at 2,000 and 12), so in a large monorepo a script defined in
+  a deeply nested package is found where it is, rather than the check reporting that it could not
+  see the whole repository. No finding changed on the 32 labelled corpus repositories.
 
 ## 0.5.1
 
