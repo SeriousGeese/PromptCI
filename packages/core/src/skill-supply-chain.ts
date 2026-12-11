@@ -2076,6 +2076,20 @@ export function gitSourceRef(source: string): string | undefined {
   return at >= 0 ? repoPath.slice(at + 1) : undefined;
 }
 
+/**
+ * #412: a git source whose ref is a template slot the reader fills in: `…/mypy_primer@<revision>`,
+ * `#{{ sha }}`, `@${REV}`. The command names a pin, from the run's own record; it is not a moving
+ * branch. GIT_SOURCE_RE stops at `<`, so the slot is read from the text after the match.
+ */
+const TEMPLATE_SLOT_RE = /^(?:<[^<>\s]{1,80}>|\{\{[^{}]{1,80}\}\}|\$\{[A-Za-z_]\w{0,60}\}|\$[A-Z_][A-Z0-9_]{1,60}\b)/;
+
+function templateRef(text: string, g: Found): boolean {
+  const ref = gitSourceRef(g.match[0]);
+  if (ref === undefined) return false;
+  // The match may stop inside the slot ("@{{ rev }}" at the space), so read on from the ref's start.
+  return TEMPLATE_SLOT_RE.test(text.slice(g.index + g.match[0].length - ref.length));
+}
+
 function isUnpinnedRemoteSpec(spec: string): boolean {
   const s = spec.trim();
   if (/^(?:git\+|git:|github:|gitlab:|bitbucket:)/i.test(s) || /^[A-Za-z0-9][\w.-]{0,100}\/[\w.-]{1,100}(?:#.{0,100})?$/.test(s)) {
@@ -3235,7 +3249,7 @@ function checkUnpinned(doc: SkillDoc, commands: Logical[], consumed: Set<number>
     if (consumed.has(line)) continue;
 
     if (INSTALL_CTX_RE.test(text)) {
-      const unpinned = findAll(GIT_SOURCE_RE, text, 10).find((g) => !isPinnedRef(gitSourceRef(g.match[0])));
+      const unpinned = findAll(GIT_SOURCE_RE, text, 10).find((g) => !isPinnedRef(gitSourceRef(g.match[0])) && !templateRef(text, g));
       if (unpinned) { hit(line, text, unpinned.index); continue; }
     }
 
@@ -3321,7 +3335,7 @@ function checkManifest(doc: SkillDoc, hit: (line: number, text: string, index: n
   for (const i of doc.active) {
     const text = doc.lines[i]!.replace(/\s#.*$/, '');
     const g = findFirst(/\bgit\+[a-z]{1,10}:\/\/\S{1,500}/i, text);
-    if (g && !isPinnedRef(gitSourceRef(g.match[0]))) { hit(i + 1, text, g.index); continue; }
+    if (g && !isPinnedRef(gitSourceRef(g.match[0])) && !templateRef(text, g)) { hit(i + 1, text, g.index); continue; }
     const u = findFirst(/\bhttps?:\/\/\S{1,500}?\.(?:zip|tar\.gz|tgz|whl)\S{0,200}/i, text);
     if (u && !/\d+\.\d+|#sha256=/i.test(u.match[0])) hit(i + 1, text, u.index);
   }

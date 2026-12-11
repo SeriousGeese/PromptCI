@@ -591,6 +591,7 @@ describe('unpinned-remote-dep', () => {
   it.each([
     ['pip git URL without ref', 'pip install git+https://github.com/o/r.git'],
     ['pip git URL on a branch', 'pip install git+https://github.com/o/r.git@main'],
+    ['a placeholder after a branch-like text', 'pip install git+https://github.com/o/r.git <rev>'],
     ['npx @latest', 'npx -y @scope/tool@latest init'],
     ['npm GitHub shorthand', 'npm install example-org/tool'],
     ['cargo --git without --rev', 'cargo install --git https://github.com/o/r'],
@@ -607,6 +608,10 @@ describe('unpinned-remote-dep', () => {
     ['npx without version', 'npx prettier --write .'],
     ['registry install', 'npm install react@18.3.1'],
     ['cargo --git with --rev', 'cargo install --git https://github.com/o/r --rev 4f9c2e1'],
+    // #412: a template slot names the pin the reader fills in from the run's record.
+    ['a <placeholder> revision', 'uv run --with "tool @ git+https://github.com/o/r@<tool-revision>" python x.py'],
+    ['a {{ template }} ref', 'pip install git+https://github.com/o/r.git@{{ rev }}'],
+    ['a ${VAR} ref', 'pip install git+https://github.com/o/r.git@${TOOL_REV}'],
   ])('does not flag %s', (_label, command) => {
     const dir = repo();
     skill(dir, ['```bash', command, '```']);
