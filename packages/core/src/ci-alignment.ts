@@ -1,10 +1,15 @@
 import * as crypto from 'node:crypto';
+import * as path from 'node:path';
 import type { RepoContext, WorkflowCommand } from './repo-context.js';
+import { extractWorkflowCommands } from './repo-context.js';
 import type { InstructionFile, PromptCiIssue } from './types.js';
 import { fileIdPath } from './finding-id.js';
 import { extractCommands } from './command-validity.js';
 import { npmScripts, repoMapOf } from './repo-map.js';
 import { treeFor } from './repo-tree.js';
+import { scanFencedLines } from './markdown-fences.js';
+import { htmlCommentLines } from './sample-text.js';
+import { UNSCORED_TAG } from './health-score.js';
 
 /**
  * CI and Workflow Alignment Detector
@@ -732,6 +737,461 @@ function checkOrphanedInstructionScripts(context: RepoContext): PromptCiIssue[] 
   return issues;
 }
 
+// ── Check 4: a CI test job needs a service the instructions never mention (#472) ──
+
+/**
+ * Flags of `uv run`, `pnpm` and the like that take a value, so the word after
+ * them is not the command they wrap. Any other flag stands alone.
+ */
+const WRAPPER_VALUE_FLAGS = new Set([
+  '--project', '--with', '--env-file', '--python', '-p', '--group', '--extra', '--package', '--directory',
+  '--filter', '-F', '-C', '--dir', '--prefix', '-w', '--workspace', '--cwd', '--only-group', '--index',
+]);
+
+/** The words after a wrapper's leading flags (and shell-expanded words, which can only hold more flags). */
+function afterFlags(rest: string): string {
+  const words = rest.split(/\s+/).filter(Boolean);
+  let k = 0;
+  while (k < words.length && (words[k]!.startsWith('-') || /^"?\$/.test(words[k]!))) {
+    k += WRAPPER_VALUE_FLAGS.has(words[k]!) ? 2 : 1;
+  }
+  return words.slice(k).join(' ');
+}
+
+/** A make or just target named for tests (`test`, `integration-test`, `e2e`), not a helper around them. */
+function isTestTargetName(target: string): boolean {
+  const words = target.toLowerCase().split(/[-_.:]+/);
+  if (!words.some((w) => w === 'test' || w === 'tests' || w === 'e2e' || w === 'pytest')) return false;
+  const HELPER = ['generate', 'summary', 'report', 'build', 'clean', 'install', 'deps', 'tools', 'list', 'setup', 'prepare', 'compile', 'lint', 'pre', 'image', 'docker', 'fixtures', 'snapshot'];
+  return !words.some((w) => HELPER.includes(w));
+}
+
+/** Package-manager subcommands that are not scripts. */
+const PM_NON_SCRIPTS = new Set([
+  'install', 'i', 'ci', 'add', 'exec', 'dlx', 'publish', 'pack', 'version', 'config', 'cache', 'store',
+  'audit', 'outdated', 'link', 'x', 'create', 'init',
+]);
+
+/**
+ * The test key of one shell command: the test runner or test target it runs, the
+ * same for two commands that run the same suite the same way (`pytest`,
+ * `cargo test`, `go test`, `tox`, `make integration-test`, `npm-script:test`,
+ * `script:scripts/test.sh`), or null when it runs no tests. It generalises
+ * {@link identifyTaskInSegment}'s test runners beyond JavaScript, and leaves that
+ * function as it is, so the other checks keep their reading.
+ *
+ * The key ignores every argument (#435: a placeholder in an argument can never
+ * change it) and the wrapper (`uv run`, `poetry run`, `python -m`, `npx`,
+ * `pnpm exec`), so `uv run pytest -x` in CI and `pytest tests/` in AGENTS.md share
+ * `pytest`. `scripts` are the root package.json scripts: a script whose name is
+ * not test-like counts when its body runs tests.
+ */
+export function testKeyOfCommand(command: string, scripts: Record<string, string> = {}, depth = 0): string | null {
+  const key = testKeyOnce(command, scripts, depth);
+  if (key) return key;
+  // A wrapper script that runs the real command: `./develop/monitor_test.sh make integration-test`.
+  const wrapped = /^(?:\.{0,2}\/)?[\w./-]+\.(?:sh|py|bash)\s+(.+)$/.exec(command.trim());
+  return wrapped ? testKeyOnce(wrapped[1]!, scripts, depth) : null;
+}
+
+function testKeyOnce(command: string, scripts: Record<string, string>, depth: number): string | null {
+  let c = command
+    .trim()
+    .replace(/^(?:sudo\s+|env\s+(?:\S+=\S+\s+)+|(?:[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)\s+)+)/, '')
+    .trim()
+    .replace(/^(?:exec|time|timeout\s+\S+|xvfb-run(?:\s+-a)?|dbus-run-session(?:\s+--)?)\s+/, '');
+  const runner = /^(?:uv|poetry|pdm|rye|pipenv|hatch)\s+run\s+(.*)$/.exec(c);
+  if (runner) c = afterFlags(runner[1]!);
+  c = c
+    .replace(/^(?:npx|pnpx|bunx|pnpm\s+exec|pnpm\s+dlx|yarn\s+dlx|npm\s+exec)\s+(?:--\s+)?/, '')
+    .replace(/^python[\d.]*\s+-m\s+/, '');
+  const END = '(?![\\w.-])';
+  let m: RegExpExecArray | null;
+  if (new RegExp(`^(?:pytest|py\\.test)${END}`).test(c)) return 'pytest';
+  if ((m = /^cargo\s+(?:\+\S+\s+)?(?:--\S+\s+)*(test|nextest|insta\s+test)(?![\w.-])/.exec(c))) return `cargo ${m[1]!.replace(/\s+/g, ' ')}`;
+  if (new RegExp(`^go\\s+test${END}`).test(c)) return 'go test';
+  if (new RegExp(`^gotestsum${END}`).test(c)) return 'gotestsum';
+  if (new RegExp(`^tox${END}`).test(c)) {
+    // A lint, docs or type-check environment, or a listing, runs no tests.
+    return /\s-e\s*\S*(?:lint|docs|mypy|type|format|style|fmt|generate|pre-commit|build|release)/.test(c) || /\s-l\b|\s--list/.test(c) ? null : 'tox';
+  }
+  if (new RegExp(`^nox${END}`).test(c)) return /\s-s\s*\S*(?:lint|docs|mypy|type|format)/.test(c) ? null : 'nox';
+  if ((m = /^(hatch|bun|deno|dotnet)\s+test(?![\w.-])/.exec(c))) return `${m[1]} test`;
+  if ((m = new RegExp(`^(vitest|jest|mocha|ava|playwright\\s+test|ctest|phpunit|rspec)${END}`).exec(c))) return m[1]!.replace(/\s+/g, ' ');
+  if (/^(?:\.\/)?gradlew?\s+(?:.*\s)?test(?:\s|$)/.test(c)) return 'gradle test';
+  // Package scripts: `pnpm test`, `npm run test:unit`, `yarn workspace x test`, `pnpm -F x test`.
+  if ((m = /^(?:pnpm|npm|yarn|bun)\s+(.*)$/.exec(c))) {
+    const rest = afterFlags(
+      afterFlags(afterFlags(m[1]!).replace(/^(?:workspace\s+\S+|workspaces\s+foreach(?:\s+-\S+)*|-r|--recursive)\s+/, '')).replace(/^run(?:-script)?\s+/, ''),
+    );
+    if (/^(?:turbo|nx)\s/.test(rest)) return testKeyOnce(rest, scripts, depth);
+    const script = /^([\w:.-]+)/.exec(rest)?.[1];
+    if (!script || PM_NON_SCRIPTS.has(script)) return null;
+    if (/^test(?:$|[:_-])|(?:^|:)test$|^e2e(?:$|[:-])|(?:^|:)e2e$/.test(script)) return `npm-script:${script}`;
+    const body = Object.hasOwn(scripts, script) ? scripts[script] : undefined;
+    if (typeof body === 'string' && depth < 3 && runScriptSegments(body, '.').some((s) => testKeyOfCommand(s.segment, scripts, depth + 1))) {
+      return `npm-script:${script}`;
+    }
+    return null;
+  }
+  if ((m = /^(?:turbo|nx)\s+(?:run\s+|run-many\s+(?:-t|--target)[= ])?([\w:.-]*test[\w:.-]*)/.exec(c))) return `npm-script:${m[1]}`;
+  // Make and just targets are read by name only: their recipes wait on #438.
+  if ((m = /^(make|just)\s+(?:-[\w-]+(?:\s+(?!-)\S+)?\s+)*([\w.-]+)/.exec(c))) return isTestTargetName(m[2]!) ? `${m[1]} ${m[2]}` : null;
+  // A repository script named for tests: `./scripts/test`, `scripts/runtox.sh`, `./test.sh`.
+  if ((m = /^(?:bash\s+|sh\s+)?((?:\.{0,2}\/)?(?:[\w.-]+\/)*([\w.-]+))(?:\s|$)/.exec(c)) && (m[1]!.includes('/') || /\.sh$/.test(m[2]!))) {
+    const base = m[2]!.replace(/\.(?:sh|bash|py)$/, '');
+    if (/^(?:run)?(?:tests?|tox|unit[-_]?tests?|ci[-_]tests?|run[-_]tests?)$/.test(base)) return `script:${m[1]!.replace(/^\.\//, '')}`;
+  }
+  return null;
+}
+
+/** What a job runs before its tests that the tests may need. */
+type ServiceNeed = {
+  /** `services:` entry, a `container:` image, or a `docker compose up|run|start` step. */
+  source: 'services' | 'container' | 'compose';
+  /** How the finding names it: the service key, the container image, or `docker compose`. */
+  label: string;
+  /** The words an instruction file may use for it. */
+  terms: string[];
+  filePath: string;
+  line: number;
+};
+
+/**
+ * A job `container:` that only supplies a language toolchain or a base OS is where
+ * the job runs, not a service its tests need. Images seen on train (#364).
+ */
+const TOOLCHAIN_IMAGE = /^(?:[\w.-]+\/)*(?:python|node|rust|golang|go|ubuntu|debian|alpine|fedora|centos|buildpack-deps|openjdk|eclipse-temurin|gradle|maven|ruby|php|dotnet\/sdk|sdk|swift|denoland\/deno|oven\/bun|ghcr\.io\/astral-sh\/uv|quay\.io\/pypa\/manylinux[\w_]*|rockylinux|archlinux|amazonlinux|pyston)(?::|@|$)/i;
+
+/** Synonyms for a service, read from its key and image (`postgres:18-alpine` gives postgres, postgresql, psql, ...). */
+const SERVICE_SYNONYMS: ReadonlyArray<readonly [RegExp, readonly string[]]> = [
+  [/postgres|postgis|pgvector|timescale/, ['postgres', 'postgresql', 'psql', 'pgvector', 'postgis']],
+  [/mysql|percona/, ['mysql']],
+  [/mariadb/, ['mariadb', 'mysql']],
+  [/redis|valkey/, ['redis', 'valkey']],
+  [/mongo/, ['mongo', 'mongodb']],
+  [/elasticsearch|elastic\//, ['elasticsearch']],
+  [/opensearch/, ['opensearch']],
+  [/rabbitmq/, ['rabbitmq', 'amqp']],
+  [/kafka|redpanda/, ['kafka', 'redpanda']],
+  [/clickhouse/, ['clickhouse']],
+  [/mssql|sql-server|sqlserver/, ['mssql', 'sql server', 'sqlserver']],
+  [/minio/, ['minio', 's3']],
+  [/localstack/, ['localstack']],
+  [/memcached/, ['memcached']],
+  [/cassandra|scylla/, ['cassandra', 'scylla']],
+  [/dind|docker:/, ['docker-in-docker', 'dind']],
+  [/nats/, ['nats']],
+  [/etcd/, ['etcd']],
+];
+
+/**
+ * Any of these in an instruction file says the tests run against Docker. The bare
+ * word "container" does not count ("IoC container"), and neither does "database".
+ */
+const DOCKER_TERMS = ['docker', 'docker compose', 'docker-compose', 'podman', 'testcontainers', 'devcontainer'];
+
+/** A service key generic enough to say nothing about what to start. */
+const GENERIC_SERVICE_NAME = /^(?:db|database|service|server|app|main|test|tests|docker|container)$/i;
+
+function serviceTerms(name: string | undefined, image: string): string[] {
+  const id = `${name ?? ''} ${image}`.toLowerCase();
+  const terms = new Set<string>();
+  for (const [re, synonyms] of SERVICE_SYNONYMS) if (re.test(id)) for (const s of synonyms) terms.add(s);
+  if (name && name.length >= 4 && !GENERIC_SERVICE_NAME.test(name)) terms.add(name.toLowerCase());
+  return [...terms].sort();
+}
+
+const COMPOSE_START = /\bdocker[\s-]compose\b.*\b(?:up|run|start)\b/;
+
+const unquote = (v: string): string => v.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+
+/** The first non-blank, non-comment line in `lines[from..to)`, or -1. */
+function firstChildAt(lines: string[], from: number, to: number): number {
+  for (let i = from; i < to; i++) if (!isBlankOrComment(lines[i]!)) return i;
+  return -1;
+}
+
+/** One job of a workflow, as far as the service check needs it. Lines are 0-based, `end` exclusive. */
+type WorkflowJob = {
+  start: number;
+  end: number;
+  services: Array<{ name: string; image: string; line: number }>;
+  container?: { image: string; line: number };
+  /** Local composite actions (`uses: ./path`) its steps call, with the line of the key. */
+  localActions: Array<{ path: string; line: number }>;
+};
+
+/**
+ * The jobs under a workflow's top-level `jobs:`, read line by line like the rest of
+ * this file: each job's `services:` (the key of each entry and its `image:`), its
+ * `container:` (inline or `image:`), and the local composite actions its steps use.
+ * A flow mapping (`services: { ... }`) is not read.
+ */
+function workflowJobs(content: string): WorkflowJob[] {
+  const lines = content.split(/\r?\n/);
+  const jobsAt = lines.findIndex((l) => /^jobs\s*:\s*(?:#.*)?$/.test(l));
+  if (jobsAt === -1) return [];
+  const jobsEnd = blockEnd(lines, jobsAt, 0);
+  const firstJob = firstChildAt(lines, jobsAt + 1, jobsEnd);
+  if (firstJob === -1) return [];
+  const jobIndent = indentOf(lines[firstJob]!);
+  const jobs: WorkflowJob[] = [];
+  for (let i = firstJob; i < jobsEnd; i++) {
+    const line = lines[i]!;
+    if (isBlankOrComment(line) || indentOf(line) !== jobIndent || !/^\s*['"]?[\w.-]+['"]?\s*:/.test(line)) continue;
+    const end = blockEnd(lines, i, jobIndent);
+    const keyLine = firstChildAt(lines, i + 1, end);
+    const job: WorkflowJob = { start: i, end, services: [], localActions: [] };
+    if (keyLine !== -1) {
+      const keyIndent = indentOf(lines[keyLine]!);
+      const services = keyAt(lines, i + 1, end, keyIndent, 'services');
+      if (services && services.value === '') {
+        const sEnd = blockEnd(lines, services.at, keyIndent);
+        const first = firstChildAt(lines, services.at + 1, sEnd);
+        const nameIndent = first === -1 ? -1 : indentOf(lines[first]!);
+        for (let s = services.at + 1; s < sEnd; s++) {
+          const sl = lines[s]!;
+          if (isBlankOrComment(sl) || indentOf(sl) !== nameIndent) continue;
+          const named = /^\s*['"]?([\w.-]+)['"]?\s*:\s*(.*)$/.exec(sl);
+          if (!named) continue;
+          const own = blockEnd(lines, s, nameIndent);
+          const child = firstChildAt(lines, s + 1, own);
+          const inline = named[2]!.replace(/\s+#.*$/, '').trim();
+          const image = inline || (child === -1 ? '' : keyAt(lines, s + 1, own, indentOf(lines[child]!), 'image')?.value ?? '');
+          job.services.push({ name: named[1]!, image: unquote(image), line: s + 1 });
+        }
+      }
+      const container = keyAt(lines, i + 1, end, keyIndent, 'container');
+      if (container) {
+        let image = container.value;
+        if (!image) {
+          const cEnd = blockEnd(lines, container.at, keyIndent);
+          const child = firstChildAt(lines, container.at + 1, cEnd);
+          image = child === -1 ? '' : keyAt(lines, container.at + 1, cEnd, indentOf(lines[child]!), 'image')?.value ?? '';
+        }
+        job.container = { image: unquote(image), line: container.at + 1 };
+      }
+    }
+    for (let s = i + 1; s < end; s++) {
+      const uses = /^\s*(?:-\s+)?uses:\s*['"]?(\.\/[^'"\s#]+)/.exec(lines[s]!)?.[1];
+      if (uses && !uses.startsWith('./.github/workflows/')) job.localActions.push({ path: uses.replace(/^\.\//, '').replace(/\/$/, ''), line: s + 1 });
+    }
+    jobs.push(job);
+  }
+  return jobs;
+}
+
+/** Shell fences whose lines are commands; a bare fence counts too. */
+const COMMAND_FENCE_LANGS = new Set(['', 'bash', 'sh', 'shell', 'zsh', 'console', 'shell-session', 'powershell', 'pwsh', 'cmd']);
+
+/**
+ * The commands an instruction file shows: every inline code span outside a fence,
+ * and every line of a closed shell fence (`$ ` prompts and `#` comments dropped).
+ * HTML comments are skipped. Unlike command-validity's reader, a code span need not
+ * start with a known tool: `uv run pytest` and `cargo test` count.
+ */
+function documentedCommands(content: string): Array<{ segment: string; line: number }> {
+  const out: Array<{ segment: string; line: number }> = [];
+  const commented = htmlCommentLines(content);
+  const add = (text: string, line: number) => {
+    for (const { segment } of runScriptSegments(text, '.')) out.push({ segment, line });
+  };
+  for (const fl of scanFencedLines(content)) {
+    if (commented[fl.lineNumber - 1]) continue;
+    const text = fl.text.replace(/\r$/, '');
+    if (fl.kind === 'content') {
+      if (!fl.closed || !COMMAND_FENCE_LANGS.has(/^[\w-]*/.exec(fl.lang)![0])) continue;
+      const t = text.trim().replace(/^[$>]\s+/, '');
+      if (t && !t.startsWith('#')) add(t, fl.lineNumber);
+    } else if (fl.kind === 'text') {
+      for (const m of text.matchAll(/`([^`\n]+)`/g)) add(m[1]!.trim().replace(/^\$\s+/, ''), fl.lineNumber);
+    }
+  }
+  return out;
+}
+
+/** A term as a whole word, case-insensitive; a space in it matches a space or a hyphen. */
+function termRegExp(term: string): RegExp {
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '[\\s-]');
+  return new RegExp(`(?<![\\w-])${escaped}(?![\\w])`, 'i');
+}
+
+/** `a`, `a and b`, `a, b and c`. */
+function listWords(words: string[]): string {
+  return words.length <= 1 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}
+
+/** At most this many workflow lines are cited; the rest are counted. */
+const MAX_SERVICE_EVIDENCE = 8;
+
+/**
+ * #472 (S4): a gating CI job runs a test command an instruction file documents, and
+ * that job needs a service (a `services:` entry, a `container:` image that is not a
+ * toolchain or base OS, or a `docker compose up|run|start`, in its steps or one
+ * level of local composite action), while no instruction file mentions the
+ * service, Docker or the like. An agent running the documented tests locally then
+ * hits connection errors or skips it cannot explain.
+ *
+ * Test commands are compared by key, never by argument (#435). A documented make or
+ * just target also matches the same target with a suffix in CI
+ * (`make integration-test` runs as `make integration-test-coverage`), and a
+ * repository script CI runs (`./scripts/runtox.sh`) is read one level for the
+ * command it runs. Any mention of any term silences the check. One `info` finding
+ * per repository at most, unscored: on train it fired on 1 of 26 repositories.
+ */
+function checkServiceUnmentioned(context: RepoContext): PromptCiIssue[] {
+  const { workflows, files } = context;
+  const sources = workflows.sources ?? [];
+  if (sources.length === 0 || files.length === 0) return [];
+  const scripts = context.packageJson.scripts ?? {};
+  const tree = treeFor(context);
+  const norm = (p: string) => p.replace(/\\/g, '/');
+  const sourceText = new Map(sources.map((s) => [norm(s.filePath), s.content]));
+
+  /** What a `script:<path>` key runs, one level down: its own test keys. */
+  const scriptKeys = new Map<string, string[]>();
+  const keysVia = (key: string): string[] => {
+    if (!key.startsWith('script:')) return [];
+    const cached = scriptKeys.get(key);
+    if (cached) return cached;
+    const read = tree.readText(path.join(tree.root, key.slice('script:'.length)), { maxBytes: 64 * 1024 });
+    const keys = read.state !== 'found' ? [] : [...new Set(
+      runScriptSegments(read.content, '.')
+        .map((s) => testKeyOfCommand(s.segment, scripts))
+        .filter((k): k is string => k !== null && !k.startsWith('script:')),
+    )].sort();
+    scriptKeys.set(key, keys);
+    return keys;
+  };
+
+  // The test keys the instruction files document, with where each first appears.
+  const documented = new Map<string, { path: string; filePath: string; line: number; text: string }>();
+  for (const file of files) {
+    for (const cmd of documentedCommands(file.content)) {
+      const key = testKeyOfCommand(cmd.segment, scripts);
+      if (!key) continue;
+      for (const k of [key, ...keysVia(key)]) {
+        if (!documented.has(k)) documented.set(k, { path: file.path, filePath: file.relativePath ?? file.path, line: cmd.line, text: cmd.segment });
+      }
+    }
+  }
+  if (documented.size === 0) return [];
+  const documentedKey = (ciKey: string): string | undefined => {
+    if (documented.has(ciKey)) return ciKey;
+    // `make integration-test` documented, `make integration-test-coverage` in CI. npm scripts must match exactly.
+    return [...documented.keys()].sort().find((d) => /^(?:make|just) /.test(d) && ciKey.startsWith(d) && /^[-:_]/.test(ciKey.slice(d.length)));
+  };
+
+  const gates = gatingWorkflows(workflows);
+  const runsByFile = new Map<string, CiRun[]>();
+  for (const run of ciRuns(context)) {
+    if (!run.gating) continue;
+    const list = runsByFile.get(run.filePath) ?? [];
+    list.push(run);
+    runsByFile.set(run.filePath, list);
+  }
+  /** The `run:` commands of a local composite action, by its directory. */
+  const compositeRuns = (dir: string): Array<{ segment: string; filePath: string; line: number }> => {
+    for (const name of ['action.yml', 'action.yaml']) {
+      const filePath = `${dir}/${name}`;
+      const content = sourceText.get(filePath);
+      if (content === undefined) continue;
+      return extractWorkflowCommands(filePath, content).flatMap((wc) =>
+        runScriptSegments(wc.command, '.').map(({ segment }) => ({ segment, filePath, line: wc.line })),
+      );
+    }
+    return [];
+  };
+
+  type Candidate = { needs: ServiceNeed[]; matched: Map<string, string> };
+  const candidates: Candidate[] = [];
+  let jobWithoutNeeds = false;
+  for (const filePath of [...sourceText.keys()].sort()) {
+    if (!filePath.startsWith('.github/workflows/') || !gates(filePath)) continue;
+    const runs = runsByFile.get(filePath) ?? [];
+    for (const job of workflowJobs(sourceText.get(filePath)!)) {
+      const steps: Array<{ segment: string; cwd: string | null; filePath: string; line: number }> = runs
+        .filter((r) => r.line - 1 > job.start && r.line - 1 < job.end)
+        .map((r) => ({ segment: r.segment, cwd: r.cwd, filePath, line: r.line }));
+      for (const action of job.localActions) for (const r of compositeRuns(action.path)) steps.push({ ...r, cwd: '.' });
+
+      // The documented keys this job runs: CI key -> documented key.
+      const matched = new Map<string, string>();
+      for (const step of steps) {
+        const key = testKeyOfCommand(step.segment, scripts);
+        if (!key || /--help\b|--version\b|--collect-only\b|--no-run\b|--list\b/.test(step.segment)) continue;
+        // A script is read only from the directory CI runs it in, when that is the root.
+        for (const k of [key, ...(step.cwd === '.' ? keysVia(key) : [])]) {
+          const doc = documentedKey(k);
+          if (doc && !matched.has(k)) matched.set(k, doc);
+        }
+      }
+      if (matched.size === 0) continue;
+
+      const needs: ServiceNeed[] = job.services.map((s) => ({
+        source: 'services' as const,
+        label: s.name,
+        terms: serviceTerms(s.name, s.image),
+        filePath,
+        line: s.line,
+      }));
+      const image = job.container?.image ?? '';
+      if (job.container && image && !image.includes('${{') && !TOOLCHAIN_IMAGE.test(image)) {
+        needs.push({ source: 'container', label: image, terms: serviceTerms(undefined, image), filePath, line: job.container.line });
+      }
+      for (const step of steps) {
+        if (COMPOSE_START.test(step.segment)) needs.push({ source: 'compose', label: 'docker compose', terms: [], filePath: step.filePath, line: step.line });
+      }
+      if (needs.length === 0) jobWithoutNeeds = true;
+      else candidates.push({ needs, matched });
+    }
+  }
+  if (candidates.length === 0) return [];
+
+  const needs = candidates.flatMap((c) => c.needs);
+  const terms = [...new Set([...needs.flatMap((n) => n.terms), ...DOCKER_TERMS])].sort();
+  const patterns = terms.map(termRegExp);
+  if (files.some((f) => patterns.some((re) => re.test(f.content)))) return [];
+
+  const ciKeys = [...new Set(candidates.flatMap((c) => [...c.matched.values()]))].sort();
+  const labels = [...new Set(needs.map((n) => n.label))].sort();
+  const onlyServices = needs.every((n) => n.source === 'services');
+  const what = onlyServices ? `the ${listWords(labels)} service${labels.length > 1 ? 's' : ''}` : listWords(labels);
+  const tools = listWords(ciKeys.map((k) => `\`${k.replace(/^npm-script:/, '')}\``));
+  const cited = [...new Map(needs.map((n) => [`${n.filePath}:${n.line}`, n])).values()]
+    .sort((a, b) => a.filePath.localeCompare(b.filePath) || a.line - b.line);
+  const shown = cited.slice(0, MAX_SERVICE_EVIDENCE);
+  const docs = ciKeys.map((k) => documented.get(k)!).filter(Boolean);
+  const them = labels.length > 1 ? 'them' : 'it';
+  const example = labels.find((l) => needs.some((n) => n.label === l && n.source === 'services') && !/docker|dind/i.test(l)) ?? '<service>';
+
+  return [{
+    id: issueId('ci-service-unmentioned'),
+    severity: 'info',
+    category: 'missing_context',
+    title: `CI tests may need ${what}, which no instruction file mentions`,
+    summary:
+      `CI runs ${tools} with ${what}${jobWithoutNeeds ? ' in some jobs' : ''}, but no instruction file appears to ` +
+      `mention ${them} or Docker. ${jobWithoutNeeds ? 'Some tests may need' : 'The tests may need'} ${them}: an agent ` +
+      `running the tests locally may hit failures or skips it cannot explain.`,
+    filePaths: files.map((f) => f.path),
+    locations: [
+      ...shown.map((n) => ({ filePath: n.filePath, startLine: n.line })),
+      ...docs.map((d) => ({ filePath: d.path, startLine: d.line })),
+    ],
+    evidence: [
+      ...docs.map((d) => `Documented: \`${d.text}\` in ${d.filePath} (line ${d.line})`),
+      ...shown.map((n) => `CI ${n.source === 'services' ? 'service' : n.source === 'container' ? 'container' : 'step'}: ${n.source === 'compose' ? 'docker compose' : n.label} in ${n.filePath} (line ${n.line})`),
+      ...(cited.length > shown.length ? [`… and ${cited.length - shown.length} more`] : []),
+    ],
+    recommendation:
+      `Consider documenting how to start ${them} for the tests (for example \`docker compose up -d ${example}\`).`,
+    confidence: 0.6,
+    tags: [UNSCORED_TAG],
+  }];
+}
+
 // ── Public detector ───────────────────────────────────────────────────────────
 
 /**
@@ -747,5 +1207,6 @@ export function detectCiAlignment(context: RepoContext): PromptCiIssue[] {
     ...checkMissingCiTasks(context),
     ...checkCiPackageManagerMismatch(context),
     ...checkOrphanedInstructionScripts(context),
+    ...checkServiceUnmentioned(context),
   ];
 }

@@ -639,6 +639,12 @@ may reference outdated content"). On repositories they were not tuned on, they w
 repositories it was not tuned on. Their findings stay at `warning` or below, so `--fail-on high`
 does not fail on them; `--fail-on warning` and `--fail-on-new warning` still do.
 
+One CI hint is unscored because it fires rarely and its precision is not yet measured (#472): "CI
+tests may need ... which no instruction file mentions". It is one `info` finding per repository at
+most, reported when a gating workflow job runs a test command an instruction file documents and
+that job declares `services:`, a `container:` image that is not a language toolchain or base OS,
+or a `docker compose up|run|start`, while no instruction file mentions the service or Docker.
+
 ### Findings that suggest no change
 
 Some `info` findings are reported for information and recommend no change: a practice the
