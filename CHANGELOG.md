@@ -19,8 +19,10 @@ into the GitHub release notes when you publish, then move them under that versio
   now treated as the link it stands for: the finding still explains the change but no longer
   offers to move the stub, which would move the link and leave its text behind. A root
   `CLAUDE.md` or `AGENTS.md` that is such a link gets no "remove the CLAUDE.md mirror" finding,
-  as a real symlink already did not. A real symlink to a file the scan did not discover is
-  treated the same way.
+  as a real symlink already did not. A real symlink to a file the scan did not discover, and a
+  file reached through a symlinked directory, are treated the same way. When the loader checks
+  whether a linked `CLAUDE.md` names an `AGENTS.md` Claude Code skips, a relative path in its text
+  is now read from the directory of the file the text comes from, as #411's path checks read it.
 - **Precision benchmark in CI (#409).** A Precision benchmark workflow runs the train sets on pull
   requests that touch the scanner or the corpus, nightly and on demand, and the holdout sets on
   version-bump pull requests; it fails when scored precision on a set drops by more than 2 points.

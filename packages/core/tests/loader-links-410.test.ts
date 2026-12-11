@@ -69,6 +69,18 @@ describe('link provenance from the load model (#410)', () => {
     expect(finding!.fileMigrations ?? []).toEqual([]);
   });
 
+  it('offers no rename of a .cursor/rules .md rule that is a link stub', async () => {
+    const repo = repoWith(
+      { 'docs/style.txt': RULES, 'package.json': '{"name":"x"}', '.cursor/rules/plain.md': RULES },
+      { '.cursor/rules/style.md': '../../docs/style.txt' },
+    );
+    const findings = (await scan({ repoPath: repo })).issues.filter((i) => i.id.startsWith('loader-cursor-md-rule-ignored'));
+    expect(findings.map((f) => [f.locations[0]?.filePath.replace(/\\/g, '/').split('/').pop(), (f.fileMigrations ?? []).length])).toEqual([
+      ['plain.md', 1],
+      ['style.md', 0],
+    ]);
+  });
+
   it('still offers the move of a plain .cursorrules (near miss)', async () => {
     const repo = repoWith({ '.cursorrules': RULES, 'package.json': '{"name":"x"}' });
     const [finding] = (await scan({ repoPath: repo })).issues.filter((i) => i.id.startsWith('migrate-cursorrules-to-mdc'));
