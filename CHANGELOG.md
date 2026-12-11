@@ -14,6 +14,12 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **`scan --output` writes nothing into the scanned repository's `.promptci/` (#355).** With
+  `--output <file>` the JSON report now goes to `<file>.json` (or to the new `--json-output <file>`)
+  where it used to go to `<repo>/.promptci/report.json`, and with `--format sarif --output <file>`
+  the Markdown and JSON reports go to `<file>.md` and `<file>.json`. A step that reads
+  `.promptci/report.json` after such a scan should read the new path, for example
+  `promptci badge --report <file>.json`. Without `--output` nothing changes.
 - **Directive conflicts are unscored hints, warning at most (#412).** "Possible conflicting
   instruction" findings no longer count toward the health score and are never reported at high:
   no labelled precision-corpus set holds a conflict judged right, so their precision is not yet

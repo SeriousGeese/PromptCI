@@ -101,6 +101,15 @@ describe('CLI meta commands', () => {
     expect(stdout).toContain('--fail-on');
   });
 
+  it('scan --help says where the reports go with --output and --json (#355)', () => {
+    const { status, stdout } = cli(['scan', '--help']);
+    expect(status).toBe(0);
+    const help = stdout.replace(/\s+/g, ' ');
+    expect(help).toContain("nothing is written to the scanned repo's .promptci/");
+    expect(help).toContain('report files are still written: to .promptci/, or to the --output paths');
+    expect(help).toContain('--json-output <file>');
+  });
+
   it('badge --help exits 0 and lists its options', () => {
     const { status, stdout } = cli(['badge', '--help']);
     expect(status).toBe(0);

@@ -25,14 +25,16 @@ export type ScanOptions = {
   scanPath?: string;
   json?: boolean;
   /**
-   * pcic-aq2f: selects the stdout format (files are still always written, like
-   * --json already does). 'sarif' also controls where the SARIF file itself is
+   * pcic-aq2f: selects the stdout format (the report files are still always
+   * written, like --json already does). 'sarif' also controls where the SARIF file itself is
    * written: --output then means the SARIF path instead of the markdown path.
    */
   format?: 'json' | 'sarif';
   /** The CLI's own package.json version, for the SARIF tool.driver.version field. */
   cliVersion?: string;
   output?: string;
+  /** #355: path for the JSON report (default: <output>.json with --output, else .promptci/report.json). */
+  jsonOutput?: string;
   failOn?: IssueSeverity;
   baseline?: string;
   updateBaseline?: boolean;
@@ -202,19 +204,36 @@ export async function runScan(options: ScanOptions): Promise<void> {
   });
 
   // Write markdown and JSON files.
-  // For the default case pass no path overrides so writeReport archives the
-  // previous run before overwriting. When --output is set (and --format is
-  // not sarif, where --output instead names the SARIF path below), write to
-  // the custom path only and skip archiving.
-  const mdOutputOverride = options.output && options.format !== 'sarif' ? path.resolve(options.output) : undefined;
-  const written = mdOutputOverride
-    ? await writeReport(report, { mdPath: mdOutputOverride, archive: false })
-    : await writeReport(report);
+  // Default case: pass no path overrides, so writeReport writes
+  // <repo>/.promptci/latest.md and report.json and archives the previous run.
+  // #355: with --output, nothing is written under the scanned repo's
+  // .promptci/. The markdown report goes to --output (or, when --format sarif
+  // makes --output the SARIF path, to <output>.md), the JSON report goes to
+  // --json-output or <output>.json, and the history archive is skipped.
+  // --json-output alone moves only the JSON report.
+  const outputPath = options.output ? path.resolve(options.output) : undefined;
+  const mdOutputOverride =
+    outputPath === undefined ? undefined : options.format === 'sarif' ? `${outputPath}.md` : outputPath;
+  const jsonOutputOverride = options.jsonOutput
+    ? path.resolve(options.jsonOutput)
+    : outputPath !== undefined
+      ? `${outputPath}.json`
+      : undefined;
+  if (jsonOutputOverride !== undefined && (jsonOutputOverride === outputPath || jsonOutputOverride === mdOutputOverride)) {
+    console.error(
+      `Error: --json-output and --output both name "${jsonOutputOverride}". Give the JSON report its own path.`,
+    );
+    process.exit(1);
+  }
+  const written =
+    mdOutputOverride !== undefined || jsonOutputOverride !== undefined
+      ? await writeReport(report, { mdPath: mdOutputOverride, jsonPath: jsonOutputOverride, archive: false })
+      : await writeReport(report);
 
   // pcic-aq2f: SARIF is an additional file, written alongside the markdown/JSON
-  // report rather than replacing them (review-diff, baseline, trend all read
-  // report.json). --output, when --format sarif is set, overrides this path
-  // the same way it overrides the markdown path for the default format.
+  // report rather than replacing them. --output, when --format sarif is set,
+  // overrides this path the same way it overrides the markdown path for the
+  // default format (the markdown/JSON reports then go beside it, see above).
   let sarifContent: string | undefined;
   if (options.format === 'sarif') {
     const sarifPath = options.output ? path.resolve(options.output) : path.join(resolvedPath, '.promptci', 'report.sarif');

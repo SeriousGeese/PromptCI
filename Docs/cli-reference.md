@@ -13,11 +13,14 @@ promptci score --path <dir>                 # score a specific directory
 # Scanning
 promptci scan                               # scan current directory
 promptci scan --path <dir>                  # scan a specific directory
-promptci scan --json                        # print JSON report to stdout (files are still written)
+promptci scan --json                        # print JSON report to stdout (report files are still written:
+                                             # to .promptci/, or to the --output paths)
 promptci scan --format sarif                # print SARIF 2.1.0 to stdout and write .promptci/report.sarif
 promptci scan --format json                 # same as --json
-promptci scan --output <file>               # write markdown report to this path instead of default
+promptci scan --output <file>               # write markdown report to this path and the JSON report to
+                                             # <file>.json; nothing is written to the scanned repo's .promptci/
                                              # (SARIF path instead, when --format sarif is set)
+promptci scan --json-output <file>          # write the JSON report to this path
 promptci scan --fail-on <severity>          # exit 1 if any issues meet/exceed severity (info|warning|high|critical)
 promptci scan --baseline <path>             # load baseline file to ignore existing issues
 promptci scan --update-baseline             # run scan and save findings as the new baseline
@@ -79,6 +82,36 @@ promptci init                               # create .promptci/config.json and a
 promptci --version
 promptci --help
 ```
+
+## Where `scan` writes its reports
+
+By default `promptci scan` writes `.promptci/latest.md` and `.promptci/report.json` into the
+scanned repository and archives the previous run under `.promptci/history/`. `--json` and
+`--format` change only what is printed to stdout; the report files are still written.
+
+With `--output <file>`, `scan` writes nothing under the scanned repository's `.promptci/`:
+
+- the Markdown report goes to `<file>`;
+- the JSON report goes to `<file>.json`, or to the path given by `--json-output <file>`;
+- the history archive is skipped;
+- with `--format sarif`, `<file>` is the SARIF log and the Markdown report goes to `<file>.md`.
+
+So a scan with `--output` pointing outside the repository leaves the scanned tree unchanged,
+which suits read-only checkouts and repositories you do not own:
+
+```bash
+promptci scan --path ./third-party-repo --output /tmp/report.md   # also writes /tmp/report.md.json
+```
+
+Both paths are resolved against the current directory, not `--path`. The trend section compares
+against the previous JSON report at the same path, so reuse the path to keep it. `--json-output`
+without `--output` moves only the JSON report; `latest.md` is still written to `.promptci/`.
+`--update-baseline` is a separate, explicit write: it still saves the baseline to the `--baseline`
+path (default `.promptci/baseline.json`).
+
+`promptci badge --report <file>` and `promptci report <finding-id> --report <file>` read a JSON
+report from any path, so they work with a report written outside the repository. `review-diff`
+does not read `report.json`.
 
 ## `score`: the zero-footprint teaser
 
@@ -700,7 +733,9 @@ the agent-practice and action-pin findings as new once, and the old ones as reso
 ## SARIF
 
 `promptci scan --format sarif` writes `.promptci/report.sarif` (override the path with
-`--output`, which then names the SARIF path instead of the markdown one) and prints the same
+`--output`, which then names the SARIF path instead of the markdown one; the Markdown and JSON
+reports then go beside it as `<file>.md` and `<file>.json`, see
+[Where `scan` writes its reports](#where-scan-writes-its-reports)) and prints the same
 SARIF 2.1.0 log to stdout. `--format json` is equivalent to `--json`.
 
 Upload it with [`github/codeql-action/upload-sarif`](https://github.com/github/codeql-action)

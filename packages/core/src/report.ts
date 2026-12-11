@@ -900,7 +900,13 @@ export async function writeReport(
 
   // A `.promptci` (or `latest.md`) committed as a link that leaves the repo must not
   // redirect these writes: mirror of the read policy. An explicit path outside the repo is allowed.
-  for (const target of [outputDir, resolvedMd, resolvedJson, nodePath.join(outputDir, 'history')]) {
+  // #355: with both paths overridden nothing is written under `.promptci`, so only the two
+  // report paths are checked; a scan of a checkout the caller does not own must not fail on it.
+  const writesOutputDir = options.mdPath === undefined || options.jsonPath === undefined;
+  const targets = writesOutputDir
+    ? [outputDir, resolvedMd, resolvedJson, nodePath.join(outputDir, 'history')]
+    : [resolvedMd, resolvedJson];
+  for (const target of targets) {
     if (!writeTargetWithinRoot(report.repoPath, target)) {
       throw new Error(
         `Refusing to write the report: ${target} resolves outside the repository through a symlink.`,
