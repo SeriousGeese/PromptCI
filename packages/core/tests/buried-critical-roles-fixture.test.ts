@@ -45,6 +45,14 @@ describe('buried critical: late rule gate (#412 review)', async () => {
     expect(detectBuriedCriticalInstructions([file(lines)] as never)).toHaveLength(1);
   });
 
+  it('needs the keyword in the rule itself, not in a description on the same line', () => {
+    const lines = [...filler(105), 'The cache never expires. Restart the worker afterwards.', ...filler(10)];
+    expect(detectBuriedCriticalInstructions([file(lines)] as never)).toEqual([]);
+    const crlf = [...filler(105), 'Restart the worker. Never skip the health check.', ...filler(10)];
+    const [issue] = detectBuriedCriticalInstructions([{ ...file(crlf), content: crlf.join('\r\n') + '\r\n' }] as never);
+    expect(issue!.evidence.join('\n')).toContain('line 106: "Never skip the health check."');
+  });
+
   it('needs the keyword on a bottom-half line of a sentence that spans the midpoint', () => {
     const lines = [...filler(59), 'You must never', 'push to main.', ...filler(38), 'The cache never expires.', 'Lock-free queues avoid critical sections.', ...filler(19)];
     expect(detectBuriedCriticalInstructions([file(lines)] as never)).toEqual([]);

@@ -19,6 +19,7 @@ into the GitHub release notes when you publish, then move them under that versio
   prohibition ("### Must Not"), read by the sentence-role layer; a file whose late hits are all
   descriptions ("preserving critical context") or topic headings ("## Critical sections") is no
   longer reported. The evidence cites that rule. On the precision corpus: train sets 10 findings,
+  9 right (was 13, 9 right); holdout 11, all right (was 13, 12 right).
   9 right (was 13, 9 right); holdout 12, all right (was 13, 12 right).
   high-severity lines in the bottom half of the file is a rule or a heading, read by the
   sentence-role layer; a file whose late hits are all descriptions ("preserving critical

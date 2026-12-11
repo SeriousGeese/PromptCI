@@ -109,15 +109,25 @@ export function detectBuriedCriticalInstructions(files: InstructionFile[]): Prom
 
     // The first late rule carrying a keyword on one of its bottom-half lines, or a heading that is
     // itself a prohibition ("### Must Not"); a topic heading ("## Security") names no rule.
+    const lineStart = new Array<number>(lines.length);
+    for (let k = 0, at = 0; k < lines.length; k++) {
+      lineStart[k] = at;
+      at += lines[k]!.length;
+      at += file.content.startsWith('\r\n', at) ? 2 : 1;
+    }
     let lateRule: { line: number; text: string } | undefined;
     for (const sentence of sentenceRoles(file.content).sentences) {
       if (sentence.endLine <= midpoint) continue;
       const heading = sentence.role === 'heading';
       if (!isRule(sentence) && !heading) continue;
       if (heading && !PROHIBITION_HEADING_RE.test(sentence.text)) continue;
+      // The keyword must sit in this sentence's own source, on a bottom-half line: "The cache never
+      // expires. Restart the worker." does not make the second sentence critical.
       let line = 0;
       for (let ln = Math.max(sentence.startLine, midpoint + 1); ln <= sentence.endLine && !line; ln++) {
-        if (lineHasKeyword(lines[ln - 1] ?? '')) line = ln;
+        const from = Math.max(lineStart[ln - 1]!, sentence.start);
+        const to = Math.min(lineStart[ln - 1]! + (lines[ln - 1] ?? '').length, sentence.end);
+        if (to > from && lineHasKeyword(file.content.slice(from, to))) line = ln;
       }
       if (!line) continue;
       lateRule = { line, text: sentence.text };
