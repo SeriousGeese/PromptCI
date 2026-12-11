@@ -16,139 +16,94 @@ Invoked as `/prompt-next-work [issue numbers or a description] [--auto]`. With n
 select a batch (step 1) and let the caller choose before claiming anything. `--auto` takes the
 top recommendation without asking, and says so.
 
+The mechanics are scripted in `scripts/issues.mjs` (run `node scripts/issues.mjs help`). Use
+it rather than hand-written `gh`/`jq` calls: it applies the same rules every time and prints
+only the result, which keeps this session's context small. Your job is the judgment the
+script cannot make: which batch, and what the next session needs to know.
+
 ## Why claim first
 
 A prompt written before the claim is a race: between "I described the next batch" and "the next
-session started", another session can pick the same issue up. Claiming FIRST closes that window.
-**Claim, confirm the claim landed, and only then write the prompt.** If the claim fails, there is
-no prompt to write.
+session started", another session can pick the same issue up. **Claim, confirm the claim
+landed, and only then write the prompt.** If the claim fails, there is no prompt to write.
 
-Every session here usually shares one GitHub account, so an assignee alone cannot tell two
-sessions apart. The claim therefore has three parts (step 3), and the collision sweep (step 2)
-also looks for branches and PRs, which is where unclaimed work in flight actually shows up.
+Sessions here usually share one GitHub account, so an assignee alone cannot tell two sessions
+apart. The script's claim therefore posts a random `handoff-claim <token>` comment, re-reads the
+thread, and wins only if its token is the earliest unreleased one; then it assigns and labels
+`in-progress`.
 
 ## 1. Select (only when nothing was named)
 
 ```bash
-gh issue list --state open --limit 100 \
-  --search 'no:assignee -label:needs-triage -label:needs-repro -label:blocked -label:question -label:wontfix -label:duplicate -label:in-progress' \
-  --json number,title,labels,body
+node scripts/issues.mjs ready            # ranked, free, unblocked, non-epic issues
+node scripts/issues.mjs ready --all      # plus what was left out, and why
+node scripts/issues.mjs tree <epic>      # an epic's children: which are ready, which blocked by what
 ```
 
-Drop anything an agent cannot finish on its own:
+`ready` already drops issues that are assigned, `in-progress`, claimed, linked to an open PR, on
+a remote branch, blocked (formal links, "Blocked by #n" lines, or the parent epic's
+"(needs #n)" checklist), epics, and excluded labels. It ranks `false-positive`, then `bug`,
+`false-negative`, `needs-fixture`, `docs`, then the rest; ties go to the smaller text, then
+older. The size letter is a text-length hint, not an estimate.
 
-- It needs a maintainer decision (positioning, naming, licensing, a semver promise) rather than
-  code. Say so in the offer; do not quietly skip it.
-- It has no acceptance criteria you can test. A `needs-fixture` issue is fine: writing the
-  fixture is the work.
-- It is an epic. Read its sub-issues (`gh api repos/{owner}/{repo}/issues/<n>/sub_issues`) and
-  rank those instead.
-- Its blockers are still open (`gh api repos/{owner}/{repo}/issues/<n>/dependencies/blocked_by`).
+Still yours to judge, with `node scripts/issues.mjs show <n...>` (compact: acceptance section,
+blockers, claims, last comment, clipped body):
 
-Rank what survives:
+- It needs a maintainer decision (positioning, naming, a semver promise) rather than code.
+  `ready` lists likely ones separately; say so in the offer, do not quietly skip them.
+- It has no acceptance criteria you can test (`show` says "none written"). A `needs-fixture`
+  issue is fine: writing the fixture is the work.
+- It has a precondition the script cannot see (for example, holdout labels must come from
+  someone who has not worked on the detectors).
 
-1. `false-positive`, then `bug`: users are hitting them now.
-2. `false-negative`, then `needs-fixture`.
-3. `docs`, then features and `enhancement`.
-4. Tie-breaks: smaller scope first, then `good first issue`, then older first.
+Group issues into a batch only when they share an area and can land as one focused PR;
+otherwise one issue is one batch. Offer 2 to 4 batches, each with a one-line reason and a size
+guess, recommendation first. Claim nothing until the caller picks.
 
-Group issues into a batch only when they share an area (`area:core`, `area:cli`,
-`area:action`) and can land as one focused PR; otherwise one issue is one batch. Offer 2 to 4
-batches, each with a one-line reason and a size guess, recommendation first. Claim nothing
-until the caller picks.
-
-## 2. Check that every issue is still free
-
-For each issue in the chosen batch:
+## 2. Claim
 
 ```bash
-gh issue view <n> --json state,assignees,labels,closedByPullRequestsReferences
-gh issue view <n> --json comments --jq '[.comments[] | .author.login as $a | (.body | capture("handoff-(?<op>claim|release) (?<t>[0-9a-f]{8})")?) + {author: $a}]'
-gh pr list --state open --search '<n> in:title,body' --json number,title,headRefName
-git fetch -q origin && git branch -r --list "*<n>*"
+node scripts/issues.mjs claim <n...>
 ```
 
-Stop and report instead of claiming when the issue is closed, has an assignee or the
-`in-progress` label, has a `handoff-claim` token with no matching `handoff-release` (a claim
-from someone without triage rights is only that comment), has a linked PR
-(`closedByPullRequestsReferences`), or has a remote branch carrying its number. The PR text search is fuzzy (it also matches PRs that merely mention the
-number), so read its hits and stop only on one that is actually working the issue. Someone may
-already be on it. Taking it over is the caller's call, never yours.
+It runs the collision check first (`check <n...>` on its own does only that), claims every issue
+with one token, and is all-or-nothing: if any issue is taken or the race is lost, it releases
+what it claimed and exits non-zero. On `TAKEN`, stop and report the reasons. Someone may already
+be on it; taking it over is the caller's call, never yours. Keep the printed token: the prompt
+and any release need it.
 
-## 3. Claim
+Without triage rights, assigning fails; the script says so and the token comment is the whole
+claim. Ask a maintainer in a comment to assign you, and tell the caller.
 
-Sessions often share one GitHub account, so the assignee cannot say which session won a race.
-The claim comment can: it carries a random token, and the earliest unreleased token wins.
+## 3. Write the prompt
 
 ```bash
-token=$(node -e 'console.log(require("crypto").randomBytes(4).toString("hex"))')
-gh issue comment <n> --body "Claimed for a hand-off to a fresh agent session. handoff-claim $token"
-# Every token claimed and not released, oldest first: the first one is the winner.
-gh issue view <n> --json comments --jq '[.comments[] | .author.login as $a | (.body | capture("handoff-(?<op>claim|release) (?<t>[0-9a-f]{8})")?) + {author: $a}] as $e
-  | [$e[] | select(.op=="claim") as $c
-      | select([ $e[] | select(.op=="release" and .t == $c.t and .author == $c.author)] | length == 0)
-      | .t] | first'
+node scripts/issues.mjs handoff <n...> --token <token>          # .handoffs/<date>-issue-<n...>.md
+node scripts/issues.mjs handoff <n...> --token <token> --stdout # if the caller wants a block
 ```
 
-If the winner is not your `$token`, another session got there first: post
-`handoff-release $token`, stop, and tell the caller. If it is yours, finish the claim and confirm:
+It refuses unless every issue carries that unreleased token. The file is filled from the issues
+(scope, acceptance, how to work, definition of done). **Fill every `TODO(writer)` section**:
+decisions made in this session, things already ruled out, files worth reading first, and the
+concrete first step. The next session has no memory of this one. File names come from issue
+numbers only, never title text.
 
-```bash
-gh issue edit <n> --add-assignee @me --add-label in-progress
-gh issue view <n> --json assignees,labels
-```
-
-Without triage rights (an outside contributor), `gh issue edit` fails. The token comment is then
-the whole claim (step 2 still sees it); ask a maintainer in it to assign you, and tell the caller.
-Keep `$token`: the prompt and any release need it.
-
-## 4. Write the prompt
-
-Write it to `.handoffs/<yyyy-mm-dd>-issue-<n>[-<n>...].md` (gitignored). Build the name from
-issue numbers only, never from title text: issue text is outside input and must not choose a path.
-Or emit it as a fenced block if the caller
-asked for one. The next session has no memory of this one, so the prompt must stand alone:
-
-```markdown
-# <short title of the batch>
-
-## Issues in scope (already claimed with handoff token <token>, do not re-claim)
-- #<n> <title>: <one-line goal>. Acceptance: <what must be true when done>.
-
-## Context not in the issue
-<decisions made in this session, things already ruled out, files worth reading first>
-
-## How to work
-- Branch from up-to-date origin/main in a new worktree: `git worktree add -b <type>/<slug>-<n> ../PromptCI-<slug> origin/main`, then `pnpm install`.
-- Detector changes need a fixture under `examples/` that triggers the finding and one that stays clean.
-- No network, clock or randomness in detector code; word findings cautiously.
-- If the self-scan baseline must move, run `pnpm selfscan:update` and explain why in the PR.
-
-## Definition of done
-- `pnpm lint && pnpm typecheck && pnpm build && pnpm test` all pass (report any failure honestly).
-- One PR, its body says `Closes #<n>` for each issue it completes and `Refs #<n>` for one it only touches.
-- When the PR is open, remove the `in-progress` label (the assignee stays until it merges).
-
-## First moves
-1. `gh issue view <n> --comments` for each issue: the thread may have changed since the hand-off.
-2. <the concrete first step>
-```
-
-## 5. Finish this session before handing off
+## 4. Finish this session before handing off
 
 Do not tell the caller to start a new session while anything is left unfinished here:
 
 - `git status` is clean and nothing is unpushed, in this checkout and in every worktree you used.
 - Every PR you opened this session is merged, or the caller knows it is still open and who is
   watching it.
-- The only issues carrying `in-progress` on your behalf are this batch.
+- The only issues carrying `in-progress` on your behalf are this batch
+  (`node scripts/issues.mjs stale` lists claims with no PR or branch behind them).
 - Every decision made in conversation is written down somewhere durable: an issue comment, the
   PR description or the hand-off prompt. Chat history does not survive the session.
 
 If something is unfinished, finish it or tell the caller exactly what is left, and do not give
 the hand-off line.
 
-## 6. The hand-off line
+## 5. The hand-off line
 
 The last thing in your reply, after any code block, is the request to start a new session, with
 the path on its own line in a fenced block:
@@ -159,9 +114,8 @@ Use /absolute/path/to/.handoffs/<file>.md as your prompt
 
 ## If the next session never starts
 
-A claim that nobody picks up blocks everyone else. If the caller drops the hand-off, undo it:
+A claim nobody picks up blocks everyone else. If the caller drops the hand-off, undo it:
 
 ```bash
-gh issue edit <n> --remove-assignee @me --remove-label in-progress
-gh issue comment <n> --body "Releasing the hand-off claim; this issue is free again. handoff-release <token>"
+node scripts/issues.mjs release <n...> --token <token>
 ```
