@@ -48,7 +48,9 @@ Path and command checks ask "does this exist, and where?". They answer it from o
 The map does not decide what instruction text means: which directory a command runs in, or which
 package a path is written relative to. The text proposes a directory; the map confirms what is in it.
 command-validity (its package index), ci-alignment (scripts defined anywhere) and dead-references
-(package roots for package-relative paths) read the map today.
+(package roots for package-relative paths) read the map today, and the .NET, Go and Rust framework
+packs ask it whether the repository itself is that stack (`stackPresence`: a project file outside
+fixtures, docs, vendored and hidden trees; samples, examples and linked files leave it unknown).
 
 The text side is the directory-context reader (`packages/core/src/dir-context.ts`). For one line of
 an instruction file it lists candidate directories, nearest first, with where each came from: the

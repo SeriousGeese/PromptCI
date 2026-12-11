@@ -70,6 +70,14 @@ into the GitHub release notes when you publish, then move them under that versio
   name also resolves from the real file's directory. Markdown links are never moved, and a
   path two packages hold is still reported. On the labelled corpus this removes 30
   findings, all labelled wrong, and adds none.
+- **Framework packs read where project files sit (#411).** The .NET, Go and Rust packs
+  no longer treat a repository as that stack because its instructions mention it: when
+  the repository map saw the whole tree and found no `.sln`/project file, `go.mod` or
+  `Cargo.toml` outside fixtures, docs, vendored or hidden trees, the pack is off. A
+  project file in a source directory still enables it; one only under `samples/` or
+  `examples/`, a linked one, or an incomplete map keeps the old mention rule, and
+  `--project-type dotnet` always wins. The repository map now records .NET solution and project
+  files.
 
 ## 0.5.1
 

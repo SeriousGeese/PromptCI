@@ -78,6 +78,8 @@ export type RepoContext = {
   tree?: RepoTree;
   files: InstructionFile[];
   projectType: ProjectType;
+  /** #411: `projectType` came from the caller (`--project-type`), not from detection. */
+  projectTypeFromInput?: boolean;
   manifests: ManifestData;
   packageJson: PackageJsonFacts;
   workflows: WorkflowFacts;
@@ -649,6 +651,7 @@ export async function buildRepoContext(input: ScanInput): Promise<RepoContext> {
     tree,
     files,
     projectType,
+    ...(input.projectType && input.projectType !== 'auto' ? { projectTypeFromInput: true } : {}),
     manifests,
     packageJson: parsePackageJsonFacts(packageJson, lockfiles),
     workflows,
