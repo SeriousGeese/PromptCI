@@ -20,6 +20,10 @@
     "fresh3": {
       "role": "holdout",
       "repos": 6
+    },
+    "fresh4": {
+      "role": "holdout",
+      "repos": 18
     }
   },
   "parsedByPromptCI": {
@@ -54,6 +58,10 @@
         "fresh3": {
           "k": 3,
           "n": 6
+        },
+        "fresh4": {
+          "k": 9,
+          "n": 18
         }
       }
     },
@@ -80,6 +88,10 @@
         "fresh3": {
           "k": 3,
           "n": 6
+        },
+        "fresh4": {
+          "k": 4,
+          "n": 18
         }
       }
     },
@@ -106,6 +118,10 @@
         "fresh3": {
           "k": 0,
           "n": 6
+        },
+        "fresh4": {
+          "k": 1,
+          "n": 18
         }
       }
     },
@@ -132,6 +148,10 @@
         "fresh3": {
           "k": 3,
           "n": 6
+        },
+        "fresh4": {
+          "k": 6,
+          "n": 18
         }
       }
     },
@@ -158,6 +178,10 @@
         "fresh3": {
           "k": 1,
           "n": 6
+        },
+        "fresh4": {
+          "k": 5,
+          "n": 18
         }
       }
     },
@@ -184,6 +208,10 @@
         "fresh3": {
           "k": 0,
           "n": 6
+        },
+        "fresh4": {
+          "k": 1,
+          "n": 18
         }
       }
     },
@@ -210,6 +238,10 @@
         "fresh3": {
           "k": 1,
           "n": 6
+        },
+        "fresh4": {
+          "k": 3,
+          "n": 18
         }
       }
     },
@@ -236,6 +268,10 @@
         "fresh3": {
           "k": 0,
           "n": 6
+        },
+        "fresh4": {
+          "k": 1,
+          "n": 18
         }
       }
     },
@@ -262,6 +298,10 @@
         "fresh3": {
           "k": 3,
           "n": 6
+        },
+        "fresh4": {
+          "k": 6,
+          "n": 18
         }
       }
     },
@@ -288,6 +328,10 @@
         "fresh3": {
           "k": 5,
           "n": 6
+        },
+        "fresh4": {
+          "k": 7,
+          "n": 18
         }
       }
     },
@@ -314,6 +358,10 @@
         "fresh3": {
           "k": 0,
           "n": 6
+        },
+        "fresh4": {
+          "k": 1,
+          "n": 18
         }
       }
     },
@@ -340,6 +388,10 @@
         "fresh3": {
           "k": 6,
           "n": 6
+        },
+        "fresh4": {
+          "k": 17,
+          "n": 18
         }
       }
     },
@@ -366,6 +418,10 @@
         "fresh3": {
           "k": 6,
           "n": 6
+        },
+        "fresh4": {
+          "k": 13,
+          "n": 18
         }
       }
     },
@@ -392,6 +448,10 @@
         "fresh3": {
           "k": 3,
           "n": 6
+        },
+        "fresh4": {
+          "k": 0,
+          "n": 18
         }
       }
     },
@@ -418,6 +478,10 @@
         "fresh3": {
           "k": 2,
           "n": 6
+        },
+        "fresh4": {
+          "k": 5,
+          "n": 18
         }
       }
     },
@@ -444,6 +508,10 @@
         "fresh3": {
           "k": 2,
           "n": 6
+        },
+        "fresh4": {
+          "k": 0,
+          "n": 18
         }
       }
     },
@@ -470,6 +538,10 @@
         "fresh3": {
           "k": 3,
           "n": 6
+        },
+        "fresh4": {
+          "k": 1,
+          "n": 18
         }
       }
     },
@@ -496,6 +568,10 @@
         "fresh3": {
           "k": 6,
           "n": 6
+        },
+        "fresh4": {
+          "k": 15,
+          "n": 18
         }
       }
     },
@@ -522,6 +598,10 @@
         "fresh3": {
           "k": 0,
           "n": 6
+        },
+        "fresh4": {
+          "k": 1,
+          "n": 18
         }
       }
     },
@@ -548,6 +628,10 @@
         "fresh3": {
           "k": 5,
           "n": 6
+        },
+        "fresh4": {
+          "k": 10,
+          "n": 18
         }
       }
     },
@@ -574,6 +658,10 @@
         "fresh3": {
           "k": 3,
           "n": 6
+        },
+        "fresh4": {
+          "k": 2,
+          "n": 18
         }
       }
     },
@@ -600,6 +688,10 @@
         "fresh3": {
           "k": 0,
           "n": 6
+        },
+        "fresh4": {
+          "k": 0,
+          "n": 18
         }
       }
     },
@@ -626,6 +718,10 @@
         "fresh3": {
           "k": 0,
           "n": 6
+        },
+        "fresh4": {
+          "k": 1,
+          "n": 18
         }
       }
     },
@@ -652,6 +748,10 @@
         "fresh3": {
           "k": 0,
           "n": 6
+        },
+        "fresh4": {
+          "k": 1,
+          "n": 18
         }
       }
     },
@@ -678,6 +778,10 @@
         "fresh3": {
           "k": 2,
           "n": 6
+        },
+        "fresh4": {
+          "k": 2,
+          "n": 18
         }
       }
     },
@@ -704,6 +808,10 @@
         "fresh3": {
           "k": 1,
           "n": 6
+        },
+        "fresh4": {
+          "k": 2,
+          "n": 18
         }
       }
     },
@@ -730,6 +838,10 @@
         "fresh3": {
           "k": 0,
           "n": 6
+        },
+        "fresh4": {
+          "k": 4,
+          "n": 18
         }
       }
     },
@@ -756,6 +868,10 @@
         "fresh3": {
           "k": 2,
           "n": 6
+        },
+        "fresh4": {
+          "k": 2,
+          "n": 18
         }
       }
     },
@@ -782,6 +898,10 @@
         "fresh3": {
           "k": 0,
           "n": 6
+        },
+        "fresh4": {
+          "k": 0,
+          "n": 18
         }
       }
     },
@@ -808,6 +928,10 @@
         "fresh3": {
           "k": 3,
           "n": 6
+        },
+        "fresh4": {
+          "k": 4,
+          "n": 18
         }
       }
     },
@@ -834,6 +958,10 @@
         "fresh3": {
           "k": 1,
           "n": 6
+        },
+        "fresh4": {
+          "k": 1,
+          "n": 18
         }
       }
     },
@@ -860,6 +988,10 @@
         "fresh3": {
           "k": 6,
           "n": 6
+        },
+        "fresh4": {
+          "k": 18,
+          "n": 18
         }
       }
     },
@@ -886,6 +1018,10 @@
         "fresh3": {
           "k": 5,
           "n": 6
+        },
+        "fresh4": {
+          "k": 14,
+          "n": 18
         }
       }
     },
@@ -912,6 +1048,10 @@
         "fresh3": {
           "k": 1,
           "n": 6
+        },
+        "fresh4": {
+          "k": 0,
+          "n": 18
         }
       }
     },
@@ -938,6 +1078,10 @@
         "fresh3": {
           "k": 0,
           "n": 6
+        },
+        "fresh4": {
+          "k": 0,
+          "n": 18
         }
       }
     },
@@ -964,6 +1108,10 @@
         "fresh3": {
           "k": 0,
           "n": 6
+        },
+        "fresh4": {
+          "k": 0,
+          "n": 18
         }
       }
     },
@@ -990,6 +1138,10 @@
         "fresh3": {
           "k": 0,
           "n": 6
+        },
+        "fresh4": {
+          "k": 0,
+          "n": 18
         }
       }
     },
@@ -1016,6 +1168,10 @@
         "fresh3": {
           "k": 1,
           "n": 6
+        },
+        "fresh4": {
+          "k": 0,
+          "n": 18
         }
       }
     },
@@ -1042,6 +1198,10 @@
         "fresh3": {
           "k": 0,
           "n": 6
+        },
+        "fresh4": {
+          "k": 0,
+          "n": 18
         }
       }
     },
@@ -1068,6 +1228,10 @@
         "fresh3": {
           "k": 0,
           "n": 6
+        },
+        "fresh4": {
+          "k": 0,
+          "n": 18
         }
       }
     },
@@ -1094,6 +1258,10 @@
         "fresh3": {
           "k": 0,
           "n": 6
+        },
+        "fresh4": {
+          "k": 0,
+          "n": 18
         }
       }
     },
@@ -1120,6 +1288,10 @@
         "fresh3": {
           "k": 0,
           "n": 6
+        },
+        "fresh4": {
+          "k": 0,
+          "n": 18
         }
       }
     },
@@ -1146,6 +1318,10 @@
         "fresh3": {
           "k": 1,
           "n": 6
+        },
+        "fresh4": {
+          "k": 9,
+          "n": 18
         }
       }
     },
@@ -1172,6 +1348,10 @@
         "fresh3": {
           "k": 0,
           "n": 6
+        },
+        "fresh4": {
+          "k": 5,
+          "n": 18
         }
       }
     },
@@ -1198,6 +1378,10 @@
         "fresh3": {
           "k": 5,
           "n": 6
+        },
+        "fresh4": {
+          "k": 16,
+          "n": 18
         }
       }
     },
@@ -1224,6 +1408,10 @@
         "fresh3": {
           "k": 4,
           "n": 6
+        },
+        "fresh4": {
+          "k": 12,
+          "n": 18
         }
       }
     },
@@ -1250,6 +1438,10 @@
         "fresh3": {
           "k": 4,
           "n": 6
+        },
+        "fresh4": {
+          "k": 4,
+          "n": 18
         }
       }
     },
@@ -1276,6 +1468,10 @@
         "fresh3": {
           "k": 6,
           "n": 6
+        },
+        "fresh4": {
+          "k": 15,
+          "n": 18
         }
       }
     }
@@ -35079,6 +35275,5723 @@
         ],
         "submodules": [
           "compat-tests"
+        ]
+      }
+    },
+    {
+      "set": "fresh4",
+      "name": "awesome-go",
+      "role": "holdout",
+      "url": "https://github.com/avelino/awesome-go",
+      "commit": "b6f2ae9dec32809f30ec0ba3fc4e144a886c30f4",
+      "toolchain": {
+        "summary": {
+          "nvmrc": {
+            "files": 0,
+            "root": 0
+          },
+          "node-version": {
+            "files": 0,
+            "root": 0
+          },
+          "python-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-version": {
+            "files": 0,
+            "root": 0
+          },
+          "requires-python": {
+            "files": 0,
+            "root": 0
+          },
+          "poetry-python": {
+            "files": 0,
+            "root": 0
+          },
+          "rust-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "cargo-rust-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-go": {
+            "files": 1,
+            "root": 1
+          },
+          "go-mod-toolchain": {
+            "files": 1,
+            "root": 1
+          },
+          "packageManager": {
+            "files": 0,
+            "root": 0
+          },
+          "engines-node": {
+            "files": 0,
+            "root": 0
+          },
+          "tool-versions": {
+            "files": 0,
+            "root": 0
+          },
+          "mise": {
+            "files": 0,
+            "root": 0
+          }
+        }
+      },
+      "ci": {
+        "summary": {
+          "workflows": 7,
+          "jobs": 11,
+          "reusableCallJobs": 0,
+          "testJobs": 2,
+          "testSteps": 3,
+          "jobsWithServices": 0,
+          "jobsWithContainer": 7,
+          "jobsUsingCompose": 0,
+          "testJobsNeedingServices": 2,
+          "setupVersionKeys": 0,
+          "composeFiles": 0,
+          "otherCi": []
+        }
+      },
+      "agentSettings": {
+        "summary": {
+          "files": 1,
+          "byTool": {
+            "claude": 0,
+            "codex": 0,
+            "gemini": 0,
+            "cursor": 0,
+            "windsurf": 0,
+            "copilot": 1,
+            "mcp": 0,
+            "vscode-mcp": 0
+          },
+          "claudeSettingsJson": false,
+          "claudeSettingsLocalJson": false,
+          "allowRules": 0,
+          "denyRules": 0,
+          "askRules": 0,
+          "hooks": 0,
+          "mcpServers": 0,
+          "nonDefaultMode": 0,
+          "parseErrors": 0,
+          "nestedAgentDirFiles": 0
+        }
+      },
+      "ignoreFiles": {
+        "summary": {
+          ".gitignore": {
+            "root": true,
+            "nested": 0
+          },
+          ".aiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".aiexclude": {
+            "root": false,
+            "nested": 0
+          },
+          ".geminiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorindexingignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".codeiumignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".claudeignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".copilotignore": {
+            "root": false,
+            "nested": 0
+          }
+        }
+      },
+      "generated": {
+        "summary": {
+          "gitattributesFiles": 1,
+          "linguistGeneratedRules": 0,
+          "linguistVendoredRules": 4,
+          "markedGenerated": {
+            "files": 0,
+            "bytes": 0
+          },
+          "markedVendored": {
+            "files": 7,
+            "bytes": 99240
+          },
+          "headerFiles": {
+            "files": 0,
+            "bytes": 0,
+            "dirs": 0,
+            "kinds": {
+              "go-code-generated": 0,
+              "at-generated": 0,
+              "do-not-edit": 0,
+              "auto-generated": 0
+            }
+          },
+          "vendorDirs": {
+            "dirs": 0,
+            "files": 0,
+            "bytes": 0
+          },
+          "snapshots": {
+            "files": 0,
+            "bytes": 0
+          },
+          "lockfiles": {
+            "files": 1,
+            "bytes": 2416
+          },
+          "filesOver1MiB": {
+            "files": 0,
+            "bytes": 0
+          }
+        },
+        "trees": {
+          "vendorDirs": []
+        }
+      },
+      "dirSizes": {
+        "total": {
+          "files": 114,
+          "bytes": 2693961
+        },
+        "rootFiles": {
+          "files": 20,
+          "bytes": 523302
+        },
+        "topLevel": [
+          {
+            "dir": ".github",
+            "files": 33,
+            "bytes": 180918
+          },
+          {
+            "dir": "pkg",
+            "files": 4,
+            "bytes": 8484
+          },
+          {
+            "dir": "tmpl",
+            "files": 57,
+            "bytes": 1981257
+          }
+        ],
+        "submodules": []
+      }
+    },
+    {
+      "set": "fresh4",
+      "name": "codex",
+      "role": "holdout",
+      "url": "https://github.com/openai/codex",
+      "commit": "76aa023196a98eda1f186e57a1622deeddcd70a9",
+      "toolchain": {
+        "summary": {
+          "nvmrc": {
+            "files": 1,
+            "root": 1
+          },
+          "node-version": {
+            "files": 0,
+            "root": 0
+          },
+          "python-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-version": {
+            "files": 0,
+            "root": 0
+          },
+          "requires-python": {
+            "files": 5,
+            "root": 0
+          },
+          "poetry-python": {
+            "files": 0,
+            "root": 0
+          },
+          "rust-toolchain": {
+            "files": 2,
+            "root": 0
+          },
+          "cargo-rust-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-go": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "packageManager": {
+            "files": 4,
+            "root": 1
+          },
+          "engines-node": {
+            "files": 4,
+            "root": 1
+          },
+          "tool-versions": {
+            "files": 0,
+            "root": 0
+          },
+          "mise": {
+            "files": 0,
+            "root": 0
+          }
+        }
+      },
+      "ci": {
+        "summary": {
+          "workflows": 28,
+          "jobs": 107,
+          "reusableCallJobs": 24,
+          "testJobs": 11,
+          "testSteps": 21,
+          "jobsWithServices": 0,
+          "jobsWithContainer": 0,
+          "jobsUsingCompose": 0,
+          "testJobsNeedingServices": 0,
+          "setupVersionKeys": 39,
+          "composeFiles": 0,
+          "otherCi": []
+        }
+      },
+      "agentSettings": {
+        "summary": {
+          "files": 0,
+          "byTool": {
+            "claude": 0,
+            "codex": 0,
+            "gemini": 0,
+            "cursor": 0,
+            "windsurf": 0,
+            "copilot": 0,
+            "mcp": 0,
+            "vscode-mcp": 0
+          },
+          "claudeSettingsJson": false,
+          "claudeSettingsLocalJson": false,
+          "allowRules": 0,
+          "denyRules": 0,
+          "askRules": 0,
+          "hooks": 0,
+          "mcpServers": 0,
+          "nonDefaultMode": 0,
+          "parseErrors": 0,
+          "nestedAgentDirFiles": 0
+        }
+      },
+      "ignoreFiles": {
+        "summary": {
+          ".gitignore": {
+            "root": true,
+            "nested": 5
+          },
+          ".aiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".aiexclude": {
+            "root": false,
+            "nested": 0
+          },
+          ".geminiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorindexingignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".codeiumignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".claudeignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".copilotignore": {
+            "root": false,
+            "nested": 0
+          }
+        }
+      },
+      "generated": {
+        "summary": {
+          "gitattributesFiles": 2,
+          "linguistGeneratedRules": 5,
+          "linguistVendoredRules": 0,
+          "markedGenerated": {
+            "files": 1204,
+            "bytes": 5370148
+          },
+          "markedVendored": {
+            "files": 0,
+            "bytes": 0
+          },
+          "headerFiles": {
+            "files": 848,
+            "bytes": 502970,
+            "dirs": 9,
+            "kinds": {
+              "go-code-generated": 0,
+              "at-generated": 2,
+              "do-not-edit": 843,
+              "auto-generated": 3
+            }
+          },
+          "vendorDirs": {
+            "dirs": 3,
+            "files": 152,
+            "bytes": 4006384
+          },
+          "snapshots": {
+            "files": 1939,
+            "bytes": 2568787
+          },
+          "lockfiles": {
+            "files": 9,
+            "bytes": 973678
+          },
+          "filesOver1MiB": {
+            "files": 1,
+            "bytes": 1784767
+          }
+        },
+        "trees": {
+          "vendorDirs": [
+            {
+              "path": "codex-rs/tui/tools/ui_tree/vendor",
+              "files": 7,
+              "bytes": 3063966
+            },
+            {
+              "path": "third_party",
+              "files": 94,
+              "bytes": 541640
+            },
+            {
+              "path": "codex-rs/vendor",
+              "files": 51,
+              "bytes": 400778
+            }
+          ]
+        }
+      },
+      "dirSizes": {
+        "total": {
+          "files": 11156,
+          "bytes": 122228482
+        },
+        "rootFiles": {
+          "files": 33,
+          "bytes": 2086541
+        },
+        "topLevel": [
+          {
+            "dir": ".cargo",
+            "files": 1,
+            "bytes": 261
+          },
+          {
+            "dir": ".github",
+            "files": 137,
+            "bytes": 1387641
+          },
+          {
+            "dir": ".vscode",
+            "files": 3,
+            "bytes": 1962
+          },
+          {
+            "dir": "bazel",
+            "files": 28,
+            "bytes": 82614
+          },
+          {
+            "dir": "codex-cli",
+            "files": 9,
+            "bytes": 48464
+          },
+          {
+            "dir": "codex-rs",
+            "files": 10587,
+            "bytes": 115529854
+          },
+          {
+            "dir": "docs",
+            "files": 15,
+            "bytes": 10034
+          },
+          {
+            "dir": "patches",
+            "files": 34,
+            "bytes": 84509
+          },
+          {
+            "dir": "scripts",
+            "files": 58,
+            "bytes": 973347
+          },
+          {
+            "dir": "sdk",
+            "files": 126,
+            "bytes": 1381003
+          },
+          {
+            "dir": "third_party",
+            "files": 94,
+            "bytes": 541640
+          },
+          {
+            "dir": "tools",
+            "files": 31,
+            "bytes": 100612
+          }
+        ],
+        "submodules": []
+      }
+    },
+    {
+      "set": "fresh4",
+      "name": "comfyui",
+      "role": "holdout",
+      "url": "https://github.com/Comfy-Org/ComfyUI",
+      "commit": "35415aed11de69d5aee991790e29648e3dabfacd",
+      "toolchain": {
+        "summary": {
+          "nvmrc": {
+            "files": 0,
+            "root": 0
+          },
+          "node-version": {
+            "files": 0,
+            "root": 0
+          },
+          "python-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-version": {
+            "files": 0,
+            "root": 0
+          },
+          "requires-python": {
+            "files": 1,
+            "root": 1
+          },
+          "poetry-python": {
+            "files": 0,
+            "root": 0
+          },
+          "rust-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "cargo-rust-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-go": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "packageManager": {
+            "files": 0,
+            "root": 0
+          },
+          "engines-node": {
+            "files": 0,
+            "root": 0
+          },
+          "tool-versions": {
+            "files": 0,
+            "root": 0
+          },
+          "mise": {
+            "files": 0,
+            "root": 0
+          }
+        }
+      },
+      "ci": {
+        "summary": {
+          "workflows": 29,
+          "jobs": 36,
+          "reusableCallJobs": 7,
+          "testJobs": 2,
+          "testSteps": 2,
+          "jobsWithServices": 0,
+          "jobsWithContainer": 0,
+          "jobsUsingCompose": 0,
+          "testJobsNeedingServices": 0,
+          "setupVersionKeys": 14,
+          "composeFiles": 0,
+          "otherCi": []
+        }
+      },
+      "agentSettings": {
+        "summary": {
+          "files": 0,
+          "byTool": {
+            "claude": 0,
+            "codex": 0,
+            "gemini": 0,
+            "cursor": 0,
+            "windsurf": 0,
+            "copilot": 0,
+            "mcp": 0,
+            "vscode-mcp": 0
+          },
+          "claudeSettingsJson": false,
+          "claudeSettingsLocalJson": false,
+          "allowRules": 0,
+          "denyRules": 0,
+          "askRules": 0,
+          "hooks": 0,
+          "mcpServers": 0,
+          "nonDefaultMode": 0,
+          "parseErrors": 0,
+          "nestedAgentDirFiles": 0
+        }
+      },
+      "ignoreFiles": {
+        "summary": {
+          ".gitignore": {
+            "root": true,
+            "nested": 0
+          },
+          ".aiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".aiexclude": {
+            "root": false,
+            "nested": 0
+          },
+          ".geminiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorindexingignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".codeiumignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".claudeignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".copilotignore": {
+            "root": false,
+            "nested": 0
+          }
+        }
+      },
+      "generated": {
+        "summary": {
+          "gitattributesFiles": 1,
+          "linguistGeneratedRules": 2,
+          "linguistVendoredRules": 1,
+          "markedGenerated": {
+            "files": 1,
+            "bytes": 208882
+          },
+          "markedVendored": {
+            "files": 0,
+            "bytes": 0
+          },
+          "headerFiles": {
+            "files": 1,
+            "bytes": 131,
+            "dirs": 1,
+            "kinds": {
+              "go-code-generated": 0,
+              "at-generated": 0,
+              "do-not-edit": 0,
+              "auto-generated": 1
+            }
+          },
+          "vendorDirs": {
+            "dirs": 0,
+            "files": 0,
+            "bytes": 0
+          },
+          "snapshots": {
+            "files": 0,
+            "bytes": 0
+          },
+          "lockfiles": {
+            "files": 0,
+            "bytes": 0
+          },
+          "filesOver1MiB": {
+            "files": 7,
+            "bytes": 28331192
+          }
+        },
+        "trees": {
+          "vendorDirs": []
+        }
+      },
+      "dirSizes": {
+        "total": {
+          "files": 1392,
+          "bytes": 52998191
+        },
+        "rootFiles": {
+          "files": 31,
+          "bytes": 701089
+        },
+        "topLevel": [
+          {
+            "dir": ".ci",
+            "files": 13,
+            "bytes": 9643
+          },
+          {
+            "dir": ".github",
+            "files": 35,
+            "bytes": 97690
+          },
+          {
+            "dir": "alembic_db",
+            "files": 12,
+            "bytes": 46749
+          },
+          {
+            "dir": "api_server",
+            "files": 8,
+            "bytes": 6551
+          },
+          {
+            "dir": "app",
+            "files": 55,
+            "bytes": 567490
+          },
+          {
+            "dir": "blueprints",
+            "files": 133,
+            "bytes": 5792182
+          },
+          {
+            "dir": "comfy",
+            "files": 391,
+            "bytes": 36311102
+          },
+          {
+            "dir": "comfy_api",
+            "files": 39,
+            "bytes": 330959
+          },
+          {
+            "dir": "comfy_api_nodes",
+            "files": 120,
+            "bytes": 3388952
+          },
+          {
+            "dir": "comfy_config",
+            "files": 2,
+            "bytes": 9046
+          },
+          {
+            "dir": "comfy_execution",
+            "files": 12,
+            "bytes": 114795
+          },
+          {
+            "dir": "comfy_extras",
+            "files": 176,
+            "bytes": 3037841
+          },
+          {
+            "dir": "custom_nodes",
+            "files": 2,
+            "bytes": 6629
+          },
+          {
+            "dir": "docs",
+            "files": 1,
+            "bytes": 14903
+          },
+          {
+            "dir": "input",
+            "files": 1,
+            "bytes": 8589
+          },
+          {
+            "dir": "middleware",
+            "files": 2,
+            "bytes": 1891
+          },
+          {
+            "dir": "models",
+            "files": 36,
+            "bytes": 24103
+          },
+          {
+            "dir": "output",
+            "files": 1,
+            "bytes": 0
+          },
+          {
+            "dir": "script_examples",
+            "files": 3,
+            "bytes": 12707
+          },
+          {
+            "dir": "tests",
+            "files": 28,
+            "bytes": 274868
+          },
+          {
+            "dir": "tests-unit",
+            "files": 285,
+            "bytes": 2232151
+          },
+          {
+            "dir": "utils",
+            "files": 6,
+            "bytes": 8261
+          }
+        ],
+        "submodules": []
+      }
+    },
+    {
+      "set": "fresh4",
+      "name": "deepseek-harness",
+      "role": "holdout",
+      "url": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "741a7ae1a55f760398cf93ae3fd9dbd97cb07e90",
+      "toolchain": {
+        "summary": {
+          "nvmrc": {
+            "files": 0,
+            "root": 0
+          },
+          "node-version": {
+            "files": 0,
+            "root": 0
+          },
+          "python-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-version": {
+            "files": 0,
+            "root": 0
+          },
+          "requires-python": {
+            "files": 2,
+            "root": 0
+          },
+          "poetry-python": {
+            "files": 0,
+            "root": 0
+          },
+          "rust-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "cargo-rust-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-go": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "packageManager": {
+            "files": 2,
+            "root": 1
+          },
+          "engines-node": {
+            "files": 7,
+            "root": 1
+          },
+          "tool-versions": {
+            "files": 0,
+            "root": 0
+          },
+          "mise": {
+            "files": 0,
+            "root": 0
+          }
+        }
+      },
+      "ci": {
+        "summary": {
+          "workflows": 41,
+          "jobs": 115,
+          "reusableCallJobs": 10,
+          "testJobs": 11,
+          "testSteps": 15,
+          "jobsWithServices": 0,
+          "jobsWithContainer": 0,
+          "jobsUsingCompose": 0,
+          "testJobsNeedingServices": 0,
+          "setupVersionKeys": 84,
+          "composeFiles": 0,
+          "otherCi": [
+            "gitlab"
+          ]
+        }
+      },
+      "agentSettings": {
+        "summary": {
+          "files": 1,
+          "byTool": {
+            "claude": 1,
+            "codex": 0,
+            "gemini": 0,
+            "cursor": 0,
+            "windsurf": 0,
+            "copilot": 0,
+            "mcp": 0,
+            "vscode-mcp": 0
+          },
+          "claudeSettingsJson": false,
+          "claudeSettingsLocalJson": false,
+          "allowRules": 0,
+          "denyRules": 0,
+          "askRules": 0,
+          "hooks": 0,
+          "mcpServers": 0,
+          "nonDefaultMode": 0,
+          "parseErrors": 0,
+          "nestedAgentDirFiles": 0
+        }
+      },
+      "ignoreFiles": {
+        "summary": {
+          ".gitignore": {
+            "root": true,
+            "nested": 11
+          },
+          ".aiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".aiexclude": {
+            "root": false,
+            "nested": 0
+          },
+          ".geminiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorindexingignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".codeiumignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".claudeignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".copilotignore": {
+            "root": false,
+            "nested": 0
+          }
+        }
+      },
+      "generated": {
+        "summary": {
+          "gitattributesFiles": 1,
+          "linguistGeneratedRules": 4,
+          "linguistVendoredRules": 0,
+          "markedGenerated": {
+            "files": 71,
+            "bytes": 2997471
+          },
+          "markedVendored": {
+            "files": 0,
+            "bytes": 0
+          },
+          "headerFiles": {
+            "files": 31,
+            "bytes": 3404933,
+            "dirs": 12,
+            "kinds": {
+              "go-code-generated": 0,
+              "at-generated": 0,
+              "do-not-edit": 30,
+              "auto-generated": 1
+            }
+          },
+          "vendorDirs": {
+            "dirs": 1,
+            "files": 375,
+            "bytes": 2513558
+          },
+          "snapshots": {
+            "files": 17,
+            "bytes": 292656
+          },
+          "lockfiles": {
+            "files": 3,
+            "bytes": 1926553
+          },
+          "filesOver1MiB": {
+            "files": 2,
+            "bytes": 2577234
+          }
+        },
+        "trees": {
+          "vendorDirs": [
+            {
+              "path": "vendor",
+              "files": 375,
+              "bytes": 2513558
+            }
+          ]
+        }
+      },
+      "dirSizes": {
+        "total": {
+          "files": 26051,
+          "bytes": 196021623
+        },
+        "rootFiles": {
+          "files": 47,
+          "bytes": 1797874
+        },
+        "topLevel": [
+          {
+            "dir": ".agents",
+            "files": 4496,
+            "bytes": 23177479
+          },
+          {
+            "dir": ".claude",
+            "files": 1,
+            "bytes": 17
+          },
+          {
+            "dir": ".github",
+            "files": 83,
+            "bytes": 744385
+          },
+          {
+            "dir": "apps",
+            "files": 1878,
+            "bytes": 13975210
+          },
+          {
+            "dir": "benchmarks",
+            "files": 74,
+            "bytes": 464380
+          },
+          {
+            "dir": "docs",
+            "files": 1648,
+            "bytes": 17474680
+          },
+          {
+            "dir": "native",
+            "files": 79,
+            "bytes": 181873
+          },
+          {
+            "dir": "packages",
+            "files": 14335,
+            "bytes": 110581127
+          },
+          {
+            "dir": "patches",
+            "files": 12,
+            "bytes": 1123953
+          },
+          {
+            "dir": "python",
+            "files": 70,
+            "bytes": 612111
+          },
+          {
+            "dir": "scripts",
+            "files": 541,
+            "bytes": 6840488
+          },
+          {
+            "dir": "snapshots",
+            "files": 2375,
+            "bytes": 16340341
+          },
+          {
+            "dir": "vendor",
+            "files": 375,
+            "bytes": 2513558
+          },
+          {
+            "dir": "website",
+            "files": 37,
+            "bytes": 194147
+          }
+        ],
+        "submodules": []
+      }
+    },
+    {
+      "set": "fresh4",
+      "name": "ecc",
+      "role": "holdout",
+      "url": "https://github.com/affaan-m/ECC",
+      "commit": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+      "toolchain": {
+        "summary": {
+          "nvmrc": {
+            "files": 0,
+            "root": 0
+          },
+          "node-version": {
+            "files": 0,
+            "root": 0
+          },
+          "python-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-version": {
+            "files": 0,
+            "root": 0
+          },
+          "requires-python": {
+            "files": 3,
+            "root": 1
+          },
+          "poetry-python": {
+            "files": 0,
+            "root": 0
+          },
+          "rust-toolchain": {
+            "files": 1,
+            "root": 0
+          },
+          "cargo-rust-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-go": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "packageManager": {
+            "files": 1,
+            "root": 1
+          },
+          "engines-node": {
+            "files": 2,
+            "root": 1
+          },
+          "tool-versions": {
+            "files": 1,
+            "root": 1
+          },
+          "mise": {
+            "files": 0,
+            "root": 0
+          }
+        }
+      },
+      "ci": {
+        "summary": {
+          "workflows": 15,
+          "jobs": 32,
+          "reusableCallJobs": 1,
+          "testJobs": 5,
+          "testSteps": 7,
+          "jobsWithServices": 0,
+          "jobsWithContainer": 0,
+          "jobsUsingCompose": 0,
+          "testJobsNeedingServices": 0,
+          "setupVersionKeys": 28,
+          "composeFiles": 1,
+          "otherCi": []
+        }
+      },
+      "agentSettings": {
+        "summary": {
+          "files": 102,
+          "byTool": {
+            "claude": 13,
+            "codex": 8,
+            "gemini": 1,
+            "cursor": 73,
+            "windsurf": 0,
+            "copilot": 6,
+            "mcp": 1,
+            "vscode-mcp": 0
+          },
+          "claudeSettingsJson": false,
+          "claudeSettingsLocalJson": false,
+          "allowRules": 0,
+          "denyRules": 0,
+          "askRules": 0,
+          "hooks": 0,
+          "mcpServers": 1,
+          "nonDefaultMode": 0,
+          "parseErrors": 0,
+          "nestedAgentDirFiles": 0
+        }
+      },
+      "ignoreFiles": {
+        "summary": {
+          ".gitignore": {
+            "root": true,
+            "nested": 1
+          },
+          ".aiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".aiexclude": {
+            "root": false,
+            "nested": 0
+          },
+          ".geminiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorindexingignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".codeiumignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".claudeignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".copilotignore": {
+            "root": false,
+            "nested": 0
+          }
+        }
+      },
+      "generated": {
+        "summary": {
+          "gitattributesFiles": 1,
+          "linguistGeneratedRules": 0,
+          "linguistVendoredRules": 0,
+          "markedGenerated": {
+            "files": 0,
+            "bytes": 0
+          },
+          "markedVendored": {
+            "files": 0,
+            "bytes": 0
+          },
+          "headerFiles": {
+            "files": 1,
+            "bytes": 907,
+            "dirs": 1,
+            "kinds": {
+              "go-code-generated": 0,
+              "at-generated": 0,
+              "do-not-edit": 0,
+              "auto-generated": 1
+            }
+          },
+          "vendorDirs": {
+            "dirs": 0,
+            "files": 0,
+            "bytes": 0
+          },
+          "snapshots": {
+            "files": 0,
+            "bytes": 0
+          },
+          "lockfiles": {
+            "files": 5,
+            "bytes": 340033
+          },
+          "filesOver1MiB": {
+            "files": 9,
+            "bytes": 14974131
+          }
+        },
+        "trees": {
+          "vendorDirs": []
+        }
+      },
+      "dirSizes": {
+        "total": {
+          "files": 4951,
+          "bytes": 65682506
+        },
+        "rootFiles": {
+          "files": 40,
+          "bytes": 670754
+        },
+        "topLevel": [
+          {
+            "dir": ".adal",
+            "files": 1,
+            "bytes": 628
+          },
+          {
+            "dir": ".agents",
+            "files": 121,
+            "bytes": 474109
+          },
+          {
+            "dir": ".antigravity-plugin",
+            "files": 2,
+            "bytes": 6064
+          },
+          {
+            "dir": ".claude",
+            "files": 13,
+            "bytes": 36303
+          },
+          {
+            "dir": ".claude-plugin",
+            "files": 4,
+            "bytes": 11672
+          },
+          {
+            "dir": ".codebuddy",
+            "files": 6,
+            "bytes": 35668
+          },
+          {
+            "dir": ".codex",
+            "files": 8,
+            "bytes": 13436
+          },
+          {
+            "dir": ".codex-plugin",
+            "files": 2,
+            "bytes": 10810
+          },
+          {
+            "dir": ".cursor",
+            "files": 73,
+            "bytes": 135008
+          },
+          {
+            "dir": ".gemini",
+            "files": 1,
+            "bytes": 1754
+          },
+          {
+            "dir": ".github",
+            "files": 35,
+            "bytes": 117791
+          },
+          {
+            "dir": ".grok-plugin",
+            "files": 3,
+            "bytes": 6835
+          },
+          {
+            "dir": ".hermes",
+            "files": 1,
+            "bytes": 528
+          },
+          {
+            "dir": ".kimi",
+            "files": 1,
+            "bytes": 2521
+          },
+          {
+            "dir": ".kiro",
+            "files": 155,
+            "bytes": 908974
+          },
+          {
+            "dir": ".openclaw",
+            "files": 1,
+            "bytes": 555
+          },
+          {
+            "dir": ".opencode",
+            "files": 85,
+            "bytes": 318521
+          },
+          {
+            "dir": ".pi",
+            "files": 4,
+            "bytes": 41249
+          },
+          {
+            "dir": ".pr",
+            "files": 4,
+            "bytes": 9775
+          },
+          {
+            "dir": ".qoder-plugin",
+            "files": 2,
+            "bytes": 2517
+          },
+          {
+            "dir": ".qwen",
+            "files": 1,
+            "bytes": 3897
+          },
+          {
+            "dir": ".trae",
+            "files": 4,
+            "bytes": 23460
+          },
+          {
+            "dir": ".vscode",
+            "files": 1,
+            "bytes": 763
+          },
+          {
+            "dir": ".zed",
+            "files": 1,
+            "bytes": 917
+          },
+          {
+            "dir": "agents",
+            "files": 72,
+            "bytes": 490813
+          },
+          {
+            "dir": "assets",
+            "files": 54,
+            "bytes": 23572537
+          },
+          {
+            "dir": "commands",
+            "files": 99,
+            "bytes": 412721
+          },
+          {
+            "dir": "config",
+            "files": 2,
+            "bytes": 17890
+          },
+          {
+            "dir": "contexts",
+            "files": 3,
+            "bytes": 1559
+          },
+          {
+            "dir": "docker",
+            "files": 333,
+            "bytes": 850061
+          },
+          {
+            "dir": "docs",
+            "files": 1550,
+            "bytes": 13235118
+          },
+          {
+            "dir": "ecc2",
+            "files": 21,
+            "bytes": 2072154
+          },
+          {
+            "dir": "examples",
+            "files": 89,
+            "bytes": 257649
+          },
+          {
+            "dir": "hooks",
+            "files": 10,
+            "bytes": 98068
+          },
+          {
+            "dir": "integrations",
+            "files": 7,
+            "bytes": 26544
+          },
+          {
+            "dir": "legacy-command-shims",
+            "files": 13,
+            "bytes": 9510
+          },
+          {
+            "dir": "manifests",
+            "files": 11,
+            "bytes": 105607
+          },
+          {
+            "dir": "mcp-configs",
+            "files": 1,
+            "bytes": 12425
+          },
+          {
+            "dir": "pi",
+            "files": 223,
+            "bytes": 1908113
+          },
+          {
+            "dir": "plugins",
+            "files": 4,
+            "bytes": 6472
+          },
+          {
+            "dir": "rules",
+            "files": 122,
+            "bytes": 288082
+          },
+          {
+            "dir": "scaffolds",
+            "files": 3,
+            "bytes": 1196
+          },
+          {
+            "dir": "schemas",
+            "files": 17,
+            "bytes": 49054
+          },
+          {
+            "dir": "scripts",
+            "files": 416,
+            "bytes": 4292120
+          },
+          {
+            "dir": "skills",
+            "files": 660,
+            "bytes": 5482298
+          },
+          {
+            "dir": "src",
+            "files": 24,
+            "bytes": 86306
+          },
+          {
+            "dir": "tests",
+            "files": 646,
+            "bytes": 9551733
+          },
+          {
+            "dir": "workflows",
+            "files": 2,
+            "bytes": 19967
+          }
+        ],
+        "submodules": []
+      }
+    },
+    {
+      "set": "fresh4",
+      "name": "flutter",
+      "role": "holdout",
+      "url": "https://github.com/flutter/flutter",
+      "commit": "95acbc6ae4272c5e3b6c1d88de819fc45200c150",
+      "toolchain": {
+        "summary": {
+          "nvmrc": {
+            "files": 0,
+            "root": 0
+          },
+          "node-version": {
+            "files": 0,
+            "root": 0
+          },
+          "python-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-version": {
+            "files": 0,
+            "root": 0
+          },
+          "requires-python": {
+            "files": 0,
+            "root": 0
+          },
+          "poetry-python": {
+            "files": 0,
+            "root": 0
+          },
+          "rust-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "cargo-rust-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-go": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "packageManager": {
+            "files": 0,
+            "root": 0
+          },
+          "engines-node": {
+            "files": 0,
+            "root": 0
+          },
+          "tool-versions": {
+            "files": 0,
+            "root": 0
+          },
+          "mise": {
+            "files": 0,
+            "root": 0
+          }
+        }
+      },
+      "ci": {
+        "summary": {
+          "workflows": 26,
+          "jobs": 29,
+          "reusableCallJobs": 0,
+          "testJobs": 0,
+          "testSteps": 0,
+          "jobsWithServices": 0,
+          "jobsWithContainer": 0,
+          "jobsUsingCompose": 0,
+          "testJobsNeedingServices": 0,
+          "setupVersionKeys": 0,
+          "composeFiles": 0,
+          "otherCi": []
+        }
+      },
+      "agentSettings": {
+        "summary": {
+          "files": 3,
+          "byTool": {
+            "claude": 1,
+            "codex": 0,
+            "gemini": 2,
+            "cursor": 0,
+            "windsurf": 0,
+            "copilot": 0,
+            "mcp": 0,
+            "vscode-mcp": 0
+          },
+          "claudeSettingsJson": false,
+          "claudeSettingsLocalJson": false,
+          "allowRules": 0,
+          "denyRules": 0,
+          "askRules": 0,
+          "hooks": 0,
+          "mcpServers": 0,
+          "nonDefaultMode": 0,
+          "parseErrors": 0,
+          "nestedAgentDirFiles": 1
+        }
+      },
+      "ignoreFiles": {
+        "summary": {
+          ".gitignore": {
+            "root": true,
+            "nested": 155
+          },
+          ".aiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".aiexclude": {
+            "root": false,
+            "nested": 0
+          },
+          ".geminiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorindexingignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".codeiumignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".claudeignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".copilotignore": {
+            "root": false,
+            "nested": 0
+          }
+        }
+      },
+      "generated": {
+        "summary": {
+          "gitattributesFiles": 4,
+          "linguistGeneratedRules": 0,
+          "linguistVendoredRules": 0,
+          "markedGenerated": {
+            "files": 0,
+            "bytes": 0
+          },
+          "markedVendored": {
+            "files": 0,
+            "bytes": 0
+          },
+          "headerFiles": {
+            "files": 14,
+            "bytes": 213776,
+            "dirs": 13,
+            "kinds": {
+              "go-code-generated": 0,
+              "at-generated": 0,
+              "do-not-edit": 7,
+              "auto-generated": 7
+            }
+          },
+          "vendorDirs": {
+            "dirs": 7,
+            "files": 405,
+            "bytes": 10399607
+          },
+          "snapshots": {
+            "files": 0,
+            "bytes": 0
+          },
+          "lockfiles": {
+            "files": 0,
+            "bytes": 0
+          },
+          "filesOver1MiB": {
+            "files": 5,
+            "bytes": 11508853
+          }
+        },
+        "trees": {
+          "vendorDirs": [
+            {
+              "path": "engine/src/flutter/txt/third_party",
+              "files": 8,
+              "bytes": 6208784
+            },
+            {
+              "path": "engine/src/flutter/third_party",
+              "files": 327,
+              "bytes": 3951818
+            },
+            {
+              "path": "engine/src/flutter/build/secondary/third_party",
+              "files": 39,
+              "bytes": 135242
+            },
+            {
+              "path": "engine/src/flutter/build/secondary/flutter/third_party",
+              "files": 25,
+              "bytes": 55393
+            },
+            {
+              "path": "engine/src/flutter/ci/licenses_golden/third_party",
+              "files": 2,
+              "bytes": 45041
+            },
+            {
+              "path": "engine/src/flutter/tools/licenses_cpp/data/secondary/flutter/third_party",
+              "files": 2,
+              "bytes": 2567
+            },
+            {
+              "path": "third_party",
+              "files": 2,
+              "bytes": 762
+            }
+          ]
+        }
+      },
+      "dirSizes": {
+        "total": {
+          "files": 16324,
+          "bytes": 168767640
+        },
+        "rootFiles": {
+          "files": 22,
+          "bytes": 564039
+        },
+        "topLevel": [
+          {
+            "dir": ".agents",
+            "files": 43,
+            "bytes": 143648
+          },
+          {
+            "dir": ".claude",
+            "files": 1,
+            "bytes": 17
+          },
+          {
+            "dir": ".gemini",
+            "files": 2,
+            "bytes": 8387
+          },
+          {
+            "dir": ".github",
+            "files": 48,
+            "bytes": 168417
+          },
+          {
+            "dir": ".vscode",
+            "files": 1,
+            "bytes": 297
+          },
+          {
+            "dir": "agent-artifacts",
+            "files": 2,
+            "bytes": 259
+          },
+          {
+            "dir": "bin",
+            "files": 30,
+            "bytes": 73931
+          },
+          {
+            "dir": "buildtools",
+            "files": 1,
+            "bytes": 213
+          },
+          {
+            "dir": "dev",
+            "files": 3514,
+            "bytes": 17297237
+          },
+          {
+            "dir": "docs",
+            "files": 205,
+            "bytes": 3181824
+          },
+          {
+            "dir": "engine",
+            "files": 6335,
+            "bytes": 63536593
+          },
+          {
+            "dir": "examples",
+            "files": 691,
+            "bytes": 2676790
+          },
+          {
+            "dir": "packages",
+            "files": 5427,
+            "bytes": 81115226
+          },
+          {
+            "dir": "third_party",
+            "files": 2,
+            "bytes": 762
+          }
+        ],
+        "submodules": []
+      }
+    },
+    {
+      "set": "fresh4",
+      "name": "impeccable",
+      "role": "holdout",
+      "url": "https://github.com/pbakaus/impeccable",
+      "commit": "bc91dceb9443dfa14e8c2f4b1e50cfeb30a8d382",
+      "toolchain": {
+        "summary": {
+          "nvmrc": {
+            "files": 0,
+            "root": 0
+          },
+          "node-version": {
+            "files": 0,
+            "root": 0
+          },
+          "python-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-version": {
+            "files": 0,
+            "root": 0
+          },
+          "requires-python": {
+            "files": 0,
+            "root": 0
+          },
+          "poetry-python": {
+            "files": 0,
+            "root": 0
+          },
+          "rust-toolchain": {
+            "files": 1,
+            "root": 1
+          },
+          "cargo-rust-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-go": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "packageManager": {
+            "files": 0,
+            "root": 0
+          },
+          "engines-node": {
+            "files": 1,
+            "root": 1
+          },
+          "tool-versions": {
+            "files": 0,
+            "root": 0
+          },
+          "mise": {
+            "files": 0,
+            "root": 0
+          }
+        }
+      },
+      "ci": {
+        "summary": {
+          "workflows": 6,
+          "jobs": 31,
+          "reusableCallJobs": 0,
+          "testJobs": 13,
+          "testSteps": 16,
+          "jobsWithServices": 0,
+          "jobsWithContainer": 0,
+          "jobsUsingCompose": 0,
+          "testJobsNeedingServices": 0,
+          "setupVersionKeys": 21,
+          "composeFiles": 0,
+          "otherCi": []
+        }
+      },
+      "agentSettings": {
+        "summary": {
+          "files": 205,
+          "byTool": {
+            "claude": 68,
+            "codex": 1,
+            "gemini": 63,
+            "cursor": 68,
+            "windsurf": 0,
+            "copilot": 5,
+            "mcp": 0,
+            "vscode-mcp": 0
+          },
+          "claudeSettingsJson": true,
+          "claudeSettingsLocalJson": false,
+          "allowRules": 0,
+          "denyRules": 0,
+          "askRules": 0,
+          "hooks": 5,
+          "mcpServers": 0,
+          "nonDefaultMode": 0,
+          "parseErrors": 0,
+          "nestedAgentDirFiles": 5
+        }
+      },
+      "ignoreFiles": {
+        "summary": {
+          ".gitignore": {
+            "root": true,
+            "nested": 1
+          },
+          ".aiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".aiexclude": {
+            "root": false,
+            "nested": 0
+          },
+          ".geminiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorindexingignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".codeiumignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".claudeignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".copilotignore": {
+            "root": false,
+            "nested": 0
+          }
+        }
+      },
+      "generated": {
+        "summary": {
+          "gitattributesFiles": 1,
+          "linguistGeneratedRules": 29,
+          "linguistVendoredRules": 0,
+          "markedGenerated": {
+            "files": 3063,
+            "bytes": 65752604
+          },
+          "markedVendored": {
+            "files": 0,
+            "bytes": 0
+          },
+          "headerFiles": {
+            "files": 9,
+            "bytes": 45009,
+            "dirs": 2,
+            "kinds": {
+              "go-code-generated": 0,
+              "at-generated": 2,
+              "do-not-edit": 7,
+              "auto-generated": 0
+            }
+          },
+          "vendorDirs": {
+            "dirs": 2,
+            "files": 6,
+            "bytes": 73661
+          },
+          "snapshots": {
+            "files": 0,
+            "bytes": 0
+          },
+          "lockfiles": {
+            "files": 2,
+            "bytes": 102099
+          },
+          "filesOver1MiB": {
+            "files": 25,
+            "bytes": 30047881
+          }
+        },
+        "trees": {
+          "vendorDirs": [
+            {
+              "path": "ui/component-review/vendor",
+              "files": 5,
+              "bytes": 73264
+            },
+            {
+              "path": "tests/oracle/workspaces/detect-config/src/vendor",
+              "files": 1,
+              "bytes": 397
+            }
+          ]
+        }
+      },
+      "dirSizes": {
+        "total": {
+          "files": 5258,
+          "bytes": 101415259
+        },
+        "rootFiles": {
+          "files": 19,
+          "bytes": 253410
+        },
+        "topLevel": [
+          {
+            "dir": ".agent",
+            "files": 62,
+            "bytes": 2235095
+          },
+          {
+            "dir": ".agents",
+            "files": 69,
+            "bytes": 2281746
+          },
+          {
+            "dir": ".cargo",
+            "files": 1,
+            "bytes": 263
+          },
+          {
+            "dir": ".claude",
+            "files": 68,
+            "bytes": 2278359
+          },
+          {
+            "dir": ".claude-plugin",
+            "files": 2,
+            "bytes": 1441
+          },
+          {
+            "dir": ".codex",
+            "files": 1,
+            "bytes": 1107
+          },
+          {
+            "dir": ".cursor",
+            "files": 68,
+            "bytes": 2276296
+          },
+          {
+            "dir": ".cursor-plugin",
+            "files": 1,
+            "bytes": 223
+          },
+          {
+            "dir": ".devin",
+            "files": 62,
+            "bytes": 2235755
+          },
+          {
+            "dir": ".dsh",
+            "files": 62,
+            "bytes": 2234872
+          },
+          {
+            "dir": ".gemini",
+            "files": 63,
+            "bytes": 2235713
+          },
+          {
+            "dir": ".github",
+            "files": 80,
+            "bytes": 2376180
+          },
+          {
+            "dir": ".grok",
+            "files": 68,
+            "bytes": 2277175
+          },
+          {
+            "dir": ".hermes",
+            "files": 64,
+            "bytes": 2243966
+          },
+          {
+            "dir": ".impeccable",
+            "files": 4,
+            "bytes": 26522
+          },
+          {
+            "dir": ".kiro",
+            "files": 62,
+            "bytes": 2234713
+          },
+          {
+            "dir": ".omp",
+            "files": 62,
+            "bytes": 2234719
+          },
+          {
+            "dir": ".opencode",
+            "files": 63,
+            "bytes": 2236340
+          },
+          {
+            "dir": ".pi",
+            "files": 62,
+            "bytes": 2234625
+          },
+          {
+            "dir": ".qoder",
+            "files": 62,
+            "bytes": 2235148
+          },
+          {
+            "dir": ".rovodev",
+            "files": 62,
+            "bytes": 2235336
+          },
+          {
+            "dir": ".trae",
+            "files": 62,
+            "bytes": 2234954
+          },
+          {
+            "dir": ".trae-cn",
+            "files": 62,
+            "bytes": 2235233
+          },
+          {
+            "dir": ".veto",
+            "files": 62,
+            "bytes": 2234713
+          },
+          {
+            "dir": ".vibe",
+            "files": 62,
+            "bytes": 2234835
+          },
+          {
+            "dir": "browser-bundle",
+            "files": 13,
+            "bytes": 190690
+          },
+          {
+            "dir": "cli",
+            "files": 7,
+            "bytes": 11793
+          },
+          {
+            "dir": "crates",
+            "files": 685,
+            "bytes": 22806590
+          },
+          {
+            "dir": "cursor-plugin",
+            "files": 72,
+            "bytes": 2297008
+          },
+          {
+            "dir": "demos",
+            "files": 6,
+            "bytes": 45924
+          },
+          {
+            "dir": "docs",
+            "files": 27,
+            "bytes": 1333941
+          },
+          {
+            "dir": "extension",
+            "files": 86,
+            "bytes": 2671938
+          },
+          {
+            "dir": "plugin",
+            "files": 70,
+            "bytes": 2280740
+          },
+          {
+            "dir": "scripts",
+            "files": 57,
+            "bytes": 577032
+          },
+          {
+            "dir": "skill",
+            "files": 64,
+            "bytes": 2250770
+          },
+          {
+            "dir": "tests",
+            "files": 2762,
+            "bytes": 18610405
+          },
+          {
+            "dir": "ui",
+            "files": 30,
+            "bytes": 791548
+          },
+          {
+            "dir": "vscode",
+            "files": 2,
+            "bytes": 2413
+          },
+          {
+            "dir": "workspace",
+            "files": 62,
+            "bytes": 2235728
+          }
+        ],
+        "submodules": []
+      }
+    },
+    {
+      "set": "fresh4",
+      "name": "kubernetes",
+      "role": "holdout",
+      "url": "https://github.com/kubernetes/kubernetes",
+      "commit": "b63bb470f728d1215ebf2aa9c11c91ca3cdcd210",
+      "toolchain": {
+        "summary": {
+          "nvmrc": {
+            "files": 0,
+            "root": 0
+          },
+          "node-version": {
+            "files": 0,
+            "root": 0
+          },
+          "python-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-version": {
+            "files": 3,
+            "root": 1
+          },
+          "requires-python": {
+            "files": 0,
+            "root": 0
+          },
+          "poetry-python": {
+            "files": 0,
+            "root": 0
+          },
+          "rust-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "cargo-rust-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-go": {
+            "files": 41,
+            "root": 1
+          },
+          "go-mod-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "packageManager": {
+            "files": 0,
+            "root": 0
+          },
+          "engines-node": {
+            "files": 0,
+            "root": 0
+          },
+          "tool-versions": {
+            "files": 0,
+            "root": 0
+          },
+          "mise": {
+            "files": 0,
+            "root": 0
+          }
+        }
+      },
+      "ci": {
+        "summary": {
+          "workflows": 0,
+          "jobs": 0,
+          "reusableCallJobs": 0,
+          "testJobs": 0,
+          "testSteps": 0,
+          "jobsWithServices": 0,
+          "jobsWithContainer": 0,
+          "jobsUsingCompose": 0,
+          "testJobsNeedingServices": 0,
+          "setupVersionKeys": 0,
+          "composeFiles": 0,
+          "otherCi": []
+        }
+      },
+      "agentSettings": {
+        "summary": {
+          "files": 0,
+          "byTool": {
+            "claude": 0,
+            "codex": 0,
+            "gemini": 0,
+            "cursor": 0,
+            "windsurf": 0,
+            "copilot": 0,
+            "mcp": 0,
+            "vscode-mcp": 0
+          },
+          "claudeSettingsJson": false,
+          "claudeSettingsLocalJson": false,
+          "allowRules": 0,
+          "denyRules": 0,
+          "askRules": 0,
+          "hooks": 0,
+          "mcpServers": 0,
+          "nonDefaultMode": 0,
+          "parseErrors": 0,
+          "nestedAgentDirFiles": 0
+        }
+      },
+      "ignoreFiles": {
+        "summary": {
+          ".gitignore": {
+            "root": true,
+            "nested": 75
+          },
+          ".aiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".aiexclude": {
+            "root": false,
+            "nested": 0
+          },
+          ".geminiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorindexingignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".codeiumignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".claudeignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".copilotignore": {
+            "root": false,
+            "nested": 0
+          }
+        }
+      },
+      "generated": {
+        "summary": {
+          "gitattributesFiles": 15,
+          "linguistGeneratedRules": 8,
+          "linguistVendoredRules": 0,
+          "markedGenerated": {
+            "files": 1496,
+            "bytes": 44607440
+          },
+          "markedVendored": {
+            "files": 0,
+            "bytes": 0
+          },
+          "headerFiles": {
+            "files": 351,
+            "bytes": 19457850,
+            "dirs": 93,
+            "kinds": {
+              "go-code-generated": 338,
+              "at-generated": 0,
+              "do-not-edit": 10,
+              "auto-generated": 3
+            }
+          },
+          "vendorDirs": {
+            "dirs": 7,
+            "files": 5549,
+            "bytes": 54272332
+          },
+          "snapshots": {
+            "files": 0,
+            "bytes": 0
+          },
+          "lockfiles": {
+            "files": 41,
+            "bytes": 585917
+          },
+          "filesOver1MiB": {
+            "files": 12,
+            "bytes": 31932517
+          }
+        },
+        "trees": {
+          "vendorDirs": [
+            {
+              "path": "vendor",
+              "files": 5297,
+              "bytes": 52719124
+            },
+            {
+              "path": "LICENSES/vendor",
+              "files": 173,
+              "bytes": 1189856
+            },
+            {
+              "path": "third_party",
+              "files": 50,
+              "bytes": 235096
+            },
+            {
+              "path": "LICENSES/third_party",
+              "files": 12,
+              "bytes": 60984
+            },
+            {
+              "path": "staging/src/k8s.io/apimachinery/third_party",
+              "files": 8,
+              "bytes": 36456
+            },
+            {
+              "path": "staging/src/k8s.io/client-go/third_party",
+              "files": 6,
+              "bytes": 26071
+            },
+            {
+              "path": "staging/src/k8s.io/code-generator/third_party",
+              "files": 3,
+              "bytes": 4745
+            }
+          ]
+        }
+      },
+      "dirSizes": {
+        "total": {
+          "files": 32119,
+          "bytes": 289521522
+        },
+        "rootFiles": {
+          "files": 20,
+          "bytes": 101501
+        },
+        "topLevel": [
+          {
+            "dir": ".github",
+            "files": 8,
+            "bytes": 9401
+          },
+          {
+            "dir": "CHANGELOG",
+            "files": 39,
+            "bytes": 13253742
+          },
+          {
+            "dir": "LICENSES",
+            "files": 187,
+            "bytes": 1262587
+          },
+          {
+            "dir": "api",
+            "files": 135,
+            "bytes": 16919352
+          },
+          {
+            "dir": "build",
+            "files": 31,
+            "bytes": 106602
+          },
+          {
+            "dir": "cluster",
+            "files": 208,
+            "bytes": 1362120
+          },
+          {
+            "dir": "cmd",
+            "files": 646,
+            "bytes": 4170792
+          },
+          {
+            "dir": "docs",
+            "files": 2,
+            "bytes": 289
+          },
+          {
+            "dir": "hack",
+            "files": 336,
+            "bytes": 1848140
+          },
+          {
+            "dir": "logo",
+            "files": 16,
+            "bytes": 760874
+          },
+          {
+            "dir": "pkg",
+            "files": 3718,
+            "bytes": 54579043
+          },
+          {
+            "dir": "plugin",
+            "files": 162,
+            "bytes": 1728584
+          },
+          {
+            "dir": "staging",
+            "files": 17214,
+            "bytes": 116957172
+          },
+          {
+            "dir": "test",
+            "files": 4050,
+            "bytes": 23507103
+          },
+          {
+            "dir": "third_party",
+            "files": 50,
+            "bytes": 235096
+          },
+          {
+            "dir": "vendor",
+            "files": 5297,
+            "bytes": 52719124
+          }
+        ],
+        "submodules": []
+      }
+    },
+    {
+      "set": "fresh4",
+      "name": "ollama",
+      "role": "holdout",
+      "url": "https://github.com/ollama/ollama",
+      "commit": "7b7327838a2fb1f97187845444d099b28c8c9b0e",
+      "toolchain": {
+        "summary": {
+          "nvmrc": {
+            "files": 0,
+            "root": 0
+          },
+          "node-version": {
+            "files": 0,
+            "root": 0
+          },
+          "python-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-version": {
+            "files": 0,
+            "root": 0
+          },
+          "requires-python": {
+            "files": 0,
+            "root": 0
+          },
+          "poetry-python": {
+            "files": 0,
+            "root": 0
+          },
+          "rust-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "cargo-rust-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-go": {
+            "files": 1,
+            "root": 1
+          },
+          "go-mod-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "packageManager": {
+            "files": 0,
+            "root": 0
+          },
+          "engines-node": {
+            "files": 0,
+            "root": 0
+          },
+          "tool-versions": {
+            "files": 0,
+            "root": 0
+          },
+          "mise": {
+            "files": 0,
+            "root": 0
+          }
+        }
+      },
+      "ci": {
+        "summary": {
+          "workflows": 9,
+          "jobs": 31,
+          "reusableCallJobs": 0,
+          "testJobs": 5,
+          "testSteps": 7,
+          "jobsWithServices": 0,
+          "jobsWithContainer": 1,
+          "jobsUsingCompose": 0,
+          "testJobsNeedingServices": 0,
+          "setupVersionKeys": 16,
+          "composeFiles": 0,
+          "otherCi": []
+        }
+      },
+      "agentSettings": {
+        "summary": {
+          "files": 0,
+          "byTool": {
+            "claude": 0,
+            "codex": 0,
+            "gemini": 0,
+            "cursor": 0,
+            "windsurf": 0,
+            "copilot": 0,
+            "mcp": 0,
+            "vscode-mcp": 0
+          },
+          "claudeSettingsJson": false,
+          "claudeSettingsLocalJson": false,
+          "allowRules": 0,
+          "denyRules": 0,
+          "askRules": 0,
+          "hooks": 0,
+          "mcpServers": 0,
+          "nonDefaultMode": 0,
+          "parseErrors": 0,
+          "nestedAgentDirFiles": 0
+        }
+      },
+      "ignoreFiles": {
+        "summary": {
+          ".gitignore": {
+            "root": true,
+            "nested": 5
+          },
+          ".aiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".aiexclude": {
+            "root": false,
+            "nested": 0
+          },
+          ".geminiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorindexingignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".codeiumignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".claudeignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".copilotignore": {
+            "root": false,
+            "nested": 0
+          }
+        }
+      },
+      "generated": {
+        "summary": {
+          "gitattributesFiles": 1,
+          "linguistGeneratedRules": 1,
+          "linguistVendoredRules": 9,
+          "markedGenerated": {
+            "files": 0,
+            "bytes": 0
+          },
+          "markedVendored": {
+            "files": 4,
+            "bytes": 204138
+          },
+          "headerFiles": {
+            "files": 20,
+            "bytes": 476888,
+            "dirs": 3,
+            "kinds": {
+              "go-code-generated": 0,
+              "at-generated": 0,
+              "do-not-edit": 19,
+              "auto-generated": 1
+            }
+          },
+          "vendorDirs": {
+            "dirs": 0,
+            "files": 0,
+            "bytes": 0
+          },
+          "snapshots": {
+            "files": 0,
+            "bytes": 0
+          },
+          "lockfiles": {
+            "files": 2,
+            "bytes": 511511
+          },
+          "filesOver1MiB": {
+            "files": 7,
+            "bytes": 22541572
+          }
+        },
+        "trees": {
+          "vendorDirs": []
+        }
+      },
+      "dirSizes": {
+        "total": {
+          "files": 1935,
+          "bytes": 53977861
+        },
+        "rootFiles": {
+          "files": 20,
+          "bytes": 72890
+        },
+        "topLevel": [
+          {
+            "dir": ".github",
+            "files": 14,
+            "bytes": 120588
+          },
+          {
+            "dir": "anthropic",
+            "files": 5,
+            "bytes": 121085
+          },
+          {
+            "dir": "api",
+            "files": 12,
+            "bytes": 125951
+          },
+          {
+            "dir": "apicompattest",
+            "files": 7,
+            "bytes": 52445
+          },
+          {
+            "dir": "app",
+            "files": 261,
+            "bytes": 6163329
+          },
+          {
+            "dir": "auth",
+            "files": 1,
+            "bytes": 1863
+          },
+          {
+            "dir": "cmake",
+            "files": 7,
+            "bytes": 77623
+          },
+          {
+            "dir": "cmd",
+            "files": 114,
+            "bytes": 2527452
+          },
+          {
+            "dir": "compatmigrate",
+            "files": 34,
+            "bytes": 255416
+          },
+          {
+            "dir": "create",
+            "files": 73,
+            "bytes": 440110
+          },
+          {
+            "dir": "decision",
+            "files": 17,
+            "bytes": 89320
+          },
+          {
+            "dir": "discover",
+            "files": 31,
+            "bytes": 170964
+          },
+          {
+            "dir": "docs",
+            "files": 137,
+            "bytes": 19563011
+          },
+          {
+            "dir": "envconfig",
+            "files": 4,
+            "bytes": 29396
+          },
+          {
+            "dir": "format",
+            "files": 6,
+            "bytes": 9130
+          },
+          {
+            "dir": "fs",
+            "files": 17,
+            "bytes": 105760
+          },
+          {
+            "dir": "harmony",
+            "files": 3,
+            "bytes": 43374
+          },
+          {
+            "dir": "integration",
+            "files": 40,
+            "bytes": 6357883
+          },
+          {
+            "dir": "internal",
+            "files": 27,
+            "bytes": 356006
+          },
+          {
+            "dir": "llama",
+            "files": 11,
+            "bytes": 264015
+          },
+          {
+            "dir": "llm",
+            "files": 31,
+            "bytes": 316093
+          },
+          {
+            "dir": "logutil",
+            "files": 2,
+            "bytes": 1520
+          },
+          {
+            "dir": "manifest",
+            "files": 5,
+            "bytes": 110547
+          },
+          {
+            "dir": "middleware",
+            "files": 16,
+            "bytes": 322787
+          },
+          {
+            "dir": "ml",
+            "files": 4,
+            "bytes": 28024
+          },
+          {
+            "dir": "mlx",
+            "files": 128,
+            "bytes": 973510
+          },
+          {
+            "dir": "mlxrunner",
+            "files": 484,
+            "bytes": 11010213
+          },
+          {
+            "dir": "model",
+            "files": 167,
+            "bytes": 1920877
+          },
+          {
+            "dir": "openai",
+            "files": 13,
+            "bytes": 370847
+          },
+          {
+            "dir": "parser",
+            "files": 3,
+            "bytes": 53833
+          },
+          {
+            "dir": "progress",
+            "files": 4,
+            "bytes": 12164
+          },
+          {
+            "dir": "readline",
+            "files": 11,
+            "bytes": 29161
+          },
+          {
+            "dir": "scripts",
+            "files": 14,
+            "bytes": 126183
+          },
+          {
+            "dir": "server",
+            "files": 79,
+            "bytes": 1371826
+          },
+          {
+            "dir": "template",
+            "files": 104,
+            "bytes": 100161
+          },
+          {
+            "dir": "thinking",
+            "files": 4,
+            "bytes": 20645
+          },
+          {
+            "dir": "tools",
+            "files": 4,
+            "bytes": 50288
+          },
+          {
+            "dir": "transfer",
+            "files": 8,
+            "bytes": 172923
+          },
+          {
+            "dir": "types",
+            "files": 12,
+            "bytes": 38602
+          },
+          {
+            "dir": "version",
+            "files": 1,
+            "bytes": 46
+          }
+        ],
+        "submodules": []
+      }
+    },
+    {
+      "set": "fresh4",
+      "name": "rea",
+      "role": "holdout",
+      "url": "https://github.com/morluto/rea",
+      "commit": "b00c9fc8913a42e60c584a409a7c5bf1e2595e5d",
+      "toolchain": {
+        "summary": {
+          "nvmrc": {
+            "files": 1,
+            "root": 1
+          },
+          "node-version": {
+            "files": 0,
+            "root": 0
+          },
+          "python-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-version": {
+            "files": 0,
+            "root": 0
+          },
+          "requires-python": {
+            "files": 0,
+            "root": 0
+          },
+          "poetry-python": {
+            "files": 0,
+            "root": 0
+          },
+          "rust-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "cargo-rust-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-go": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "packageManager": {
+            "files": 1,
+            "root": 1
+          },
+          "engines-node": {
+            "files": 1,
+            "root": 1
+          },
+          "tool-versions": {
+            "files": 0,
+            "root": 0
+          },
+          "mise": {
+            "files": 0,
+            "root": 0
+          }
+        }
+      },
+      "ci": {
+        "summary": {
+          "workflows": 38,
+          "jobs": 92,
+          "reusableCallJobs": 21,
+          "testJobs": 15,
+          "testSteps": 22,
+          "jobsWithServices": 0,
+          "jobsWithContainer": 1,
+          "jobsUsingCompose": 0,
+          "testJobsNeedingServices": 0,
+          "setupVersionKeys": 70,
+          "composeFiles": 0,
+          "otherCi": []
+        }
+      },
+      "agentSettings": {
+        "summary": {
+          "files": 0,
+          "byTool": {
+            "claude": 0,
+            "codex": 0,
+            "gemini": 0,
+            "cursor": 0,
+            "windsurf": 0,
+            "copilot": 0,
+            "mcp": 0,
+            "vscode-mcp": 0
+          },
+          "claudeSettingsJson": false,
+          "claudeSettingsLocalJson": false,
+          "allowRules": 0,
+          "denyRules": 0,
+          "askRules": 0,
+          "hooks": 0,
+          "mcpServers": 0,
+          "nonDefaultMode": 0,
+          "parseErrors": 0,
+          "nestedAgentDirFiles": 0
+        }
+      },
+      "ignoreFiles": {
+        "summary": {
+          ".gitignore": {
+            "root": true,
+            "nested": 0
+          },
+          ".aiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".aiexclude": {
+            "root": false,
+            "nested": 0
+          },
+          ".geminiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorindexingignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".codeiumignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".claudeignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".copilotignore": {
+            "root": false,
+            "nested": 0
+          }
+        }
+      },
+      "generated": {
+        "summary": {
+          "gitattributesFiles": 1,
+          "linguistGeneratedRules": 0,
+          "linguistVendoredRules": 0,
+          "markedGenerated": {
+            "files": 0,
+            "bytes": 0
+          },
+          "markedVendored": {
+            "files": 0,
+            "bytes": 0
+          },
+          "headerFiles": {
+            "files": 2,
+            "bytes": 60820,
+            "dirs": 2,
+            "kinds": {
+              "go-code-generated": 0,
+              "at-generated": 0,
+              "do-not-edit": 2,
+              "auto-generated": 0
+            }
+          },
+          "vendorDirs": {
+            "dirs": 1,
+            "files": 8,
+            "bytes": 15385
+          },
+          "snapshots": {
+            "files": 0,
+            "bytes": 0
+          },
+          "lockfiles": {
+            "files": 2,
+            "bytes": 477887
+          },
+          "filesOver1MiB": {
+            "files": 9,
+            "bytes": 18124745
+          }
+        },
+        "trees": {
+          "vendorDirs": [
+            {
+              "path": "third_party",
+              "files": 8,
+              "bytes": 15385
+            }
+          ]
+        }
+      },
+      "dirSizes": {
+        "total": {
+          "files": 10586,
+          "bytes": 145801019
+        },
+        "rootFiles": {
+          "files": 37,
+          "bytes": 1263759
+        },
+        "topLevel": [
+          {
+            "dir": ".agents",
+            "files": 22,
+            "bytes": 323186
+          },
+          {
+            "dir": ".claude-plugin",
+            "files": 2,
+            "bytes": 1251
+          },
+          {
+            "dir": ".codex-plugin",
+            "files": 2,
+            "bytes": 1417
+          },
+          {
+            "dir": ".cursor-plugin",
+            "files": 10,
+            "bytes": 278488
+          },
+          {
+            "dir": ".github",
+            "files": 57,
+            "bytes": 283295
+          },
+          {
+            "dir": ".husky",
+            "files": 2,
+            "bytes": 1032
+          },
+          {
+            "dir": "assets",
+            "files": 2,
+            "bytes": 1175249
+          },
+          {
+            "dir": "bridge",
+            "files": 51,
+            "bytes": 1216996
+          },
+          {
+            "dir": "docs",
+            "files": 242,
+            "bytes": 18835613
+          },
+          {
+            "dir": "examples",
+            "files": 1,
+            "bytes": 2519
+          },
+          {
+            "dir": "licenses",
+            "files": 24,
+            "bytes": 1245852
+          },
+          {
+            "dir": "native",
+            "files": 12,
+            "bytes": 261373
+          },
+          {
+            "dir": "patches",
+            "files": 1,
+            "bytes": 16267
+          },
+          {
+            "dir": "scripts",
+            "files": 1019,
+            "bytes": 4594320
+          },
+          {
+            "dir": "src",
+            "files": 5541,
+            "bytes": 55969446
+          },
+          {
+            "dir": "tests",
+            "files": 3415,
+            "bytes": 30101024
+          },
+          {
+            "dir": "third_party",
+            "files": 8,
+            "bytes": 15385
+          },
+          {
+            "dir": "website",
+            "files": 138,
+            "bytes": 30214547
+          }
+        ],
+        "submodules": [
+          "third_party/binwalk",
+          "third_party/ghidra-nativeaot",
+          "third_party/jadx-headless-mcp",
+          "third_party/unblob",
+          "third_party/wakaru"
+        ]
+      }
+    },
+    {
+      "set": "fresh4",
+      "name": "react",
+      "role": "holdout",
+      "url": "https://github.com/react/react",
+      "commit": "d1a08db8453db70462bb43f156b2b34203d45ca3",
+      "toolchain": {
+        "summary": {
+          "nvmrc": {
+            "files": 3,
+            "root": 1
+          },
+          "node-version": {
+            "files": 0,
+            "root": 0
+          },
+          "python-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-version": {
+            "files": 0,
+            "root": 0
+          },
+          "requires-python": {
+            "files": 0,
+            "root": 0
+          },
+          "poetry-python": {
+            "files": 0,
+            "root": 0
+          },
+          "rust-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "cargo-rust-version": {
+            "files": 1,
+            "root": 0
+          },
+          "go-mod-go": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "packageManager": {
+            "files": 2,
+            "root": 1
+          },
+          "engines-node": {
+            "files": 16,
+            "root": 0
+          },
+          "tool-versions": {
+            "files": 0,
+            "root": 0
+          },
+          "mise": {
+            "files": 0,
+            "root": 0
+          }
+        }
+      },
+      "ci": {
+        "summary": {
+          "workflows": 26,
+          "jobs": 74,
+          "reusableCallJobs": 6,
+          "testJobs": 11,
+          "testSteps": 13,
+          "jobsWithServices": 0,
+          "jobsWithContainer": 0,
+          "jobsUsingCompose": 0,
+          "testJobsNeedingServices": 0,
+          "setupVersionKeys": 44,
+          "composeFiles": 0,
+          "otherCi": []
+        }
+      },
+      "agentSettings": {
+        "summary": {
+          "files": 9,
+          "byTool": {
+            "claude": 9,
+            "codex": 0,
+            "gemini": 0,
+            "cursor": 0,
+            "windsurf": 0,
+            "copilot": 0,
+            "mcp": 0,
+            "vscode-mcp": 0
+          },
+          "claudeSettingsJson": true,
+          "claudeSettingsLocalJson": false,
+          "allowRules": 18,
+          "denyRules": 6,
+          "askRules": 0,
+          "hooks": 1,
+          "mcpServers": 0,
+          "nonDefaultMode": 0,
+          "parseErrors": 0,
+          "nestedAgentDirFiles": 17
+        }
+      },
+      "ignoreFiles": {
+        "summary": {
+          ".gitignore": {
+            "root": true,
+            "nested": 30
+          },
+          ".aiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".aiexclude": {
+            "root": false,
+            "nested": 0
+          },
+          ".geminiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorindexingignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".codeiumignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".claudeignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".copilotignore": {
+            "root": false,
+            "nested": 0
+          }
+        }
+      },
+      "generated": {
+        "summary": {
+          "gitattributesFiles": 1,
+          "linguistGeneratedRules": 0,
+          "linguistVendoredRules": 0,
+          "markedGenerated": {
+            "files": 0,
+            "bytes": 0
+          },
+          "markedVendored": {
+            "files": 0,
+            "bytes": 0
+          },
+          "headerFiles": {
+            "files": 1,
+            "bytes": 1280,
+            "dirs": 1,
+            "kinds": {
+              "go-code-generated": 0,
+              "at-generated": 0,
+              "do-not-edit": 0,
+              "auto-generated": 1
+            }
+          },
+          "vendorDirs": {
+            "dirs": 0,
+            "files": 0,
+            "bytes": 0
+          },
+          "snapshots": {
+            "files": 19,
+            "bytes": 28232
+          },
+          "lockfiles": {
+            "files": 48,
+            "bytes": 6865997
+          },
+          "filesOver1MiB": {
+            "files": 1,
+            "bytes": 1879854
+          }
+        },
+        "trees": {
+          "vendorDirs": []
+        }
+      },
+      "dirSizes": {
+        "total": {
+          "files": 7312,
+          "bytes": 42088351
+        },
+        "rootFiles": {
+          "files": 27,
+          "bytes": 1086003
+        },
+        "topLevel": [
+          {
+            "dir": ".claude",
+            "files": 9,
+            "bytes": 10721
+          },
+          {
+            "dir": ".codesandbox",
+            "files": 1,
+            "bytes": 505
+          },
+          {
+            "dir": ".github",
+            "files": 32,
+            "bytes": 144704
+          },
+          {
+            "dir": "compiler",
+            "files": 4321,
+            "bytes": 11461360
+          },
+          {
+            "dir": "fixtures",
+            "files": 563,
+            "bytes": 9233012
+          },
+          {
+            "dir": "flow-typed",
+            "files": 11,
+            "bytes": 388877
+          },
+          {
+            "dir": "packages",
+            "files": 2150,
+            "bytes": 18481648
+          },
+          {
+            "dir": "scripts",
+            "files": 198,
+            "bytes": 1281521
+          }
+        ],
+        "submodules": []
+      }
+    },
+    {
+      "set": "fresh4",
+      "name": "rust",
+      "role": "holdout",
+      "url": "https://github.com/rust-lang/rust",
+      "commit": "cabd4e80002cbf5393cab06c828977afd3b175d4",
+      "toolchain": {
+        "summary": {
+          "nvmrc": {
+            "files": 0,
+            "root": 0
+          },
+          "node-version": {
+            "files": 0,
+            "root": 0
+          },
+          "python-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-version": {
+            "files": 0,
+            "root": 0
+          },
+          "requires-python": {
+            "files": 0,
+            "root": 0
+          },
+          "poetry-python": {
+            "files": 0,
+            "root": 0
+          },
+          "rust-toolchain": {
+            "files": 6,
+            "root": 0
+          },
+          "cargo-rust-version": {
+            "files": 16,
+            "root": 0
+          },
+          "go-mod-go": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "packageManager": {
+            "files": 0,
+            "root": 0
+          },
+          "engines-node": {
+            "files": 0,
+            "root": 0
+          },
+          "tool-versions": {
+            "files": 0,
+            "root": 0
+          },
+          "mise": {
+            "files": 0,
+            "root": 0
+          }
+        }
+      },
+      "ci": {
+        "summary": {
+          "workflows": 3,
+          "jobs": 6,
+          "reusableCallJobs": 0,
+          "testJobs": 1,
+          "testSteps": 1,
+          "jobsWithServices": 0,
+          "jobsWithContainer": 0,
+          "jobsUsingCompose": 0,
+          "testJobsNeedingServices": 0,
+          "setupVersionKeys": 1,
+          "composeFiles": 0,
+          "otherCi": []
+        }
+      },
+      "agentSettings": {
+        "summary": {
+          "files": 0,
+          "byTool": {
+            "claude": 0,
+            "codex": 0,
+            "gemini": 0,
+            "cursor": 0,
+            "windsurf": 0,
+            "copilot": 0,
+            "mcp": 0,
+            "vscode-mcp": 0
+          },
+          "claudeSettingsJson": false,
+          "claudeSettingsLocalJson": false,
+          "allowRules": 0,
+          "denyRules": 0,
+          "askRules": 0,
+          "hooks": 0,
+          "mcpServers": 0,
+          "nonDefaultMode": 0,
+          "parseErrors": 0,
+          "nestedAgentDirFiles": 0
+        }
+      },
+      "ignoreFiles": {
+        "summary": {
+          ".gitignore": {
+            "root": true,
+            "nested": 25
+          },
+          ".aiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".aiexclude": {
+            "root": false,
+            "nested": 0
+          },
+          ".geminiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorindexingignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".codeiumignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".claudeignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".copilotignore": {
+            "root": false,
+            "nested": 0
+          }
+        }
+      },
+      "generated": {
+        "summary": {
+          "gitattributesFiles": 15,
+          "linguistGeneratedRules": 2,
+          "linguistVendoredRules": 0,
+          "markedGenerated": {
+            "files": 0,
+            "bytes": 0
+          },
+          "markedVendored": {
+            "files": 0,
+            "bytes": 0
+          },
+          "headerFiles": {
+            "files": 82,
+            "bytes": 12462878,
+            "dirs": 31,
+            "kinds": {
+              "go-code-generated": 0,
+              "at-generated": 17,
+              "do-not-edit": 23,
+              "auto-generated": 42
+            }
+          },
+          "vendorDirs": {
+            "dirs": 4,
+            "files": 13,
+            "bytes": 52656
+          },
+          "snapshots": {
+            "files": 84,
+            "bytes": 109742
+          },
+          "lockfiles": {
+            "files": 66,
+            "bytes": 1123925
+          },
+          "filesOver1MiB": {
+            "files": 11,
+            "bytes": 43625264
+          }
+        },
+        "trees": {
+          "vendorDirs": [
+            {
+              "path": "src/etc/third-party",
+              "files": 3,
+              "bytes": 39105
+            },
+            {
+              "path": "library/portable-simd/crates/core_simd/src/vendor",
+              "files": 6,
+              "bytes": 8931
+            },
+            {
+              "path": "tests/run-make-cargo/sanitizer-cfi-build-std-clang/vendor",
+              "files": 2,
+              "bytes": 4473
+            },
+            {
+              "path": "src/tools/clippy/tests/ui/crashes/third-party",
+              "files": 2,
+              "bytes": 147
+            }
+          ]
+        }
+      },
+      "dirSizes": {
+        "total": {
+          "files": 65307,
+          "bytes": 234686527
+        },
+        "rootFiles": {
+          "files": 32,
+          "bytes": 1388709
+        },
+        "topLevel": [
+          {
+            "dir": ".github",
+            "files": 18,
+            "bytes": 49061
+          },
+          {
+            "dir": "LICENSES",
+            "files": 12,
+            "bytes": 97855
+          },
+          {
+            "dir": "compiler",
+            "files": 3023,
+            "bytes": 36609424
+          },
+          {
+            "dir": "library",
+            "files": 2418,
+            "bytes": 58489086
+          },
+          {
+            "dir": "src",
+            "files": 13827,
+            "bytes": 78637954
+          },
+          {
+            "dir": "tests",
+            "files": 45977,
+            "bytes": 59414438
+          }
+        ],
+        "submodules": [
+          "library/backtrace",
+          "src/doc/book",
+          "src/doc/edition-guide",
+          "src/doc/embedded-book",
+          "src/doc/nomicon",
+          "src/doc/reference",
+          "src/doc/rust-by-example",
+          "src/gcc",
+          "src/llvm-project",
+          "src/tools/cargo",
+          "src/tools/enzyme",
+          "src/tools/rustc-perf",
+          "src/tpde"
+        ]
+      }
+    },
+    {
+      "set": "fresh4",
+      "name": "spring-boot",
+      "role": "holdout",
+      "url": "https://github.com/spring-projects/spring-boot",
+      "commit": "1e2393bdd5d150bbc9b8defdcc8385f798785c3c",
+      "toolchain": {
+        "summary": {
+          "nvmrc": {
+            "files": 0,
+            "root": 0
+          },
+          "node-version": {
+            "files": 0,
+            "root": 0
+          },
+          "python-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-version": {
+            "files": 0,
+            "root": 0
+          },
+          "requires-python": {
+            "files": 0,
+            "root": 0
+          },
+          "poetry-python": {
+            "files": 0,
+            "root": 0
+          },
+          "rust-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "cargo-rust-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-go": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "packageManager": {
+            "files": 0,
+            "root": 0
+          },
+          "engines-node": {
+            "files": 0,
+            "root": 0
+          },
+          "tool-versions": {
+            "files": 0,
+            "root": 0
+          },
+          "mise": {
+            "files": 0,
+            "root": 0
+          }
+        }
+      },
+      "ci": {
+        "summary": {
+          "workflows": 15,
+          "jobs": 25,
+          "reusableCallJobs": 2,
+          "testJobs": 0,
+          "testSteps": 0,
+          "jobsWithServices": 0,
+          "jobsWithContainer": 0,
+          "jobsUsingCompose": 0,
+          "testJobsNeedingServices": 0,
+          "setupVersionKeys": 6,
+          "composeFiles": 0,
+          "otherCi": []
+        }
+      },
+      "agentSettings": {
+        "summary": {
+          "files": 0,
+          "byTool": {
+            "claude": 0,
+            "codex": 0,
+            "gemini": 0,
+            "cursor": 0,
+            "windsurf": 0,
+            "copilot": 0,
+            "mcp": 0,
+            "vscode-mcp": 0
+          },
+          "claudeSettingsJson": false,
+          "claudeSettingsLocalJson": false,
+          "allowRules": 0,
+          "denyRules": 0,
+          "askRules": 0,
+          "hooks": 0,
+          "mcpServers": 0,
+          "nonDefaultMode": 0,
+          "parseErrors": 0,
+          "nestedAgentDirFiles": 0
+        }
+      },
+      "ignoreFiles": {
+        "summary": {
+          ".gitignore": {
+            "root": true,
+            "nested": 2
+          },
+          ".aiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".aiexclude": {
+            "root": false,
+            "nested": 0
+          },
+          ".geminiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorindexingignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".codeiumignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".claudeignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".copilotignore": {
+            "root": false,
+            "nested": 0
+          }
+        }
+      },
+      "generated": {
+        "summary": {
+          "gitattributesFiles": 0,
+          "linguistGeneratedRules": 0,
+          "linguistVendoredRules": 0,
+          "markedGenerated": {
+            "files": 0,
+            "bytes": 0
+          },
+          "markedVendored": {
+            "files": 0,
+            "bytes": 0
+          },
+          "headerFiles": {
+            "files": 6,
+            "bytes": 16331,
+            "dirs": 1,
+            "kinds": {
+              "go-code-generated": 0,
+              "at-generated": 0,
+              "do-not-edit": 6,
+              "auto-generated": 0
+            }
+          },
+          "vendorDirs": {
+            "dirs": 0,
+            "files": 0,
+            "bytes": 0
+          },
+          "snapshots": {
+            "files": 0,
+            "bytes": 0
+          },
+          "lockfiles": {
+            "files": 1,
+            "bytes": 126798
+          },
+          "filesOver1MiB": {
+            "files": 0,
+            "bytes": 0
+          }
+        },
+        "trees": {
+          "vendorDirs": []
+        }
+      },
+      "dirSizes": {
+        "total": {
+          "files": 12011,
+          "bytes": 36929446
+        },
+        "rootFiles": {
+          "files": 15,
+          "bytes": 74570
+        },
+        "topLevel": [
+          {
+            "dir": ".build",
+            "files": 3,
+            "bytes": 103856
+          },
+          {
+            "dir": ".github",
+            "files": 39,
+            "bytes": 62285
+          },
+          {
+            "dir": ".idea",
+            "files": 11,
+            "bytes": 9088
+          },
+          {
+            "dir": "antora",
+            "files": 2,
+            "bytes": 127449
+          },
+          {
+            "dir": "build-plugin",
+            "files": 960,
+            "bytes": 1635469
+          },
+          {
+            "dir": "buildSrc",
+            "files": 254,
+            "bytes": 929697
+          },
+          {
+            "dir": "buildpack",
+            "files": 347,
+            "bytes": 1670310
+          },
+          {
+            "dir": "cli",
+            "files": 136,
+            "bytes": 400633
+          },
+          {
+            "dir": "config",
+            "files": 8,
+            "bytes": 24606
+          },
+          {
+            "dir": "configuration-metadata",
+            "files": 309,
+            "bytes": 859064
+          },
+          {
+            "dir": "core",
+            "files": 1816,
+            "bytes": 7057630
+          },
+          {
+            "dir": "documentation",
+            "files": 1112,
+            "bytes": 2634698
+          },
+          {
+            "dir": "eclipse",
+            "files": 2,
+            "bytes": 20022
+          },
+          {
+            "dir": "git",
+            "files": 2,
+            "bytes": 7713
+          },
+          {
+            "dir": "gradle",
+            "files": 7,
+            "bytes": 55021
+          },
+          {
+            "dir": "integration-test",
+            "files": 120,
+            "bytes": 975540
+          },
+          {
+            "dir": "loader",
+            "files": 304,
+            "bytes": 1027759
+          },
+          {
+            "dir": "module",
+            "files": 5137,
+            "bytes": 16637760
+          },
+          {
+            "dir": "platform",
+            "files": 2,
+            "bytes": 108548
+          },
+          {
+            "dir": "smoke-test",
+            "files": 1128,
+            "bytes": 2174384
+          },
+          {
+            "dir": "starter",
+            "files": 176,
+            "bytes": 106053
+          },
+          {
+            "dir": "system-test",
+            "files": 29,
+            "bytes": 61329
+          },
+          {
+            "dir": "test-support",
+            "files": 92,
+            "bytes": 165962
+          }
+        ],
+        "submodules": []
+      }
+    },
+    {
+      "set": "fresh4",
+      "name": "spring-framework",
+      "role": "holdout",
+      "url": "https://github.com/spring-projects/spring-framework",
+      "commit": "c4ba29fd168efee91a5640c32604ee53363c071f",
+      "toolchain": {
+        "summary": {
+          "nvmrc": {
+            "files": 0,
+            "root": 0
+          },
+          "node-version": {
+            "files": 0,
+            "root": 0
+          },
+          "python-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-version": {
+            "files": 0,
+            "root": 0
+          },
+          "requires-python": {
+            "files": 0,
+            "root": 0
+          },
+          "poetry-python": {
+            "files": 0,
+            "root": 0
+          },
+          "rust-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "cargo-rust-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-go": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "packageManager": {
+            "files": 0,
+            "root": 0
+          },
+          "engines-node": {
+            "files": 0,
+            "root": 0
+          },
+          "tool-versions": {
+            "files": 0,
+            "root": 0
+          },
+          "mise": {
+            "files": 0,
+            "root": 0
+          }
+        }
+      },
+      "ci": {
+        "summary": {
+          "workflows": 14,
+          "jobs": 19,
+          "reusableCallJobs": 1,
+          "testJobs": 0,
+          "testSteps": 0,
+          "jobsWithServices": 0,
+          "jobsWithContainer": 0,
+          "jobsUsingCompose": 0,
+          "testJobsNeedingServices": 0,
+          "setupVersionKeys": 4,
+          "composeFiles": 0,
+          "otherCi": []
+        }
+      },
+      "agentSettings": {
+        "summary": {
+          "files": 0,
+          "byTool": {
+            "claude": 0,
+            "codex": 0,
+            "gemini": 0,
+            "cursor": 0,
+            "windsurf": 0,
+            "copilot": 0,
+            "mcp": 0,
+            "vscode-mcp": 0
+          },
+          "claudeSettingsJson": false,
+          "claudeSettingsLocalJson": false,
+          "allowRules": 0,
+          "denyRules": 0,
+          "askRules": 0,
+          "hooks": 0,
+          "mcpServers": 0,
+          "nonDefaultMode": 0,
+          "parseErrors": 0,
+          "nestedAgentDirFiles": 0
+        }
+      },
+      "ignoreFiles": {
+        "summary": {
+          ".gitignore": {
+            "root": true,
+            "nested": 0
+          },
+          ".aiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".aiexclude": {
+            "root": false,
+            "nested": 0
+          },
+          ".geminiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorindexingignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".codeiumignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".claudeignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".copilotignore": {
+            "root": false,
+            "nested": 0
+          }
+        }
+      },
+      "generated": {
+        "summary": {
+          "gitattributesFiles": 1,
+          "linguistGeneratedRules": 0,
+          "linguistVendoredRules": 0,
+          "markedGenerated": {
+            "files": 0,
+            "bytes": 0
+          },
+          "markedVendored": {
+            "files": 0,
+            "bytes": 0
+          },
+          "headerFiles": {
+            "files": 6,
+            "bytes": 17657,
+            "dirs": 1,
+            "kinds": {
+              "go-code-generated": 0,
+              "at-generated": 0,
+              "do-not-edit": 6,
+              "auto-generated": 0
+            }
+          },
+          "vendorDirs": {
+            "dirs": 1,
+            "files": 8,
+            "bytes": 41515
+          },
+          "snapshots": {
+            "files": 0,
+            "bytes": 0
+          },
+          "lockfiles": {
+            "files": 0,
+            "bytes": 0
+          },
+          "filesOver1MiB": {
+            "files": 0,
+            "bytes": 0
+          }
+        },
+        "trees": {
+          "vendorDirs": [
+            {
+              "path": "spring-orm/src/main/java/org/springframework/orm/jpa/vendor",
+              "files": 8,
+              "bytes": 41515
+            }
+          ]
+        }
+      },
+      "dirSizes": {
+        "total": {
+          "files": 11474,
+          "bytes": 57929308
+        },
+        "rootFiles": {
+          "files": 17,
+          "bytes": 78216
+        },
+        "topLevel": [
+          {
+            "dir": ".github",
+            "files": 28,
+            "bytes": 46818
+          },
+          {
+            "dir": ".idea",
+            "files": 1,
+            "bytes": 4963
+          },
+          {
+            "dir": "buildSrc",
+            "files": 26,
+            "bytes": 71029
+          },
+          {
+            "dir": "framework-api",
+            "files": 1,
+            "bytes": 3588
+          },
+          {
+            "dir": "framework-bom",
+            "files": 1,
+            "bytes": 421
+          },
+          {
+            "dir": "framework-docs",
+            "files": 994,
+            "bytes": 4474621
+          },
+          {
+            "dir": "framework-platform",
+            "files": 1,
+            "bytes": 6783
+          },
+          {
+            "dir": "gradle",
+            "files": 6,
+            "bytes": 62886
+          },
+          {
+            "dir": "integration-tests",
+            "files": 46,
+            "bytes": 146026
+          },
+          {
+            "dir": "spring-aop",
+            "files": 349,
+            "bytes": 1274179
+          },
+          {
+            "dir": "spring-aspects",
+            "files": 64,
+            "bytes": 152994
+          },
+          {
+            "dir": "spring-beans",
+            "files": 692,
+            "bytes": 4040940
+          },
+          {
+            "dir": "spring-context",
+            "files": 1628,
+            "bytes": 6596150
+          },
+          {
+            "dir": "spring-context-indexer",
+            "files": 47,
+            "bytes": 52364
+          },
+          {
+            "dir": "spring-context-support",
+            "files": 147,
+            "bytes": 600525
+          },
+          {
+            "dir": "spring-core",
+            "files": 1178,
+            "bytes": 6821452
+          },
+          {
+            "dir": "spring-core-test",
+            "files": 67,
+            "bytes": 231084
+          },
+          {
+            "dir": "spring-expression",
+            "files": 199,
+            "bytes": 1750645
+          },
+          {
+            "dir": "spring-instrument",
+            "files": 3,
+            "bytes": 2637
+          },
+          {
+            "dir": "spring-jdbc",
+            "files": 441,
+            "bytes": 2191529
+          },
+          {
+            "dir": "spring-jms",
+            "files": 204,
+            "bytes": 1227964
+          },
+          {
+            "dir": "spring-messaging",
+            "files": 375,
+            "bytes": 1942560
+          },
+          {
+            "dir": "spring-orm",
+            "files": 163,
+            "bytes": 855015
+          },
+          {
+            "dir": "spring-oxm",
+            "files": 55,
+            "bytes": 217573
+          },
+          {
+            "dir": "spring-r2dbc",
+            "files": 117,
+            "bytes": 434863
+          },
+          {
+            "dir": "spring-test",
+            "files": 1525,
+            "bytes": 5577548
+          },
+          {
+            "dir": "spring-tx",
+            "files": 248,
+            "bytes": 1220380
+          },
+          {
+            "dir": "spring-web",
+            "files": 1308,
+            "bytes": 7292687
+          },
+          {
+            "dir": "spring-webflux",
+            "files": 535,
+            "bytes": 4201153
+          },
+          {
+            "dir": "spring-webmvc",
+            "files": 737,
+            "bytes": 5097308
+          },
+          {
+            "dir": "spring-websocket",
+            "files": 262,
+            "bytes": 1173156
+          },
+          {
+            "dir": "src",
+            "files": 9,
+            "bytes": 79251
+          }
+        ],
+        "submodules": []
+      }
+    },
+    {
+      "set": "fresh4",
+      "name": "tensorflow",
+      "role": "holdout",
+      "url": "https://github.com/tensorflow/tensorflow",
+      "commit": "3c0eaed4a3ec07fd661ae06c81f80d26b8888a40",
+      "toolchain": {
+        "summary": {
+          "nvmrc": {
+            "files": 0,
+            "root": 0
+          },
+          "node-version": {
+            "files": 0,
+            "root": 0
+          },
+          "python-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-version": {
+            "files": 0,
+            "root": 0
+          },
+          "requires-python": {
+            "files": 0,
+            "root": 0
+          },
+          "poetry-python": {
+            "files": 0,
+            "root": 0
+          },
+          "rust-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "cargo-rust-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-go": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "packageManager": {
+            "files": 0,
+            "root": 0
+          },
+          "engines-node": {
+            "files": 0,
+            "root": 0
+          },
+          "tool-versions": {
+            "files": 0,
+            "root": 0
+          },
+          "mise": {
+            "files": 0,
+            "root": 0
+          }
+        }
+      },
+      "ci": {
+        "summary": {
+          "workflows": 18,
+          "jobs": 22,
+          "reusableCallJobs": 6,
+          "testJobs": 0,
+          "testSteps": 0,
+          "jobsWithServices": 0,
+          "jobsWithContainer": 1,
+          "jobsUsingCompose": 0,
+          "testJobsNeedingServices": 0,
+          "setupVersionKeys": 3,
+          "composeFiles": 0,
+          "otherCi": []
+        }
+      },
+      "agentSettings": {
+        "summary": {
+          "files": 1,
+          "byTool": {
+            "claude": 0,
+            "codex": 0,
+            "gemini": 1,
+            "cursor": 0,
+            "windsurf": 0,
+            "copilot": 0,
+            "mcp": 0,
+            "vscode-mcp": 0
+          },
+          "claudeSettingsJson": false,
+          "claudeSettingsLocalJson": false,
+          "allowRules": 0,
+          "denyRules": 0,
+          "askRules": 0,
+          "hooks": 0,
+          "mcpServers": 0,
+          "nonDefaultMode": 0,
+          "parseErrors": 0,
+          "nestedAgentDirFiles": 0
+        }
+      },
+      "ignoreFiles": {
+        "summary": {
+          ".gitignore": {
+            "root": true,
+            "nested": 11
+          },
+          ".aiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".aiexclude": {
+            "root": false,
+            "nested": 0
+          },
+          ".geminiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorindexingignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".codeiumignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".claudeignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".copilotignore": {
+            "root": false,
+            "nested": 0
+          }
+        }
+      },
+      "generated": {
+        "summary": {
+          "gitattributesFiles": 0,
+          "linguistGeneratedRules": 0,
+          "linguistVendoredRules": 0,
+          "markedGenerated": {
+            "files": 0,
+            "bytes": 0
+          },
+          "markedVendored": {
+            "files": 0,
+            "bytes": 0
+          },
+          "headerFiles": {
+            "files": 391,
+            "bytes": 2144728,
+            "dirs": 39,
+            "kinds": {
+              "go-code-generated": 0,
+              "at-generated": 0,
+              "do-not-edit": 382,
+              "auto-generated": 9
+            }
+          },
+          "vendorDirs": {
+            "dirs": 1,
+            "files": 11795,
+            "bytes": 502648156
+          },
+          "snapshots": {
+            "files": 0,
+            "bytes": 0
+          },
+          "lockfiles": {
+            "files": 0,
+            "bytes": 0
+          },
+          "filesOver1MiB": {
+            "files": 42,
+            "bytes": 138649929
+          }
+        },
+        "trees": {
+          "vendorDirs": [
+            {
+              "path": "third_party",
+              "files": 11795,
+              "bytes": 502648156
+            }
+          ]
+        }
+      },
+      "dirSizes": {
+        "total": {
+          "files": 39125,
+          "bytes": 760778554
+        },
+        "rootFiles": {
+          "files": 32,
+          "bytes": 1519994
+        },
+        "topLevel": [
+          {
+            "dir": ".gemini",
+            "files": 1,
+            "bytes": 7115
+          },
+          {
+            "dir": ".github",
+            "files": 27,
+            "bytes": 70013
+          },
+          {
+            "dir": "ci",
+            "files": 75,
+            "bytes": 199924
+          },
+          {
+            "dir": "pr_review_agent",
+            "files": 9,
+            "bytes": 203859
+          },
+          {
+            "dir": "tensorflow",
+            "files": 27185,
+            "bytes": 256110395
+          },
+          {
+            "dir": "third_party",
+            "files": 11795,
+            "bytes": 502648156
+          },
+          {
+            "dir": "tools",
+            "files": 1,
+            "bytes": 19098
+          }
+        ],
+        "submodules": []
+      }
+    },
+    {
+      "set": "fresh4",
+      "name": "ui-ux-pro-max-skill",
+      "role": "holdout",
+      "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
+      "commit": "95b29e8302d486bb41278b3e0d3602637d7e059a",
+      "toolchain": {
+        "summary": {
+          "nvmrc": {
+            "files": 0,
+            "root": 0
+          },
+          "node-version": {
+            "files": 0,
+            "root": 0
+          },
+          "python-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-version": {
+            "files": 0,
+            "root": 0
+          },
+          "requires-python": {
+            "files": 0,
+            "root": 0
+          },
+          "poetry-python": {
+            "files": 0,
+            "root": 0
+          },
+          "rust-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "cargo-rust-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-go": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "packageManager": {
+            "files": 0,
+            "root": 0
+          },
+          "engines-node": {
+            "files": 1,
+            "root": 0
+          },
+          "tool-versions": {
+            "files": 0,
+            "root": 0
+          },
+          "mise": {
+            "files": 0,
+            "root": 0
+          }
+        }
+      },
+      "ci": {
+        "summary": {
+          "workflows": 6,
+          "jobs": 7,
+          "reusableCallJobs": 0,
+          "testJobs": 3,
+          "testSteps": 7,
+          "jobsWithServices": 0,
+          "jobsWithContainer": 0,
+          "jobsUsingCompose": 0,
+          "testJobsNeedingServices": 0,
+          "setupVersionKeys": 12,
+          "composeFiles": 0,
+          "otherCi": []
+        }
+      },
+      "agentSettings": {
+        "summary": {
+          "files": 286,
+          "byTool": {
+            "claude": 285,
+            "codex": 0,
+            "gemini": 0,
+            "cursor": 0,
+            "windsurf": 0,
+            "copilot": 1,
+            "mcp": 0,
+            "vscode-mcp": 0
+          },
+          "claudeSettingsJson": false,
+          "claudeSettingsLocalJson": false,
+          "allowRules": 0,
+          "denyRules": 0,
+          "askRules": 0,
+          "hooks": 0,
+          "mcpServers": 0,
+          "nonDefaultMode": 0,
+          "parseErrors": 0,
+          "nestedAgentDirFiles": 4
+        }
+      },
+      "ignoreFiles": {
+        "summary": {
+          ".gitignore": {
+            "root": true,
+            "nested": 3
+          },
+          ".aiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".aiexclude": {
+            "root": false,
+            "nested": 0
+          },
+          ".geminiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorindexingignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".codeiumignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".claudeignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".copilotignore": {
+            "root": false,
+            "nested": 0
+          }
+        }
+      },
+      "generated": {
+        "summary": {
+          "gitattributesFiles": 1,
+          "linguistGeneratedRules": 0,
+          "linguistVendoredRules": 0,
+          "markedGenerated": {
+            "files": 0,
+            "bytes": 0
+          },
+          "markedVendored": {
+            "files": 0,
+            "bytes": 0
+          },
+          "headerFiles": {
+            "files": 0,
+            "bytes": 0,
+            "dirs": 0,
+            "kinds": {
+              "go-code-generated": 0,
+              "at-generated": 0,
+              "do-not-edit": 0,
+              "auto-generated": 0
+            }
+          },
+          "vendorDirs": {
+            "dirs": 1,
+            "files": 1,
+            "bytes": 210053
+          },
+          "snapshots": {
+            "files": 0,
+            "bytes": 0
+          },
+          "lockfiles": {
+            "files": 3,
+            "bytes": 78164
+          },
+          "filesOver1MiB": {
+            "files": 1,
+            "bytes": 1129328
+          }
+        },
+        "trees": {
+          "vendorDirs": [
+            {
+              "path": "projects/healthcare-dashboard/vendor",
+              "files": 1,
+              "bytes": 210053
+            }
+          ]
+        }
+      },
+      "dirSizes": {
+        "total": {
+          "files": 792,
+          "bytes": 23930663
+        },
+        "rootFiles": {
+          "files": 23,
+          "bytes": 657005
+        },
+        "topLevel": [
+          {
+            "dir": ".agents",
+            "files": 1,
+            "bytes": 381
+          },
+          {
+            "dir": ".claude",
+            "files": 285,
+            "bytes": 10352865
+          },
+          {
+            "dir": ".claude-plugin",
+            "files": 2,
+            "bytes": 1953
+          },
+          {
+            "dir": ".github",
+            "files": 10,
+            "bytes": 37007
+          },
+          {
+            "dir": "cli",
+            "files": 263,
+            "bytes": 4963382
+          },
+          {
+            "dir": "docs",
+            "files": 7,
+            "bytes": 26564
+          },
+          {
+            "dir": "gallery",
+            "files": 39,
+            "bytes": 299431
+          },
+          {
+            "dir": "preview",
+            "files": 1,
+            "bytes": 15714
+          },
+          {
+            "dir": "projects",
+            "files": 11,
+            "bytes": 328279
+          },
+          {
+            "dir": "screenshots",
+            "files": 1,
+            "bytes": 1129328
+          },
+          {
+            "dir": "scripts",
+            "files": 11,
+            "bytes": 89089
+          },
+          {
+            "dir": "src",
+            "files": 114,
+            "bytes": 3896510
+          },
+          {
+            "dir": "stack",
+            "files": 24,
+            "bytes": 2133155
+          }
+        ],
+        "submodules": []
+      }
+    },
+    {
+      "set": "fresh4",
+      "name": "vllm",
+      "role": "holdout",
+      "url": "https://github.com/vllm-project/vllm",
+      "commit": "46d586a3fd4a1cfbde1e340c85cb19b230c2d7de",
+      "toolchain": {
+        "summary": {
+          "nvmrc": {
+            "files": 0,
+            "root": 0
+          },
+          "node-version": {
+            "files": 0,
+            "root": 0
+          },
+          "python-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-version": {
+            "files": 0,
+            "root": 0
+          },
+          "requires-python": {
+            "files": 3,
+            "root": 1
+          },
+          "poetry-python": {
+            "files": 0,
+            "root": 0
+          },
+          "rust-toolchain": {
+            "files": 1,
+            "root": 1
+          },
+          "cargo-rust-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-go": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "packageManager": {
+            "files": 0,
+            "root": 0
+          },
+          "engines-node": {
+            "files": 0,
+            "root": 0
+          },
+          "tool-versions": {
+            "files": 0,
+            "root": 0
+          },
+          "mise": {
+            "files": 0,
+            "root": 0
+          }
+        }
+      },
+      "ci": {
+        "summary": {
+          "workflows": 23,
+          "jobs": 29,
+          "reusableCallJobs": 7,
+          "testJobs": 1,
+          "testSteps": 1,
+          "jobsWithServices": 0,
+          "jobsWithContainer": 0,
+          "jobsUsingCompose": 0,
+          "testJobsNeedingServices": 0,
+          "setupVersionKeys": 7,
+          "composeFiles": 1,
+          "otherCi": []
+        }
+      },
+      "agentSettings": {
+        "summary": {
+          "files": 12,
+          "byTool": {
+            "claude": 12,
+            "codex": 0,
+            "gemini": 0,
+            "cursor": 0,
+            "windsurf": 0,
+            "copilot": 0,
+            "mcp": 0,
+            "vscode-mcp": 0
+          },
+          "claudeSettingsJson": false,
+          "claudeSettingsLocalJson": false,
+          "allowRules": 0,
+          "denyRules": 0,
+          "askRules": 0,
+          "hooks": 0,
+          "mcpServers": 0,
+          "nonDefaultMode": 0,
+          "parseErrors": 0,
+          "nestedAgentDirFiles": 0
+        }
+      },
+      "ignoreFiles": {
+        "summary": {
+          ".gitignore": {
+            "root": true,
+            "nested": 4
+          },
+          ".aiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".aiexclude": {
+            "root": false,
+            "nested": 0
+          },
+          ".geminiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorindexingignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".codeiumignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".claudeignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".copilotignore": {
+            "root": false,
+            "nested": 0
+          }
+        }
+      },
+      "generated": {
+        "summary": {
+          "gitattributesFiles": 1,
+          "linguistGeneratedRules": 1,
+          "linguistVendoredRules": 1,
+          "markedGenerated": {
+            "files": 8,
+            "bytes": 538262
+          },
+          "markedVendored": {
+            "files": 3,
+            "bytes": 13080
+          },
+          "headerFiles": {
+            "files": 12,
+            "bytes": 3101847,
+            "dirs": 5,
+            "kinds": {
+              "go-code-generated": 0,
+              "at-generated": 0,
+              "do-not-edit": 1,
+              "auto-generated": 11
+            }
+          },
+          "vendorDirs": {
+            "dirs": 5,
+            "files": 45,
+            "bytes": 756592
+          },
+          "snapshots": {
+            "files": 0,
+            "bytes": 0
+          },
+          "lockfiles": {
+            "files": 1,
+            "bytes": 158109
+          },
+          "filesOver1MiB": {
+            "files": 5,
+            "bytes": 18954590
+          }
+        },
+        "trees": {
+          "vendorDirs": [
+            {
+              "path": "vllm/third_party",
+              "files": 25,
+              "bytes": 472710
+            },
+            {
+              "path": "vllm/models/kimi_k3/amd/ops/third_party",
+              "files": 6,
+              "bytes": 77294
+            },
+            {
+              "path": "vllm/models/kimi_k3/nvidia/ops/third_party",
+              "files": 6,
+              "bytes": 76862
+            },
+            {
+              "path": "vllm/models/glm5next/nvidia/ops/third_party",
+              "files": 4,
+              "bytes": 65054
+            },
+            {
+              "path": "vllm/models/glm5next/amd/ops/third_party",
+              "files": 4,
+              "bytes": 64672
+            }
+          ]
+        }
+      },
+      "dirSizes": {
+        "total": {
+          "files": 10491,
+          "bytes": 177761806
+        },
+        "rootFiles": {
+          "files": 18,
+          "bytes": 206045
+        },
+        "topLevel": [
+          {
+            "dir": ".agents",
+            "files": 35,
+            "bytes": 139926
+          },
+          {
+            "dir": ".buildkite",
+            "files": 231,
+            "bytes": 1702131
+          },
+          {
+            "dir": ".claude",
+            "files": 12,
+            "bytes": 449
+          },
+          {
+            "dir": ".github",
+            "files": 54,
+            "bytes": 327195
+          },
+          {
+            "dir": "benchmarks",
+            "files": 157,
+            "bytes": 1624533
+          },
+          {
+            "dir": "cmake",
+            "files": 14,
+            "bytes": 109141
+          },
+          {
+            "dir": "csrc",
+            "files": 430,
+            "bytes": 7578066
+          },
+          {
+            "dir": "docker",
+            "files": 20,
+            "bytes": 281893
+          },
+          {
+            "dir": "docs",
+            "files": 376,
+            "bytes": 36940391
+          },
+          {
+            "dir": "examples",
+            "files": 271,
+            "bytes": 1556757
+          },
+          {
+            "dir": "recipes",
+            "files": 210,
+            "bytes": 2417402
+          },
+          {
+            "dir": "requirements",
+            "files": 36,
+            "bytes": 3114569
+          },
+          {
+            "dir": "rust",
+            "files": 654,
+            "bytes": 10722343
+          },
+          {
+            "dir": "tests",
+            "files": 3203,
+            "bytes": 43111334
+          },
+          {
+            "dir": "tools",
+            "files": 108,
+            "bytes": 1455667
+          },
+          {
+            "dir": "vllm",
+            "files": 4662,
+            "bytes": 66473964
+          }
+        ],
+        "submodules": []
+      }
+    },
+    {
+      "set": "fresh4",
+      "name": "voicestudio",
+      "role": "holdout",
+      "url": "https://github.com/debpalash/VoiceStudio",
+      "commit": "ecd41591cbe2ee7c2079983cfb8e274fdc5ce189",
+      "toolchain": {
+        "summary": {
+          "nvmrc": {
+            "files": 1,
+            "root": 1
+          },
+          "node-version": {
+            "files": 0,
+            "root": 0
+          },
+          "python-version": {
+            "files": 1,
+            "root": 1
+          },
+          "go-version": {
+            "files": 0,
+            "root": 0
+          },
+          "requires-python": {
+            "files": 3,
+            "root": 1
+          },
+          "poetry-python": {
+            "files": 0,
+            "root": 0
+          },
+          "rust-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "cargo-rust-version": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-go": {
+            "files": 0,
+            "root": 0
+          },
+          "go-mod-toolchain": {
+            "files": 0,
+            "root": 0
+          },
+          "packageManager": {
+            "files": 1,
+            "root": 1
+          },
+          "engines-node": {
+            "files": 0,
+            "root": 0
+          },
+          "tool-versions": {
+            "files": 0,
+            "root": 0
+          },
+          "mise": {
+            "files": 0,
+            "root": 0
+          }
+        }
+      },
+      "ci": {
+        "summary": {
+          "workflows": 36,
+          "jobs": 82,
+          "reusableCallJobs": 3,
+          "testJobs": 5,
+          "testSteps": 13,
+          "jobsWithServices": 0,
+          "jobsWithContainer": 1,
+          "jobsUsingCompose": 0,
+          "testJobsNeedingServices": 0,
+          "setupVersionKeys": 49,
+          "composeFiles": 1,
+          "otherCi": []
+        }
+      },
+      "agentSettings": {
+        "summary": {
+          "files": 2,
+          "byTool": {
+            "claude": 2,
+            "codex": 0,
+            "gemini": 0,
+            "cursor": 0,
+            "windsurf": 0,
+            "copilot": 0,
+            "mcp": 0,
+            "vscode-mcp": 0
+          },
+          "claudeSettingsJson": false,
+          "claudeSettingsLocalJson": false,
+          "allowRules": 0,
+          "denyRules": 0,
+          "askRules": 0,
+          "hooks": 0,
+          "mcpServers": 0,
+          "nonDefaultMode": 0,
+          "parseErrors": 0,
+          "nestedAgentDirFiles": 0
+        }
+      },
+      "ignoreFiles": {
+        "summary": {
+          ".gitignore": {
+            "root": true,
+            "nested": 6
+          },
+          ".aiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".aiexclude": {
+            "root": false,
+            "nested": 0
+          },
+          ".geminiignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".cursorindexingignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".codeiumignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".claudeignore": {
+            "root": false,
+            "nested": 0
+          },
+          ".copilotignore": {
+            "root": false,
+            "nested": 0
+          }
+        }
+      },
+      "generated": {
+        "summary": {
+          "gitattributesFiles": 2,
+          "linguistGeneratedRules": 1,
+          "linguistVendoredRules": 1,
+          "markedGenerated": {
+            "files": 0,
+            "bytes": 0
+          },
+          "markedVendored": {
+            "files": 50,
+            "bytes": 1785952
+          },
+          "headerFiles": {
+            "files": 2,
+            "bytes": 106767,
+            "dirs": 2,
+            "kinds": {
+              "go-code-generated": 0,
+              "at-generated": 0,
+              "do-not-edit": 1,
+              "auto-generated": 1
+            }
+          },
+          "vendorDirs": {
+            "dirs": 1,
+            "files": 7,
+            "bytes": 237804
+          },
+          "snapshots": {
+            "files": 0,
+            "bytes": 0
+          },
+          "lockfiles": {
+            "files": 5,
+            "bytes": 2366005
+          },
+          "filesOver1MiB": {
+            "files": 13,
+            "bytes": 29571383
+          }
+        },
+        "trees": {
+          "vendorDirs": [
+            {
+              "path": "vendor",
+              "files": 7,
+              "bytes": 237804
+            }
+          ]
+        }
+      },
+      "dirSizes": {
+        "total": {
+          "files": 5191,
+          "bytes": 102193325
+        },
+        "rootFiles": {
+          "files": 29,
+          "bytes": 3505430
+        },
+        "topLevel": [
+          {
+            "dir": ".agents",
+            "files": 2,
+            "bytes": 9652
+          },
+          {
+            "dir": ".claude",
+            "files": 2,
+            "bytes": 9055
+          },
+          {
+            "dir": ".dagger",
+            "files": 6,
+            "bytes": 157261
+          },
+          {
+            "dir": ".github",
+            "files": 66,
+            "bytes": 1834830
+          },
+          {
+            "dir": ".vscode",
+            "files": 1,
+            "bytes": 67
+          },
+          {
+            "dir": "backend",
+            "files": 537,
+            "bytes": 11514362
+          },
+          {
+            "dir": "bin",
+            "files": 5,
+            "bytes": 2772
+          },
+          {
+            "dir": "changelog.d",
+            "files": 44,
+            "bytes": 7528
+          },
+          {
+            "dir": "cli",
+            "files": 18,
+            "bytes": 190124
+          },
+          {
+            "dir": "config",
+            "files": 16,
+            "bytes": 111070
+          },
+          {
+            "dir": "deploy",
+            "files": 9,
+            "bytes": 42678
+          },
+          {
+            "dir": "docs",
+            "files": 276,
+            "bytes": 36737541
+          },
+          {
+            "dir": "electron",
+            "files": 2178,
+            "bytes": 22801350
+          },
+          {
+            "dir": "examples",
+            "files": 12,
+            "bytes": 96686
+          },
+          {
+            "dir": "fastlane",
+            "files": 8,
+            "bytes": 774773
+          },
+          {
+            "dir": "mobile",
+            "files": 632,
+            "bytes": 11976037
+          },
+          {
+            "dir": "native",
+            "files": 15,
+            "bytes": 266176
+          },
+          {
+            "dir": "omnivoice",
+            "files": 50,
+            "bytes": 569937
+          },
+          {
+            "dir": "packaging",
+            "files": 2,
+            "bytes": 5596
+          },
+          {
+            "dir": "patches",
+            "files": 1,
+            "bytes": 2643
+          },
+          {
+            "dir": "scripts",
+            "files": 98,
+            "bytes": 639696
+          },
+          {
+            "dir": "skills",
+            "files": 2,
+            "bytes": 12300
+          },
+          {
+            "dir": "snap",
+            "files": 2,
+            "bytes": 93412
+          },
+          {
+            "dir": "store",
+            "files": 19,
+            "bytes": 984466
+          },
+          {
+            "dir": "tests",
+            "files": 1154,
+            "bytes": 9610079
+          },
+          {
+            "dir": "vendor",
+            "files": 7,
+            "bytes": 237804
+          }
+        ],
+        "submodules": [
+          "voicestudio-gallery"
         ]
       }
     }

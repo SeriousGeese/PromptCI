@@ -154,59 +154,77 @@ As of this branch (`packages/core/src`, read 2026-12-11).
 | fresh3/playwright `010c0b193132` | engines-node 12 | 28 / 58 / 5 / 0, 1, 0 | 23 (0) | none | 0, 4, 5, 0 | 3178, 67.3 MiB |
 | fresh3/posthog `91bf421c3992` | nvmrc 1, node-version 2, requires-python 8, rust-toolchain 1, cargo-rust-version 2, go-mod-go 6, packageManager 5, engines-node 14 | 162 / 449 / 61 / 1, 4, 20 | 42 (0) | .cursorignore | 2423, 2119, 4, 1851 | 79232, 917.9 MiB |
 | fresh3/prefect `ecfab591d70a` | nvmrc 4, requires-python 21, engines-node 1 | 48 / 92 / 24 / 8, 0, 0 | 9 (0) | none | 0, 26, 1, 1 | 5568, 86.9 MiB |
+| fresh4/awesome-go `b6f2ae9dec32` | go-mod-go 1, go-mod-toolchain 1 | 7 / 11 / 2 / 0, 7, 0 | 1 (0) | none | 7, 0, 0, 0 | 114, 2.6 MiB |
+| fresh4/codex `76aa023196a9` | nvmrc 1, requires-python 5, rust-toolchain 2, packageManager 4, engines-node 4 | 28 / 107 / 11 / 0, 0, 0 | 0 (0) | none | 1204, 848, 3, 1939 | 11156, 116.6 MiB |
+| fresh4/comfyui `35415aed11de` | requires-python 1 | 29 / 36 / 2 / 0, 0, 0 | 0 (0) | none | 1, 1, 0, 0 | 1392, 50.5 MiB |
+| fresh4/deepseek-harness `741a7ae1a55f` | requires-python 2, packageManager 2, engines-node 7 | 41 / 115 / 11 / 0, 0, 0 | 1 (0) | none | 71, 31, 1, 17 | 26051, 186.9 MiB |
+| fresh4/ecc `4adeee6732a1` | requires-python 3, rust-toolchain 1, packageManager 1, engines-node 2, tool-versions 1 | 15 / 32 / 5 / 0, 0, 0 | 102 (0) | none | 0, 1, 0, 0 | 4951, 62.6 MiB |
+| fresh4/flutter `95acbc6ae427` | none | 26 / 29 / 0 / 0, 0, 0 | 3 (0) | none | 0, 14, 7, 0 | 16324, 160.9 MiB |
+| fresh4/impeccable `bc91dceb9443` | rust-toolchain 1, engines-node 1 | 6 / 31 / 13 / 0, 0, 0 | 205 (0) | none | 3063, 9, 2, 0 | 5258, 96.7 MiB |
+| fresh4/kubernetes `b63bb470f728` | go-version 3, go-mod-go 41 | 0 / 0 / 0 / 0, 0, 0 | 0 (0) | none | 1496, 351, 7, 0 | 32119, 276.1 MiB |
+| fresh4/ollama `7b7327838a2f` | go-mod-go 1 | 9 / 31 / 5 / 0, 1, 0 | 0 (0) | none | 4, 20, 0, 0 | 1935, 51.5 MiB |
+| fresh4/rea `b00c9fc8913a` | nvmrc 1, packageManager 1, engines-node 1 | 38 / 92 / 15 / 0, 1, 0 | 0 (0) | none | 0, 2, 1, 0 | 10586, 139.0 MiB |
+| fresh4/react `d1a08db8453d` | nvmrc 3, cargo-rust-version 1, packageManager 2, engines-node 16 | 26 / 74 / 11 / 0, 0, 0 | 9 (6) | none | 0, 1, 0, 19 | 7312, 40.1 MiB |
+| fresh4/rust `cabd4e80002c` | rust-toolchain 6, cargo-rust-version 16 | 3 / 6 / 1 / 0, 0, 0 | 0 (0) | none | 0, 82, 4, 84 | 65307, 223.8 MiB |
+| fresh4/spring-boot `1e2393bdd5d1` | none | 15 / 25 / 0 / 0, 0, 0 | 0 (0) | none | 0, 6, 0, 0 | 12011, 35.2 MiB |
+| fresh4/spring-framework `c4ba29fd168e` | none | 14 / 19 / 0 / 0, 0, 0 | 0 (0) | none | 0, 6, 1, 0 | 11474, 55.2 MiB |
+| fresh4/tensorflow `3c0eaed4a3ec` | none | 18 / 22 / 0 / 0, 1, 0 | 1 (0) | none | 0, 391, 1, 0 | 39125, 725.5 MiB |
+| fresh4/ui-ux-pro-max-skill `95b29e8302d4` | engines-node 1 | 6 / 7 / 3 / 0, 0, 0 | 286 (0) | none | 0, 0, 1, 0 | 792, 22.8 MiB |
+| fresh4/vllm `46d586a3fd4a` | requires-python 3, rust-toolchain 1 | 23 / 29 / 1 / 0, 0, 0 | 12 (0) | none | 11, 12, 5, 0 | 10491, 169.5 MiB |
+| fresh4/voicestudio `ecd41591cbe2` | nvmrc 1, python-version 1, requires-python 3, packageManager 1 | 36 / 82 / 5 / 0, 1, 0 | 2 (0) | none | 50, 2, 1, 0 | 5191, 97.5 MiB |
 
 ### Prevalence: surface by set (k of n repos)
 
-| Surface | Signal | audit (train) | heldout (train) | fresh (train) | fresh2 (train) | fresh3 (holdout) |
-|---|---|---|---|---|---|---|
-| toolchain | Any pin file (.nvmrc, .node-version, .python-version, .go-version, rust-toolchain*, .tool-versions, mise) | 5/10 | 4/6 | 3/5 | 5/5 | 3/6 |
-| toolchain | .nvmrc or .node-version | 1/10 | 1/6 | 0/5 | 2/5 | 3/6 |
-| toolchain | .python-version | 0/10 | 2/6 | 2/5 | 3/5 | 0/6 |
-| toolchain | pyproject requires-python | 4/10 | 4/6 | 3/5 | 2/5 | 3/6 |
-| toolchain | rust-toolchain / rust-toolchain.toml | 3/10 | 1/6 | 2/5 | 0/5 | 1/6 |
-| toolchain | .go-version | 1/10 | 0/6 | 0/5 | 0/5 | 0/6 |
-| toolchain | go.mod `go` directive | 3/10 | 2/6 | 0/5 | 0/5 | 1/6 |
-| toolchain | go.mod `toolchain` directive | 0/10 | 0/6 | 0/5 | 0/5 | 0/6 |
-| toolchain | package.json `packageManager` | 2/10 | 3/6 | 2/5 | 1/5 | 3/6 |
-| toolchain | package.json `engines.node` | 4/10 | 4/6 | 2/5 | 3/5 | 5/6 |
-| toolchain | .tool-versions | 0/10 | 0/6 | 0/5 | 1/5 | 0/6 |
-| ci | GitHub Actions workflow | 10/10 | 6/6 | 5/5 | 5/5 | 6/6 |
-| ci | CI job with a test step | 10/10 | 6/6 | 5/5 | 5/5 | 6/6 |
-| ci | CI job with `services:` | 1/10 | 1/6 | 1/5 | 1/5 | 3/6 |
-| ci | CI job with `container:` | 2/10 | 1/6 | 0/5 | 1/5 | 2/6 |
-| ci | CI job using docker compose | 0/10 | 2/6 | 1/5 | 0/5 | 2/6 |
-| ci | Test job needing services, container or compose (S4 input) | 1/10 | 3/6 | 2/5 | 1/5 | 3/6 |
-| ci | CI pins a toolchain version (setup-* / rust-toolchain action) | 10/10 | 5/6 | 4/5 | 5/5 | 6/6 |
-| ci | Non-GitHub CI config | 0/10 | 0/6 | 0/5 | 0/5 | 0/6 |
-| agentSettings | Any committed agent settings or config dir | 4/10 | 6/6 | 2/5 | 3/5 | 5/6 |
-| agentSettings | .claude/settings.json | 1/10 | 3/6 | 1/5 | 1/5 | 3/6 |
-| agentSettings | .claude/settings.local.json (committed) | 0/10 | 0/6 | 0/5 | 0/5 | 0/6 |
-| agentSettings | Any deny or ask rule (S2 input) | 0/10 | 0/6 | 0/5 | 0/5 | 0/6 |
-| agentSettings | Any allow rule | 0/10 | 3/6 | 0/5 | 0/5 | 0/6 |
-| agentSettings | Hooks in committed settings | 1/10 | 2/6 | 1/5 | 1/5 | 2/6 |
-| agentSettings | .codex/ | 0/10 | 1/6 | 1/5 | 1/5 | 1/6 |
-| agentSettings | .gemini/ | 1/10 | 1/6 | 0/5 | 0/5 | 0/6 |
-| agentSettings | .cursor/ | 0/10 | 2/6 | 1/5 | 0/5 | 2/6 |
-| agentSettings | .windsurf/ | 0/10 | 0/6 | 0/5 | 0/5 | 0/6 |
-| agentSettings | .github/copilot-* and Copilot dirs | 1/10 | 2/6 | 1/5 | 1/5 | 3/6 |
-| agentSettings | .mcp.json | 1/10 | 0/6 | 0/5 | 0/5 | 1/6 |
-| ignoreFiles | Root .gitignore | 10/10 | 6/6 | 5/5 | 5/5 | 6/6 |
-| ignoreFiles | Nested .gitignore | 7/10 | 6/6 | 5/5 | 4/5 | 5/6 |
-| ignoreFiles | Any agent ignore file (.aiignore, .aiexclude, .geminiignore, .cursorignore, .cursorindexingignore, .codeiumignore, .claudeignore, .copilotignore) | 1/10 | 0/6 | 0/5 | 0/5 | 1/6 |
-| ignoreFiles | .aiignore | 0/10 | 0/6 | 0/5 | 0/5 | 0/6 |
-| ignoreFiles | .aiexclude | 0/10 | 0/6 | 0/5 | 0/5 | 0/6 |
-| ignoreFiles | .geminiignore | 1/10 | 0/6 | 0/5 | 0/5 | 0/6 |
-| ignoreFiles | .cursorignore | 0/10 | 0/6 | 0/5 | 0/5 | 1/6 |
-| ignoreFiles | .cursorindexingignore | 0/10 | 0/6 | 0/5 | 0/5 | 0/6 |
-| ignoreFiles | .codeiumignore | 0/10 | 0/6 | 0/5 | 0/5 | 0/6 |
-| ignoreFiles | .claudeignore | 0/10 | 0/6 | 0/5 | 0/5 | 0/6 |
-| ignoreFiles | .copilotignore | 0/10 | 0/6 | 0/5 | 0/5 | 0/6 |
-| generated | .gitattributes `linguist-generated` | 4/10 | 3/6 | 0/5 | 1/5 | 1/6 |
-| generated | .gitattributes `linguist-vendored` | 3/10 | 0/6 | 1/5 | 0/5 | 0/6 |
-| generated | Generated-file header in some file | 7/10 | 6/6 | 4/5 | 4/5 | 5/6 |
-| generated | Vendored directory by name (vendor/, third_party/, …) | 3/10 | 3/6 | 3/5 | 1/5 | 4/6 |
-| generated | Snapshot files (*.snap, __snapshots__/) | 3/10 | 3/6 | 3/5 | 0/5 | 4/6 |
-| generated | A file over 1 MiB | 7/10 | 5/6 | 3/5 | 4/5 | 6/6 |
+| Surface | Signal | audit (train) | heldout (train) | fresh (train) | fresh2 (train) | fresh3 (holdout) | fresh4 (holdout) |
+|---|---|---|---|---|---|---|---|
+| toolchain | Any pin file (.nvmrc, .node-version, .python-version, .go-version, rust-toolchain*, .tool-versions, mise) | 5/10 | 4/6 | 3/5 | 5/5 | 3/6 | 9/18 |
+| toolchain | .nvmrc or .node-version | 1/10 | 1/6 | 0/5 | 2/5 | 3/6 | 4/18 |
+| toolchain | .python-version | 0/10 | 2/6 | 2/5 | 3/5 | 0/6 | 1/18 |
+| toolchain | pyproject requires-python | 4/10 | 4/6 | 3/5 | 2/5 | 3/6 | 6/18 |
+| toolchain | rust-toolchain / rust-toolchain.toml | 3/10 | 1/6 | 2/5 | 0/5 | 1/6 | 5/18 |
+| toolchain | .go-version | 1/10 | 0/6 | 0/5 | 0/5 | 0/6 | 1/18 |
+| toolchain | go.mod `go` directive | 3/10 | 2/6 | 0/5 | 0/5 | 1/6 | 3/18 |
+| toolchain | go.mod `toolchain` directive | 0/10 | 0/6 | 0/5 | 0/5 | 0/6 | 1/18 |
+| toolchain | package.json `packageManager` | 2/10 | 3/6 | 2/5 | 1/5 | 3/6 | 6/18 |
+| toolchain | package.json `engines.node` | 4/10 | 4/6 | 2/5 | 3/5 | 5/6 | 7/18 |
+| toolchain | .tool-versions | 0/10 | 0/6 | 0/5 | 1/5 | 0/6 | 1/18 |
+| ci | GitHub Actions workflow | 10/10 | 6/6 | 5/5 | 5/5 | 6/6 | 17/18 |
+| ci | CI job with a test step | 10/10 | 6/6 | 5/5 | 5/5 | 6/6 | 13/18 |
+| ci | CI job with `services:` | 1/10 | 1/6 | 1/5 | 1/5 | 3/6 | 0/18 |
+| ci | CI job with `container:` | 2/10 | 1/6 | 0/5 | 1/5 | 2/6 | 5/18 |
+| ci | CI job using docker compose | 0/10 | 2/6 | 1/5 | 0/5 | 2/6 | 0/18 |
+| ci | Test job needing services, container or compose (S4 input) | 1/10 | 3/6 | 2/5 | 1/5 | 3/6 | 1/18 |
+| ci | CI pins a toolchain version (setup-* / rust-toolchain action) | 10/10 | 5/6 | 4/5 | 5/5 | 6/6 | 15/18 |
+| ci | Non-GitHub CI config | 0/10 | 0/6 | 0/5 | 0/5 | 0/6 | 1/18 |
+| agentSettings | Any committed agent settings or config dir | 4/10 | 6/6 | 2/5 | 3/5 | 5/6 | 10/18 |
+| agentSettings | .claude/settings.json | 1/10 | 3/6 | 1/5 | 1/5 | 3/6 | 2/18 |
+| agentSettings | .claude/settings.local.json (committed) | 0/10 | 0/6 | 0/5 | 0/5 | 0/6 | 0/18 |
+| agentSettings | Any deny or ask rule (S2 input) | 0/10 | 0/6 | 0/5 | 0/5 | 0/6 | 1/18 |
+| agentSettings | Any allow rule | 0/10 | 3/6 | 0/5 | 0/5 | 0/6 | 1/18 |
+| agentSettings | Hooks in committed settings | 1/10 | 2/6 | 1/5 | 1/5 | 2/6 | 2/18 |
+| agentSettings | .codex/ | 0/10 | 1/6 | 1/5 | 1/5 | 1/6 | 2/18 |
+| agentSettings | .gemini/ | 1/10 | 1/6 | 0/5 | 0/5 | 0/6 | 4/18 |
+| agentSettings | .cursor/ | 0/10 | 2/6 | 1/5 | 0/5 | 2/6 | 2/18 |
+| agentSettings | .windsurf/ | 0/10 | 0/6 | 0/5 | 0/5 | 0/6 | 0/18 |
+| agentSettings | .github/copilot-* and Copilot dirs | 1/10 | 2/6 | 1/5 | 1/5 | 3/6 | 4/18 |
+| agentSettings | .mcp.json | 1/10 | 0/6 | 0/5 | 0/5 | 1/6 | 1/18 |
+| ignoreFiles | Root .gitignore | 10/10 | 6/6 | 5/5 | 5/5 | 6/6 | 18/18 |
+| ignoreFiles | Nested .gitignore | 7/10 | 6/6 | 5/5 | 4/5 | 5/6 | 14/18 |
+| ignoreFiles | Any agent ignore file (.aiignore, .aiexclude, .geminiignore, .cursorignore, .cursorindexingignore, .codeiumignore, .claudeignore, .copilotignore) | 1/10 | 0/6 | 0/5 | 0/5 | 1/6 | 0/18 |
+| ignoreFiles | .aiignore | 0/10 | 0/6 | 0/5 | 0/5 | 0/6 | 0/18 |
+| ignoreFiles | .aiexclude | 0/10 | 0/6 | 0/5 | 0/5 | 0/6 | 0/18 |
+| ignoreFiles | .geminiignore | 1/10 | 0/6 | 0/5 | 0/5 | 0/6 | 0/18 |
+| ignoreFiles | .cursorignore | 0/10 | 0/6 | 0/5 | 0/5 | 1/6 | 0/18 |
+| ignoreFiles | .cursorindexingignore | 0/10 | 0/6 | 0/5 | 0/5 | 0/6 | 0/18 |
+| ignoreFiles | .codeiumignore | 0/10 | 0/6 | 0/5 | 0/5 | 0/6 | 0/18 |
+| ignoreFiles | .claudeignore | 0/10 | 0/6 | 0/5 | 0/5 | 0/6 | 0/18 |
+| ignoreFiles | .copilotignore | 0/10 | 0/6 | 0/5 | 0/5 | 0/6 | 0/18 |
+| generated | .gitattributes `linguist-generated` | 4/10 | 3/6 | 0/5 | 1/5 | 1/6 | 9/18 |
+| generated | .gitattributes `linguist-vendored` | 3/10 | 0/6 | 1/5 | 0/5 | 0/6 | 5/18 |
+| generated | Generated-file header in some file | 7/10 | 6/6 | 4/5 | 4/5 | 5/6 | 16/18 |
+| generated | Vendored directory by name (vendor/, third_party/, …) | 3/10 | 3/6 | 3/5 | 1/5 | 4/6 | 12/18 |
+| generated | Snapshot files (*.snap, __snapshots__/) | 3/10 | 3/6 | 3/5 | 0/5 | 4/6 | 4/18 |
+| generated | A file over 1 MiB | 7/10 | 5/6 | 3/5 | 4/5 | 6/6 | 15/18 |
 
 ## Surprises
 

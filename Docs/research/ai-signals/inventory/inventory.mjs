@@ -165,8 +165,10 @@ function parseJsonish(text) {
     }
     try {
       return JSON.parse(out.replace(/,(\s*[}\]])/g, '$1'));
-    } catch (error) {
-      throw error;
+    } catch {
+      // A malformed manifest in a third-party repo is unknown, not fatal: the inventory records
+      // it as unreadable rather than stopping. Rethrowing here broke reproducing inventory.json.
+      return null;
     }
   }
 }
@@ -294,7 +296,7 @@ const TEST_RE = new RegExp(
 /** docker/bake-action and similar: `targets: test` builds the test stage. */
 const TEST_TARGET_RE = /^\s*targets\s*:\s*.*\btest\b/;
 const COMPOSE_RE =
-  /\bdocker compose\b|\bdocker-compose(?: +(?:-\S+(?: +[^-\s]\S*)?|\${{[^}]*}}))* +(?:up|run|exec|build|pull|push|down|start|stop|restart|ps|logs|rm|create|config|wait|kill)\b|\buses:\s*['"]?\S*compose\S*|\b(?:docker-)?compose(?:\.[\w-]+)*\.ya?ml\b/;
+  /\bdocker compose\b|\bdocker-compose(?: +(?:-\S+(?: +(?:[^-\s$]\S*|\$(?!\{\{)\S*))?|\$\{\{[^}]*\}\}))* +(?:up|run|exec|build|pull|push|down|start|stop|restart|ps|logs|rm|create|config|wait|kill)\b|\buses:\s*['"]?\S*compose\S*|\b(?:docker-)?compose(?:\.[\w-]+)*\.ya?ml\b/;
 const SETUP_KEYS =
   /^\s*(?:-\s+)?(node-version|node-version-file|python-version|python-version-file|go-version|go-version-file|bun-version|deno-version|toolchain)\s*:\s*(.*?)\s*(?:#.*)?$/;
 const RUST_ACTION = /uses:\s*['"]?dtolnay\/rust-toolchain@([\w.-]+)/;
@@ -760,7 +762,7 @@ function attrPatternRe(pattern) {
         i = close;
       }
     } else if (c === '\\' && i + 1 < pat.length) re += `\\${pat[++i]}`;
-    else re += c.replace(/[.+^${}()|]/g, '\\$&');
+    else re += c.replace(/[.+^${}()|\\]/g, '\\$&');
   }
   return new RegExp(anchored ? `^${re}$` : `(?:^|/)${re}$`);
 }
@@ -1141,7 +1143,7 @@ function prevalence(sets, repos) {
 // ── Markdown tables (for inventory.md) ───────────────────────────────────────
 
 const mib = (b) => (b >= LARGE ? `${(b / LARGE).toFixed(1)} MiB` : `${(b / 1024).toFixed(0)} KiB`);
-const code = (s) => `\`${String(s).replace(/`/g, "'").replace(/\|/g, '\\|')}\``;
+const code = (s) => `\`${String(s).replace(/\\/g, '\\\\').replace(/`/g, "'").replace(/\|/g, '\\|')}\``;
 const cite = (p, line) => code(line ? `${p}:${line}` : p);
 
 function cells(r) {
