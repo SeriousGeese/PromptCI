@@ -9,6 +9,15 @@
  *   - Known old framework versions (React 16, Next.js 9, Unity 2019, etc.)
  *
  * Findings are heuristic — wording is intentionally cautious.
+ *
+ * #412: the patterns are matched sentence by sentence, as the sentence-role layer splits the
+ * section, so no match spans two sentences ("Node" ending a line, "1." starting the next list
+ * item) and the negation look-back never reaches into the previous sentence. Sentences that make
+ * no claim of their own are skipped: headings, table cells, examples and references (a list of
+ * talks or links). So are link text, quotations ('for example: "rewritten in 2021"') and, for
+ * years and versions, code spans. A prohibition ("do not add workarounds", "never use Vue 2") is
+ * a current rule about the old thing, not a stale one. Dated TODO markers in HTML comments are
+ * not sentences and are still read from the section text.
  */
 
 import * as crypto from 'node:crypto';
@@ -17,6 +26,8 @@ import { stripCodeBlocks } from './markdown-fences.js';
 import { snippet } from './evidence.js';
 import { sectionIdPath } from './finding-id.js';
 import { UNSCORED_TAG } from './health-score.js';
+import { sentenceRoles, type RoledSentence, type RoleLayer } from './sentence-roles.js';
+import type { Block } from './sentences.js';
 
 // ─── Pattern definitions ──────────────────────────────────────────────────────
 
@@ -82,20 +93,10 @@ const CLEANUP_KEYWORD_RE =
 
 /** "avoid a hack", "prefer X over adding a workaround": a rule against the thing, not a marker. */
 function isStandingRuleContext(text: string, index: number): boolean {
-  const before = text.slice(Math.max(0, index - 60), index).toLowerCase();
+  // #412: the look-back stops at the blank line that separates two sentences.
+  const window = text.slice(Math.max(0, index - 60), index);
+  const before = window.slice(window.lastIndexOf('\n\n') + 1).toLowerCase();
   return /\b(?:avoid|don['’]?t|do\s+not|never|no|over|instead\s+of|rather\s+than)\s+(?:[\w-]+\s+){0,3}$/.test(before);
-}
-
-/**
- * #372: a list item that carries a link: a talk, post or release listed with its date
- * ("- [Conference talk, October 2023](https://…)"). Its year dates a past event, not an
- * instruction that rotted.
- */
-function withoutLinkedListItems(text: string): string {
-  return text
-    .split('\n')
-    .filter((line) => !isDatedCitation(line))
-    .join('\n');
 }
 
 /**
@@ -285,6 +286,72 @@ function isVersionInNegationContext(text: string, index: number): boolean {
 }
 
 
+/** Roles whose sentences make no claim of their own about the project. */
+const NO_CLAIM_ROLES = new Set(['heading', 'table-cell', 'example', 'reference']);
+
+/**
+ * The claim-making sentences of `section`, joined by blank lines (so a match or a negation window
+ * never crosses from one sentence into the next), with link text and quotations (and code spans,
+ * unless kept) blanked out, followed by the raw text of the section's HTML comments (TODO and
+ * workaround notes live there).
+ */
+function claimProse(
+  file: InstructionFile,
+  section: InstructionSection,
+  keepCode: boolean,
+  skip: (s: RoledSentence) => boolean = () => false,
+): string {
+  const roles = sentenceRoles(file.content);
+  const all = roles.sentences;
+  let lo = 0;
+  let hi = all.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (all[mid]!.startLine < section.startLine) lo = mid + 1;
+    else hi = mid;
+  }
+  const parts: string[] = [];
+  for (let k = lo; k < all.length && all[k]!.startLine <= section.endLine; k++) {
+    const s = all[k]!;
+    if (NO_CLAIM_ROLES.has(s.role) || s.directive?.polarity === 'dont' || skip(s)) continue;
+    parts.push(blankSpans(s, keepCode));
+  }
+  for (const b of commentBlocks(roles, section)) parts.push(file.content.slice(b.start, b.end));
+  return parts.join('\n\n');
+}
+
+/** The HTML-comment blocks that start inside `section`'s lines (blocks come in line order). */
+function commentBlocks(roles: RoleLayer, section: InstructionSection): Block[] {
+  const blocks = roles.layer.blocks;
+  let lo = 0;
+  let hi = blocks.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (blocks[mid]!.startLine < section.startLine) lo = mid + 1;
+    else hi = mid;
+  }
+  const out: Block[] = [];
+  for (let k = lo; k < blocks.length && blocks[k]!.startLine <= section.endLine; k++) {
+    if (blocks[k]!.kind === 'html-comment') out.push(blocks[k]!);
+  }
+  return out;
+}
+
+/** A sentence's text with link text, quotations (and code spans, unless kept) blanked; offsets kept. */
+function blankSpans(s: RoledSentence, keepCode: boolean): string {
+  const spans = [...s.linkSpans, ...s.quoteSpans, ...(keepCode ? [] : s.codeSpans)].sort((a, b) => a[0] - b[0]);
+  if (spans.length === 0) return s.text;
+  let out = '';
+  let at = 0;
+  for (const [start, end] of spans) {
+    const from = Math.max(start, at);
+    if (end <= from) continue;
+    out += s.text.slice(at, from) + ' '.repeat(end - from);
+    at = end;
+  }
+  return out + s.text.slice(at);
+}
+
 // ─── Main detector ────────────────────────────────────────────────────────────
 
 /**
@@ -304,14 +371,28 @@ export function detectStaleInstructions(files: InstructionFile[]): PromptCiIssue
       if (section.heading && HISTORY_SECTION_RE.test(section.heading)) continue;
 
       const text = section.text;
-      const textNoCode = stripCodeBlocks(text, { stripInlineCode: true });
-      const textNoFencedCode = stripCodeBlocks(text);
+      const sectionLines = text.split(/\r?\n/);
+      // A sentence that lies wholly on dated-citation lines ("- [Talk, March 2023](…)") dates a
+      // past event. Each line is judged once.
+      const citation = new Map<number, boolean>();
+      const isCitationLine = (line: number) => {
+        let hit = citation.get(line);
+        if (hit === undefined) citation.set(line, (hit = isDatedCitation(sectionLines[line - section.startLine] ?? '')));
+        return hit;
+      };
+      const isCitation = (s: RoledSentence) => {
+        for (let line = s.startLine; line <= s.endLine; line++) if (!isCitationLine(line)) return false;
+        return true;
+      };
+      const textNoCode = claimProse(file, section, false);
+      const textNoFencedCode = claimProse(file, section, true);
+      const yearText = claimProse(file, section, false, isCitation);
       const evidence: string[] = [];
       let confidence = 0;
       const sectionKey = `${file.path}:${section.startLine}`;
 
       // 1. Stale years — only in prose, not inside code blocks (confidence 0.6)
-      const yearMatches = collectMatches(withoutLinkedListItems(textNoCode), staleYearPattern());
+      const yearMatches = collectMatches(yearText, staleYearPattern());
       if (yearMatches.length > 0) {
         evidence.push(`Year reference(s) that may be outdated: ${[...new Set(yearMatches)].join(', ')}`);
         confidence = Math.max(confidence, 0.6);
@@ -351,7 +432,7 @@ export function detectStaleInstructions(files: InstructionFile[]): PromptCiIssue
       // 5. BUG-004: Dated TODO/FIXME/WORKAROUND in HTML comments.
       // The main STALE_YEAR_RE skips ISO dates (2022-03-10) by design; this catches them
       // specifically when they appear as a timestamp inside an HTML comment keyword.
-      const htmlTodoMatches = collectOldHtmlTodoMatches(textNoFencedCode);
+      const htmlTodoMatches = collectOldHtmlTodoMatches(stripCodeBlocks(text));
       if (htmlTodoMatches.length > 0) {
         evidence.push(
           `Dated ${htmlTodoMatches[0]!.match(/TODO|FIXME|WORKAROUND|HACK|NOTE/i)?.[0] ?? 'TODO'} ` +
