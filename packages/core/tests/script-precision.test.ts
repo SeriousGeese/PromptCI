@@ -460,16 +460,18 @@ describe('a script defined in a package the text points at (pcic-1ik0.2, #157)',
     expect(scriptFindings(issues)).toEqual([]);
   });
 
-  it('does not carry a `cd <dir>` from an earlier step: the note says where the script is', async () => {
+  // #411 reverses this case: it used to keep an info note ("does not carry a `cd <dir>` from an earlier
+  // step"). On the labelled corpus every note of this shape was wrong (a reader following the steps is
+  // already in that directory), so a lone `cd` in an earlier step of the same list now places the
+  // command; a `cd` chained to another command still does not (dir-context.test.ts).
+  it('carries a lone `cd <dir>` from an earlier step of the same list (#411)', async () => {
     const issues = await scanRepo({
       'package.json': root,
       'site/package.json': pkg({ scripts: { dev: 'x' } }),
       'CONTRIBUTING.md':
         '## Setup\n\n3. Install site dependencies:\n   ```bash\n   cd site\n   npm install\n   ```\n4. Start the dev server:\n   ```bash\n   npm run dev\n   ```\n',
     });
-    const findings = scriptFindings(issues);
-    expect(findings).toHaveLength(1);
-    expect(findings[0]!.severity).toBe('info');
+    expect(scriptFindings(issues)).toEqual([]);
   });
 
   it('reads the sentence under a heading that itself holds the command', async () => {

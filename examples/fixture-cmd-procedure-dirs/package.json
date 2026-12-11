@@ -1,0 +1,5 @@
+{
+  "name": "procedure-root",
+  "private": true,
+  "scripts": { "build": "tsc", "test": "vitest" }
+}
