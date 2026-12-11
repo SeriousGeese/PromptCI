@@ -114,6 +114,7 @@ type ProvenanceSource
 type ProvenanceStatus
 type ProvenanceThreshold
 type ProvenanceTool
+value RULE_REGISTRY
 type RemovedCommand
 type RemovedCommandTool
 type RepoContext
@@ -121,6 +122,10 @@ type RuleActivation
 type RuleCategory
 type RuleChange
 type RuleChangeKind
+type RuleEntry
+type RuleIdForm
+type RuleScoring
+value SUPPRESSION_DETECTOR_ID
 type ScanFilesResult
 type ScanInput
 type ScanMetrics
@@ -199,6 +204,7 @@ value estimateCost
 value estimateTokens
 value extractActionUses
 value filterNewIssues
+value findRule
 value formatFileFindingSuppression
 value generateJsonReport
 value generateMarkdownReport
@@ -221,6 +227,7 @@ value legacyFingerprint
 value loadCustomRules
 value loaderRow
 value loaderTableDateProblems
+value matchingRules
 value modelBudget
 value normalizeKnownPath
 value normalizeSection
@@ -253,6 +260,7 @@ value resolveTargetModel
 value resolveWithinRoot
 value roundSig2
 value ruleActivation
+value rulesForDetector
 value runCustomRules
 value runDetectors
 value scan

@@ -20,6 +20,10 @@ into the GitHub release notes when you publish, then move them under that versio
   the Markdown and JSON reports go to `<file>.md` and `<file>.json`. A step that reads
   `.promptci/report.json` after such a scan should read the new path, for example
   `promptci badge --report <file>.json`. Without `--output` nothing changes.
+- **Rule registry (#459).** `@promptci/core` exports `RULE_REGISTRY`, one entry per check with its
+  id, detectors, categories, default severity, scored or hint status and agents, and `findRule` to
+  resolve a finding id to its entry. [Docs/detector-catalog.md](Docs/detector-catalog.md) lists
+  every check from it. Metadata only: scan output is unchanged.
 - **Directive conflicts are unscored hints, warning at most (#412).** "Possible conflicting
   instruction" findings no longer count toward the health score and are never reported at high:
   no labelled precision-corpus set holds a conflict judged right, so their precision is not yet
