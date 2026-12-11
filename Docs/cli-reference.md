@@ -63,6 +63,12 @@ promptci badge --report <file>              # take the score from an existing re
 promptci badge --output <file>              # badge JSON path, relative to --path
 promptci badge --label <text>               # badge label (default: "instruction health")
 
+# Report a wrong finding (no network; prints a prefilled GitHub issue URL)
+promptci report <finding-id>                # finding id from .promptci/report.json (run `scan` first)
+promptci report <finding-id> --open         # also open the URL in your default browser
+promptci report <finding-id> --path <dir>   # directory that was scanned
+promptci report <finding-id> --report <file> # read this report.json instead (relative to --path)
+
 # Doctor
 promptci doctor                             # verify config, .gitignore, and system dependencies
 promptci doctor --path <dir>                # check a specific directory
@@ -262,6 +268,38 @@ The badge is **self-reported**: it shows whatever the last committed scan produc
 in CI (and fail if the committed copy is stale) if you want it to stay honest — this repository
 does exactly that for its own badge. Shields.io fetches the JSON from your repository when the
 README is viewed; PromptCI itself makes no network request.
+
+## `report`: tell us a finding is wrong
+
+Detectors are heuristic, and a confidently wrong finding is a bug. `promptci report <finding-id>`
+turns one into a prefilled issue on the
+[false-positive form](https://github.com/SeriousGeese/PromptCI/issues/new?template=01-false-positive.yml):
+
+```bash
+promptci scan
+promptci report conflict-84deddc9d191 --open
+```
+
+The finding id is the `id` field in `.promptci/report.json` (also shown in `.promptci/latest.md`). The command reads that file — it does not rescan — so run `promptci scan`
+first, or pass `--report <file>` (relative to `--path`). Suppressed findings can be reported too.
+When several findings share an id, the first is used and a note says so.
+
+The URL fills in the form's title, issue id, the finding (id, category, severity, title,
+repo-relative `file:line`), the instruction line it points at, and the version of the running
+CLI (the bundled `@promptci/core` always has the same version). The line is read from the scanned
+file: within a section-wide location, the line that carries the finding's evidence. A location
+outside the scanned directory is never read or named; the finding's first evidence line is used
+instead. For a `security` finding the line is never read either: its evidence is already redacted
+and the raw line would carry the secret. In any other quoted line a token-shaped run (24 or more
+letters and digits) is masked to its first four characters.
+Pick the category in the form yourself (its dropdown cannot be prefilled), and say why the
+finding is wrong. Long fields are truncated so the URL stays under 2,000 characters, which every browser opener
+accepts.
+
+Nothing is sent: the command makes no network request (not even the daily version check) and
+writes no files. `--open` hands the URL to your system's browser opener; if none is available,
+the printed URL still works. Review the form, remove anything private, and submit it only if you
+want to.
 
 ## `severityThreshold` config key
 
