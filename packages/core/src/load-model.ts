@@ -303,6 +303,38 @@ function listingOwners(rel: string, fileType: InstructionFile['fileType']): Arra
   return [];
 }
 
+/**
+ * Why a file is in a context (#410): the documented rule that put it there.
+ *
+ *  - `memory`: the agent's own memory file in the working directory or an ancestor
+ *    (Claude Code's CLAUDE.md / CLAUDE.local.md, Gemini CLI's GEMINI.md).
+ *  - `agents-fallback`: Claude Code reads AGENTS.md because no CLAUDE.md is in the chain.
+ *  - `agents-chain`: AGENTS.md (or Codex's AGENTS.override.md) read root first down to the working directory.
+ *  - `agent-file`: Copilot's single agent-instructions file (nearest AGENTS.md, else root CLAUDE.md or GEMINI.md).
+ *  - `rule`: an always-on rule or instructions file of the agent's own format.
+ *  - `import`: pulled in by an `@path` import of `via`.
+ *  - `fallback`: the generic context of a repository with no agent's own file.
+ */
+export type LoadReason = 'memory' | 'agents-fallback' | 'agents-chain' | 'agent-file' | 'rule' | 'import' | 'fallback';
+
+/**
+ * One file's place in a context, in load order (#410). `file` is the real file
+ * (an alias resolved, so its text is never a link stub); `loadedAs` is the name
+ * the agent reached it by when that is a symlinked name (`CLAUDE.md` for
+ * `CLAUDE.md -> AGENTS.md`). `endLine` is set when the agent reads the file only
+ * up to that line (Codex's byte limit).
+ */
+export type LoadSpan = {
+  file: InstructionFile;
+  reason: LoadReason;
+  /** For `import`: the file whose `@` import pulled this one in. */
+  via?: InstructionFile;
+  /** Repo-relative name the agent loads it under, when that is an alias of `file` (for `import`, the name the import used). */
+  loadedAs?: string;
+  /** Last line read, when the agent stops part-way through the file. */
+  endLine?: number;
+};
+
 /** One agent's context in a session started in `cwd`. */
 export type AgentContext = {
   /** Undefined only for the generic fallback context (no agent's own file was scanned). */
@@ -323,6 +355,11 @@ export type AgentContext = {
   chainBytes?: number;
   /** Codex only: every file of the chain, root first, including any past its limit. */
   chain?: InstructionFile[];
+  /**
+   * `files` with provenance, in the same order (#410). Always set by
+   * {@link buildLoadModel}; optional only so hand-built contexts type-check.
+   */
+  spans?: LoadSpan[];
 };
 
 /** Files one agent may hold together in one session. */
@@ -458,7 +495,12 @@ export function buildLoadModel(
   const listedFor = (agent: AgentId, cwd: string) =>
     listings.filter((l) => l.agent === agent && inChain(l.dir, cwd)).reduce((sum, l) => sum + l.chars, 0);
 
-  const expandImports = (seed: InstructionFile[], hops: number): InstructionFile[] => {
+  /** How an `@` import reached a file: its importer and, through a symlinked name, that name. */
+  type ImportEdge = { from: InstructionFile; as?: string };
+  // `via`, when given, records the importer of each file an `@` import pulls in, and the
+  // symlinked name the import used when it names an alias, for the span provenance of the
+  // one context being built (#410).
+  const expandImports = (seed: InstructionFile[], hops: number, via?: Map<InstructionFile, ImportEdge>): InstructionFile[] => {
     const out: InstructionFile[] = [];
     const seen = new Set<InstructionFile>(seed);
     let frontier = seed;
@@ -469,6 +511,7 @@ export function buildLoadModel(
           const t = aliasTargets.get(target);
           if (!t || seen.has(t)) continue;
           seen.add(t);
+          via?.set(t, target === fileIdPath(t) ? { from: file } : { from: file, as: target });
           out.push(t);
           next.push(t);
         }
@@ -483,7 +526,31 @@ export function buildLoadModel(
   const sessions: AgentSession[] = [];
   const agents: AgentId[] = [];
 
-  const makeContext = (agent: AgentId | undefined, cwd: string, list: InstructionFile[]): AgentContext => {
+  // Provenance of a seed file: why it is loaded and, for a symlinked name, the name the agent used.
+  type Seed = { real: InstructionFile; reason: LoadReason; loadedAs?: string };
+  // `loadedAs` is the alias's own file id, the form resolveLoaded looks up.
+  const seedOf = (e: Entry, reason: LoadReason): Seed =>
+    e.entry === e.real ? { real: e.real, reason } : { real: e.real, reason, loadedAs: fileIdPath(e.entry) };
+  const spansOf = (
+    files: readonly InstructionFile[],
+    seeds: readonly Seed[],
+    via: ReadonlyMap<InstructionFile, ImportEdge>,
+    fallbackReason: LoadReason,
+  ): LoadSpan[] =>
+    files.map((file) => {
+      const seed = seeds.find((s) => s.real === file);
+      if (seed) return { file, reason: seed.reason, ...(seed.loadedAs !== undefined ? { loadedAs: seed.loadedAs } : {}) };
+      const edge = via.get(file);
+      if (!edge) return { file, reason: fallbackReason };
+      return { file, reason: 'import' as const, via: edge.from, ...(edge.as !== undefined ? { loadedAs: edge.as } : {}) };
+    });
+  const makeContext = (
+    agent: AgentId | undefined,
+    cwd: string,
+    list: InstructionFile[],
+    seeds: readonly Seed[] = [],
+    via: ReadonlyMap<InstructionFile, ImportEdge> = new Map(),
+  ): AgentContext => {
     const unique: InstructionFile[] = [];
     const external: InstructionFile[] = [];
     for (const f of list) {
@@ -502,6 +569,7 @@ export function buildLoadModel(
       ...(listed > 0 ? { listingChars: listed } : {}),
       chars,
       tokens,
+      spans: spansOf(unique, seeds, via, agent ? 'rule' : 'fallback'),
     };
   };
   const cwdsOf = (dirs: Iterable<string>): string[] => [...new Set(['', ...dirs])].sort((a, b) => depth(a) - depth(b) || compareRel(a, b));
@@ -519,10 +587,16 @@ export function buildLoadModel(
     // place a session can start (review of #271).
     for (const cwd of cwdsOf([...claudeMemory, ...claudeRules, ...entries.filter(isAgentsMd)].map((e) => e.dir))) {
       let memory = chainOrder(claudeMemory.filter((e) => inChain(e.dir, cwd)));
-      if (memory.length === 0) memory = chainOrder(entries.filter((e) => isAgentsMd(e) && inChain(e.dir, cwd)));
+      let memoryReason: LoadReason = 'memory';
+      if (memory.length === 0) {
+        memory = chainOrder(entries.filter((e) => isAgentsMd(e) && inChain(e.dir, cwd)));
+        memoryReason = 'agents-fallback';
+      }
       const rules = chainOrder(claudeRules.filter((e) => inChain(e.dir, cwd) && always(e)));
       const seed = [...memory, ...rules].map((e) => e.real);
-      const ctx = makeContext('claude-code', cwd, [...seed, ...expandImports(seed, CLAUDE_IMPORT_HOPS)]);
+      const seeds = [...memory.map((e) => seedOf(e, memoryReason)), ...rules.map((e) => seedOf(e, 'rule'))];
+      const via = new Map<InstructionFile, ImportEdge>();
+      const ctx = makeContext('claude-code', cwd, [...seed, ...expandImports(seed, CLAUDE_IMPORT_HOPS, via)], seeds, via);
       contexts.push(ctx);
       for (const f of ctx.files) sessionFiles.add(f);
     }
@@ -541,7 +615,8 @@ export function buildLoadModel(
         const held = byDir.get(e.dir);
         if (!held || (isAgentsOverride(e) && !isAgentsOverride(held))) byDir.set(e.dir, e);
       }
-      const chain = [...byDir.values()].sort((a, b) => depth(a.dir) - depth(b.dir)).map((e) => e.real);
+      const chainEntries = [...byDir.values()].sort((a, b) => depth(a.dir) - depth(b.dir));
+      const chain = chainEntries.map((e) => e.real);
       let remaining = CODEX_PROJECT_DOC_MAX_BYTES;
       let chainBytes = 0;
       const loaded: InstructionFile[] = [];
@@ -556,10 +631,20 @@ export function buildLoadModel(
       }
       // Skill descriptions Codex lists, within its default budget (#319); outside the AGENTS.md byte limit.
       const listed = Math.min(listedFor('codex', cwd), CODEX_SKILL_LISTING_MAX_CHARS);
+      // `loaded` is a prefix of `chain`, so position i is chainEntries[i]; a cut falls on the last one read.
+      const cut = codexCutOff(chain);
+      const spans: LoadSpan[] = loaded.map((file, i) => {
+        const { reason, loadedAs } = seedOf(chainEntries[i]!, 'agents-chain');
+        return {
+          file, reason,
+          ...(loadedAs !== undefined ? { loadedAs } : {}),
+          ...(cut && i === loaded.length - 1 ? { endLine: cut.line } : {}),
+        };
+      });
       contexts.push({
         agent: 'codex', cwd, files: loaded,
         ...(listed > 0 ? { listingChars: listed } : {}),
-        chars: chars + listed, tokens: Math.round(chars / 4) + Math.round(listed / 4), chainBytes, chain,
+        chars: chars + listed, tokens: Math.round(chars / 4) + Math.round(listed / 4), chainBytes, chain, spans,
       });
       sessions.push({ agent: 'codex', files: new Set(loaded) });
     }
@@ -577,7 +662,11 @@ export function buildLoadModel(
     for (const cwd of cwdsOf(agentsMd.map((e) => e.dir))) {
       const nearest = chainOrder(agentsMd.filter((e) => inChain(e.dir, cwd))).pop();
       const agentFile = nearest ?? rootClaude ?? rootGemini;
-      const ctx = makeContext('copilot', cwd, [...own, ...(agentFile ? [agentFile.real] : [])]);
+      const seeds = [
+        ...chainOrder(copilotFiles.filter(always)).map((e) => seedOf(e, 'rule')),
+        ...(agentFile ? [seedOf(agentFile, 'agent-file')] : []),
+      ];
+      const ctx = makeContext('copilot', cwd, [...own, ...(agentFile ? [agentFile.real] : [])], seeds);
       contexts.push(ctx);
       sessions.push({ agent: 'copilot', files: new Set([...ctx.files, ...scoped]) });
     }
@@ -589,8 +678,11 @@ export function buildLoadModel(
     agents.push('gemini-cli');
     const sessionFiles = new Set<InstructionFile>();
     for (const cwd of cwdsOf(geminiFiles.map((e) => e.dir))) {
-      const seed = chainOrder(geminiFiles.filter((e) => inChain(e.dir, cwd))).map((e) => e.real);
-      const ctx = makeContext('gemini-cli', cwd, [...seed, ...expandImports(seed, GEMINI_IMPORT_HOPS)]);
+      const seedEntries = chainOrder(geminiFiles.filter((e) => inChain(e.dir, cwd)));
+      const seed = seedEntries.map((e) => e.real);
+      const seeds = seedEntries.map((e) => seedOf(e, 'memory'));
+      const via = new Map<InstructionFile, ImportEdge>();
+      const ctx = makeContext('gemini-cli', cwd, [...seed, ...expandImports(seed, GEMINI_IMPORT_HOPS, via)], seeds, via);
       contexts.push(ctx);
       for (const f of ctx.files) sessionFiles.add(f);
     }
@@ -615,8 +707,13 @@ export function buildLoadModel(
     const agentsMd = readsAgentsChain ? entries.filter(isAgentsMd) : [];
     const sessionFiles = new Set<InstructionFile>(ownScoped);
     for (const cwd of cwdsOf(agentsMd.map((e) => e.dir))) {
-      const chain = chainOrder(agentsMd.filter((e) => inChain(e.dir, cwd))).map((e) => e.real);
-      const ctx = makeContext(agent, cwd, [...ownAlways, ...chain]);
+      const chainEntries = chainOrder(agentsMd.filter((e) => inChain(e.dir, cwd)));
+      const chain = chainEntries.map((e) => e.real);
+      const seeds = [
+        ...chainOrder(own.filter(always)).map((e) => seedOf(e, 'rule')),
+        ...chainEntries.map((e) => seedOf(e, 'agents-chain')),
+      ];
+      const ctx = makeContext(agent, cwd, [...ownAlways, ...chain], seeds);
       contexts.push(ctx);
       for (const f of ctx.files) sessionFiles.add(f);
     }
@@ -670,6 +767,114 @@ export function coLoaded(model: LoadModel, a: InstructionFile, b: InstructionFil
   const onDemand = isOnDemandFileType(a.fileType) || isOnDemandFileType(b.fileType);
   if (!onDemand && (model.referenceDocs.includes(a) || model.referenceDocs.includes(b))) return true;
   return model.sessions.some((s) => s.files.has(a) && s.files.has(b));
+}
+
+/**
+ * How closely one agent may hold two spans of instruction text together (#410),
+ * strongest first:
+ *
+ *  - `same-file`: both are in one file (after resolving symlinked names).
+ *  - `same-context`: some agent loads both at launch in one working directory,
+ *    every turn (the spans themselves are read: Codex's byte limit can leave a
+ *    later span out).
+ *  - `same-session`: one agent may hold both in one session, at least one loaded
+ *    lazily (a scoped rule, a subdirectory memory file once the agent works there).
+ *  - `on-request`: one is a README or CONTRIBUTING nothing imports, which agents
+ *    open on their own but never load.
+ *  - `never`: no agent the scan models holds both: rules with disjoint globs, a
+ *    command and an unrelated file. (Sibling packages' AGENTS.md are `same-session`:
+ *    Codex never holds both, but an agent that loads subdirectory files lazily may.)
+ *
+ * For two scanned files, as whole files, `shareLoadSet(...).level !== 'never'`
+ * agrees with {@link coLoaded}. Unlike coLoaded it also resolves a symlinked
+ * name to its real file and honours line ranges. Files the scan did not read
+ * (an import target outside the discovery patterns) share nothing. Each check
+ * picks the level it needs (Docs/load-model.md lists them).
+ */
+export type CoLoadLevel = 'same-file' | 'same-context' | 'same-session' | 'on-request' | 'never';
+
+/**
+ * A file, or a line range of one. A path is repo-relative POSIX and may name a symlinked file.
+ * Against a context that reads only part of a file (Codex's byte limit), a span counts as
+ * loaded when the agent reads any of it: a whole file, or a range starting before the cut.
+ * The question is whether the agent holds both texts at all, so a partly read span still
+ * shares; a span that starts past the cut does not.
+ */
+export type SpanRef = {
+  file: InstructionFile | string;
+  /** 1-based, inclusive. Omitted: the whole file. */
+  startLine?: number;
+  endLine?: number;
+};
+
+export type LoadSetShare = {
+  level: CoLoadLevel;
+  /** For `same-file` and `same-context`: the contexts that load both spans every turn. */
+  contexts: Array<{ agent?: AgentId; cwd: string }>;
+  /** Agents that may hold both: from `contexts`, or from the sessions for `same-session`. Report order. */
+  agents: AgentId[];
+};
+
+/**
+ * The scanned file a reference stands for: the file itself, or the real file
+ * behind a symlinked name (`CLAUDE.md -> AGENTS.md`, a link or its folded stub).
+ * Lookup is by repo-relative path, so a file object from another view of the
+ * same scan (the prose-masked one) still resolves. Undefined when the scan has
+ * no such file.
+ */
+export function resolveLoaded(model: LoadModel, ref: InstructionFile | string): InstructionFile | undefined {
+  const rel = typeof ref === 'string' ? path.posix.normalize(ref.replace(/\\/g, '/')).replace(/^\.\//, '') : fileIdPath(ref);
+  if (typeof ref !== 'string' && model.files.includes(ref)) return ref;
+  const direct = model.files.find((f) => fileIdPath(f) === rel);
+  if (direct) return direct;
+  const alias = (model.aliases ?? []).find((a) => fileIdPath(a) === rel);
+  return alias?.aliasOf !== undefined ? model.files.find((f) => fileIdPath(f) === alias.aliasOf) : undefined;
+}
+
+/** True when `ctx` reads the lines of `span` in `file` (Codex may stop part-way through a file). */
+function contextReads(ctx: AgentContext, file: InstructionFile, span: SpanRef): boolean {
+  if (!ctx.files.includes(file)) return false;
+  const endLine = ctx.spans?.find((s) => s.file === file)?.endLine;
+  return endLine === undefined || (span.startLine ?? 1) <= endLine;
+}
+
+/** The contexts that load `ref` every turn, with its provenance in each (#410). */
+export function loadSetsOf(model: LoadModel, ref: InstructionFile | string): Array<{ context: AgentContext; span: LoadSpan }> {
+  const file = resolveLoaded(model, ref);
+  if (!file) return [];
+  const out: Array<{ context: AgentContext; span: LoadSpan }> = [];
+  for (const context of model.contexts) {
+    const span = context.spans?.find((s) => s.file === file) ?? (context.files.includes(file) ? { file, reason: 'fallback' as const } : undefined);
+    if (span) out.push({ context, span });
+  }
+  return out;
+}
+
+/**
+ * Do two spans ever share a load set, and how closely (#410)? The scoping
+ * question a cross-file check asks before it pairs two sentences: a conflict or
+ * a duplicate between texts no agent holds together is no conflict or waste for
+ * any agent. Unknown files (not in the scan) share nothing.
+ */
+export function shareLoadSet(model: LoadModel, a: SpanRef, b: SpanRef): LoadSetShare {
+  const never: LoadSetShare = { level: 'never', contexts: [], agents: [] };
+  const fa = resolveLoaded(model, a.file);
+  const fb = resolveLoaded(model, b.file);
+  if (!fa || !fb) return never;
+  const inBoth = model.contexts.filter((c) => contextReads(c, fa, a) && contextReads(c, fb, b));
+  const witnesses = inBoth.map((c) => ({ ...(c.agent ? { agent: c.agent } : {}), cwd: c.cwd }));
+  const agentsOf = (list: ReadonlyArray<{ agent?: AgentId }>) => AGENT_IDS.filter((id) => list.some((x) => x.agent === id));
+  if (fa === fb) return { level: 'same-file', contexts: witnesses, agents: agentsOf(witnesses) };
+  if (neverLoadedTogether(fa, fb)) return never;
+  if (inBoth.length > 0) return { level: 'same-context', contexts: witnesses, agents: agentsOf(witnesses) };
+  // Codex loads nothing lazily: its sessions are its contexts, already asked above with its byte limit.
+  const sessions = model.sessions.filter((s) => s.agent !== 'codex' && s.files.has(fa) && s.files.has(fb));
+  if (sessions.length > 0) return { level: 'same-session', contexts: [], agents: agentsOf(sessions) };
+  const onDemand = isOnDemandFileType(fa.fileType) || isOnDemandFileType(fb.fileType);
+  if (!onDemand && (model.referenceDocs.includes(fa) || model.referenceDocs.includes(fb))) {
+    return { level: 'on-request', contexts: [], agents: [] };
+  }
+  return never;
 }
 
 /** The agents whose sessions hold `file`, in report order. */

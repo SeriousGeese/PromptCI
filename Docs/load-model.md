@@ -1,0 +1,183 @@
+# The load model
+
+Design note for [#410](https://github.com/SeriousGeese/PromptCI/issues/410). The load model is
+PromptCI's account of what each coding agent holds in context. A cross-file check should ask it
+"does any agent see these texts together?" before it reports anything about them.
+
+## Why
+
+Checks used to read instruction files one by one. Agents don't: an agent sees a set of files
+together, and two files that no agent ever loads side by side cannot conflict or waste tokens in
+any agent's context. On repositories PromptCI was not tuned on, the checks that ignore this are
+wrong by construction. They pair sibling packages' `AGENTS.md` files as duplicates, and they judge
+a `CLAUDE.md` as if Claude Code read only that file.
+
+## What already exists
+
+The model was introduced in #270 and lives in two files. #410 extends it and does not replace
+it. The "effective-context code" the epic refers to means these two:
+
+- [`load-model.ts`](../packages/core/src/load-model.ts) is the executable half.
+  `buildLoadModel(files, aliases, extras)` runs once per scan in `buildRepoContext`; detectors
+  get the result with `loadModelOf(context)`. It also holds the co-load question (`coLoaded`),
+  the coverage questions (`coverageGroups`, `perCoverageGroup`, `coverageGaps`) and the
+  largest-context figure the size checks report.
+- [`effective-context.ts`](../packages/core/src/effective-context.ts) is the per-agent view:
+  which files each agent loads or ignores. The `loader-*` and `migrate-*` findings come from it.
+- [`loader-table.ts`](../packages/core/src/loader-table.ts) is the documented half: one row per
+  agent surface, with the vendor pages and the day they were read. `provenance:check` keeps the
+  dates fresh. When the model and the table share a number (Codex's 32 KiB), the model imports
+  it from the table.
+
+## Types
+
+```ts
+type LoadModel = {
+  agents: AgentId[];            // agents with their own file in the scan
+  contexts: AgentContext[];     // one per (agent, working directory)
+  sessions: AgentSession[];     // files one agent may hold in one session, lazily loaded ones included
+  fallback: boolean;            // no agent file: one generic context
+  files: InstructionFile[];     // real files; their text is never a symlink stub
+  aliases?: InstructionFile[];  // symlinked names, each with aliasOf
+  referenceDocs: InstructionFile[]; // README, CONTRIBUTING and the like that nothing imports
+};
+
+type AgentContext = {
+  agent?: AgentId; cwd: string;
+  files: InstructionFile[];     // loaded every turn, in load order
+  spans?: LoadSpan[];           // new in #410: `files` with provenance
+  chars: number; tokens: number; chain?: InstructionFile[]; chainBytes?: number;
+  external?: InstructionFile[]; listingChars?: number;
+};
+
+// New in #410
+type LoadSpan = {
+  file: InstructionFile;        // the real file
+  reason: 'memory' | 'agents-fallback' | 'agents-chain' | 'agent-file' | 'rule' | 'import' | 'fallback';
+  via?: InstructionFile;        // the importer, for reason 'import'
+  loadedAs?: string;            // the symlinked name the agent used (CLAUDE.md for CLAUDE.md -> AGENTS.md)
+  endLine?: number;             // last line read, when the agent stops part-way (Codex's byte limit)
+};
+```
+
+`spans` covers `files`. It does not cover `external`, the import targets the scan did not read,
+which count toward size only. The spans come from the builder itself. Each agent block already knows why it adds a file (a
+memory chain, an always-on rule, an import expansion), so it records the reason at that point.
+Nothing re-derives the reason afterwards. Every context the builder makes has `spans`. The field
+is optional only so that hand-built contexts in tests still type-check.
+
+### The co-load question, graded
+
+`shareLoadSet(model, a, b)` takes two spans (a file, or a line range of one) and answers how
+closely any one agent holds both. A symlinked name resolves to its real file.
+
+| Level | Meaning |
+| --- | --- |
+| `same-file` | Both spans are in one file. |
+| `same-context` | An agent loads both at launch in one working directory, on every turn. A span that starts past Codex's byte limit does not count as loaded by Codex; one it reads part of does. |
+| `same-session` | One agent may hold both in one session, at least one of them loaded lazily: a scoped rule, or a subdirectory memory file once the agent works there. Sibling packages' `AGENTS.md` land here: Codex never holds both, but Claude Code may. |
+| `on-request` | One is a README or CONTRIBUTING that nothing imports. Agents open these on their own but do not load them. |
+| `never` | No modelled agent holds both: rules with disjoint globs, a command and an unrelated file. |
+
+The answer also names the witnessing contexts (agent and working directory) and the agents
+involved. For `same-session`, it names only the agents. For two scanned files compared whole,
+`level !== 'never'` matches the existing `coLoaded`, and a test pins that equivalence.
+`shareLoadSet` goes further than `coLoaded` in two ways: it resolves a symlinked name to its
+real file, and it honours line ranges. A file the scan did not read shares nothing with any
+other file. That includes an import target outside the discovery patterns, which counts toward
+context size only. Callers of `coLoaded` (conflicts, canonical-owner, custom rules) are not moved.
+`loadSetsOf(model, file)` lists the contexts that load a file, with its span in each.
+`resolveLoaded(model, ref)` maps a path or a file object to the scanned real file. It looks
+files up by repo-relative path, so a file object from the prose-masked view of the same scan
+still resolves.
+
+### The level each check uses
+
+| Check | Pairs reported when | Owner |
+| --- | --- | --- |
+| duplicates (cross-file sections, mirrors) | `same-context`: the text is paid for twice in one context | #410 |
+| per-file behaviour / missing critical guidance | judged on the context at the file's own directory, for the agent the file is for | #410 |
+| missing practices (repo level) | per agent, on that agent's files (already: `coverageGroups`) | #410 |
+| context size | per context (already: `largestContext`, Codex chain) | #410 |
+| conflicts, version and competing-tech conflicts | suggested: `same-session`, with severity raised only for `same-context` | #412 |
+| canonical-owner, custom rules | unchanged (`coLoaded`) | n/a |
+
+## Per-tool behaviour
+
+Every rule is taken from vendor documentation, and the source links sit beside the code:
+load-model.ts's header comment and the loader table rows. No rule depends on one repository's
+text.
+
+| Agent | Loads every turn | Lazily | Limits | Source |
+| --- | --- | --- | --- | --- |
+| Claude Code | `CLAUDE.md`, `.claude/CLAUDE.md` and `CLAUDE.local.md` in the cwd and its ancestors; `.claude/rules/*.md` without `paths:`; `@` imports, 4 hops. `AGENTS.md` only with no CLAUDE.md in the chain, or when imported | subdirectory memory files, `paths:` rules | skill listing 1,536 chars per entry | [memory](https://code.claude.com/docs/en/memory) |
+| Codex | root-to-cwd chain, one file per directory, `AGENTS.override.md` before `AGENTS.md` | none | `project_doc_max_bytes` 32 KiB | [AGENTS.md guide](https://learn.chatgpt.com/docs/agent-configuration/agents-md) |
+| Copilot cloud agent | `.github/copilot-instructions.md`, nearest `AGENTS.md`, else root `CLAUDE.md` or `GEMINI.md` | `.instructions.md` with `applyTo` | n/a | [repository instructions](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/add-custom-instructions/add-repository-instructions) |
+| Gemini CLI | `GEMINI.md` in the cwd and its ancestors; `@` imports, 5 hops | subdirectory `GEMINI.md` | n/a | [GEMINI.md](https://geminicli.com/docs/cli/gemini-md/) |
+| Cursor, Windsurf, Cline, Kiro, Roo, Amazon Q, Junie, persona agents | their own always-on rules plus the `AGENTS.md` chain | glob or model-decision rules | n/a | loader table rows; [Cursor rules](https://docs.grok.com/build/agents-window/rules), [Windsurf](https://docs.devin.ai/desktop/cascade/memories), [Junie](https://junie.jetbrains.com/docs/guidelines-and-memory.html) |
+
+Where the documentation is silent, the model assumes the answer that keeps a finding, and says
+so in a comment. Whether the rule-file agents read `AGENTS.md` is one such assumption.
+
+## Symlinks and stubs: one read layer
+
+On a checkout without link support (Windows without `core.symlinks`), a committed symlink becomes
+a small regular file that holds the target path. The scanner already folds such a stub into an
+alias of its target when git's index records mode 120000 (`foldTextSymlinks`, #383). Some readers
+still do this themselves or not at all:
+
+- `readTextFileAs` in repo-context.ts reads `@` import targets and skills raw (#403).
+- `discoverAiConfigFiles` keeps its own `isLinkStub` filter.
+- agent-practices and effective-context look up `aliasOf` themselves.
+
+The read-layer PR adds one reader that every instruction-text read goes through: `readInstructionText(tree, rel)`.
+It resolves a link, or a stub that git records as a link, inside the repository, and refuses
+anything that leaves it. Those call sites move onto it, and the per-check lookups are deleted.
+That PR also adds a regression test for each stub case found so far: #379 (pydantic-ai's nested
+`CLAUDE.md` stubs), #394 (fastmcp's loader finding), #403 (an import target that is itself a
+stub), and openai-agents-python's `CLAUDE.md` link judged by the per-file guidance check. Each
+test uses a mode-120000 index entry.
+
+The openai-agents-python and sentry-python findings do not read stub text: their `CLAUDE.md` is
+already an alias carrying `AGENTS.md`'s text. They are wrong because the per-file check judges a
+symlinked name as if it were a separate file. That is fixed by moving the check onto the model
+(below), not by the read layer.
+
+## Migrating the checks
+
+Each migration is its own PR with train and holdout numbers. A finding id changes only when its
+meaning changes, because labels and users' baselines match on ids.
+
+1. **Per-file behaviour and missing critical guidance** (agent-practices). Judge the file on the
+   load set of the agent it is for, at the file's own directory. A symlinked name is the agent's
+   view of its real file, and a gap in that file belongs to the repository-level practices
+   finding. A file the agent never loads on its own (Copilot's `excludeAgent: "coding-agent"`)
+   is not judged for that agent. A source of guidance in a human-facing doc still counts: on the
+   training labels, a file with no rules while CONTRIBUTING.md has some is a right finding.
+2. **Duplicates**. Cross-file section duplicates and mirrors are reported only for pairs at
+   `same-context`. In-file heading duplicates are `same-file` and do not change here.
+3. **Context size**. Already per context. This step moves the per-file size findings onto spans,
+   so a symlinked name and a Codex cut-off read the same as the context totals, and keeps the
+   findings that are right (79 of 79 on the holdout set).
+4. **Loader findings**. effective-context reads aliases and memory files through `loadSetsOf` and
+   spans instead of its own lookups.
+
+## Keeping checks on the model
+
+A test enforces the boundary. It lists the detector modules that #410 migrated, then fails if
+any of them:
+
+- reads `InstructionFile.content` of a file it did not get from the load model; or
+- calls `fs.readFile`, `readLinkStub` or `aliasOf` on its own.
+
+A lint-style scan of the source is enough, because detectors are pure functions of their
+inputs. The list grows as more checks migrate. #411 and #412 can add their detectors when they
+move.
+
+## Measuring
+
+Until `pnpm bench:precision` (#409) lands, each PR scans the labelled sets with the corpus
+scripts. Each PR then reports per-check right/total on the training sets (audit, heldout, fresh,
+fresh2) and the holdout set (fresh3) against v0.5.1, and lists any right finding it removes from
+a training set. Infrastructure PRs (this note, the read layer) must leave every finding id
+unchanged.
