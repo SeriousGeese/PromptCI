@@ -33,6 +33,7 @@ import type { RepoTree } from './repo-tree.js';
 import { MAX_RECIPE_EDITS, packageManagerSwapEdits, pipToPoetryEdits, versionMentionEdits } from './manifest-fix-edits.js';
 import { forwardExec, forwardIndexOf, lineNumberIndex, lineStartIndex } from './linear-text.js';
 import { isReleaseFact, numberInSamePhrase } from './version-mention.js';
+import { checkToolchainPins } from './toolchain-pins.js';
 import type { PackageManagerHit, PipRequirementsHit } from './manifest-fix-edits.js';
 import {
   formatVersion,
@@ -1126,6 +1127,9 @@ export function detectManifestConsistency(context: RepoContext): PromptCiIssue[]
     for (const issue of checkPythonVersionMismatch(files, manifests.pyproject)) issues.push(issue);
     for (const issue of checkLibraryVersionMismatch(files, manifests.pyproject)) issues.push(issue);
   }
+
+  // #471 (S1): toolchain pins against the instructions and CI; unscored hints.
+  for (const issue of checkToolchainPins(context)) issues.push(issue);
 
   return issues;
 }

@@ -472,3 +472,254 @@ export function readPythonLibraryVersion(pyprojectContent: string, library: stri
   }
   return readDeclarations(main, { fallback: extras });
 }
+
+// ── Toolchain pins (#471) ─────────────────────────────────────────────────────
+
+/**
+ * #471: the toolchain a pin file names, read for the toolchain-pin checks (toolchain-pins.ts).
+ * A pin is what a developer is told to run (`.nvmrc`, `packageManager`), a floor (go.mod `go`,
+ * the minimum toolchain), or, for Python, the `requires-python` range CI is compared with.
+ * Cargo's `rust-version` is the minimum supported Rust, not the toolchain to run, and is never read.
+ */
+export type ToolchainTool = 'node' | 'python' | 'go' | 'rust' | 'bun' | 'pnpm' | 'yarn' | 'npm';
+
+/** Components compared per tool: the part that changes what an agent sees. */
+export const TOOLCHAIN_PRECISION: Readonly<Record<ToolchainTool, 1 | 2>> = {
+  node: 1, pnpm: 1, yarn: 1, npm: 1, python: 2, go: 2, rust: 2, bun: 2,
+};
+
+/** Files that hold nothing but toolchain pins. go.mod, package.json and pyproject.toml are read too. */
+export const TOOLCHAIN_PIN_FILES: readonly string[] = [
+  '.nvmrc', '.node-version', '.python-version', '.go-version', '.tool-versions',
+  'mise.toml', '.mise.toml', 'rust-toolchain', 'rust-toolchain.toml',
+];
+
+/** Every file name {@link readToolchainPins} reads. */
+export const TOOLCHAIN_PIN_SOURCES: readonly string[] = [...TOOLCHAIN_PIN_FILES, 'go.mod', 'package.json', 'pyproject.toml'];
+
+export type ToolchainPin = {
+  tool: ToolchainTool;
+  /** `exact`: the version to run; `floor`: go.mod `go`; `range`: requires-python (CI side only). */
+  kind: 'exact' | 'floor' | 'range';
+  /**
+   * The version, as many components as written. Null for a name only a registry resolves
+   * (`lts/*`, `stable`, `nightly-…`) or a range: such a pin is not compared, but it is still the
+   * nearest pin, so one further up does not stand in for it.
+   */
+  version: number[] | null;
+  /** The `requires-python` spec, for a `range` pin. */
+  spec?: string;
+  /** How the pin reads in a finding: `20`, `pnpm@12.14.0`, `>=3.10`. */
+  display: string;
+  /** The file name (no directory). */
+  file: string;
+  /** 1-based line. */
+  line: number;
+};
+
+/**
+ * A version as a pin or a CI step writes it: `20`, `v20.11.1`, `3.12`, `3.14t`, `1.24.x`,
+ * `go1.26.2`, `12.14.0+sha512.…`. The components before any wildcard; null for a name
+ * (`lts/*`, `latest`, `stable`) or anything with an operator.
+ */
+export function parseToolchainVersion(raw: string): number[] | null {
+  const s = raw.trim().replace(/^(['"])(.*)\1$/, '$2').replace(/^(?:go|v|V)(?=\d)/, '').replace(/\+.*$/, '');
+  if (s.length > 64) return null;
+  const m = /^(\d+)(?:\.(\d+|x|\*))?(?:\.(\d+|x|\*))?(?:t|-[0-9A-Za-z.]+)?$/.exec(s);
+  if (!m) return null;
+  const nums: number[] = [];
+  for (const part of [m[1], m[2], m[3]]) {
+    if (part === undefined || !/^\d+$/.test(part)) break;
+    nums.push(parseInt(part, 10));
+  }
+  return nums;
+}
+
+/** `a` against `b` on the first `k` components. */
+export function compareVersionsAt(a: readonly number[], b: readonly number[], k: number): number {
+  for (let i = 0; i < k; i++) {
+    const d = (a[i] ?? 0) - (b[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+/** A value safe to show in a finding: version characters only, else a placeholder. */
+function shownVersion(raw: string): string {
+  const s = raw.trim().replace(/\+.*$/, '');
+  return /^[\w.@*/~^<>=!, -]{1,64}$/.test(s) ? s : '(unreadable)';
+}
+
+/** Names `.tool-versions` and mise.toml give the tools S1 compares. */
+const TOOL_NAMES: Readonly<Record<string, ToolchainTool>> = {
+  nodejs: 'node', node: 'node', python: 'python', golang: 'go', go: 'go', rust: 'rust', bun: 'bun', pnpm: 'pnpm', yarn: 'yarn', npm: 'npm',
+};
+
+function textLines(content: string): string[] {
+  return content.split(/\r?\n/);
+}
+
+/** The first value on the first line that is not blank or a comment, with its 1-based line. */
+function firstValue(content: string): { value: string; line: number } | null {
+  const lines = textLines(content);
+  for (let i = 0; i < lines.length; i++) {
+    const t = lines[i]!.replace(/#.*$/, '').trim();
+    if (t !== '') return { value: t.split(/\s+/)[0]!, line: i + 1 };
+  }
+  return null;
+}
+
+function pinOf(tool: ToolchainTool, kind: 'exact' | 'floor', raw: string, file: string, line: number, display?: string): ToolchainPin {
+  const version = parseToolchainVersion(raw);
+  return { tool, kind, version: version && version.length > 0 ? version : null, display: display ?? shownVersion(raw), file, line };
+}
+
+/**
+ * Every toolchain pin in one file, by its name (`.nvmrc`, `go.mod`, `package.json`, …). Pure:
+ * the caller reads the file. A file this cannot parse (corrupt JSON) gives no pins.
+ */
+export function readToolchainPins(fileName: string, content: string): ToolchainPin[] {
+  const pins: ToolchainPin[] = [];
+  switch (fileName) {
+    case '.nvmrc':
+    case '.node-version':
+    case '.python-version':
+    case '.go-version': {
+      const tool: ToolchainTool = fileName === '.python-version' ? 'python' : fileName === '.go-version' ? 'go' : 'node';
+      const first = firstValue(content);
+      if (first) pins.push(pinOf(tool, 'exact', first.value, fileName, first.line));
+      break;
+    }
+    case '.tool-versions':
+      textLines(content).forEach((l, i) => {
+        const m = /^\s*([A-Za-z0-9_-]+)\s+(\S+)/.exec(l.replace(/#.*$/, ''));
+        const tool = m ? TOOL_NAMES[m[1]!] : undefined;
+        if (m && tool) pins.push(pinOf(tool, 'exact', m[2]!, fileName, i + 1));
+      });
+      break;
+    case 'mise.toml':
+    case '.mise.toml': {
+      let inTools = false;
+      textLines(content).forEach((l, i) => {
+        const header = /^\s*\[([^\]]*)\]/.exec(l);
+        if (header) {
+          inTools = header[1]!.trim() === 'tools';
+          return;
+        }
+        if (!inTools) return;
+        // `node = "20"`, `node = ["20", "18"]` (the first is the default).
+        const m = /^\s*["']?([A-Za-z0-9_-]+)["']?\s*=\s*\[?\s*["']([^"']+)["']/.exec(l);
+        const tool = m ? TOOL_NAMES[m[1]!] : undefined;
+        if (m && tool) pins.push(pinOf(tool, 'exact', m[2]!, fileName, i + 1));
+      });
+      break;
+    }
+    case 'rust-toolchain':
+    case 'rust-toolchain.toml': {
+      const lines = textLines(content);
+      let found = false;
+      lines.forEach((l, i) => {
+        const m = /^\s*channel\s*=\s*["']([^"']+)["']/.exec(l);
+        if (m) {
+          found = true;
+          pins.push(pinOf('rust', 'exact', m[1]!, fileName, i + 1));
+        }
+      });
+      // The legacy file holds the toolchain name alone.
+      if (!found && fileName === 'rust-toolchain') {
+        const first = firstValue(content);
+        if (first && !first.value.startsWith('[')) pins.push(pinOf('rust', 'exact', first.value, fileName, first.line));
+      }
+      break;
+    }
+    case 'go.mod':
+      textLines(content).forEach((l, i) => {
+        const go = /^go\s+(\S+)\s*(?:\/\/.*)?$/.exec(l);
+        if (go) pins.push(pinOf('go', 'floor', go[1]!, fileName, i + 1, `go ${shownVersion(go[1]!)}`));
+        const toolchain = /^toolchain\s+(\S+)\s*(?:\/\/.*)?$/.exec(l);
+        if (toolchain) pins.push(pinOf('go', 'exact', toolchain[1]!, fileName, i + 1, `toolchain ${shownVersion(toolchain[1]!)}`));
+      });
+      break;
+    case 'package.json': {
+      const obj = jsonObject(content);
+      const pm = obj?.packageManager;
+      if (typeof pm !== 'string') break;
+      const m = /^(pnpm|yarn|npm|bun)@(.+)$/.exec(pm.trim());
+      if (!m) break;
+      const line = textLines(content).findIndex((l) => /"packageManager"\s*:/.test(l)) + 1;
+      pins.push(pinOf(m[1] as ToolchainTool, 'exact', m[2]!, fileName, line || 1, `${m[1]}@${shownVersion(m[2]!)}`));
+      break;
+    }
+    case 'pyproject.toml': {
+      const blanked = blankComments(content);
+      for (const table of tomlTables(blanked)) {
+        if (table.name !== 'project') continue;
+        const body = blanked.slice(table.start, table.end);
+        const m = /^[ \t]*requires-python[ \t]*=[ \t]*["']([^"'\r\n]*)["']/m.exec(body);
+        if (!m) continue;
+        const line = blanked.slice(0, table.start + m.index).split('\n').length;
+        pins.push({ tool: 'python', kind: 'range', version: null, spec: m[1]!, display: shownVersion(m[1]!), file: fileName, line });
+      }
+      break;
+    }
+  }
+  return pins;
+}
+
+/**
+ * Whether interpreter line `version` (major.minor) is allowed by a PEP 440 specifier set
+ * (`>=3.11,!=3.15.*`, `>=3.11.5,<3.15`): a line is allowed if any patch of it is. Null when a
+ * part of the spec is not a comparator this reads (a marker, `||`), so it is not compared.
+ */
+export function pythonSpecAllows(spec: string, version: readonly number[]): boolean | null {
+  if (spec.length > MAX_VERSION_SPEC_LENGTH) return null;
+  const parts = spec.split(',').map((s) => s.trim()).filter(Boolean);
+  if (parts.length === 0) return null;
+  const v = [version[0] ?? 0, version[1] ?? 0];
+  let allowed = true;
+  for (const part of parts) {
+    const m = /^(~=|===|==|!=|>=|<=|>|<)\s*(\d+)(?:\.(\d+|\*))?(?:\.(\d+|\*))?(?:\.\d+)*$/.exec(part);
+    if (!m) return null;
+    const nums = [parseInt(m[2]!, 10), m[3] !== undefined && m[3] !== '*' ? parseInt(m[3], 10) : 0];
+    const minorGiven = m[3] !== undefined && m[3] !== '*';
+    const patch = m[4] !== undefined && m[4] !== '*' ? parseInt(m[4], 10) : undefined;
+    const d = compareVersionsAt(v, nums, minorGiven ? 2 : 1);
+    switch (m[1]) {
+      case '>=':
+      case '~=':
+        if (d < 0) allowed = false;
+        break;
+      case '>':
+        if (d < 0 || (d === 0 && patch === undefined)) allowed = false;
+        break;
+      case '<':
+        if (d > 0 || (d === 0 && (patch === undefined || patch === 0))) allowed = false;
+        break;
+      case '<=':
+        if (d > 0) allowed = false;
+        break;
+      case '==':
+      case '===':
+        if (d !== 0) allowed = false;
+        break;
+      case '!=':
+        if (/\*/.test(part) && minorGiven && d === 0) allowed = false;
+        break;
+    }
+  }
+  return allowed;
+}
+
+/**
+ * Whether a version (`nums`, as many components as written) satisfies a pin at the tool's
+ * precision: equal to an exact pin, at or above a floor, inside a range. Null when the pin cannot
+ * be compared (no version, or a range this cannot read).
+ */
+export function satisfiesPin(pin: ToolchainPin, nums: readonly number[]): boolean | null {
+  if (pin.kind === 'range') return pin.spec === undefined ? null : pythonSpecAllows(pin.spec, nums);
+  if (pin.version === null) return null;
+  const k = Math.min(TOOLCHAIN_PRECISION[pin.tool], nums.length, pin.version.length);
+  if (k === 0) return true;
+  const d = compareVersionsAt(nums, pin.version, k);
+  return pin.kind === 'floor' ? d >= 0 : d === 0;
+}

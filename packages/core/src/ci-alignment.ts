@@ -1,10 +1,12 @@
 import * as crypto from 'node:crypto';
+import * as path from 'node:path';
 import type { RepoContext, WorkflowCommand } from './repo-context.js';
 import type { InstructionFile, PromptCiIssue } from './types.js';
 import { fileIdPath } from './finding-id.js';
 import { extractCommands } from './command-validity.js';
 import { npmScripts, repoMapOf } from './repo-map.js';
 import { treeFor } from './repo-tree.js';
+import type { ToolchainTool } from './manifest-versions.js';
 
 /**
  * CI and Workflow Alignment Detector
@@ -508,6 +510,392 @@ export function ciRuns(context: RepoContext): CiRun[] {
   }
   ciRunsCache.set(context, runs);
   return runs;
+}
+
+// ── Toolchain setup steps (#471) ──────────────────────────────────────────────
+
+/**
+ * #471: one CI step that sets up a toolchain (`actions/setup-node`, `pnpm/action-setup`, a
+ * job's `node:20` container), with what it asks for and where its job works. Read from
+ * `workflows.sources` with the same line-oriented reading as {@link ciRuns}: block mappings,
+ * block and flow lists and block scalars, enough for the keys read here; anything else is
+ * not resolved, never guessed.
+ */
+export type CiSetupStep = {
+  /** Repo-relative POSIX path of the workflow or composite action. */
+  filePath: string;
+  /** 1-based line of the step's list item, or of the job's `container:` key. */
+  line: number;
+  /** The action, lowercased (`actions/setup-node`), or `container` for a job image. */
+  action: string;
+  /** The tool it sets up; null for an action that installs whatever the pin files name (mise, asdf). */
+  tool: ToolchainTool | null;
+  /** Every literal version the step may set up: one, or a matrix's list. Empty when it names none. */
+  values: string[];
+  /**
+   * The step names a version this cannot read: an expression (`steps.x.outputs.v`, `fromJSON`), a
+   * matrix entry not found, or a name such as `lts/*`. What it sets up is unknown.
+   */
+  unresolved: boolean;
+  /** Repo-relative pin files the step takes the version from (`node-version-file`, setup-python's default). */
+  reads: string[];
+  /** The step leaves the version to the pin that governs its job's directories (`astral-sh/setup-uv`). */
+  readsGoverningPin: boolean;
+  /**
+   * Directories the job works in: `working-directory`, `cache-dependency-path` and `cd` in its
+   * scripts; `['.']` when it names none.
+   */
+  dirs: string[];
+};
+
+type SetupAction = {
+  tool: ToolchainTool | null;
+  /** Inputs that carry the version, first wins. */
+  inputs: string[];
+  /** The input that names a file to read the version from. */
+  fileInput?: string;
+  /** Pin files read when neither input is set. */
+  defaultReads?: string[];
+  /** With no version input, the version comes from the pin governing the job's directories. */
+  readsGoverningPin?: boolean;
+};
+
+/** Setup actions and the inputs that carry a toolchain version. Rust is not read: rustup lets `rust-toolchain.toml` override CI. */
+const SETUP_ACTIONS: Readonly<Record<string, SetupAction>> = {
+  'actions/setup-node': { tool: 'node', inputs: ['node-version'], fileInput: 'node-version-file' },
+  'actions/setup-python': { tool: 'python', inputs: ['python-version'], fileInput: 'python-version-file', defaultReads: ['.python-version'] },
+  'astral-sh/setup-uv': { tool: 'python', inputs: ['python-version'], readsGoverningPin: true },
+  'actions/setup-go': { tool: 'go', inputs: ['go-version'], fileInput: 'go-version-file' },
+  'oven-sh/setup-bun': { tool: 'bun', inputs: ['bun-version'], fileInput: 'bun-version-file' },
+  'pnpm/action-setup': { tool: 'pnpm', inputs: ['version'], fileInput: 'package_json_file', defaultReads: ['package.json'] },
+  'jdx/mise-action': { tool: null, inputs: [], defaultReads: ['mise.toml', '.mise.toml', '.tool-versions'] },
+  'asdf-vm/actions/install': { tool: null, inputs: [], defaultReads: ['.tool-versions'] },
+};
+
+/** Job container images that carry a toolchain, by image name. */
+const CONTAINER_TOOLS: Readonly<Record<string, ToolchainTool>> = { node: 'node', python: 'python', golang: 'go', 'oven/bun': 'bun' };
+
+/** A plain or quoted YAML scalar, its trailing comment dropped. */
+function yamlScalar(raw: string): string {
+  const v = raw.trim();
+  const q = v[0];
+  if (q === '"' || q === "'") {
+    const end = v.indexOf(q, 1);
+    return end > 0 ? v.slice(1, end) : v.slice(1);
+  }
+  const comment = v.search(/(?:^|\s)#/);
+  return (comment >= 0 ? v.slice(0, comment) : v).trim();
+}
+
+const BLOCK_SCALAR_RE = /^[|>][+-]?\d*\s*(?:#.*)?$/;
+
+/** One `key: value` of a block mapping: a scalar (a block scalar's lines joined), a list, or a nested block at `at`. */
+type YamlEntry = { at: number; col: number; scalar?: string; list?: string[] };
+
+/** The items of a flow list `[a, "b", c]`, which may run over several lines from `lines[at]`. */
+function flowList(lines: string[], at: number, first: string): string[] {
+  let text = first.trim();
+  for (let i = at + 1; !text.includes(']') && i < lines.length && i < at + 50; i++) text += ' ' + lines[i]!.trim();
+  const close = text.indexOf(']');
+  if (close < 0) return [];
+  return text.slice(1, close).split(',').map(yamlScalar).filter((v) => v !== '');
+}
+
+/** The value of the key on `lines[at]`, whose key sits at column `col` and whose text after `:` is `rawValue`. */
+function entryAt(lines: string[], at: number, col: number, rawValue: string): YamlEntry {
+  const raw = rawValue.trim();
+  if (raw === '' || raw.startsWith('#')) {
+    // A nested block: a block list's items, when it is one.
+    const end = blockEnd(lines, at, col);
+    const list: string[] = [];
+    let itemCol = -1;
+    for (let i = at + 1; i < end; i++) {
+      if (isBlankOrComment(lines[i]!)) continue;
+      const m = /^(\s*)-\s+(.*)$/.exec(lines[i]!);
+      if (itemCol === -1) itemCol = indentOf(lines[i]!);
+      if (m && m[1]!.length === itemCol && !/^[\w.-]+\s*:(?:\s|$)/.test(m[2]!)) list.push(yamlScalar(m[2]!));
+    }
+    return list.length > 0 ? { at, col, list } : { at, col };
+  }
+  if (BLOCK_SCALAR_RE.test(raw)) {
+    const end = blockEnd(lines, at, col);
+    return { at, col, scalar: lines.slice(at + 1, end).map((l) => l.trim()).join('\n').trim() };
+  }
+  if (raw.startsWith('[')) return { at, col, list: flowList(lines, at, raw) };
+  if (raw.startsWith('{') && !raw.startsWith('{{')) return { at, col };
+  return { at, col, scalar: yamlScalar(raw) };
+}
+
+/** The entries of the block mapping under `lines[at]` (its key at column `col`), or of a flow mapping on that line. */
+function mappingUnder(lines: string[], at: number, col: number): Map<string, YamlEntry> {
+  const out = new Map<string, YamlEntry>();
+  const header = lines[at]!.slice(col);
+  const flow = /:\s*\{(.*)\}\s*(?:#.*)?$/.exec(header);
+  if (flow) {
+    for (const part of flow[1]!.split(',')) {
+      const kv = /^\s*(?:"([^"]+)"|'([^']+)'|([\w.-]+))\s*:\s*(.*)$/.exec(part);
+      if (kv) out.set(kv[1] ?? kv[2] ?? kv[3]!, { at, col, scalar: yamlScalar(kv[4]!) });
+    }
+    return out;
+  }
+  const end = blockEnd(lines, at, col);
+  let childCol = -1;
+  for (let i = at + 1; i < end; i++) {
+    const line = lines[i]!;
+    if (isBlankOrComment(line)) continue;
+    if (childCol === -1) childCol = indentOf(line);
+    if (indentOf(line) !== childCol) continue;
+    const m = /^\s*(?:"([^"]+)"|'([^']+)'|([\w.-]+))\s*:(?:\s+(.*))?$/.exec(line);
+    if (m) out.set(m[1] ?? m[2] ?? m[3]!, entryAt(lines, i, childCol, m[4] ?? ''));
+  }
+  return out;
+}
+
+/** The value of `key` among the keys at column `col` of `lines[from..to)`, as an entry. */
+function entryOf(lines: string[], from: number, to: number, col: number, key: string): YamlEntry | undefined {
+  const found = keyAt(lines, from, to, col, key);
+  if (!found) return undefined;
+  const after = lines[found.at]!.slice(lines[found.at]!.indexOf(key) + key.length).replace(/^\s*:/, '');
+  return entryAt(lines, found.at, col, after);
+}
+
+/** The list items under `lines[at]` (a `steps:` or `include:` key), each with its span and key column. */
+function listItems(lines: string[], at: number): Array<{ start: number; end: number; col: number }> {
+  const keyIndent = indentOf(lines[at]!);
+  const items: Array<{ start: number; end: number; col: number }> = [];
+  let itemIndent = -1;
+  for (let i = at + 1; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (isBlankOrComment(line)) continue;
+    const indent = indentOf(line);
+    const dash = /^\s*-(?:\s|$)/.test(line);
+    if (itemIndent === -1) {
+      if (!dash || indent < keyIndent) break;
+      itemIndent = indent;
+    }
+    if (indent < itemIndent || (indent === itemIndent && !dash)) break;
+    if (indent !== itemIndent) continue;
+    const end = blockEnd(lines, i, itemIndent);
+    let col = /^\s*-\s*/.exec(line)![0].length;
+    if (line.trim() === '-') {
+      const next = lines.slice(i + 1, end).find((l) => !isBlankOrComment(l));
+      if (!next) continue;
+      col = indentOf(next);
+    }
+    items.push({ start: i, end, col });
+    i = end - 1;
+  }
+  return items;
+}
+
+/** What `${{ matrix.x }}`, `${{ env.X }}` and `${{ inputs.x }}` can resolve to in one job. */
+type VersionScope = {
+  /** The job's matrix keys, or 'unresolved' when the matrix is an expression. */
+  matrix: Map<string, YamlEntry> | 'unresolved' | undefined;
+  include: Array<Map<string, string>>;
+  /** Step, job and workflow `env`, nearest first. */
+  envs: Array<Map<string, YamlEntry> | undefined>;
+  inputs: Map<string, string>;
+};
+
+const literal = (v: string): boolean => v !== '' && !v.includes('${{');
+
+/** The versions a version input asks for. */
+function resolveVersions(entry: YamlEntry, scope: VersionScope): { values: string[]; unresolved: boolean } {
+  if (entry.list) {
+    const values = entry.list.filter(literal);
+    return { values, unresolved: values.length < entry.list.length };
+  }
+  const s = entry.scalar ?? '';
+  if (s === '') return { values: [], unresolved: false };
+  if (literal(s)) return { values: [s], unresolved: false };
+  const expr = /^\$\{\{\s*(matrix|env|inputs)\.([\w-]+)\s*\}\}$/.exec(s);
+  if (!expr) return { values: [], unresolved: true };
+  const [, ns, key] = expr;
+  if (ns === 'matrix' && scope.matrix !== undefined && scope.matrix !== 'unresolved') {
+    const values: string[] = [];
+    let unresolved = false;
+    const direct = scope.matrix.get(key!);
+    for (const v of direct?.list ?? (direct?.scalar !== undefined ? [direct.scalar] : [])) {
+      if (literal(v)) values.push(v);
+      else unresolved = true;
+    }
+    for (const inc of scope.include) {
+      const v = inc.get(key!);
+      if (v !== undefined && literal(v)) values.push(v);
+      else if (v !== undefined) unresolved = true;
+    }
+    return values.length > 0 ? { values, unresolved } : { values: [], unresolved: true };
+  }
+  if (ns === 'env') {
+    for (const env of scope.envs) {
+      const v = env?.get(key!)?.scalar;
+      if (v !== undefined) return literal(v) ? { values: [v], unresolved: false } : { values: [], unresolved: true };
+    }
+  }
+  if (ns === 'inputs') {
+    const v = scope.inputs.get(key!);
+    if (v !== undefined && literal(v)) return { values: [v], unresolved: false };
+  }
+  return { values: [], unresolved: true };
+}
+
+/** The `default` of every input under an `inputs:` key (a composite action's, a reusable workflow's). */
+function inputDefaults(lines: string[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^\s*inputs\s*:\s*(?:#.*)?$/.test(lines[i]!)) continue;
+    for (const [name, entry] of mappingUnder(lines, i, indentOf(lines[i]!))) {
+      const d = mappingUnder(lines, entry.at, entry.col).get('default')?.scalar;
+      if (d !== undefined && !out.has(name)) out.set(name, d);
+    }
+  }
+  return out;
+}
+
+/** Repo-relative directories a `with:` path input names: each line of it, with no glob or expression. */
+function dirsOfPaths(value: string | undefined): string[] {
+  if (value === undefined) return [];
+  const out: string[] = [];
+  for (const p of value.split('\n').map((x) => x.trim())) {
+    if (!p || /[*?{}$]/.test(p)) continue;
+    const d = joinRepoDir('.', path.posix.dirname(p.replace(/\\/g, '/')));
+    if (d) out.push(d);
+  }
+  return out;
+}
+
+/** Every toolchain setup step of one workflow or composite action. */
+function setupStepsOf(filePath: string, content: string): CiSetupStep[] {
+  const lines = content.split(/\r?\n/);
+  const inputs = inputDefaults(lines);
+  const topEnv = entryOf(lines, 0, lines.length, 0, 'env');
+  const workflowEnv = topEnv ? mappingUnder(lines, topEnv.at, 0) : undefined;
+  const topDefault = defaultsWorkingDirectory(lines, 0, lines.length, 0);
+
+  // Jobs: a workflow's `jobs.<id>`, or a composite action's `runs` as one job.
+  const jobs: Array<{ at: number; end: number; keyCol: number }> = [];
+  const runs = keyAt(lines, 0, lines.length, 0, 'runs');
+  if (runs) {
+    const end = blockEnd(lines, runs.at, 0);
+    const first = lines.slice(runs.at + 1, end).find((l) => !isBlankOrComment(l));
+    if (first) jobs.push({ at: runs.at, end, keyCol: indentOf(first) });
+  }
+  const jobsKey = keyAt(lines, 0, lines.length, 0, 'jobs');
+  if (jobsKey) {
+    for (const entry of mappingUnder(lines, jobsKey.at, 0).values()) {
+      const end = blockEnd(lines, entry.at, entry.col);
+      const first = lines.slice(entry.at + 1, end).find((l) => !isBlankOrComment(l));
+      if (first) jobs.push({ at: entry.at, end, keyCol: indentOf(first) });
+    }
+  }
+
+  const out: CiSetupStep[] = [];
+  for (const job of jobs) {
+    const { at, end, keyCol } = job;
+    const jobEnvEntry = entryOf(lines, at + 1, end, keyCol, 'env');
+    const jobEnv = jobEnvEntry ? mappingUnder(lines, jobEnvEntry.at, keyCol) : undefined;
+    let matrix: VersionScope['matrix'];
+    const include: Array<Map<string, string>> = [];
+    const strategy = entryOf(lines, at + 1, end, keyCol, 'strategy');
+    const matrixEntry = strategy ? mappingUnder(lines, strategy.at, keyCol).get('matrix') : undefined;
+    if (matrixEntry?.scalar !== undefined) matrix = 'unresolved';
+    else if (matrixEntry) {
+      matrix = mappingUnder(lines, matrixEntry.at, matrixEntry.col);
+      const inc = matrix.get('include');
+      if (inc) {
+        for (const item of listItems(lines, inc.at)) {
+          const map = new Map<string, string>();
+          for (let i = item.start; i < item.end; i++) {
+            const m = /^(\s*)(?:-\s+)?([\w.-]+)\s*:\s*(.*)$/.exec(lines[i]!);
+            if (m && lines[i]!.indexOf(m[2]!) === item.col) map.set(m[2]!, yamlScalar(m[3]!));
+          }
+          include.push(map);
+        }
+      }
+    }
+
+    // The directories the job works in.
+    const jobDefault = defaultsWorkingDirectory(lines, at + 1, end, keyCol) ?? topDefault;
+    const start = jobDefault ? joinRepoDir('.', jobDefault) : '.';
+    const dirs = new Set<string>();
+    if (start && start !== '.') dirs.add(start);
+    const stepsKey = keyAt(lines, at + 1, end, keyCol, 'steps');
+    const items = stepsKey ? listItems(lines, stepsKey.at) : [];
+    for (const item of items) {
+      const wd = keyAt(lines, item.start, item.end, item.col, 'working-directory')?.value;
+      const stepStart = wd ? joinRepoDir('.', yamlScalar(wd)) : start;
+      if (stepStart && stepStart !== '.') dirs.add(stepStart);
+      const withEntry = entryOf(lines, item.start, item.end, item.col, 'with');
+      const cachePath = withEntry ? mappingUnder(lines, withEntry.at, item.col).get('cache-dependency-path') : undefined;
+      for (const d of [...dirsOfPaths(cachePath?.scalar), ...(cachePath?.list ?? []).flatMap((p) => dirsOfPaths(p))]) {
+        if (d !== '.') dirs.add(d);
+      }
+      const run = entryOf(lines, item.start, item.end, item.col, 'run')?.scalar;
+      if (run) for (const { cwd } of runScriptSegments(run, stepStart)) if (cwd && cwd !== '.') dirs.add(cwd);
+    }
+    const jobDirs = dirs.size > 0 ? [...dirs].sort() : ['.'];
+    const scopeBase = { matrix, include, inputs };
+
+    const container = entryOf(lines, at + 1, end, keyCol, 'container');
+    const image = container?.scalar ?? (container ? mappingUnder(lines, container.at, keyCol).get('image')?.scalar : undefined);
+    if (container && image !== undefined) {
+      const m = /^(?:docker\.io\/)?(?:library\/)?(node|python|golang|oven\/bun):(\S+)$/.exec(image);
+      if (m) {
+        const tag = /^v?\d+(?:\.\d+)*/.exec(m[2]!)?.[0];
+        out.push({
+          filePath, line: container.at + 1, action: 'container', tool: CONTAINER_TOOLS[m[1]!]!,
+          values: tag ? [tag] : [], unresolved: !tag, reads: [], readsGoverningPin: false, dirs: jobDirs,
+        });
+      }
+    }
+
+    for (const item of items) {
+      const uses = keyAt(lines, item.start, item.end, item.col, 'uses')?.value;
+      if (!uses) continue;
+      const name = yamlScalar(uses).split('@')[0]!.toLowerCase();
+      const spec = SETUP_ACTIONS[name];
+      if (!spec) continue;
+      const withEntry = entryOf(lines, item.start, item.end, item.col, 'with');
+      const w = withEntry ? mappingUnder(lines, withEntry.at, item.col) : new Map<string, YamlEntry>();
+      const stepEnvEntry = entryOf(lines, item.start, item.end, item.col, 'env');
+      const stepEnv = stepEnvEntry ? mappingUnder(lines, stepEnvEntry.at, item.col) : undefined;
+      const scope: VersionScope = { ...scopeBase, envs: [stepEnv, jobEnv, workflowEnv] };
+      const step: CiSetupStep = {
+        filePath, line: item.start + 1, action: name, tool: spec.tool,
+        values: [], unresolved: false, reads: [], readsGoverningPin: false, dirs: jobDirs,
+      };
+      const input = spec.inputs.map((k) => w.get(k)).find((e) => e !== undefined && (e.list !== undefined || (e.scalar ?? '') !== ''));
+      const fileValue = spec.fileInput ? w.get(spec.fileInput)?.scalar : undefined;
+      if (input) {
+        Object.assign(step, resolveVersions(input, scope));
+      } else if (fileValue) {
+        const file = literal(fileValue) ? joinRepoDir('.', fileValue) : null;
+        if (file) step.reads = [file];
+        else step.unresolved = true;
+      } else if (spec.defaultReads) {
+        const base = name === 'jdx/mise-action' ? w.get('working_directory')?.scalar : undefined;
+        const dir = base === undefined ? '.' : literal(base) ? joinRepoDir('.', base) : null;
+        if (dir === null) step.unresolved = true;
+        else step.reads = spec.defaultReads.map((f) => (dir === '.' ? f : `${dir}/${f}`));
+      } else if (spec.readsGoverningPin) {
+        step.readsGoverningPin = true;
+      }
+      out.push(step);
+    }
+  }
+  return out;
+}
+
+const setupStepsCache = new WeakMap<RepoContext, CiSetupStep[]>();
+
+/** #471: every toolchain setup step in the repository's workflows and composite actions. */
+export function ciSetupSteps(context: RepoContext): CiSetupStep[] {
+  const cached = setupStepsCache.get(context);
+  if (cached) return cached;
+  const steps = (context.workflows.sources ?? []).flatMap((s) => setupStepsOf(s.filePath.replace(/\\/g, '/'), s.content));
+  setupStepsCache.set(context, steps);
+  return steps;
 }
 
 // ── Check 1: CI runs a task that instructions do not mention ──────────────────

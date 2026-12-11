@@ -639,6 +639,11 @@ may reference outdated content"). On repositories they were not tuned on, they w
 repositories it was not tuned on. Their findings stay at `warning` or below, so `--fail-on high`
 does not fail on them; `--fail-on warning` and `--fail-on-new warning` still do.
 
+The toolchain-pin hint (#471) is `info` and unscored too: "Possible toolchain mismatch" when an
+instruction file states a toolchain version, or CI sets one up, that disagrees with the nearest
+pin (`.nvmrc`, `.python-version`, `packageManager`, go.mod and the like). It counts toward the
+score only once it is about 80% right on repositories it was not tuned on.
+
 ### Findings that suggest no change
 
 Some `info` findings are reported for information and recommend no change: a practice the

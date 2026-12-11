@@ -433,6 +433,28 @@
       "evidence": [
         "airflow/task-sdk/src/airflow/sdk/execution_time/schema/AGENTS.md:112"
       ]
+    },
+    {
+      "id": "manifest-toolchain-pin-ci-80be6611bc1e",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The simple-auth UI pins pnpm@10.28.1, but the only CI jobs installing it set up pnpm 9; the pnpm 10 jobs work in registry/.",
+      "evidence": [
+        "airflow-core/src/airflow/api_fastapi/auth/managers/simple/ui/package.json:66",
+        ".github/workflows/basic-tests.yml:279",
+        ".github/workflows/ui-e2e-tests.yml:138"
+      ]
+    },
+    {
+      "id": "manifest-toolchain-pin-ci-9d11ae48c8d5",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The core UI pins pnpm@10.28.1, but the CI jobs that install it set up pnpm 9; the pnpm 10 jobs work in registry/.",
+      "evidence": [
+        "airflow-core/src/airflow/ui/package.json:113",
+        ".github/workflows/basic-tests.yml:279",
+        ".github/workflows/ui-e2e-tests.yml:138"
+      ]
     }
   ]
 }

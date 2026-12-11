@@ -26,6 +26,7 @@
 
 import * as path from 'node:path';
 import type { RepoTree } from './repo-tree.js';
+import { TOOLCHAIN_PIN_FILES } from './manifest-versions.js';
 
 // ── What the walk records ────────────────────────────────────────────────────
 
@@ -42,6 +43,8 @@ export const FOREIGN_MANIFESTS: ReadonlySet<string> = new Set(['package.yaml', '
 const OTHER_MAP_FILES = [
   'pnpm-workspace.yaml', 'go.work', 'deno.json', 'deno.jsonc',
   'GNUmakefile', 'makefile', 'Makefile', 'justfile', 'Justfile', '.justfile',
+  // #471: toolchain pin files, for "the nearest pin at or above a directory".
+  ...TOOLCHAIN_PIN_FILES,
 ];
 
 const MAP_FILES: ReadonlySet<string> = new Set([...PACKAGE_MANIFESTS, ...FOREIGN_MANIFESTS, ...OTHER_MAP_FILES]);
@@ -138,6 +141,13 @@ export type RepoMap = {
   foreign: boolean;
   /** Directories whose package.json a caller's inventory lists but never fetched. */
   unfetched: readonly string[];
+  /**
+   * #471: directories the walk did not list, so nothing in them or below them is known: one
+   * that could not be listed, one past the depth bound, and every one still queued when the
+   * directory bound was reached. Version control and dependency trees are skipped on purpose
+   * and are not here.
+   */
+  unseen: ReadonlySet<string>;
 };
 
 // ── Reading a package.json ───────────────────────────────────────────────────
@@ -198,18 +208,23 @@ export function repoMapOf(tree: RepoTree): RepoMap {
 export function buildRepoMap(tree: RepoTree, bounds = { maxDirs: MAX_MAP_DIRS, maxDepth: MAX_MAP_DEPTH }): RepoMap {
   const dirs = new Map<string, MapDir>();
   const unfetched: string[] = [];
+  const unseen = new Set<string>();
   let incomplete = false;
   let foreign = false;
   const queue: Array<{ dir: string; depth: number }> = [{ dir: '', depth: 0 }];
   for (let next = 0; next < queue.length; next++) {
     if (next >= bounds.maxDirs) {
       incomplete = true;
+      for (const rest of queue.slice(next)) unseen.add(rest.dir || '.');
       break;
     }
     const { dir, depth } = queue[next]!;
     const abs = dir ? path.join(tree.root, dir) : tree.root;
     const listing = tree.entries(abs);
-    if (listing === 'unreadable') incomplete = true;
+    if (listing === 'unreadable') {
+      incomplete = true;
+      unseen.add(dir || '.');
+    }
     if (typeof listing === 'string') continue;
     const names = [...listing.keys()].sort();
     const files = names.filter((n) => isMapFile(n) && listing.get(n)!.isFile());
@@ -245,12 +260,13 @@ export function buildRepoMap(tree: RepoTree, bounds = { maxDirs: MAX_MAP_DIRS, m
       // A directory below the depth bound could hold a manifest nobody read.
       if (depth >= bounds.maxDepth) {
         incomplete = true;
+        unseen.add(dir ? `${dir}/${name}` : name);
         continue;
       }
       queue.push({ dir: dir ? `${dir}/${name}` : name, depth: depth + 1 });
     }
   }
-  return { dirs, incomplete, foreign, unfetched };
+  return { dirs, incomplete, foreign, unfetched, unseen };
 }
 
 // ── Queries ──────────────────────────────────────────────────────────────────
@@ -302,4 +318,32 @@ export function packageRootOf(map: RepoMap, dir: string, manifests: readonly str
     if (entry && entry.files.some((f) => manifests.includes(f))) return d;
   }
   return '.';
+}
+
+/**
+ * #471: the nearest directory at or above `dir` (repo-relative POSIX, `.` = root) for which
+ * `test` gives an answer, with that answer: the pin that governs a file in `dir`, say. `test` sees
+ * each map directory on the way up, nearest first, and returns undefined to keep looking, or
+ * `unknown` when what it needs there could not be read. Null when no directory up to the root
+ * answers. Unknown is never absent: `unknown` when a directory on the way was not listed (see
+ * {@link RepoMap.unseen}), since a nearer answer may sit there, or when `test` says so.
+ */
+export function nearestAtOrAbove<T>(
+  map: RepoMap,
+  dir: string,
+  test: (entry: MapDir) => T | 'unknown' | undefined,
+): { dir: string; value: T } | 'unknown' | null {
+  let d = path.posix.normalize(dir.replace(/\\/g, '/')).replace(/\/+$/, '') || '.';
+  if (d.startsWith('..') || d.startsWith('/')) return null;
+  for (;;) {
+    if (map.unseen.has(d)) return 'unknown';
+    const entry = map.dirs.get(d);
+    if (entry) {
+      const value = test(entry);
+      if (value === 'unknown') return 'unknown';
+      if (value !== undefined) return { dir: d, value };
+    }
+    if (d === '.') return null;
+    d = path.posix.dirname(d);
+  }
 }

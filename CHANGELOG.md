@@ -14,6 +14,14 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Possible toolchain mismatch (#471).** A new unscored `info` hint, part of
+  `manifest-consistency`, reports a toolchain pin (`.nvmrc`, `.node-version`, `.python-version`,
+  `.tool-versions`, `mise.toml`, `rust-toolchain(.toml)`, `.go-version`, go.mod `toolchain` and
+  `go`, `packageManager`) that disagrees with a version an instruction file states
+  (`manifest-toolchain-pin-instruction`), or that no CI setup step in its scope satisfies while
+  one sets up another version explicitly (`manifest-toolchain-pin-ci`). The nearest pin at or
+  above a directory is looked up on the repository map, which now also records pin files and
+  the directories its walk did not list (`RepoMap.unseen`). No health-score change.
 - **Directive conflicts are unscored hints, warning at most (#412).** "Possible conflicting
   instruction" findings no longer count toward the health score and are never reported at high:
   no labelled precision-corpus set holds a conflict judged right, so their precision is not yet

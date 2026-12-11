@@ -131,6 +131,16 @@
         "AGENTS.md:319",
         "CONTRIBUTING.md:87"
       ]
+    },
+    {
+      "id": "manifest-toolchain-pin-instruction-f2fcfa5a6c04",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md step 4 says to install pnpm v11 (`npm install -g pnpm@11`), but package.json pins pnpm@12.14.0.",
+      "evidence": [
+        "CONTRIBUTING.md:73",
+        "package.json:77"
+      ]
     }
   ]
 }
