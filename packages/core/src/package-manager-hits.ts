@@ -52,17 +52,28 @@ export function negationTester(content: string): (index: number) => boolean {
 
 const MANAGERS = ['npm', 'pnpm', 'yarn', 'bun'] as const;
 
-/** The package names this repository's own manifests declare: the root's and each workspace's. */
+/**
+ * The packages this repository publishes: the names its own manifests (the root's and each
+ * workspace's) declare, less those marked `"private": true`, which are never published, so an
+ * install of one (`yarn add @acme/utils` to link a sibling) is a contributor's command.
+ */
 export function ownPackageNames(context: RepoContext): ReadonlySet<string> {
   const names = new Set<string>();
-  for (const ws of context.workspaces ?? []) if (ws.name) names.add(ws.name);
+  for (const ws of context.workspaces ?? []) if (ws.name && ws.private !== true) names.add(ws.name);
   return names;
 }
 
-/** `name` from a package spec: `pkg`, `pkg@1`, `@scope/pkg`, `@scope/pkg@^2`. */
-function specName(spec: string): string {
+/**
+ * `name` from a registry spec: `pkg`, `pkg@1`, `@scope/pkg`, `@scope/pkg@^2`, with prose
+ * punctuation around it dropped. Undefined for a spec that installs something else under the
+ * name: an alias (`pkg@npm:other`), a URL, git or file spec.
+ */
+function specName(token: string): string | undefined {
+  const spec = token.replace(/^[("'[]+/, '').replace(/[.,;:)"'\]]+$/, '');
   const at = spec.indexOf('@', spec.startsWith('@') ? 1 : 0);
-  return at === -1 ? spec : spec.slice(0, at);
+  const name = at === -1 ? spec : spec.slice(0, at);
+  if (at !== -1 && /[:/]/.test(spec.slice(at + 1))) return undefined;
+  return name;
 }
 
 /**
@@ -75,7 +86,10 @@ function installsOnlyOwnPackages(content: string, from: number, own: ReadonlySet
   if (own.size === 0) return false;
   const rest = /^[^\n`;|&]*/.exec(content.slice(from, from + 400))![0];
   const specs = rest.split(/\s+/).filter((t) => t !== '' && !t.startsWith('-'));
-  return specs.length > 0 && specs.every((t) => own.has(specName(t)));
+  return specs.length > 0 && specs.every((t) => {
+    const name = specName(t);
+    return name !== undefined && own.has(name);
+  });
 }
 
 /**

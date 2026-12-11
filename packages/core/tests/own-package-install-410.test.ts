@@ -6,7 +6,8 @@
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { scan } from '../src/index.js';
-import { packageManagerHits } from '../src/package-manager-hits.js';
+import { ownPackageNames, packageManagerHits } from '../src/package-manager-hits.js';
+import type { RepoContext } from '../src/repo-context.js';
 import type { InstructionFile } from '../src/types.js';
 
 const fixture = (name: string): string => path.resolve(__dirname, '../../../examples', name);
@@ -31,6 +32,25 @@ describe('package-manager mismatch and the repository\'s own packages (#410)', (
     expect(hits('npm i -D --save-exact @acme/widget@^2 acme@latest')).toEqual([]);
     expect(hits('`yarn add acme`')).toEqual([]);
     expect(hits('bun add @acme/widget && npm run build')).toEqual(['npm run']);
+    expect(hits('Run npm install acme.')).toEqual([]);
+    expect(hits('(npm install @acme/widget)')).toEqual([]);
+  });
+
+  it('counts an alias, URL or file spec under an own name, and prose after the package', () => {
+    expect(hits('npm i acme@npm:other')).toEqual(['npm i']);
+    expect(hits('npm i acme@git+https://example.com/x.git')).toEqual(['npm i']);
+    expect(hits('npm install acme to get started')).toEqual(['npm install']);
+  });
+
+  it('counts an install of a private workspace, which is never published', () => {
+    const context = {
+      workspaces: [
+        { dir: '.', name: 'acme-root', private: true, scripts: {}, dependencies: [] },
+        { dir: 'packages/utils', name: '@acme/utils', private: true, scripts: {}, dependencies: [] },
+        { dir: 'packages/widget', name: '@acme/widget', scripts: {}, dependencies: [] },
+      ],
+    } as unknown as RepoContext;
+    expect([...ownPackageNames(context)]).toEqual(['@acme/widget']);
   });
 
   it('counts a bare install, one naming another package, and every non-install verb', () => {
