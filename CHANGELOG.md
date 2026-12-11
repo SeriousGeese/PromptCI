@@ -21,10 +21,10 @@ into the GitHub release notes when you publish, then move them under that versio
   an `echo` message does not count as one CI runs.
   - `just <recipe>` is checked against the nearest justfile, like `make <target>` against the
     Makefile. A justfile that uses `import`, `mod` or `set fallback` is not judged.
-  - New finding: a package-manager command for a test, lint, build, typecheck or format task that
-    CI performs in the same directory only with another package manager, when the lockfile or
-    `packageManager` field names CI's manager too ("Command may not match CI"). At most one per
-    file and manager.
+  - New finding: a package-manager command that runs the `test`, `lint`, `build`, `typecheck` or
+    `format` script which CI runs in the same directory only with another package manager, when
+    the lockfile or `packageManager` field names CI's manager too ("Command may not match CI").
+    At most one per file and manager, and never for a command a workflow runs itself.
   - Every command finding now carries a tier tag after `unscored`: `command-tier:manifest` (the
     manifest for the command's directory exists and does not define the script, target or recipe),
     `command-tier:ci-contradiction`, or `command-tier:hint` (anything else). All stay unscored

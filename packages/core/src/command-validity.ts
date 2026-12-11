@@ -1412,9 +1412,12 @@ function readJustfile(tree: RepoTree, dir: string): JustfileFacts | undefined {
   const read = tree.readText(path.join(abs, names[0]!), { maxBytes: MAX_JUSTFILE_BYTES });
   if (read.state !== 'found') return { file, recipes, unverifiable: true };
   let unverifiable = false;
-  for (const line of read.content.split(/\r?\n/)) {
-    // Recipe bodies are indented; comments and attributes (`[private]`) name nothing.
-    if (!line || /^\s/.test(line) || line.startsWith('#') || line.startsWith('[')) continue;
+  for (const raw of read.content.split(/\r?\n/)) {
+    // Recipe bodies are indented and comments name nothing. Attributes (`[private]`)
+    // may stand on their own line or before the recipe on the same one.
+    if (!raw || /^\s/.test(raw) || raw.startsWith('#')) continue;
+    const line = raw.replace(/^(?:\[[^\]]*\]\s*)+/, '');
+    if (!line) continue;
     if (/^(?:import|mod)\??\s/.test(line) || /^set\s+fallback\b/.test(line)) {
       unverifiable = true;
       continue;
@@ -1490,6 +1493,57 @@ function validateJustRecipe(parts: string[], tree: RepoTree, start: string, sear
 // ── Commands CI runs (#399) ───────────────────────────────────────────────────
 
 /**
+ * What a package-manager command runs: the directory, the workspace scope (every
+ * `--filter`/`-w` value as written, and `-r`), and the script; a command of the
+ * manager's own (`pnpm exec tsc`, `yarn workspace web build`, `npm install x`) keeps
+ * all its arguments, so two such commands match only when they are the same.
+ * `script` is the bare script name only when the command runs a package script.
+ */
+function packageManagerRun(
+  tool: 'pnpm' | 'npm' | 'yarn' | 'bun',
+  parts: string[],
+  cwd: string,
+): { dir: string; scope: string; script: string; runsScript: boolean } | null {
+  const override = cwdOverride(parts);
+  const dir = override === undefined ? cwd : resolveCwd(cwd, override);
+  if (dir === null) return null;
+  const subIdx = firstNonFlagArgIndex(parts);
+  const rawSub = parts[subIdx];
+  if (!rawSub) return null;
+  const rest = parts.slice(subIdx + 1).join(' ');
+  let script: string;
+  let runsScript = true;
+  if (RUN_ALIASES.has(rawSub)) {
+    const name = parts[firstNonFlagArgIndex(parts, subIdx + 1)];
+    if (!name) return null;
+    script = scriptNameOf(name).name;
+  } else {
+    const sub = scriptNameOf(rawSub).name;
+    // `npm t`, `npm tst` and `npm test` run the `test` script; `npm start` / `stop` / `restart` theirs.
+    if (tool === 'npm' && /^(?:t|tst|test)$/.test(sub)) script = 'test';
+    else if (tool === 'npm' && /^(?:start|stop|restart)$/.test(sub)) script = sub;
+    else if (
+      tool === 'npm' ||
+      // `bun test` is bun's own test runner, not the `test` script.
+      (tool === 'bun' && BUN_BUILTINS.has(sub)) ||
+      (tool !== 'bun' && sub !== 'test' && (BUILTINS_BY_TOOL[tool].has(sub) || sub === 'workspace'))
+    ) {
+      script = `${tool}:${sub} ${rest}`;
+      runsScript = false;
+    } else script = sub;
+  }
+  const filters: string[] = [];
+  for (let i = 1; i < parts.length; i++) {
+    const p = parts[i]!;
+    const eq = /^(?:--filter|-F|--workspace|-w)=(.*)$/.exec(p);
+    if (eq) filters.push(eq[1]!);
+    else if (p === '--filter' || p === '-F' || ((p === '--workspace' || p === '-w') && tool === 'npm')) filters.push(parts[++i] ?? '');
+  }
+  const scope = `${filters.map((f) => f.replace(/^['"]|['"]$/g, '')).sort().join(',')}|${runsInAllWorkspaces(tool, parts) ? 'r' : ''}`;
+  return { dir, scope, script, runsScript };
+}
+
+/**
  * What a command runs, as keys that ignore how it is spelled: `pnpm test`,
  * `pnpm run test` and `pnpm run-script test` are one key, in the directory they
  * run in (a `cd`, `--dir`/`--prefix`/`-C`, a workflow's `working-directory`). Two
@@ -1503,30 +1557,8 @@ function invocationKeys(text: string, cwd: string | null): string[] | null {
   const tool = parts[0];
   if (!tool) return null;
   if (tool === 'pnpm' || tool === 'npm' || tool === 'yarn' || tool === 'bun') {
-    const override = cwdOverride(parts);
-    const dir = override === undefined ? cwd : resolveCwd(cwd, override);
-    if (dir === null) return null;
-    const subIdx = firstNonFlagArgIndex(parts);
-    let sub = parts[subIdx];
-    if (!sub) return null;
-    let script: string;
-    if (RUN_ALIASES.has(sub)) {
-      const name = parts[firstNonFlagArgIndex(parts, subIdx + 1)];
-      if (!name) return null;
-      script = scriptNameOf(name).name;
-    } else {
-      sub = scriptNameOf(sub).name;
-      // `npm t`, `npm tst` and `npm test` run the `test` script; `npm start` / `stop` / `restart` theirs.
-      if (tool === 'npm' && /^(?:t|tst|test)$/.test(sub)) script = 'test';
-      else if (tool === 'npm' && /^(?:start|stop|restart)$/.test(sub)) script = sub;
-      // `bun test` is bun's own test runner, not the `test` script.
-      else if (tool === 'bun' && BUN_BUILTINS.has(sub)) script = `bun:${sub}`;
-      else if (tool !== 'bun' && tool !== 'pnpm' && tool !== 'yarn') script = `npm:${sub}`;
-      else if (BUILTINS_BY_TOOL[tool].has(sub) && sub !== 'test') script = `${tool}:${sub}`;
-      else script = sub;
-    }
-    const selector = normalizePnpmFilter(workspaceSelector(tool, parts)) ?? '';
-    return [`${tool}|${dir}|${selector}|${runsInAllWorkspaces(tool, parts) ? 'r' : ''}|${script}`];
+    const run = packageManagerRun(tool, parts, cwd);
+    return run ? [`${tool}|${run.dir}|${run.scope}|${run.script}`] : null;
   }
   if (tool === 'make') {
     let dir: string | null = cwd;
@@ -1610,48 +1642,68 @@ function lockfileManager(context: RepoContext, tree: RepoTree, dir: string): str
 
 /**
  * #399: the package manager CI performs `task` with in `dir`, when CI does it
- * there with exactly one manager; `undefined` otherwise. Only workflows that gate
- * a change count, read with ci-alignment's task identification.
+ * there with exactly one manager, and the step that runs the script named after the
+ * task (`pnpm test`); `undefined` otherwise. Only workflows that gate a change count,
+ * read with ci-alignment's task identification. A run whose directory is unknown
+ * may be this one: one with `instructionPm` settles nothing.
  */
-function ciTaskManager(context: RepoContext, task: CommonTask, dir: string): { pm: string; run: CiRun } | undefined {
-  let found: { pm: string; run: CiRun } | undefined;
+function ciTaskManager(
+  context: RepoContext,
+  task: CommonTask,
+  dir: string,
+  instructionPm: string,
+): { pm: string; run: CiRun } | undefined {
+  let pm: string | undefined;
+  let exact: CiRun | undefined;
   for (const run of ciRuns(context)) {
-    if (!run.gating || run.cwd !== dir) continue;
-    const pm = run.segment.split(/\s+/)[0]!;
-    if (!Object.hasOwn(BUILTINS_BY_TOOL, pm) || identifyTaskInSegment(run.segment) !== task) continue;
-    if (found && found.pm !== pm) return undefined;
-    found ??= { pm, run };
+    if (!run.gating) continue;
+    const parts = run.segment.split(/\s+/);
+    const runPm = parts[0]!;
+    if (!Object.hasOwn(BUILTINS_BY_TOOL, runPm) || identifyTaskInSegment(run.segment) !== task) continue;
+    if (run.cwd === null) {
+      if (runPm === instructionPm) return undefined;
+      continue;
+    }
+    if (run.cwd !== dir) continue;
+    if (pm !== undefined && pm !== runPm) return undefined;
+    pm = runPm;
+    const what = packageManagerRun(runPm as keyof typeof BUILTINS_BY_TOOL, parts, run.cwd);
+    if (!exact && what?.runsScript && what.script === task) exact = run;
   }
-  return found;
+  return pm !== undefined && exact ? { pm, run: exact } : undefined;
 }
 
 type CiContradiction = { tool: string; task: CommonTask; ciPm: string; run: CiRun };
 
 /**
- * #399: a package-manager command for a task (test, lint, build, typecheck,
- * format) that CI performs in the same directory only with another package
- * manager, which the lockfile (or `packageManager` field) for that directory names
- * too. Nothing in the text around it may read as a caution or an alternative.
+ * #399: a package-manager command that runs the script named after a task (test,
+ * lint, build, typecheck, format) which CI performs in the same directory only
+ * with another package manager, when the lockfile (or `packageManager` field) for
+ * that directory names CI's manager too, and so does the one for the instruction
+ * file's own directory (a nested project may keep its own lockfile). Never a
+ * command CI itself runs, and nothing around it may read as a caution.
  */
 function ciContradiction(
   context: RepoContext,
   tree: RepoTree,
   text: string,
   cwd: string | null,
+  fileDir: string,
   framing: () => CommandContext,
 ): CiContradiction | undefined {
   if (cwd === null || PLACEHOLDER_RE.test(text)) return undefined;
-  const parts = text.split(/\s+/);
+  const parts = withoutElidedArgs(text).split(/\s+/);
   const tool = parts[0]!;
   if (!Object.hasOwn(BUILTINS_BY_TOOL, tool)) return undefined;
   const task = identifyTaskInSegment(text);
   if (!task) return undefined;
-  const override = cwdOverride(parts);
-  const dir = override === undefined ? cwd : resolveCwd(cwd, override);
-  if (dir === null) return undefined;
-  const ci = ciTaskManager(context, task, dir);
+  const what = packageManagerRun(tool as keyof typeof BUILTINS_BY_TOOL, parts, cwd);
+  // `npm run test:e2e` reads as a test task, but it is not the `test` script CI runs.
+  if (!what?.runsScript || what.script !== task) return undefined;
+  const ci = ciTaskManager(context, task, what.dir, tool);
   if (!ci || ci.pm === tool) return undefined;
-  if (lockfileManager(context, tree, dir) !== ci.pm) return undefined;
+  if (lockfileManager(context, tree, what.dir) !== ci.pm || lockfileManager(context, tree, fileDir) !== ci.pm) return undefined;
+  if (ciVerified(context, text, cwd)) return undefined;
   if (framing().cautionary) return undefined;
   return { tool, task, ciPm: ci.pm, run: ci.run };
 }
@@ -1664,7 +1716,7 @@ function ciContradictionIssue(file: InstructionFile, cmd: ExtractedCommand, c: C
     category: 'command_validity',
     title: `Command may not match CI: \`${cmd.text.split(/\s+/).slice(0, 3).join(' ')}\``,
     summary:
-      `This instruction runs ${c.task} with ${c.tool}, but CI runs ${c.task} with ${c.ciPm} ` +
+      `This instruction runs the \`${c.task}\` script with ${c.tool}, but CI runs it here with ${c.ciPm} ` +
       `(\`${ciCommand}\` in ${c.run.filePath}, line ${c.run.line}), and the lockfile or \`packageManager\` field names ${c.ciPm} too.`,
     filePaths: [file.path],
     locations: [{ filePath: file.path, startLine: cmd.line, endLine: cmd.line }],
@@ -1966,7 +2018,7 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
       if (!error) {
         // #399: a command that names what exists can still contradict what CI does.
         if (commentLines[cmd.line - 1] !== true) {
-          const contradiction = ciContradiction(context, tree, cmd.text, cwd, framingOf);
+          const contradiction = ciContradiction(context, tree, cmd.text, cwd, nearDir, framingOf);
           const key = contradiction && `${file.path}|${contradiction.tool}`;
           if (contradiction && key && !contradicted.has(key)) {
             contradicted.add(key);
@@ -2116,7 +2168,7 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
       evidence: [`File: ${rel}`],
       recommendation: `Fix the syntax of ${rel}; commands documented to run there are checked once it parses.`,
       confidence: 0.9,
-      tags: [UNSCORED_TAG],
+      tags: [UNSCORED_TAG, COMMAND_TIER_TAGS.hint],
     });
   }
 
@@ -2129,7 +2181,7 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
       unit: 'command',
       unknown: 'The files they name may or may not exist',
       finding: 'missing-command',
-    }), tags: [UNSCORED_TAG] });
+    }), tags: [UNSCORED_TAG, COMMAND_TIER_TAGS.hint] });
   }
 
   return { issues, evaluatedScripts };

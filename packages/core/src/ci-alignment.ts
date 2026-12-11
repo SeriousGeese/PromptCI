@@ -417,6 +417,7 @@ function shellCommands(line: string): string[] {
   const out: string[] = [];
   let current = '';
   let quote: string | null = null;
+  let substitution = 0; // depth of `$(`
   for (let i = 0; i < line.length; i++) {
     const ch = line[i]!;
     if (ch === '\\' && quote !== "'") {
@@ -434,8 +435,10 @@ function shellCommands(line: string): string[] {
       current += ch;
       continue;
     }
+    if (ch === '$' && line[i + 1] === '(') substitution++;
+    else if (ch === ')' && substitution > 0) substitution--;
     if (ch === '#' && (current === '' || /\s$/.test(current))) break; // a comment to the end of the line
-    if (ch === ';' || ch === '|' || (ch === '&' && line[i + 1] === '&')) {
+    if (substitution === 0 && (ch === ';' || ch === '|' || (ch === '&' && line[i + 1] === '&'))) {
       if (ch !== ';' && line[i + 1] === ch) i++;
       out.push(current);
       current = '';
@@ -455,18 +458,29 @@ function runScriptSegments(script: string, start: string | null): Array<{ segmen
   const unquoted = /^(['"])[^\n]*\1$/.test(script) ? script.slice(1, -1) : script;
   // A trailing backslash continues the command on the next line.
   for (const line of unquoted.replace(/\\\r?\n\s*/g, ' ').split(/\r?\n/)) {
+    // A `( ... )` subshell's `cd` ends with it: the directory before it is restored.
+    const subshells: Array<string | null> = [];
     for (const raw of shellCommands(line)) {
+      const trimmed = raw.trim();
+      const opens = /^[({\s]*/.exec(trimmed)![0].replace(/[\s{]/g, '').length;
+      const closes = /[)}\s]*$/.exec(trimmed)![0].replace(/[\s}]/g, '').length;
+      for (let k = 0; k < opens; k++) subshells.push(cwd);
+      // `V=$(cd x && pwd)`: a value computed in a subshell, not a command of this script.
+      const assignsSubstitution = /^[A-Za-z_]\w*=["']?\$\(/.test(trimmed);
       // `{ ...; }` and `( ... )` group commands; `VAR=x cmd` sets the environment of one.
-      const segment = raw
-        .trim()
+      const segment = assignsSubstitution ? '' : trimmed
         .replace(/^[({]+\s*|\s*[)}]+$/g, '')
         .replace(/^(?:[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)\s+)+/, '');
-      if (!segment) continue;
-      const cd = /^(?:cd|pushd)\s+(\S+)\s*$/.exec(segment);
-      if (cd) cwd = joinRepoDir(cwd, cd[1]!);
-      else if (/^(?:cd|pushd|popd)\b/.test(segment)) cwd = null;
-      else out.push({ segment, cwd });
+      if (segment) {
+        const cd = /^(?:cd|pushd)\s+(\S+)\s*$/.exec(segment);
+        if (cd) cwd = joinRepoDir(cwd, cd[1]!);
+        else if (/^(?:cd|pushd|popd)\b/.test(segment)) cwd = null;
+        else out.push({ segment, cwd });
+      }
+      for (let k = 0; k < closes && subshells.length > 0; k++) cwd = subshells.pop()!;
     }
+    // A subshell left open on this line: whatever it changed is not known after it.
+    if (subshells.length > 0) cwd = null;
   }
   return out;
 }

@@ -49,6 +49,11 @@ describe('fixture-cmd-ci-truth-clean (#399)', () => {
     expect(commandFindings(report.issues)).toEqual([]);
   });
 
+  it('leaves a CI-verified command to no other check either', async () => {
+    const report = await scan({ repoPath: CLEAN });
+    expect(report.issues.filter((i) => /missing-script/.test(i.id)).map((i) => i.id)).toEqual([]);
+  });
+
   it('is clean because of CI: without the workflows, the commands CI runs are reported', async () => {
     const context = await buildRepoContext({ repoPath: CLEAN });
     const blind: RepoContext = { ...context, workflows: { files: [], commands: [], sources: [] } };
@@ -157,6 +162,18 @@ describe('ciRuns (#399)', () => {
     ]);
   });
 
+  it('restores the directory after a subshell, and does not split inside $( )', () => {
+    const workflow = [
+      'on: [push]',
+      'jobs:',
+      '  a:',
+      '    steps:',
+      '      - run: (cd app && pnpm test) && pnpm lint',
+      '      - run: V=$(cd app && pwd); pnpm build',
+    ].join('\n');
+    expect(where(contextWith(workflow))).toEqual(['app: pnpm test', '.: pnpm lint', '.: pnpm build']);
+  });
+
   it('leaves a workflow it has no text for without a directory', () => {
     const context = contextWith('on: [push]\njobs:\n  a:\n    steps:\n      - run: pnpm z');
     context.workflows.sources = [];
@@ -207,6 +224,43 @@ describe('CI contradiction near misses (#399)', () => {
     expect(await titles({ ...lock, '.github/workflows/ci.yml': both, 'AGENTS.md': 'Run `npm test` first.\n' })).toEqual([]);
   });
 
+  it('needs the instruction to run the task script itself, and CI too', async () => {
+    const lock = { 'package.json': '{"scripts":{"test":"x","test:e2e":"y"}}', 'pnpm-lock.yaml': '' };
+    // `test:e2e` is a test task, but not the `test` script CI runs.
+    expect(await titles({ ...lock, '.github/workflows/ci.yml': PNPM_CI, 'AGENTS.md': 'Run `npm run test:e2e`.\n' })).toEqual([]);
+    // CI only runs a variant: nothing says how CI would run `test` itself.
+    const variant = 'on: [pull_request]\njobs:\n  t:\n    steps:\n      - run: pnpm test:e2e\n';
+    expect(await titles({ ...lock, '.github/workflows/ci.yml': variant, 'AGENTS.md': 'Run `npm test`.\n' })).toEqual([]);
+  });
+
+  it('is never reported for a command CI runs, in any workflow', async () => {
+    const files = {
+      'package.json': '{"scripts":{"test":"x"}}',
+      'pnpm-lock.yaml': '',
+      '.github/workflows/ci.yml': PNPM_CI,
+      '.github/workflows/nightly.yml': 'on:\n  schedule:\n    - cron: "0 0 * * *"\njobs:\n  n:\n    steps:\n      - run: npm test\n',
+      'AGENTS.md': 'Run `npm test`.\n',
+    };
+    expect(await titles(files)).toEqual([]);
+  });
+
+  it('lets a gating run in an unknown directory with the instruction\'s manager veto it', async () => {
+    const matrix = `${PNPM_CI}      - working-directory: \${{ matrix.dir }}\n        run: npm test\n`;
+    const files = { 'package.json': '{"scripts":{"test":"x"}}', 'pnpm-lock.yaml': '', '.github/workflows/ci.yml': matrix, 'AGENTS.md': 'Run `npm test`.\n' };
+    expect(await titles(files)).toEqual([]);
+  });
+
+  it('reads the lockfile of a nested instruction file\'s own project', async () => {
+    const files = {
+      'package.json': '{"scripts":{"test":"x"}}',
+      'pnpm-lock.yaml': '',
+      '.github/workflows/ci.yml': PNPM_CI,
+      'tools/package-lock.json': '{}',
+      'tools/AGENTS.md': 'Run `npm test`.\n',
+    };
+    expect(await titles(files)).toEqual([]);
+  });
+
   it('reports one finding per file and manager', async () => {
     const files = {
       'package.json': '{"scripts":{"test":"x","lint":"y"}}',
@@ -215,6 +269,19 @@ describe('CI contradiction near misses (#399)', () => {
       'AGENTS.md': 'Run `npm test`, then `npm run lint`.\n',
     };
     expect(await titles(files)).toEqual([`Command may not match CI: \`npm test\` [${COMMAND_TIER_TAGS.ciContradiction}]`]);
+  });
+});
+
+describe('CI verification keys (#399)', () => {
+  it('keeps the arguments of a package manager\'s own commands, so another workspace is not verified', async () => {
+    const files = {
+      'package.json': '{"private":true,"workspaces":["packages/*"],"scripts":{"build":"x"}}',
+      'yarn.lock': '',
+      'packages/a/package.json': '{"name":"a","scripts":{"build":"x"}}',
+      '.github/workflows/ci.yml': 'on: [pull_request]\njobs:\n  t:\n    steps:\n      - run: yarn workspace a build\n',
+      'AGENTS.md': '```sh\nyarn workspace a build\nyarn workspace b build\n```\n',
+    };
+    expect(await titles(files)).toEqual([`Possible reference to missing command or file: \`yarn workspace b\` [${COMMAND_TIER_TAGS.manifest}]`]);
   });
 });
 
@@ -237,6 +304,27 @@ describe('just recipes (#399)', () => {
 
   it('accepts a recipe from any justfile between a nested instruction file and the root', async () => {
     expect(await titles({ justfile: 'ship:\n    echo\n', 'tools/justfile': 'gen:\n    echo\n', 'tools/AGENTS.md': '`just ship`\n' })).toEqual([]);
+  });
+
+  it('reads recipes with parameters, quiet recipes and attributes on the same line', async () => {
+    const justfile = [
+      '[private]',
+      'hidden:',
+      '    echo',
+      '[no-cd] [linux] inline:',
+      '    echo',
+      '@quiet:',
+      '    echo',
+      "serve port='8080' *flags='':",
+      '    echo',
+      'version := "1"',
+      'export TOKEN := "x"',
+    ].join('\n');
+    const doc = '```sh\njust hidden\njust inline\njust quiet\njust serve 9000\njust version\n```\n';
+    expect(await titles({ justfile, 'AGENTS.md': doc })).toEqual([
+      // A variable is not a recipe.
+      `Possible reference to missing command or file: \`just version\` [${COMMAND_TIER_TAGS.manifest}]`,
+    ]);
   });
 
   it('is never read in prose', async () => {
