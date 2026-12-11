@@ -446,6 +446,8 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
         evidence: [`Reference: ${ref}`, `Looked in: ${candidates.join(', ')}`],
         recommendation: 'Add the referenced file, fix the path, or remove the reference.',
         confidence: 0.75,
+        // #395: an unscored hint until the check is about 80% right on repositories it was not tuned on.
+        tags: [UNSCORED_TAG],
       }));
     }
 

@@ -49,6 +49,7 @@ import { liveImportLines, importingToolFor } from './mirror-import.js';
 import { RepoTree, errorCode, incompleteCheckIssue, isAbsoluteAnywhere } from './repo-tree.js';
 import type { Lookup } from './repo-tree.js';
 import { forwardIndexOf } from './linear-text.js';
+import { UNSCORED_TAG } from './health-score.js';
 import {
   alternativeFileNames,
   denyListEntries,
@@ -2033,18 +2034,21 @@ export function detectDeadReferences(
           }
         : {}),
       confidence: minConfidence,
+      // #395: an unscored hint until the check is about 80% right on repositories it was not tuned on.
+      tags: [UNSCORED_TAG],
     });
   }
 
   if (unjudged.size > 0) {
-    issues.push(incompleteCheckIssue(tree, [...unjudged.values()], {
+    // Stands in for dead-reference findings, so it is unscored like them (#395).
+    issues.push({ ...incompleteCheckIssue(tree, [...unjudged.values()], {
       id: issueId('(dead-reference check incomplete)'),
       category: 'structure',
       title: 'Dead-reference check incomplete: part of the repository could not be read',
       unit: 'reference',
       unknown: 'They may or may not exist',
       finding: 'broken-reference',
-    }));
+    }), tags: [UNSCORED_TAG] });
   }
 
   return issues;

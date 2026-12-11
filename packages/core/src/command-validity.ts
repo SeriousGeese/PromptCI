@@ -16,6 +16,7 @@ import type { Lookup, UncheckedRef } from './repo-tree.js';
 import { createGitIgnoreChecker } from './gitignore.js';
 import type { IgnoreVerdict } from './gitignore.js';
 import { hasTemplateSegment } from './reference-context.js';
+import { UNSCORED_TAG } from './health-score.js';
 
 /**
  * Command Validity Detector
@@ -1736,6 +1737,7 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
             `If the command runs from \`${dir}/\`, say so next to it (for example "from \`${dir}/\`", or \`cd ${dir} && ${cmd.text}\`) ` +
             'so a reader or an agent runs it in the right place. If the script was renamed or removed, update the instruction file.',
           confidence: 0.6,
+          tags: [UNSCORED_TAG],
         });
         continue;
       }
@@ -1773,6 +1775,8 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
             }
           : {}),
         confidence: 0.8,
+        // #395: an unscored hint until the check is about 80% right on repositories it was not tuned on.
+        tags: [UNSCORED_TAG],
       });
     }
   }
@@ -1792,18 +1796,20 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
       evidence: [`File: ${rel}`],
       recommendation: `Fix the syntax of ${rel}; commands documented to run there are checked once it parses.`,
       confidence: 0.9,
+      tags: [UNSCORED_TAG],
     });
   }
 
   if (unchecked.size > 0) {
-    issues.push(incompleteCheckIssue(tree, [...unchecked.values()], {
+    // Stands in for command findings, so it is unscored like them (#395).
+    issues.push({ ...incompleteCheckIssue(tree, [...unchecked.values()], {
       id: issueId('', '(command check incomplete)'),
       category: 'command_validity',
       title: 'Command check incomplete: part of the repository could not be read',
       unit: 'command',
       unknown: 'The files they name may or may not exist',
       finding: 'missing-command',
-    }));
+    }), tags: [UNSCORED_TAG] });
   }
 
   return { issues, evaluatedScripts };

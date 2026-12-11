@@ -16,6 +16,7 @@ import type { InstructionFile, InstructionSection, PromptCiIssue } from './types
 import { stripCodeBlocks } from './markdown-fences.js';
 import { snippet } from './evidence.js';
 import { sectionIdPath } from './finding-id.js';
+import { UNSCORED_TAG } from './health-score.js';
 
 // ─── Pattern definitions ──────────────────────────────────────────────────────
 
@@ -383,6 +384,8 @@ export function detectStaleInstructions(files: InstructionFile[]): PromptCiIssue
           'or remove temporary notes that are no longer relevant. Leave copyright lines, release dates, ' +
           'and historical references as they are.',
         confidence,
+        // #395: an unscored hint until the check is about 80% right on repositories it was not tuned on.
+        tags: [UNSCORED_TAG],
       });
     }
   }
