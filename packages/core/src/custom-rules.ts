@@ -23,7 +23,7 @@ import * as path from 'node:path';
 import micromatch from 'micromatch';
 import type { InstructionFile, IssueSeverity, PromptCiIssue } from './types.js';
 import { snippet } from './evidence.js';
-import { measurementFingerprint } from './baseline.js';
+import { lineStableFingerprints, measurementFingerprint } from './baseline.js';
 import { fileIdPath } from './finding-id.js';
 import { realPathWithinRoot } from './path-containment.js';
 import { agentList, agentsVerb, buildLoadModel, coverageGroups } from './load-model.js';
@@ -245,6 +245,9 @@ function runForbiddenPattern(files: InstructionFile[], rule: CustomRule): Prompt
       filePaths: [file.path],
       locations: [{ filePath: file.path, startLine: line, endLine: line }],
       evidence: [`Matched text: "${snippet(match[0], 120)}" (line ${line})`],
+      // #504: one finding per rule and file, for the first match. Identity is the rule, the file
+      // and the matched text, not the line it is on.
+      ...lineStableFingerprints()(`custom-rule-forbidden-pattern:${rule.id}`, [fileIdPath(file)], [match[0]]),
       recommendation: `Remove or revise the flagged content to satisfy custom rule "${rule.id}".`,
     });
   }

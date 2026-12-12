@@ -4,6 +4,7 @@ import type { RepoContext, WorkflowCommand } from './repo-context.js';
 import { extractWorkflowCommands } from './repo-context.js';
 import type { InstructionFile, PromptCiIssue } from './types.js';
 import { fileIdPath } from './finding-id.js';
+import { lineStableFingerprints } from './baseline.js';
 import { extractCommands } from './command-validity.js';
 import { npmScripts, repoMapOf } from './repo-map.js';
 import { treeFor } from './repo-tree.js';
@@ -561,6 +562,10 @@ function checkMissingCiTasks(context: RepoContext): PromptCiIssue[] {
       filePaths: files.map((f) => f.path),
       locations: wcs.map((wc) => ({ filePath: wc.filePath, startLine: wc.line })),
       evidence: wcs.map((wc) => `CI command: \`${wc.command}\` in ${wc.filePath} (line ${wc.line})`),
+      // #504: the evidence states each CI command's line. Identity is the task and the CI
+      // commands that run it (one finding per task), not their lines and not which
+      // instruction files were searched.
+      ...lineStableFingerprints()('ci-align-missing-task', sourceFiles, [task, ...wcs.map((wc) => `${wc.filePath}: ${wc.command}`)]),
       recommendation:
         `Consider adding \`${task}\` to the verification loop in the relevant instruction ` +
         `file (e.g., AGENTS.md or CLAUDE.md) so agents run the same checks as CI.`,
@@ -727,6 +732,8 @@ function checkOrphanedInstructionScripts(context: RepoContext): PromptCiIssue[] 
           `Script not found in any package.json scripts`,
           `Script not found in .github/workflows/*.yml`,
         ],
+        // #504: one finding per file and script name (`reported` above); the line is not its identity.
+        ...lineStableFingerprints()('ci-align-orphan-script', [fileIdPath(file)], [scriptName]),
         recommendation:
           `Verify the script name. If it was renamed, update the instruction file. ` +
           `If it is a new script, add it to package.json.`,
@@ -1169,6 +1176,17 @@ function checkServiceUnmentioned(context: RepoContext): PromptCiIssue[] {
       ...shown.map((n) => `CI ${n.source === 'services' ? 'service' : n.source === 'container' ? 'container' : 'step'}: ${n.source === 'compose' ? 'docker compose' : n.label} in ${n.filePath} (line ${n.line})`),
       ...(cited.length > shown.length ? [`… and ${cited.length - shown.length} more`] : []),
     ],
+    // #504: one finding per scan. Identity is the documented commands, the CI needs shown and
+    // how many there are, without their lines.
+    ...lineStableFingerprints()(
+      'ci-align-service-unmentioned',
+      [],
+      [
+        ...docs.map((d) => `documented: ${d.filePath}: ${d.text}`),
+        ...shown.map((n) => `${n.source}: ${n.label}: ${n.filePath}`),
+        String(cited.length),
+      ],
+    ),
     recommendation:
       `Consider documenting how to start ${them} for the tests (for example \`docker compose up -d ${example}\`).`,
     confidence: 0.6,
