@@ -56,6 +56,18 @@ describe('discoverAiConfigFiles', () => {
     });
   });
 
+  it('keeps every other skill when a skills directory is a plain file', () => {
+    // A committed `.agents/skills -> ../skills` link is a small text file on a
+    // checkout without symlink support (git's default on Windows).
+    const dir = repo();
+    writeFile(dir, 'skills/pdf/SKILL.md', '# no frontmatter');
+    writeBrokenSkill(dir);
+    writeFile(dir, '.agents/skills', '../skills');
+    const files = discoverAiConfigFiles(dir);
+    expect(files.skills).toEqual(['.claude/skills/pdf/SKILL.md', 'skills/pdf/SKILL.md']);
+    expect(files.allSkills).toEqual(files.skills);
+  });
+
   it('honors exclude patterns', () => {
     const dir = repo();
     writeBrokenSkill(dir, '.claude/templates/pdf/SKILL.md');

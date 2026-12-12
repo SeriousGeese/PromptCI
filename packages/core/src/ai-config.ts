@@ -105,6 +105,12 @@ export function listFiles(repoRoot: string, patterns: string[], ignore: string[]
       dot: true,
       onlyFiles: true,
       followSymbolicLinks: false,
+      // A FILE where a pattern's fixed prefix expects a directory makes fast-glob
+      // throw ENOTDIR for the whole call, and the catch below would then drop
+      // every pattern's matches. `.agents/skills` is such a file on a checkout
+      // without symlink support, when the repository links it to a shared
+      // `skills/` folder: one stub hid every skill in the repository.
+      suppressErrors: true,
       ignore,
     });
   } catch {
