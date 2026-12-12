@@ -472,7 +472,7 @@ function cmdStale(opts) {
 const LOGIN_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 
 function cmdAsk(opts) {
-  if (opts.nums.length !== 1 || !opts.to || !opts.why) throw new Error('ask needs one issue number, --to <login> and --why "question"');
+  if (opts.nums.length !== 1 || !opts.to || !opts.why?.trim()) throw new Error('ask needs one issue number, --to <login> and --why "question"');
   const to = opts.to.replace(/^@/, '');
   if (!LOGIN_RE.test(to)) throw new Error(`--to ${opts.to} is not a GitHub login`);
   const repo = repoOf(opts);
@@ -504,6 +504,16 @@ function fetchMentioned(repo, login) {
     if (!res.pageInfo.hasNextPage) break;
     after = res.pageInfo.endCursor;
   }
+  for (const issue of out) {
+    const pages = ghJson(['api', '--paginate', '--slurp', `repos/${repo}/issues/${issue.number}/comments?per_page=100`]);
+    issue.comments = {
+      nodes: pages.flat().map((comment) => ({
+        author: { login: comment.user?.login ?? '' },
+        body: comment.body ?? '',
+        createdAt: comment.created_at,
+      })),
+    };
+  }
   return out;
 }
 
@@ -512,7 +522,7 @@ function cmdAsks(opts) {
   const login = (opts.for ?? gh(['api', 'user', '--jq', '.login']).trim()).replace(/^@/, '');
   if (!LOGIN_RE.test(login)) throw new Error(`--for ${opts.for} is not a GitHub login`);
   const rows = [];
-  for (const n of fetchMentioned(repo, login)) {
+  for (const n of fetchMentioned(repo, login).filter((issue) => !opts.nums.length || opts.nums.includes(issue.number))) {
     const posts = [
       { author: n.author?.login ?? '', body: n.body ?? '', createdAt: n.createdAt },
       ...n.comments.nodes.map((c) => ({ author: c.author?.login ?? '', body: c.body, createdAt: c.createdAt })),
@@ -538,7 +548,7 @@ function cmdAsks(opts) {
 }
 
 function cmdAnswer(opts) {
-  if (opts.nums.length !== 1 || !opts.id || !opts.why) throw new Error('answer needs one issue number, --id <id> and --why "decision"');
+  if (opts.nums.length !== 1 || !opts.id || !opts.why?.trim()) throw new Error('answer needs one issue number, --id <id> and --why "decision"');
   if (!/^[0-9a-f]{8}$/.test(opts.id)) throw new Error('--id must be the 8-hex ask id');
   const repo = repoOf(opts);
   gh(['issue', 'comment', String(opts.nums[0]), '-R', repo, '--body', `**Answer to ask \`${opts.id}\`:** ${opts.why.trim()}\n${askDoneMarker(opts.id)}`]);
