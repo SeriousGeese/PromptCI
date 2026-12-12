@@ -124,7 +124,11 @@ function parseDeferral(raw: unknown, where: string, asOf: string | undefined): C
 /** The check id for a finding id, or a close registry id for a likely typo. */
 export function suggestCheckId(input: string): string | undefined {
   const rule = findRule(input);
-  return rule?.id ?? closestUniqueMatch(input, RULE_IDS);
+  if (rule) return rule.id;
+  const close = closestUniqueMatch(input, RULE_IDS);
+  if (close) return close;
+  const base = input.includes(':') ? input.slice(0, input.indexOf(':')) : input.replace(/-[0-9a-f]{12}$/i, '');
+  return base === input ? undefined : closestUniqueMatch(base, RULE_IDS);
 }
 
 /**

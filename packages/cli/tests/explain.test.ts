@@ -22,8 +22,9 @@ describe('explainCheck', () => {
     expect(custom.findingId).toBe('custom:require-license');
   });
 
-  it('suggests the closest check for an unknown id', () => {
+  it('suggests the closest check for an unknown id, including a finding-shaped typo', () => {
     expect(() => explainCheck('vauge')).toThrow('did you mean "vague"');
+    expect(() => explainCheck('vauge-0123456789ab')).toThrow('did you mean "vague"');
   });
 
   it('includes only committed train precision with at least five judged findings', () => {

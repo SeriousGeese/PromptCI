@@ -103,6 +103,8 @@ describe('suggestCheckId', () => {
   it('resolves findings and suggests close check ids', () => {
     expect(suggestCheckId('vague-0123456789ab')).toBe('vague');
     expect(suggestCheckId('vauge')).toBe('vague');
+    expect(suggestCheckId('vauge-0123456789ab')).toBe('vague');
+    expect(suggestCheckId('vauge:rule-id')).toBe('vague');
     expect(suggestCheckId('no-such-check-at-all')).toBeUndefined();
   });
 });
