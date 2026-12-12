@@ -22,6 +22,14 @@ into the GitHub release notes when you publish, then move them under that versio
   you have run the tests in a checkout before, delete the leftovers once:
   `git clean -fdX examples`.
 
+- A scan no longer crashes on an instruction file that names a command or package after a built-in
+  JavaScript object property: ``npm install constructor`` ended the scan with `s.some is not a
+  function`. Such names (`constructor`, `__proto__`, `toString`, `hasOwnProperty` and the like) now
+  read as any other unknown name does, wherever a scanned file supplies them: commands, packages,
+  scripts, file extensions, pnpm catalog names, frontmatter keys, agent settings keys, a baseline
+  entry's severity, and the project type. A pnpm catalog named `__proto__` could also write its
+  entries onto every object in the process; it is now an ordinary catalog (#507).
+
 ## 0.5.3
 
 Restores findings 0.5.2 lost: rules such as "Always indent with tabs" and "Write idiomatic Go code"

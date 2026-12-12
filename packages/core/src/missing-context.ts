@@ -596,8 +596,8 @@ export function detectMissingContext(
   // ── Project-type-specific checks ──────────────────────────────────────────
   if (projectType === 'auto' || projectType === 'unknown') return issues;
 
+  if (!Object.hasOwn(PROJECT_TYPE_RULES, projectType)) return issues;
   const rules = PROJECT_TYPE_RULES[projectType as keyof typeof PROJECT_TYPE_RULES];
-  if (!rules) return issues;
 
   const allContent = files.map((f) => f.content.toLowerCase()).join('\n');
   const present = rules.keywords.filter((kw) => keywordPresent(allContent, kw));

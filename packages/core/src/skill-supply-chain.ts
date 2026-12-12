@@ -409,7 +409,7 @@ function classifyByName(relPath: string): Classification {
   const ext = /\.([a-z0-9]{1,12})$/i.exec(base)?.[1]?.toLowerCase();
   if (ext === undefined || base.lastIndexOf('.') <= 0) return 'probe';
   if (INSTRUCTION_EXT.has(ext)) return { kind: 'instructions', lang: 'other' };
-  if (SCRIPT_EXT[ext]) return { kind: 'script', lang: SCRIPT_EXT[ext]! };
+  if (Object.hasOwn(SCRIPT_EXT, ext)) return { kind: 'script', lang: SCRIPT_EXT[ext]! };
   if (ext === 'mk' || ext === 'dockerfile') return { kind: 'text', lang: 'sh' };
   if (TEXT_EXT.has(ext)) return { kind: 'text', lang: 'other' };
   if (SOURCE_EXT.has(ext)) {
