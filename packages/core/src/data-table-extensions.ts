@@ -29,6 +29,7 @@ import {
   CI_SERVICE_SYNONYMS_TABLE,
   CLAUDE_CODE_TOOLS_TABLE,
   COMPETING_TECHNOLOGIES_TABLE,
+  CREDENTIAL_VENDOR_DOMAINS_TABLE,
   DEPRECATED_PACKAGES_TABLE,
   DESTRUCTIVE_COMMANDS_TABLE,
   GENERIC_BARE_FILENAMES_TABLE,
@@ -99,6 +100,7 @@ export const DATA_TABLE_SHAPES: readonly DataTableShape[] = [
     fields: { termA: 'lower', termB: 'lower', dimension: 'string' },
     extensible: { reason: 'A team has its own either-or choices: two internal libraries, or two conventions it has settled between.' },
   },
+  { table: CREDENTIAL_VENDOR_DOMAINS_TABLE, fields: { id: 'string', prefixes: 'strings', domains: 'strings' }, closed: VOCABULARY },
   {
     table: DEPRECATED_PACKAGES_TABLE,
     fields: { name: 'string', status: 'string', replacement: 'string', distinctive: 'boolean', command: 'boolean' },

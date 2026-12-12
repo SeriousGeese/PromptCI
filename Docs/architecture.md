@@ -88,6 +88,7 @@ kept, because several detectors report the first entry that matches.
 | `ci-service-synonyms` | `id` | `ci-alignment.ts` | CI services: a pattern for the service key or image, and the words that mention it. |
 | `claude-code-tools` | `name` | `subagents-detector.ts` | Claude Code tool names, current and legacy. |
 | `competing-technologies` | `termA` + `termB` | `conflicts.ts` | Mutually exclusive technology or convention pairs. |
+| `credential-vendor-domains` | `id` | `skill-supply-chain.ts` | Environment-variable prefixes of a service's credentials and that service's domains. |
 | `deprecated-packages` | `name` | `dependency-staleness.ts` | Deprecated or unmaintained npm packages and their replacements. |
 | `destructive-commands` | `name` | `security-pack.ts` | Destructive commands, each a pattern. |
 | `generic-bare-filenames` | the file name | `dead-references.ts` | Bare file names that are examples or exist in every project. |
