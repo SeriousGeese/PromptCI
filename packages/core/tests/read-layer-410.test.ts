@@ -109,6 +109,33 @@ describe('#403: an import target that is itself a link stub is read through it',
     const context = await buildRepoContext({ repoPath: repo });
     expect(context.loadModel!.contexts.find((c) => c.agent === 'claude-code')!.external).toBeUndefined();
   });
+
+  it('sizes the context by the linked file, so the stub\'s few bytes are not what the totals count', async () => {
+    const shared = `# Shared\n\n${'- keep handlers beside their module.\n'.repeat(40)}`;
+    const main = '# Project\n\n@.ai/rules.txt\n';
+    const repo = repoWith({ 'CLAUDE.md': main, 'handbook/shared.txt': shared }, { '.ai/rules.txt': '../handbook/shared.txt' });
+    const context = await buildRepoContext({ repoPath: repo });
+    const claude = context.loadModel!.contexts.find((c) => c.agent === 'claude-code')!;
+    expect(claude.chars).toBe(main.length + shared.length);
+    expect(context.metrics.estimatedInstructionTokens).toBe(claude.tokens);
+    expect(claude.tokens).toBeGreaterThan(Math.round(shared.length / 4) - 1);
+  });
+
+  it('does not read an import stub that is part of a loop of stubs', async () => {
+    const repo = repoWith({ 'CLAUDE.md': '# Project\n\n@.ai/a.txt\n' }, { '.ai/a.txt': 'b.txt', '.ai/b.txt': 'a.txt' });
+    const context = await buildRepoContext({ repoPath: repo });
+    expect(context.loadModel!.contexts.find((c) => c.agent === 'claude-code')!.external).toBeUndefined();
+  });
+
+  it('reads a chain of stubs through to the file at its end', async () => {
+    const repo = repoWith(
+      { 'CLAUDE.md': '# Project\n\n@.ai/a.txt\n', 'handbook/shared.txt': RULES },
+      { '.ai/a.txt': 'b.txt', '.ai/b.txt': '../handbook/shared.txt' },
+    );
+    const context = await buildRepoContext({ repoPath: repo });
+    const claude = context.loadModel!.contexts.find((c) => c.agent === 'claude-code')!;
+    expect(claude.external?.map((f) => [f.relativePath, f.content])).toEqual([['.ai/a.txt', RULES]]);
+  });
 });
 
 describe('a stub whose target the scan did not discover reads like the link', () => {
