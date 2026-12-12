@@ -275,7 +275,7 @@ export type PromptCiIssue = {
    */
   fingerprintKey?: string;
   /**
-   * Set with `fingerprintKey` on a finding that releases up to 0.5.1 fingerprinted by
+   * Set with `fingerprintKey` on a finding that releases up to 0.5.2 fingerprinted by
    * title, files and evidence: a baseline entry or previous report carrying that
    * fingerprint still matches the finding, so the move to a key shows nothing as new.
    */

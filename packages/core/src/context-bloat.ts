@@ -101,7 +101,7 @@ function legacySizeEvidence(chars: number, tokens: number): string[] {
  * A finding shown with `title` and `evidence`. Its fingerprint is `key` (#492): what the
  * finding is about, not the size measured, so the same file growing or shrinking past the
  * same threshold is the same finding. `legacy` is the 0.4.17 evidence, which the
- * fingerprint hashed up to 0.5.1 and a baseline written then still matches
+ * fingerprint hashed up to 0.5.2 and a baseline written then still matches
  * (`earlierFingerprints`).
  */
 function withLegacyEvidence(key: string, title: string, evidence: string[], legacy: string[]) {

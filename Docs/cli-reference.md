@@ -986,7 +986,7 @@ import starts loading) has another key and reads as new.
 | "Two subagents share near-identical system prompts" | the two agent files |
 | "Unignored build, output, or coverage directories" | the directories named |
 
-Releases up to 0.5.1 hashed the measurement. These findings also carry
+Releases up to 0.5.2 hashed the measurement. These findings also carry
 `fingerprintKeySupersedesContent: true`, and a baseline entry or previous `report.json` holding
 the fingerprint those releases wrote still matches the finding (`earlierFingerprints` in
 `@promptci/core`), so upgrading shows nothing as new and needs no baseline refresh. That earlier

@@ -2,7 +2,7 @@
  * #492: a finding whose evidence states a measurement (a file's size, a count, a
  * similarity) keeps its fingerprint when the measurement changes and the finding does
  * not. Its fingerprint is a key naming what it is about (the file and the threshold tier
- * it is past), and the fingerprint releases up to 0.5.1 wrote stays accepted, so a
+ * it is past), and the fingerprint releases up to 0.5.2 wrote stays accepted, so a
  * baseline committed before the change still matches.
  *
  * `fixtures/baselines-0.5.1-measured-findings.json` was written by `@promptci/core` 0.5.1
@@ -153,6 +153,7 @@ describe('the other findings whose evidence states a count or a similarity', () 
   });
 });
 
+// The file is named for 0.5.1, the build that wrote it; 0.5.2 writes the same fingerprints for these findings.
 describe('a baseline written by 0.5.1 still matches', () => {
   const recorded = JSON.parse(
     fs.readFileSync(path.join(__dirname, 'fixtures/baselines-0.5.1-measured-findings.json'), 'utf8'),

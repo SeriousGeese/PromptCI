@@ -113,7 +113,7 @@ export function legacyFingerprint(
 /**
  * The fingerprint fields for a finding whose evidence states a measurement (#492): `key`
  * names what the finding is about (the file and the threshold it is past), never the
- * measured value, and the fingerprint releases up to 0.5.1 wrote stays accepted
+ * measured value, and the fingerprint releases up to 0.5.2 wrote stays accepted
  * (`earlierFingerprints`).
  */
 export function measurementFingerprint(key: string): { fingerprintKey: string; fingerprintKeySupersedesContent: true } {
@@ -151,7 +151,7 @@ export function measurementFingerprint(key: string): { fingerprintKey: string; f
  * A finding whose evidence states a measurement (#492: a file's size, a count,
  * a similarity) carries `fingerprintKey` for the same reason: the file growing
  * or shrinking past the same threshold is the same finding. Releases up to
- * 0.5.1 hashed the measurement, so such a finding also sets
+ * 0.5.2 hashed the measurement, so such a finding also sets
  * `fingerprintKeySupersedesContent`, and `earlierFingerprints` gives the
  * fingerprint those releases wrote.
  */
@@ -172,7 +172,7 @@ export function computeFingerprint(issue: FingerprintableIssue, repoRoot?: strin
  * `computeFingerprint`'s: a baseline entry or a previous report carrying one of
  * them is this finding (#492). Only a finding that sets
  * `fingerprintKeySupersedesContent` has one: the title, files and evidence
- * fingerprint that releases up to 0.5.1 wrote for it. That hashes the
+ * fingerprint that releases up to 0.5.2 wrote for it. That hashes the
  * measurement as it is now, so it matches an entry written while the
  * measurement was the same; `--update-baseline` writes the stable fingerprint.
  */
