@@ -33,6 +33,7 @@ import type { RepoContext } from './repo-context.js';
 import type { PromptCiIssue } from './types.js';
 import { lineOf, shortHash } from './ai-config.js';
 import { treeFor } from './repo-tree.js';
+import { lineStableFingerprints } from './baseline.js';
 
 const CLAUDE_SETTINGS = '.claude/settings.json';
 const CODEX_CONFIG = '.codex/config.toml';
@@ -139,8 +140,8 @@ function codexIssues(repoRoot: string, raw: string): PromptCiIssue[] {
   const approval = values.get('approval_policy');
   const sandbox = values.get('sandbox_mode');
   if (approval?.value !== 'never' || sandbox?.value !== 'danger-full-access') return [];
-  return [
-    finding(repoRoot, CODEX_CONFIG, 'codex-no-approval-no-sandbox', approval.line, {
+  return [{
+    ...finding(repoRoot, CODEX_CONFIG, 'codex-no-approval-no-sandbox', approval.line, {
       title: 'Project Codex config runs commands without approval or sandbox',
       summary:
         `${CODEX_CONFIG} sets approval_policy = "never" and sandbox_mode = "danger-full-access". Codex reads this file for everyone who ` +
@@ -150,7 +151,14 @@ function codexIssues(repoRoot: string, raw: string): PromptCiIssue[] {
         'Consider keeping one safeguard in the shared file (`sandbox_mode = "workspace-write"`, or an interactive approval policy) and setting ' +
         'full access in a personal profile or a container-only config.',
     }),
-  ];
+    // #504: the evidence states both settings' lines. Identity is the file and the two settings;
+    // there is one such finding per config file.
+    ...lineStableFingerprints()(
+      'agent-permissions-codex-no-approval-no-sandbox',
+      [CODEX_CONFIG],
+      ['approval_policy = "never"', 'sandbox_mode = "danger-full-access"'],
+    ),
+  }];
 }
 
 export function detectAgentPermissions(context: RepoContext): PromptCiIssue[] {
