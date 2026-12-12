@@ -20,7 +20,7 @@ import type { IgnoreVerdict } from './gitignore.js';
 import { hasTemplateSegment } from './reference-context.js';
 import { UNSCORED_TAG } from './health-score.js';
 import { ciRuns, identifyTaskInSegment } from './ci-alignment.js';
-import { ownPackageNames, packageManagerHits } from './package-manager-hits.js';
+import { placedPackageManagerHits } from './package-manager-hits.js';
 import type { CiRun, CommonTask } from './ci-alignment.js';
 import { PACKAGE_MANAGER_BUILTINS_TABLE } from './data-tables.js';
 
@@ -1483,7 +1483,7 @@ function mismatchReported(context: RepoContext, file: InstructionFile, c: CiCont
   const preferred = context.packageJson.packageManagerName;
   if (preferred === 'unknown' || preferred !== c.ciPm) return false;
   const own = new RegExp(`^${c.tool}\\s`, 'i');
-  return packageManagerHits(file, file.content, preferred, ownPackageNames(context)).some((hit) => own.test(hit.text));
+  return placedPackageManagerHits(context, preferred)(file, file.content).some((hit) => own.test(hit.text));
 }
 
 function ciContradictionIssue(file: InstructionFile, cmd: ExtractedCommand, c: CiContradiction): PromptCiIssue {

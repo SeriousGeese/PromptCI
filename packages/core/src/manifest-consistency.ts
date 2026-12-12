@@ -28,7 +28,8 @@ import { anyWorkspaceHasScript, isKnownBinary } from './workspace-manifests.js';
 import { treeFor } from './repo-tree.js';
 import { walk } from './dead-references.js';
 import { collectCiPackageManagers } from './ci-alignment.js';
-import { negationTester, ownPackageNames, packageManagerHits } from './package-manager-hits.js';
+import { UNSCORED_TAG } from './health-score.js';
+import { negationTester, placedPackageManagerHits } from './package-manager-hits.js';
 import type { RepoTree } from './repo-tree.js';
 import { MAX_RECIPE_EDITS, packageManagerSwapEdits, pipToPoetryEdits, versionMentionEdits } from './manifest-fix-edits.js';
 import { forwardExec, forwardIndexOf, lineNumberIndex, lineStartIndex } from './linear-text.js';
@@ -717,9 +718,11 @@ function checkPackageManagerMismatch(context: RepoContext): PromptCiIssue | null
   const preferred = packageJson.packageManagerName;
   if (preferred === 'unknown') return null;
 
-  const own = ownPackageNames(context);
-  /** Every command-like mention of another manager in `content` that counts against it. */
-  const hitsIn = (file: InstructionFile, content: string): PackageManagerHit[] => packageManagerHits(file, content, preferred, own);
+  /**
+   * Every command-like mention of another manager in `content` that counts against it: #437, only
+   * those that run in a package `preferred` installs, decided per package from the repository map.
+   */
+  const hitsIn: (file: InstructionFile, content: string) => PackageManagerHit[] = placedPackageManagerHits(context, preferred);
 
   const hits = files.flatMap((file) => hitsIn(file, file.content));
   const offendingFiles = files.filter((file) => hits.some((h) => h.file === file));
@@ -761,6 +764,10 @@ function checkPackageManagerMismatch(context: RepoContext): PromptCiIssue | null
     fixRecipe: `This repo uses ${preferred}. Use \`${preferred} install\`, \`${preferred} test\`, and \`${preferred} build\`; do not substitute npm/yarn commands.`,
     ...(fixEdits ? { autoApplySafe: true, fixEdits } : {}),
     confidence: 0.8,
+    // #437: unscored until the precision harness shows it about 80% right on holdout sets.
+    // Measured after the change: no findings left on train sets (3 wrong removed), 0 of 4
+    // right on holdout (fresh3 0/2, fresh4 0/2). See Docs/detector-catalog.md.
+    tags: [UNSCORED_TAG],
   };
 }
 
