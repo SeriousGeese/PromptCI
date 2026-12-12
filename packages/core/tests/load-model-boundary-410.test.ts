@@ -28,6 +28,7 @@ const MIGRATED = [
   'command-validity.ts',
   'conflicts.ts',
   'context-bloat.ts',
+  'copilot-instructions-detector.ts',
   'cross-tool-parity.ts',
   'cursor-rules-detector.ts',
   'duplicates.ts',
@@ -91,11 +92,6 @@ const LEGITIMATE: Record<string, Exception> = {
  * stubs; a direct read is not), so each is its own PR measured with `pnpm bench:precision`.
  */
 const KNOWN_GAPS: Record<string, Exception> = {
-  // TODO(#520): judge the scanned copilot instruction files, and ask isLinkedName.
-  'copilot-instructions-detector.ts': {
-    allows: ['reads .aliasOf', 'uses readTextWithinRoot'],
-    reason: 'reads `.github/instructions/*.instructions.md` from disk by path, and skips aliases by reading `aliasOf`.',
-  },
   // TODO(#411): owned by the repository-map epic; ask textSource for the directory the text was written from.
   'dead-references.ts': {
     allows: ['reads .realRelativePath'],

@@ -15,8 +15,13 @@
  *  - `applyTo:` globs that match only ignored / build-output files — informational.
  *
  * The legacy single-file `.github/copilot-instructions.md` is always-on and has
- * no `applyTo` support, so discovery (see AI_CONFIG_GLOBS) scopes to
- * `.github/instructions/` only and never reaches this detector.
+ * no `applyTo` support, so only the files under `.github/instructions/` are
+ * judged here.
+ *
+ * #520: the text judged is the scan's (`context.files`), so this check sees the
+ * same files as every other one: size-capped, `exclude`-filtered, and a link
+ * read as the file it names. A name that is a link to a file the scan judges
+ * already is not in `context.files` and is not judged a second time.
  *
  * Deterministic and offline; findings are cautiously worded.
  */
@@ -25,10 +30,11 @@ import * as path from 'node:path';
 import micromatch from 'micromatch';
 import type { RepoContext } from './repo-context.js';
 import { isCopilotTaskFile } from './scanner.js';
-import type { PromptCiIssue } from './types.js';
+import type { InstructionFile, PromptCiIssue } from './types.js';
+import { fileIdPath } from './finding-id.js';
+import { isLinkedName, textSource } from './load-model.js';
 import {
   parseFrontmatter,
-  readTextWithinRoot,
   listFiles,
   shortHash,
   asStringList,
@@ -85,9 +91,32 @@ function matchesEverything(glob: string): boolean {
   return g === '**' || g === '**/*';
 }
 
+/** Repository-root path-specific instruction files, as the `.github/instructions/**\/*.instructions.md` glob lists them. */
+const INSTRUCTIONS_FILE_RE = /^\.github\/instructions\/(?:[^/]+\/)*[^/]+\.instructions\.md$/;
+
+/** The file's path from the repository root, forward slashes: what findings name and ids hash. */
+function repoPath(context: RepoContext, file: InstructionFile): string {
+  return file.relativePath !== undefined
+    ? fileIdPath(file)
+    : path.relative(context.repoRoot, file.path).split(path.sep).join('/');
+}
+
+/**
+ * For a name that is a link, where the text to edit lives: the fix goes in that
+ * file, not in the link. Empty for a file that holds its own text.
+ */
+function linkNote(file: InstructionFile): string {
+  return isLinkedName(file) ? ` This name is a link: the text lives in \`${textSource(file)}\`, so edit it there.` : '';
+}
+
 export function detectCopilotInstructions(context: RepoContext): PromptCiIssue[] {
   const issues: PromptCiIssue[] = [];
-  const files = context.aiConfig.copilotInstructions;
+  // The scanned path-specific files, in path order (the order discovery listed them in).
+  const files = context.files
+    .filter((file) => file.fileType === 'copilot')
+    .map((file) => ({ file, filePath: repoPath(context, file) }))
+    .filter(({ filePath }) => INSTRUCTIONS_FILE_RE.test(filePath))
+    .sort((a, b) => (a.filePath < b.filePath ? -1 : a.filePath > b.filePath ? 1 : 0));
 
   // TWO repo walks shared across every glob test, built lazily so repos with no
   // testable globs never pay for them. `broad` includes build/vendored output
@@ -104,13 +133,14 @@ export function detectCopilotInstructions(context: RepoContext): PromptCiIssue[]
     return micromatch.some(source, patterns, { dot: true });
   };
 
-  for (const filePath of files) {
-    const content = readTextWithinRoot(context.repoRoot, filePath);
-    if (content === undefined) continue;
-
+  for (const { file, filePath } of files) {
+    const content = file.content;
+    const note = linkNote(file);
     const fm = parseFrontmatter(content);
 
-    issues.push(...frontmatterStructureIssues(filePath, content, fm, SURFACE));
+    issues.push(...frontmatterStructureIssues(filePath, content, fm, SURFACE).map((issue) => (
+      note ? { ...issue, recommendation: issue.recommendation + note } : issue
+    )));
     if (!fm.present) continue;
 
     const applyTo = asStringList(fm.data.applyTo);
@@ -128,7 +158,7 @@ export function detectCopilotInstructions(context: RepoContext): PromptCiIssue[]
           filePaths: [filePath],
           locations: [{ filePath, startLine: 1, endLine: fm.fenceEndLine > 0 ? fm.fenceEndLine : 1 }],
           evidence: [`Keys present: ${Object.keys(fm.data).join(', ') || '(none)'}`],
-          recommendation: 'If it should apply automatically, add an `applyTo:` glob (or `applyTo: "**"` for all files) or a `description`; otherwise attach it manually.',
+          recommendation: 'If it should apply automatically, add an `applyTo:` glob (or `applyTo: "**"` for all files) or a `description`; otherwise attach it manually.' + note,
           confidence: 0.6,
         }));
       }
@@ -154,9 +184,9 @@ export function detectCopilotInstructions(context: RepoContext): PromptCiIssue[]
           filePaths: [filePath],
           locations: [{ filePath, startLine: globLine, endLine: globLine }],
           evidence: [`Glob: ${glob}`],
-          recommendation: nestedHint
+          recommendation: (nestedHint
             ? `Use \`**/${normalized}\` to match at any depth, or point the glob at real paths.`
-            : 'Update the glob to match real paths, or remove the file if the code it targeted is gone.',
+            : 'Update the glob to match real paths, or remove the file if the code it targeted is gone.') + note,
           confidence: 0.6,
         }));
       } else if (!matchesSource(candidates)) {
@@ -168,7 +198,7 @@ export function detectCopilotInstructions(context: RepoContext): PromptCiIssue[]
           filePaths: [filePath],
           locations: [{ filePath, startLine: globLine, endLine: globLine }],
           evidence: [`Glob: ${glob}`],
-          recommendation: 'Point the glob at source paths, or remove the file if it was meant to target generated output.',
+          recommendation: 'Point the glob at source paths, or remove the file if it was meant to target generated output.' + note,
           confidence: 0.55,
         }));
       }
@@ -218,9 +248,10 @@ const TASK_FILE_NOUN: Record<string, string> = {
  */
 function copilotTaskFileIssues(context: RepoContext): PromptCiIssue[] {
   const issues: PromptCiIssue[] = [];
+  // `context.files` holds no second name for a file it already holds, so each text is judged once.
   for (const file of context.files) {
-    if (file.fileType !== 'command' || file.aliasOf !== undefined) continue;
-    const rel = (file.relativePath ?? path.relative(context.repoRoot, file.path)).split(path.sep).join('/');
+    if (file.fileType !== 'command') continue;
+    const rel = repoPath(context, file);
     if (!isCopilotTaskFile('/' + rel)) continue;
     const kind = /\.(prompt|chatmode|agent)\.md$/.exec(rel)?.[1] ?? 'prompt';
     const fm = parseFrontmatter(file.content);
@@ -233,7 +264,7 @@ function copilotTaskFileIssues(context: RepoContext): PromptCiIssue[] {
       filePaths: [rel],
       locations: [{ filePath: rel, startLine: 1, endLine: 1 }],
       evidence: ['Opening `---` on line 1 has no closing `---`.'],
-      recommendation: 'Close the frontmatter block with a `---` line before the prompt text.',
+      recommendation: 'Close the frontmatter block with a `---` line before the prompt text.' + linkNote(file),
       confidence: 0.85,
     }));
   }
