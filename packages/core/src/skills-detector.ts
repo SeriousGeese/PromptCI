@@ -47,6 +47,7 @@ import {
   linkLabels,
   runtimeRootedPaths,
 } from './reference-context.js';
+import { notInCheckoutReader, notInCheckoutReason } from './non-checkout-paths.js';
 
 /**
  * #378: metasyntactic file names (`src/foo.py`) are illustrations in authoring
@@ -56,13 +57,17 @@ import {
  */
 const METASYNTACTIC_STEM_RE = /^(?:foo|bar|baz|qux)$/i;
 
-/** A skill reference that is a fill-in-the-blank example, not a file of the skill or the repo. */
-function isIllustrativeRef(ref: string): boolean {
+/**
+ * A skill reference that is a fill-in-the-blank example, not a file of the skill or the repo.
+ * `hasBundleDir` says whether the skill has a directory of that name: #436, `scripts/foo.py` in
+ * a skill with no `scripts/` directory at all is authoring guidance, not a bundled file gone.
+ */
+function isIllustrativeRef(ref: string, hasBundleDir: (name: string) => boolean): boolean {
   if (hasTemplateSegment(ref)) return true;
-  const firstSegment = ref.replace(/^\.?\//, '').split('/')[0]!.toLowerCase();
-  if (BUNDLE_DIRS.has(firstSegment)) return false;
+  const firstSegment = ref.replace(/^\.?\//, '').split('/')[0]!;
   const base = ref.slice(ref.lastIndexOf('/') + 1);
-  return METASYNTACTIC_STEM_RE.test(base.replace(/\.[^.]*$/, ''));
+  if (!METASYNTACTIC_STEM_RE.test(base.replace(/\.[^.]*$/, ''))) return false;
+  return !BUNDLE_DIRS.has(firstSegment.toLowerCase()) || !hasBundleDir(firstSegment);
 }
 
 /** A description shorter than this (after trimming) is treated as effectively empty. */
@@ -461,13 +466,14 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
     let runtimePaths: Set<string> | undefined;
     let layout: SkillLayout | undefined;
     const runtimePathsOf = (): Set<string> => (runtimePaths ??= skillRuntimePaths(tree, skillDir, content));
+    let notInCheckout: ReturnType<typeof notInCheckoutReader> | undefined;
     for (const { ref, line } of extractFileRefs(content)) {
       // Files that are not part of a checkout by nature: the reader's home
       // directory, run-time paths (`$RUN/session.log`, #345), git internals,
       // and "never commit `X`"-style prohibitions.
       if (isRuntimeRooted(ref) || /^\/?\.git\//.test(ref)) continue;
       // `path/to/file.ts`, `scripts/foo.py`: an example of the form, not a file.
-      if (isIllustrativeRef(ref)) continue;
+      if (isIllustrativeRef(ref, (name) => tree.isDir(path.join(tree.root, skillDir, name)))) continue;
       const candidates = resolutionCandidates(skillDir, ref);
       if (!candidates) continue; // e.g. `/usr/bin/tool.sh` — a system path, not a repo file
       if (candidates.some((candidate) => isFileWithinRoot(tree, candidate))) continue;
@@ -488,6 +494,14 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
       // `references/`… files are always checked, whatever a variable points at.
       const firstSegment = ref.replace(/^\.\//, '').split('/')[0]!.toLowerCase();
       if (!BUNDLE_DIRS.has(firstSegment) && runtimePathsOf().has(ref.replace(/^\.\//, ''))) continue;
+      // #436: output the skill describes, another repository's or an installed package's
+      // file, a path inside an archive or a run-time folder: not a bundled file.
+      notInCheckout ??= notInCheckoutReader(content, path.basename(tree.root));
+      const existsForSkill = (rel: string, asDir: boolean): boolean =>
+        (resolutionCandidates(skillDir, rel) ?? []).some((c) =>
+          asDir ? tree.isDir(path.join(tree.root, c)) : tree.exists(path.join(tree.root, c)),
+        );
+      if (notInCheckoutReason(notInCheckout, line, ref, existsForSkill) !== undefined) continue;
       // `reactivity/batch.js` for `packages/x/src/internal/reactivity/batch.js`: a
       // shortened path to a file this repository has, not a missing one.
       const suffix = resolvesAsRepoSuffix(files, ref, skillDirs);
