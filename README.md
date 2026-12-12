@@ -288,10 +288,16 @@ points; see [Docs/cli-reference.md](Docs/cli-reference.md#unscored-findings).
 
 ```json
 {
+  "$schema": "https://promptci.seriousgeese.dev/schemas/<version>/config.schema.json",
   "severityThreshold": "high",
   "projectType": "auto"
 }
 ```
+
+The `$schema` line names the config's [JSON Schema](Docs/cli-reference.md#schemas-for-configjson-and-custom-rulesjson)
+for the CLI version that wrote it, so an editor completes keys and check ids and marks typos.
+`https://promptci.seriousgeese.dev/schemas/config.schema.json` is the latest release's; PromptCI
+itself ignores the line.
 
 `severityThreshold` is `scan`'s default `--fail-on` gate — the lowest severity that
 makes a scan exit non-zero. It does **not** hide findings; the report always lists
@@ -327,7 +333,9 @@ Suppress a finding inline where it is wrong for your project:
 
 Add repo-specific checks in `.promptci/custom-rules.json` — deterministic `forbiddenPattern` and
 `requiredSection` rules that run alongside the built-in detectors. Commit the file so a local
-scan and CI evaluate the same rules; see [Docs/custom-rules.md](Docs/custom-rules.md).
+scan and CI evaluate the same rules; see [Docs/custom-rules.md](Docs/custom-rules.md). The file has
+a JSON Schema too: `https://promptci.seriousgeese.dev/schemas/<version>/custom-rules.schema.json`,
+or `https://promptci.seriousgeese.dev/schemas/custom-rules.schema.json` for the latest release.
 
 ## Repository structure
 

@@ -453,6 +453,44 @@ Things to know:
   `review-diff` fails inside a git hook.
 - `git commit --no-verify` skips the hook, as it does any other.
 
+## Schemas for `config.json` and `custom-rules.json`
+
+`.promptci/config.json` and `.promptci/custom-rules.json` each have a published
+[JSON Schema](https://json-schema.org/) (draft 2020-12). Name it in a `$schema` line and an editor
+that reads JSON Schemas completes the keys, check ids and severities, and marks a typo as you type:
+
+```json
+{
+  "$schema": "https://promptci.seriousgeese.dev/schemas/<version>/config.schema.json",
+  "checks": { "vague": "off" }
+}
+```
+
+| File | One release | Latest release |
+| --- | --- | --- |
+| `config.json` | `https://promptci.seriousgeese.dev/schemas/<version>/config.schema.json` | `https://promptci.seriousgeese.dev/schemas/config.schema.json` |
+| `custom-rules.json` | `https://promptci.seriousgeese.dev/schemas/<version>/custom-rules.schema.json` | `https://promptci.seriousgeese.dev/schemas/custom-rules.schema.json` |
+
+`<version>` is the `@promptci/cli` version, without a `v`. The versioned address matches the CLI you
+have installed, so it never names a check that CLI does not know; the latest address follows new
+releases. The same files are attached to each GitHub release
+(`https://github.com/SeriousGeese/PromptCI/releases/download/v<version>/config.schema.json`, or
+`releases/latest/download/` for the newest) and ship in the npm package
+(`node_modules/@promptci/cli/dist/config.schema.json` and `custom-rules.schema.json`).
+
+- `promptci init` writes the versioned `$schema` line into the config it creates. `promptci doctor`
+  suggests the line for a config that has none.
+- PromptCI ignores `$schema`: it makes no network request for it and a scan is the same with or
+  without it. In `custom-rules.json` it goes beside `rules`, so use the `{ "rules": [...] }` form.
+- The schemas are generated from the rule registry and from the lists the loaders check against,
+  and a test feeds the same good and bad files to the loader and the schema. The scan stays the
+  authority: a few rules cannot be written in a schema (a `pattern` that does not compile, two
+  custom rules with one id, a `pricing.defaultModel` with no price) and are reported by the scan.
+- The schemas are stricter in one way. A key PromptCI does not read (a misspelt top-level key, an
+  extra key on a custom rule) is ignored by the scan and marked by the schema, which is how a typo
+  shows up in the editor. `targetModel` is matched as written in the schema, and in any letter case
+  by the scan.
+
 ## `severityThreshold` config key
 
 `.promptci/config.json` may set `severityThreshold` (`info` | `warning` | `high` | `critical`).

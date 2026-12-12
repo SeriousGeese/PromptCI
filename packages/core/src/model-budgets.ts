@@ -70,6 +70,9 @@ const MODEL_ALIASES: Record<string, TargetModel> = {
   gemini: 'gemini-2.5-pro',
 };
 
+/** The alias names `resolveTargetModel` accepts besides {@link TARGET_MODELS}; the config schema lists them (#461). */
+export const TARGET_MODEL_ALIASES: readonly string[] = Object.keys(MODEL_ALIASES);
+
 // ── Budget formula ──────────────────────────────────────────────────────────
 // Warn when always-loaded instructions exceed a small fraction of the window.
 // Chosen conservatively; tune here rather than per-model so the table stays a
