@@ -23,6 +23,7 @@ import boilerplateHeadings from './data/boilerplate-headings.json' with { type: 
 import ciServiceSynonyms from './data/ci-service-synonyms.json' with { type: 'json' };
 import claudeCodeTools from './data/claude-code-tools.json' with { type: 'json' };
 import competingTechnologies from './data/competing-technologies.json' with { type: 'json' };
+import credentialVendorDomains from './data/credential-vendor-domains.json' with { type: 'json' };
 import deprecatedPackages from './data/deprecated-packages.json' with { type: 'json' };
 import destructiveCommands from './data/destructive-commands.json' with { type: 'json' };
 import genericBareFilenames from './data/generic-bare-filenames.json' with { type: 'json' };
@@ -118,6 +119,15 @@ export type PackageManagerBuiltinsEntry = Note & {
   commands: readonly string[];
 };
 
+export type CredentialVendorDomainsEntry = Note & {
+  /** Key: the service. */
+  id: string;
+  /** Upper-case environment-variable name prefixes of the service's own credentials (`AWS_`). */
+  prefixes: readonly string[];
+  /** Lower-case domains of the service; a host matches one or any subdomain of one. */
+  domains: readonly string[];
+};
+
 export type ClaudeCodeToolEntry = Note & {
   /** Key: the tool name. */
   name: string;
@@ -146,6 +156,7 @@ export const GITIGNORED_CREDENTIAL_PATHS_TABLE = table<GitignoredCredentialPathE
 export const CI_SERVICE_SYNONYMS_TABLE = table<CiServiceSynonymEntry>(ciServiceSynonyms, ['id']);
 export const DESTRUCTIVE_COMMANDS_TABLE = table<DestructiveCommandEntry>(destructiveCommands, ['name']);
 export const COMPETING_TECHNOLOGIES_TABLE = table<CompetingTechnologyEntry>(competingTechnologies, ['termA', 'termB']);
+export const CREDENTIAL_VENDOR_DOMAINS_TABLE = table<CredentialVendorDomainsEntry>(credentialVendorDomains, ['id']);
 export const BIN_PROVIDERS_TABLE = table<BinProviderEntry>(binProviders, ['bin']);
 export const PACKAGE_MANAGER_BUILTINS_TABLE = table<PackageManagerBuiltinsEntry>(packageManagerBuiltins, ['tool']);
 export const CLAUDE_CODE_TOOLS_TABLE = table<ClaudeCodeToolEntry>(claudeCodeTools, ['name']);
@@ -164,6 +175,7 @@ export const DATA_TABLES: readonly DataTable<unknown>[] = [
   CI_SERVICE_SYNONYMS_TABLE,
   CLAUDE_CODE_TOOLS_TABLE,
   COMPETING_TECHNOLOGIES_TABLE,
+  CREDENTIAL_VENDOR_DOMAINS_TABLE,
   DEPRECATED_PACKAGES_TABLE,
   DESTRUCTIVE_COMMANDS_TABLE,
   GENERIC_BARE_FILENAMES_TABLE,

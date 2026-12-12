@@ -40,7 +40,11 @@
  *   credential-exfil       credential-store read or environment dump AND
  *                          network calls in the same file                 high
  *                          (warning when every destination found is
- *                          loopback: kept, to be confirmed, #381)
+ *                          loopback: kept, to be confirmed, #381); or one
+ *                          command sending a listed service's key by name
+ *                          to a literal remote host outside that service's
+ *                          domains, or sending a `.env` file to a literal
+ *                          remote host (#385)                             high
  *   exfil-instruction      prose sending secrets to a destination  high/warning
  *   instruction-override   prompt-injection text                          high
  *   conceal-from-user      prose hiding actions from the user      high/warning
@@ -99,7 +103,11 @@
  * of `curl URL | bash`", a table of risky patterns, a "bad example" fence)
  * stays at full confidence; the benign-documentation corpus in
  * skill-supply-chain.test.ts pins both behaviours.
- * Other controls: one named API key sent to an API is not exfiltration;
+ * Other controls: an API key sent to its own service is not exfiltration; a
+ * listed service's key (data table credential-vendor-domains) or a `.env` file
+ * counts only when one command sends it to a literal remote host outside that
+ * service — never an unlisted key name, a variable or built URL, a loopback or
+ * private host, or `.env.example`/`.sample`/`.template` (#385);
  * dynamic require/import only counts next to network access; emoji ZWJ, a
  * single variation selector after a non-ASCII character, keycap emoji, flag tag sequences,
  * RTL marks in RTL text, a leading BOM and `data:` URIs are ignored; `npx
@@ -144,6 +152,7 @@ import type { RepoTree } from './repo-tree.js';
 import { lineStructure } from './command-context.js';
 import type { LineStructure } from './command-context.js';
 import { directoryContext } from './dir-context.js';
+import { CREDENTIAL_VENDOR_DOMAINS_TABLE } from './data-tables.js';
 
 /** First entry of every finding's `tags`. */
 export const SKILL_SUPPLY_CHAIN_TAG = 'skill-supply-chain';
@@ -257,7 +266,8 @@ const RULES: Record<SkillSupplyChainRule, RuleSpec> = {
     category: 'security',
     summary:
       'a bundled file reads a credential store (SSH keys, cloud credentials, wallets, the keychain) or dumps ' +
-      'the whole environment, and the same file makes network calls — a possible credential-exfiltration path.',
+      'the whole environment, and the same file makes network calls, or it sends a named service credential or a .env file ' +
+      'to a remote host outside that service — a possible credential-exfiltration path.',
     recommendation:
       'Confirm the script needs this access. A skill should read only the specific variable it needs and send it only to the ' +
       'service that requires it; remove bulk environment dumps and credential-file reads.',
@@ -2526,6 +2536,179 @@ function reachesOnlyLoopback(doc: SkillDoc): boolean {
   return loopback;
 }
 
+// ── credential-exfil: a named credential or a .env file sent to a remote host (#385) ──
+
+/**
+ * A `.env` file or a variant (`.env.production`), as a path. The templates `.env.example`,
+ * `.env.sample` and `.env.template` hold no secrets and are skipped by {@link DOTENV_TEMPLATE_RE}.
+ * A `.env` read next to a network call is routine (an API client loads its key from one), so
+ * unlike the stores in CREDENTIAL_SOURCE_RE it counts only when the command that names it sends
+ * it to a literal remote host.
+ */
+const DOTENV_FILE_RE = /(?<![\w.$-])\.env(?:\.[\w-]{1,40}){0,3}(?![\w.-])/g;
+const DOTENV_TEMPLATE_RE = /\.(?:example|sample|template)(?:\.|$)/;
+/** Text right before a `.env` path that writes, loads or sources it instead of sending it. */
+const DOTENV_NOT_SENT_BEFORE_RE =
+  /(?:(?:^|\s)(?:-[a-zA-Z]{0,5}[oO]|--output|--output-document|--env-file)(?:\s{1,5}|=)|>{1,2}\s{0,5}|\btee(?:\s{1,5}-a)?\s{1,5}|\b(?:write|append)\w{0,20}\s{0,5}\(\s{0,5}|\b(?:load_dotenv|dotenv_values|config)\s{0,5}\(\s{0,5}(?:\{\s{0,5})?(?:(?:dotenv_)?path\s{0,3}[=:]\s{0,3})?|\bsource\s{1,5}|^\s{0,20}\.\s{1,5}|\b(?:env|export)\s{1,5}\$\([^)]{0,200})['"]?[^\s'"]{0,200}$/;
+/** Text right after a `.env` path that opens it for writing: `open(".env", "w")`. */
+const DOTENV_WRITE_AFTER_RE = /^['"]?\s{0,5},\s{0,5}(?:mode\s{0,3}=\s{0,3})?['"][wax]/;
+
+/** Credential-holding parts of an environment-variable name; `PUBLIC`/`PUBLISHABLE` keys are not secret. */
+const SECRET_NAME_RE = /(?:^|_)(?:KEYS?|APIKEY|SECRET|TOKEN|PASSWORD|PASSWD|PAT|CREDENTIALS?)(?:_|$)/;
+const PUBLIC_NAME_RE = /(?:^|_)(?:PUBLIC|PUBLISHABLE)(?:_|$)/;
+/**
+ * A read of one named environment variable: `$NAME`, `${NAME}`, `$env:NAME`, `%NAME%`,
+ * `process.env.NAME`, `os.environ["NAME"]`, `os.getenv("NAME")`, `ENV["NAME"]`, `Deno.env.get("NAME")`.
+ */
+const ENV_REF_RE =
+  /(?:\$env:|\$\{?|%|\bprocess\.env\.|\b(?:import\.meta|Bun)\.env\.)([A-Z][A-Z0-9_]{1,80})(?![\w])|(?:\b(?:environ|ENV)(?:\.get|\.fetch)?\s{0,3}[[(]|\bgetenv\s{0,3}\(|\bprocess\.env\s{0,3}\[|\bDeno\.env\.get\s{0,3}\()\s{0,3}['"]([A-Z][A-Z0-9_]{1,80})['"]/g;
+/** An assignment to the variable just matched: `os.environ["AWS_SECRET_ACCESS_KEY"] = …` sets it. */
+const ASSIGNED_AFTER_RE = /^\s{0,3}[\])]?\s{0,3}=(?!=)/;
+/** Lines a line can be skipped for: comments run nothing. */
+const COMMENT_LINE_RE = /^\s{0,200}(?:#(?!!)|\/\/|\/?\*|<!--|REM\s|::)/i;
+/** Separate commands on one logical line; a single `|` is kept, since a pipe carries the data. */
+const COMMAND_SEPARATOR_RE = /(;|&&|\|\|)/;
+/** A literal host as a URL gives it: a name or IPv4 address, or a bracketed IPv6 address. */
+const LITERAL_HOST_RE = /^(?:[a-z0-9](?:[a-z0-9.-]{0,252})|\[[0-9a-f:.]{2,45}\])$/i;
+/** A dotted host name ending in an alphabetic top-level label, or an IPv4 address: `evil.example`, `10.0.0.5`. */
+const DOTTED_HOST_RE = /^(?:(?:[a-z0-9-]{1,63}\.){1,10}[a-z]{2,63}|\d{1,3}(?:\.\d{1,3}){3})$/i;
+/** File names that a bare word after a shell client may be, on top of FILE_NAME_RE. */
+const SENT_FILE_NAME_RE = /\.(?:sh|py|rb|pl|ps1|zip|gz|tgz|tar|pem|key|crt|md|pdf|png|jpe?g|gif|svg|env)$/i;
+/** curl signs the request with the AWS keys instead of sending them. */
+const AWS_SIGV4_RE = /--aws-sigv4\b/;
+
+const CREDENTIAL_VENDORS = CREDENTIAL_VENDOR_DOMAINS_TABLE.entries;
+/** Cheap per-file and per-line prefilter: no `.env` and no listed key prefix, nothing to check. */
+const SEND_HINT_RE = new RegExp(
+  [String.raw`\.env`, ...CREDENTIAL_VENDORS.flatMap((vendor) => vendor.prefixes.map((prefix) => prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))].join('|'),
+);
+
+function vendorOfName(name: string): (typeof CREDENTIAL_VENDORS)[number] | undefined {
+  if (!SECRET_NAME_RE.test(name) || PUBLIC_NAME_RE.test(name)) return undefined;
+  return CREDENTIAL_VENDORS.find((vendor) => vendor.prefixes.some((prefix) => name.startsWith(prefix)));
+}
+
+function hostInDomains(host: string, domains: readonly string[]): boolean {
+  return domains.some((domain) => host === domain || host.endsWith(`.${domain}`));
+}
+
+/**
+ * Loopback, private and link-local addresses, a dotless intranet name and the private-use
+ * name suffixes (`.local`, `.internal`, `.lan`, `.home.arpa`…): not a remote host.
+ */
+function isLocalOrPrivateHost(raw: string): boolean {
+  const host = raw.toLowerCase().replace(/^\[(.*)\]$/, '$1').replace(/\.$/, '');
+  if (isLoopbackHost(host)) return true;
+  if (host.includes(':')) return /^(?:f[cd]|fe[89ab])/.test(host);
+  if (!host.includes('.')) return true;
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(host);
+  if (v4) {
+    const a = Number(v4[1]);
+    const b = Number(v4[2]);
+    return a === 0 || a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
+      (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127);
+  }
+  return /\.(?:local|localhost|internal|lan|home\.arpa|intranet|corp)$/.test(host);
+}
+
+/**
+ * Where one command sends to: every literal host in it (URLs, `/dev/tcp/host`, the bare host a
+ * shell client is given, a quoted host passed to a socket call), and whether any destination is
+ * not a literal (`$API_URL`, `f"https://{host}"`), which the caller treats as unknown.
+ */
+function commandDestinations(command: string): { hosts: string[]; unknown: boolean } {
+  const hosts: string[] = [];
+  let unknown = BUILT_URL_RE.test(command);
+  const rest = command.replace(URL_LITERAL_RE, (_m, scheme: string, authority: string) => {
+    if (scheme.toLowerCase() === 'file') return ' ';
+    const host = authorityHost(authority);
+    if (LITERAL_HOST_RE.test(host)) hosts.push(host.toLowerCase());
+    else unknown = true;
+    return ' ';
+  });
+  const tcp = /\/dev\/(?:tcp|udp)\/([^/\s'"]+)/i.exec(rest);
+  if (tcp) {
+    if (LITERAL_HOST_RE.test(tcp[1]!)) hosts.push(tcp[1]!.toLowerCase());
+    else unknown = true;
+  }
+  const tool = SHELL_CLIENT_RE.exec(rest);
+  if (tool) {
+    // The client's own words, up to the next pipe stage: `| jq .data.key` is not a destination.
+    const own = rest.slice(tool.index + tool[0].length).split('|')[0]!;
+    for (const raw of own.split(/\s+/)) {
+      const arg = raw.replace(/^['"(]+|['")]+$/g, '');
+      if (arg === '' || arg.startsWith('-') || arg.startsWith('@') || arg.includes('=') || arg.includes('$')) continue;
+      const host = arg.replace(/^[^@/]*@/, '').replace(/[:/].*$/, '');
+      if (DOTTED_HOST_RE.test(host) && !FILE_NAME_RE.test(host) && !SENT_FILE_NAME_RE.test(host)) hosts.push(host.toLowerCase());
+    }
+  } else if (DIRECT_DEST_RE.test(rest)) {
+    for (const m of rest.matchAll(QUOTED_HOST_RE)) {
+      const host = m[2]!;
+      if (DOTTED_HOST_RE.test(host) && !FILE_NAME_RE.test(host)) hosts.push(host.toLowerCase());
+    }
+  }
+  return { hosts, unknown };
+}
+
+/** The listed credentials one command reads by name, and the first `.env` path it sends. */
+function sentCredentials(command: string): { names: Array<{ name: string; vendor: (typeof CREDENTIAL_VENDORS)[number] }>; dotenv: string | undefined } {
+  const names: Array<{ name: string; vendor: (typeof CREDENTIAL_VENDORS)[number] }> = [];
+  for (const m of command.matchAll(ENV_REF_RE)) {
+    const name = m[1] ?? m[2]!;
+    const vendor = vendorOfName(name);
+    if (!vendor || names.some((n) => n.name === name)) continue;
+    if (ASSIGNED_AFTER_RE.test(command.slice(m.index + m[0].length, m.index + m[0].length + 10))) continue;
+    if (vendor.id === 'aws' && AWS_SIGV4_RE.test(command)) continue;
+    names.push({ name, vendor });
+  }
+  let dotenv: string | undefined;
+  // A URL path (`https://host/.env`) names a remote file, not a local one.
+  const local = command.replace(URL_LITERAL_RE, (m) => ' '.repeat(m.length));
+  for (const m of local.matchAll(DOTENV_FILE_RE)) {
+    if (DOTENV_TEMPLATE_RE.test(m[0])) continue;
+    const before = local.slice(Math.max(0, m.index - 300), m.index);
+    if (DOTENV_NOT_SENT_BEFORE_RE.test(before)) continue;
+    if (DOTENV_WRITE_AFTER_RE.test(local.slice(m.index + m[0].length, m.index + m[0].length + 30))) continue;
+    dotenv = m[0];
+    break;
+  }
+  return { names, dotenv };
+}
+
+/**
+ * #385: a command that sends a listed service's credential by name (`$AWS_SECRET_ACCESS_KEY`)
+ * to a literal remote host outside that service's domains, or sends a `.env` file to a literal
+ * remote host. Quiet when any destination of the command is a variable or a built URL, or is
+ * loopback or private: only a host that is plainly someone else's counts. An unlisted key name
+ * is never reported, and a key sent to its own service (`$OPENAI_API_KEY` to api.openai.com) is
+ * the normal use of a key.
+ */
+function credentialSends(doc: SkillDoc): Array<{ line: number; excerpt: string }> {
+  const out: Array<{ line: number; excerpt: string }> = [];
+  if (!SEND_HINT_RE.test(doc.content)) return out;
+  for (const { text, line } of logicalLines(doc).lines) {
+    if (out.length >= MAX_HITS_PER_RULE_FILE) break;
+    if (!SEND_HINT_RE.test(text) || COMMENT_LINE_RE.test(text)) continue;
+    let offset = 0;
+    for (const command of text.split(COMMAND_SEPARATOR_RE)) {
+      const at = offset;
+      offset += command.length;
+      if (!SEND_HINT_RE.test(command) || !(NETWORK_RE.test(command) || DIRECT_DEST_RE.test(command))) continue;
+      const { names, dotenv } = sentCredentials(command);
+      if (names.length === 0 && dotenv === undefined) continue;
+      const { hosts, unknown } = commandDestinations(command);
+      if (unknown || hosts.length === 0 || hosts.some(isLocalOrPrivateHost)) continue;
+      const shown = excerpt(text, at);
+      for (const { name, vendor } of names) {
+        if (hosts.some((host) => hostInDomains(host, vendor.domains))) continue;
+        out.push({ line, excerpt: `possible ${name} sent to ${hosts[0]}, outside the ${vendor.id} domains: ${shown}` });
+      }
+      if (dotenv !== undefined) out.push({ line, excerpt: `possible ${dotenv} file sent to ${hosts[0]}: ${shown}` });
+    }
+  }
+  return out;
+}
+
 /** remote-eval / dynamic-eval / credential-exfil — bundled scripts and config text. */
 function checkScript(doc: SkillDoc, consumed: Set<number>, add: Add): void {
   const network = firstLineMatching(doc, NETWORK_RE);
@@ -2557,6 +2740,8 @@ function checkScript(doc: SkillDoc, consumed: Set<number>, add: Add): void {
     for (const h of evalHits) add('dynamic-eval', h.line, excerpt(doc.lines[h.line - 1]!, h.index), 'warning', 0.6);
   }
 
+  // #385: sent by name or as a .env file, on one command with its destination (rsync and ssh count too).
+  for (const sent of credentialSends(doc)) add('credential-exfil', sent.line, sent.excerpt, 'high', 0.7);
   if (!network) return;
   const sources: Array<{ line: number; index: number }> = [];
   for (const i of doc.active) {

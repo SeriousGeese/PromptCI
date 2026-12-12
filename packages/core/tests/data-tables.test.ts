@@ -21,6 +21,7 @@ import {
   CI_SERVICE_SYNONYMS_TABLE,
   CLAUDE_CODE_TOOLS_TABLE,
   COMPETING_TECHNOLOGIES_TABLE,
+  CREDENTIAL_VENDOR_DOMAINS_TABLE,
   DATA_TABLES,
   DEPRECATED_PACKAGES_TABLE,
   DESTRUCTIVE_COMMANDS_TABLE,
@@ -120,6 +121,7 @@ const SHAPES: ReadonlyArray<readonly [DataTable<unknown>, Fields | null]> = [
   [CI_SERVICE_SYNONYMS_TABLE, { id: 'string', ...PATTERN, terms: 'strings' }],
   [CLAUDE_CODE_TOOLS_TABLE, { name: 'string', status: ['current', 'legacy'] }],
   [COMPETING_TECHNOLOGIES_TABLE, { termA: 'string', termB: 'string', dimension: 'string' }],
+  [CREDENTIAL_VENDOR_DOMAINS_TABLE, { id: 'string', prefixes: 'strings', domains: 'strings' }],
   [DEPRECATED_PACKAGES_TABLE, { name: 'string', status: 'string', replacement: 'string', distinctive: 'boolean', command: 'boolean' }],
   [DESTRUCTIVE_COMMANDS_TABLE, { name: 'string', ...PATTERN }],
   [GENERIC_BARE_FILENAMES_TABLE, null],
@@ -201,6 +203,14 @@ describe('built-in data tables: shape', () => {
       const built = entry.tool === 'bun' ? BUN_BUILTINS : BUILTINS_BY_TOOL[entry.tool];
       expect([...built], entry.tool).toEqual(entry.commands);
     }
+  });
+
+  it('credential-vendor-domains holds upper-case `NAME_` prefixes, used once, and lower-case domains', () => {
+    const prefixes = CREDENTIAL_VENDOR_DOMAINS_TABLE.entries.flatMap((entry) => entry.prefixes);
+    expect(prefixes.filter((prefix) => !/^[A-Z][A-Z0-9_]*_$/.test(prefix))).toEqual([]);
+    expect(new Set(prefixes).size).toBe(prefixes.length);
+    const domains = CREDENTIAL_VENDOR_DOMAINS_TABLE.entries.flatMap((entry) => entry.domains);
+    expect(domains.filter((domain) => !/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(domain))).toEqual([]);
   });
 });
 
