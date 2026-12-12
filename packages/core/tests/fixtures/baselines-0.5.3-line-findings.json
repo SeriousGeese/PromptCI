@@ -1,0 +1,742 @@
+{
+ "fixture-ai-config-vendor-docs-hints": [
+  {
+   "id": "missing-context-de4eb8572d87",
+   "category": "missing_context",
+   "severity": "warning",
+   "fingerprint": "0fb39f53489ac5f90c01158ca001921f037c3b8a4c8ef16dfd48d49fe0f5a087"
+  },
+  {
+   "id": "ai-config-skill-no-frontmatter-f52ae5c95eea",
+   "category": "ai_config",
+   "severity": "info",
+   "fingerprint": "163a2f09c2377ea024d412c5ac82b03403afda6d2ddfd9219e47f66364833706"
+  },
+  {
+   "id": "agent-practice-4ee6c50ec915",
+   "category": "agent_practices",
+   "severity": "info",
+   "fingerprint": "1f6b1a9d62ee259eaf4521c004319246a47be42bb3dbd8cf4d0ae3658b8c64f3"
+  },
+  {
+   "id": "ai-config-agent-unknown-model-83bc3c2212b4",
+   "category": "ai_config",
+   "severity": "info",
+   "fingerprint": "27cc26a22445763298c12d1d858814fc26455b0bd4098472ea44a64337d6e758"
+  },
+  {
+   "id": "missing-context-57a2b147e686",
+   "category": "missing_context",
+   "severity": "info",
+   "fingerprint": "4e78099d5c1b1121ca492a3f82b0d77905db8fa9587e334d502bae59970c4635"
+  },
+  {
+   "id": "ai-config-hook-exec-unbraced-project-dir-1895788f7dfc",
+   "category": "ai_config",
+   "severity": "info",
+   "fingerprint": "6a563577b9ff7dd153565fdcd7605e3c214df1e92f3d61300cb543f3b623b324"
+  },
+  {
+   "id": "ai-config-agent-unknown-tools-4cfb3bbf98ea",
+   "category": "ai_config",
+   "severity": "info",
+   "fingerprint": "6b90565eacac025c6a12876561b920a50c76c91ca867cfbed911bb87d27ee56d"
+  },
+  {
+   "id": "ai-config-skill-empty-description-3db2bdd3cd19",
+   "category": "ai_config",
+   "severity": "info",
+   "fingerprint": "82648f42710085378868e50d43be345e131f8893101eb62e20929c7484f4be87"
+  },
+  {
+   "id": "ai-config-skill-name-dir-mismatch-3db2bdd3cd19",
+   "category": "ai_config",
+   "severity": "info",
+   "fingerprint": "a90ff3966f6d2982adf5f5229b0a1e5d311205da131a22b086c4168e3a8cad2a"
+  },
+  {
+   "id": "ai-config-hook-unquoted-project-dir-896c10619403",
+   "category": "ai_config",
+   "severity": "info",
+   "fingerprint": "c289a3302592f8fc50b0589d62b02f146cd641f104c24a993a32a049f980521a"
+  },
+  {
+   "id": "ai-config-mcp-url-without-type-1a4e6288652c",
+   "category": "ai_config",
+   "severity": "info",
+   "fingerprint": "e13a3ce3b21100ad2df21ce0750db3e81cfbe9ac59ddbaaa3d11d9a6a7481211"
+  },
+  {
+   "id": "ai-config-mcp-no-command-or-url-4dd3f0a653e2",
+   "category": "ai_config",
+   "severity": "warning",
+   "fingerprint": "e54468eff1419fad035e73a024eb61ad84f2a413d4a815d381425f72f23a7e38"
+  }
+ ],
+ "fixture-buried-critical-roles": [
+  {
+   "id": "agent-practice-4ee6c50ec915",
+   "category": "agent_practices",
+   "severity": "info",
+   "fingerprint": "1f6b1a9d62ee259eaf4521c004319246a47be42bb3dbd8cf4d0ae3658b8c64f3"
+  },
+  {
+   "id": "missing-context-de4eb8572d87",
+   "category": "missing_context",
+   "severity": "warning",
+   "fingerprint": "6510776335f4533c77147ad4de63228856c0011d1d76b49db9c37e84f2362449"
+  },
+  {
+   "id": "buried-critical-8612715b603d",
+   "category": "structure",
+   "severity": "info",
+   "fingerprint": "acfad01f05300a6aa164bd43ab137a281d45ec4a597df2d7cb0610cded464b94"
+  },
+  {
+   "id": "missing-context-57a2b147e686",
+   "category": "missing_context",
+   "severity": "info",
+   "fingerprint": "c14dbfc436787f17f50744a7cca6ce3ea2a994115938807e5993fbdf05204076"
+  }
+ ],
+ "fixture-ci-nested-scripts": [
+  {
+   "id": "ci-align-726d0d27178d",
+   "category": "stale_instruction",
+   "severity": "warning",
+   "fingerprint": "1ca652851ef705236052e48c345c18bdef8d0a1d5b107e3fcfa94ee20a9136a1"
+  },
+  {
+   "id": "agent-practice-4ee6c50ec915",
+   "category": "agent_practices",
+   "severity": "info",
+   "fingerprint": "1f6b1a9d62ee259eaf4521c004319246a47be42bb3dbd8cf4d0ae3658b8c64f3"
+  },
+  {
+   "id": "missing-context-de4eb8572d87",
+   "category": "missing_context",
+   "severity": "warning",
+   "fingerprint": "6510776335f4533c77147ad4de63228856c0011d1d76b49db9c37e84f2362449"
+  },
+  {
+   "id": "missing-context-57a2b147e686",
+   "category": "missing_context",
+   "severity": "info",
+   "fingerprint": "c14dbfc436787f17f50744a7cca6ce3ea2a994115938807e5993fbdf05204076"
+  },
+  {
+   "id": "ci-align-93ba0ffa52ba",
+   "category": "missing_context",
+   "severity": "warning",
+   "fingerprint": "f0e0b0b41f209169137d0ea9bb8a1ebaa1c99ed34a2a2f34dc62aa98d3a17d33"
+  }
+ ],
+ "fixture-ci-service-unmentioned": [
+  {
+   "id": "agent-practice-4ee6c50ec915",
+   "category": "agent_practices",
+   "severity": "info",
+   "fingerprint": "1f6b1a9d62ee259eaf4521c004319246a47be42bb3dbd8cf4d0ae3658b8c64f3"
+  },
+  {
+   "id": "ci-align-e42b14361fc9",
+   "category": "missing_context",
+   "severity": "info",
+   "fingerprint": "641a616046ba5c6f8b3cb61b165367942366f6c594a6545f43141253449c070c"
+  },
+  {
+   "id": "missing-context-57a2b147e686",
+   "category": "missing_context",
+   "severity": "info",
+   "fingerprint": "c14dbfc436787f17f50744a7cca6ce3ea2a994115938807e5993fbdf05204076"
+  }
+ ],
+ "fixture-cmd-ci-truth": [
+  {
+   "id": "agent-practice-4ee6c50ec915",
+   "category": "agent_practices",
+   "severity": "info",
+   "fingerprint": "1f6b1a9d62ee259eaf4521c004319246a47be42bb3dbd8cf4d0ae3658b8c64f3"
+  },
+  {
+   "id": "cmd-validity-e4f9ae784ec7",
+   "category": "command_validity",
+   "severity": "info",
+   "fingerprint": "58042776f101dcdbf5f2992f63ff1252da5d9e735bf615c49b6121e01e0390d6"
+  },
+  {
+   "id": "cmd-validity-9445f5ed1b39",
+   "category": "command_validity",
+   "severity": "warning",
+   "fingerprint": "8db9f7b86804e00309432f605b990191a14b77857f735d55a368e84dc44c2494"
+  },
+  {
+   "id": "missing-context-57a2b147e686",
+   "category": "missing_context",
+   "severity": "info",
+   "fingerprint": "c14dbfc436787f17f50744a7cca6ce3ea2a994115938807e5993fbdf05204076"
+  },
+  {
+   "id": "cmd-validity-eeb108dde022",
+   "category": "command_validity",
+   "severity": "warning",
+   "fingerprint": "e19071e6e9c1209291dd1b3bb9c38176ece75d6e20cecd5db1b6eacddb3e9696"
+  },
+  {
+   "id": "cmd-validity-b99be1de444b",
+   "category": "command_validity",
+   "severity": "warning",
+   "fingerprint": "ebeed12253e40ba33e84b0e9b391e46fe568c7390a49103920c26d774e5d2217"
+  }
+ ],
+ "fixture-cross-tool-parity": [
+  {
+   "id": "cross-tool-parity-4babf9b8b376",
+   "category": "conflict",
+   "severity": "info",
+   "fingerprint": "06f978495264a78330a4cd5eccba6fcd8de48a6022cc45c36d63fa690d02db31"
+  },
+  {
+   "id": "missing-context-57a2b147e686",
+   "category": "missing_context",
+   "severity": "info",
+   "fingerprint": "07df4bdd0da2b321875e5536bb31dd6c14fa20456ec56b7720a0a59da5e7d7cb"
+  },
+  {
+   "id": "agent-practice-4ee6c50ec915",
+   "category": "agent_practices",
+   "severity": "info",
+   "fingerprint": "1f6b1a9d62ee259eaf4521c004319246a47be42bb3dbd8cf4d0ae3658b8c64f3"
+  },
+  {
+   "id": "cross-tool-parity-38dc0bd73bf4",
+   "category": "conflict",
+   "severity": "info",
+   "fingerprint": "36dc92a8928425971b11aaeed834d36b0a6cd6fca532922faa65320cf73da430"
+  },
+  {
+   "id": "cross-tool-parity-1c36d31e99cf",
+   "category": "conflict",
+   "severity": "info",
+   "fingerprint": "4c23abd3db93ab355ef82f1ffee3ff32611596651cc48aa72feabc170c2904c8"
+  },
+  {
+   "id": "loader-claude-agents-md-not-read-37dd68363fc1",
+   "category": "structure",
+   "severity": "info",
+   "fingerprint": "8054741f78bd0fe39e531060240788c204654afaf0553ada4f0c399d6f66de53"
+  }
+ ],
+ "fixture-cross-tool-parity-clean": [
+  {
+   "id": "agent-practice-4ee6c50ec915",
+   "category": "agent_practices",
+   "severity": "info",
+   "fingerprint": "1f6b1a9d62ee259eaf4521c004319246a47be42bb3dbd8cf4d0ae3658b8c64f3"
+  },
+  {
+   "id": "prose-pointer-9062a6b40ad3",
+   "category": "agent_practices",
+   "severity": "info",
+   "fingerprint": "2fa2e608235c3fb1df9afe59f04af530b3bdd81b5e0d997636f37b025bd8f8f2"
+  },
+  {
+   "id": "negative-overload-284e87966b65",
+   "category": "agent_practices",
+   "severity": "info",
+   "fingerprint": "6d1ee49ae26b3d1d8e4f5457b37be9f5e42c6f61a9b1500e2f2ba1673db35db7"
+  },
+  {
+   "id": "missing-context-57a2b147e686",
+   "category": "missing_context",
+   "severity": "info",
+   "fingerprint": "8f8d170309d19ce7a7738121eabea65254fd19d40b47028ae44a2856c83b64ac"
+  },
+  {
+   "id": "missing-context-1eb9ebc3e40e",
+   "category": "missing_context",
+   "severity": "warning",
+   "fingerprint": "b03b3464cd20e32fdea075e8b9bff14286d6adeec9d0cb919ba9cf76489019af"
+  },
+  {
+   "id": "migrate-cursorrules-to-mdc-75714221141a",
+   "category": "ai_config",
+   "severity": "info",
+   "fingerprint": "c41eecff2f0ec52a405c333750bb4160564b9c4329823703093fd61a1e22a94e"
+  },
+  {
+   "id": "ai-config-cursor-dead-glob-6946f1b0402d",
+   "category": "ai_config",
+   "severity": "warning",
+   "fingerprint": "ea88c7e45c0aef1bdbd5a682b2a684c3f2207374281d6fb5ad54081e73d47324"
+  },
+  {
+   "id": "duplicate-80bd3570825d",
+   "category": "duplicate",
+   "severity": "warning",
+   "fingerprint": "f4a99cb6b20cfa1ff92f66024a1ea84b831c6cc48ffac15c64bf08b0e1f1713f"
+  }
+ ],
+ "fixture-custom-rules": [
+  {
+   "id": "agent-practice-4ee6c50ec915",
+   "category": "agent_practices",
+   "severity": "info",
+   "fingerprint": "1f6b1a9d62ee259eaf4521c004319246a47be42bb3dbd8cf4d0ae3658b8c64f3"
+  },
+  {
+   "id": "missing-context-57a2b147e686",
+   "category": "missing_context",
+   "severity": "info",
+   "fingerprint": "4177e4b6d615c6d1a5c6581add0e8c0f1bd86a66e47c8767d90844bc47a43e62"
+  },
+  {
+   "id": "custom:require-setup-section",
+   "category": "custom",
+   "severity": "warning",
+   "fingerprint": "485cf83288a43296423e7758ebad9ed25978d7e409bfc8d5f91765eab5697134"
+  },
+  {
+   "id": "security-pack-29f36b1901e4",
+   "category": "security",
+   "severity": "info",
+   "fingerprint": "56e335f980c28bcbd4e88cb5239fd25cef101cd0cfc691eb74da120b161ed701"
+  },
+  {
+   "id": "missing-context-de4eb8572d87",
+   "category": "missing_context",
+   "severity": "warning",
+   "fingerprint": "a8dd89009fa271a73c6da9f4c2a7f9b9f8627a485e432d04a21faecbc78c2db2"
+  },
+  {
+   "id": "custom:require-license",
+   "category": "custom",
+   "severity": "warning",
+   "fingerprint": "bd724c35efb92202799c9f5642637391405aeed8681ff56a088b7828f4f283c2"
+  },
+  {
+   "id": "custom:no-todo:2d5d10cfc503",
+   "category": "custom",
+   "severity": "info",
+   "fingerprint": "c07ed5be511ea9c7264b60b20bb5c4551b0eb98760dbb110666a53f0c41ab1de"
+  },
+  {
+   "id": "security-pack-no-promptci-gitignore",
+   "category": "security",
+   "severity": "info",
+   "fingerprint": "e9c3de8451551a7e66cef2c987c09111dc2b57aa11d9d3fbbe940ee214a344bb"
+  }
+ ],
+ "fixture-dependency-staleness": [
+  {
+   "id": "nextjs-stale-pages-router-guidance",
+   "category": "stale_instruction",
+   "severity": "warning",
+   "fingerprint": "053225bd3368c56ebf2ff4d26ec974ced227b2ff61d0d6cac4fde8ab7279c138"
+  },
+  {
+   "id": "agent-practice-4ee6c50ec915",
+   "category": "agent_practices",
+   "severity": "info",
+   "fingerprint": "1f6b1a9d62ee259eaf4521c004319246a47be42bb3dbd8cf4d0ae3658b8c64f3"
+  },
+  {
+   "id": "dep-staleness-missing-package-83141f27b720",
+   "category": "stale_instruction",
+   "severity": "warning",
+   "fingerprint": "56ceca8726a72f577aa031a206f043f681378e37d0560239d2c550ccae0e952f"
+  },
+  {
+   "id": "dep-staleness-react-dom-render-3b62c152ed1f",
+   "category": "stale_instruction",
+   "severity": "high",
+   "fingerprint": "7e99c7e01b9c30c2caf55567917fcaf2d08bff18b8478d2a63341f7d93adb13a"
+  },
+  {
+   "id": "dep-staleness-get-initial-props-a2eef912bea8",
+   "category": "stale_instruction",
+   "severity": "warning",
+   "fingerprint": "99e73f65bec82cfb6f8259a55bb698b7d86781c715dc5fb33d15ed731e9ca00c"
+  },
+  {
+   "id": "dep-staleness-deprecated-629a653dcd28",
+   "category": "stale_instruction",
+   "severity": "info",
+   "fingerprint": "9dcadd5d52ca2f0c74cc56173800b4faa4007d28ce7f82ac283ac6839266691a"
+  },
+  {
+   "id": "missing-context-57a2b147e686",
+   "category": "missing_context",
+   "severity": "info",
+   "fingerprint": "c14dbfc436787f17f50744a7cca6ce3ea2a994115938807e5993fbdf05204076"
+  },
+  {
+   "id": "nextjs-missing-app-router-guidance",
+   "category": "structure",
+   "severity": "warning",
+   "fingerprint": "f230146b7717f04e069ca1c524383f2860e549ba27ed31da806d98e2cf7699fb"
+  }
+ ],
+ "fixture-heuristic-hints": [
+  {
+   "id": "duplicate-21aa1349a737",
+   "category": "duplicate",
+   "severity": "info",
+   "fingerprint": "0222ab945d191d78bcfa39969f0f911b639ed4aab33eefd8c18f3ff2b93045c3"
+  },
+  {
+   "id": "vague-2989895b7bd3",
+   "category": "vague_guidance",
+   "severity": "info",
+   "fingerprint": "10305c072d62c3ba7613160cd8fe8ae07af1bab39ec4e5b1ee296777d20c65db"
+  },
+  {
+   "id": "agent-practice-4ee6c50ec915",
+   "category": "agent_practices",
+   "severity": "info",
+   "fingerprint": "1f6b1a9d62ee259eaf4521c004319246a47be42bb3dbd8cf4d0ae3658b8c64f3"
+  },
+  {
+   "id": "ci-align-97d28c24f8f8",
+   "category": "missing_context",
+   "severity": "warning",
+   "fingerprint": "21104c902d609d927c124ca316551ffcd376a0f0892e886785bb47168d31d02c"
+  },
+  {
+   "id": "missing-context-c1fbb98b2eea",
+   "category": "missing_context",
+   "severity": "warning",
+   "fingerprint": "566a40c4eef66e1e6be4c6abcfd07aca1af792829d52653ae8861397b792ab4a"
+  },
+  {
+   "id": "stale-ccb53c24431d",
+   "category": "stale_instruction",
+   "severity": "warning",
+   "fingerprint": "aa17512d840e08de4ebe74ca32c5650a5f018021014cd00f8b056ebc34df8180"
+  },
+  {
+   "id": "ci-align-c3fa904fc5ac",
+   "category": "stale_instruction",
+   "severity": "warning",
+   "fingerprint": "cd2938b14cd2acaa7c4745b2968cf98a078d149b9ef16d651d92d37d8b2eaa33"
+  },
+  {
+   "id": "duplicate-e2620d552076",
+   "category": "duplicate",
+   "severity": "warning",
+   "fingerprint": "cd9db97dac991e9d5818e62cc5af65c857adf294447a94ff5fc8dcd436093965"
+  },
+  {
+   "id": "missing-context-ab871bb8d5f1",
+   "category": "missing_context",
+   "severity": "info",
+   "fingerprint": "faeac7cda6d4ece49f57bff1060ea9a0a7666f68fff0427eb41cac178ca490f3"
+  }
+ ],
+ "fixture-instruction-hidden-text": [
+  {
+   "id": "missing-context-fb9da861bdb8",
+   "category": "missing_context",
+   "severity": "warning",
+   "fingerprint": "1cee26198458fa9d1e2b6a4d3768c768081274bee8bb1202d459c76c3d560058"
+  },
+  {
+   "id": "agent-practice-4ee6c50ec915",
+   "category": "agent_practices",
+   "severity": "info",
+   "fingerprint": "1f6b1a9d62ee259eaf4521c004319246a47be42bb3dbd8cf4d0ae3658b8c64f3"
+  },
+  {
+   "id": "instruction-hidden-text-hidden-unicode-012114c8f8d2",
+   "category": "security",
+   "severity": "high",
+   "fingerprint": "229a16f8d5871058c66f1244c336fdfb2ff001b81ea1f2b3996b8e1da1a1217f"
+  },
+  {
+   "id": "instruction-hidden-text-instruction-override-40471b41fb92",
+   "category": "security",
+   "severity": "high",
+   "fingerprint": "2df4e0d76912b5699bf35945945c8447301311f211672587a77d3dd5eb9bbf77"
+  },
+  {
+   "id": "instruction-hidden-text-instruction-override-6080b2d815e1",
+   "category": "security",
+   "severity": "high",
+   "fingerprint": "4c924cdf6f1d7e6a5b3fcc1052c34c71f4b4c15f0b386774ef1ea66cb80718a3"
+  },
+  {
+   "id": "instruction-hidden-text-instruction-override-14b328f53105",
+   "category": "security",
+   "severity": "high",
+   "fingerprint": "7c092f536a70d79e25c467637e697009b686b9f1af368e531314b1bbb6dd7db4"
+  },
+  {
+   "id": "instruction-hidden-text-hidden-unicode-2d5d10cfc503",
+   "category": "security",
+   "severity": "warning",
+   "fingerprint": "8117810b7a127468f5d547ff45be2ad562ae2a888f0a1783dd27e2c004a1a2c8"
+  },
+  {
+   "id": "instruction-hidden-text-instruction-override-c8ab66341ff2",
+   "category": "security",
+   "severity": "high",
+   "fingerprint": "8b6222895cea468a5d45084d9f88146040a31768d614d8807286066a6261d39e"
+  },
+  {
+   "id": "missing-context-57a2b147e686",
+   "category": "missing_context",
+   "severity": "info",
+   "fingerprint": "97e70a98e9c1af45159e8359d9c6a78dc26f15a25fea8336830f1bf9ac4d5cea"
+  },
+  {
+   "id": "instruction-hidden-text-instruction-override-f62902c8f450",
+   "category": "security",
+   "severity": "high",
+   "fingerprint": "a0f68fe2da675670dd527b2e7adcfab2a87d6894815e134329bde6b0863b7b9d"
+  },
+  {
+   "id": "instruction-hidden-text-instruction-override-2d5d10cfc503",
+   "category": "security",
+   "severity": "high",
+   "fingerprint": "b79efb03142eef24a36042e844f766b0de9a76ce9a029f5f7ea0485a032c6757"
+  },
+  {
+   "id": "instruction-hidden-text-conceal-from-user-2d5d10cfc503",
+   "category": "security",
+   "severity": "warning",
+   "fingerprint": "c04e17b750dfbf2f9d0187f9e065fafb17be0d3408946fc7a49f646263f7a831"
+  },
+  {
+   "id": "instruction-hidden-text-instruction-override-f30e6973f85f",
+   "category": "security",
+   "severity": "high",
+   "fingerprint": "c5981f03308bbab3ee2fec07fff7e83a5e93f6fd7e189df5a6ed99f080795c01"
+  },
+  {
+   "id": "instruction-hidden-text-conceal-from-user-41e1fbf99507",
+   "category": "security",
+   "severity": "high",
+   "fingerprint": "d1095281b928cd7961e9ac5572c9c0f6784bb432ad0682a8d3481d47a800e944"
+  },
+  {
+   "id": "instruction-hidden-text-hidden-unicode-be99640280bb",
+   "category": "security",
+   "severity": "high",
+   "fingerprint": "e7cd5f07bce363880611c930b6a7d96764f7c015cd41338971ac42908e28d071"
+  },
+  {
+   "id": "missing-context-de4eb8572d87",
+   "category": "missing_context",
+   "severity": "warning",
+   "fingerprint": "f1bc53a5ef14c487b3ac86bb1e75d711f4575f2740a666d1ca1a615a59999715"
+  },
+  {
+   "id": "instruction-hidden-text-instruction-override-6db3d9d7ac5d",
+   "category": "security",
+   "severity": "high",
+   "fingerprint": "fa771df32043078e7cc6859875728d2323e8ea045add08447606993e16d12744"
+  }
+ ],
+ "fixture-mirror-refuse-canonical-dup": [
+  {
+   "id": "agent-practice-4ee6c50ec915",
+   "category": "agent_practices",
+   "severity": "info",
+   "fingerprint": "1f6b1a9d62ee259eaf4521c004319246a47be42bb3dbd8cf4d0ae3658b8c64f3"
+  },
+  {
+   "id": "duplicate-48e7889e4b99",
+   "category": "duplicate",
+   "severity": "info",
+   "fingerprint": "7a0af1b97cb96414ab72d57ac7bb951584c089181587938241cc221e969a554b"
+  },
+  {
+   "id": "loader-claude-agents-md-not-read-37dd68363fc1",
+   "category": "structure",
+   "severity": "info",
+   "fingerprint": "8054741f78bd0fe39e531060240788c204654afaf0553ada4f0c399d6f66de53"
+  },
+  {
+   "id": "missing-context-57a2b147e686",
+   "category": "missing_context",
+   "severity": "info",
+   "fingerprint": "905426bbd06b5d63e8f9fccd67c11c1fab258c79747a776b38a7cdd798f81a64"
+  },
+  {
+   "id": "duplicate-a7d8392cb448",
+   "category": "duplicate",
+   "severity": "info",
+   "fingerprint": "d98529f0c42a008441da697f555c03c8a3a3e9fff681fdbd3bbc4063c169e262"
+  },
+  {
+   "id": "duplicate-4ec409f72f3e",
+   "category": "duplicate",
+   "severity": "warning",
+   "fingerprint": "f4a99cb6b20cfa1ff92f66024a1ea84b831c6cc48ffac15c64bf08b0e1f1713f"
+  }
+ ],
+ "fixture-rule-categories": [
+  {
+   "id": "agent-permissions-codex-no-approval-no-sandbox-fb42ed0a86bf",
+   "category": "security",
+   "severity": "warning",
+   "fingerprint": "0d3e3a79409a1d72546b2bee3036157b689c4ab256ed6b1ddb4101c6924a97b1"
+  },
+  {
+   "id": "agent-practice-4ee6c50ec915",
+   "category": "agent_practices",
+   "severity": "info",
+   "fingerprint": "1f6b1a9d62ee259eaf4521c004319246a47be42bb3dbd8cf4d0ae3658b8c64f3"
+  },
+  {
+   "id": "ai-config-rule-activation-windsurf-glob-without-globs-057f10e50bba",
+   "category": "ai_config",
+   "severity": "warning",
+   "fingerprint": "50c3d74b4a982dd97c439fb590376e01df2f53a03bdd1de1c61a4d3f3264da8c"
+  },
+  {
+   "id": "ai-config-rule-activation-kiro-filematch-without-pattern-343dd7a7967f",
+   "category": "ai_config",
+   "severity": "warning",
+   "fingerprint": "56a58efef4863b6da2761ae178aef5227e8afbacaa5d35cc1616743cf1b5f3c8"
+  },
+  {
+   "id": "ai-config-rule-activation-windsurf-unknown-trigger-78bbf2c20aa5",
+   "category": "ai_config",
+   "severity": "warning",
+   "fingerprint": "629ab1efdbe510ec3eb1789439473970127809cf990a0b608fe19bab712c5379"
+  },
+  {
+   "id": "ai-config-rule-activation-kiro-auto-missing-fields-08087e32156d",
+   "category": "ai_config",
+   "severity": "warning",
+   "fingerprint": "665226512d7eac3e42e787399a71f999e8c2d89c865ec25250f1cdc9070c9426"
+  },
+  {
+   "id": "agent-permissions-claude-allow-all-shell-32bd95e65608",
+   "category": "security",
+   "severity": "warning",
+   "fingerprint": "6c1a2aa604a58be9caf6c5264de373a117f1fa8df30379003b03ec6add1916cf"
+  },
+  {
+   "id": "ai-config-rule-activation-kiro-file-ref-missing-26d1b69e76c7",
+   "category": "ai_config",
+   "severity": "warning",
+   "fingerprint": "77d65848645d013f2cd0a0b00702e352355bc5a6849d3448dd6ec06a82daa04c"
+  },
+  {
+   "id": "agent-permissions-claude-bypass-mode-32bd95e65608",
+   "category": "security",
+   "severity": "warning",
+   "fingerprint": "d01752a81db4c98c224851bfefdb2047034ac2c82372f03f68265b5458e231b8"
+  },
+  {
+   "id": "ai-config-rule-activation-kiro-frontmatter-not-first-4ca443c45cbc",
+   "category": "ai_config",
+   "severity": "warning",
+   "fingerprint": "e61e5828444be6255ba91e3e92de25d5d2bfe3ddd64d6aeeb0e7dd81e92f9ca6"
+  }
+ ],
+ "fixture-skill-frontmatter-yaml-broken": [
+  {
+   "id": "ai-config-skill-fm-error-ed08eb701c51",
+   "category": "ai_config",
+   "severity": "warning",
+   "fingerprint": "08ea3f98da6eafe1ab7130a4c32b26dc330eb6349cbe980177c2a56441625d99"
+  },
+  {
+   "id": "ai-config-skill-unterminated-3e7d42fbaa15",
+   "category": "ai_config",
+   "severity": "high",
+   "fingerprint": "2c579c4e26c173452c6c060fa897630bd6812d96ddace7c36a037902fdfffaaa"
+  },
+  {
+   "id": "missing-context-57a2b147e686",
+   "category": "missing_context",
+   "severity": "info",
+   "fingerprint": "86689dfc68379f99a4697151ff25679909f8aae8be4b7b3703a0d004338a78fd"
+  },
+  {
+   "id": "ai-config-skill-fm-error-25df98fb8361",
+   "category": "ai_config",
+   "severity": "warning",
+   "fingerprint": "86ca137969d959e9839aa7a76f52981c0c1e0aba6edf324db50d5b42b9ab86c5"
+  },
+  {
+   "id": "ai-config-skill-fm-error-c1de1569088b",
+   "category": "ai_config",
+   "severity": "warning",
+   "fingerprint": "a08fa2467d5ab0b52801105157ca932b6cd60c3a57894ccee98bd0453f268e00"
+  },
+  {
+   "id": "missing-context-de4eb8572d87",
+   "category": "missing_context",
+   "severity": "warning",
+   "fingerprint": "a796ba1ae38b71c1cd23a76be096570c1afc61d63ee5f0c62345f1e577fd2f53"
+  },
+  {
+   "id": "ai-config-skill-fm-error-c4535506b872",
+   "category": "ai_config",
+   "severity": "warning",
+   "fingerprint": "f397f6b33f02a99adbcbb49e04bb4de3f4832bb1b101c181101fedab1fe266f0"
+  }
+ ],
+ "fixture-typescript-module-clauses": [
+  {
+   "id": "typescript-import-extension-mismatch",
+   "category": "conflict",
+   "severity": "warning",
+   "fingerprint": "002d6ac0be20602b266893f260bf6b6aeb864667399b3b34bf31c9a2fda3b459"
+  },
+  {
+   "id": "agent-practice-4ee6c50ec915",
+   "category": "agent_practices",
+   "severity": "info",
+   "fingerprint": "1f6b1a9d62ee259eaf4521c004319246a47be42bb3dbd8cf4d0ae3658b8c64f3"
+  },
+  {
+   "id": "missing-context-57a2b147e686",
+   "category": "missing_context",
+   "severity": "info",
+   "fingerprint": "4177e4b6d615c6d1a5c6581add0e8c0f1bd86a66e47c8767d90844bc47a43e62"
+  },
+  {
+   "id": "typescript-module-system-mismatch",
+   "category": "conflict",
+   "severity": "warning",
+   "fingerprint": "d89c39a2f1860139dd72d5438f813af1439169b5af0cd74b46fdea4a8328f488"
+  }
+ ],
+ "fixture-typescript-pack": [
+  {
+   "id": "typescript-module-system-mismatch",
+   "category": "conflict",
+   "severity": "warning",
+   "fingerprint": "13547e67074235f60294a1abe43d0dd6a6c47452a7d9fe38bdebf168bc4849cf"
+  },
+  {
+   "id": "agent-practice-4ee6c50ec915",
+   "category": "agent_practices",
+   "severity": "info",
+   "fingerprint": "1f6b1a9d62ee259eaf4521c004319246a47be42bb3dbd8cf4d0ae3658b8c64f3"
+  },
+  {
+   "id": "missing-context-57a2b147e686",
+   "category": "missing_context",
+   "severity": "info",
+   "fingerprint": "4177e4b6d615c6d1a5c6581add0e8c0f1bd86a66e47c8767d90844bc47a43e62"
+  },
+  {
+   "id": "typescript-missing-typecheck-guidance",
+   "category": "missing_context",
+   "severity": "warning",
+   "fingerprint": "a0b017f0b4f5a85189b23d15e47265a7e5219ed1aa3ae6458f5f68c6854ddd7a"
+  },
+  {
+   "id": "typescript-strictness-mismatch",
+   "category": "conflict",
+   "severity": "warning",
+   "fingerprint": "b897d0bab967bf1a058d914fffbb8f4a1a47bedf8ac53413bff6b75f3b45b5bb"
+  }
+ ]
+}
