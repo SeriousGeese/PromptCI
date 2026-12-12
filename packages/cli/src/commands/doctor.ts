@@ -11,9 +11,18 @@ export type DoctorOptions = {
 /**
  * Must match `engines.node` in packages/cli/package.json — doctor previously
  * green-lit Node 20/21, which pnpm then refuses to install under.
- * `doctor.test.ts` asserts the two stay in sync.
+ * `doctor.test.ts` asserts the two stay in sync. 22.12 is the first Node 22
+ * that loads JSON modules without an ExperimentalWarning; `@promptci/core`
+ * imports its data tables as JSON modules (#463).
  */
-export const MIN_NODE_MAJOR = 22;
+export const MIN_NODE_VERSION = '22.12';
+
+/** Whether a Node version string (`22.12.0`, `v24.1.0`) is at least {@link MIN_NODE_VERSION}. */
+export function meetsMinNodeVersion(version: string): boolean {
+  const [major = 0, minor = 0] = version.replace(/^v/, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const [minMajor, minMinor] = MIN_NODE_VERSION.split('.').map((n) => parseInt(n, 10));
+  return major > minMajor! || (major === minMajor && minor >= minMinor!);
+}
 
 /**
  * Whether something is at `p`. Only a missing path counts as absent; any other
@@ -39,8 +48,7 @@ export async function runDoctor(options: DoctorOptions): Promise<void> {
   let criticalFailure = false;
 
   // 1. Node.js version check
-  const major = parseInt(process.versions.node.split('.')[0], 10);
-  const isNodeOk = major >= MIN_NODE_MAJOR;
+  const isNodeOk = meetsMinNodeVersion(process.versions.node);
 
   // 2. Report the RUNNING CLI version — the one executing this doctor command.
   // esbuild inlines this package.json at build time (same single source of truth
@@ -144,11 +152,11 @@ export async function runDoctor(options: DoctorOptions): Promise<void> {
 
   // Print results
   if (isNodeOk) {
-    console.log(`\x1b[32m[✓]\x1b[0m Node.js version >= ${MIN_NODE_MAJOR} (${process.version})`);
+    console.log(`\x1b[32m[✓]\x1b[0m Node.js version >= ${MIN_NODE_VERSION} (${process.version})`);
   } else {
     console.log(
       `\x1b[31m[✗]\x1b[0m Node.js version is too old (${process.version}). ` +
-        `Upgrade to Node ${MIN_NODE_MAJOR}+`,
+        `Upgrade to Node ${MIN_NODE_VERSION} or later`,
     );
     criticalFailure = true;
   }

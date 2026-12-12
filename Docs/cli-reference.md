@@ -402,7 +402,7 @@ local files and makes no network request; adding the snippet is up to you.
       - id: promptci
 ```
 
-The framework installs the pinned `@promptci/cli` into its own Node environment (Node 22 or
+The framework installs the pinned `@promptci/cli` into its own Node environment (Node 22.12 or
 later), so nothing has to be installed in your project. The hook carries its own file filter.
 
 **Husky.** Add to `.husky/pre-commit`:

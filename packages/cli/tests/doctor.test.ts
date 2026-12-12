@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { runDoctor, MIN_NODE_MAJOR } from '../src/commands/doctor.js';
+import { runDoctor, MIN_NODE_VERSION, meetsMinNodeVersion } from '../src/commands/doctor.js';
 
 async function makeTempDir(): Promise<string> {
   return fs.mkdtemp(path.join(os.tmpdir(), 'promptci-doctor-test-'));
@@ -48,7 +48,7 @@ describe('promptci doctor CLI command', () => {
   it('passes cleanly when Node version, config, and gitignore are configured', async () => {
     // 1. Set up Node version to 22
     Object.defineProperty(process, 'versions', {
-      value: { node: '22.0.0' },
+      value: { node: '22.12.0' },
       configurable: true,
     });
 
@@ -66,7 +66,7 @@ describe('promptci doctor CLI command', () => {
 
     await runDoctor({ scanPath: tmpDir });
 
-    expect(stdoutOutput).toContain(`Node.js version >= ${MIN_NODE_MAJOR}`);
+    expect(stdoutOutput).toContain(`Node.js version >= ${MIN_NODE_VERSION}`);
     // doctor reports the RUNNING CLI version (from its own package.json), not
     // whatever a globally-linked `promptci` on PATH resolves to.
     expect(stdoutOutput).toMatch(/PromptCI CLI version \(running\): \d+\.\d+\.\d+/);
@@ -77,7 +77,7 @@ describe('promptci doctor CLI command', () => {
 
   it('doctor performs no network requests', async () => {
     Object.defineProperty(process, 'versions', {
-      value: { node: '22.0.0' },
+      value: { node: '22.12.0' },
       configurable: true,
     });
     await fs.writeFile(path.join(tmpDir, '.gitignore'), '.promptci/\n', 'utf-8');
@@ -90,9 +90,9 @@ describe('promptci doctor CLI command', () => {
     expect(stdoutOutput).toContain('Diagnostics passed: Local setup is healthy!');
   });
 
-  it(`fails if Node.js version is < ${MIN_NODE_MAJOR}`, async () => {
+  it.each(['21.7.3', '22.11.0'])(`fails if Node.js version is < ${MIN_NODE_VERSION} (%s)`, async (node) => {
     Object.defineProperty(process, 'versions', {
-      value: { node: `${MIN_NODE_MAJOR - 1}.0.0` },
+      value: { node },
       configurable: true,
     });
 
@@ -121,7 +121,7 @@ describe('promptci doctor CLI command', () => {
 
   it('fails if .promptci/config.json is invalid JSON', async () => {
     Object.defineProperty(process, 'versions', {
-      value: { node: '22.0.0' },
+      value: { node: '22.12.0' },
       configurable: true,
     });
 
@@ -146,7 +146,7 @@ describe('promptci doctor CLI command', () => {
 
   it('fails if .promptci/ is not ignored in .gitignore', async () => {
     Object.defineProperty(process, 'versions', {
-      value: { node: '22.0.0' },
+      value: { node: '22.12.0' },
       configurable: true,
     });
 
@@ -174,7 +174,7 @@ describe('promptci doctor CLI command', () => {
 
   it('passes if .gitignore ignores .promptci in different valid patterns', async () => {
     Object.defineProperty(process, 'versions', {
-      value: { node: '22.0.0' },
+      value: { node: '22.12.0' },
       configurable: true,
     });
 
@@ -198,7 +198,7 @@ describe('promptci doctor CLI command', () => {
   // `promptci doctor` exited 1 in any non-git directory.
   it('does not fail diagnostics in a directory with no .gitignore', async () => {
     Object.defineProperty(process, 'versions', {
-      value: { node: '22.0.0' },
+      value: { node: '22.12.0' },
       configurable: true,
     });
 
@@ -211,7 +211,7 @@ describe('promptci doctor CLI command', () => {
 
   it('warns (but does not fail) in a git repo with no .gitignore', async () => {
     Object.defineProperty(process, 'versions', {
-      value: { node: '22.0.0' },
+      value: { node: '22.12.0' },
       configurable: true,
     });
     await fs.mkdir(path.join(tmpDir, '.git'), { recursive: true });
@@ -228,6 +228,16 @@ describe('promptci doctor CLI command', () => {
     const pkg = JSON.parse(
       await fs.readFile(new URL('../package.json', import.meta.url), 'utf-8'),
     ) as { engines?: { node?: string } };
-    expect(pkg.engines?.node).toBe(`>=${MIN_NODE_MAJOR}`);
+    expect(pkg.engines?.node).toBe(`>=${MIN_NODE_VERSION}`);
+  });
+
+  it('compares Node versions on major and minor', () => {
+    expect(meetsMinNodeVersion('22.12.0')).toBe(true);
+    expect(meetsMinNodeVersion('v22.12.0')).toBe(true);
+    expect(meetsMinNodeVersion('22.22.1')).toBe(true);
+    expect(meetsMinNodeVersion('24.0.0')).toBe(true);
+    expect(meetsMinNodeVersion('22.11.9')).toBe(false);
+    expect(meetsMinNodeVersion('22.2.0')).toBe(false);
+    expect(meetsMinNodeVersion('21.99.0')).toBe(false);
   });
 });

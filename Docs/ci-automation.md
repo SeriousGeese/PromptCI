@@ -64,7 +64,7 @@ in that repo.
 
 The bot workflow is `runs-on: [self-hosted, pr-review]` — the bare
 `self-hosted` label is NOT enough. Required on PATH: `git`, `gh`, `jq`,
-`python3`, Node 22+, `pnpm`. No production secrets belong on this host; the
+`python3`, Node 22.12+, `pnpm`. No production secrets belong on this host; the
 job gets repo write via the automatic GITHUB_TOKEN and the OpenRouter key via
 workflow env.
 
