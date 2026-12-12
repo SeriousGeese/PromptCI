@@ -104,6 +104,11 @@ describe('generateMarkdownReport', () => {
     expect(md).toContain('No issues found');
   });
 
+  it('mentions promptci explain once for the whole report', () => {
+    const md = generateMarkdownReport(makeReport({ issues: [makeIssue(), makeIssue({ id: 'other-issue' })] }));
+    expect(md.match(/promptci explain <finding-id>/g)).toHaveLength(1);
+  });
+
   it('renders issue title, summary, and recommendation', () => {
     const issue = makeIssue({ title: 'My Issue', summary: 'Here is why.', recommendation: 'Do X.' });
     const md = generateMarkdownReport(makeReport({ issues: [issue] }));

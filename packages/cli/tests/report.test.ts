@@ -394,7 +394,7 @@ process.stdout.isTTY = true;
 process.stderr.isTTY = true;
 `;
 
-describe('promptci report (compiled binary): no network, no writes', () => {
+describe('promptci offline commands (compiled binary): no network, no writes', () => {
   let scratch: string;
   let guardPath: string;
   let home: string;
@@ -457,6 +457,28 @@ describe('promptci report (compiled binary): no network, no writes', () => {
     expect(url).not.toContain(encodeURIComponent(fixture));
     expect(fs.readFileSync(path.join(fixture, '.promptci', 'report.json'), 'utf8')).toBe(reportBefore);
     expect(fs.readdirSync(home)).toEqual([]);
+  });
+
+  it('explains a check as stable JSON and touches nothing', () => {
+    const first = run(['explain', 'vague', '--json']);
+    const second = run(['explain', 'vague', '--json']);
+    expect(first.status).toBe(0);
+    expect(first.stderr).not.toContain('GUARD VIOLATION');
+    expect(first.stdout).toBe(second.stdout);
+    expect(JSON.parse(first.stdout)).toMatchObject({
+      checkId: 'vague',
+      defaultSeverity: 'info',
+      scoring: 'hint',
+      precision: { right: 1, judged: 19, percent: 5.3 },
+    });
+    expect(fs.readdirSync(home)).toEqual([]);
+  });
+
+  it('exits 1 and suggests a close check id for an unknown explanation id', () => {
+    const result = run(['explain', 'vauge']);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('did you mean "vague"');
+    expect(result.stderr).not.toContain('GUARD VIOLATION');
   });
 
   it('positive control: the same guard and environment do trip on `scan` (writes + update probe)', () => {

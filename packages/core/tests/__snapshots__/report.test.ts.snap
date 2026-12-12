@@ -20,6 +20,8 @@ First scan — no trend data available yet.
 
 ## Issues
 
+For details about any check, run \`promptci explain <finding-id>\`.
+
 No issues found. Instruction files look good!
 
 ---
@@ -57,6 +59,8 @@ These sections appear highly similar.
 *Action:* Merge or remove one copy.
 
 ## Issues
+
+For details about any check, run \`promptci explain <finding-id>\`.
 
 **Jump to:** [🟠 High (1)](#issues-high)
 

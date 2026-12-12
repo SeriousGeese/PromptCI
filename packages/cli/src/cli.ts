@@ -11,6 +11,7 @@ import { runDoctor } from './commands/doctor.js';
 import { runDoctorChecks } from './commands/doctor-checks.js';
 import { runBadge } from './commands/badge.js';
 import { runReport } from './commands/report.js';
+import { runExplain } from './commands/explain.js';
 import { getNewVersionNotice } from './commands/version-notice.js';
 import { registerCompletionCommand } from './commands/completion.js';
 
@@ -224,6 +225,15 @@ program
   });
 
 program
+  .command('explain')
+  .description('Explain a check or finding id (writes nothing, makes no network calls)')
+  .argument('<check-id>', 'check id or finding id from a report')
+  .option('--json', 'print stable JSON')
+  .action((checkId: string, opts: { json?: boolean }) => {
+    runExplain(checkId, opts.json === true);
+  });
+
+program
   .command('report')
   .description(
     'Print a prefilled GitHub issue URL for a finding you believe is wrong (reads the last report.json; sends nothing)',
@@ -301,7 +311,7 @@ registerCompletionCommand(program);
 // it never runs for these. `report` builds a feedback URL and must not touch
 // the network at all (#413). `completion` prints a script that a shell profile
 // evaluates on every start (#467).
-const OFFLINE_COMMANDS = new Set(['score', 'report', 'completion']);
+const OFFLINE_COMMANDS = new Set(['score', 'report', 'explain', 'completion']);
 
 async function main(): Promise<void> {
   // Start the best-effort update check once the command is known, so its
