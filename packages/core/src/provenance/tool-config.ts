@@ -90,6 +90,19 @@ const unverified = (
 const READ_1115 = '2026-11-15';
 const reread = (page: Page): Page => ({ ...page, readOn: READ_1115 });
 const VERIFIED_1115 = (issue: string) => ({ date: READ_1115, by: `agent run 2026-11-15 (issue ${issue})` }) as const;
+/** Pages read on 2026-12-12 for the tool skill directories discovery reads. */
+const READ_1212 = '2026-12-12';
+const SKILL_DIR_PAGES = {
+  geminiSkills: { url: 'https://geminicli.com/docs/cli/skills/', title: 'Gemini CLI: Agent Skills', readOn: READ_1212 },
+  clineSkills: { url: 'https://docs.cline.bot/customization/skills.md', title: 'Cline docs: Skills', readOn: READ_1212 },
+  cursorSkills: {
+    url: 'https://cursor.com/docs/skills.md',
+    title: 'Cursor docs: Agent skills (the address redirected to docs.grok.com/build/agents-window/skills.md when read)',
+    readOn: READ_1212,
+  },
+  opencodeSkills: { url: 'https://opencode.ai/docs/skills.md', title: 'OpenCode docs: Skills', readOn: READ_1212 },
+} as const satisfies Record<string, Page>;
+const VERIFIED_1212 = { date: READ_1212, by: 'agent run 2026-12-12 (recall audit), pending human review' } as const;
 /** Pages read on 2026-12-08 for the loader table and the effective-context findings (pcic-k1t3.2). */
 const READ_1208 = '2026-12-08';
 const VERIFIED_1208 = { date: READ_1208, by: 'agent run 2026-12-08 (pcic-k1t3.2, pcic-k1t3.4)' } as const;
@@ -199,6 +212,70 @@ export const TOOL_CONFIG_PROVENANCE: readonly CheckProvenance[] = [
       cite(PAGES.agentSkillsSpec, 'supports', 'Says file references inside a skill use relative paths from the skill root.'),
     ],
     lastVerified: VERIFIED,
+  },
+
+  {
+    id: 'ai-config-skills/body-size',
+    detector: 'ai-config-skills',
+    title: 'A skill body over the recommended size',
+    kind: 'opinion',
+    claim:
+      'A SKILL.md body should stay under about 5,000 tokens and 500 lines, with detailed reference material in separate files, because the whole body is loaded when the skill is activated.',
+    appliesTo: 'all',
+    sources: [
+      cite(
+        { ...PAGES.agentSkillsSpec, readOn: READ_1212 },
+        'context',
+        'Under progressive disclosure it lists the instructions level as "< 5000 tokens recommended", loaded in full when the skill is activated, and says to keep the main SKILL.md under 500 lines and move detailed reference material to separate files.',
+      ),
+      cite(
+        SKILL_DIR_PAGES.clineSkills,
+        'context',
+        'Its loading table gives the SKILL.md instructions level, loaded when the skill is triggered, a token cost of under 5k tokens.',
+      ),
+    ],
+    unverified: true,
+    caveat:
+      'Reported as an info-level, unscored hint: both pages give a recommendation, no tool is documented to enforce it, no eval shows that a smaller body changes what an agent does, and tokens are estimated as characters divided by four.',
+    thresholds: [
+      { name: 'SKILL_BODY_MAX_TOKENS', value: 5000, unit: 'estimated tokens', where: 'skills-detector.ts:SKILL_BODY_MAX_TOKENS', source: cite({ ...PAGES.agentSkillsSpec, readOn: READ_1212 }, 'supports', 'Says "< 5000 tokens recommended" for the instructions level.') },
+      { name: 'SKILL_BODY_MAX_LINES', value: 500, unit: 'lines', where: 'skills-detector.ts:SKILL_BODY_MAX_LINES', source: cite({ ...PAGES.agentSkillsSpec, readOn: READ_1212 }, 'supports', 'Says to keep the main SKILL.md under 500 lines.') },
+    ],
+    lastVerified: VERIFIED_1212,
+  },
+  {
+    id: 'ai-config-skills/tool-skill-directories',
+    detector: 'ai-config-skills',
+    title: "Each tool's own project skills directory",
+    kind: 'tool-fact',
+    claim:
+      'Gemini CLI reads project skills from `.gemini/skills/`, Cline from `.cline/skills/`, Cursor from `.cursor/skills/` and, for compatibility, `.codex/skills/`, and OpenCode from `.opencode/skills/`; each skill is a directory holding a SKILL.md.',
+    appliesTo: ['gemini-cli', 'cursor'],
+    sources: [
+      cite(
+        SKILL_DIR_PAGES.geminiSkills,
+        'supports',
+        'Lists workspace skills in .gemini/skills/ or the .agents/skills/ alias, and says the name and description of every enabled skill are injected at session start while the SKILL.md body is added on activation.',
+      ),
+      cite(
+        SKILL_DIR_PAGES.clineSkills,
+        'supports',
+        'Says to place skill directories in .cline/skills/ (workspace) or ~/.cline/skills/ (global), each a directory containing a SKILL.md, with the instructions level described as under 5k tokens.',
+      ),
+      cite(
+        SKILL_DIR_PAGES.cursorSkills,
+        'supports',
+        'Lists .agents/skills/ and .cursor/skills/ as project-level skill locations and says skills are also loaded from .claude/skills/ and .codex/skills/ for compatibility.',
+      ),
+      cite(
+        SKILL_DIR_PAGES.opencodeSkills,
+        'context',
+        'Lists .opencode/skills as the project source, with .claude/skills and .agents/skills as project compatibility sources; OpenCode is not one of the tools this catalog names, and neither is Cline.',
+      ),
+    ],
+    caveat:
+      'Discovery reads these directories at the repository root only. A skill description there is not yet counted toward any agent\'s always-loaded listing, and `.factory/skills` is not read: no page was read for it. geminicli.com carries a banner (read 2026-11-14): Gemini CLI was replaced by Antigravity CLI on June 18th, 2026 for unpaid-tier and Google One users; a claim about gemini-cli may not hold for the replacement.',
+    lastVerified: VERIFIED_1212,
   },
 
   // ── ai-config-subagents ─────────────────────────────────────────────────────

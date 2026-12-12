@@ -38,6 +38,7 @@ import type { FrontmatterSurface } from './ai-config.js';
 import { fileIdPath } from './finding-id.js';
 import { buildManifestDirs, creationTarget, inNonCandidateTree, isRuntimeRooted, walk } from './dead-references.js';
 import { UNSCORED_TAG } from './health-score.js';
+import { estimateTokens } from './token-estimates.js';
 import { createGitIgnoreChecker } from './gitignore.js';
 import type { IgnoreVerdict } from './gitignore.js';
 import { isAbsoluteAnywhere, treeFor } from './repo-tree.js';
@@ -76,6 +77,14 @@ function isIllustrativeRef(ref: string, hasBundleDir: (name: string) => boolean)
 
 /** A description shorter than this (after trimming) is treated as effectively empty. */
 const MIN_DESCRIPTION_CHARS = 12;
+
+/**
+ * The Agent Skills specification's two size recommendations for a SKILL.md body:
+ * under 5,000 tokens of instructions, and under 500 lines with detail moved to
+ * separate files. The whole body enters the conversation each time the skill is used.
+ */
+export const SKILL_BODY_MAX_TOKENS = 5_000;
+export const SKILL_BODY_MAX_LINES = 500;
 
 const SURFACE: FrontmatterSurface = {
   idPrefix: 'skill',
@@ -397,6 +406,33 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
     const fm = parseFrontmatter(content);
 
     issues.push(...skillStructureIssues(filePath, content, fm));
+
+    // Body size (advice from the specification, not a limit any tool enforces).
+    const sizeLines = content.split('\n');
+    const bodyStart = fm.present && fm.fenceEndLine > 0 ? fm.fenceEndLine : 0;
+    const bodyLineCount = sizeLines.length - bodyStart;
+    const bodyTokens = estimateTokens(sizeLines.slice(bodyStart).join('\n').length);
+    if (bodyTokens > SKILL_BODY_MAX_TOKENS || bodyLineCount > SKILL_BODY_MAX_LINES) {
+      const fmt = (n: number): string => n.toLocaleString('en-US');
+      issues.push(base({
+        id: id('large-body', filePath),
+        severity: 'info',
+        title: 'Skill body is larger than the Agent Skills specification recommends',
+        summary:
+          `${filePath}: the body is about ${fmt(bodyTokens)} tokens over ${fmt(bodyLineCount)} lines. The Agent Skills specification ` +
+          `recommends under ${fmt(SKILL_BODY_MAX_TOKENS)} tokens and under ${fmt(SKILL_BODY_MAX_LINES)} lines, because the whole body is ` +
+          'loaded each time the skill is used. This may cost more context than the task needs (advice, not an enforced limit).',
+        filePaths: [filePath],
+        locations: [{ filePath, startLine: bodyStart + 1, endLine: sizeLines.length }],
+        evidence: [`Body: ~${fmt(bodyTokens)} tokens, ${fmt(bodyLineCount)} lines`],
+        recommendation:
+          'Consider moving detailed reference material into separate files in the skill directory and linking them from ' +
+          'SKILL.md, so the agent reads them only when a step needs them.',
+        confidence: 0.5,
+        tags: [UNSCORED_TAG, 'cost', 'context'],
+      }));
+    }
+
     if (!fm.present) continue;
 
     const name = typeof fm.data.name === 'string' ? fm.data.name.trim() : undefined;

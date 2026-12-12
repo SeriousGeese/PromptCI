@@ -1,0 +1,525 @@
+---
+name: release-notes
+description: Draft release notes from merged changes. Use when preparing a release or a changelog entry.
+---
+
+# Release notes
+
+Work through every section below in order before writing the notes.
+
+
+## Parser
+
+- Added, case 1: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Added, case 2: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Added, case 3: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Added, case 4: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Added, case 5: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Added, case 6: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Added, case 7: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Added, case 8: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Changed, case 1: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Changed, case 2: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Changed, case 3: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Changed, case 4: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Changed, case 5: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Changed, case 6: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Changed, case 7: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Changed, case 8: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 1: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 2: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 3: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 4: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 5: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 6: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 7: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 8: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Removed, case 1: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Removed, case 2: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Removed, case 3: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Removed, case 4: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Removed, case 5: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Removed, case 6: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Removed, case 7: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Removed, case 8: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 1: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 2: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 3: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 4: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 5: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 6: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 7: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 8: when a merged change touches the parser, describe what a user of the parser will notice, name the setting or command involved, and link the pull request.
+
+## Formatter
+
+- Added, case 1: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Added, case 2: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Added, case 3: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Added, case 4: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Added, case 5: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Added, case 6: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Added, case 7: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Added, case 8: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Changed, case 1: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Changed, case 2: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Changed, case 3: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Changed, case 4: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Changed, case 5: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Changed, case 6: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Changed, case 7: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Changed, case 8: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 1: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 2: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 3: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 4: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 5: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 6: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 7: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 8: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Removed, case 1: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Removed, case 2: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Removed, case 3: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Removed, case 4: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Removed, case 5: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Removed, case 6: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Removed, case 7: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Removed, case 8: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 1: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 2: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 3: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 4: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 5: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 6: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 7: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 8: when a merged change touches the formatter, describe what a user of the formatter will notice, name the setting or command involved, and link the pull request.
+
+## Linter
+
+- Added, case 1: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Added, case 2: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Added, case 3: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Added, case 4: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Added, case 5: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Added, case 6: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Added, case 7: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Added, case 8: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Changed, case 1: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Changed, case 2: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Changed, case 3: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Changed, case 4: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Changed, case 5: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Changed, case 6: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Changed, case 7: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Changed, case 8: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 1: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 2: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 3: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 4: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 5: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 6: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 7: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 8: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Removed, case 1: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Removed, case 2: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Removed, case 3: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Removed, case 4: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Removed, case 5: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Removed, case 6: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Removed, case 7: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Removed, case 8: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 1: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 2: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 3: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 4: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 5: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 6: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 7: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 8: when a merged change touches the linter, describe what a user of the linter will notice, name the setting or command involved, and link the pull request.
+
+## Language server
+
+- Added, case 1: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Added, case 2: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Added, case 3: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Added, case 4: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Added, case 5: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Added, case 6: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Added, case 7: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Added, case 8: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Changed, case 1: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Changed, case 2: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Changed, case 3: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Changed, case 4: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Changed, case 5: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Changed, case 6: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Changed, case 7: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Changed, case 8: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 1: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 2: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 3: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 4: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 5: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 6: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 7: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 8: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Removed, case 1: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Removed, case 2: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Removed, case 3: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Removed, case 4: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Removed, case 5: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Removed, case 6: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Removed, case 7: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Removed, case 8: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 1: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 2: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 3: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 4: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 5: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 6: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 7: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 8: when a merged change touches the language server, describe what a user of the language server will notice, name the setting or command involved, and link the pull request.
+
+## Command line
+
+- Added, case 1: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Added, case 2: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Added, case 3: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Added, case 4: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Added, case 5: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Added, case 6: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Added, case 7: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Added, case 8: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Changed, case 1: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Changed, case 2: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Changed, case 3: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Changed, case 4: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Changed, case 5: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Changed, case 6: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Changed, case 7: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Changed, case 8: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 1: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 2: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 3: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 4: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 5: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 6: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 7: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 8: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Removed, case 1: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Removed, case 2: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Removed, case 3: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Removed, case 4: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Removed, case 5: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Removed, case 6: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Removed, case 7: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Removed, case 8: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 1: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 2: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 3: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 4: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 5: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 6: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 7: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 8: when a merged change touches the command line, describe what a user of the command line will notice, name the setting or command involved, and link the pull request.
+
+## Configuration
+
+- Added, case 1: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Added, case 2: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Added, case 3: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Added, case 4: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Added, case 5: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Added, case 6: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Added, case 7: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Added, case 8: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Changed, case 1: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Changed, case 2: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Changed, case 3: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Changed, case 4: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Changed, case 5: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Changed, case 6: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Changed, case 7: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Changed, case 8: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 1: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 2: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 3: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 4: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 5: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 6: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 7: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 8: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Removed, case 1: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Removed, case 2: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Removed, case 3: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Removed, case 4: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Removed, case 5: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Removed, case 6: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Removed, case 7: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Removed, case 8: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 1: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 2: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 3: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 4: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 5: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 6: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 7: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 8: when a merged change touches the configuration, describe what a user of the configuration will notice, name the setting or command involved, and link the pull request.
+
+## Plugin host
+
+- Added, case 1: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Added, case 2: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Added, case 3: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Added, case 4: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Added, case 5: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Added, case 6: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Added, case 7: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Added, case 8: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Changed, case 1: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Changed, case 2: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Changed, case 3: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Changed, case 4: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Changed, case 5: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Changed, case 6: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Changed, case 7: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Changed, case 8: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 1: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 2: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 3: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 4: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 5: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 6: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 7: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 8: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Removed, case 1: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Removed, case 2: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Removed, case 3: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Removed, case 4: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Removed, case 5: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Removed, case 6: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Removed, case 7: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Removed, case 8: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 1: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 2: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 3: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 4: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 5: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 6: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 7: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 8: when a merged change touches the plugin host, describe what a user of the plugin host will notice, name the setting or command involved, and link the pull request.
+
+## Test runner
+
+- Added, case 1: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Added, case 2: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Added, case 3: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Added, case 4: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Added, case 5: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Added, case 6: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Added, case 7: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Added, case 8: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Changed, case 1: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Changed, case 2: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Changed, case 3: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Changed, case 4: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Changed, case 5: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Changed, case 6: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Changed, case 7: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Changed, case 8: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 1: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 2: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 3: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 4: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 5: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 6: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 7: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 8: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Removed, case 1: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Removed, case 2: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Removed, case 3: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Removed, case 4: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Removed, case 5: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Removed, case 6: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Removed, case 7: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Removed, case 8: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 1: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 2: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 3: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 4: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 5: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 6: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 7: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 8: when a merged change touches the test runner, describe what a user of the test runner will notice, name the setting or command involved, and link the pull request.
+
+## Documentation site
+
+- Added, case 1: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Added, case 2: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Added, case 3: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Added, case 4: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Added, case 5: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Added, case 6: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Added, case 7: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Added, case 8: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Changed, case 1: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Changed, case 2: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Changed, case 3: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Changed, case 4: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Changed, case 5: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Changed, case 6: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Changed, case 7: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Changed, case 8: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 1: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 2: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 3: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 4: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 5: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 6: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 7: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 8: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Removed, case 1: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Removed, case 2: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Removed, case 3: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Removed, case 4: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Removed, case 5: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Removed, case 6: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Removed, case 7: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Removed, case 8: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 1: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 2: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 3: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 4: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 5: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 6: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 7: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 8: when a merged change touches the documentation site, describe what a user of the documentation site will notice, name the setting or command involved, and link the pull request.
+
+## Installer
+
+- Added, case 1: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Added, case 2: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Added, case 3: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Added, case 4: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Added, case 5: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Added, case 6: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Added, case 7: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Added, case 8: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Changed, case 1: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Changed, case 2: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Changed, case 3: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Changed, case 4: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Changed, case 5: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Changed, case 6: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Changed, case 7: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Changed, case 8: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 1: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 2: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 3: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 4: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 5: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 6: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 7: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 8: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Removed, case 1: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Removed, case 2: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Removed, case 3: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Removed, case 4: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Removed, case 5: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Removed, case 6: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Removed, case 7: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Removed, case 8: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 1: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 2: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 3: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 4: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 5: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 6: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 7: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 8: when a merged change touches the installer, describe what a user of the installer will notice, name the setting or command involved, and link the pull request.
+
+## Telemetry opt-out
+
+- Added, case 1: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Added, case 2: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Added, case 3: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Added, case 4: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Added, case 5: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Added, case 6: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Added, case 7: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Added, case 8: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Changed, case 1: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Changed, case 2: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Changed, case 3: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Changed, case 4: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Changed, case 5: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Changed, case 6: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Changed, case 7: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Changed, case 8: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 1: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 2: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 3: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 4: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 5: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 6: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 7: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 8: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Removed, case 1: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Removed, case 2: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Removed, case 3: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Removed, case 4: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Removed, case 5: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Removed, case 6: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Removed, case 7: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Removed, case 8: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 1: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 2: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 3: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 4: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 5: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 6: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 7: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 8: when a merged change touches the telemetry opt-out, describe what a user of the telemetry opt-out will notice, name the setting or command involved, and link the pull request.
+
+## Editor extension
+
+- Added, case 1: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Added, case 2: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Added, case 3: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Added, case 4: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Added, case 5: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Added, case 6: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Added, case 7: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Added, case 8: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Changed, case 1: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Changed, case 2: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Changed, case 3: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Changed, case 4: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Changed, case 5: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Changed, case 6: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Changed, case 7: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Changed, case 8: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 1: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 2: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 3: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 4: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 5: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 6: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 7: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Fixed, case 8: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Removed, case 1: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Removed, case 2: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Removed, case 3: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Removed, case 4: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Removed, case 5: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Removed, case 6: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Removed, case 7: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Removed, case 8: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 1: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 2: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 3: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 4: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 5: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 6: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 7: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.
+- Deprecated, case 8: when a merged change touches the editor extension, describe what a user of the editor extension will notice, name the setting or command involved, and link the pull request.

@@ -303,6 +303,7 @@ const ENTRIES: readonly RuleEntry[] = [
   { id: 'ai-config-skill-missing-description', idForm: 'hashed', detectors: ['ai-config-skills'], categories: ['ai_config'], defaultSeverity: 'info', scoring: 'hint', agents: SKILL_AGENTS, title: 'Skill frontmatter has no `description`' },
   { id: 'ai-config-skill-empty-description', idForm: 'hashed', detectors: ['ai-config-skills'], categories: ['ai_config'], defaultSeverity: 'info', scoring: 'hint', agents: SKILL_AGENTS, title: 'Skill `description` is too short to trigger reliably' },
   { id: 'ai-config-skill-dead-ref', idForm: 'hashed', detectors: ['ai-config-skills'], categories: ['ai_config'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: SKILL_AGENTS, title: 'Skill references a bundled file that may not exist' },
+  { id: 'ai-config-skill-large-body', idForm: 'hashed', detectors: ['ai-config-skills'], categories: ['ai_config'], defaultSeverity: 'info', scoring: 'hint', agents: SKILL_AGENTS, title: 'Skill body is larger than the Agent Skills specification recommends' },
   { id: 'ai-config-skill-overlap', idForm: 'hashed', detectors: ['ai-config-skills'], categories: ['ai_config'], defaultSeverity: 'info', scoring: 'hint', agents: SKILL_AGENTS, title: 'Several skills share the same trigger description' },
   // skill-supply-chain
   skillSupplyChainRule('remote-exec', 'Skill may download and execute remote code'),
