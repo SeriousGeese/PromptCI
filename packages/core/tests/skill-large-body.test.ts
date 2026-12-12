@@ -51,8 +51,20 @@ describe('skill body size thresholds', () => {
     expect(large(detectSkills(ctx(dir)))).toHaveLength(1);
   });
 
-  it('stays quiet at the recommended size, and does not count the frontmatter', () => {
-    const dir = skillRepo('- a\n'.repeat(SKILL_BODY_MAX_LINES - 1));
+  it('gives a CRLF checkout the same verdict as an LF one', () => {
+    // 500 lines whose LF text sits at the token limit: the carriage returns must not tip it over.
+    const line = 'x'.repeat((SKILL_BODY_MAX_TOKENS * 4) / SKILL_BODY_MAX_LINES - 1);
+    const lf = `${line}\n`.repeat(SKILL_BODY_MAX_LINES);
+    expect(large(detectSkills(ctx(skillRepo(lf))))).toEqual([]);
+    const crlf = makeTempRepo();
+    cleanups.push(crlf);
+    const head = '---\r\nname: demo\r\ndescription: Demo skill. Use when testing the size hint.\r\n---\r\n';
+    writeFile(crlf, '.claude/skills/demo/SKILL.md', head + lf.replace(/\n/g, '\r\n'));
+    expect(large(detectSkills(ctx(crlf)))).toEqual([]);
+  });
+
+  it('stays quiet at exactly the recommended line count, and does not count the frontmatter', () => {
+    const dir = skillRepo('- a\n'.repeat(SKILL_BODY_MAX_LINES));
     expect(large(detectSkills(ctx(dir)))).toEqual([]);
   });
 

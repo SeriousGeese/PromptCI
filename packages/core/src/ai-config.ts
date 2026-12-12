@@ -154,6 +154,7 @@ export type AiConfigFiles = {
   /**
    * Agent Skills audited structurally by the skills detector, in every
    * supported skill location: `.claude/**\/SKILL.md`, `.agents/skills/**`,
+   * each tool's own skills directory (discovery.ts `SKILL_GLOBS`),
    * plugin `skills/*` and marketplace `plugins/*\/skills/*`. Subject to the
    * size/binary guards.
    */

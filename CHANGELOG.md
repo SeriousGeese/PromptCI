@@ -129,9 +129,11 @@ into the GitHub release notes when you publish, then move them under that versio
   `.gemini/skills/`, `.cline/skills/`, `.cursor/skills/`, `.codex/skills/` and `.opencode/skills/`
   at the repository root, the project skill locations the Gemini CLI, Cline, Cursor and OpenCode
   documentation names. Skills there get the frontmatter, description, bundled-file and
-  supply-chain checks, so a repository that uses them may report new findings. Their
-  descriptions are not yet counted toward an agent's always-loaded listing, and the commit-hook
-  `files:` pattern in `.pre-commit-hooks.yaml` now includes them.
+  supply-chain checks, so a repository that uses them may report new findings. Descriptions of
+  `.gemini/skills` skills now count toward Gemini CLI's always-loaded listing, as the load model
+  already described, so a Gemini CLI context total may rise; descriptions in the other four
+  directories are not yet counted toward any agent's listing. The commit-hook `files:` pattern in
+  `.pre-commit-hooks.yaml` now includes all five.
 
 - **New hint: a skill body over the recommended size (`ai-config-skill-large-body`).** A SKILL.md
   whose body is over about 5,000 tokens or 500 lines, the two sizes the Agent Skills specification

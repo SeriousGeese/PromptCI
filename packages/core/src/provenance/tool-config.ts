@@ -259,7 +259,7 @@ export const TOOL_CONFIG_PROVENANCE: readonly CheckProvenance[] = [
       ),
       cite(
         SKILL_DIR_PAGES.clineSkills,
-        'supports',
+        'context',
         'Says to place skill directories in .cline/skills/ (workspace) or ~/.cline/skills/ (global), each a directory containing a SKILL.md, with the instructions level described as under 5k tokens.',
       ),
       cite(
@@ -274,7 +274,7 @@ export const TOOL_CONFIG_PROVENANCE: readonly CheckProvenance[] = [
       ),
     ],
     caveat:
-      'Discovery reads these directories at the repository root only. A skill description there is not yet counted toward any agent\'s always-loaded listing, and `.factory/skills` is not read: no page was read for it. geminicli.com carries a banner (read 2026-11-14): Gemini CLI was replaced by Antigravity CLI on June 18th, 2026 for unpaid-tier and Google One users; a claim about gemini-cli may not hold for the replacement.',
+      'Discovery reads these directories at the repository root only. A `.gemini/skills` description counts toward Gemini CLI\'s always-loaded listing; descriptions in the other four directories are not yet counted toward any agent\'s listing. The Cursor claims, `.codex/skills` included, rest on one page whose address redirected to another product\'s documentation when read, so a person should re-read it. `.factory/skills` is not read: no page was read for it. geminicli.com carries a banner (read 2026-11-14): Gemini CLI was replaced by Antigravity CLI on June 18th, 2026 for unpaid-tier and Google One users; a claim about gemini-cli may not hold for the replacement.',
     lastVerified: VERIFIED_1212,
   },
 

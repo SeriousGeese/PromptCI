@@ -1,8 +1,10 @@
 /**
  * Skills Detector (issue #23)
  *
- * Audits Agent Skills — `SKILL.md` files under `.claude/`, `.agents/skills/`
- * and plugin `skills/<name>/` directories — against filesystem reality:
+ * Audits Agent Skills — `SKILL.md` files under `.claude/`, `.agents/skills/`,
+ * each tool's own skills directory (`.gemini/skills/`, `.cline/skills/`,
+ * `.cursor/skills/`, `.codex/skills/`, `.opencode/skills/`) and plugin
+ * `skills/<name>/` directories — against filesystem reality:
  *
  *  - Frontmatter validity: closed and parseable. Every field is optional for
  *    Claude Code (`name` defaults to the directory name, `description` to the
@@ -408,7 +410,10 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
     issues.push(...skillStructureIssues(filePath, content, fm));
 
     // Body size (advice from the specification, not a limit any tool enforces).
-    const sizeLines = content.split('\n');
+    // Lines as an editor counts them: CRLF and LF checkouts agree, a BOM and the
+    // newline that ends the file add nothing.
+    const sizeLines = content.replace(/^\uFEFF/, '').split(/\r?\n/);
+    if (sizeLines.length > 1 && sizeLines[sizeLines.length - 1] === '') sizeLines.pop();
     const bodyStart = fm.present && fm.fenceEndLine > 0 ? fm.fenceEndLine : 0;
     const bodyLineCount = sizeLines.length - bodyStart;
     const bodyTokens = estimateTokens(sizeLines.slice(bodyStart).join('\n').length);
