@@ -147,10 +147,23 @@ type SarifLog = {
   runs: Array<{
     tool: { driver: { name: string; version: string; informationUri: string; rules: SarifRule[] } };
     results: SarifResult[];
-    /** #460: the report's `checks` block (applicable count, checks turned off, severities changed). */
-    properties?: { checks: ReportChecks };
+    /**
+     * #460: the report's `checks` block (applicable count, checks turned off, severities changed).
+     * #491: a deferral lists `findingCount` in place of its findings, which are results of this run.
+     */
+    properties?: { checks: SarifChecks };
   }>;
 };
+
+type DeferredCheck = NonNullable<ReportChecks['deferred']>[number];
+type SarifChecks = Omit<ReportChecks, 'deferred'> & {
+  deferred?: Array<Omit<DeferredCheck, 'findings'> & { findingCount: number }>;
+};
+
+/** #491: the justification on a result whose check is deferred: the end date and the reason from the config. */
+function deferredJustification(entry: DeferredCheck): string {
+  return `Deferred until ${entry.until} by \`checks\` in the scan configuration. Reason: ${entry.reason}`;
+}
 
 /**
  * Suppressed findings are included rather than omitted (pcic-aq2f judgment
@@ -338,7 +351,7 @@ function buildResult(
   rel: (p: string) => string | null,
   rawFingerprintWithSuffix: string,
   ruleIndex: number,
-  suppressed: boolean,
+  suppressed: string | undefined,
   fallbackAbsPath: string | undefined,
 ): SarifResult {
   const { locations, usedFallback } = buildLocations(issue, rel, fallbackAbsPath);
@@ -357,8 +370,8 @@ function buildResult(
     locations,
     partialFingerprints: { 'promptci/v1': rawFingerprintWithSuffix },
   };
-  if (suppressed) {
-    result.suppressions = [{ kind: 'external', justification: SUPPRESSED_JUSTIFICATION }];
+  if (suppressed !== undefined) {
+    result.suppressions = [{ kind: 'external', justification: suppressed }];
   }
   return result;
 }
@@ -391,6 +404,13 @@ function primaryInstructionFile(report: ScanReport): string | undefined {
   return (primary ?? scanned[0])?.path;
 }
 
+/** The `checks` block as SARIF carries it: a deferral's findings are results, so only their count is kept here. */
+function sarifChecks(checks: ReportChecks): SarifChecks {
+  const { deferred, ...rest } = checks;
+  if (deferred === undefined) return rest;
+  return { ...rest, deferred: deferred.map(({ findings, ...entry }) => ({ ...entry, findingCount: findings.length })) };
+}
+
 /**
  * Serialize a ScanReport to a SARIF 2.1.0 log.
  *
@@ -398,8 +418,9 @@ function primaryInstructionFile(report: ScanReport): string | undefined {
  * value) rather than read from a package.json here, so this module stays
  * decoupled from any particular package's on-disk layout.
  *
- * Active issues and suppressed issues are both included (suppressed ones
- * carry a `suppressions` entry — see SUPPRESSED_JUSTIFICATION above); ruleId
+ * Active issues, suppressed issues and the findings of a deferred check (#491)
+ * are all included (the last two carry a `suppressions` entry, see
+ * SUPPRESSED_JUSTIFICATION and deferredJustification above); ruleId
  * is the issue's `category`, the only detector/category identifier that is
  * both present on every issue and stable across detector refactors.
  */
@@ -407,9 +428,14 @@ export function generateSarifReport(report: ScanReport, toolVersion: string, pre
   const rel = (absPath: string) => toRelativeUri(absPath, report.repoPath);
   const fallbackAbsPath = primaryInstructionFile(report);
 
-  const entries: Array<{ issue: PromptCiIssue; suppressed: boolean }> = [
-    ...report.issues.map((issue) => ({ issue, suppressed: false })),
-    ...(report.suppressedIssues ?? []).map((issue) => ({ issue, suppressed: true })),
+  // `suppressed` is the justification of a result that is marked suppressed.
+  const entries: Array<{ issue: PromptCiIssue; suppressed: string | undefined }> = [
+    ...report.issues.map((issue) => ({ issue, suppressed: undefined })),
+    ...(report.suppressedIssues ?? []).map((issue) => ({ issue, suppressed: SUPPRESSED_JUSTIFICATION })),
+    // #491: a deferred check's findings, marked suppressed with the end date and reason.
+    ...(report.checks?.deferred ?? []).flatMap((entry) =>
+      entry.findings.map((issue) => ({ issue, suppressed: deferredJustification(entry) })),
+    ),
   ];
   entries.sort((a, b) => ordinalCompare(sortKey(a.issue, rel), sortKey(b.issue, rel)));
 
@@ -450,7 +476,7 @@ export function generateSarifReport(report: ScanReport, toolVersion: string, pre
           },
         },
         results,
-        ...(report.checks ? { properties: { checks: report.checks } } : {}),
+        ...(report.checks ? { properties: { checks: sarifChecks(report.checks) } } : {}),
       },
     ],
   };

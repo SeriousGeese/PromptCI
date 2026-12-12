@@ -143,6 +143,18 @@ export { RULE_REGISTRY, SUPPRESSION_DETECTOR_ID, findRule, matchingRules, rulesF
 export type { RuleEntry, RuleIdForm, RuleScoring } from './rule-registry.js';
 export { parseCheckOverrides, applyCheckOverrides, resolveChecks, summarizeChecks, isActionPinEnabled } from './check-overrides.js';
 export type { CheckState, ResolvedCheck, ResolveChecksInput } from './check-overrides.js';
+// #491: time-boxed deferral of a check, judged against a scan date the caller passes.
+export {
+  MAX_DEFERRAL_DAYS,
+  DEFERRAL_NOTICE_DAYS,
+  isSecurityCheck,
+  isScanDate,
+  hasDeferral,
+  splitDeferredFindings,
+  deferralNotes,
+  formatDaysLeft,
+} from './check-overrides.js';
+export type { DeferralState } from './check-overrides.js';
 
 // pcic-k1t3.2: the loader table (what each agent surface loads, with sources and a
 // checked-on date) and the per-agent effective context a scan reports.

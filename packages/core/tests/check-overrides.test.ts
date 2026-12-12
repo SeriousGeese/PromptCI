@@ -65,7 +65,10 @@ describe('parseCheckOverrides', () => {
   });
 
   it('accepts every registry id', () => {
-    const all = Object.fromEntries(RULE_REGISTRY.map((rule) => [rule.id, 'off']));
+    // #491: a security check cannot be "off"; raising it is always allowed.
+    const all = Object.fromEntries(
+      RULE_REGISTRY.map((rule) => [rule.id, rule.categories.includes('security') ? { severity: 'critical' } : 'off']),
+    );
     expect(Object.keys(parseCheckOverrides(all))).toHaveLength(RULE_REGISTRY.length);
   });
 
@@ -78,12 +81,12 @@ describe('parseCheckOverrides', () => {
     ['a detector id that is not a check id', { 'vague-guidance': 'off' }, /unknown check id "vague-guidance"/],
     ['a category', { vague_guidance: 'off' }, /unknown check id "vague_guidance"/],
     ['an inherited object key', JSON.parse('{"__proto__": "off"}'), /unknown check id "__proto__"/],
-    ['"on"', { vague: 'on' }, /^checks\["vague"\] must be "off" or \{ "severity": "info\|warning\|high\|critical" \}$/],
-    ['a bare severity string', { vague: 'warning' }, /^checks\["vague"\] must be "off" or/],
-    ['false', { vague: false }, /^checks\["vague"\] must be "off" or/],
+    ['"on"', { vague: 'on' }, /^checks\["vague"\] must be "off", \{ "severity": "info\|warning\|high\|critical" \} or \{ "defer": \{ "until": "YYYY-MM-DD", "reason": "\.\.\." \} \}$/],
+    ['a bare severity string', { vague: 'warning' }, /^checks\["vague"\] must be "off", /],
+    ['false', { vague: false }, /^checks\["vague"\] must be "off", /],
     ['an unknown severity', { vague: { severity: 'error' } }, /^checks\["vague"\]\.severity must be one of: info, warning, high, critical$/],
     ['a missing severity', { vague: {} }, /^checks\["vague"\]\.severity must be one of/],
-    ['an unknown inner key', { vague: { severity: 'info', scored: true } }, /^checks\["vague"\] has an unknown key "scored" \(allowed: severity\)$/],
+    ['an unknown inner key', { vague: { severity: 'info', scored: true } }, /^checks\["vague"\] has an unknown key "scored" \(allowed: severity, defer\)$/],
   ])('rejects %s', (_label, raw, message) => {
     expect(() => parseCheckOverrides(raw)).toThrow(message);
   });
@@ -233,23 +236,26 @@ describe('scan with checks (examples/fixture-check-overrides)', () => {
   });
 
   it('a disabled check produces no findings and costs no score', async () => {
-    const offIds = ['missing-context', 'vague', 'security-pack']; // registry order
+    const offIds = ['missing-context', 'vague']; // registry order
     const clean = await scan({ repoPath: OVERRIDES });
-    const off = await scan({ repoPath: OVERRIDES, checks: { 'missing-context': 'off', 'security-pack': 'off', vague: 'off' } });
+    const off = await scan({ repoPath: OVERRIDES, checks: { 'missing-context': 'off', vague: 'off' } });
     for (const id of offIds) expect(withRule(off, id)).toEqual([]);
     // Every other finding is reported exactly as before.
     const kept = clean.issues.filter((i) => !offIds.includes(ruleIdOf(i)!));
     expect(off.issues).toEqual(kept);
-    // The score is the score of what is left: the two scored checks no longer cost
-    // anything, and nothing scored remains.
+    // The score is the score of what is left. (Before #491 this test also turned
+    // off security-pack, the other scored check here, and saw 100.)
     expect(clean.healthScore).toBeLessThan(100);
     expect(off.healthScore).toBe(computeHealthScore(kept));
-    expect(off.healthScore).toBe(100);
     const droppedTitles = clean.issues.filter((i) => !kept.includes(i)).map((i) => i.title);
-    expect(droppedTitles).toHaveLength(3);
+    expect(droppedTitles).toHaveLength(2);
     expect(off.topFixes.some((fix) => droppedTitles.includes(fix.title))).toBe(false);
-    expect(off.checks!.applicable).toBe(clean.checks!.applicable - 3);
+    expect(off.checks!.applicable).toBe(clean.checks!.applicable - 2);
     expect(off.checks!.disabled).toEqual(offIds);
+    // #491: the security check in this fixture cannot be turned off this way.
+    await expect(scan({ repoPath: OVERRIDES, checks: { 'security-pack': 'off' } })).rejects.toThrow(
+      'checks["security-pack"] cannot be "off": "security-pack" is a security check.',
+    );
   });
 
   it('a severity override changes the severity, the score and the baseline, and not the scoring status', async () => {
@@ -295,7 +301,8 @@ describe('scan with checks (examples/fixture-check-overrides)', () => {
     expect(md).toContain(`${expected.applicable} checks applied to this repository.`);
     expect(md).toContain('- `missing-context`: off');
     expect(md).toContain('- `dead-ref`: severity `high` (default: `warning`)');
-    expect(md).toContain('- `security-pack`: severity `warning` (default: varies by finding)');
+    // #491: a security check's severity is a floor.
+    expect(md).toContain('- `security-pack`: severity at least `warning` (default: varies by finding)');
   });
 
   it('rejects an id that is not a check, naming it, before scanning', async () => {
@@ -349,7 +356,7 @@ describe('the older keys keep working alongside checks', () => {
     expect(withRule(off, 'vague')).toEqual([]);
   });
 
-  it('actionPinning: true still turns action-pin on; checks can turn it on, re-severity it, or off', async () => {
+  it('actionPinning: true still turns action-pin on; checks can turn it on or raise it, and cannot turn it off', async () => {
     const pins = (report: ScanReport) => withRule(report, 'action-pin').map((i) => i.severity);
     const base = await scan({ repoPath: ACTIONS });
     const legacy = await scan({ repoPath: ACTIONS, actionPinning: true });
@@ -362,8 +369,9 @@ describe('the older keys keep working alongside checks', () => {
     expect(viaChecks.issues).toEqual(legacy.issues);
     const louder = await scan({ repoPath: ACTIONS, checks: { 'action-pin': { severity: 'warning' } } });
     expect(pins(louder)).toEqual(pins(legacy).map(() => 'warning'));
-    const off = await scan({ repoPath: ACTIONS, actionPinning: true, checks: { 'action-pin': 'off' } });
-    expect(stable(off).issues).toEqual(stable(base).issues);
-    expect(off.checks!.disabled).toEqual(['action-pin']);
+    // #491: action-pin is a security check, so "off" is rejected; leaving both keys out keeps it off.
+    await expect(scan({ repoPath: ACTIONS, actionPinning: true, checks: { 'action-pin': 'off' } })).rejects.toThrow(
+      'checks["action-pin"] cannot be "off": "action-pin" is a security check. It is off unless asked for, so removing this key leaves it off.',
+    );
   });
 });

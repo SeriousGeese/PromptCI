@@ -275,7 +275,11 @@ shape.
 **Input: `ScanInput.checks`**, a `CheckOverrides`:
 
 ```ts
-type CheckSetting = 'off' | { severity: 'info' | 'warning' | 'high' | 'critical' };
+type CheckDeferral = { until: string; reason: string }; // until: 'YYYY-MM-DD', UTC
+type CheckSetting =
+  | 'off'
+  | { severity: 'info' | 'warning' | 'high' | 'critical'; defer?: CheckDeferral }
+  | { defer: CheckDeferral };
 type CheckOverrides = Readonly<Record<string, CheckSetting>>; // key: RULE_REGISTRY[n].id
 ```
 
@@ -287,6 +291,38 @@ unchanged. A severity for `action-pin` also turns that opt-in check on, and `"of
 `actionPinning: true`. With `checks` unset or `{}` the findings, score and top fixes are exactly
 what they were without it.
 
+**Security checks (#491).** A registry entry whose `categories` include `security`
+(`isSecurityCheck`) cannot be `"off"`, and a severity below its fixed `defaultSeverity` is rejected;
+both errors name the key and point to `defer`. A severity that is accepted is a floor: a finding is
+reported at the higher of it and the severity the check computed, so it can raise a finding and
+never lower one. This is how an entry whose default is `varies` is handled.
+
+**Deferral and the scan date: `ScanInput.asOf` (#491).** `{ defer: { until, reason } }` sets a check
+aside, security or not, until a date. `reason` must not be blank and `until` must be a real
+`YYYY-MM-DD` date at most 90 days (`MAX_DEFERRAL_DAYS`) after the scan date. Core never reads the
+clock, so the scan date is an input:
+
+```ts
+const report = await scan({
+  repoPath,
+  asOf: '2027-01-15', // the scan date, UTC
+  checks: { 'inline-secret': { defer: { until: '2027-01-31', reason: 'Rotating the key, OPS-12' } } },
+});
+report.checks.deferred; // [{ id: 'inline-secret', until, reason, daysLeft: 16, findings: [...] }]
+```
+
+- `scan` rejects when `checks` defers a check and `asOf` is missing, and when `asOf` is not a real
+  `YYYY-MM-DD` date. `asOf` is not used when nothing is deferred.
+- While `asOf` is on or before `until`, the check's findings are taken out before inline
+  suppression, baseline matching, the score and top fixes, and listed under `checks.deferred`.
+- Once `asOf` is after `until` the deferral has lapsed. That is not an error: the findings are in
+  `issues` as usual and the check is listed under `checks.lapsed`.
+- The same files and the same `asOf` give the same report, apart from `generatedAt`.
+
+`deferralNotes(report.checks)` returns the sentences the Markdown report and the CLI summary print:
+one for each lapsed deferral ("deferral of `<id>` lapsed on `<date>`"), and one for each deferral
+within 14 days (`DEFERRAL_NOTICE_DAYS`) of its end, with the days left.
+
 **Output: `ScanReport.checks`**, a `ReportChecks`, set by every scan and written by
 `generateJsonReport` (as `checks`) and `generateSarifReport` (as `runs[0].properties.checks`):
 
@@ -296,6 +332,13 @@ what they were without it.
 | `applicable` | `number` | Registry entries that are not off and whose `agents` is `all`, includes a detected agent, or that reported a finding in this scan. `action-pin` counts only when turned on. |
 | `disabled` | `string[]` | Registry ids set to `"off"`, in registry order. Empty when none. |
 | `overridden` | `Array<{ id, severity, defaultSeverity }>` | Each severity in effect, in registry order. `defaultSeverity` is the registry's, `varies` included. `vagueGuidanceSeverity: "warning"` is listed here as `vague`. Empty when none. |
+| `asOf` | `string` | The scan date the deferrals were judged against. Present only when `checks` defers a check. |
+| `deferred` | `Array<{ id, until, reason, daysLeft, findings }>` | Each deferral that holds on `asOf`, in registry order, with the findings it set aside (`PromptCiIssue[]`, possibly empty). `daysLeft` is 0 on the last day. Absent when none. |
+| `lapsed` | `Array<{ id, until, reason }>` | Each deferral whose `until` is before `asOf`, in registry order. Absent when none. |
+
+In SARIF a deferred finding is a result with a `suppressions` entry whose justification gives the
+end date and the reason, and `runs[0].properties.checks.deferred[n]` carries `findingCount` in place
+of `findings`.
 
 The field is optional on the type only because a report built before it existed, or by hand, has
 none; the renderers accept such a report.
@@ -314,19 +357,29 @@ const resolved = resolveChecks({
 });
 ```
 
-The MCP server (`packages/mcp`) does not pass `checks` yet.
+The MCP server (`packages/mcp`) does not pass `checks` or `asOf` yet.
 
 | Export | Kind | What it is |
 | --- | --- | --- |
 | `CheckOverrides` | type | The `checks` object: registry id to `CheckSetting`. |
-| `CheckSetting` | type | `'off'` or `{ severity }`. |
+| `CheckSetting` | type | `'off'`, `{ severity }`, `{ defer }` or `{ severity, defer }`. |
+| `CheckDeferral` | type | `{ until, reason }`: a deferral's last day (`YYYY-MM-DD`, UTC) and why. |
 | `ReportChecks` | type | The `checks` block of a `ScanReport`. |
-| `parseCheckOverrides` | value | Validates an unknown value as `CheckOverrides`; throws an `Error` naming the bad key. The optional label starts the message. |
-| `applyCheckOverrides` | value | Applies overrides to a list of findings: drops those of a check that is off, sets the severity of those given one. Returns the input array when there is nothing to apply. |
+| `parseCheckOverrides` | value | Validates an unknown value as `CheckOverrides`; throws an `Error` naming the bad key. The optional label starts the message. With the optional scan date it also rejects an `until` more than 90 days after it. |
+| `applyCheckOverrides` | value | Applies overrides to a list of findings: drops those of a check that is off, sets the severity of those given one (a floor for a security check). Returns the input array when there is nothing to apply. |
+| `splitDeferredFindings` | value | Takes the findings of every check whose deferral holds on a scan date out of a list. Returns `{ issues, deferred }`. |
+| `hasDeferral` | value | Whether a `CheckOverrides` defers any check, so that a scan of it needs `asOf`. |
+| `isSecurityCheck` | value | Whether a `RuleEntry` lists the `security` category. |
+| `isScanDate` | value | Whether a value is a real calendar date written `YYYY-MM-DD`. |
+| `deferralNotes` | value | The sentences to show for a report's lapsed deferrals and those about to end. |
+| `formatDaysLeft` | value | `3 days left`, `1 day left` or `ends today`, from a `daysLeft` count. |
+| `MAX_DEFERRAL_DAYS` | value | `90`: the longest a deferral may run after the scan date. |
+| `DEFERRAL_NOTICE_DAYS` | value | `14`: from this many days before a deferral ends, reports say how many days are left. |
+| `DeferralState` | type | A `CheckDeferral` judged against a scan date: adds `daysLeft` and `active`. |
 | `resolveChecks` | value | Every registry entry with its state (`CheckState`) and any severity in effect, from the overrides, the older keys and the detected agents. |
 | `summarizeChecks` | value | The `ReportChecks` for the same input. What `scan` puts in the report. |
 | `isActionPinEnabled` | value | Whether the opt-in `action-pin` check runs, given `checks` and `actionPinning`. |
-| `ResolvedCheck` | type | One row of `resolveChecks`: the rule, its state, and the severity in effect with the key that set it. |
+| `ResolvedCheck` | type | One row of `resolveChecks`: the rule, its state, the severity in effect with the key that set it, and its deferral if it has one. |
 | `ResolveChecksInput` | type | What `resolveChecks` and `summarizeChecks` take. |
 | `CheckState` | type | `on`, `off`, `off-by-default` or `no-agent`. |
 | `AgentId` | type | An agent's id (`claude-code`, `codex`, `cursor`, ...), as in `ReportChecks.detectedAgents` and `RuleEntry.agents`. |
