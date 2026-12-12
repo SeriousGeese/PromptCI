@@ -219,19 +219,48 @@ meaning changes, because labels and users' baselines match on ids.
 
 ## Keeping checks on the model
 
-A test (`load-model-boundary-410.test.ts`) enforces the boundary. It lists the detector modules
-that #410 migrated, then fails if any of them, outside comments:
+A test (`load-model-boundary-410.test.ts`) enforces the boundary. It covers every module that
+`detectors.ts` registers, the framework packs included (#441), and fails if one of them, outside
+comments:
 
 - imports `fs`;
-- calls `readLinkStub`, `linkStubTarget` or `gitSymlinks` (the read layer's job); or
+- calls `readLinkStub`, `linkStubTarget` or `gitSymlinks` (the read layer's job);
+- calls `readTextWithinRoot`, which reads a file from disk by path; or
 - reads `aliasOf` or `realRelativePath` itself instead of `isLinkedName`, `textSource` or
   `resolveLoaded`.
 
 A lint-style scan of the source is enough, because detectors are pure functions of their
 inputs. It does not try to prove that every `content` read is of a file the model handed over;
-the migrated modules take their files from the model or from the scan's file list. The list
-grows as more checks migrate (agent-practices, context-bloat, duplicates and effective-context so far); #411 and #412 can add
-their detectors when they move.
+the listed modules take their files from the model or from the scan's file list. Reading other
+repository files through `RepoTree` is inside the boundary.
+
+Each registered module is in one list in the test, and a new detector module fails the test
+until it is listed:
+
+- `MIGRATED`: no lookups of its own.
+- `LEGITIMATE`: reads repository data that is not instruction text, with the lookups it is
+  allowed and a one-line reason. These are custom-rules (its config file), dependency-staleness
+  (manifests, tsconfig, Deno and pnpm workspace files), the hooks-settings and MCP checks (JSON
+  configuration) and the .NET, JVM, PHP, Ruby and Rust framework packs (their build manifests).
+- `KNOWN_GAPS`: reads instruction text, or a link field, outside the model. Each has a TODO
+  naming its follow-up:
+
+  | Module | What it reads itself | Follow-up |
+  |---|---|---|
+  | `cursor-rules-detector.ts` | `.cursor/rules/*.mdc`, from disk by path | after #441 |
+  | `copilot-instructions-detector.ts` | `.github/instructions/*.instructions.md`, from disk by path; `aliasOf` | after #441 |
+  | `skills-detector.ts` | each `SKILL.md`, from disk by path | after #441 |
+  | `subagents-detector.ts` | `.claude/agents/*.md`, from disk by path | after #441 |
+  | `skill-supply-chain.ts` | every file in a skill bundle by byte range, `SKILL.md` too | after #441 |
+  | `dead-references.ts` | `realRelativePath`, for a link scanned under its own name | #411 |
+
+  A scanned file is size-capped, filtered by `exclude` and read through link stubs, and a direct
+  read is none of these, so each move can change finding ids and is its own PR, measured with
+  `pnpm bench:precision`.
+
+An exception allows the lookups it names and no others, and the test fails when a listed
+exception no longer has them, so the module moves to `MIGRATED`. #412 can add its detectors when
+they move.
 
 ## Measuring
 
