@@ -202,6 +202,11 @@ describe('asks', () => {
     expect(openAsks([post('zach', 'note to self @zach')], 'zach')).toEqual([]);
   });
 
+  it('ask text drops nested and unterminated comments', () => {
+    const [a] = openAsks([post('lead', '@zach pick <!-<!-- x -->- y --> one <!-- open')], 'zach');
+    expect(a.text).not.toMatch(/<!--|-->/);
+  });
+
   it('asks addressed to someone else are not mine', () => {
     expect(openAsks([post('lead', ask('aaaaaaaa', 'dave'))], 'zach')).toEqual([]);
   });

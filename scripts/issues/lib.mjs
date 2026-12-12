@@ -361,6 +361,12 @@ export function openAsks(posts, login) {
   return out;
 }
 
+/** The ask's visible text: markers and HTML comments removed until none remain (nested ones too). */
 function askText(body) {
-  return String(body).replace(ASK_RE, '').replace(/<!--[\s\S]*?-->/g, '').trim();
+  let text = String(body).replace(ASK_RE, '');
+  for (let prev; prev !== text; ) {
+    prev = text;
+    text = text.replace(/<!--[\s\S]*?-->/g, '');
+  }
+  return text.replace(/<!--|-->/g, '').trim();
 }
