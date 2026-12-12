@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  askDoneMarker,
+  askMarker,
+  mentions,
+  openAsks,
   acceptanceOf,
   activeClaims,
   branchMentions,
@@ -161,5 +165,44 @@ describe('acceptance and hand-off', () => {
     expect(md).toContain('TODO(writer)');
     const none = handoffMarkdown({ issues: [issue()], token: 'abcdef12', repo: 'o/r' });
     expect(none).toContain('none written in the issue');
+  });
+});
+
+describe('asks', () => {
+  const post = (author, body, createdAt = '2026-12-11T00:00:00Z') => ({ author, body, createdAt });
+  const ask = (id, to, text = 'Keep or hint?') => `@${to} ${text}\n\n${askMarker(id, to)}`;
+
+  it('mentions: ignores code, quotes, emails and other names', () => {
+    expect(mentions('hey @zach can you look', 'zach')).toBe(true);
+    expect(mentions('hey @Zach.', 'zach')).toBe(true);
+    expect(mentions('`@zach` in code', 'zach')).toBe(false);
+    expect(mentions('```\n@zach\n```', 'zach')).toBe(false);
+    expect(mentions('> @zach said', 'zach')).toBe(false);
+    expect(mentions('mail z@zach.dev', 'zach')).toBe(false);
+    expect(mentions('@zachary', 'zach')).toBe(false);
+    expect(mentions('see org/@zach', 'zach')).toBe(false);
+  });
+
+  it('a marked ask stays open until answered by id, even if the person replies elsewhere', () => {
+    const posts = [post('lead', 'body'), post('lead', ask('aaaaaaaa', 'zach')), post('lead', ask('bbbbbbbb', 'zach')), post('zach', 'Hint it. (aaaaaaaa)')];
+    const open = openAsks(posts, 'zach');
+    expect(open.map((a) => a.id)).toEqual(['bbbbbbbb']);
+    expect(open[0].repliedSince).toBe(true);
+    expect(open[0].text).toBe('@zach Keep or hint?');
+  });
+
+  it('a done marker closes a marked ask whoever posts it', () => {
+    const posts = [post('lead', ask('aaaaaaaa', 'zach')), post('lead', `Answered. ${askDoneMarker('aaaaaaaa')}`)];
+    expect(openAsks(posts, 'zach')).toEqual([]);
+  });
+
+  it('a plain mention is open until the person comments after it', () => {
+    expect(openAsks([post('lead', '@zach thoughts?')], 'zach')).toHaveLength(1);
+    expect(openAsks([post('lead', '@zach thoughts?'), post('zach', 'yes')], 'zach')).toEqual([]);
+    expect(openAsks([post('zach', 'note to self @zach')], 'zach')).toEqual([]);
+  });
+
+  it('asks addressed to someone else are not mine', () => {
+    expect(openAsks([post('lead', ask('aaaaaaaa', 'dave'))], 'zach')).toEqual([]);
   });
 });

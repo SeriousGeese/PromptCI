@@ -22,6 +22,12 @@
 //       Write the next session's prompt skeleton to .handoffs/<date>-issue-<n...>.md.
 //   node scripts/issues.mjs stale [--hours N] [--json]
 //       in-progress or claimed issues with no open PR and no remote branch: claims nobody works.
+//   node scripts/issues.mjs ask <n> --to <login> --why "question"
+//       Ask someone to decide something: posts an @mention comment with an ask id. Prints the id.
+//   node scripts/issues.mjs asks [--for <login>] [--json]
+//       The asks inbox: open issues and PRs with an unanswered ask or @mention for you (or --for).
+//   node scripts/issues.mjs answer <n> --id <id> --why "decision"
+//       Record the answer to an ask on the issue, which closes it in everyone's inbox.
 //
 // Repository: the gh default for this checkout, or --repo owner/name.
 import { execFileSync } from 'node:child_process';
@@ -31,6 +37,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   activeClaims,
+  askDoneMarker,
+  askMarker,
   acceptanceOf,
   claimEvents,
   classify,
@@ -38,6 +46,7 @@ import {
   handoffFileName,
   handoffMarkdown,
   parentProseBlockers,
+  openAsks,
   ownProseBlockers,
   rank,
   sizeHint,
@@ -78,6 +87,10 @@ function parseArgs(argv) {
     else if (a === '--token') opts.token = val();
     else if (a === '--out') opts.out = val();
     else if (a === '--repo') opts.repo = val();
+    else if (a === '--to') opts.to = val();
+    else if (a === '--for') opts.for = val();
+    else if (a === '--why') opts.why = val();
+    else if (a === '--id') opts.id = val();
     else if (a === '-h' || a === '--help') opts.cmd = 'help';
     else throw new Error(`unknown argument ${a}`);
   }
@@ -454,17 +467,94 @@ function cmdStale(opts) {
   return 0;
 }
 
+// ── Asks ─────────────────────────────────────────────────────────────────────────────────────
+
+const LOGIN_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+
+function cmdAsk(opts) {
+  if (opts.nums.length !== 1 || !opts.to || !opts.why) throw new Error('ask needs one issue number, --to <login> and --why "question"');
+  const to = opts.to.replace(/^@/, '');
+  if (!LOGIN_RE.test(to)) throw new Error(`--to ${opts.to} is not a GitHub login`);
+  const repo = repoOf(opts);
+  const id = crypto.randomBytes(4).toString('hex');
+  gh(['issue', 'comment', String(opts.nums[0]), '-R', repo, '--body', `@${to} ${opts.why.trim()}\n\n<sub>Ask \`${id}\`: answer with \`node scripts/issues.mjs answer ${opts.nums[0]} --id ${id} --why "..."\` or \`/asks\`.</sub>\n${askMarker(id, to)}`]);
+  console.log(`#${opts.nums[0]} asked @${to}: id ${id}`);
+  return 0;
+}
+
+function fetchMentioned(repo, login) {
+  const q = `query($q: String!, $after: String) {
+    search(query: $q, type: ISSUE, first: 50, after: $after) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        ... on Issue { __typename number title url body createdAt author { login } comments(last: 100) { nodes { author { login } body createdAt } } }
+        ... on PullRequest { __typename number title url body createdAt author { login } comments(last: 100) { nodes { author { login } body createdAt } } }
+      }
+    }
+  }`;
+  const out = [];
+  let after = null;
+  for (let page = 0; page < 10; page++) {
+    const args = ['api', 'graphql', '-f', `query=${q}`, '-f', `q=repo:${repo} is:open mentions:${login}`];
+    if (after) args.push('-f', `after=${after}`);
+    const res = ghJson(args).data.search;
+    out.push(...res.nodes.filter((n) => n && n.number));
+    if (!res.pageInfo.hasNextPage) break;
+    after = res.pageInfo.endCursor;
+  }
+  return out;
+}
+
+function cmdAsks(opts) {
+  const repo = repoOf(opts);
+  const login = (opts.for ?? gh(['api', 'user', '--jq', '.login']).trim()).replace(/^@/, '');
+  if (!LOGIN_RE.test(login)) throw new Error(`--for ${opts.for} is not a GitHub login`);
+  const rows = [];
+  for (const n of fetchMentioned(repo, login)) {
+    const posts = [
+      { author: n.author?.login ?? '', body: n.body ?? '', createdAt: n.createdAt },
+      ...n.comments.nodes.map((c) => ({ author: c.author?.login ?? '', body: c.body, createdAt: c.createdAt })),
+    ];
+    for (const a of openAsks(posts, login)) rows.push({ number: n.number, kind: n.__typename === 'PullRequest' ? 'PR' : 'issue', title: n.title, url: n.url, ...a });
+  }
+  rows.sort((x, y) => x.at.localeCompare(y.at));
+  if (opts.json) {
+    console.log(JSON.stringify(rows, null, 2));
+    return 0;
+  }
+  if (!rows.length) {
+    console.log(`No open asks for @${login} in ${repo}. All clear.`);
+    return 0;
+  }
+  console.log(`${rows.length} open ask(s) for @${login} in ${repo}, oldest first:`);
+  for (const r of rows) {
+    const tag = r.id ? `ask ${r.id}` : 'mention';
+    console.log(`\n#${r.number} (${r.kind}) ${r.title}\n  ${tag} from ${r.from || '?'} ${r.at.slice(0, 10)}${r.repliedSince ? ' | you replied since, but not to this id' : ''}`);
+    console.log(indent(clip(r.text, 600)));
+  }
+  return 0;
+}
+
+function cmdAnswer(opts) {
+  if (opts.nums.length !== 1 || !opts.id || !opts.why) throw new Error('answer needs one issue number, --id <id> and --why "decision"');
+  if (!/^[0-9a-f]{8}$/.test(opts.id)) throw new Error('--id must be the 8-hex ask id');
+  const repo = repoOf(opts);
+  gh(['issue', 'comment', String(opts.nums[0]), '-R', repo, '--body', `**Answer to ask \`${opts.id}\`:** ${opts.why.trim()}\n${askDoneMarker(opts.id)}`]);
+  console.log(`#${opts.nums[0]} answered ask ${opts.id}`);
+  return 0;
+}
+
 const HELP = fs
   .readFileSync(fileURLToPath(import.meta.url), 'utf8')
   .split('\n')
-  .filter((l) => l.startsWith('//'))
-  .slice(0, 28)
+  .slice(1)
+  .filter((l, i, all) => all.slice(0, i + 1).every((x) => x.startsWith('//')))
   .map((l) => l.replace(/^\/\/ ?/, ''))
   .join('\n');
 
 function main() {
   const opts = parseArgs(process.argv.slice(2));
-  const commands = { ready: cmdReady, show: cmdShow, tree: cmdTree, check: cmdCheck, claim: cmdClaim, release: cmdRelease, handoff: cmdHandoff, stale: cmdStale };
+  const commands = { ready: cmdReady, show: cmdShow, tree: cmdTree, check: cmdCheck, claim: cmdClaim, release: cmdRelease, handoff: cmdHandoff, stale: cmdStale, ask: cmdAsk, asks: cmdAsks, answer: cmdAnswer };
   if (!opts.cmd || opts.cmd === 'help' || !commands[opts.cmd]) {
     console.log(HELP);
     return opts.cmd && opts.cmd !== 'help' ? 2 : 0;
