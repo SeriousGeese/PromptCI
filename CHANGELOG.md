@@ -58,7 +58,8 @@ into the GitHub release notes when you publish, then move them under that versio
     name, so a dead `applyTo` glob or an unclosed frontmatter block in it is reported for the first
     time. The same holds on a checkout without symlink support, where git writes the link as a
     small file holding its target. A link to a file the scan already reads is still judged once,
-    under the real file.
+    under the real file. A link whose target is missing or outside the repository is not
+    judged, as before.
   - A finding on such a linked name, and on a linked Copilot prompt, chat mode or agent file, now
     ends its recommendation with where the text lives, since that is the file to edit.
   - A file under `.github/instructions/` inside a directory named `bin`, `obj`, `Library` or `Temp`

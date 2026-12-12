@@ -22,6 +22,10 @@
  * same files as every other one: size-capped, `exclude`-filtered, and a link
  * read as the file it names. A name that is a link to a file the scan judges
  * already is not in `context.files` and is not judged a second time.
+ * A link stub the read layer could not resolve (its target is missing or leaves
+ * the repository) is nobody's instruction file and is not judged: the scan
+ * keeps it as a one-line file, and config discovery (`context.aiConfig`), which
+ * lists no link stub, is what tells it from a file that holds its own text.
  *
  * Deterministic and offline; findings are cautiously worded.
  */
@@ -112,10 +116,14 @@ function linkNote(file: InstructionFile): string {
 export function detectCopilotInstructions(context: RepoContext): PromptCiIssue[] {
   const issues: PromptCiIssue[] = [];
   // The scanned path-specific files, in path order (the order discovery listed them in).
+  // Config discovery lists the files that hold their own text and leaves every link stub out.
+  // A scanned name that is neither listed nor a link read as its target is a stub left as it
+  // was (dangling, or pointing out of the repository): its one line is a path, not instructions.
+  const ownText = new Set(context.aiConfig.copilotInstructions);
   const files = context.files
     .filter((file) => file.fileType === 'copilot')
     .map((file) => ({ file, filePath: repoPath(context, file) }))
-    .filter(({ filePath }) => INSTRUCTIONS_FILE_RE.test(filePath))
+    .filter(({ file, filePath }) => INSTRUCTIONS_FILE_RE.test(filePath) && (isLinkedName(file) || ownText.has(filePath)))
     .sort((a, b) => (a.filePath < b.filePath ? -1 : a.filePath > b.filePath ? 1 : 0));
 
   // TWO repo walks shared across every glob test, built lazily so repos with no

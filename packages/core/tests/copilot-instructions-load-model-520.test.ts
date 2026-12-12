@@ -5,6 +5,7 @@
  *  - a `.instructions.md` name that is a link (or, on a checkout without link support, a link
  *    stub) to a file outside the scan patterns is judged as the text Copilot reads under it;
  *  - a name that is a link to a file the scan already holds is not judged a second time;
+ *  - a link stub that dangles or leaves the repository is still not judged;
  *  - an excluded or oversized file is still not judged;
  *  - a file under a directory the scan ignores everywhere (`bin`, `obj`, `Library`, `Temp`) is
  *    no longer judged, as no other check reads it.
@@ -87,6 +88,19 @@ describe('Copilot instructions are judged from the scan (#520)', () => {
     const out = await findings(repo);
     expect(out.map((f) => f.files)).toEqual([['.github/instructions/a.instructions.md']]);
     expect(out[0]!.recommendation).not.toContain('is a link');
+  });
+
+  it('does not judge a dangling link stub: its one line is a path, not instructions', async () => {
+    const repo = repoWith({ 'docs/rules/other.md': DEAD }, { [LINK]: '../../docs/rules/missing.md' });
+    const context = await buildRepoContext({ repoPath: repo });
+    // The scan keeps the stub as a file (the read layer leaves a link it cannot resolve as it was).
+    expect(context.files.some((f) => f.relativePath === LINK && f.content === '../../docs/rules/missing.md')).toBe(true);
+    expect(detectCopilotInstructions(context)).toEqual([]);
+  });
+
+  it('does not judge a link stub whose target leaves the repository', async () => {
+    const repo = repoWith({ 'README.md': '# Project\n' }, { [LINK]: '../../../elsewhere/py.md' });
+    expect(await findings(repo)).toEqual([]);
   });
 
   it('leaves a one-line file git tracks as a regular file alone (near miss): it is its own text', async () => {
