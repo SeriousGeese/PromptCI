@@ -482,6 +482,8 @@ function cmdAsk(opts) {
   return 0;
 }
 
+// `involves:` (author, assignee, commenter or mentioned) rather than `mentions:`: the search
+// index can trail a new comment by minutes, and openAsks filters the superset exactly.
 function fetchMentioned(repo, login) {
   const q = `query($q: String!, $after: String) {
     search(query: $q, type: ISSUE, first: 50, after: $after) {
@@ -495,7 +497,7 @@ function fetchMentioned(repo, login) {
   const out = [];
   let after = null;
   for (let page = 0; page < 10; page++) {
-    const args = ['api', 'graphql', '-f', `query=${q}`, '-f', `q=repo:${repo} is:open mentions:${login}`];
+    const args = ['api', 'graphql', '-f', `query=${q}`, '-f', `q=repo:${repo} is:open involves:${login}`];
     if (after) args.push('-f', `after=${after}`);
     const res = ghJson(args).data.search;
     out.push(...res.nodes.filter((n) => n && n.number));
