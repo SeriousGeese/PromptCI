@@ -30,6 +30,25 @@ into the GitHub release notes when you publish, then move them under that versio
   benchmark. For contributors: `cursor-rules-detector.ts` moves from the known gaps to the migrated
   list in `load-model-boundary-410.test.ts`.
 
+- **The subagent check judges the agent files the scan read (#520).** The checks on
+  `.claude/agents/*.md` (frontmatter, `model`, `tools`, near-identical prompts) used to list and
+  read those files themselves. They now judge the scanned files, so they see the same text as
+  every other check. For a repository whose agent files are plain files under the root
+  `.claude/agents/`, nothing changes: same findings, same ids. What changes:
+  - A symlinked agent file (`.claude/agents/reviewer.md -> ../../shared/agents/reviewer.md`) was
+    skipped. It is now judged as the file it points at, and findings name the link. The same holds
+    on a checkout without link support, where the link is a small file holding its target.
+  - A second name for an agent file already scanned is judged once, under the real file's name,
+    and is never reported as a copy of itself.
+  - An agent file under a directory the scan ignores but agent discovery did not (`bin`, `obj`,
+    `Library`, `Temp`, for example `.claude/agents/bin/x.md`) is no longer judged, as it was
+    already absent from the report's file list.
+  - With an `include` that reaches them, a package's own agents (`packages/api/.claude/agents/*.md`)
+    are judged too; the report already listed them as agent files.
+
+  Excluded and oversized agent files were skipped before and still are. No finding changes on the
+  precision benchmark.
+
 - **The load-model boundary test covers every detector (#441).** No change to scan results. For
   contributors: `load-model-boundary-410.test.ts` checked only the four detectors #410 moved onto
   the load model. It now reads the list of detectors from `detectors.ts`, framework packs included,
