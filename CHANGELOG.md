@@ -88,8 +88,9 @@ into the GitHub release notes when you publish, then move them under that versio
   built-in entry cannot be removed or changed. They are validated with the shape rules of the
   built-in tables, and an unknown table, a malformed entry, a key a built-in entry already uses or
   a pattern that does not compile is an error naming it. A finding from an added entry says so in
-  its evidence. Library callers pass the same object as `ScanInput.dataTables`; the entries belong
-  to that one scan. Without `dataTables` a scan reports what it did in 0.5.2 and earlier. See
+  its evidence. `config.schema.json` describes the tables and their entry fields. Library callers
+  pass the same object as `ScanInput.dataTables`; the entries belong to that one scan. Without
+  `dataTables` a scan reports what it did in 0.5.2 and earlier. See
   [Docs/cli-reference.md](Docs/cli-reference.md#datatables-config-key).
 - **Node.js 22.12 or later.** `engines.node` in `@promptci/cli` and `@promptci/core` is now
   `>=22.12`, and `promptci doctor` checks the minor version too. `@promptci/core` loads its built-in

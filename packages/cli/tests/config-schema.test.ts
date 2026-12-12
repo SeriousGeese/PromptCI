@@ -228,6 +228,10 @@ const rates = { inputPerMTok: 3, cacheReadPerMTok: 0.3 };
 /** The scan date the loader judges every deferral in this file against (#491). */
 const AS_OF = '2026-12-12';
 const nearDeferral = { until: '2027-01-31', reason: 'migration in progress' };
+// #464: one well-formed entry of a table that takes a pattern, and of one that does not.
+const phrase = { phrase: 'keep it tidy', signal: 'soft' };
+const oldVersion = { label: 'Acme Platform 2 or earlier', pattern: '\\bacme\\s+platform\\s+v?[12]\\b', flags: 'gi' };
+const tables = (name: string, ...entries: unknown[]) => ({ dataTables: { [name]: entries } });
 
 const CONFIG_CASES: Case[] = [
   { name: 'an empty config', value: {}, verdict: 'valid' },
@@ -246,6 +250,7 @@ const CONFIG_CASES: Case[] = [
       vagueGuidanceSeverity: 'warning',
       actionPinning: true,
       checks: { vague: 'off', 'dead-ref': { severity: 'high' } },
+      dataTables: { 'vague-phrases': [phrase], 'old-version-patterns': [oldVersion] },
       pricing: {
         currency: 'USD',
         defaultModel: 'house-model',
@@ -317,6 +322,33 @@ const CONFIG_CASES: Case[] = [
   { name: 'a fractional sessionsPerMonth', value: { pricing: { sessionsPerMonth: 1.5 } }, verdict: 'invalid' },
   { name: 'sessionsPerMonth of zero', value: { pricing: { sessionsPerMonth: 0 } }, verdict: 'invalid' },
   { name: 'defaultModel as a number', value: { pricing: { defaultModel: 5 } }, verdict: 'invalid' },
+
+  { name: 'an empty dataTables object', value: { dataTables: {} }, verdict: 'valid' },
+  { name: 'a table given no entries', value: tables('vague-phrases'), verdict: 'valid' },
+  { name: 'an entry with a note', value: tables('vague-phrases', { ...phrase, note: 'house style' }), verdict: 'valid' },
+  { name: 'dataTables as an array', value: { dataTables: [] }, verdict: 'invalid' },
+  { name: 'an unknown table', value: tables('vague-phrase', phrase), verdict: 'invalid' },
+  { name: 'a table that takes no added entries', value: tables('claude-code-tools', 'Teleport'), verdict: 'invalid' },
+  { name: 'a table that is not an array', value: { dataTables: { 'vague-phrases': phrase } }, verdict: 'invalid' },
+  { name: 'a table entry that is a string', value: tables('vague-phrases', 'keep it tidy'), verdict: 'invalid' },
+  { name: 'a table entry missing a field', value: tables('vague-phrases', { phrase: 'keep it tidy' }), verdict: 'invalid' },
+  { name: 'a table entry with an unknown field', value: tables('vague-phrases', { ...phrase, weight: 2 }), verdict: 'invalid' },
+  { name: 'a table entry with a value outside its list', value: tables('vague-phrases', { ...phrase, signal: 'loud' }), verdict: 'invalid' },
+  { name: 'a phrase in capitals', value: tables('vague-phrases', { ...phrase, phrase: 'Keep it tidy' }), verdict: 'invalid' },
+  { name: 'an empty pattern in a table entry', value: tables('old-version-patterns', { ...oldVersion, pattern: '' }), verdict: 'invalid' },
+  { name: 'a table entry without flags', value: tables('old-version-patterns', { label: 'a', pattern: 'b' }), verdict: 'invalid' },
+  { name: 'a table entry flag that is not a regex flag', value: tables('old-version-patterns', { ...oldVersion, flags: 'gx' }), verdict: 'invalid' },
+  { name: 'a fractional secret prefix', value: tables('secret-shapes', { id: 'a', kind: 'A', pattern: 'a{20}', flags: 'g', prefix: 1.5 }), verdict: 'invalid' },
+  { name: 'more entries than one table takes', value: tables('vague-phrases', ...Array.from({ length: 501 }, (_, i) => ({ phrase: `tidy ${i}`, signal: 'soft' }))), verdict: 'invalid' },
+
+  // Compiles the pattern, reads its flags against what the detector needs, and compares entries with the built-in ones.
+  { name: 'a table pattern that does not compile', value: tables('old-version-patterns', { ...oldVersion, pattern: '(' }), verdict: 'validator-only' },
+  { name: 'a table pattern without the flag its detector needs', value: tables('old-version-patterns', { ...oldVersion, flags: 'i' }), verdict: 'validator-only' },
+  { name: 'a table pattern that nests unbounded repeats', value: tables('old-version-patterns', { ...oldVersion, pattern: '(a+)+b' }), verdict: 'validator-only' },
+  { name: 'a table entry a built-in entry already has', value: tables('vague-phrases', { phrase: 'best practices', signal: 'soft' }), verdict: 'validator-only' },
+  { name: 'one table entry given twice', value: tables('vague-phrases', phrase, phrase), verdict: 'validator-only' },
+  // The parser compares with toLowerCase(); the schema only knows A to Z.
+  { name: 'a phrase with a capital outside A to Z', value: tables('vague-phrases', { ...phrase, phrase: '\u00c9l\u00e9gant' }), verdict: 'validator-only' },
 
   // Compares two keys: the model must be bundled or a key of pricing.models.
   { name: 'a defaultModel with no price', value: { pricing: { defaultModel: 'no-such-model' } }, verdict: 'validator-only' },

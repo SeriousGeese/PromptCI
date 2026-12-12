@@ -770,6 +770,10 @@ An unknown table, a table that does not take entries, an unknown or missing fiel
 wrong type and a key that a built-in entry or an earlier added entry already uses are all errors.
 One table takes at most 500 added entries.
 
+[`config.schema.json`](#schemas-for-configjson-and-custom-rulesjson) describes the tables and the
+fields of an entry, generated from the same shape rules, so an editor completes them. The scan
+stays the authority for what a schema cannot state: the pattern rules below and the duplicate keys.
+
 A `pattern` is a JavaScript regular expression source and `flags` is its flags, always given (use
 `""` for none). In JSON a backslash is written twice: `"\\bacme\\b"`. A pattern is rejected when it:
 

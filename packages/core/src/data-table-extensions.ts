@@ -387,7 +387,9 @@ export function parseDataTableExtensions(raw: unknown, label = 'dataTables'): Us
 type JsonSchema = Record<string, unknown>;
 
 function fieldSchema(type: TableFieldType): JsonSchema {
-  if (type === 'string' || type === 'lower') return { type: 'string', minLength: 1 };
+  if (type === 'string') return { type: 'string', minLength: 1 };
+  // An editor hint for the common case; the parser compares with toLowerCase(), which covers every script.
+  if (type === 'lower') return { type: 'string', minLength: 1, pattern: '^[^A-Z]*$' };
   if (type === 'flags') return { type: 'string', pattern: REGEX_FLAGS_RE.source };
   if (type === 'boolean') return { type: 'boolean' };
   if (type === 'number') return { type: 'integer', minimum: 0 };
