@@ -269,16 +269,19 @@ export type PromptCiIssue = {
    * set, the baseline/SARIF fingerprint hashes `category` and this key instead
    * of the title, files and evidence, so pinning one action or adding one rule
    * keeps the finding's identity rather than reading as resolved plus new.
-   * Detectors set it on such grouped findings, and on a finding whose evidence
+   * Detectors set it on such grouped findings, on a finding whose evidence
    * states a measurement (a file's size, a count, a similarity), so the same
-   * finding with a different measurement keeps its identity; every other
+   * finding with a different measurement keeps its identity, and on a finding
+   * whose evidence states a line number, so the same finding on another line
+   * keeps its identity (there the key hashes the matched text); every other
    * finding's fingerprint is unchanged.
    */
   fingerprintKey?: string;
   /**
-   * Set with `fingerprintKey` on a finding that releases up to 0.5.2 fingerprinted by
-   * title, files and evidence: a baseline entry or previous report carrying that
-   * fingerprint still matches the finding, so the move to a key shows nothing as new.
+   * Set with `fingerprintKey` on a finding that an earlier release fingerprinted by
+   * title, files and evidence (a measurement up to 0.5.2, a line number up to 0.5.3):
+   * a baseline entry or previous report carrying that fingerprint still matches the
+   * finding, so the move to a key shows nothing as new.
    */
   fingerprintKeySupersedesContent?: boolean;
   /**

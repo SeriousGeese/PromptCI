@@ -56,7 +56,7 @@ export { analyzeContext } from './context-analysis.js';
 export type { ContextAnalysis } from './context-analysis.js';
 export { scan } from './scan.js';
 export { ADDRESSABLE_CATEGORIES, estimateTokens, annotateIssueTokens, computeAddressableTokens } from './token-estimates.js';
-export { computeFingerprint, earlierFingerprints, measurementFingerprint, createBaseline, filterNewIssues, assertValidBaseline, legacyFingerprint } from './baseline.js';
+export { computeFingerprint, earlierFingerprints, measurementFingerprint, lineStableFingerprints, createBaseline, filterNewIssues, assertValidBaseline, legacyFingerprint } from './baseline.js';
 export { applyFixRecipe, resolveSafePath, isRepairable, isOptInRecipe, isScriptRenameRecipe, isOptInMigration, isKnownFileMigration, requiresOptIn, planMirrorImport } from './fix-engine.js';
 export type { MirrorImportPlan } from './fix-engine.js';
 export { subsetImportCaveat } from './mirror-import.js';

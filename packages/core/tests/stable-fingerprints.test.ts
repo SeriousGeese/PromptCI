@@ -52,6 +52,11 @@ function prose(title: string, chars: number): string {
   return text;
 }
 
+/** #492's keys. #504's line-number keys set `fingerprintKeySupersedesContent` too (line-stable-fingerprints.test.ts). */
+const MEASUREMENT_KEY_RE = /^(?:context-bloat-|custom-rule-required-|missing-context:|subagent-dup-prompt:|security-pack-unignored-dirs:)/;
+const isMeasured = (issue: PromptCiIssue): boolean =>
+  issue.fingerprintKeySupersedesContent === true && MEASUREMENT_KEY_RE.test(issue.fingerprintKey ?? '');
+
 const keyStarts = (prefix: string) => (issue: PromptCiIssue) => issue.fingerprintKey?.startsWith(prefix) === true;
 
 describe('a size finding keeps its fingerprint while the file stays past the same threshold', () => {
@@ -88,7 +93,7 @@ describe('a size finding keeps its fingerprint while the file stays past the sam
   it('the always-loaded total and the Codex chain limit', async () => {
     const root = repoFrom({ 'AGENTS.md': prose('Ledger', 34_000) });
     const before = await scan({ repoPath: root });
-    expect(before.issues.filter((i) => i.fingerprintKeySupersedesContent).map((i) => i.fingerprintKey).sort()).toEqual([
+    expect(before.issues.filter(isMeasured).map((i) => i.fingerprintKey).sort()).toEqual([
       'context-bloat-codex-limit:AGENTS.md',
       'context-bloat-file:AGENTS.md:high',
       'context-bloat-total:warning',
@@ -185,11 +190,11 @@ describe('a baseline written by 0.5.1 still matches', () => {
       assertValidBaseline(baseline);
       const repoPath = path.join(EXAMPLES, fixture);
       const report = await scan({ ...options, repoPath });
-      const measured = report.issues.filter((i) => i.fingerprintKeySupersedesContent === true);
+      const measured = report.issues.filter(isMeasured);
       expect(measured.map((i) => i.fingerprintKey).sort()).toEqual(EXPECTED[fixture]);
 
       const { newIssues } = filterNewIssues(report.issues, baseline, repoPath);
-      expect(newIssues.filter((i) => i.fingerprintKeySupersedesContent === true).map((i) => `${i.id} ${i.title}`)).toEqual([]);
+      expect(newIssues.filter(isMeasured).map((i) => `${i.id} ${i.title}`)).toEqual([]);
 
       // 0.5.1 wrote the content fingerprint, never the key: the match is the earlier one.
       const written = new Set(baseline.map((entry) => entry.fingerprint));

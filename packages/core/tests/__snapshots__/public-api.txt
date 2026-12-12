@@ -252,6 +252,7 @@ value isSecurityCheck
 value isSeparatelyAuditedFileType
 value isWithinRoot
 value legacyFingerprint
+value lineStableFingerprints
 value loadCustomRules
 value loaderRow
 value loaderTableDateProblems
