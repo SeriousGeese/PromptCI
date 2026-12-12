@@ -1,0 +1,20 @@
+# Hook for the pre-commit framework (https://pre-commit.com). See "Pre-commit hooks" in
+# Docs/cli-reference.md for the snippet a consumer adds, and for Husky, Lefthook and plain git hooks.
+#
+# pre-commit cannot build the CLI from this repository: the root package is a private pnpm
+# workspace with no executable, and npm cannot install the workspace packages. So the hook
+# installs the PUBLISHED @promptci/cli as an additional dependency, pinned.
+- id: promptci
+  name: PromptCI instruction health
+  description: Blocks a commit that adds an instruction regression (a lower health score or a new finding).
+  entry: promptci review-diff
+  args: [--working-tree, --fail-on-regression]
+  language: node
+  # Keep in sync with packages/cli/package.json on every release, like action.yml's cli_version
+  # (packages/cli/tests/pre-commit-hooks.test.ts holds the two together).
+  additional_dependencies: ['@promptci/cli@0.5.1']
+  # Instruction files, agent config and manifests: commitHookFilesPattern() in @promptci/core,
+  # derived from the scanner's own discovery lists. The same test fails when this line is stale.
+  files: '^(AGENT\.md|\.cursorrules|\.windsurfrules|\.windsurf/rules/[^/]*\.md|\.devin/rules/[^/]*\.md|\.devin/global_rules\.md|\.kiro/steering/[^/]*\.md|\.roo/rules/(.*/)?[^/]*\.(md|mdc|txt)|\.roo/rules-[^/]*/(.*/)?[^/]*\.(md|mdc|txt)|\.roorules|\.amazonq/rules/[^/]*\.md|\.junie/playbook\.md|\.junie/rules/[^/]*\.md|\.junie/guidelines\.md|\.junie/guidelines/(.*/)?[^/]*\.md|\.clinerules|\.clinerules/(.*/)?[^/]*\.md|SOUL\.md|USER\.md|TOOLS\.md|\.cursor/rules/.*|\.github/copilot-instructions\.md|\.github/instructions/(.*/)?[^/]*\.md|\.github/prompts/(.*/)?[^/]*\.prompt\.md|\.github/chatmodes/[^/]*\.chatmode\.md|\.github/agents/[^/]*\.agent\.md|README\.md|QA\.md|CONTRIBUTING\.md|ARCHITECTURE\.md|DEVELOPMENT\.md|CODING_STANDARDS\.md|CONVENTIONS\.md|GUIDELINES\.md|ai/(.*/)?[^/]*\.md|ai-instructions/(.*/)?[^/]*\.md|prompts/(.*/)?[^/]*\.md|system-prompts/(.*/)?[^/]*\.md|(.*/)?CLAUDE\.md|(.*/)?CLAUDE\.local\.md|(.*/)?AGENTS\.md|(.*/)?AGENTS\.override\.md|(.*/)?GEMINI\.md|\.mcp\.json|\.claude/.*|\.agents/skills/.*|skills/[^/]*/.*|plugins/[^/]*/skills/[^/]*/.*|\.promptci/config\.json|\.promptci/custom-rules\.json|pyproject\.toml|requirements\.txt|Cargo\.toml|pnpm-workspace\.yaml|[^/]*\.csproj|(.*/)?package\.json|(.*/)?GNUmakefile|(.*/)?makefile|(.*/)?Makefile|(.*/)?tsconfig\.json|(.*/)?jsconfig\.json|(.*/)?deno\.json|(.*/)?deno\.jsonc|(.*/)?\.gitignore|\.roorules-[A-Za-z0-9_-]+)$'
+  pass_filenames: false
+  require_serial: true

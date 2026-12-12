@@ -150,6 +150,25 @@ introduces no regression can still sit above the severity threshold. The action 
 pinned CLI version; override it with the `cli_version` input (`'latest'` to always take the
 newest release).
 
+## Pre-commit
+
+Catch a regression before the commit instead of on the pull request. With the
+[pre-commit](https://pre-commit.com) framework, add this under `repos:` in your pre-commit
+config:
+
+```yaml
+  - repo: https://github.com/SeriousGeese/PromptCI
+    rev: v0.5.1
+    hooks:
+      - id: promptci
+```
+
+The hook runs `promptci review-diff --working-tree --fail-on-regression`, and only when a commit
+touches instruction files, agent config or manifests. For Husky, Lefthook or a plain git hook,
+`npx @promptci/cli init --pre-commit` detects which one you use and prints the snippet to add
+(it writes nothing). All four are in
+[Docs/cli-reference.md](Docs/cli-reference.md#pre-commit-hooks).
+
 Or run the CLI directly:
 
 ```bash

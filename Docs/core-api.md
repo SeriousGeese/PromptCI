@@ -62,6 +62,7 @@ Run a scan, or build the context and run the detectors yourself.
 | `ScanPathEntry` | type | One inventory entry for `selectScanPaths`. |
 | `SelectScanPathsOptions` | type | Options for `selectScanPaths`. |
 | `SelectScanPathsResult` | type | Result of `selectScanPaths`. |
+| `commitHookFilesPattern` | value | A regular expression (Python `re` and POSIX ERE) matching the files whose change makes a commit hook worth running. |
 | `detectProjectType` | value | Detects the project type of a repository. |
 | `PROJECT_TYPES` | value | Every `ProjectType` value. |
 | `ProjectType` | type | A project type (`typescript`, `python`, `go`, ...). |

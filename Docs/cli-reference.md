@@ -83,6 +83,7 @@ promptci doctor --checks                    # detected agents, the checks that a
 
 # Setup
 promptci init                               # create .promptci/config.json and add the .promptci/ ignore rules
+promptci init --pre-commit                  # print the commit hook snippet for your hook manager; writes nothing
 
 # Shell completion (prints a script; writes nothing, no network)
 promptci completion <shell>                 # bash, zsh, fish or powershell (see below for the profile line)
@@ -377,6 +378,79 @@ The script is static. The shell never runs `promptci` when you press tab, and va
 on your repository (finding ids, model names from your config) are not completed. Printing it
 writes no files, makes no network request and skips the new-version notice. An unknown shell name
 exits 1 and lists the supported ones.
+
+## Pre-commit hooks
+
+A commit hook catches an instruction regression before the commit exists, which is cheaper than a
+failed pull request. Every variant below runs the same check,
+`promptci review-diff --working-tree --fail-on-regression`, and only when the commit stages an
+instruction file, agent config or a manifest. Other commits skip it.
+
+`promptci init --pre-commit` looks for the hook manager your repository uses (the
+[pre-commit](https://pre-commit.com) framework, Husky, Lefthook, or a plain git hook) and prints
+the snippet for it, pinned to the version of the CLI you ran. It prints one snippet per manager
+when it finds several, and the plain git hook when it finds none. It writes nothing, reads only
+local files and makes no network request; adding the snippet is up to you.
+
+**pre-commit framework.** Add under `repos:` in `.pre-commit-config.yaml`:
+
+```yaml
+  - repo: https://github.com/SeriousGeese/PromptCI
+    rev: v0.5.1
+    hooks:
+      - id: promptci
+```
+
+The framework installs the pinned `@promptci/cli` into its own Node environment (Node 22 or
+later), so nothing has to be installed in your project. The file filter is part of the hook.
+
+**Husky.** Add to `.husky/pre-commit`:
+
+```sh
+if git diff --cached --name-only | grep -qE '^(AGENT\.md|\.cursorrules|\.windsurfrules|\.windsurf/rules/[^/]*\.md|\.devin/rules/[^/]*\.md|\.devin/global_rules\.md|\.kiro/steering/[^/]*\.md|\.roo/rules/(.*/)?[^/]*\.(md|mdc|txt)|\.roo/rules-[^/]*/(.*/)?[^/]*\.(md|mdc|txt)|\.roorules|\.amazonq/rules/[^/]*\.md|\.junie/playbook\.md|\.junie/rules/[^/]*\.md|\.junie/guidelines\.md|\.junie/guidelines/(.*/)?[^/]*\.md|\.clinerules|\.clinerules/(.*/)?[^/]*\.md|SOUL\.md|USER\.md|TOOLS\.md|\.cursor/rules/.*|\.github/copilot-instructions\.md|\.github/instructions/(.*/)?[^/]*\.md|\.github/prompts/(.*/)?[^/]*\.prompt\.md|\.github/chatmodes/[^/]*\.chatmode\.md|\.github/agents/[^/]*\.agent\.md|README\.md|QA\.md|CONTRIBUTING\.md|ARCHITECTURE\.md|DEVELOPMENT\.md|CODING_STANDARDS\.md|CONVENTIONS\.md|GUIDELINES\.md|ai/(.*/)?[^/]*\.md|ai-instructions/(.*/)?[^/]*\.md|prompts/(.*/)?[^/]*\.md|system-prompts/(.*/)?[^/]*\.md|(.*/)?CLAUDE\.md|(.*/)?CLAUDE\.local\.md|(.*/)?AGENTS\.md|(.*/)?AGENTS\.override\.md|(.*/)?GEMINI\.md|\.mcp\.json|\.claude/.*|\.agents/skills/.*|skills/[^/]*/.*|plugins/[^/]*/skills/[^/]*/.*|\.promptci/config\.json|\.promptci/custom-rules\.json|pyproject\.toml|requirements\.txt|Cargo\.toml|pnpm-workspace\.yaml|[^/]*\.csproj|(.*/)?package\.json|(.*/)?GNUmakefile|(.*/)?makefile|(.*/)?Makefile|(.*/)?tsconfig\.json|(.*/)?jsconfig\.json|(.*/)?deno\.json|(.*/)?deno\.jsonc|(.*/)?\.gitignore|\.roorules-[A-Za-z0-9_-]+)$'; then
+  npx --yes @promptci/cli@0.5.1 review-diff --working-tree --fail-on-regression || exit 1
+fi
+```
+
+**Lefthook.** Add to `lefthook.yml`:
+
+```yaml
+pre-commit:
+  commands:
+    promptci:
+      run: |
+        if git diff --cached --name-only | grep -qE '^(AGENT\.md|\.cursorrules|\.windsurfrules|\.windsurf/rules/[^/]*\.md|\.devin/rules/[^/]*\.md|\.devin/global_rules\.md|\.kiro/steering/[^/]*\.md|\.roo/rules/(.*/)?[^/]*\.(md|mdc|txt)|\.roo/rules-[^/]*/(.*/)?[^/]*\.(md|mdc|txt)|\.roorules|\.amazonq/rules/[^/]*\.md|\.junie/playbook\.md|\.junie/rules/[^/]*\.md|\.junie/guidelines\.md|\.junie/guidelines/(.*/)?[^/]*\.md|\.clinerules|\.clinerules/(.*/)?[^/]*\.md|SOUL\.md|USER\.md|TOOLS\.md|\.cursor/rules/.*|\.github/copilot-instructions\.md|\.github/instructions/(.*/)?[^/]*\.md|\.github/prompts/(.*/)?[^/]*\.prompt\.md|\.github/chatmodes/[^/]*\.chatmode\.md|\.github/agents/[^/]*\.agent\.md|README\.md|QA\.md|CONTRIBUTING\.md|ARCHITECTURE\.md|DEVELOPMENT\.md|CODING_STANDARDS\.md|CONVENTIONS\.md|GUIDELINES\.md|ai/(.*/)?[^/]*\.md|ai-instructions/(.*/)?[^/]*\.md|prompts/(.*/)?[^/]*\.md|system-prompts/(.*/)?[^/]*\.md|(.*/)?CLAUDE\.md|(.*/)?CLAUDE\.local\.md|(.*/)?AGENTS\.md|(.*/)?AGENTS\.override\.md|(.*/)?GEMINI\.md|\.mcp\.json|\.claude/.*|\.agents/skills/.*|skills/[^/]*/.*|plugins/[^/]*/skills/[^/]*/.*|\.promptci/config\.json|\.promptci/custom-rules\.json|pyproject\.toml|requirements\.txt|Cargo\.toml|pnpm-workspace\.yaml|[^/]*\.csproj|(.*/)?package\.json|(.*/)?GNUmakefile|(.*/)?makefile|(.*/)?Makefile|(.*/)?tsconfig\.json|(.*/)?jsconfig\.json|(.*/)?deno\.json|(.*/)?deno\.jsonc|(.*/)?\.gitignore|\.roorules-[A-Za-z0-9_-]+)$'; then
+          npx --yes @promptci/cli@0.5.1 review-diff --working-tree --fail-on-regression || exit 1
+        fi
+```
+
+**Plain git hook.** Save as `.git/hooks/pre-commit` (or the `pre-commit` file in your
+`core.hooksPath` directory) and make it executable with `chmod +x`:
+
+```sh
+#!/bin/sh
+if git diff --cached --name-only | grep -qE '^(AGENT\.md|\.cursorrules|\.windsurfrules|\.windsurf/rules/[^/]*\.md|\.devin/rules/[^/]*\.md|\.devin/global_rules\.md|\.kiro/steering/[^/]*\.md|\.roo/rules/(.*/)?[^/]*\.(md|mdc|txt)|\.roo/rules-[^/]*/(.*/)?[^/]*\.(md|mdc|txt)|\.roorules|\.amazonq/rules/[^/]*\.md|\.junie/playbook\.md|\.junie/rules/[^/]*\.md|\.junie/guidelines\.md|\.junie/guidelines/(.*/)?[^/]*\.md|\.clinerules|\.clinerules/(.*/)?[^/]*\.md|SOUL\.md|USER\.md|TOOLS\.md|\.cursor/rules/.*|\.github/copilot-instructions\.md|\.github/instructions/(.*/)?[^/]*\.md|\.github/prompts/(.*/)?[^/]*\.prompt\.md|\.github/chatmodes/[^/]*\.chatmode\.md|\.github/agents/[^/]*\.agent\.md|README\.md|QA\.md|CONTRIBUTING\.md|ARCHITECTURE\.md|DEVELOPMENT\.md|CODING_STANDARDS\.md|CONVENTIONS\.md|GUIDELINES\.md|ai/(.*/)?[^/]*\.md|ai-instructions/(.*/)?[^/]*\.md|prompts/(.*/)?[^/]*\.md|system-prompts/(.*/)?[^/]*\.md|(.*/)?CLAUDE\.md|(.*/)?CLAUDE\.local\.md|(.*/)?AGENTS\.md|(.*/)?AGENTS\.override\.md|(.*/)?GEMINI\.md|\.mcp\.json|\.claude/.*|\.agents/skills/.*|skills/[^/]*/.*|plugins/[^/]*/skills/[^/]*/.*|\.promptci/config\.json|\.promptci/custom-rules\.json|pyproject\.toml|requirements\.txt|Cargo\.toml|pnpm-workspace\.yaml|[^/]*\.csproj|(.*/)?package\.json|(.*/)?GNUmakefile|(.*/)?makefile|(.*/)?Makefile|(.*/)?tsconfig\.json|(.*/)?jsconfig\.json|(.*/)?deno\.json|(.*/)?deno\.jsonc|(.*/)?\.gitignore|\.roorules-[A-Za-z0-9_-]+)$'; then
+  npx --yes @promptci/cli@0.5.1 review-diff --working-tree --fail-on-regression || exit 1
+fi
+```
+
+Things to know:
+
+- **The comparison base is the `main` branch**, as in CI, so the hook asks whether your branch,
+  with this commit, is worse than `main`. If your default branch has another name, add
+  `--base <branch>`: in the shell snippets after `review-diff`, in the pre-commit framework with
+  `args: [--working-tree, --fail-on-regression, --base, <branch>]` on the hook. `--base HEAD`
+  compares with the previous commit only.
+- **It reads the working tree**, not the index. The pre-commit framework stashes unstaged changes
+  first, so there the two are the same; in the other three, an unstaged edit to an instruction
+  file is part of what is checked.
+- **The long expression is the file filter.** It is generated from the lists the scanner uses to
+  find instruction files, agent config (settings, MCP, subagents, skills, PromptCI's own config)
+  and manifests (`package.json`, `pyproject.toml`, Makefiles and the like), and it is the same one
+  the pre-commit framework hook carries. It errs on the side of running: it ignores your
+  `include` and `exclude` settings. A new release may extend it; run `promptci init --pre-commit`
+  again to print the current one.
+- `git commit --no-verify` skips the hook, as it does any other.
 
 ## `severityThreshold` config key
 

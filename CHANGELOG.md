@@ -41,6 +41,20 @@ supported export of `@promptci/core` was removed.
   ignore files an agent honours, its settings files by scope and its hook lifecycle, and there are
   rows for the Antigravity CLI and Copilot agent mode in VS Code. No check reads the new fields, so
   findings are unchanged.
+- **Pre-commit support (#470).** This repository now carries a `.pre-commit-hooks.yaml`, so the
+  [pre-commit](https://pre-commit.com) framework can run
+  `promptci review-diff --working-tree --fail-on-regression` before a commit, and only when the
+  commit touches instruction files, agent config or manifests. `promptci init --pre-commit` detects
+  the hook manager in use (pre-commit, Husky, Lefthook, plain git hooks) and prints the snippet to
+  add; it writes nothing. See
+  [Docs/cli-reference.md](Docs/cli-reference.md#pre-commit-hooks). `@promptci/core` exports
+  `commitHookFilesPattern`, the file filter those snippets use.
+- **`review-diff` works inside a git hook (#470).** `git commit` exports `GIT_INDEX_FILE` (and
+  `GIT_DIR` in a linked worktree) to its hooks. `review-diff` passed them on to the temporary
+  worktrees it creates, so in a hook it failed with "index file open failed", and under
+  `git commit -a` it overwrote the index being committed, which made the commit go through empty
+  (the edits stayed in the working tree). It now drops those variables. Releases up to 0.5.1 have
+  the fault, so use a later one in a commit hook.
 - **`scan --output` writes nothing into the scanned repository's `.promptci/` (#355).** With
   `--output <file>` the JSON report now goes to `<file>.json` (or to the new `--json-output <file>`)
   where it used to go to `<repo>/.promptci/report.json`, and with `--format sarif --output <file>`

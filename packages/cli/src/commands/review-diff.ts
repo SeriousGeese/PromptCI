@@ -98,7 +98,30 @@ function removeWorktree(repoRoot: string, dir: string): void {
   }
 }
 
+/**
+ * Variables git exports to a hook that name ONE repository, work tree and index.
+ * `git commit` sets GIT_INDEX_FILE (to `.git/index`, or to the lock file it is
+ * committing from under `-a`), and GIT_DIR too in a linked worktree.
+ */
+const GIT_HOOK_ENV = ['GIT_INDEX_FILE', 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_PREFIX'] as const;
+
+/**
+ * #470: makes every git this process starts find its repository from its own
+ * working directory, as it does outside a hook.
+ *
+ * Inherited, those variables follow git into the temporary worktrees: with a
+ * relative GIT_INDEX_FILE `git worktree add` fails ("index file open failed"),
+ * and with the absolute lock file of `git commit -a` it succeeds by writing the
+ * BASE commit's index over the one being committed, so the commit goes through
+ * empty. The scans' own git calls (history, symlinks) would read the wrong
+ * index the same way. Removed from `process.env` because core starts git too.
+ */
+export function dropGitHookEnv(env: Record<string, string | undefined> = process.env): void {
+  for (const name of GIT_HOOK_ENV) delete env[name];
+}
+
 export async function runReviewDiff(options: ReviewDiffOptions): Promise<void> {
+  dropGitHookEnv();
   const rawPath = options.scanPath ?? process.cwd();
   const resolvedPath = path.resolve(rawPath);
 

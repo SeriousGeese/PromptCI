@@ -107,6 +107,9 @@ versions together — they must release in lockstep.
    `report.schema.json` to the tag's GitHub release, opening a draft release if there is none.
 5. [action.yml](action.yml)'s `cli_version` is bumped in step 1; the action-pin-published
    workflow fails until that version is on npm.
+6. [.pre-commit-hooks.yaml](.pre-commit-hooks.yaml) pins the same version, and the snippets in
+   the README and [Docs/cli-reference.md](Docs/cli-reference.md#pre-commit-hooks) name it; bump
+   them in step 1 too (`packages/cli/tests/pre-commit-hooks.test.ts` fails otherwise).
 
 Publishing authenticates via npm [trusted publishing](https://docs.npmjs.com/trusted-publishers)
 (OIDC): both packages trust the workflow plus the `release` environment, so no npm token exists.

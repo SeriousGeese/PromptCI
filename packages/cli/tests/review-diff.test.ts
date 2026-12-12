@@ -345,6 +345,67 @@ describe('runReviewDiff CLI command', () => {
     expect(report.newIssues[0].category).toBe('stale_instruction');
   });
 
+  // #470: `git commit` exports GIT_INDEX_FILE (and GIT_DIR in a linked worktree)
+  // to its hooks. Inherited by `git worktree add`, the relative form failed and
+  // the absolute one overwrote the index being committed.
+  describe('inside a git hook', () => {
+    const HOOK_VARS = ['GIT_INDEX_FILE', 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_PREFIX'] as const;
+    let saved: Record<string, string | undefined>;
+
+    beforeEach(() => {
+      saved = Object.fromEntries(HOOK_VARS.map((name) => [name, process.env[name]]));
+    });
+
+    afterEach(() => {
+      for (const name of HOOK_VARS) {
+        if (saved[name] === undefined) delete process.env[name];
+        else process.env[name] = saved[name];
+      }
+    });
+
+    async function repoWithUncommittedRegression(): Promise<void> {
+      await initRepo(tmpDir);
+      await writeFiles(tmpDir, { 'CLAUDE.md': '## Rules\nEnsure 2026 compatibility guidelines.\n' });
+      commitAll(tmpDir, 'base');
+      await writeFiles(tmpDir, { 'CLAUDE.md': '## Rules\nEnsure 2023 compatibility guidelines.\n' });
+      git(['add', '-A'], tmpDir);
+    }
+
+    it('runs with the relative GIT_INDEX_FILE of a plain `git commit`', async () => {
+      await repoWithUncommittedRegression();
+      process.env.GIT_INDEX_FILE = '.git/index';
+      process.env.GIT_PREFIX = '';
+
+      await runReviewDiff({ baseBranch: 'main', scanPath: tmpDir, json: true, failOnRegression: false, workingTree: true });
+
+      expect(stderrOutput).not.toContain('Could not check out a temporary worktree');
+      expect(JSON.parse(stdoutOutput).newIssuesCount).toBe(1);
+    });
+
+    it('leaves the index being committed alone (the lock file of `git commit -a`)', async () => {
+      await repoWithUncommittedRegression();
+      const lock = path.join(tmpDir, '.git', 'next-index');
+      await fs.copyFile(path.join(tmpDir, '.git', 'index'), lock);
+      const before = await fs.readFile(lock);
+      process.env.GIT_INDEX_FILE = lock;
+
+      await runReviewDiff({ baseBranch: 'main', scanPath: tmpDir, json: true, failOnRegression: false, workingTree: true });
+
+      expect((await fs.readFile(lock)).equals(before)).toBe(true);
+      expect(JSON.parse(stdoutOutput).newIssuesCount).toBe(1);
+    });
+
+    it('runs with the GIT_DIR git exports in a linked worktree', async () => {
+      await repoWithUncommittedRegression();
+      process.env.GIT_DIR = path.join(tmpDir, '.git');
+
+      await runReviewDiff({ baseBranch: 'main', scanPath: tmpDir, json: true, failOnRegression: false, workingTree: true });
+
+      expect(JSON.parse(stdoutOutput).newIssuesCount).toBe(1);
+      expect(git(['worktree', 'list'], tmpDir).split('\n')).toHaveLength(1);
+    });
+  });
+
   it('leaves no worktrees behind', async () => {
     await initRepo(tmpDir);
     await writeFiles(tmpDir, { 'CLAUDE.md': '## Rules\nEnsure 2026 compatibility guidelines.\n' });

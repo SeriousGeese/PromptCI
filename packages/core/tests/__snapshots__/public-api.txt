@@ -170,6 +170,7 @@ value buildValidationIssues
 value checkCommand
 value checkCommandIn
 value closestUniqueMatch
+value commitHookFilesPattern
 value computeAddressableTokens
 value computeFingerprint
 value computeHealthScore
