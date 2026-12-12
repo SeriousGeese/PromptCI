@@ -23,6 +23,7 @@ import { ciRuns, identifyTaskInSegment } from './ci-alignment.js';
 import { ownPackageNames, packageManagerHits } from './package-manager-hits.js';
 import type { CiRun, CommonTask } from './ci-alignment.js';
 import { PACKAGE_MANAGER_BUILTINS_TABLE } from './data-tables.js';
+import { sentenceRoles } from './sentence-roles.js';
 
 /**
  * Command Validity Detector
@@ -647,6 +648,55 @@ function binaryDir(tool: string): string {
 const PLACEHOLDER_RE = /[<{]|\.{3,}|your-file|your-script|example|placeholder/i;
 
 /**
+ * #435: a script or file name that stands for "your script" rather than naming one:
+ * a single capital letter or a capitalised meta-word (`bun run X`, `pnpm run NAME`),
+ * a generic file name with no directory (`bun file.ts`, `python script.py`), or a
+ * `path/to/` path. Narrow on purpose: a real name such as `lint` or `scripts/check.py`
+ * is never one, so a missing real script is still reported.
+ */
+const PLACEHOLDER_WORD_RE = /^(?:[A-Z]|NAME|SCRIPT|FILE|TASK|TARGET|COMMAND|CMD|FOO|BAR)$/;
+const GENERIC_FILE_RE = /^(?:file|script|foo|bar|baz|my[-_]?(?:file|script))\.[a-z0-9]{1,4}$/i;
+const PATH_TO_RE = /(?:^|\/)path\/to\//i;
+
+function isPlaceholderName(token: string): boolean {
+  const name = token.replace(/^\.\//, '');
+  return PLACEHOLDER_WORD_RE.test(name) || GENERIC_FILE_RE.test(name) || PATH_TO_RE.test(name);
+}
+
+/** A sentence that opens as a sample ("Example:", "For example,", "e.g."), not "Usage:" or "Output:". */
+const EXAMPLE_START_RE = /^(?:for example|for instance|e\.g\.|examples?|sample)\b/i;
+/**
+ * The words right before a command that call the file it runs the reader's own or an
+ * arbitrary one: "run your script with `python train.py`", "an example: `bun demo.ts`".
+ * Only "your", "a"/"an" or "an example" directly before the noun, so "the release script
+ * with `node scripts/release.mjs`" is not read as one.
+ */
+const GENERIC_NAMING_RE =
+  /\b(?:(?:your(?:\s+own)?|an?)\s+(?:script|file|program|module)|an\s+example(?:\s+(?:script|file|program|module|command))?)\s*(?:[,:(]|\blike|\bsuch\s+as|\be\.g\.,?|\bnamed|\bcalled|\bwith|\busing|\bvia)?\s*$/i;
+
+/**
+ * #435: a command in prose that its sentence (#412's sentence roles) offers as an example
+ * ("For example, run `npm run demo`", "Example: `bun demo.ts`") or as the reader's own
+ * or an arbitrary script ("run your script with `python train.py`"). It illustrates how a
+ * command is written; it is not an instruction to run that one.
+ */
+function illustrativeMention(content: string, line: number, command: string): boolean {
+  for (const s of sentenceRoles(content).sentences) {
+    if (s.endLine < line) continue;
+    if (s.startLine > line) break;
+    const at = s.text.indexOf(command);
+    if (at < 0) continue;
+    // An example by its lead, not one only because it is a bare code span ("Build: `pnpm build`").
+    if (s.role === 'example' && (s.reason === 'example lead' || EXAMPLE_START_RE.test(s.text.trimStart()))) return true;
+    // Only a file the command runs is named this way: a package script (`pnpm run lint`) is
+    // still judged whatever the words before it say.
+    const runsFile = command.split(/\s+/).slice(1).some((t) => !t.startsWith('-') && isLikelyFilePath(t));
+    return runsFile && GENERIC_NAMING_RE.test(s.text.slice(0, at).replace(/`$/, ''));
+  }
+  return false;
+}
+
+/**
  * #378: a standalone `…` stands for arguments left out (`yarn …`). It is
  * dropped and the rest is judged, so `pnpm run nope …` still names a missing
  * script; a `…` inside a word (`build:…`) is not dropped.
@@ -1018,6 +1068,12 @@ function validatePackageManagerScript(
   // there is nothing to report and nothing to rewrite. Recorded as judged so
   // manifest-consistency does not read the same token as a missing script.
   if (SCRIPT_PATTERN_RE.test(scriptName)) {
+    onScript?.(scriptName);
+    return null;
+  }
+  // #435: `bun run X`, `bun file.ts`: a placeholder for the reader's own script or file.
+  // Recorded as judged for the same reason as a pattern.
+  if (isPlaceholderName(scriptName)) {
     onScript?.(scriptName);
     return null;
   }
@@ -1564,6 +1620,8 @@ function validateSegment(
     // Skip flags (and known flags' values, e.g. `--loader ts-node/esm`) to
     // find the actual script/file argument.
     const filePart = parts[firstNonFlagArgIndex(parts)];
+    // #435: `python script.py` stands for the reader's own script.
+    if (filePart && isPlaceholderName(filePart)) return null;
     if (filePart && isLikelyFilePath(filePart)) {
       const found = locate(tree, baseDir, filePart);
       // `node dist/cli.js` after a build: the repository's own ignore rules say
@@ -1605,6 +1663,8 @@ function validateSegment(
   if (baseDir && (tool.startsWith('./') || tool.startsWith('../'))) {
     // `./my_project/pyproject.toml`: an example project's file, not one of this checkout.
     if (hasTemplateSegment(tool)) return null;
+    // #435: `./path/to/script.sh`, `./script.sh`: a placeholder, not a file of this checkout.
+    if (isPlaceholderName(tool)) return null;
     // #378: a lone `./types.ts` in a prose code span of a nested instruction
     // file names the file beside it, the way a relative link would; a fenced
     // line, or one with arguments, is still run from the working directory.
@@ -1796,6 +1856,8 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
       // A command in an HTML comment is text no reader sees: judged (so no other
       // detector re-reads it), never reported.
       if (commentLines[cmd.line - 1] === true) continue;
+      // #435: likewise a prose command its sentence offers as an example of how to write one.
+      if (cmd.fenced !== true && illustrativeMention(file.content, cmd.line, cmd.text)) continue;
       // #399: CI runs this command, however it is spelled, in the same directory, so it
       // works: whatever this check made of it, it is never reported.
       if (ciVerified(context, cmd.text, cwd)) continue;

@@ -870,7 +870,9 @@ function checkMissingScripts(context: RepoContext): PromptCiIssue[] {
       }
       // `<pm> <word>@1.2` / `<pm> <word>/x`: a package spec or a path, not a script. (`npm run lint/fix`
       // is the slash shorthand for two scripts, so an explicit run keeps being judged.)
-      if (!explicitRun && /^[@/]/.test(file.content.charAt(match.index + match[0].length))) {
+      // #435: `bun file.ts` runs a file, so `<pm> <word>.ext` is not a script named `<word>` either.
+      const after = file.content.slice(match.index + match[0].length, match.index + match[0].length + 2);
+      if (!explicitRun && /^(?:[@/]|\.\w)/.test(after)) {
         continue;
       }
       if (ENGLISH_FILLER_WORDS.has(scriptName.toLowerCase())) {

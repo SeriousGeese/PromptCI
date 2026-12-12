@@ -50,11 +50,11 @@ async function findingsFor(agents: string): Promise<string[]> {
 
 describe('fixture-cmd-procedure-dirs (#411)', () => {
   it('still reports what no earlier step or framing places', async () => {
+    // #435: line 18 is no longer here: the `cd tools/vsix && …` chained in the step before it
+    // leaves the shell in tools/vsix, which defines `watch`.
     expect(await commandFindings('fixture-cmd-procedure-dirs')).toEqual([
       // A bare mention of `docs` in an earlier step is not a directive.
       '12 info Command may need a working directory: `npm run dev`',
-      // A `cd` chained to another command places only that command.
-      '18 info Command may need a working directory: `npm run watch`',
       // The file exists, but only in a package directory nothing near it names.
       '22 info Command may need a working directory: `node bundle.mjs`',
       // "From the repository root" wins over the earlier "navigate to" step.
@@ -78,9 +78,15 @@ describe('earlierStepDirectives (#411)', () => {
     expect(stepsAt(doc, 'pnpm dev')).toEqual([{ kind: 'cd', target: 'packages/web' }, { kind: 'leave' }]);
   });
 
-  it('ignores a chained cd, a negated directive or span, and a bare mention', () => {
+  it('reads a cd chained to a command in an earlier step: the shell stays there (#435)', () => {
+    const doc = ['- Run `cd apps/vscode && bun run test` to run tests.', '- Then run `bun run format:fix`.'].join('\n');
+    expect(stepsAt(doc, 'format:fix')).toEqual([{ kind: 'cd', target: 'apps/vscode' }]);
+    const fenced = ['1. Build it:', '', '   ```bash', '   cd site && npm run build', '   ```', '', '2. Run `npm run preview`'].join('\n');
+    expect(stepsAt(fenced, 'npm run preview')).toEqual([{ kind: 'cd', target: 'site' }]);
+  });
+
+  it('ignores a negated directive or span, and a bare mention', () => {
     const doc = [
-      '- Run `cd apps/web && pnpm test`.',
       "- You don't need to navigate to `apps/api`.",
       '- Do not `cd apps/cli` yet.',
       '- The `apps/docs` folder holds the docs.',
@@ -121,6 +127,12 @@ describe('earlier steps against a repository (#411)', () => {
 
   it('places the command in the directory an earlier step enters', async () => {
     expect(await findingsFor('# X\n\n- `cd docs`\n- Run `npm run dev`\n')).toEqual([]);
+  });
+
+  it('places the command where a cd chained in an earlier step left the shell (#435)', async () => {
+    expect(await findingsFor('# X\n\n- Run `cd docs && npm run dev` to preview.\n- Run `npm run dev` again after a restart.\n')).toEqual([]);
+    // Only where that directory defines the script: `tools` has no `dev`.
+    expect(await findingsFor('# X\n\n- Run `cd tools && node run.mjs`.\n- Run `npm run dev`\n')).toEqual([NOTE]);
   });
 
   it('is undone by a later `cd ..`', async () => {
