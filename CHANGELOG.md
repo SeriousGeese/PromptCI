@@ -14,6 +14,19 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Rules 0.5.2 read as descriptions are rules again (#412).** 0.5.2 counts a sentence only when it
+  gives a rule, and it missed rules whose verb it did not know or whose object looked like a verb:
+  "Always indent with tabs", "Always merge pull requests with a merge commit", "Write idiomatic Go
+  code", "Submit unit tests for your changes". So "Always indent with tabs" against "Never indent
+  with tabs; indent with four spaces" was no longer reported as a conflict. The verb list is longer,
+  "always" and "please" are always followed by a verb, and a plural noun such as "requests" or
+  "tests" is told from a verb by the word after it.
+- **"Be careful with the database" is vague guidance again (#412).** 0.5.2 took "with X" as naming
+  the hazard. Now "with X" or "around X" counts only when the sentence adds detail, such as what
+  can go wrong ("with operations like indexing which may panic") or a name in code font.
+- **Baselines from 0.5.1 and earlier match vague-guidance findings again.** 0.5.2 changed how the
+  evidence of these findings is worded, so a baselined finding came back as new. A baseline written
+  by 0.5.2 can report its vague-guidance findings as new once; rewrite it with `scan --update-baseline`.
 - **Size findings keep their fingerprint when the size changes (#492).** "Reference document is
   large", "Instruction file may be too large" and the other findings whose evidence states a
   measurement hashed that measurement into their fingerprint, so any edit that changed a flagged
