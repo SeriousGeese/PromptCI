@@ -380,11 +380,33 @@ export type ScanReport = {
 };
 
 /**
+ * #491: a time-boxed deferral of one check. While the scan date (`ScanInput.asOf`)
+ * is on or before `until`, the check's findings are listed under
+ * `checks.deferred` and are not scored, gated on or baselined. After `until` the
+ * deferral no longer applies and the findings are reported as usual.
+ */
+export type CheckDeferral = {
+  /** The last day the deferral holds: an absolute UTC date, `YYYY-MM-DD`, at most 90 days after the scan date. */
+  until: string;
+  /** Why the check is deferred. Required and not blank. */
+  reason: string;
+};
+
+/**
  * #460: one check's setting in the `checks` config: `"off"` drops its findings
  * (they are not reported, baselined, gated on or scored), and
  * `{ "severity": ... }` reports every one of its findings at that severity.
+ *
+ * #491: `{ "defer": { "until", "reason" } }` sets a check aside until a date; it
+ * may be combined with `severity`, which applies once the deferral has lapsed. A
+ * security check (a registry entry whose categories include `security`) cannot
+ * be `"off"`, and a severity for it is a floor: a finding is reported at the
+ * higher of that and the severity the check computed.
  */
-export type CheckSetting = 'off' | { severity: IssueSeverity };
+export type CheckSetting =
+  | 'off'
+  | { severity: IssueSeverity; defer?: CheckDeferral }
+  | { severity?: IssueSeverity; defer: CheckDeferral };
 
 /**
  * #460: the `checks` key of `.promptci/config.json`, keyed by rule-registry id
@@ -418,6 +440,24 @@ export type ReportChecks = {
    * per finding). Empty when none. A check that is also `disabled` is not listed.
    */
   overridden: Array<{ id: string; severity: IssueSeverity; defaultSeverity: IssueSeverity | 'varies' }>;
+  /**
+   * #491: the scan date the deferrals were judged against (`ScanInput.asOf`, a
+   * `YYYY-MM-DD` UTC date). Present only when `checks` defers a check.
+   */
+  asOf?: string;
+  /**
+   * #491: the deferrals that hold on `asOf`, in registry order, each with the
+   * findings it set aside. Those findings are not in `issues`, and are not
+   * scored, gated on or baselined. `daysLeft` is `until` minus `asOf` in days (0
+   * on the last day). `findings` is empty when the check found nothing. Absent
+   * when no deferral holds.
+   */
+  deferred?: Array<{ id: string; until: string; reason: string; daysLeft: number; findings: PromptCiIssue[] }>;
+  /**
+   * #491: the deferrals whose `until` is before `asOf`, in registry order. They no
+   * longer apply: the check's findings are reported as usual. Absent when none.
+   */
+  lapsed?: Array<{ id: string; until: string; reason: string }>;
 };
 
 export type ScanMetrics = {
@@ -535,14 +575,22 @@ export type ScanInput = {
   actionPinning?: boolean;
   /**
    * #460: per-check configuration, keyed by rule-registry id: `"off"`, or
-   * `{ severity }`. Applied to the findings before inline suppression, baseline
-   * matching, the health score and top fixes, so every consumer of the report
-   * sees the same severities. An id that is not in the registry, or a malformed
+   * `{ severity }` or `{ defer }` (#491, which needs `asOf`). Applied to the
+   * findings before inline suppression, baseline matching, the health score and
+   * top fixes, so every consumer of the report sees the same severities. An id that is not in the registry, or a malformed
    * setting, makes `scan` reject with an `Error` naming the key. A severity for
    * `action-pin` also turns that opt-in check on; `"off"` wins over
    * `actionPinning: true`. Surfaced as the `checks` config key.
    */
   checks?: CheckOverrides;
+  /**
+   * #491: the scan date, a `YYYY-MM-DD` UTC date, which every `defer` in `checks`
+   * is judged against. Core never reads the clock, so the caller states the date:
+   * the same files and the same `asOf` give the same findings. Required when
+   * `checks` defers a check (`scan` rejects otherwise); unused when it does not.
+   * The CLI passes today's UTC date, or `PROMPTCI_AS_OF`.
+   */
+  asOf?: string;
   /**
    * #398: read the repository's git history (one local `git log`, no network)
    * so a dead-reference finding can say where a renamed file went, with an

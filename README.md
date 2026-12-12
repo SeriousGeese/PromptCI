@@ -324,6 +324,22 @@ check ids, which of them apply to your repository and the overrides in effect, w
 anything. See [Docs/cli-reference.md](Docs/cli-reference.md#checks-config-key) for the ids that
 cover several checks and how the older `actionPinning` and `vagueGuidanceSeverity` keys fit in.
 
+Security checks cannot be turned off or lowered. Set one aside for a limited time with a deferral:
+
+```json
+{
+  "checks": {
+    "inline-secret": { "defer": { "until": "2027-01-31", "reason": "Rotating the key, see OPS-12" } }
+  }
+}
+```
+
+`until` is a UTC date at most 90 days after the scan date, and `reason` is required. Until then the
+findings are listed in every report as deferred and do not affect the score or the gates. After it
+they return at full severity and the summary says the deferral lapsed. Any check can be deferred
+this way. See
+[Docs/cli-reference.md](Docs/cli-reference.md#security-checks-and-deferral).
+
 Suppress a finding inline where it is wrong for your project:
 
 ```markdown
@@ -365,6 +381,8 @@ and no `.env` file to create:
 - `NO_UPDATE_NOTIFIER` — set to any value to disable the once-a-day npm version check.
 - `PROMPTCI_NO_UPDATE_NOTIFIER` — PromptCI-specific alias for the same opt-out.
 - `CI` — when set (as CI providers do automatically), the version check is skipped too.
+- `PROMPTCI_AS_OF` — a `YYYY-MM-DD` UTC date to use as the scan date in place of today's. Read only
+  when `checks` defers a check, to reproduce a scan or preview the day a deferral ends.
 
 Nothing else in the package inspects the environment. (Release automation in this repo
 publishes to npm via OIDC trusted publishing — no npm token exists anywhere, and the CLI

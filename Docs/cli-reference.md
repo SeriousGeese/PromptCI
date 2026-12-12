@@ -486,7 +486,10 @@ releases. The same files are attached to each GitHub release
 - The schemas are generated from the rule registry and from the lists the loaders check against,
   and a test feeds the same good and bad files to the loader and the schema. The scan stays the
   authority: a few rules cannot be written in a schema (a `pattern` that does not compile, two
-  custom rules with one id, a `pricing.defaultModel` with no price) and are reported by the scan.
+  custom rules with one id, a `pricing.defaultModel` with no price, a `defer.until` more than 90
+  days ahead or on a day that does not exist) and are reported by the scan.
+- For a [security check](#security-checks-and-deferral) the config schema offers no `"off"` and no
+  severity below the check's default, so an editor marks both as you type.
 - The schemas are stricter in one way. A key PromptCI does not read (a misspelt top-level key, an
   extra key on a custom rule) is ignored by the scan and marked by the schema, which is how a typo
   shows up in the editor. `targetModel` is matched as written in the schema, and in any letter case
@@ -512,14 +515,16 @@ silent surprise.
 
 ## `checks` config key
 
-`.promptci/config.json` may set `checks`: an object that turns a check off or changes the severity
-of its findings. It is sparse: a check you do not name keeps its defaults.
+`.promptci/config.json` may set `checks`: an object that turns a check off, changes the severity
+of its findings, or defers it until a date. It is sparse: a check you do not name keeps its
+defaults.
 
 ```json
 {
   "checks": {
     "vague": "off",
-    "dead-ref": { "severity": "high" }
+    "dead-ref": { "severity": "high" },
+    "inline-secret": { "defer": { "until": "2027-01-31", "reason": "Rotating the key, see OPS-12" } }
   }
 }
 ```
@@ -536,8 +541,10 @@ of its findings. It is sparse: a check you do not name keeps its defaults.
   and all three report formats see the new severity. Only the severity changes. A check the
   registry lists as a hint stays unscored however high you set it, so raising one makes it gate
   CI without moving the score; a scored check costs more or less with its new severity.
+- **`{ "defer": { "until": "YYYY-MM-DD", "reason": "..." } }`** sets the check aside until a
+  date, at most 90 days ahead. See [Security checks and deferral](#security-checks-and-deferral).
 - **A wrong id is an error, not a silent no-op.** An id that is not in the registry, a value that
-  is neither `"off"` nor a severity object, or an unknown severity makes every command that reads
+  is not `"off"`, a severity object or a deferral, or an unknown severity makes every command that reads
   the config exit 1 with a message naming the key, for example
   `.promptci/config.json: checks has an unknown check id "vauge" (did you mean "vague"?)`.
 - **Finding ids do not change**, so an existing baseline and existing `promptci-ignore` lines keep
@@ -574,6 +581,63 @@ not turned off and either:
 
 The opt-in `action-pin` check counts only when it is turned on.
 
+### Security checks and deferral
+
+A **security check** is one whose category in [detector-catalog.md](detector-catalog.md#checks) is
+`security`: `inline-secret`, `security-pack`, `destructive-command`, the `agent-permissions-*`,
+`instruction-hidden-text-*` and most `skill-supply-chain-*` checks, the two MCP launch checks and
+`action-pin`. A config edit cannot switch one off for good:
+
+- `"off"` on a security check is a config error.
+- So is a severity lower than the check's default. Raising it is fine.
+- A severity that is accepted acts as a **floor**: a finding is reported at the higher of the
+  configured severity and the one the check worked out, so the setting can raise a finding and
+  never lower one. This matters for checks whose default varies by finding, such as
+  `security-pack`.
+- `action-pin` is off unless asked for, so there is nothing to turn off: leave it (and
+  `actionPinning`) out.
+
+Both errors name the key and point here:
+
+```text
+.promptci/config.json: checks["inline-secret"] cannot be "off": "inline-secret" is a security check. To set it aside for a limited time, defer it: { "defer": { "until": "YYYY-MM-DD", "reason": "..." } }, with "until" at most 90 days ahead
+```
+
+**Deferral.** Any check, security or not, can be deferred:
+
+```json
+{ "checks": { "inline-secret": { "defer": { "until": "2027-01-31", "reason": "Rotating the key, see OPS-12" } } } }
+```
+
+- `until` is an absolute UTC date, the last day the deferral holds. It can be at most **90 days
+  after the scan date**. There is no `days` field: a committed number has no start date.
+- `reason` is required and cannot be blank.
+- To renew, edit the date. The change is visible in review and in history.
+- `defer` can sit beside `severity`; the severity applies once the deferral has ended.
+- A date more than 90 days ahead, a date that is not a real `YYYY-MM-DD` date, or a missing
+  reason is a config error naming the key, for example
+  `.promptci/config.json: checks["inline-secret"].defer.until "2027-06-01" is 137 days after the scan date 2027-01-15: a deferral can run at most 90 days.`
+
+While the deferral holds, the check's findings are not in `issues`, cost no health-score points,
+are not baselined and never trip `--fail-on` or `--fail-on-new`. They are not dropped: every
+report lists them as deferred, with `until` and `reason` (see below), and the scan summary counts
+them.
+
+After `until` the deferral **lapses**. That is not a config error. The findings come back at full
+severity, gates fail on them as usual, and the summary and the Markdown report say
+`deferral of inline-secret lapsed on 2027-01-31`. In the last 14 days before `until` they say how
+many days are left. Remove the `defer` once the finding is fixed.
+
+**The scan date.** A deferral is judged against the scan date: today's date in UTC, or
+`PROMPTCI_AS_OF=YYYY-MM-DD` when that is set. Set it to reproduce an earlier scan or to see what a
+scan will report after a deferral ends. The same files and the same date give the same report. The
+date is read only when a check is deferred, and the report records the one it used.
+`review-diff` uses one date for both sides of the comparison.
+
+```bash
+PROMPTCI_AS_OF=2027-02-01 promptci scan --fail-on high
+```
+
 ### Where the setup is recorded
 
 - **JSON** (`report.json`, `--json`): a `checks` object, always present.
@@ -581,9 +645,17 @@ The opt-in `action-pin` check counts only when it is turned on.
   the ids turned off, and `overridden` lists `{ id, severity, defaultSeverity }` for each
   severity in effect (`defaultSeverity` is `varies` for a check that sets it per finding).
   `disabled` and `overridden` are empty arrays when nothing is configured.
-- **SARIF**: the same object, as `runs[0].properties.checks`.
+  When a check is deferred there are three more keys: `asOf` (the scan date), `deferred`
+  (`{ id, until, reason, daysLeft, findings }` for each deferral that holds, with the findings it
+  set aside) and `lapsed` (`{ id, until, reason }` for each that has ended). `deferred` and
+  `lapsed` are left out when empty.
+- **SARIF**: the same object, as `runs[0].properties.checks`, with `findingCount` in place of each
+  deferral's `findings`. The deferred findings are results of the run, each with a `suppressions`
+  entry whose justification gives the end date and the reason.
 - **Markdown**: a "Check configuration" section listing the applied count, the checks turned off
-  and the severities changed. It is left out when nothing is turned off or changed.
+  and the severities changed. It is left out when nothing is turned off or changed. A "Deferred
+  checks" section lists each deferral with its end date, days left, reason and findings, and each
+  lapsed one; it is left out when no check is deferred.
 
 ```json
 "checks": {
@@ -603,6 +675,16 @@ agent was not detected. It scans in memory to find the agents and writes nothing
 baseline, no config. A config error exits 1 with the same message `scan` prints. Without
 `--checks`, `doctor` is unchanged.
 
+A deferred check is listed under "Overrides in effect" with its end date and the days left, and a
+lapsed one says so; the scan date used is printed above:
+
+```text
+Scan date for deferrals: 2027-01-15 (UTC; set PROMPTCI_AS_OF to use another)
+
+Overrides in effect (.promptci/config.json):
+  inline-secret                         deferred until 2027-01-31 (16 days left): Rotating the key, see OPS-12
+```
+
 ### The older keys
 
 `vagueGuidanceSeverity` and `actionPinning` (below) keep working and are read as part of the same
@@ -610,7 +692,7 @@ setup. Where both an older key and `checks` name a check, `checks` decides:
 
 | Older key | Same as | Difference |
 | --- | --- | --- |
-| `"actionPinning": true` | `"checks": { "action-pin": { "severity": "info" } }` | None. Giving `action-pin` any severity in `checks` turns the check on. `"action-pin": "off"` wins over `"actionPinning": true`. |
+| `"actionPinning": true` | `"checks": { "action-pin": { "severity": "info" } }` | None. Giving `action-pin` any severity in `checks` turns the check on. `"action-pin": "off"` is a config error, because `action-pin` is a security check; to leave it off, set neither key. |
 | `"vagueGuidanceSeverity": "warning"` | `"checks": { "vague": { "severity": "warning" } }` | The older key also makes the findings count toward the health score. The `checks` form changes the severity only, so they stay unscored hints. With both set, the severity comes from `checks`. |
 
 The report lists `vagueGuidanceSeverity: "warning"` under `overridden`. `actionPinning: true`

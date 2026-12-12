@@ -37,6 +37,38 @@ into the GitHub release notes when you publish, then move them under that versio
   Releases 0.5.2 and earlier have neither schema, so a versioned address names a later release.
   [Docs/cli-reference.md](Docs/cli-reference.md#schemas-for-configjson-and-custom-rulesjson) lists
   the addresses.
+- **Breaking for some configs: a security check cannot be turned off or lowered; defer it instead
+  (#491).** A security check is one whose category is `security` (`inline-secret`, `security-pack`,
+  `destructive-command`, `action-pin`, the `agent-permissions-*`, `instruction-hidden-text-*` and
+  most `skill-supply-chain-*` checks, and the two MCP launch checks). In `checks`, `"off"` on one of
+  them, or a severity below its default, is now a config error: every command that reads
+  `.promptci/config.json` exits 1 with a message naming the key. A severity that is accepted is a
+  floor, so a finding the check rates higher keeps its own severity. **Migration:** a config that
+  worked with 0.5.2 and earlier and has, say, `"security-pack": "off"` or
+  `"inline-secret": { "severity": "info" }` must change that entry to a deferral, or drop it:
+  `"security-pack": { "defer": { "until": "2027-01-31", "reason": "why" } }`. For `"action-pin":
+  "off"`, remove the key (the check is off unless asked for). Checks outside the security category
+  behave as before.
+  - **Deferral.** `{ "defer": { "until": "YYYY-MM-DD", "reason": "..." } }` works on any check.
+    `until` is a UTC date at most 90 days after the scan date and `reason` is required; anything
+    else is a config error naming the key. While it holds, the findings are out of the score, the
+    baseline and the gates, and are listed as deferred in the JSON, Markdown and SARIF reports.
+    After `until` they return at full severity and the summary and the Markdown report say
+    `deferral of <id> lapsed on <date>`; in the last 14 days they say how many days are left.
+    `promptci doctor --checks` shows each deferral with its end date and days left.
+  - **Scan date.** The CLI judges deferrals against today's UTC date, or `PROMPTCI_AS_OF` when set,
+    and reads it only when a check is deferred. `@promptci/core` never reads the clock: `scan()`
+    takes `asOf`, and rejects a `checks` that defers a check without it.
+  - **Config schema:** `config.schema.json` describes `defer`, and for a security check offers no
+    `"off"` and no severity below its default. The 90-day limit needs the scan date, so the scan
+    checks it.
+  - **Report change:** when a check is deferred, `checks` gains `asOf`, `deferred` and `lapsed`
+    (`report.schema.json` describes them). A report with no deferral is unchanged.
+  - `@promptci/core` adds `ScanInput.asOf`, `CheckDeferral`, `DeferralState`,
+    `splitDeferredFindings`, `hasDeferral`, `isSecurityCheck`, `isScanDate`, `deferralNotes`,
+    `formatDaysLeft`, `MAX_DEFERRAL_DAYS` and `DEFERRAL_NOTICE_DAYS`. `parseCheckOverrides` takes an
+    optional scan date, and `applyCheckOverrides` treats a security check's severity as a floor. See
+    [Docs/cli-reference.md](Docs/cli-reference.md#security-checks-and-deferral).
 - **Node.js 22.12 or later.** `engines.node` in `@promptci/cli` and `@promptci/core` is now
   `>=22.12`, and `promptci doctor` checks the minor version too. `@promptci/core` loads its built-in
   data tables as JSON modules (#463), which Node 22.0 to 22.11 accept only with an

@@ -1,0 +1,3 @@
+.promptci/*
+!.promptci/config.json
+node_modules/

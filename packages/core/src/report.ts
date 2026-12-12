@@ -10,6 +10,8 @@ import type { FingerprintableIssue } from './baseline.js';
 import { writeTargetWithinRoot } from './path-containment.js';
 import { snippet, visibleText } from './evidence.js';
 import { roundSig2 } from './model-pricing.js';
+import { deferralNotes, formatDaysLeft, isSecurityCheck } from './check-overrides.js';
+import { RULE_REGISTRY } from './rule-registry.js';
 import type { AgentCostEstimate, CostEstimate } from './model-pricing.js';
 
 export type WriteReportOptions = {
@@ -683,9 +685,40 @@ export function generateMarkdownReport(report: ScanReport): string {
     lines.push('');
   }
 
+  // #491: checks set aside until a date, with what they found, and the deferrals
+  // that have lapsed. Nothing is printed when no check is deferred.
+  const checks = report.checks;
+  const deferredChecks = checks?.deferred ?? [];
+  const lapsedChecks = checks?.lapsed ?? [];
+  if (deferredChecks.length > 0 || lapsedChecks.length > 0) {
+    const deferredCount = deferredChecks.reduce((sum, entry) => sum + entry.findings.length, 0);
+    lines.push(`## Deferred checks (${deferredCount} ${deferredCount === 1 ? 'finding' : 'findings'} set aside)`);
+    lines.push('');
+    lines.push(
+      `Judged against the scan date ${checks?.asOf ?? '(not recorded)'}. A deferred check's findings are listed here and do not ` +
+        'affect the health score, the baseline or a `--fail-on` gate until the deferral ends; after that they are reported as usual.',
+    );
+    lines.push('');
+    const notes = deferralNotes(checks);
+    if (notes.length > 0) {
+      for (const note of notes) lines.push(`> **Note:** ${note}.`);
+      lines.push('');
+    }
+    for (const entry of deferredChecks) {
+      lines.push(`- \`${entry.id}\`: deferred until ${entry.until} (${formatDaysLeft(entry.daysLeft)}). Reason: ${visibleText(entry.reason)}`);
+      for (const finding of entry.findings) {
+        const primaryFile = finding.filePaths[0] ? ` in \`${rel(finding.filePaths[0])}\`` : '';
+        lines.push(`  - **${finding.severity}** ${finding.title}${primaryFile} (\`${finding.id}\`)`);
+      }
+    }
+    for (const entry of lapsedChecks) {
+      lines.push(`- \`${entry.id}\`: deferral lapsed on ${entry.until}. Reason given: ${visibleText(entry.reason)}`);
+    }
+    lines.push('');
+  }
+
   // #460: checks turned off or re-severitied by configuration. Nothing is printed
   // for the common case of no such configuration.
-  const checks = report.checks;
   if (checks && (checks.disabled.length > 0 || checks.overridden.length > 0)) {
     lines.push('## Check configuration');
     lines.push('');
@@ -696,7 +729,9 @@ export function generateMarkdownReport(report: ScanReport): string {
     lines.push('');
     for (const id of checks.disabled) lines.push(`- \`${id}\`: off`);
     for (const o of checks.overridden) {
-      lines.push(`- \`${o.id}\`: severity \`${o.severity}\` (default: ${o.defaultSeverity === 'varies' ? 'varies by finding' : `\`${o.defaultSeverity}\``})`);
+      // #491: for a security check the configured severity is a floor.
+      const floor = RULE_REGISTRY.some((rule) => rule.id === o.id && isSecurityCheck(rule)) ? 'at least ' : '';
+      lines.push(`- \`${o.id}\`: severity ${floor}\`${o.severity}\` (default: ${o.defaultSeverity === 'varies' ? 'varies by finding' : `\`${o.defaultSeverity}\``})`);
     }
     lines.push('');
   }
@@ -761,7 +796,26 @@ export function generateJsonReport(report: ScanReport, pretty = true): string {
     ...(report.trend ? { trend: report.trend } : {}),
     ...(report.effectiveContext ? { effectiveContext: report.effectiveContext } : {}),
     ...(report.estimatedCost ? { estimatedCost: report.estimatedCost } : {}),
-    ...(report.checks ? { checks: report.checks } : {}),
+    ...(report.checks
+      ? {
+          checks: {
+            ...report.checks,
+            // #491: deferred findings carry repo-relative paths, like `issues`.
+            ...(report.checks.deferred
+              ? {
+                  deferred: report.checks.deferred.map((entry) => ({
+                    ...entry,
+                    findings: entry.findings.map((issue) => ({
+                      ...issue,
+                      filePaths: issue.filePaths.map(rel),
+                      locations: issue.locations.map((loc) => ({ ...loc, filePath: rel(loc.filePath) })),
+                    })),
+                  })),
+                }
+              : {}),
+          },
+        }
+      : {}),
     issues: report.issues.map((issue) => ({
       ...issue,
       filePaths: issue.filePaths.map(rel),

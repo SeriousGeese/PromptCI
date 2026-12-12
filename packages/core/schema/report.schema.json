@@ -787,6 +787,67 @@
               "defaultSeverity"
             ]
           }
+        },
+        "asOf": {
+          "description": "The scan date the deferrals were judged against (`ScanInput.asOf`, a `YYYY-MM-DD` UTC date). Present only when `checks` defers a check.",
+          "type": "string"
+        },
+        "deferred": {
+          "description": "The deferrals that hold on `asOf`, in registry order, each with the findings it set aside. Those findings are not in `issues`, and are not scored, gated on or baselined. `daysLeft` is `until` minus `asOf` in days (0 on the last day). `findings` is empty when the check found nothing. Absent when no deferral holds.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "until": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "daysLeft": {
+                "type": "number"
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/PromptCiIssue"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "until",
+              "reason",
+              "daysLeft",
+              "findings"
+            ]
+          }
+        },
+        "lapsed": {
+          "description": "The deferrals whose `until` is before `asOf`, in registry order. They no longer apply: the check's findings are reported as usual. Absent when none.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "until": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "until",
+              "reason"
+            ]
+          }
         }
       },
       "required": [
