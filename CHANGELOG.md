@@ -14,6 +14,25 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Similar wording in instruction files for separate directories is no longer reported as a
+  duplicate (#440).** In a monorepo, `packages/a/AGENTS.md` and `packages/b/AGENTS.md` are each
+  read only for work under their own directory, and files written from one template share
+  wording: an opening line that points at the root file, a rule reworded with each package's
+  names. Those reported as `Possible duplicate` findings that nobody could act on. A similar
+  section in two such files is now left out when no agent loads both files in one context and
+  neither file's directory contains the other's. Still reported, as before:
+  - copies: mirrored files, and two files whose matching sections are at least half of each;
+  - a section that is the same text in both files;
+  - any overlap between files for the same directory (`AGENTS.md` beside `CLAUDE.md`), or between
+    a directory's file and one above it;
+  - repeats inside one file.
+
+  A finding for a section shared by three or more files gets a new id when it loses one of them, so a
+  baseline may show one finding resolved and one new. On the precision benchmark the change
+  removes 2 wrong duplicates from the train sets and no right one; the holdout sets disagree
+  (fresh4 improves, fresh3 loses right findings), and [Docs/load-model.md](Docs/load-model.md)
+  has the numbers.
+
 - **Running the test suite no longer leaves reports inside the example fixtures (#508).** The CLI
   end-to-end tests scanned `examples/fixture-basic`, `fixture-conflict-scope` and `fixture-conflicts`
   in place and left `.promptci/` reports there. Git ignores those files, so they went unnoticed, and a

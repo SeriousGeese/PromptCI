@@ -21,7 +21,7 @@ import { sameSectionText } from './same-text.js';
 
 export { sameSectionText } from './same-text.js';
 import { importRecipeTarget, isImportOnlySection } from './mirror-import.js';
-import { agentList, agentsReading, alwaysLoadedFiles, buildLoadModel, coLoaded } from './load-model.js';
+import { agentList, agentsReading, alwaysLoadedFiles, buildLoadModel, coLoaded, scopedApart } from './load-model.js';
 import type { LoadModel } from './load-model.js';
 import { isOnDemandFileType } from './types.js';
 import { UNSCORED_TAG } from './health-score.js';
@@ -239,6 +239,8 @@ export function detectDuplicates(files: InstructionFile[], model: LoadModel = bu
   const parent = new Map<string, string>();
   // sectionByKey: key → section
   const sectionByKey = new Map<string, InstructionSection>();
+  // Every section some pair matched on, kept or not: mirrors are found on all of them.
+  const matchedByKey = new Map<string, InstructionSection>();
 
   /**
    * DU1: every matching pair's severity/confidence, recorded WITHOUT trying to
@@ -325,11 +327,29 @@ export function detectDuplicates(files: InstructionFile[], model: LoadModel = bu
 
       if (severity === null) continue;
 
-      sectionByKey.set(keyA, a);
-      sectionByKey.set(keyB, b);
-      union(parent, keyA, keyB);
+      matchedByKey.set(keyA, a);
+      matchedByKey.set(keyB, b);
       edges.push({ keyA, keyB, severity, confidence });
     }
+  }
+
+  // pcic-1ik0.5: whole-file mirrors are found on every matching pair, before any scoping:
+  // a mirror is reported whether or not one agent reads both copies (its risk is drift).
+  const mirrors = findMirrorGroups(files, edges, matchedByKey);
+
+  // #440: a partial overlap between files written for separate directories is not reported.
+  // Union only the pairs that are kept, in the order they were found, so a cluster's
+  // sections (and with them its id) are those a kept pair links.
+  const apart = separateScopes(model, files, mirrors, edges, matchedByKey);
+  const kept: typeof edges = [];
+  for (const edge of edges) {
+    const a = matchedByKey.get(edge.keyA)!;
+    const b = matchedByKey.get(edge.keyB)!;
+    if (a.filePath !== b.filePath && edge.severity !== 'high' && apart(a.filePath, b.filePath)) continue;
+    sectionByKey.set(edge.keyA, a);
+    sectionByKey.set(edge.keyB, b);
+    union(parent, edge.keyA, edge.keyB);
+    kept.push(edge);
   }
 
   // Group section keys by cluster root — all unions are complete by this
@@ -353,7 +373,7 @@ export function detectDuplicates(files: InstructionFile[], model: LoadModel = bu
   };
   const clusterSeverity = new Map<string, PromptCiIssue['severity']>();
   const clusterConfidence = new Map<string, number>();
-  for (const edge of edges) {
+  for (const edge of kept) {
     const root = find(parent, edge.keyA); // same final root as edge.keyB
     const prev = clusterSeverity.get(root);
     if (!prev || SEVERITY_RANK[edge.severity] > SEVERITY_RANK[prev]) {
@@ -364,7 +384,6 @@ export function detectDuplicates(files: InstructionFile[], model: LoadModel = bu
 
   // pcic-1ik0.5: clusters entirely inside a group of mirrored files are
   // reported once for the group (below), not once per section.
-  const mirrors = findMirrorGroups(files, edges, sectionByKey);
   const absorbed = new Map<number, string[][]>(); // mirror group index → its clusters
   for (const [, keys] of clusters) {
     if (keys.length < 2) continue;
@@ -670,6 +689,69 @@ function splitIntoCliques(files: string[], linked: (a: string, b: string) => boo
     remaining = canonicalFirst(remaining.filter((f) => !group.includes(f)));
   }
   return groups;
+}
+
+/**
+ * #440: decides, for two files, whether a match between their sections is left unreported.
+ *
+ * It is when the files are written for separate directories that no agent loads in one
+ * context (`scopedApart`: sibling packages' AGENTS.md), unless the two are copies of each
+ * other. Between such files a shared section costs no agent any tokens, and files written
+ * from one template for two packages share wording by design. A copy is different: its
+ * risk is that the two drift apart, whoever reads them. Two files are copies here when they
+ * are in one mirror group, or when their matching sections hold at least MIRROR_SHARE of
+ * each file's text. As for mirror groups, only exact and near-duplicate matches count
+ * toward that share, not borderline ones.
+ */
+function separateScopes(
+  model: LoadModel,
+  files: InstructionFile[],
+  mirrors: MirrorGroups,
+  edges: Array<{ keyA: string; keyB: string; severity: PromptCiIssue['severity'] }>,
+  sectionByKey: Map<string, InstructionSection>,
+): (a: string, b: string) => boolean {
+  const fileByPath = new Map(files.map((f) => [f.path, f] as const));
+  // Per ordered file pair "from\0to": the sections of `from` that match one of `to`.
+  const matched = new Map<string, Map<string, InstructionSection>>();
+  for (const edge of edges) {
+    if (edge.severity !== 'high' && edge.severity !== 'warning') continue;
+    const a = sectionByKey.get(edge.keyA)!;
+    const b = sectionByKey.get(edge.keyB)!;
+    if (a.filePath === b.filePath) continue;
+    for (const [from, to, key] of [[a, b, edge.keyA], [b, a, edge.keyB]] as const) {
+      const pair = `${from.filePath}\u0000${to.filePath}`;
+      const sections = matched.get(pair) ?? new Map<string, InstructionSection>();
+      sections.set(key, from);
+      matched.set(pair, sections);
+    }
+  }
+  const textLength = (sections: Iterable<InstructionSection>) => {
+    let total = 0;
+    for (const s of sections) total += s.text.length;
+    return total;
+  };
+  const share = (from: InstructionFile, to: InstructionFile) => {
+    const whole = textLength(from.sections);
+    return whole === 0 ? 0 : textLength(matched.get(`${from.path}\u0000${to.path}`)?.values() ?? []) / whole;
+  };
+  const memo = new Map<string, boolean>();
+  return (a, b) => {
+    const key = pairKey(a, b);
+    let answer = memo.get(key);
+    if (answer === undefined) {
+      const fa = fileByPath.get(a);
+      const fb = fileByPath.get(b);
+      const groupA = mirrors.groupOfFile.get(a);
+      answer =
+        fa !== undefined &&
+        fb !== undefined &&
+        !(groupA !== undefined && groupA === mirrors.groupOfFile.get(b)) &&
+        scopedApart(model, fa, fb) &&
+        Math.min(share(fa, fb), share(fb, fa)) < MIRROR_SHARE;
+      memo.set(key, answer);
+    }
+    return answer;
+  };
 }
 
 /** True when a section has text beyond its heading line. */

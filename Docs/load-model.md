@@ -100,7 +100,7 @@ still resolves.
 
 | Check | Pairs reported when | Owner |
 | --- | --- | --- |
-| duplicates (cross-file sections, mirrors) | unchanged: every pair, with the cost worded by `coLoaded` (#270). Scoping to `same-context` was measured and dropped, see Migrating step 2 | #410 |
+| duplicates (cross-file sections, mirrors) | every pair, with the cost worded by `coLoaded` (#270), except similar (not identical) sections of two files that are `scopedApart` and are not copies of each other (#440, see Migrating step 2) | #410, #440 |
 | per-file behaviour / missing critical guidance | judged on the context at the file's own directory, for the agent the file is for | #410 |
 | missing practices (repo level) | per agent, on that agent's files (already: `coverageGroups`) | #410 |
 | context size | per context (already: `largestContext`, Codex chain) | #410 |
@@ -193,7 +193,7 @@ meaning changes, because labels and users' baselines match on ids.
    - A source of guidance in a human-facing doc still counts: on the training labels, a file
      with no rules while CONTRIBUTING.md has some is a right finding.
    - A file outside every load set (no agent reads it) is judged alone, as before.
-2. **Duplicates**. Not migrated. Measured against the labels:
+2. **Duplicates**. Partly migrated (#440). First, what #410 measured and did not land:
    - Reporting cross-file pairs only at `same-context` dropped 3 right findings on the training
      sets (the elysia and browser-use `AGENTS.md`/`CLAUDE.md` mirrors, airflow's sibling
      provider `AGENTS.md` files with the names swapped) for 2 wrong ones, and every right
@@ -205,9 +205,43 @@ meaning changes, because labels and users' baselines match on ids.
    - A rule built on that, keeping a non-co-loaded cluster only when its sections cover half of
      each file, removed 1 wrong finding on train and no right one, but on the holdout set it went
      from 3/22 to 1/17 (2 right findings lost, all in one repository). It did not land.
-   A next attempt should start from the mirror/partial split and look for what else the holdout
-   losses share, without reading holdout labels. In-file heading duplicates are `same-file` and
-   do not change.
+
+   The #440 rule adds directory scope to the load set. A match between two sections is left
+   unreported when all of these hold:
+   - `scopedApart(model, a, b)`: both files are directory-scoped agent files (not a README, a
+     command, a prompt or a skill), no agent loads both in one context (`shareLoadSet` is
+     `same-session` or `never`), and neither file's directory is the other's or above it. Every
+     vendor documents its files as applying to a directory and what is below it (the per-tool
+     table above), so `packages/a/AGENTS.md` and `packages/b/AGENTS.md` are apart, while
+     `AGENTS.md` beside `CLAUDE.md`, or a root file and a package file, are not: those speak
+     for the same code even when different tools read them.
+   - The sections are similar, not the same text. Identical text in two sibling files is still
+     reported.
+   - The files are not copies of each other: they are in no mirror group together, and their
+     exact and near-duplicate matches hold less than half of either file's text. Borderline
+     matches do not count toward that half, as they do not for mirror groups.
+
+   Mirror groups are found before this scoping and are unchanged. In-file duplicates are
+   `same-file` and do not change. Measured with `pnpm bench:precision`, duplicate findings,
+   scored (all in brackets):
+
+   | Set | Before | After |
+   | --- | --- | --- |
+   | train (audit, heldout, fresh, fresh2) | 17/24 (28/46) | 17/22 (28/44) |
+   | fresh3 (holdout) | 3/10 (3/22) | 1/8 (1/20) |
+   | fresh4 (holdout) | 37/46 (38/53) | 37/42 (38/49) |
+
+   On train it removes the n8n and pydantic-ai findings and no right one. On fresh4 the six
+   off-topic duplicates are gone and no right one is; two findings appear under new ids (a
+   cluster that loses a member is a new id) and count as unlabelled. On fresh3 two of the three
+   right duplicates and one wrong one are no longer reported under their ids, and one more
+   unlabelled id appears, so the rule does **not** meet #440's bar there. A finding that only
+   changed id reads as a lost right one plus an unlabelled one, and the numbers alone do not say
+   whether that happened. A first variant that also dropped identical text between sibling
+   files scored 0/6 on fresh3. Both variants were run on the holdout sets, so those sets are no
+   longer unseen for this choice. What fresh3 shows without reading its labels: some similar
+   sections in sibling-directory files are judged right, and directory scope with the copy
+   share does not tell them from the n8n and pydantic-ai shapes.
 3. **Context size**. Done without a code change: the totals are per context, and the per-file
    size findings already decide whether a file is loaded through `agentLoadedFiles` (a link
    stub read as its target is sized as the text it carries, since #421). The boundary test below

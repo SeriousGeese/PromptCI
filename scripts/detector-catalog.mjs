@@ -32,7 +32,7 @@ const outPath = path.join(root, 'Docs', 'detector-catalog.md');
 
 /** id -> { what, fixtures: examples/ directory names, tests: packages/core/tests files (when no fixture exists) }. Prose and pointers only: categories come from the rule registry. */
 const NOTES = {
-  duplicates: { what: 'Duplicate or near-duplicate instruction sections, within and across files; mirrored files are grouped once.', fixtures: ['mirrored-instructions', 'mirrored-drift', 'conflicts', 'heuristic-hints', 'heuristic-hints-clean'] },
+  duplicates: { what: 'Duplicate or near-duplicate instruction sections, within and across files; mirrored files are grouped once, and similar wording in files for separate directories is reported only when the files are copies.', fixtures: ['mirrored-instructions', 'mirrored-drift', 'conflicts', 'heuristic-hints', 'heuristic-hints-clean', 'duplicate-sibling-scope', 'duplicate-sibling-scope-clean'] },
   'duplicate-headings': { what: 'The same heading repeated within one instruction file.', fixtures: ['conflicts', 'heuristic-hints', 'heuristic-hints-clean'] },
   'within-section-dedup': { what: 'A single long section that restates the same point in several paragraphs.', tests: ['within-section-dedup.test.ts'] },
   conflicts: { what: 'Contradictory directives (do/don\'t pairs, tool files that disagree with AGENTS.md), read from rule sentences and stated practice; descriptions pair only with their mirror, and a pair held only part of the time is at most a warning.', fixtures: ['conflicts', 'mirrored-drift', 'conflict-scope', 'conflict-scope-clean', 'conflict-roles', 'conflict-roles-clean'] },

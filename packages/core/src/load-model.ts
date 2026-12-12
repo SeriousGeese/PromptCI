@@ -62,7 +62,7 @@
 
 import * as path from 'node:path';
 import type { InstructionFile, PromptCiIssue } from './types.js';
-import { isOnDemandFileType } from './types.js';
+import { INSTRUCTION_FILE_TYPES, isOnDemandFileType } from './types.js';
 import { fileIdPath } from './finding-id.js';
 import { isClaudeRuleFile, neverLoadedTogether, ruleActivation } from './rule-activation.js';
 import { inlineImports, splitReferenceDocs } from './reference-docs.js';
@@ -926,6 +926,38 @@ export function shareLoadSet(model: LoadModel, a: SpanRef, b: SpanRef): LoadSetS
     return { level: 'on-request', contexts: [], agents: [] };
   }
   return never;
+}
+
+/**
+ * #440: true when two instruction files are written for separate parts of the repository and
+ * no agent loads both in one context, so text they share is no cost to any agent and no pair
+ * of rules one piece of work is under.
+ *
+ * Each agent documents its files as applying to a directory and everything below it: Claude
+ * Code reads the CLAUDE.md of the working directory and its ancestors, Codex one AGENTS.md per
+ * directory from the root down to the working directory, and a tool directory (`.cursor/`,
+ * `.github/`) applies where it sits. Two files are apart when neither one's directory is the
+ * other's or above it (`packages/a/AGENTS.md` and `packages/b/AGENTS.md`): no launch context
+ * holds both, and work in one directory is governed by one of them only. Files for the same
+ * directory, or for a directory and one above it, are not apart even when different tools read
+ * them (`AGENTS.md` and `CLAUDE.md` side by side): they speak for the same code.
+ *
+ * Only directory-scoped agent files can be apart. A README or CONTRIBUTING, a command, a
+ * prompt, a skill or a subagent applies wherever it is opened or invoked, so its directory
+ * says nothing.
+ */
+export function scopedApart(model: LoadModel, a: InstructionFile | string, b: InstructionFile | string): boolean {
+  const fa = resolveLoaded(model, a);
+  const fb = resolveLoaded(model, b);
+  if (!fa || !fb || fa === fb) return false;
+  const directoryScoped = (f: InstructionFile) => INSTRUCTION_FILE_TYPES.has(f.fileType) && !isOnDemandFileType(f.fileType);
+  if (!directoryScoped(fa) || !directoryScoped(fb)) return false;
+  if (model.referenceDocs.includes(fa) || model.referenceDocs.includes(fb)) return false;
+  const level = shareLoadSet(model, { file: fa }, { file: fb }).level;
+  if (level !== 'same-session' && level !== 'never') return false;
+  const dirA = ownerDir(fileIdPath(fa));
+  const dirB = ownerDir(fileIdPath(fb));
+  return !inChain(dirA, dirB) && !inChain(dirB, dirA);
 }
 
 /** The agents whose sessions hold `file`, in report order. */
