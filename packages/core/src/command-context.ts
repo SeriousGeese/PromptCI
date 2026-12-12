@@ -432,10 +432,14 @@ export function directoryTokens(texts: readonly string[]): string[] {
  */
 const CHANGE_DIR_PROSE_RE =
   /\b(?:navigate|go|change|move|switch|step)\s+(?:back\s+)?(?:in)?to\b|\bcd\s+into\b|\benter\s+(?:the\s+)?\S+\s+(?:sub-?)?(?:directory|folder|dir)\b/i;
-/** A code span that only changes directory: `` `cd apps/vscode` ``, `` `pushd site` ``. */
-const CD_SPAN_RE = /`\s*(?:\$\s*)?(?:cd|pushd)\s+([^`&|;\s]+)\s*`/g;
-/** A fenced line that only changes directory (a trailing `# comment` allowed). */
-const CD_LINE_RE = /^\s*(?:\$\s*)?(?:cd|pushd)\s+([^&|;\s#]+)\s*(?:#.*)?$/;
+/**
+ * A code span that changes directory: `` `cd apps/vscode` ``, `` `pushd site` ``, or one that
+ * chains a command after the move (`` `cd apps/vscode && bun run test` ``, #435): the shell
+ * stays where the `cd` left it, so the steps after it run there too.
+ */
+const CD_SPAN_RE = /`\s*(?:\$\s*)?(?:cd|pushd)\s+([^`&|;\s]+)\s*(?:&&[^`]*)?`/g;
+/** A fenced line that changes directory, alone or chained (a trailing `# comment` allowed). */
+const CD_LINE_RE = /^\s*(?:\$\s*)?(?:cd|pushd)\s+([^&|;\s#]+)\s*(?:&&.*|#.*)?$/;
 /** A code span or fenced line that leaves a directory: `popd`, a bare `cd`. */
 const LEAVE_RE = /^\s*(?:\$\s*)?(?:popd|cd)\s*(?:#.*)?$/;
 
@@ -457,7 +461,7 @@ function lineDirectives(text: string, fenced: boolean): StepDirective[] {
   // "Do not `cd docs` yet", "you don't need to navigate to …": a negated line places nothing.
   if (NEGATION_RE.test(plain.replace(/`[^`]*`/g, ' '))) return [];
   const out: StepDirective[] = [...plain.matchAll(CD_SPAN_RE)].map((m) => ({ kind: 'cd' as const, target: m[1]! }));
-  // A chained `cd x && cmd` span places only the command it is chained to (CV6), so it is not read.
+  // A `cd` span, chained or not, is read above; the prose test below skips it.
   const prose = plain.replace(/`[^`]*`/g, (span) => (/^`\s*(?:cd|pushd)\s/.test(span) ? ' ' : span));
   // A line that spells the move as a `cd` span ("cd into the extension, `cd apps/vscode`") is
   // read by the span alone: the prose around it describes the same move.
@@ -475,8 +479,8 @@ function lineDirectives(text: string, fenced: boolean): StepDirective[] {
  * give, in document order (tokens are not yet checked against the repository).
  * A procedure is a list: the steps are the list item holding the command (its lines
  * above the command) and the earlier items of that same list, with everything nested
- * under them. Only a directive counts (`cd x` on its own in a code span or fenced
- * line, or prose such as "navigate to the `docs` subdirectory"), never a bare
+ * under them. Only a directive counts (`cd x` in a code span or fenced line, alone or
+ * chained, or prose such as "navigate to the `docs` subdirectory"), never a bare
  * mention, and the walk stops at a heading or where the list ends.
  */
 export function earlierStepDirectives(s: LineStructure, line: number): StepDirective[] {
