@@ -31,16 +31,18 @@ function readText(file) {
     const stat = fs.statSync(file);
     if (!stat.isFile() || stat.size > MAX_BYTES) return undefined;
     return fs.readFileSync(file, 'utf8');
-  } catch {
-    return undefined;
+  } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') return undefined;
+    throw error;
   }
 }
 
 function listDir(dir) {
   try {
     return fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  } catch {
-    return [];
+  } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') return [];
+    throw error;
   }
 }
 
@@ -310,12 +312,9 @@ function loadRepo(root) {
     if (path.posix.basename(f) !== 'package.json') continue;
     const text = readText(path.join(root, f));
     if (text === undefined) continue;
-    try {
-      const scripts = JSON.parse(text).scripts;
-      if (scripts && typeof scripts === 'object') packageJsons.set(path.posix.dirname(f), scripts);
-    } catch {
-      // A malformed package.json defines no scripts this can read.
-    }
+    const parsed = JSON.parse(text);
+    const scripts = parsed && typeof parsed === 'object' ? parsed.scripts : undefined;
+    if (scripts && typeof scripts === 'object') packageJsons.set(path.posix.dirname(f), scripts);
   }
   const makefiles = new Map();
   const justfiles = new Map();
