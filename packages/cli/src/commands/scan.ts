@@ -182,6 +182,7 @@ export async function runScan(options: ScanOptions): Promise<void> {
     targetModel: effectiveTargetModel,
     vagueGuidanceSeverity: config.vagueGuidanceSeverity,
     actionPinning: config.actionPinning,
+    checks: config.checks,
     pricing,
     pricingModel: options.model,
   });

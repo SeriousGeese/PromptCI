@@ -52,6 +52,20 @@ supported export of `@promptci/core` was removed.
   `packages/core/src/data/` and are bundled into the package; [Docs/architecture.md](Docs/architecture.md)
   lists them. Scan output is unchanged. `@promptci/core`'s compiled output now loads them as JSON
   modules (`import ... with { type: 'json' }`); the bundled CLI has them inlined.
+- **Per-check configuration: `checks` in `.promptci/config.json` (#460).** Keyed by check id from
+  the rule registry: `"off"` drops a check's findings (not reported, not scored, never gated on),
+  and `{ "severity": "info|warning|high|critical" }` reports them at that severity for the baseline,
+  `--fail-on`, the score and every report format. An id that is not a check is an error naming it.
+  `promptci doctor --checks` prints the detected agents, the checks that apply and the overrides in
+  effect, and writes nothing. `actionPinning` and `vagueGuidanceSeverity` keep working. Library
+  callers pass `checks` to `scan()`; `@promptci/core` adds `parseCheckOverrides`,
+  `applyCheckOverrides`, `resolveChecks`, `summarizeChecks` and `isActionPinEnabled`, and
+  `RuleEntry.covers` for the three ids that stand for several checks. See
+  [Docs/cli-reference.md](Docs/cli-reference.md#checks-config-key).
+  - **Report change:** every JSON report gains a `checks` object (`detectedAgents`, `applicable`,
+    `disabled`, `overridden`), and every SARIF log carries it as `runs[0].properties.checks`.
+    Nothing else in a report changes for a repository with no `checks` key; the Markdown report
+    gains a "Check configuration" section only when a check is turned off or re-severitied.
 - **Rule registry (#459).** `@promptci/core` exports `RULE_REGISTRY`, one entry per check with its
   id, detectors, categories, default severity, scored or hint status and agents, and `findRule` to
   resolve a finding id to its entry. [Docs/detector-catalog.md](Docs/detector-catalog.md) lists

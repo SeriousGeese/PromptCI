@@ -12,7 +12,7 @@
  */
 
 import * as nodePath from 'node:path';
-import type { IssueCategory, IssueSeverity, PromptCiIssue, ScanReport } from './types.js';
+import type { IssueCategory, IssueSeverity, PromptCiIssue, ReportChecks, ScanReport } from './types.js';
 import { INSTRUCTION_FILE_TYPES } from './types.js';
 import { computeFingerprint } from './baseline.js';
 
@@ -147,6 +147,8 @@ type SarifLog = {
   runs: Array<{
     tool: { driver: { name: string; version: string; informationUri: string; rules: SarifRule[] } };
     results: SarifResult[];
+    /** #460: the report's `checks` block (applicable count, checks turned off, severities changed). */
+    properties?: { checks: ReportChecks };
   }>;
 };
 
@@ -448,6 +450,7 @@ export function generateSarifReport(report: ScanReport, toolVersion: string, pre
           },
         },
         results,
+        ...(report.checks ? { properties: { checks: report.checks } } : {}),
       },
     ],
   };

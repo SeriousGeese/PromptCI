@@ -79,6 +79,7 @@ promptci report <finding-id> --report <file> # read this report.json instead (re
 # Doctor
 promptci doctor                             # verify config, .gitignore, and system dependencies
 promptci doctor --path <dir>                # check a specific directory
+promptci doctor --checks                    # detected agents, the checks that apply, overrides in effect (writes nothing)
 
 # Setup
 promptci init                               # create .promptci/config.json and add the .promptci/ ignore rules
@@ -394,6 +395,112 @@ non-zero — and nothing else:
 When the threshold causes a non-zero exit, `scan` prints which severity fired and whether it
 came from `--fail-on` or from `severityThreshold` in the config, so an inherited gate is never a
 silent surprise.
+
+## `checks` config key
+
+`.promptci/config.json` may set `checks`: an object that turns a check off or changes the severity
+of its findings. It is sparse: a check you do not name keeps its defaults.
+
+```json
+{
+  "checks": {
+    "vague": "off",
+    "dead-ref": { "severity": "high" }
+  }
+}
+```
+
+- **Keys are check ids** from the rule registry: the "Finding id" column of
+  [detector-catalog.md](detector-catalog.md#checks) without its `-<hash>` or `:<key>` part
+  (`dead-ref`, not `dead-ref-482cc449fd44`, and not the detector name `dead-references`).
+  `promptci doctor --checks` lists them for your repository.
+- **`"off"`** drops the check's findings before anything else reads them. They are not in any
+  report, are not baselined, never trip `--fail-on` or `--fail-on-new`, and cost no health-score
+  points.
+- **`{ "severity": "info" | "warning" | "high" | "critical" }`** reports every finding of the
+  check at that severity. The baseline, `--fail-on`, `--fail-on-new`, the health score, top fixes
+  and all three report formats see the new severity. Only the severity changes. A check the
+  registry lists as a hint stays unscored however high you set it, so raising one makes it gate
+  CI without moving the score; a scored check costs more or less with its new severity.
+- **A wrong id is an error, not a silent no-op.** An id that is not in the registry, a value that
+  is neither `"off"` nor a severity object, or an unknown severity makes every command that reads
+  the config exit 1 with a message naming the key, for example
+  `.promptci/config.json: checks has an unknown check id "vauge" (did you mean "vague"?)`.
+- **Finding ids do not change**, so an existing baseline and existing `promptci-ignore` lines keep
+  matching. Raising a severity above the one a baseline recorded makes that finding count as new
+  (worsened) until the baseline is refreshed.
+
+Three ids each stand for several checks that share one finding-id shape. They are turned off or
+given a severity together:
+
+| Id | What it covers |
+| --- | --- |
+| `missing-context` | 7 checks: no setup or validation commands; a credential section with no scope, validation or expiry guidance; no security or secret-handling rules; no secret-rotation or incident-response guidance in a security-sensitive project; environment variables referenced with no list of them; a topic the other instruction files cover that the Copilot instructions do not; no guidance specific to the detected project type. |
+| `ci-align` | 4 checks: a task CI runs that no instruction file includes; instructions using a different package manager than CI; a script the instructions name that neither CI nor the manifest defines; a service the CI tests need that no instruction file mentions. |
+| `security-pack` | 4 checks: no instruction against committing or printing secrets; no safeguard for a Supabase service-role key; no data-boundary guidance for uploads; no safeguard for generated `.promptci/` reports. |
+
+`custom` covers every rule in `.promptci/custom-rules.json`; to change one rule, edit that file.
+To silence one finding and keep its check, use `promptci-ignore` or the baseline.
+
+The `scan`, `score`, `badge`, `fix` and `review-diff` commands read the key. The MCP server does
+not read `.promptci/config.json`. Library callers pass the same object as `checks` to `scan()`.
+
+### Applicable checks
+
+Every report says how many checks applied to the repository. A check is **applicable** when it is
+not turned off and either:
+
+- its registry entry is about every agent (`all` in the "Agents" column of the catalog), or
+- it is about one or more agents and the scan detected at least one of them. An agent is detected
+  when the scan found an instruction file that agent loads (`CLAUDE.md` for Claude Code,
+  `.cursor/rules` for Cursor, and so on), the same agents the report's effective-context section
+  lists, or
+- it reported a finding in this scan. This covers a repository that has, say, skills and no
+  `CLAUDE.md`: no agent is detected, and the skill checks still ran.
+
+The opt-in `action-pin` check counts only when it is turned on.
+
+### Where the setup is recorded
+
+- **JSON** (`report.json`, `--json`): a `checks` object, always present.
+  `detectedAgents` lists the agent ids, `applicable` is the count defined above, `disabled` lists
+  the ids turned off, and `overridden` lists `{ id, severity, defaultSeverity }` for each
+  severity in effect (`defaultSeverity` is `varies` for a check that sets it per finding).
+  `disabled` and `overridden` are empty arrays when nothing is configured.
+- **SARIF**: the same object, as `runs[0].properties.checks`.
+- **Markdown**: a "Check configuration" section listing the applied count, the checks turned off
+  and the severities changed. It is left out when nothing is turned off or changed.
+
+```json
+"checks": {
+  "detectedAgents": ["claude-code", "codex"],
+  "applicable": 125,
+  "disabled": ["missing-context", "vague"],
+  "overridden": [{ "id": "dead-ref", "severity": "high", "defaultSeverity": "warning" }]
+}
+```
+
+### `doctor --checks`: print the resolved setup
+
+`promptci doctor --checks [--path <dir>]` prints the agents detected, how many checks apply, the
+overrides in effect, then every check under one of three headings: applies (with its severity,
+whether it is scored or a hint, and what a grouped id covers), off, or not applicable because its
+agent was not detected. It scans in memory to find the agents and writes nothing: no report, no
+baseline, no config. A config error exits 1 with the same message `scan` prints. Without
+`--checks`, `doctor` is unchanged.
+
+### The older keys
+
+`vagueGuidanceSeverity` and `actionPinning` (below) keep working and are read as part of the same
+setup. Where both an older key and `checks` name a check, `checks` decides:
+
+| Older key | Same as | Difference |
+| --- | --- | --- |
+| `"actionPinning": true` | `"checks": { "action-pin": { "severity": "info" } }` | None. Giving `action-pin` any severity in `checks` turns the check on. `"action-pin": "off"` wins over `"actionPinning": true`. |
+| `"vagueGuidanceSeverity": "warning"` | `"checks": { "vague": { "severity": "warning" } }` | The older key also makes the findings count toward the health score. The `checks` form changes the severity only, so they stay unscored hints. With both set, the severity comes from `checks`. |
+
+The report lists `vagueGuidanceSeverity: "warning"` under `overridden`. `actionPinning: true`
+changes no severity, so it only adds one to the applicable count.
 
 ## `vagueGuidanceSeverity` config key
 

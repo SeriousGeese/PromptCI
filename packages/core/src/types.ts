@@ -1,5 +1,6 @@
 import type { EffectiveContext } from './effective-context.js';
 import type { CostEstimate, PricingInput } from './model-pricing.js';
+import type { AgentId } from './load-model.js';
 
 /** Core data types for PromptCI */
 
@@ -360,6 +361,54 @@ export type ScanReport = {
    * Absent when nothing could be priced.
    */
   estimatedCost?: CostEstimate;
+  /**
+   * #460: which checks applied to this repository and how `checks` (and the older
+   * `actionPinning` and `vagueGuidanceSeverity` keys) configured them. Set by
+   * every scan, with or without configuration; optional only because reports
+   * built before it existed, and hand-built reports, do not carry it.
+   */
+  checks?: ReportChecks;
+};
+
+/**
+ * #460: one check's setting in the `checks` config: `"off"` drops its findings
+ * (they are not reported, baselined, gated on or scored), and
+ * `{ "severity": ... }` reports every one of its findings at that severity.
+ */
+export type CheckSetting = 'off' | { severity: IssueSeverity };
+
+/**
+ * #460: the `checks` key of `.promptci/config.json`, keyed by rule-registry id
+ * (`RULE_REGISTRY[n].id`, the "Finding id" column of Docs/detector-catalog.md
+ * without its `-<hash>` or `:<key>` part). Sparse: a check not named keeps its
+ * defaults. Validate untrusted input with `parseCheckOverrides`.
+ */
+export type CheckOverrides = Readonly<Record<string, CheckSetting>>;
+
+/** #460: the `checks` block of a scan report. */
+export type ReportChecks = {
+  /**
+   * The agents with an instruction file of their own in the scan, in `AGENT_IDS`
+   * order. Empty when none was found (the scan then reads the files as one
+   * generic context).
+   */
+  detectedAgents: AgentId[];
+  /**
+   * How many checks applied: registry entries that are about every agent or
+   * about a detected one, less those turned off. A check that reported a finding
+   * in this scan counts even when its agent was not detected (a skill's checks on
+   * a repository with skills and no `CLAUDE.md`). The opt-in `action-pin` check
+   * counts only when it was turned on.
+   */
+  applicable: number;
+  /** Registry ids turned off in `checks`, in registry order. Empty when none. */
+  disabled: string[];
+  /**
+   * Checks whose findings are reported at a configured severity, in registry
+   * order. `defaultSeverity` is the registry's (`varies` when the check sets it
+   * per finding). Empty when none. A check that is also `disabled` is not listed.
+   */
+  overridden: Array<{ id: string; severity: IssueSeverity; defaultSeverity: IssueSeverity | 'varies' }>;
 };
 
 export type ScanMetrics = {
@@ -475,6 +524,16 @@ export type ScanInput = {
    * instruction files an agent loads. Surfaced as the `actionPinning` config key.
    */
   actionPinning?: boolean;
+  /**
+   * #460: per-check configuration, keyed by rule-registry id: `"off"`, or
+   * `{ severity }`. Applied to the findings before inline suppression, baseline
+   * matching, the health score and top fixes, so every consumer of the report
+   * sees the same severities. An id that is not in the registry, or a malformed
+   * setting, makes `scan` reject with an `Error` naming the key. A severity for
+   * `action-pin` also turns that opt-in check on; `"off"` wins over
+   * `actionPinning: true`. Surfaced as the `checks` config key.
+   */
+  checks?: CheckOverrides;
   /**
    * #398: read the repository's git history (one local `git log`, no network)
    * so a dead-reference finding can say where a renamed file went, with an

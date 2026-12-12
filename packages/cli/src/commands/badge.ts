@@ -80,6 +80,7 @@ async function scoreFromScan(resolvedPath: string): Promise<number> {
     targetModel: config.targetModel,
     vagueGuidanceSeverity: config.vagueGuidanceSeverity,
     actionPinning: config.actionPinning,
+    checks: config.checks,
   });
   return report.healthScore;
 }
