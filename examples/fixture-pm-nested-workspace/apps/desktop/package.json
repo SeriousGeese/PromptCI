@@ -1,0 +1,10 @@
+{
+  "name": "acme-desktop",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "yarn@4.5.0",
+  "scripts": {
+    "build": "electron-builder",
+    "start": "electron ."
+  }
+}

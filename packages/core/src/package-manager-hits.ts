@@ -1,6 +1,14 @@
+import * as path from 'node:path';
 import type { InstructionFile } from './types.js';
 import type { RepoContext } from './repo-context.js';
 import type { PackageManagerHit } from './manifest-fix-edits.js';
+import { lineStructure } from './command-context.js';
+import type { LineStructure } from './command-context.js';
+import { directoryContext, resolveCwd, resolveHintDirs } from './dir-context.js';
+import { packageManagerRoot, packageRootOf, repoMapOf } from './repo-map.js';
+import { treeFor } from './repo-tree.js';
+import type { RepoTree } from './repo-tree.js';
+import { lineNumberIndex, lineStartIndex } from './linear-text.js';
 
 /**
  * The mentions of another package manager that manifest-consistency's
@@ -93,8 +101,20 @@ function installsOnlyOwnPackages(content: string, from: number, own: ReadonlySet
 }
 
 /**
+ * #437: the command a mention starts (up to the next `&&`, `||`, `;`, `|`, backtick or line end)
+ * installs globally: `npm i -g corepack`, `npm install --global cline`, `bun add -g x`. A global
+ * install puts a tool on the machine; it never reads or writes the project's lockfile, so it says
+ * nothing about which manager installs the project.
+ */
+function installsGlobally(content: string, from: number): boolean {
+  const rest = /^[^\n`;|&]*/.exec(content.slice(from, from + 400))![0];
+  return /(?:^|\s)(?:-g|--global)(?=\s|$|=)/.test(rest);
+}
+
+/**
  * Every command-like mention in `content` of a package manager other than `preferred` that counts
  * against it. `own` (from {@link ownPackageNames}) leaves out installs of this repository's own packages.
+ * Where the command runs is not read here: see {@link placedPackageManagerHits}.
  */
 export function packageManagerHits(
   file: InstructionFile,
@@ -115,8 +135,106 @@ export function packageManagerHits(
       const verb = match[1]!.toLowerCase();
       const installs = verb === 'install' || verb === 'add' || verb === 'i';
       if (installs && installsOnlyOwnPackages(content, match.index + match[0].length, own)) continue;
+      if (installs && installsGlobally(content, match.index + match[0].length)) continue;
       if (!negated(match.index)) hits.push({ file, index: match.index, text: match[0] });
     }
   }
   return hits;
+}
+
+// ── Where a mention runs (#437) ───────────────────────────────────────────────
+
+/** `cd <dir>` or `pushd <dir>` at the end of the text before a command on its line. */
+const LINE_CD_RE = /(?:^|[\s`(])(?:cd|pushd)\s+([^\s`;&|()]+)\s*$/;
+/** A directory flag in the command itself: `npm install --prefix web`, `yarn --cwd web add x`. */
+const DIR_FLAG_RE = /(?:^|\s)(?:--prefix|--cwd|--dir|-C)(?:\s+|=)([^\s`;&|()]+)/;
+
+/**
+ * The directory the command at [start, end) of `line` is placed in by its own line: a `cd <dir>`
+ * chained before it, or a directory flag after it. `undefined` when the line places it nowhere;
+ * `null` when it places it somewhere that cannot be known (`cd $DIR`, `cd ..` at the root).
+ */
+function lineDirectory(line: string, start: number, end: number, fileDir: string, tree: RepoTree): string | null | undefined {
+  const rest = /^[^\n`;|&]*/.exec(line.slice(end))![0];
+  const flag = DIR_FLAG_RE.exec(rest);
+  let target = flag?.[1];
+  if (target === undefined) {
+    const segments = line.slice(0, start).split(/&&|\|\||;/);
+    // The command's own segment is the last, and starts with it; the nearest `cd` chained before it places it.
+    if (segments.length < 2 || segments[segments.length - 1]!.replace(/^[`$(\s]+/, '') !== '') return undefined;
+    for (let k = segments.length - 2; k >= 0 && target === undefined; k--) target = LINE_CD_RE.exec(segments[k]!)?.[1];
+  }
+  if (target === undefined) return undefined;
+  const existing = resolveHintDirs([target], fileDir, tree);
+  if (existing.length > 0) return existing[0]!;
+  return resolveCwd('.', target);
+}
+
+/**
+ * #437: the mentions {@link packageManagerHits} finds, less those that run in a package the
+ * repository's manager (`preferred`) does not install. The package manager is decided per package
+ * from the repository map: the nearest directory at or above it with a lockfile or a
+ * `packageManager` field decides, so a nested workspace with its own lockfile is kept apart from
+ * the root's. A package with neither that the root's workspace does not include has no known manager.
+ *
+ * A mention is tied to the package it runs in by the directory-context reader: a `cd` or directory
+ * flag on its own line, an earlier `cd` of its block, an earlier step of its procedure, then the
+ * instruction file's own package. It counts only when that package is installed by `preferred`,
+ * and no directory the text around it names is a package its own manager installs (`cd apps/desktop`
+ * where `apps/desktop` keeps a yarn.lock, then `yarn install`). Text that says the command runs at the
+ * repository root wins over the directories the text names.
+ *
+ * Returns the function that lists a file's counted mentions in `content` (the file's text, or an
+ * edited copy of it).
+ */
+export function placedPackageManagerHits(
+  context: RepoContext,
+  preferred: string,
+  own: ReadonlySet<string> = ownPackageNames(context),
+): (file: InstructionFile, content: string) => PackageManagerHit[] {
+  const tree = treeFor(context);
+  const map = repoMapOf(tree);
+  const members = new Set((context.workspaces ?? []).map((ws) => ws.dir));
+  const managerFor = (dir: string): string => {
+    const root = packageManagerRoot(map, dir);
+    if (root && root.dir !== '.') return root.manager;
+    const pkg = packageRootOf(map, dir, ['package.json']);
+    return pkg !== '.' && !members.has(pkg) ? 'unknown' : preferred;
+  };
+  return (file, content) => {
+    const hits = packageManagerHits(file, content, preferred, own);
+    if (hits.length === 0) return hits;
+    const rel = path.relative(context.repoRoot, path.dirname(file.path)).split(path.sep).join('/') || '.';
+    const fileDir = rel.startsWith('..') || path.isAbsolute(rel) ? '.' : rel;
+    let structure: LineStructure | undefined;
+    let lineOf: ((offset: number) => number) | undefined;
+    let startOf: ((offset: number) => number) | undefined;
+    const contexts = new Map<number, ReturnType<typeof directoryContext>>();
+    return hits.filter((hit) => {
+      structure ??= lineStructure(content);
+      lineOf ??= lineNumberIndex(content);
+      startOf ??= lineStartIndex(content);
+      const lineNo = lineOf(hit.index);
+      const lineText = structure.lines[lineNo - 1] ?? '';
+      const start = hit.index - startOf(hit.index);
+      const onLine = lineDirectory(lineText, start, start + hit.text.length, fileDir, tree);
+      if (onLine === null) return false;
+      let dc = contexts.get(lineNo);
+      if (!dc) contexts.set(lineNo, (dc = directoryContext(structure, lineNo, hit.text, tree, fileDir)));
+      if (onLine === undefined && dc.blockCd.any && dc.blockCd.dir === null) return false;
+      const atRoot = onLine === undefined && dc.framing().explicitRoot;
+      const candidates = atRoot ? [] : dc.candidates();
+      const manager = hit.text.split(/\s+/)[0]!.toLowerCase();
+      const places = [...(onLine !== undefined ? [onLine] : []), ...candidates.map((c) => c.dir)];
+      if (places.some((dir) => managerFor(dir) === manager)) return false;
+      const home =
+        onLine ??
+        (atRoot
+          ? '.'
+          : (candidates.find((c) => c.source === 'block-cd') ??
+              candidates.filter((c) => c.source === 'earlier-step').at(-1) ??
+              candidates.find((c) => c.source === 'file'))?.dir ?? '.');
+      return managerFor(home) === preferred;
+    });
+  };
 }

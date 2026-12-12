@@ -196,7 +196,8 @@ const ENTRIES: readonly RuleEntry[] = [
     ] },
   // manifest-consistency
   { id: 'manifest', idForm: 'hashed', detectors: ['manifest-consistency'], categories: ['stale_instruction', 'conflict'], defaultSeverity: 'high', scoring: 'scored', agents: 'all', title: 'A Python or library version, or pip versus Poetry, disagrees with the manifest' },
-  { id: 'manifest-package-manager-mismatch', idForm: 'exact', detectors: ['manifest-consistency'], categories: ['conflict'], defaultSeverity: 'warning', scoring: 'scored', agents: 'all', title: 'Instructions use a different package manager than the manifest declares' },
+  // #437: a hint until it measures about 80% right on holdout sets (0 of 4 at the change).
+  { id: 'manifest-package-manager-mismatch', idForm: 'exact', detectors: ['manifest-consistency'], categories: ['conflict'], defaultSeverity: 'warning', scoring: 'hint', agents: 'all', title: 'Instructions use a different package manager than the manifest declares' },
   { id: 'manifest-missing-script', idForm: 'keyed', detectors: ['manifest-consistency'], categories: ['stale_instruction'], defaultSeverity: 'warning', scoring: 'scored', agents: 'all', title: 'Instructions name a package script the manifest does not define' },
   { id: 'manifest-node-version-mismatch', idForm: 'keyed', detectors: ['manifest-consistency'], categories: ['stale_instruction'], defaultSeverity: 'warning', scoring: 'scored', agents: 'all', title: 'A stated Node.js version disagrees with `engines.node`' },
   { id: 'manifest-js-tooling-mismatch', idForm: 'keyed', detectors: ['manifest-consistency'], categories: ['conflict'], defaultSeverity: 'warning', scoring: 'scored', agents: 'all', title: 'Instructions name a JavaScript tool the manifest does not install' },

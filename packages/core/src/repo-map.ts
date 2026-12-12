@@ -38,10 +38,20 @@ export const PACKAGE_MANIFESTS: readonly string[] = ['package.json', 'pyproject.
 /** Manifests of other JS package managers: a repository holding one is not certainly a set of npm packages. */
 export const FOREIGN_MANIFESTS: ReadonlySet<string> = new Set(['package.yaml', 'package.json5', 'rush.json']);
 
+/**
+ * JavaScript lockfiles by the package manager that writes them (#437). A directory
+ * holding one is the root of a workspace that manager installs.
+ */
+export const LOCKFILE_MANAGERS: ReadonlyArray<readonly [string, JsPackageManager]> = [
+  ['pnpm-lock.yaml', 'pnpm'], ['package-lock.json', 'npm'], ['npm-shrinkwrap.json', 'npm'], ['yarn.lock', 'yarn'],
+  ['bun.lock', 'bun'], ['bun.lockb', 'bun'],
+];
+
 /** Files that declare a workspace of packages, or a build entry point, recorded for the checks that read them. */
 const OTHER_MAP_FILES = [
   'pnpm-workspace.yaml', 'go.work', 'deno.json', 'deno.jsonc',
   'GNUmakefile', 'makefile', 'Makefile', 'justfile', 'Justfile', '.justfile',
+  ...LOCKFILE_MANAGERS.map(([file]) => file),
 ];
 
 const MAP_FILES: ReadonlySet<string> = new Set([...PACKAGE_MANIFESTS, ...FOREIGN_MANIFESTS, ...OTHER_MAP_FILES]);
@@ -95,8 +105,11 @@ const SKIPPED_DIRS: ReadonlySet<string> = new Set([
   'Pods', '.gradle', '.cache',
 ]);
 
-/** The name and scripts of a package.json. */
-export type NpmManifest = { name?: string; scripts: Record<string, string> };
+/** A JavaScript package manager a lockfile or `packageManager` field can name. */
+export type JsPackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun';
+
+/** The name and scripts of a package.json, and its `packageManager` field when it has one (#437). */
+export type NpmManifest = { name?: string; scripts: Record<string, string>; packageManager?: string };
 
 /**
  * A package.json as read: its scripts; `unreadable` when it (or a directory on
@@ -167,7 +180,11 @@ export function readNpmManifest(tree: RepoTree, packageJsonPath: string): NpmMan
             Object.entries(parsed.scripts).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
           )
         : {};
-    return { name: typeof parsed.name === 'string' ? parsed.name : undefined, scripts };
+    return {
+      name: typeof parsed.name === 'string' ? parsed.name : undefined,
+      scripts,
+      ...(typeof parsed.packageManager === 'string' ? { packageManager: parsed.packageManager } : {}),
+    };
   } catch {
     // Corrupt JSON is not "no scripts": whether a script exists is unknown.
     return 'corrupt';
@@ -302,4 +319,41 @@ export function packageRootOf(map: RepoMap, dir: string, manifests: readonly str
     if (entry && entry.files.some((f) => manifests.includes(f))) return d;
   }
   return '.';
+}
+
+/**
+ * #437: the package manager a directory of the map declares for itself: its
+ * package.json's `packageManager` field, else its lockfiles. `undefined` when it
+ * declares none; `unknown` when the field names another tool, or lockfiles of two
+ * managers sit there with no field to choose between them.
+ */
+export function declaredPackageManager(entry: MapDir): JsPackageManager | 'unknown' | undefined {
+  const field = entry.npm && typeof entry.npm === 'object' ? entry.npm.packageManager : undefined;
+  if (field !== undefined) {
+    const name = /^(npm|pnpm|yarn|bun)@/.exec(field.trim())?.[1];
+    return (name as JsPackageManager | undefined) ?? 'unknown';
+  }
+  const found = new Set(LOCKFILE_MANAGERS.filter(([file]) => entry.files.includes(file)).map(([, pm]) => pm));
+  if (found.size === 0) return undefined;
+  return found.size === 1 ? [...found][0]! : 'unknown';
+}
+
+/**
+ * #437: the workspace root that decides which package manager installs `dir`
+ * (repo-relative POSIX): the nearest directory at or above it that declares one
+ * ({@link declaredPackageManager}), with what it declares. A nested workspace with
+ * its own lockfile is its own root, kept apart from the repository's.
+ * `undefined` when no directory on the way declares a manager.
+ */
+export function packageManagerRoot(
+  map: RepoMap,
+  dir: string,
+): { dir: string; manager: JsPackageManager | 'unknown' } | undefined {
+  for (let d = dir === '' ? '.' : dir; !d.startsWith('..'); d = path.posix.dirname(d)) {
+    const entry = map.dirs.get(d);
+    const manager = entry && declaredPackageManager(entry);
+    if (manager !== undefined) return { dir: d, manager };
+    if (d === '.' || d === '/') break;
+  }
+  return undefined;
 }
