@@ -486,7 +486,10 @@ releases. The same files are attached to each GitHub release
 - The schemas are generated from the rule registry and from the lists the loaders check against,
   and a test feeds the same good and bad files to the loader and the schema. The scan stays the
   authority: a few rules cannot be written in a schema (a `pattern` that does not compile, two
-  custom rules with one id, a `pricing.defaultModel` with no price) and are reported by the scan.
+  custom rules with one id, a `pricing.defaultModel` with no price, a `defer.until` more than 90
+  days ahead or on a day that does not exist) and are reported by the scan.
+- For a [security check](#security-checks-and-deferral) the config schema offers no `"off"` and no
+  severity below the check's default, so an editor marks both as you type.
 - The schemas are stricter in one way. A key PromptCI does not read (a misspelt top-level key, an
   extra key on a custom rule) is ignored by the scan and marked by the schema, which is how a typo
   shows up in the editor. `targetModel` is matched as written in the schema, and in any letter case

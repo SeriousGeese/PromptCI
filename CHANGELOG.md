@@ -59,6 +59,9 @@ into the GitHub release notes when you publish, then move them under that versio
   - **Scan date.** The CLI judges deferrals against today's UTC date, or `PROMPTCI_AS_OF` when set,
     and reads it only when a check is deferred. `@promptci/core` never reads the clock: `scan()`
     takes `asOf`, and rejects a `checks` that defers a check without it.
+  - **Config schema:** `config.schema.json` describes `defer`, and for a security check offers no
+    `"off"` and no severity below its default. The 90-day limit needs the scan date, so the scan
+    checks it.
   - **Report change:** when a check is deferred, `checks` gains `asOf`, `deferred` and `lapsed`
     (`report.schema.json` describes them). A report with no deferral is unchanged.
   - `@promptci/core` adds `ScanInput.asOf`, `CheckDeferral`, `DeferralState`,

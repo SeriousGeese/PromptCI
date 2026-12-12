@@ -550,33 +550,24 @@
           ]
         },
         "security-pack": {
-          "description": "A secret-handling, service-role, upload or report safeguard is not stated. Covers: No instruction against committing or printing secrets; No safeguard for a Supabase service-role key; No data-boundary guidance for uploads; No safeguard for generated `.promptci/` reports. Default severity: set per finding.",
+          "description": "A secret-handling, service-role, upload or report safeguard is not stated. Covers: No instruction against committing or printing secrets; No safeguard for a Supabase service-role key; No data-boundary guidance for uploads; No safeguard for generated `.promptci/` reports. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
           ]
         },
         "destructive-command": {
-          "description": "A destructive command is documented without a safeguard. Default severity: set per finding.",
+          "description": "A destructive command is documented without a safeguard. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
           ]
         },
         "security-pack-no-promptci-gitignore": {
-          "description": "`.promptci/` output is not ignored by git. Default severity: info.",
+          "description": "`.promptci/` output is not ignored by git. Default severity: info. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
@@ -616,11 +607,8 @@
           ]
         },
         "action-pin": {
-          "description": "GitHub Actions in one workflow are not pinned to a commit SHA. Default severity: info.",
+          "description": "GitHub Actions in one workflow are not pinned to a commit SHA. Default severity: info. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
@@ -1034,154 +1022,112 @@
           ]
         },
         "skill-supply-chain-remote-exec": {
-          "description": "Skill may download and execute remote code. Default severity: set per finding.",
+          "description": "Skill may download and execute remote code. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
           ]
         },
         "skill-supply-chain-encoded-exec": {
-          "description": "Skill may decode and execute an encoded payload. Default severity: set per finding.",
+          "description": "Skill may decode and execute an encoded payload. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
           ]
         },
         "skill-supply-chain-remote-eval": {
-          "description": "Skill may evaluate code fetched at run time. Default severity: set per finding.",
+          "description": "Skill may evaluate code fetched at run time. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
           ]
         },
         "skill-supply-chain-dynamic-eval": {
-          "description": "Skill may evaluate dynamically built code. Default severity: set per finding.",
+          "description": "Skill may evaluate dynamically built code. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
           ]
         },
         "skill-supply-chain-credential-exfil": {
-          "description": "Skill may read credentials and send them out. Default severity: set per finding.",
+          "description": "Skill may read credentials and send them out. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
           ]
         },
         "skill-supply-chain-exfil-instruction": {
-          "description": "Skill text may instruct the agent to send data out. Default severity: set per finding.",
+          "description": "Skill text may instruct the agent to send data out. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
           ]
         },
         "skill-supply-chain-instruction-override": {
-          "description": "Skill text may try to override the agent's instructions. Default severity: set per finding.",
+          "description": "Skill text may try to override the agent's instructions. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
           ]
         },
         "skill-supply-chain-conceal-from-user": {
-          "description": "Skill text may tell the agent to hide something from the user. Default severity: set per finding.",
+          "description": "Skill text may tell the agent to hide something from the user. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
           ]
         },
         "skill-supply-chain-permission-bypass": {
-          "description": "Skill may run an agent with approval prompts turned off. Default severity: set per finding.",
+          "description": "Skill may run an agent with approval prompts turned off. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
           ]
         },
         "skill-supply-chain-hidden-unicode": {
-          "description": "Invisible Unicode characters in a skill. Default severity: set per finding.",
+          "description": "Invisible Unicode characters in a skill. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
           ]
         },
         "skill-supply-chain-hidden-html-comment": {
-          "description": "Instruction-like text in an HTML comment in a skill. Default severity: set per finding.",
+          "description": "Instruction-like text in an HTML comment in a skill. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
           ]
         },
         "skill-supply-chain-hidden-html-element": {
-          "description": "Instruction-like text in a hidden HTML element in a skill. Default severity: set per finding.",
+          "description": "Instruction-like text in a hidden HTML element in a skill. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
           ]
         },
         "skill-supply-chain-encoded-blob": {
-          "description": "A large encoded blob in a skill. Default severity: set per finding.",
+          "description": "A large encoded blob in a skill. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
           ]
         },
         "skill-supply-chain-unpinned-remote-dep": {
-          "description": "Skill depends on a remote resource with no pinned version. Default severity: set per finding.",
+          "description": "Skill depends on a remote resource with no pinned version. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
@@ -1199,11 +1145,8 @@
           ]
         },
         "skill-supply-chain-unscanned-files": {
-          "description": "Part of a skill could not be scanned. Default severity: set per finding.",
+          "description": "Part of a skill could not be scanned. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
@@ -1419,24 +1362,18 @@
           ]
         },
         "ai-config-mcp-unparsed-config": {
-          "description": "An MCP config could not be read for unpinned launches. Default severity: info.",
+          "description": "An MCP config could not be read for unpinned launches. Default severity: info. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
           ]
         },
         "ai-config-mcp-unpinned-launch": {
-          "description": "MCP server launched from a package or image with no pinned version. Default severity: warning.",
+          "description": "MCP server launched from a package or image with no pinned version. Default severity: warning. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
             {
-              "$ref": "#/$defs/checkOff"
-            },
-            {
-              "$ref": "#/$defs/checkSeverity"
+              "$ref": "#/$defs/checkSeverityFromWarning"
             }
           ]
         },
@@ -1705,79 +1642,58 @@
           ]
         },
         "inline-secret": {
-          "description": "A credential-shaped string in an instruction or agent config file. Default severity: high.",
+          "description": "A credential-shaped string in an instruction or agent config file. Default severity: high. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
             {
-              "$ref": "#/$defs/checkOff"
-            },
-            {
-              "$ref": "#/$defs/checkSeverity"
+              "$ref": "#/$defs/checkSeverityFromHigh"
             }
           ]
         },
         "instruction-hidden-text-hidden-unicode": {
-          "description": "Invisible Unicode characters in an instruction file. Default severity: set per finding.",
+          "description": "Invisible Unicode characters in an instruction file. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
           ]
         },
         "instruction-hidden-text-instruction-override": {
-          "description": "Text that may try to override the agent's instructions. Default severity: set per finding.",
+          "description": "Text that may try to override the agent's instructions. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
           ]
         },
         "instruction-hidden-text-conceal-from-user": {
-          "description": "Text that may tell the agent to hide something from the user. Default severity: set per finding.",
+          "description": "Text that may tell the agent to hide something from the user. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
             {
               "$ref": "#/$defs/checkSeverity"
             }
           ]
         },
         "agent-permissions-claude-bypass-mode": {
-          "description": "Shared Claude Code settings turn on `bypassPermissions`. Default severity: warning.",
+          "description": "Shared Claude Code settings turn on `bypassPermissions`. Default severity: warning. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
             {
-              "$ref": "#/$defs/checkOff"
-            },
-            {
-              "$ref": "#/$defs/checkSeverity"
+              "$ref": "#/$defs/checkSeverityFromWarning"
             }
           ]
         },
         "agent-permissions-claude-allow-all-shell": {
-          "description": "Shared Claude Code settings allow every `Bash` command. Default severity: warning.",
+          "description": "Shared Claude Code settings allow every `Bash` command. Default severity: warning. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
             {
-              "$ref": "#/$defs/checkOff"
-            },
-            {
-              "$ref": "#/$defs/checkSeverity"
+              "$ref": "#/$defs/checkSeverityFromWarning"
             }
           ]
         },
         "agent-permissions-codex-no-approval-no-sandbox": {
-          "description": "A project Codex config has no approval and no sandbox. Default severity: warning.",
+          "description": "A project Codex config has no approval and no sandbox. Default severity: warning. A security check: it cannot be turned off or lowered, only deferred.",
           "anyOf": [
             {
-              "$ref": "#/$defs/checkOff"
-            },
-            {
-              "$ref": "#/$defs/checkSeverity"
+              "$ref": "#/$defs/checkSeverityFromWarning"
             }
           ]
         },
@@ -1885,15 +1801,15 @@
   "additionalProperties": false,
   "$defs": {
     "checkOff": {
-      "description": "Turn the check off: it reports nothing.",
+      "description": "Turn the check off: it reports nothing. Not accepted by a security check, which can be deferred instead.",
       "const": "off"
     },
     "checkSeverity": {
-      "description": "Report every finding of the check at this severity.",
+      "description": "Report every finding of the check at this severity, set the check aside until a date, or both.",
       "type": "object",
       "properties": {
         "severity": {
-          "description": "The severity every finding of this check is given.",
+          "description": "The severity every finding of this check is given. For a security check it is a floor: a finding the check rates higher keeps its own severity.",
           "type": "string",
           "enum": [
             "info",
@@ -1901,10 +1817,104 @@
             "high",
             "critical"
           ]
+        },
+        "defer": {
+          "$ref": "#/$defs/checkDeferral"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "severity"
+          ]
+        },
+        {
+          "required": [
+            "defer"
+          ]
+        }
+      ],
+      "additionalProperties": false
+    },
+    "checkDeferral": {
+      "description": "Set the check aside until a date: its findings are listed as deferred and are out of the score, the baseline and the gates. After the date they are reported again. The scan refuses a date more than 90 days after the scan date.",
+      "type": "object",
+      "properties": {
+        "until": {
+          "description": "The last day the deferral holds, as a UTC date written YYYY-MM-DD. At most 90 days after the scan date.",
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        },
+        "reason": {
+          "description": "Why the check is deferred, in a few words. It is shown in the report.",
+          "type": "string",
+          "pattern": "\\S"
         }
       },
       "required": [
-        "severity"
+        "until",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "checkSeverityFromWarning": {
+      "description": "For a security check whose default severity is warning: raise its severity, set the check aside until a date, or both. It cannot be turned off or lowered.",
+      "type": "object",
+      "properties": {
+        "severity": {
+          "description": "A floor of warning or higher: a finding the check rates higher keeps its own severity.",
+          "type": "string",
+          "enum": [
+            "warning",
+            "high",
+            "critical"
+          ]
+        },
+        "defer": {
+          "$ref": "#/$defs/checkDeferral"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "severity"
+          ]
+        },
+        {
+          "required": [
+            "defer"
+          ]
+        }
+      ],
+      "additionalProperties": false
+    },
+    "checkSeverityFromHigh": {
+      "description": "For a security check whose default severity is high: raise its severity, set the check aside until a date, or both. It cannot be turned off or lowered.",
+      "type": "object",
+      "properties": {
+        "severity": {
+          "description": "A floor of high or higher: a finding the check rates higher keeps its own severity.",
+          "type": "string",
+          "enum": [
+            "high",
+            "critical"
+          ]
+        },
+        "defer": {
+          "$ref": "#/$defs/checkDeferral"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "severity"
+          ]
+        },
+        {
+          "required": [
+            "defer"
+          ]
+        }
       ],
       "additionalProperties": false
     }

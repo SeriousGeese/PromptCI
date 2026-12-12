@@ -1,11 +1,11 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
 import type { ValidateFunction } from 'ajv/dist/2020.js';
-import { RULE_REGISTRY, parseCustomRules } from '@promptci/core';
+import { RULE_REGISTRY, isSecurityCheck, parseCustomRules } from '@promptci/core';
 import { buildConfigSchema, buildCustomRulesSchema } from '../../core/src/config-schema.js';
 import { loadConfig } from '../src/config.js';
 import { runInit } from '../src/commands/init.js';
@@ -71,9 +71,12 @@ beforeAll(() => {
   validateConfig = new Ajv2020({ allErrors: true }).compile(configSchema);
   validateCustomRules = new Ajv2020({ allErrors: true }).compile(customRulesSchema);
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'promptci-config-schema-'));
+  // A config with a deferral is judged against the scan date: fix it, so the cases do not age.
+  vi.stubEnv('PROMPTCI_AS_OF', AS_OF);
 });
 
 afterAll(() => {
+  vi.unstubAllEnvs();
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -222,6 +225,10 @@ describe('every committed config validates', () => {
 
 const rates = { inputPerMTok: 3, cacheReadPerMTok: 0.3 };
 
+/** The scan date the loader judges every deferral in this file against (#491). */
+const AS_OF = '2026-12-12';
+const nearDeferral = { until: '2027-01-31', reason: 'migration in progress' };
+
 const CONFIG_CASES: Case[] = [
   { name: 'an empty config', value: {}, verdict: 'valid' },
   { name: '$schema alone', value: { $schema: 'https://example.com/config.schema.json' }, verdict: 'valid' },
@@ -251,6 +258,14 @@ const CONFIG_CASES: Case[] = [
   { name: 'empty include and exclude', value: { include: [], exclude: [] }, verdict: 'valid' },
   { name: 'an empty checks object', value: { checks: {} }, verdict: 'valid' },
   { name: 'an empty pricing object', value: { pricing: {} }, verdict: 'valid' },
+  // #491: a deferral, alone or with a severity, on any check. Dates are judged against AS_OF below.
+  { name: 'a deferred check', value: { checks: { vague: { defer: nearDeferral } } }, verdict: 'valid' },
+  { name: 'a deferred security check', value: { checks: { 'security-pack': { defer: nearDeferral } } }, verdict: 'valid' },
+  { name: 'a severity and a deferral together', value: { checks: { vague: { severity: 'high', defer: nearDeferral } } }, verdict: 'valid' },
+  { name: 'a security check raised', value: { checks: { 'agent-permissions-claude-bypass-mode': { severity: 'critical' } } }, verdict: 'valid' },
+  { name: 'a security check at its default', value: { checks: { 'agent-permissions-claude-bypass-mode': { severity: 'warning' } } }, verdict: 'valid' },
+  { name: 'a deferral that ends today', value: { checks: { vague: { defer: { ...nearDeferral, until: AS_OF } } } }, verdict: 'valid' },
+  { name: 'a deferral that has lapsed', value: { checks: { vague: { defer: { ...nearDeferral, until: '2026-01-01' } } } }, verdict: 'valid' },
   { name: 'a free rate', value: { pricing: { models: { m: { inputPerMTok: 0, cacheReadPerMTok: 0 } } } }, verdict: 'valid' },
 
   { name: 'a top-level array', value: [], verdict: 'invalid' },
@@ -275,6 +290,21 @@ const CONFIG_CASES: Case[] = [
   { name: 'a check object without severity', value: { checks: { vague: {} } }, verdict: 'invalid' },
   { name: 'a check object with an unknown key', value: { checks: { vague: { severity: 'high', level: 1 } } }, verdict: 'invalid' },
 
+  // #491: a security check cannot be turned off or lowered.
+  { name: 'a security check turned off', value: { checks: { 'security-pack': 'off' } }, verdict: 'invalid' },
+  { name: 'the opt-in security check turned off', value: { checks: { 'action-pin': 'off' } }, verdict: 'invalid' },
+  { name: 'a security check lowered', value: { checks: { 'agent-permissions-claude-bypass-mode': { severity: 'info' } } }, verdict: 'invalid' },
+  { name: 'a security check lowered and deferred', value: { checks: { 'agent-permissions-claude-bypass-mode': { severity: 'info', defer: nearDeferral } } }, verdict: 'invalid' },
+  { name: 'defer as a string', value: { checks: { vague: { defer: '2027-01-31' } } }, verdict: 'invalid' },
+  { name: 'a deferral without a reason', value: { checks: { vague: { defer: { until: '2027-01-31' } } } }, verdict: 'invalid' },
+  { name: 'a deferral with a blank reason', value: { checks: { vague: { defer: { until: '2027-01-31', reason: '  ' } } } }, verdict: 'invalid' },
+  { name: 'a deferral without a date', value: { checks: { vague: { defer: { reason: 'migration' } } } }, verdict: 'invalid' },
+  { name: 'a deferral in days', value: { checks: { vague: { defer: { days: 30, reason: 'migration' } } } }, verdict: 'invalid' },
+  { name: 'a deferral with an unknown key', value: { checks: { vague: { defer: { ...nearDeferral, owner: 'me' } } } }, verdict: 'invalid' },
+  { name: 'a deferral date with a time', value: { checks: { vague: { defer: { ...nearDeferral, until: '2027-01-31T00:00:00Z' } } } }, verdict: 'invalid' },
+  { name: 'a deferral date in month 13', value: { checks: { vague: { defer: { ...nearDeferral, until: '2027-13-01' } } } }, verdict: 'invalid' },
+  { name: 'a deferral date not zero-padded', value: { checks: { vague: { defer: { ...nearDeferral, until: '2027-1-31' } } } }, verdict: 'invalid' },
+
   { name: 'pricing as a string', value: { pricing: 'cheap' }, verdict: 'invalid' },
   { name: 'pricing with an unknown key', value: { pricing: { sessions: 5 } }, verdict: 'invalid' },
   { name: 'a currency other than USD', value: { pricing: { currency: 'EUR' } }, verdict: 'invalid' },
@@ -290,6 +320,11 @@ const CONFIG_CASES: Case[] = [
 
   // Compares two keys: the model must be bundled or a key of pricing.models.
   { name: 'a defaultModel with no price', value: { pricing: { defaultModel: 'no-such-model' } }, verdict: 'validator-only' },
+
+  // #491: needs the scan date, which a schema does not have.
+  { name: 'a deferral more than 90 days ahead', value: { checks: { vague: { defer: { ...nearDeferral, until: '2027-06-01' } } } }, verdict: 'validator-only' },
+  // #491: the schema checks the form of the date, the scan whether the day exists.
+  { name: 'a deferral date that is not a day', value: { checks: { vague: { defer: { ...nearDeferral, until: '2027-02-30' } } } }, verdict: 'validator-only' },
 
   // The loader ignores a top-level key it does not read; the schema flags it as a likely typo.
   { name: 'a misspelt top-level key', value: { severityTreshold: 'high' }, verdict: 'schema-only' },
@@ -354,14 +389,29 @@ describe('config.json: the loader and the schema give the same verdict', () => {
     expect({ validator: await loaderAccepts(value), schema: validateConfig(value) }).toEqual(expected(verdict));
   });
 
-  it('every check id, off and at every severity', async () => {
-    const off = { checks: Object.fromEntries(RULE_REGISTRY.map((r) => [r.id, 'off'])) };
-    expect(validateConfig(off), errorsOf(validateConfig)).toBe(true);
-    expect(await loaderAccepts(off)).toBe(true);
-    for (const severity of ['info', 'warning', 'high', 'critical']) {
-      const set = { checks: Object.fromEntries(RULE_REGISTRY.map((r) => [r.id, { severity }])) };
-      expect(validateConfig(set), errorsOf(validateConfig)).toBe(true);
-      expect(await loaderAccepts(set)).toBe(true);
+  it('every check id, at every setting the loader accepts and none it refuses', async () => {
+    // One check at a time, so a disagreement names the check.
+    const settings = ['off', ...['info', 'warning', 'high', 'critical'].map((severity) => ({ severity }))];
+    const refused: string[] = [];
+    for (const rule of RULE_REGISTRY) {
+      for (const setting of settings) {
+        const value = { checks: { [rule.id]: setting } };
+        const validator = await loaderAccepts(value);
+        expect({ id: rule.id, setting, schema: validateConfig(value) }).toEqual({ id: rule.id, setting, schema: validator });
+        if (!validator) refused.push(rule.id);
+      }
+    }
+    // #491: only security checks refuse anything, and each of them refuses "off".
+    const security = RULE_REGISTRY.filter(isSecurityCheck).map((rule) => rule.id);
+    expect(security.length).toBeGreaterThan(5);
+    expect([...new Set(refused)]).toEqual(security);
+  });
+
+  it('every check id takes a deferral, alone and with its highest severity', async () => {
+    for (const setting of [{ defer: nearDeferral }, { severity: 'critical', defer: nearDeferral }]) {
+      const value = { checks: Object.fromEntries(RULE_REGISTRY.map((rule) => [rule.id, setting])) };
+      expect(validateConfig(value), errorsOf(validateConfig)).toBe(true);
+      expect(await loaderAccepts(value)).toBe(true);
     }
   });
 

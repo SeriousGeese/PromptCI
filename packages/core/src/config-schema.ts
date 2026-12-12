@@ -19,13 +19,14 @@
  * randomness, so the same source always gives the same schema.
  */
 
-import { SEVERITIES } from './check-overrides.js';
+import { MAX_DEFERRAL_DAYS, SEVERITIES, isSecurityCheck } from './check-overrides.js';
 import { CUSTOM_RULE_TYPES, VALID_REGEX_FLAGS } from './custom-rules.js';
 import { TARGET_MODELS, TARGET_MODEL_ALIASES } from './model-budgets.js';
 import { PRICED_MODELS } from './model-pricing.js';
 import { RULE_REGISTRY } from './rule-registry.js';
 import type { RuleEntry } from './rule-registry.js';
 import { PROJECT_TYPES } from './types.js';
+import type { IssueSeverity } from './types.js';
 
 export type JsonSchema = { [key: string]: unknown };
 
@@ -48,36 +49,98 @@ const rate = (description: string): JsonSchema => ({ description, type: 'number'
 
 // ── config.json: `checks` ───────────────────────────────────────────────────
 
+/** `until` as the validator reads it: four digits, a month and a day. Whether the day exists is left to the scan. */
+const DEFER_UNTIL_PATTERN = '^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$';
+
+const floorShapeName = (floor: IssueSeverity): string => `checkSeverityFrom${floor[0]!.toUpperCase()}${floor.slice(1)}`;
+
+/** `{ severity }`, `{ defer }` or both, with `severity` limited to `allowed`. */
+function checkObjectShape(description: string, severityDescription: string, allowed: readonly IssueSeverity[]): JsonSchema {
+  return {
+    description,
+    type: 'object',
+    properties: {
+      severity: { description: severityDescription, type: 'string', enum: [...allowed] },
+      defer: { $ref: '#/$defs/checkDeferral' },
+    },
+    anyOf: [{ required: ['severity'] }, { required: ['defer'] }],
+    additionalProperties: false,
+  };
+}
+
+/**
+ * The lowest severity a security check with a fixed default accepts (#491), or
+ * undefined when the check takes any severity: it is not a security check, its
+ * default is already the lowest, or its severity is set per finding.
+ */
+function severityFloor(rule: RuleEntry): IssueSeverity | undefined {
+  if (!isSecurityCheck(rule) || rule.defaultSeverity === 'varies' || rule.defaultSeverity === SEVERITIES[0]) return undefined;
+  return rule.defaultSeverity;
+}
+
 /**
  * The shapes a `checks` value may take, by `$defs` name. `parseCheckOverrides`
  * accepts exactly these. A new shape is one more entry here, and one more name in
  * {@link checkSettingShapesFor} for the checks that take it.
+ *
+ * There is one `checkSeverityFrom…` shape per floor a security check has in the
+ * registry today, so a floor nothing uses is not in the schema.
  */
 function checkSettingShapes(): Record<string, JsonSchema> {
-  return {
+  const shapes: Record<string, JsonSchema> = {
     checkOff: {
-      description: 'Turn the check off: it reports nothing.',
+      description: 'Turn the check off: it reports nothing. Not accepted by a security check, which can be deferred instead.',
       const: 'off',
     },
-    checkSeverity: {
-      description: 'Report every finding of the check at this severity.',
+    checkSeverity: checkObjectShape(
+      'Report every finding of the check at this severity, set the check aside until a date, or both.',
+      'The severity every finding of this check is given. For a security check it is a floor: a finding the check rates higher keeps its own severity.',
+      SEVERITIES,
+    ),
+    checkDeferral: {
+      description:
+        `Set the check aside until a date: its findings are listed as deferred and are out of the score, the baseline and the gates. ` +
+        `After the date they are reported again. The scan refuses a date more than ${MAX_DEFERRAL_DAYS} days after the scan date.`,
       type: 'object',
-      properties: { severity: severity('The severity every finding of this check is given.') },
-      required: ['severity'],
+      properties: {
+        until: {
+          description: `The last day the deferral holds, as a UTC date written YYYY-MM-DD. At most ${MAX_DEFERRAL_DAYS} days after the scan date.`,
+          type: 'string',
+          pattern: DEFER_UNTIL_PATTERN,
+        },
+        reason: nonBlankString('Why the check is deferred, in a few words. It is shown in the report.'),
+      },
+      required: ['until', 'reason'],
       additionalProperties: false,
     },
   };
+  for (const floor of SEVERITIES) {
+    if (!RULE_REGISTRY.some((rule) => severityFloor(rule) === floor)) continue;
+    shapes[floorShapeName(floor)] = checkObjectShape(
+      `For a security check whose default severity is ${floor}: raise its severity, set the check aside until a date, or both. ` +
+        'It cannot be turned off or lowered.',
+      `A floor of ${floor} or higher: a finding the check rates higher keeps its own severity.`,
+      SEVERITIES.slice(SEVERITIES.indexOf(floor)),
+    );
+  }
+  return shapes;
 }
 
-/** Which of {@link checkSettingShapes} one check accepts. Every check takes every shape today. */
-function checkSettingShapesFor(_rule: RuleEntry): string[] {
-  return ['checkOff', 'checkSeverity'];
+/**
+ * Which of {@link checkSettingShapes} one check accepts. A security check does
+ * not take `"off"`, and takes no severity below its fixed default (#491).
+ */
+function checkSettingShapesFor(rule: RuleEntry): string[] {
+  if (!isSecurityCheck(rule)) return ['checkOff', 'checkSeverity'];
+  const floor = severityFloor(rule);
+  return [floor === undefined ? 'checkSeverity' : floorShapeName(floor)];
 }
 
 function checkDescription(rule: RuleEntry): string {
   const covers = rule.covers && rule.covers.length > 0 ? ` Covers: ${rule.covers.join('; ')}.` : '';
   const severityNote = rule.defaultSeverity === 'varies' ? 'set per finding' : rule.defaultSeverity;
-  return `${rule.title}.${covers} Default severity: ${severityNote}.`;
+  const security = isSecurityCheck(rule) ? ' A security check: it cannot be turned off or lowered, only deferred.' : '';
+  return `${rule.title}.${covers} Default severity: ${severityNote}.${security}`;
 }
 
 /** One property per registry id, so an editor completes the ids and flags one that is not a check. */
