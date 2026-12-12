@@ -64,7 +64,7 @@ describe('promptci badge', () => {
     expect(stdout).not.toContain('!**/');
   });
 
-  it('includes applicable ignored-check counts from --report in the badge and tooltip', async () => {
+  it('accepts unknown checks fields and includes applicable ignored counts from --report', async () => {
     await fs.writeFile(
       path.join(tmpDir, 'report.json'),
       JSON.stringify({
@@ -74,6 +74,7 @@ describe('promptci badge', () => {
           applicable: 12,
           disabled: ['ai-config-cursor-dead-glob', 'stale'],
           overridden: [{ id: 'vague', severity: 'warning', defaultSeverity: 'info' }],
+          futureMetadata: { source: 'newer report schema' },
         },
       }),
     );

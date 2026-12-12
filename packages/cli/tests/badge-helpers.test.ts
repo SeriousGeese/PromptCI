@@ -16,9 +16,8 @@ describe('badge helpers', () => {
     const checks = summarizeBadgeChecks({
       detectedAgents: ['claude-code'],
       applicable: 12,
-      disabled: ['ai-config-cursor-dead-glob'],
+      disabled: ['ai-config-cursor-dead-glob', 'stale'],
       overridden: [{ id: 'vague', severity: 'warning', defaultSeverity: 'info' }],
-      deferred: ['stale'],
     });
 
     expect(checks).toEqual({ run: 12, ignored: 1, overridden: 1, modified: true });
