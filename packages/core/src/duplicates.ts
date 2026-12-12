@@ -25,6 +25,7 @@ import { agentList, agentsReading, alwaysLoadedFiles, buildLoadModel, coLoaded }
 import type { LoadModel } from './load-model.js';
 import { isOnDemandFileType } from './types.js';
 import { UNSCORED_TAG } from './health-score.js';
+import { lineStableFingerprints } from './baseline.js';
 import { BOILERPLATE_HEADINGS_TABLE } from './data-tables.js';
 
 /** Tag on the mirrored-instruction-files finding; the fix engine's import recipe keys on it. */
@@ -845,6 +846,9 @@ function headingLevel(section: InstructionSection): number {
  */
 export function detectDuplicateHeadings(files: InstructionFile[]): PromptCiIssue[] {
   const issues: PromptCiIssue[] = [];
+  // #504: the evidence names the headings' lines; identity is the file, the heading text and
+  // how many sections carry it.
+  const stableKey = lineStableFingerprints();
 
   for (const file of files) {
     // heading (normalised) → sections that carry it
@@ -895,6 +899,7 @@ export function detectDuplicateHeadings(files: InstructionFile[]): PromptCiIssue
         recommendation:
           'Merge the duplicate sections into one, or rename one if the distinction is intentional.',
         confidence: 0.85,
+        ...stableKey('duplicate-heading', [fileIdPath(file)], [headingLabel, String(sections.length)]),
       });
     }
 
@@ -971,6 +976,7 @@ export function detectDuplicateHeadings(files: InstructionFile[]): PromptCiIssue
           recommendation:
             'Consolidate these sections into one. If the distinction is intentional, rename one to make the difference clear.',
           confidence: 0.75,
+          ...stableKey('duplicate-heading-prefix', [fileIdPath(file)], [secA[0]!.heading ?? '', secB[0]!.heading ?? '']),
         });
       }
     }
