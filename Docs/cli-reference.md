@@ -440,7 +440,8 @@ Things to know:
   with this commit, is worse than `main`. If your default branch has another name, add
   `--base <branch>`: in the shell snippets after `review-diff`, in the pre-commit framework with
   `args: [--working-tree, --fail-on-regression, --base, <branch>]` on the hook. `--base HEAD`
-  compares with the previous commit only.
+  compares with the previous commit only. When the base cannot be resolved (a repository with no
+  commit on `main` yet), `review-diff` exits 1 and the hook blocks the commit.
 - **It reads the working tree**, not the index. The pre-commit framework stashes unstaged changes
   first, so there the two are the same; in the other three, an unstaged edit to an instruction
   file is part of what is checked.
