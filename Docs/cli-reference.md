@@ -67,7 +67,7 @@ promptci review-diff --github-summary       # append a Markdown job summary (sco
 # Badge
 promptci badge                              # scan, then write .promptci/health-badge.json (Shields.io endpoint JSON)
 promptci badge --path <dir>                 # target directory to scan
-promptci badge --report <file>              # take the score from an existing report.json instead of scanning
+promptci badge --report <file>              # take the score and check counts from an existing report.json instead of scanning
 promptci badge --output <file>              # badge JSON path, relative to --path
 promptci badge --label <text>               # badge label (default: "instruction health")
 
@@ -279,7 +279,7 @@ repository, which a deterministic, offline scanner will not do.
 ## `badge`: a README health badge
 
 `promptci badge` writes a [Shields.io endpoint](https://shields.io/badges/endpoint-badge) JSON
-document with the health score — and nothing else: no finding text, file names, or file
+document with the health score and compact check counts — no finding text, file names, or file
 contents.
 
 ```json
@@ -294,9 +294,16 @@ contents.
 The colour follows the report's score bands: `brightgreen` (90+, Healthy), `yellowgreen`
 (70–89, Fair), `orange` (50–69, Needs attention), `red` (below 50).
 
+When the report has a `checks` block, applicable disabled checks are appended to the message, for
+example `"92/100 (6 ignored)"`. The optional `labelColor` is `blue` when checks are disabled or
+severities overridden. Shields' named `blue` distinguishes a configuration change;
+`color` remains the score-band colour. The printed Markdown snippet adds a hover title such as
+`"Checks run: 42; ignored: 6; overridden: 2"`. A report without `checks`
+(including older reports) keeps the original badge JSON and has no tooltip counts.
+
 By default it scans the repository with the same `.promptci/config.json` settings as `scan`
-(without writing the scan reports). Pass `--report .promptci/report.json` to reuse the score of a
-scan you already ran — for example right after `promptci scan` in CI.
+(without writing the scan reports). Pass `--report .promptci/report.json` to reuse the score and
+check counts of a scan you already ran — for example right after `promptci scan` in CI.
 
 Commit the file and point a Shields.io endpoint badge at its raw URL (URL-encoded):
 

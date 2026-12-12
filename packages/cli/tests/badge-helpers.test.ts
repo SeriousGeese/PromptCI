@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildBadge, badgeColor, BADGE_LABEL, badgeMarkdown, gitignoreException } from '../src/badge.js';
+import { summarizeBadgeChecks } from '../src/badge-checks.mjs';
 
 describe('badge helpers', () => {
   it('produces a Shields.io endpoint document (schemaVersion 1)', () => {
@@ -8,6 +9,40 @@ describe('badge helpers', () => {
       label: BADGE_LABEL,
       message: '93/100',
       color: 'brightgreen',
+    });
+  });
+
+  it('marks modified check configuration and counts only disabled checks that apply', () => {
+    const checks = summarizeBadgeChecks({
+      detectedAgents: ['claude-code'],
+      applicable: 12,
+      disabled: ['ai-config-cursor-dead-glob'],
+      overridden: [{ id: 'vague', severity: 'warning', defaultSeverity: 'info' }],
+      deferred: ['stale'],
+    });
+
+    expect(checks).toEqual({ run: 12, ignored: 1, overridden: 1, modified: true });
+    expect(buildBadge(92, BADGE_LABEL, checks)).toEqual({
+      schemaVersion: 1,
+      label: BADGE_LABEL,
+      message: '92/100 (1 ignored)',
+      color: 'brightgreen',
+      labelColor: 'blue',
+    });
+    expect(badgeMarkdown(BADGE_LABEL, '.promptci/health-badge.json', checks)).toContain(
+      '"Checks run: 12; ignored: 1; overridden: 1"',
+    );
+
+    const overrideOnly = summarizeBadgeChecks({
+      detectedAgents: ['claude-code'],
+      applicable: 12,
+      disabled: [],
+      overridden: [{ id: 'vague', severity: 'warning', defaultSeverity: 'info' }],
+    });
+    expect(buildBadge(92, BADGE_LABEL, overrideOnly)).toMatchObject({
+      message: '92/100',
+      color: 'brightgreen',
+      labelColor: 'blue',
     });
   });
 

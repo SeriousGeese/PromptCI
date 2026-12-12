@@ -64,6 +64,30 @@ describe('promptci badge', () => {
     expect(stdout).not.toContain('!**/');
   });
 
+  it('includes applicable ignored-check counts from --report in the badge and tooltip', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, 'report.json'),
+      JSON.stringify({
+        healthScore: 92,
+        checks: {
+          detectedAgents: ['claude-code'],
+          applicable: 12,
+          disabled: ['ai-config-cursor-dead-glob', 'stale'],
+          overridden: [{ id: 'vague', severity: 'warning', defaultSeverity: 'info' }],
+        },
+      }),
+    );
+
+    const result = await runBadge({ scanPath: tmpDir, report: 'report.json' });
+
+    expect(result.badge).toMatchObject({
+      message: '92/100 (1 ignored)',
+      color: 'brightgreen',
+      labelColor: 'blue',
+    });
+    expect(stdout).toContain('"Checks run: 12; ignored: 1; overridden: 1"');
+  });
+
   it('points the README URL at the repo-root-relative path when --path is a nested package', async () => {
     await fs.mkdir(path.join(tmpDir, '.git'), { recursive: true });
     const pkg = path.join(tmpDir, 'packages', 'app');
@@ -85,6 +109,7 @@ describe('promptci badge', () => {
     expect(raw).toBe(
       '{\n  "schemaVersion": 1,\n  "label": "instruction health",\n  "message": "100/100",\n  "color": "brightgreen"\n}\n',
     );
+    expect(stdout).not.toContain('Checks run:');
   });
 
   it('rejects a missing, malformed, or score-less report', async () => {
