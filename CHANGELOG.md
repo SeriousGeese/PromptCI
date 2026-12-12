@@ -30,6 +30,29 @@ into the GitHub release notes when you publish, then move them under that versio
   entry's severity, and the project type. A pnpm catalog named `__proto__` could also write its
   entries onto every object in the process; it is now an ordinary catalog (#507).
 
+- **An inline `promptci-ignore` on a security finding needs an end date.** Write
+  `until=YYYY-MM-DD` in the annotation, at most 90 days after the scan date, for example
+  `<!-- promptci-ignore: security until=2027-01-31 reason: Rotating the key. -->`. After that day
+  the ignore lapses and the finding is reported and gated on again. A date more than 90 days ahead
+  hides nothing, and a malformed date makes the annotation invalid; the report says which.
+  **Existing ignores with no `until` keep hiding security findings for now, and every scan warns
+  about each one. From 0.6.0 they will stop hiding them**, so add a date before upgrading to 0.6.0.
+  A security finding is one from a check in the `security` category, whatever category the
+  annotation names. Ignores on other findings are unchanged; `until=` is optional there and is
+  honoured the same way. See
+  [Inline ignores and end dates](Docs/cli-reference.md#inline-ignores-and-end-dates). (#493)
+- The scan summary and the Markdown report print a note for each ignore that has lapsed, is dated
+  too far ahead, has no date on a security finding, or ends within 14 days. `report.json` gains an
+  optional `ignores` object with the same information.
+- `promptci explain` shows `until=YYYY-MM-DD` in the inline ignore of a security check.
+- The CLI now passes the scan date (today in UTC, or `PROMPTCI_AS_OF`) to every scan, not only when
+  `checks` defers a check. A report changes with the date only when a check is deferred or an
+  ignore has `until=`. A malformed `PROMPTCI_AS_OF` is now an error on every scan.
+- `@promptci/core`: `ScanReport.ignores` (`ReportIgnores`), `ignoreNotes` and `daysUntil` are new
+  supported exports. `scan()` does not reject when an annotation has `until=` and no `asOf` is
+  passed: the annotation hides nothing and `report.ignores.notApplied` says so. `applySuppressions`
+  takes the scan date as an optional third argument.
+
 ## 0.5.3
 
 Restores findings 0.5.2 lost: rules such as "Always indent with tabs" and "Write idiomatic Go code"

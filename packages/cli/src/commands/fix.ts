@@ -2,6 +2,7 @@ import * as path from 'node:path';
 import { scan, applyFixRecipe, isRepairable, isScriptRenameRecipe, isOptInMigration, requiresOptIn, planMirrorImport, subsetImportCaveat } from '@promptci/core';
 import type { PromptCiIssue } from '@promptci/core';
 import { loadConfig } from '../config.js';
+import { resolveAsOf } from '../lib/as-of.js';
 import { requireDirectoryOrExit } from '../lib/directory.js';
 import { applyChangesInteractively, NonInteractiveError, type ApplyUnit } from '../lib/interactive-apply.js';
 
@@ -31,6 +32,9 @@ export async function runFix(options: FixOptions): Promise<void> {
     process.exit(1);
   }
 
+  // #493: one scan date for both scans of this run.
+  const asOf = config.asOf ?? resolveAsOf();
+
   // Run initial scan
   if (!options.dryRun) {
     console.log('Scanning repository to identify issues...');
@@ -43,7 +47,7 @@ export async function runFix(options: FixOptions): Promise<void> {
     vagueGuidanceSeverity: config.vagueGuidanceSeverity,
     actionPinning: config.actionPinning,
     checks: config.checks,
-    asOf: config.asOf,
+    asOf,
     dataTables: config.dataTables,
   });
 
@@ -154,7 +158,7 @@ export async function runFix(options: FixOptions): Promise<void> {
       vagueGuidanceSeverity: config.vagueGuidanceSeverity,
       actionPinning: config.actionPinning,
       checks: config.checks,
-      asOf: config.asOf,
+      asOf,
       dataTables: config.dataTables,
     });
     console.log(`\nFixes complete. Initial score: ${report.healthScore}/100 -> New score: ${finalReport.healthScore}/100`);

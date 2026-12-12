@@ -56,6 +56,10 @@
         "$ref": "#/$defs/PromptCiIssue"
       }
     },
+    "ignores": {
+      "description": "What the scan has to say about the end dates (`until=YYYY-MM-DD`) of inline `promptci-ignore` annotations. Absent when no annotation carries an end date and none hides a security finding without one.",
+      "$ref": "#/$defs/ReportIgnores"
+    },
     "effectiveContext": {
       "description": "Per agent, the files it loads on every turn in each working directory, where Codex stops reading, tokens per turn, and the scanned files it will not load, with the loader-table reason. Optional: absent on reports built before core 0.5.0 and on hand-built reports.",
       "$ref": "#/$defs/EffectiveContext"
@@ -856,6 +860,118 @@
         "disabled",
         "overridden"
       ]
+    },
+    "ReportIgnores": {
+      "description": "The end dates of inline `promptci-ignore` annotations, judged against the scan date (`ScanInput.asOf`). An annotation may carry `until=YYYY-MM-DD`, the last day it hides anything, at most 90 days after the scan date. One that hides a finding of a security check (a registry entry whose categories include `security`) is expected to carry it. Every list is in file order as scanned, then line order, and is absent when empty. `findings` holds finding ids.",
+      "type": "object",
+      "properties": {
+        "asOf": {
+          "description": "The scan date the end dates were judged against. Present when an annotation has `until` and the scan was given a date.",
+          "type": "string"
+        },
+        "dated": {
+          "description": "Annotations whose `until` holds on `asOf`, with the findings each one hides (a finding two annotations cover is listed under the first). `daysLeft` is `until` minus `asOf` in days, 0 on the last day.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "line": {
+                "type": "number"
+              },
+              "until": {
+                "type": "string"
+              },
+              "daysLeft": {
+                "type": "number"
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "file",
+              "line",
+              "until",
+              "daysLeft",
+              "findings"
+            ]
+          }
+        },
+        "notApplied": {
+          "description": "Annotations whose `until` does not hold, so they hide nothing: `lapsed` (`until` is before `asOf`), `too-far` (`until` is more than 90 days after `asOf`; `daysAhead` says how many) or `no-scan-date` (the scan was given no `asOf` to judge it against). `findings` are the reported findings the annotation would otherwise hide.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "line": {
+                "type": "number"
+              },
+              "until": {
+                "type": "string"
+              },
+              "why": {
+                "type": "string",
+                "enum": [
+                  "lapsed",
+                  "no-scan-date",
+                  "too-far"
+                ]
+              },
+              "daysAhead": {
+                "type": "number"
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "file",
+              "line",
+              "until",
+              "why",
+              "findings"
+            ]
+          }
+        },
+        "undatedSecurity": {
+          "description": "Annotations with no `until` that hide a finding of a security check, with those findings. They still hide them; from 0.6.0 they will not.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "line": {
+                "type": "number"
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "file",
+              "line",
+              "findings"
+            ]
+          }
+        }
+      }
     },
     "ScanMetrics": {
       "type": "object",

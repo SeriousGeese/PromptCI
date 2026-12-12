@@ -1,0 +1,7 @@
+{
+  "name": "fixture-ignore-until",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}

@@ -65,6 +65,7 @@ type HiddenTextRule
 type HistoryEntry
 value INSTRUCTION_CHANGE_TAG
 value INSTRUCTION_FILE_TYPES
+type IgnoreAnnotationRef
 type IgnoredInstructionFile
 type IncompleteCheck
 type InjectionChange
@@ -127,6 +128,7 @@ type RemovedCommand
 type RemovedCommandTool
 type RepoContext
 type ReportChecks
+type ReportIgnores
 type ResolveChecksInput
 type ResolvedCheck
 type RuleActivation
@@ -152,9 +154,11 @@ type SkillSourceChange
 type SkillSupplyChainRule
 type SourceStance
 type SuppressionAnnotation
+type SuppressionOptions
 value TARGET_MODELS
 type TargetModel
 type TopFix
+value UNDATED_SECURITY_IGNORE_CUTOVER
 value UNSCORED_TAG
 type UserDataTables
 type VersionFloor
@@ -184,6 +188,7 @@ value createBaseline
 value damerauLevenshtein
 value dataTablesConfigSchema
 value daysSince
+value daysUntil
 value deferralNotes
 value detectActionPinning
 value detectAgentPermissions
@@ -229,6 +234,7 @@ value generateMarkdownReport
 value generateSarifReport
 value hasDeferral
 value historyIndexPath
+value ignoreNotes
 value isActionPinEnabled
 value isBelowFloor
 value isKnownFileMigration
@@ -282,6 +288,7 @@ value resolveChecks
 value resolvePricedModel
 value resolveReadableWithinRoot
 value resolveSafePath
+value resolveSuppressions
 value resolveTargetModel
 value resolveWithinRoot
 value roundSig2
