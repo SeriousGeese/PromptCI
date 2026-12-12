@@ -12,7 +12,8 @@ import { detectSkills, extractFileRefs } from '../src/skills-detector.js';
 import { createGitIgnoreChecker } from '../src/gitignore.js';
 import { RepoTree } from '../src/repo-tree.js';
 import { scan } from '../src/scan.js';
-import { ctx, makeTempRepo, writeFile } from './ai-config-helpers.js';
+import { makeTempRepo, writeFile } from './ai-config-helpers.js';
+import { skillCtx } from './skills-context.js';
 
 const FIXTURE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -36,7 +37,7 @@ function skill(dir: string, body: string[], rel = '.claude/skills/demo/SKILL.md'
 }
 
 function deadRefs(dir: string): string[] {
-  return detectSkills(ctx(dir))
+  return detectSkills(skillCtx(dir))
     .filter((i) => i.title.includes('bundled file'))
     .flatMap((i) => i.evidence.filter((e) => e.startsWith('Reference: ')).map((e) => e.slice('Reference: '.length)))
     .sort();
@@ -65,7 +66,7 @@ describe('skill references resolve from the skill directory or the repo root', (
   it('flags a reference that resolves from neither place, and says so', () => {
     const dir = repo();
     skill(dir, ['Read `Docs/gone.md`.']);
-    const finding = detectSkills(ctx(dir)).find((i) => i.title.includes('bundled file'));
+    const finding = detectSkills(skillCtx(dir)).find((i) => i.title.includes('bundled file'));
     expect(finding).toBeDefined();
     expect(finding!.summary).toContain('skill directory or the repository root');
     expect(finding!.evidence.join(' ')).toContain('.claude/skills/demo/Docs/gone.md');
@@ -99,7 +100,7 @@ describe('leading-slash references are repo-root-relative', () => {
     const dir = repo();
     writeFile(dir, 'Docs/contract.md', '# contract');
     skill(dir, ['Read `/Docs/gone.md`.']);
-    const finding = detectSkills(ctx(dir)).find((i) => i.title.includes('bundled file'));
+    const finding = detectSkills(skillCtx(dir)).find((i) => i.title.includes('bundled file'));
     expect(finding).toBeDefined();
     expect(finding!.summary).toContain('from the repository root');
     expect(deadRefs(dir)).toEqual(['/Docs/gone.md']);
@@ -204,7 +205,7 @@ describe('a missing frontmatter block is a portability hint', () => {
   it('is info severity and names Codex and the spec rather than claiming the skill will not load', () => {
     const dir = repo();
     writeFile(dir, '.claude/skills/demo/SKILL.md', '# no frontmatter');
-    const finding = detectSkills(ctx(dir)).find((i) => i.title.includes('missing YAML frontmatter'));
+    const finding = detectSkills(skillCtx(dir)).find((i) => i.title.includes('missing YAML frontmatter'));
     expect(finding).toBeDefined();
     expect(finding!.severity).toBe('info');
     expect(finding!.tags).toContain('unscored');
@@ -219,7 +220,7 @@ describe('structural skill checks cover every skill location', () => {
     writeFile(dir, '.agents/skills/a/SKILL.md', '# no frontmatter');
     writeFile(dir, 'skills/b/SKILL.md', '---\nname: other\ndescription: Mismatched name and directory\n---\nbody');
     writeFile(dir, 'plugins/p/skills/c/SKILL.md', '---\nname: c\n---\nbody');
-    const titles = detectSkills(ctx(dir)).map((i) => i.title).sort();
+    const titles = detectSkills(skillCtx(dir)).map((i) => i.title).sort();
     expect(titles).toEqual([
       'Skill `name` does not match its directory',
       'Skill frontmatter is missing `description`',

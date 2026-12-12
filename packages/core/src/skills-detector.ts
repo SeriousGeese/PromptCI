@@ -16,6 +16,10 @@
  *    resolve neither beside the skill nor from the repo root.
  *
  * All checks are deterministic and offline. Findings are cautiously worded.
+ *
+ * #520: a skill's text is the text the scan read (`context.onDemandFiles`, or
+ * `context.files` for a SKILL.md the scanner typed as something else), never a
+ * second read from disk, so this check judges what every other check judges.
  */
 
 import * as path from 'node:path';
@@ -23,7 +27,6 @@ import type { RepoContext } from './repo-context.js';
 import type { PromptCiIssue } from './types.js';
 import {
   parseFrontmatter,
-  readTextWithinRoot,
   isFileWithinRoot,
   shortHash,
   toPosix,
@@ -32,6 +35,7 @@ import {
   frontmatterStructureIssues,
 } from './ai-config.js';
 import type { FrontmatterSurface } from './ai-config.js';
+import { fileIdPath } from './finding-id.js';
 import { buildManifestDirs, creationTarget, inNonCandidateTree, isRuntimeRooted, walk } from './dead-references.js';
 import { UNSCORED_TAG } from './health-score.js';
 import { createGitIgnoreChecker } from './gitignore.js';
@@ -346,6 +350,21 @@ function isCommitProhibition(lineText: string, ref: string): boolean {
   return re.test(lineText);
 }
 
+/**
+ * #520: the scan's text for each scanned path. `aiConfig.skills` says where a skill lives;
+ * the text comes from here. A SKILL.md under `.claude/skills/` and one the scanner's patterns
+ * do not cover (`.agents/skills/`, plugin `skills/`) are in `onDemandFiles`; one elsewhere under
+ * `.claude/` is in `files`; a second name for a scanned file is in `aliasFiles`, with its text.
+ */
+function scannedText(context: RepoContext): Map<string, string> {
+  const text = new Map<string, string>();
+  // The scanned file last, so it wins over an alias of the same path.
+  for (const file of [...(context.aliasFiles ?? []), ...context.files, ...(context.onDemandFiles ?? [])]) {
+    text.set(fileIdPath(file), file.content);
+  }
+  return text;
+}
+
 export function detectSkills(context: RepoContext): PromptCiIssue[] {
   const issues: PromptCiIssue[] = [];
   const parsed: ParsedSkill[] = [];
@@ -367,8 +386,11 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
   let fileList: { paths: string[]; complete: boolean } | undefined;
   const files = () => (fileList ??= repoFiles(tree));
 
+  const scanned = scannedText(context);
+
   for (const filePath of context.aiConfig.skills) {
-    const content = readTextWithinRoot(context.repoRoot, filePath);
+    // A skill the scan did not read (unreadable, or over the scanner's size cap) is not judged.
+    const content = scanned.get(toPosix(filePath));
     if (content === undefined) continue;
 
     const dirName = toPosix(path.dirname(filePath)).split('/').pop() ?? '';

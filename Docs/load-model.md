@@ -220,6 +220,15 @@ meaning changes, because labels and users' baselines match on ids.
    stub read as its target (no `aliasOf`, a `realRelativePath`) is a link too, so a format
    migration offers no move of it.
 
+5. **Skills** (structural: frontmatter, description, bundled-file references). Done (#520): the
+   check judges the `SKILL.md` text the scan read instead of reading each file from disk again.
+   The text is in `onDemandFiles` for a skill under `.claude/skills/` and for one the scanner's
+   patterns do not cover (`.agents/skills/`, plugin `skills/`), and in `files` for a `SKILL.md`
+   elsewhere under `.claude/`. Which skills are judged still comes from `aiConfig.skills`, which
+   already applied `exclude`, the size cap and the link-stub rule, so no finding id changed. A
+   skill the scan did not read is not judged. A `SKILL.md` that is a link, or a link stub, is
+   still left out by discovery and so is not judged under the link's name.
+
 ## Keeping checks on the model
 
 A test (`load-model-boundary-410.test.ts`) enforces the boundary. It covers every module that
@@ -255,7 +264,6 @@ until it is listed:
 
   | Module | What it reads itself | Follow-up |
   |---|---|---|
-  | `skills-detector.ts` | each `SKILL.md`, from disk by path | #520 |
   | `dead-references.ts` | `realRelativePath`, for a link scanned under its own name | #411 |
 
   A scanned file is size-capped, filtered by `exclude` and read through link stubs, and a direct

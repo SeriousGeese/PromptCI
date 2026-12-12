@@ -15,6 +15,7 @@ import { computeHealthScore } from '../src/health-score.js';
 import { generateMarkdownReport } from '../src/report.js';
 import type { PromptCiIssue } from '../src/types.js';
 import { makeTempRepo, writeFile, ctx } from './ai-config-helpers.js';
+import { skillCtx } from './skills-context.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(here, '../../..');
@@ -738,7 +739,7 @@ describe('missing-script', () => {
     const dir = repo();
     skill(dir, ['See `scripts/gone.py`, then run `python scripts/gone.py`.']);
     expect(scanRepo(dir).filter((i) => rule(i) === 'missing-script')).toEqual([]);
-    expect(detectSkills(ctx(dir)).some((i) => i.title.includes('bundled file'))).toBe(true);
+    expect(detectSkills(skillCtx(dir)).some((i) => i.title.includes('bundled file'))).toBe(true);
   });
 });
 
@@ -767,7 +768,7 @@ describe('skill discovery', () => {
     writeFile(dir, 'skills/b/SKILL.md', '# no frontmatter either');
     writeFile(dir, 'plugins/p/skills/c/SKILL.md', '# nor this one');
     writeFile(dir, 'vendor/other/skills/d/SKILL.md', '# not an anchored skill location');
-    const flagged = detectSkills(ctx(dir))
+    const flagged = detectSkills(skillCtx(dir))
       .filter((i) => i.title.includes('missing YAML frontmatter'))
       .map((i) => path.relative(dir, i.filePaths[0]!).split(path.sep).join('/'))
       .sort();

@@ -1,7 +1,8 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'node:fs';
 import { detectSkills } from '../src/skills-detector.js';
-import { makeTempRepo, writeFile, ctx } from './ai-config-helpers.js';
+import { makeTempRepo, writeFile } from './ai-config-helpers.js';
+import { skillCtx } from './skills-context.js';
 
 const cleanups: string[] = [];
 afterEach(() => {
@@ -15,7 +16,7 @@ function repo(): string {
 
 describe('detectSkills', () => {
   it('is silent when there are no skills', () => {
-    expect(detectSkills(ctx(repo()))).toEqual([]);
+    expect(detectSkills(skillCtx(repo()))).toEqual([]);
   });
 
   it('accepts a well-formed skill with a bundled reference that exists', () => {
@@ -23,13 +24,13 @@ describe('detectSkills', () => {
     writeFile(dir, '.claude/skills/pdf/SKILL.md',
       ['---', 'name: pdf', 'description: Fill and read PDF forms when asked', '---', 'See [helper](scripts/fill.py).'].join('\n'));
     writeFile(dir, '.claude/skills/pdf/scripts/fill.py', 'print("hi")');
-    expect(detectSkills(ctx(dir))).toEqual([]);
+    expect(detectSkills(skillCtx(dir))).toEqual([]);
   });
 
   it('flags a skill with no frontmatter', () => {
     const dir = repo();
     writeFile(dir, '.claude/skills/pdf/SKILL.md', '# Just a body, no frontmatter');
-    const issues = detectSkills(ctx(dir));
+    const issues = detectSkills(skillCtx(dir));
     expect(issues.some((i) => i.title.includes('missing YAML frontmatter'))).toBe(true);
     expect(issues.every((i) => i.category === 'ai_config')).toBe(true);
   });
@@ -37,7 +38,7 @@ describe('detectSkills', () => {
   it('flags missing name and description', () => {
     const dir = repo();
     writeFile(dir, '.claude/skills/pdf/SKILL.md', ['---', 'foo: bar', '---', 'body'].join('\n'));
-    const issues = detectSkills(ctx(dir));
+    const issues = detectSkills(skillCtx(dir));
     expect(issues.some((i) => i.title.includes('missing `name`'))).toBe(true);
     expect(issues.some((i) => i.title.includes('missing `description`'))).toBe(true);
   });
@@ -46,7 +47,7 @@ describe('detectSkills', () => {
     const dir = repo();
     writeFile(dir, '.claude/skills/pdf/SKILL.md',
       ['---', 'name: not-pdf', 'description: Do PDF things when the user asks', '---', 'body'].join('\n'));
-    const issues = detectSkills(ctx(dir));
+    const issues = detectSkills(skillCtx(dir));
     expect(issues.some((i) => i.title.includes('does not match its directory'))).toBe(true);
   });
 
@@ -54,7 +55,7 @@ describe('detectSkills', () => {
     const dir = repo();
     writeFile(dir, '.claude/skills/pdf/SKILL.md',
       ['---', 'name: pdf', 'description: pdf', '---', 'body'].join('\n'));
-    const issues = detectSkills(ctx(dir));
+    const issues = detectSkills(skillCtx(dir));
     expect(issues.some((i) => i.title.includes('too short'))).toBe(true);
   });
 
@@ -62,7 +63,7 @@ describe('detectSkills', () => {
     const dir = repo();
     writeFile(dir, '.claude/skills/pdf/SKILL.md',
       ['---', 'name: pdf', 'description: Fill and read PDF forms when asked', '---', 'Run `scripts/missing.py` first.'].join('\n'));
-    const issues = detectSkills(ctx(dir));
+    const issues = detectSkills(skillCtx(dir));
     const dead = issues.find((i) => i.title.includes('bundled file'));
     expect(dead).toBeDefined();
     expect(dead!.evidence.join(' ')).toContain('scripts/missing.py');
@@ -72,7 +73,7 @@ describe('detectSkills', () => {
     const dir = repo();
     writeFile(dir, '.claude/skills/pdf/SKILL.md',
       ['---', 'name: pdf', 'description: Fill and read PDF forms when asked', '---', 'See [docs](https://example.com/a.html) and the pipeline.'].join('\n'));
-    const issues = detectSkills(ctx(dir));
+    const issues = detectSkills(skillCtx(dir));
     expect(issues.some((i) => i.title.includes('bundled file'))).toBe(false);
   });
 
@@ -82,7 +83,7 @@ describe('detectSkills', () => {
       ['---', 'name: a', 'description: Convert spreadsheets to reports on request', '---', 'body'].join('\n'));
     writeFile(dir, '.claude/skills/b/SKILL.md',
       ['---', 'name: b', 'description: Convert spreadsheets to reports on request', '---', 'body'].join('\n'));
-    const issues = detectSkills(ctx(dir));
+    const issues = detectSkills(skillCtx(dir));
     const overlap = issues.find((i) => i.title.includes('share the same trigger'));
     expect(overlap).toBeDefined();
     expect(overlap!.filePaths.length).toBe(2);
@@ -93,7 +94,7 @@ describe('detectSkills', () => {
     writeFile(dir, '.claude/skills/pdf/SKILL.md',
       ['---', 'name: pdf', 'description: Fill and read PDF forms when asked', '---',
         'See [a](docs/x.md#one) and [b](docs/x.md#two).'].join('\n'));
-    const issues = detectSkills(ctx(dir)).filter((i) => i.title.includes('bundled file'));
+    const issues = detectSkills(skillCtx(dir)).filter((i) => i.title.includes('bundled file'));
     expect(issues.length).toBe(1);
     expect(new Set(issues.map((i) => i.id)).size).toBe(issues.length);
   });
@@ -101,8 +102,8 @@ describe('detectSkills', () => {
   it('produces deterministic output across runs', () => {
     const dir = repo();
     writeFile(dir, '.claude/skills/pdf/SKILL.md', '# no frontmatter');
-    const a = detectSkills(ctx(dir));
-    const b = detectSkills(ctx(dir));
+    const a = detectSkills(skillCtx(dir));
+    const b = detectSkills(skillCtx(dir));
     expect(a).toEqual(b);
   });
 
@@ -112,7 +113,7 @@ describe('detectSkills', () => {
     writeFile(dir, '.claude/skills/noname/SKILL.md', ['---', 'foo: bar', '---', 'body'].join('\n'));
     writeFile(dir, '.claude/skills/pdf/SKILL.md',
       ['---', 'name: not-pdf', 'description: pdf', '---', 'body'].join('\n'));
-    const issues = detectSkills(ctx(dir));
+    const issues = detectSkills(skillCtx(dir));
     expect(issues.length).toBeGreaterThanOrEqual(5);
     for (const i of issues) {
       expect(i.severity).toBe('info');
@@ -128,7 +129,7 @@ describe('detectSkills', () => {
   it('accepts a skill with no name (defaults to the directory) and no description (falls back to the body)', () => {
     const dir = repo();
     writeFile(dir, '.claude/skills/deploy/SKILL.md', ['---', 'disable-model-invocation: true', '---', 'Deploy the app to staging.'].join('\n'));
-    const issues = detectSkills(ctx(dir));
+    const issues = detectSkills(skillCtx(dir));
     expect(issues.every((i) => i.severity === 'info')).toBe(true);
   });
 
@@ -151,13 +152,13 @@ describe('detectSkills', () => {
       '---',
       'body',
     ].join('\n'));
-    expect(detectSkills(ctx(dir))).toEqual([]);
+    expect(detectSkills(skillCtx(dir))).toEqual([]);
   });
 
   it('still reports an unclosed frontmatter block at high severity', () => {
     const dir = repo();
     writeFile(dir, '.claude/skills/pdf/SKILL.md', ['---', 'name: pdf', 'description: Fill and read PDF forms when asked', 'body'].join('\n'));
-    const issues = detectSkills(ctx(dir));
+    const issues = detectSkills(skillCtx(dir));
     expect(issues.some((i) => i.severity === 'high' && i.title.includes('not closed'))).toBe(true);
   });
 });
