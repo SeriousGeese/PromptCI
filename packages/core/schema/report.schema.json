@@ -64,6 +64,10 @@
       "description": "The API-equivalent cost of each agent's always-loaded context, priced from the bundled snapshot or the repository's `pricing` config. Estimates only, rounded to 2 significant figures; informational, never a gate. Absent when nothing could be priced.",
       "$ref": "#/$defs/CostEstimate"
     },
+    "checks": {
+      "description": "Which checks applied to this repository and how `checks` (and the older `actionPinning` and `vagueGuidanceSeverity` keys) configured them. Set by every scan, with or without configuration; optional only because reports built before it existed, and hand-built reports, do not carry it.",
+      "$ref": "#/$defs/ReportChecks"
+    },
     "filesScanned": {
       "type": "array",
       "items": {
@@ -726,6 +730,66 @@
         "evidence",
         "recommendation",
         "confidence"
+      ]
+    },
+    "ReportChecks": {
+      "description": "The `checks` block of a scan report.",
+      "type": "object",
+      "properties": {
+        "detectedAgents": {
+          "description": "The agents with an instruction file of their own in the scan, in `AGENT_IDS` order. Empty when none was found (the scan then reads the files as one generic context).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AgentId"
+          }
+        },
+        "applicable": {
+          "description": "How many checks applied: registry entries that are about every agent or about a detected one, less those turned off. A check that reported a finding in this scan counts even when its agent was not detected (a skill's checks on a repository with skills and no `CLAUDE.md`). The opt-in `action-pin` check counts only when it was turned on.",
+          "type": "number"
+        },
+        "disabled": {
+          "description": "Registry ids turned off in `checks`, in registry order. Empty when none.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "overridden": {
+          "description": "Checks whose findings are reported at a configured severity, in registry order. `defaultSeverity` is the registry's (`varies` when the check sets it per finding). Empty when none. A check that is also `disabled` is not listed.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "severity": {
+                "$ref": "#/$defs/IssueSeverity"
+              },
+              "defaultSeverity": {
+                "type": "string",
+                "enum": [
+                  "critical",
+                  "high",
+                  "info",
+                  "varies",
+                  "warning"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "severity",
+              "defaultSeverity"
+            ]
+          }
+        }
+      },
+      "required": [
+        "detectedAgents",
+        "applicable",
+        "disabled",
+        "overridden"
       ]
     },
     "ScanMetrics": {
