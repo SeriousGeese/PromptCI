@@ -102,6 +102,12 @@ describe('generateMarkdownReport', () => {
   it('shows "No issues found" when issue list is empty', () => {
     const md = generateMarkdownReport(makeReport({ issues: [] }));
     expect(md).toContain('No issues found');
+    expect(md).not.toContain('promptci explain');
+  });
+
+  it('mentions promptci explain once for the whole report', () => {
+    const md = generateMarkdownReport(makeReport({ issues: [makeIssue(), makeIssue({ id: 'other-issue' })] }));
+    expect(md.match(/promptci explain <finding-id>/g)).toHaveLength(1);
   });
 
   it('renders issue title, summary, and recommendation', () => {

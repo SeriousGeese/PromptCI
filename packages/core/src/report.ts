@@ -633,15 +633,14 @@ export function generateMarkdownReport(report: ScanReport): string {
   }
 
   // Issues
+  lines.push('## Issues');
+  lines.push('');
   if (issues.length === 0) {
-    lines.push('## Issues');
-    lines.push('');
     lines.push('No issues found. Instruction files look good!');
     lines.push('');
   } else {
-    lines.push('## Issues');
+    lines.push('For details about any check, run `promptci explain <finding-id>`.');
     lines.push('');
-
     const groups = buildIssueGroups(issues);
 
     // Mini table of contents — jump links to each non-empty group.

@@ -10,6 +10,11 @@ For repo-specific checks beyond the built-in detectors, see
 promptci score                              # print the health score + top 3 findings; writes nothing, no network
 promptci score --path <dir>                 # score a specific directory
 
+# Explain a check
+promptci explain <check-id>                 # describe a check from the detector catalog
+promptci explain <finding-id>               # resolve a finding id from a report to its check
+promptci explain <check-id> --json          # print stable JSON for scripts
+
 # Scanning
 promptci scan                               # scan current directory
 promptci scan --path <dir>                  # scan a specific directory
@@ -92,6 +97,26 @@ promptci completion <shell>                 # bash, zsh, fish or powershell (see
 promptci --version
 promptci --help
 ```
+
+## `explain`: understand a check
+
+`promptci explain <check-id>` describes what a registry check looks for, its categories,
+default severity, scoring status, applicable agents, configuration and inline suppression. You
+can also pass a finding id from a report, including hashed ids such as
+`vague-0123456789ab` and custom ids such as `custom:require-license`; the command resolves it to
+the registry check. An unknown id exits 1 and suggests a close check id when one is available.
+
+`--json` prints the same information as stable JSON. Its fields are `checkId`, optional
+`findingId`, `title`, `categories`, `defaultSeverity`, `scoring`, `agents`, optional `covers`,
+optional `precision`, and `configuration`. Precision is shown only when the committed
+v0.5.1 train-set benchmark has at least five judged findings for that check; the percentage is
+right / judged. Checks without a qualifying measurement omit the field.
+
+For non-security checks, add the shown `checks` entry to `.promptci/config.json` to turn the
+check off. Security checks cannot be switched off: the shown config defers the check until the
+date you choose, for at most 90 days, with a reason. To suppress one finding instead, put the
+shown `promptci-ignore: finding/<finding-id>` annotation in the instruction file containing it;
+the reason is required. `explain` is offline and writes no files.
 
 ## Where `scan` writes its reports
 

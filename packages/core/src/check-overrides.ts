@@ -95,7 +95,7 @@ function unknownIdMessage(label: string, key: string): string {
   // A finding id pasted from a report (`vague-0123456789ab`) is the likeliest slip.
   const rule = findRule(key);
   if (rule) return `${label} has an unknown check id "${key}": that is a finding id, and its check id is "${rule.id}"`;
-  const close = closestUniqueMatch(key, RULE_IDS);
+  const close = suggestCheckId(key);
   return `${label} has an unknown check id "${key}"${close ? ` (did you mean "${close}"?)` : ''}`;
 }
 
@@ -119,6 +119,16 @@ function parseDeferral(raw: unknown, where: string, asOf: string | undefined): C
       );
   }
   return { until, reason };
+}
+
+/** The check id for a finding id, or a close registry id for a likely typo. */
+export function suggestCheckId(input: string): string | undefined {
+  const rule = findRule(input);
+  if (rule) return rule.id;
+  const close = closestUniqueMatch(input, RULE_IDS);
+  if (close) return close;
+  const base = input.includes(':') ? input.slice(0, input.indexOf(':')) : input.replace(/-[0-9a-f]{12}$/i, '');
+  return base === input ? undefined : closestUniqueMatch(base, RULE_IDS);
 }
 
 /**

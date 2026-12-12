@@ -157,6 +157,10 @@ Node.js 22.12 or later is required. No supported export of `@promptci/core` was 
   snippet `promptci badge` prints carries a hover title with the counts (checks run, ignored,
   overridden). With no `checks` key, and for a report without a `checks` block, the badge JSON is
   unchanged.
+- **`promptci explain` (#469).** Explain a check or finding id using the rule registry, including
+  its categories, severity, scoring, agents, configuration and suppression guidance. `--json`
+  prints stable output; committed train-set precision is included where the benchmark has enough
+  judged findings. The command is offline and writes nothing.
 
 ## 0.5.2
 

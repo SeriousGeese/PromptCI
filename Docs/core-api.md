@@ -366,6 +366,7 @@ The MCP server (`packages/mcp`) does not pass `checks` or `asOf` yet.
 | `CheckDeferral` | type | `{ until, reason }`: a deferral's last day (`YYYY-MM-DD`, UTC) and why. |
 | `ReportChecks` | type | The `checks` block of a `ScanReport`. |
 | `parseCheckOverrides` | value | Validates an unknown value as `CheckOverrides`; throws an `Error` naming the bad key. The optional label starts the message. With the optional scan date it also rejects an `until` more than 90 days after it. |
+| `suggestCheckId` | value | Resolves a finding id to its check id, or returns a close check id for a likely typo. |
 | `applyCheckOverrides` | value | Applies overrides to a list of findings: drops those of a check that is off, sets the severity of those given one (a floor for a security check). Returns the input array when there is nothing to apply. |
 | `splitDeferredFindings` | value | Takes the findings of every check whose deferral holds on a scan date out of a list. Returns `{ issues, deferred }`. |
 | `hasDeferral` | value | Whether a `CheckOverrides` defers any check, so that a scan of it needs `asOf`. |
