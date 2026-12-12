@@ -96,6 +96,12 @@ the full verification suite itself (lint, typecheck, build, test) before touchin
    --access public` (npm, not pnpm — the pinned pnpm major predates OIDC support).
 3. Re-checks what npm now actually serves for both packages, to catch a partial publish or
    registry propagation lag.
+4. In a second job, `release-schema`, attaches the report schema to the GitHub release for the
+   tag as `report.schema.json`, with `$id` naming X.Y.Z. If a release for the tag exists (draft
+   or published) the asset is added to it; if none exists the job opens a **draft** release
+   holding it. Either way, write the notes and publish the release afterwards: the site reads the
+   schema from the published release's asset, so an unpublished draft serves nothing. Check with
+   `gh release view vX.Y.Z --json assets,isDraft`.
 
 ```bash
 gh run watch --repo SeriousGeese/PromptCI

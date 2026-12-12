@@ -422,7 +422,13 @@ export type CompactFileSummary = Pick<InstructionFile, 'path' | 'fileType' | 'li
   aliasOf?: string;
 };
 
-export type ScanReportJson = Omit<ScanReport, 'filesScanned'> & {
+/**
+ * `newIssues` and `baselinedIssues` are left out as well: they exist on the
+ * in-memory report of a scan run with a baseline, and `generateJsonReport` does
+ * not write them. report.schema.json is generated from this type (#462), so a
+ * key listed here is a key the published schema promises.
+ */
+export type ScanReportJson = Omit<ScanReport, 'filesScanned' | 'newIssues' | 'baselinedIssues'> & {
   filesScanned: CompactFileSummary[];
 };
 

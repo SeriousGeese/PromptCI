@@ -1,0 +1,888 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://promptci.seriousgeese.dev/schemas/report.schema.json",
+  "title": "PromptCI scan report",
+  "description": "The JSON report `promptci scan` writes (.promptci/report.json, `--json-output`, or stdout with `--json`). Generated from the ScanReportJson type in @promptci/core. A later release may add properties: this schema does not forbid properties it does not name.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": "0.1"
+    },
+    "generatedAt": {
+      "type": "string"
+    },
+    "repoPath": {
+      "type": "string"
+    },
+    "projectType": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "dotnet",
+        "go",
+        "nextjs",
+        "python",
+        "rust",
+        "typescript",
+        "unity",
+        "unknown"
+      ]
+    },
+    "healthScore": {
+      "type": "number"
+    },
+    "metrics": {
+      "$ref": "#/$defs/ScanMetrics"
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PromptCiIssue"
+      }
+    },
+    "topFixes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/TopFix"
+      }
+    },
+    "trend": {
+      "$ref": "#/$defs/ScanTrend"
+    },
+    "suppressedIssues": {
+      "description": "Issues silenced by inline `promptci-ignore` annotations. Not counted in healthScore or topFixes. Absent when there are no suppressions.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PromptCiIssue"
+      }
+    },
+    "effectiveContext": {
+      "description": "Per agent, the files it loads on every turn in each working directory, where Codex stops reading, tokens per turn, and the scanned files it will not load, with the loader-table reason. Optional: absent on reports built before core 0.5.0 and on hand-built reports.",
+      "$ref": "#/$defs/EffectiveContext"
+    },
+    "estimatedCost": {
+      "description": "The API-equivalent cost of each agent's always-loaded context, priced from the bundled snapshot or the repository's `pricing` config. Estimates only, rounded to 2 significant figures; informational, never a gate. Absent when nothing could be priced.",
+      "$ref": "#/$defs/CostEstimate"
+    },
+    "filesScanned": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CompactFileSummary"
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "generatedAt",
+    "repoPath",
+    "projectType",
+    "healthScore",
+    "issues",
+    "topFixes",
+    "filesScanned"
+  ],
+  "$defs": {
+    "AgentCostEstimate": {
+      "type": "object",
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "estimatedTokens": {
+          "type": "number"
+        },
+        "model": {
+          "type": "string"
+        },
+        "modelSource": {
+          "description": "Why this model: the --model flag, pricing.defaultModel, targetModel, or the agent's default.",
+          "type": "string",
+          "enum": [
+            "agent-default",
+            "cli",
+            "pricing.defaultModel",
+            "targetModel"
+          ]
+        },
+        "priceSource": {
+          "description": "Where the rates come from: the bundled snapshot, or `pricing.models` in the config.",
+          "type": "string",
+          "enum": [
+            "config",
+            "snapshot"
+          ]
+        },
+        "inputPerMTok": {
+          "type": "number"
+        },
+        "cacheReadPerMTok": {
+          "type": "number"
+        },
+        "cacheWritePerMTok": {
+          "type": "number"
+        },
+        "priceUrl": {
+          "description": "Snapshot prices only: the vendor page and the date it was read.",
+          "type": "string"
+        },
+        "cacheWritePriceUrl": {
+          "type": "string"
+        },
+        "pricesAsOf": {
+          "type": "string"
+        },
+        "priceNote": {
+          "type": "string"
+        },
+        "perSession": {
+          "description": "One load of the context.",
+          "type": "object",
+          "properties": {
+            "uncached": {
+              "description": "The context sent uncached, at the input price.",
+              "type": "number"
+            },
+            "cacheRead": {
+              "description": "The context read from the prompt cache, at the cache-read price.",
+              "type": "number"
+            },
+            "cacheWrite": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "uncached",
+            "cacheRead"
+          ]
+        },
+        "perMonth": {
+          "description": "Present when `sessionsPerMonth` is set.",
+          "$ref": "#/$defs/CostFigures"
+        },
+        "addressable": {
+          "description": "The headline agent only: what removing the flagged text (`estimatedAddressableTokens`) would save.",
+          "type": "object",
+          "properties": {
+            "estimatedTokens": {
+              "type": "number"
+            },
+            "perSession": {
+              "$ref": "#/$defs/CostFigures"
+            },
+            "perMonth": {
+              "$ref": "#/$defs/CostFigures"
+            }
+          },
+          "required": [
+            "estimatedTokens",
+            "perSession"
+          ]
+        }
+      },
+      "required": [
+        "agent",
+        "estimatedTokens",
+        "model",
+        "modelSource",
+        "priceSource",
+        "inputPerMTok",
+        "cacheReadPerMTok",
+        "perSession"
+      ]
+    },
+    "AgentId": {
+      "type": "string",
+      "enum": [
+        "amazonq",
+        "claude-code",
+        "cline",
+        "codex",
+        "copilot",
+        "cursor",
+        "gemini-cli",
+        "junie",
+        "kiro",
+        "persona",
+        "roo",
+        "windsurf"
+      ]
+    },
+    "CompactFileSummary": {
+      "description": "Report.json intentionally omits InstructionFile's `content` and `sections` fields for each scanned file (they'd bloat the JSON with duplicated file content). The old JSON serializer built this compact shape ad hoc while still stamping `schemaVersion: '0.1'` (ScanReport's version), so any consumer that parsed report.json and typed it as `ScanReport` got `undefined` for `.filesScanned[i].content`/`.sections` despite TypeScript saying those fields are required strings/arrays. This type names the ACTUAL compact shape `generateJsonReport` produces, so consumers (the web dashboard, eval tooling) can import and use the type that matches what's really on disk, instead of the full in-memory `ScanReport`/`InstructionFile` types.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "fileType": {
+          "$ref": "#/$defs/FileType"
+        },
+        "lineCount": {
+          "type": "number"
+        },
+        "charCount": {
+          "type": "number"
+        },
+        "estimatedTokens": {
+          "type": "number"
+        },
+        "aliasOf": {
+          "description": "Repo-relative path of the file this entry is a symlink to (aliases only).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "fileType",
+        "lineCount",
+        "charCount",
+        "estimatedTokens"
+      ]
+    },
+    "CostEstimate": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "const": "API-equivalent cost"
+        },
+        "currency": {
+          "const": "USD"
+        },
+        "estimate": {
+          "description": "Always true: tokens are a chars/4 estimate and costs are rounded to 2 significant figures.",
+          "const": true
+        },
+        "tokenEstimator": {
+          "const": "chars/4"
+        },
+        "sessionsPerMonth": {
+          "type": "number"
+        },
+        "contexts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AgentCostEstimate"
+          }
+        },
+        "unpriced": {
+          "description": "Agents whose context could not be priced, and why.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "agent": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "agent",
+              "reason"
+            ]
+          }
+        },
+        "notes": {
+          "description": "Set when `targetModel` names a model the snapshot does not price.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "label",
+        "currency",
+        "estimate",
+        "tokenEstimator",
+        "contexts"
+      ]
+    },
+    "CostFigures": {
+      "type": "object",
+      "properties": {
+        "uncached": {
+          "description": "The context sent uncached, at the input price.",
+          "type": "number"
+        },
+        "cacheRead": {
+          "description": "The context read from the prompt cache, at the cache-read price.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "uncached",
+        "cacheRead"
+      ]
+    },
+    "EffectiveAgentContext": {
+      "type": "object",
+      "properties": {
+        "agent": {
+          "$ref": "#/$defs/AgentId"
+        },
+        "label": {
+          "type": "string"
+        },
+        "tokensPerTurn": {
+          "description": "The largest working directory's per-turn tokens: what one turn costs at most.",
+          "type": "number"
+        },
+        "contexts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EffectiveWorkingDirectory"
+          }
+        },
+        "ignored": {
+          "description": "Scanned files of this agent's kind it will not load anywhere.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IgnoredInstructionFile"
+          }
+        }
+      },
+      "required": [
+        "agent",
+        "label",
+        "tokensPerTurn",
+        "contexts",
+        "ignored"
+      ]
+    },
+    "EffectiveContext": {
+      "type": "object",
+      "properties": {
+        "loaderTableRevision": {
+          "description": "The loader-table revision this view was computed with (see LOADER_TABLE_REVISION).",
+          "type": "string"
+        },
+        "fallback": {
+          "description": "True when no agent's own instruction file was scanned: `agents` is then empty.",
+          "type": "boolean"
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EffectiveAgentContext"
+          }
+        }
+      },
+      "required": [
+        "loaderTableRevision",
+        "fallback",
+        "agents"
+      ]
+    },
+    "EffectiveFile": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Repo-relative POSIX path.",
+          "type": "string"
+        },
+        "estimatedTokens": {
+          "type": "number"
+        },
+        "cutOffNearLine": {
+          "description": "Codex only: roughly the line its byte limit falls on; the rest of the file is not read.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "path",
+        "estimatedTokens"
+      ]
+    },
+    "EffectiveWorkingDirectory": {
+      "type": "object",
+      "properties": {
+        "cwd": {
+          "description": "Repo-relative working directory; '' is the repository root.",
+          "type": "string"
+        },
+        "files": {
+          "description": "Files loaded on every turn, in load order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EffectiveFile"
+          }
+        },
+        "importedFiles": {
+          "description": "Files an `@` import pulls in that the scan did not discover (counted in `estimatedTokens`).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "listingTokens": {
+          "description": "Tokens of skill and command descriptions the agent lists every turn (counted in `estimatedTokens`).",
+          "type": "number"
+        },
+        "estimatedTokens": {
+          "description": "Tokens loaded on every turn in this working directory.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "cwd",
+        "files",
+        "estimatedTokens"
+      ]
+    },
+    "FileMigration": {
+      "description": "One file operation a format-migration recipe performs. Paths are repo-relative POSIX. The emitting detector computes it; `applyFixRecipe` re-checks it on disk and refuses (no change at all) when it no longer holds. - `move`: write `to` with `from`'s text (after `prepend`, when set) and delete `from`. Refused when `to` exists or `from` is gone or a symlink. - `delete-copy`: delete `path`, which must still have the same text as `copyOf` (line endings and trailing whitespace aside).",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "move"
+            },
+            "from": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            },
+            "prepend": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "from",
+            "to"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "delete-copy"
+            },
+            "path": {
+              "type": "string"
+            },
+            "copyOf": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "path",
+            "copyOf"
+          ]
+        }
+      ]
+    },
+    "FileType": {
+      "description": "Core data types for PromptCI",
+      "type": "string",
+      "enum": [
+        "agent",
+        "agents",
+        "amazonq",
+        "claude",
+        "cline",
+        "command",
+        "copilot",
+        "cursor",
+        "docs",
+        "gemini",
+        "junie",
+        "kiro",
+        "persona",
+        "prompt",
+        "readme",
+        "roo",
+        "skill",
+        "unknown",
+        "windsurf"
+      ]
+    },
+    "FingerprintBasis": {
+      "description": "See `PromptCiIssue.fingerprintBasis`.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "filePaths": {
+          "description": "The file list hashed in place of the shown one, when that changed too: #270 measures the total context per agent, so the total finding names the largest agent context's files, while a baseline written before it hashed every always-loaded file.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "title",
+        "evidence"
+      ]
+    },
+    "FixEdit": {
+      "description": "One line-anchored text substitution a mechanical fix recipe applies. The emitting detector computes it while it still has the parsed command or link in hand; `applyFixRecipe` only applies it, so the fix engine never re-derives detection logic (and never walks the repository again). `find` must occur EXACTLY ONCE on line `line` of `filePath`. Both the detector and the fix engine check that: the detector so a finding never carries an edit that is ambiguous, the engine so an edit computed against a file that has since changed is refused rather than applied to the wrong text. An issue whose edits cannot all be applied cleanly produces no change at all — never a partial rewrite.",
+      "type": "object",
+      "properties": {
+        "filePath": {
+          "description": "File to edit, as written in the issue's `locations[].filePath`.",
+          "type": "string"
+        },
+        "line": {
+          "description": "1-based line the substitution applies to.",
+          "type": "number"
+        },
+        "find": {
+          "description": "Exact text to replace; must occur exactly once on that line and contain no newline.",
+          "type": "string"
+        },
+        "replace": {
+          "description": "Text that replaces it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "filePath",
+        "line",
+        "find",
+        "replace"
+      ]
+    },
+    "IgnoredInstructionFile": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why the agent does not load it, from the loader table.",
+          "type": "string"
+        },
+        "certainty": {
+          "description": "`documented`: the vendor documentation says so. `likely`: inferred from documented behaviour the documentation does not state outright (Junie's lookup order).",
+          "type": "string",
+          "enum": [
+            "documented",
+            "likely"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "reason",
+        "certainty"
+      ]
+    },
+    "IssueCategory": {
+      "type": "string",
+      "enum": [
+        "agent_practices",
+        "ai_config",
+        "command_validity",
+        "conflict",
+        "context_bloat",
+        "custom",
+        "duplicate",
+        "missing_context",
+        "security",
+        "stale_instruction",
+        "structure",
+        "vague_guidance"
+      ]
+    },
+    "IssueSeverity": {
+      "type": "string",
+      "enum": [
+        "critical",
+        "high",
+        "info",
+        "warning"
+      ]
+    },
+    "PromptCiIssue": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/IssueSeverity"
+        },
+        "category": {
+          "$ref": "#/$defs/IssueCategory"
+        },
+        "title": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "filePaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "locations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "filePath": {
+                "type": "string"
+              },
+              "startLine": {
+                "type": "number"
+              },
+              "endLine": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "filePath"
+            ]
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "recommendation": {
+          "type": "string"
+        },
+        "fixRecipe": {
+          "description": "Advisory, human-readable \"here's how to fix it\" text. Not machine-applied.",
+          "type": "string"
+        },
+        "autoApplySafe": {
+          "description": "True only when `applyFixRecipe` implements a mechanical, reversible edit for this issue and it is safe to auto-apply. Gates `promptci fix` (see `isRepairable`). Detectors set this deliberately per recipe — it is never inferred from the presence of `fixRecipe`, which is usually advisory prose.",
+          "type": "boolean"
+        },
+        "fixEdits": {
+          "description": "The exact substitutions `applyFixRecipe` performs for this finding, computed by the detector. Present only on the recipes that work this way (a mistyped package script, a moved link target, and since pcic-k1t3.12 a package-manager swap and a stale version the manifest settles, and since pcic-k1t3.13 pip swapped for Poetry and invisible characters removed from a skill document); the older recipes (.gitignore stanzas, duplicate consolidation) are recomputed from the issue inside the fix engine and carry none. Always set together with `autoApplySafe`: `true` for a moved link, a package-manager swap, a version rewrite, the Poetry swap and the invisible-character removal, `false` for a script rename, which is applied only on an explicit opt-in (pcic-1ik0.18, see `isScriptRenameRecipe`).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FixEdit"
+          }
+        },
+        "fileMigrations": {
+          "description": "The file moves and removals a format-migration recipe performs (`.cursorrules` to `.cursor/rules/*.mdc`, a CLAUDE.md copy of AGENTS.md removed); see FileMigration. `autoApplySafe` is `true` only for the `.junie/guidelines.md` rename. The other migrations are opt-in: the fix engine applies them only when the caller names the finding (`isOptInMigration`, `requiresOptIn`), and only in the shapes the loader detector emits (`isKnownFileMigration`). A consumer must honor `FileChange.delete` and `FileChange.create` on the changes they produce.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FileMigration"
+          }
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "fingerprintKey": {
+          "description": "Stable identity for a finding whose evidence is a LIST of members (the repository's missing agent practices, a workflow's unpinned actions). When set, the baseline/SARIF fingerprint hashes `category` and this key instead of the title, files and evidence, so pinning one action or adding one rule keeps the finding's identity rather than reading as resolved plus new. Detectors set it only on such grouped findings; every other finding's fingerprint is unchanged.",
+          "type": "string"
+        },
+        "fingerprintBasis": {
+          "description": "The title and evidence the baseline/SARIF/trend fingerprint hashes in place of the shown ones. Set only on a finding whose wording changed after a release, carrying the earlier wording, so a baseline committed before the change still matches the same, unchanged finding (a reworded title or evidence line is not a new finding). Absent on every other finding, whose fingerprint is unchanged.",
+          "$ref": "#/$defs/FingerprintBasis"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "impact": {
+          "type": "string",
+          "enum": [
+            "high",
+            "low",
+            "medium"
+          ]
+        },
+        "estimatedTokens": {
+          "description": "Estimated tokens in the instruction-file lines this finding covers (same chars/4 estimator as `InstructionFile.estimatedTokens`; whole-file findings use the file's estimate). Set by `scan()`; absent when the finding points at no scanned instruction file. Findings overlap, so do NOT sum this across issues: use `ScanMetrics.estimatedAddressableTokens` for a de-duplicated total.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "severity",
+        "category",
+        "title",
+        "summary",
+        "filePaths",
+        "locations",
+        "evidence",
+        "recommendation",
+        "confidence"
+      ]
+    },
+    "ScanMetrics": {
+      "type": "object",
+      "properties": {
+        "estimatedInstructionTokens": {
+          "type": "number"
+        },
+        "instructionFileCount": {
+          "type": "number"
+        },
+        "largestInstructionFiles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "estimatedTokens": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "path",
+              "estimatedTokens"
+            ]
+          }
+        },
+        "largestContextAgent": {
+          "description": "The agent whose context the three figures above describe, the largest per-agent always-loaded context (\"Claude Code\"), and its working directory when that is not the repository root. Absent when no agent's own instruction file was scanned (the figures then cover every loaded file).",
+          "type": "string"
+        },
+        "largestContextCwd": {
+          "type": "string"
+        },
+        "agentContexts": {
+          "description": "Each agent's largest always-loaded context. Absent when no agent's own file was scanned.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "agent": {
+                "type": "string"
+              },
+              "cwd": {
+                "type": "string"
+              },
+              "fileCount": {
+                "type": "number"
+              },
+              "estimatedTokens": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "agent",
+              "fileCount",
+              "estimatedTokens"
+            ]
+          }
+        },
+        "onDemandFileCount": {
+          "type": "number"
+        },
+        "estimatedOnDemandTokens": {
+          "type": "number"
+        },
+        "referenceDocFileCount": {
+          "type": "number"
+        },
+        "estimatedReferenceDocTokens": {
+          "type": "number"
+        },
+        "estimatedAddressableTokens": {
+          "description": "Upper bound on tokens that removing or condensing flagged text could save: tokens in the lines flagged by duplicate, context_bloat, stale_instruction, conflict, vague_guidance and structure findings, in always-loaded files only, overlapping ranges counted once. Never exceeds `estimatedInstructionTokens`. Whole-file findings (a location with no line range, such as total-size bloat or a version conflict) contribute 0. For a duplicate or conflict with several located sections the largest is excluded, since fixing keeps one copy. Baselined findings count (the text is still there); suppressed findings do not. Set by `scan()`; absent from `context analyze`, which runs no detectors.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "estimatedInstructionTokens",
+        "instructionFileCount",
+        "largestInstructionFiles"
+      ]
+    },
+    "ScanTrend": {
+      "type": "object",
+      "properties": {
+        "previousScanDate": {
+          "type": "string"
+        },
+        "scoreDelta": {
+          "type": "number"
+        },
+        "newIssuesCount": {
+          "type": "number"
+        },
+        "resolvedIssuesCount": {
+          "type": "number"
+        },
+        "severityDeltas": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "categoryDeltas": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "newIssueIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "resolvedIssueIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "streak": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "scoreDelta",
+        "newIssuesCount",
+        "resolvedIssuesCount",
+        "severityDeltas",
+        "categoryDeltas",
+        "newIssueIds",
+        "resolvedIssueIds",
+        "streak"
+      ]
+    },
+    "TopFix": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "suggestedAction": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "reason",
+        "suggestedAction"
+      ]
+    }
+  }
+}

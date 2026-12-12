@@ -87,7 +87,8 @@ npx @promptci/cli scan
 The scan writes two files and prints a summary with a health score and top fixes:
 
 - `.promptci/latest.md` — human-readable Markdown report
-- `.promptci/report.json` — machine-readable JSON
+- `.promptci/report.json` — machine-readable JSON, described by a published
+  [JSON Schema](Docs/report-schema.md)
 
 Ignore the generated reports but keep `.promptci/baseline.json`, `.promptci/config.json`, and
 `.promptci/custom-rules.json` committed — the CI ratchet (`--baseline` / `--fail-on-new`) reads

@@ -123,3 +123,45 @@ jobs:
       # propagation issues or a publish that silently no-op'd.
       - name: Verify published versions match
         run: pnpm check-versions --registry --tag "${{ steps.tag.outputs.version }}"
+
+  # #462: attach the report schema to the GitHub release under a stable asset
+  # name, `report.schema.json`. The site serves the schema from this asset, so
+  # the name and the `$id` inside it (which names this release) are a contract.
+  #
+  # A separate job on purpose: it is the only one that needs `contents: write`,
+  # and it holds no OIDC token, so the token that can publish to npm never
+  # shares a job with one that can write to the repository. It runs after the
+  # publish job, which has already refused a tag that does not match
+  # packages/cli/package.json: the version stamped here is the tag's.
+  release-schema:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # No install: --stamp copies the committed schema and sets `$id` from
+      # packages/cli/package.json, with nothing but Node. The result is
+      # byte-identical to the dist/report.schema.json the npm packages carry.
+      - name: Stamp the report schema with the release version
+        run: node scripts/report-schema.mjs --stamp "$RUNNER_TEMP/report.schema.json"
+
+      # The release is normally drafted by a maintainer (see the release
+      # runbook). When one exists for the tag, draft or published, add the
+      # asset to it; otherwise open a draft that carries it, for a maintainer
+      # to write up and publish.
+      - name: Attach report.schema.json to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          asset="$RUNNER_TEMP/report.schema.json"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$asset" --clobber
+          else
+            gh release create "$TAG" "$asset" --draft --verify-tag --generate-notes --title "$TAG"
+          fi

@@ -13,7 +13,8 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./report.schema.json": "./dist/report.schema.json"
   },
   "engines": {
     "node": ">=22"
@@ -44,7 +45,7 @@
     "ci"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node ../../scripts/report-schema.mjs --stamp dist/report.schema.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "prepublishOnly": "pnpm run build"
   },

@@ -120,6 +120,9 @@ path (default `.promptci/baseline.json`).
 report from any path, so they work with a report written outside the repository. `review-diff`
 does not read `report.json`.
 
+The JSON report has a published JSON Schema, `report.schema.json`: see
+[report-schema.md](report-schema.md) for where to get it and a worked `jq` recipe.
+
 ## `score`: the zero-footprint teaser
 
 `promptci score` (and a bare `promptci` / `npx @promptci/cli`) scans the directory and prints one

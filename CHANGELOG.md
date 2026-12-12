@@ -65,6 +65,15 @@ supported export of `@promptci/core` was removed.
   '--fail-on <severity>' argument 'blocker' is invalid. Allowed choices are info, warning, high,
   critical.` where it used to read `Error: invalid --fail-on value "blocker". Must be one of: info,
   warning, high, critical`. A script that matches on the old text needs updating.
+- **`report.schema.json`: a JSON Schema for the JSON report (#462).** Generated from the
+  `ScanReportJson` type and checked against it by test, shipped in both npm packages
+  (`dist/report.schema.json`; `@promptci/core/report.schema.json` resolves to it) and attached to
+  each GitHub release as `report.schema.json`. Its `$id` names the CLI release. The schema allows
+  properties it does not name, so a newer report validates against an older schema.
+  [Docs/report-schema.md](Docs/report-schema.md) has the locations and a `jq` and `gh` recipe.
+  `ScanReportJson` no longer declares `newIssues` and `baselinedIssues`: `generateJsonReport` never
+  wrote them, so they were always `undefined` on a parsed report. Read them from the `ScanReport`
+  that `scan` returns.
 - **Directive conflicts are unscored hints, warning at most (#412).** "Possible conflicting
   instruction" findings no longer count toward the health score and are never reported at high:
   no labelled precision-corpus set holds a conflict judged right, so their precision is not yet
