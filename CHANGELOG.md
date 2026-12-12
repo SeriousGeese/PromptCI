@@ -14,6 +14,33 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+## 0.5.2
+
+A second precision release. Checks now judge an instruction file by everything its agent loads with
+it, read paths and commands from where the text places them, and count a word only in a sentence
+that gives a rule. Scored findings judged right on the labelled sets, 0.5.1 to 0.5.2: audit 77% to
+80%, heldout 71% to 81%, fresh 86% and fresh2 80% (both unchanged), fresh3 60% to 72%. On fresh4, 18
+repositories labelled after this work and not used for it, 67% are right (142 of 213). Health scores
+rise on repositories that had the removed findings.
+
+The GitHub Action now annotates pull requests and writes a job summary by default, and
+`scan --output` moves the JSON report. Read those two entries before upgrading a pipeline. No
+supported export of `@promptci/core` was removed.
+
+- **Annotations and a job summary in GitHub Actions (#468).** `scan` and `review-diff` take
+  `--github-annotations`, which marks findings on their file and line, and `--github-summary`, which
+  adds the score, its change against the base, the new findings and the top fixes to the run's
+  summary page. Nothing is on by default in the CLI. The Action passes both; set its `annotations`
+  or `job_summary` input to `'false'` to turn one off. An older pinned `cli_version` keeps working
+  without them. At most 10 annotations per level are printed per step.
+- **New hint: a service CI tests need that no instruction file mentions (#472).** When a CI job runs
+  a documented test command and also starts a service (`services:`, a `container:` image or
+  `docker compose`), and no instruction file names that service or Docker, the scan reports one
+  unscored `info` finding per repository.
+- **Loader table: ignore files, settings scopes and hooks (#360).** Rows can now record which
+  ignore files an agent honours, its settings files by scope and its hook lifecycle, and there are
+  rows for the Antigravity CLI and Copilot agent mode in VS Code. No check reads the new fields, so
+  findings are unchanged.
 - **`scan --output` writes nothing into the scanned repository's `.promptci/` (#355).** With
   `--output <file>` the JSON report now goes to `<file>.json` (or to the new `--json-output <file>`)
   where it used to go to `<repo>/.promptci/report.json`, and with `--format sarif --output <file>`
@@ -77,8 +104,6 @@ into the GitHub release notes when you publish, then move them under that versio
   under a rule ending in a colon still choose. On the precision corpus the check reports no
   findings on the train sets instead of 1 and 1 on the holdout set instead of 4, none of them
   labelled right.
-  still be a rule. On the precision corpus the check reports no findings instead of 1 on the train
-  sets and 4 on the holdout set, none of them labelled right.
 - **"Do not edit" header needs a header (#412).** The do-not-edit and misleading auto-generated
   header checks now count "do not edit / modify / change" only as a header about the file: inside
   an HTML comment, or followed by nothing but "this file", "manually", "by hand" or punctuation in
@@ -98,12 +123,6 @@ into the GitHub release notes when you publish, then move them under that versio
   descriptions ("preserving critical context") or topic headings ("## Critical sections") is no
   longer reported. The evidence cites that rule. On the precision corpus: train sets 10 findings,
   9 right (was 13, 9 right); holdout 11, all right (was 13, 12 right).
-  9 right (was 13, 9 right); holdout 12, all right (was 13, 12 right).
-  high-severity lines in the bottom half of the file is a rule or a heading, read by the
-  sentence-role layer; a file whose late hits are all descriptions ("preserving critical
-  context", "critical sections") is no longer reported. The evidence cites that rule. On the
-  precision corpus: train sets 10 findings, 9 right (was 13, 9 right); holdout 11, all right (was
-  13, 12 right).
 - **Vague guidance reads sentence roles (#412).** A vague phrase counts only inside a sentence
   that gives guidance: a rule, or a bare noun phrase in a list introduced by a colon (a values
   list). Headings, table cells, descriptions ("this forum discusses best practices"), a rule's
