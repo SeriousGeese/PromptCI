@@ -133,6 +133,7 @@ export async function runScore(options: ScoreOptions): Promise<void> {
     actionPinning: config.actionPinning,
     checks: config.checks,
     asOf: config.asOf,
+    dataTables: config.dataTables,
   });
 
   process.stdout.write(formatScoreTeaser(report));

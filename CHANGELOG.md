@@ -107,6 +107,15 @@ into the GitHub release notes when you publish, then move them under that versio
   `packages/core/src/data/` and are bundled into the package; [Docs/architecture.md](Docs/architecture.md)
   lists them. Scan output is unchanged. `@promptci/core`'s compiled output now loads them as JSON
   modules (`import ... with { type: 'json' }`); the bundled CLI has them inlined.
+- **Add your own entries to built-in data tables: `dataTables` in `.promptci/config.json` (#464).**
+  Six tables take entries: `deprecated-packages`, `old-version-patterns`, `vague-phrases`,
+  `secret-shapes`, `destructive-commands` and `competing-technologies`. Entries are add-only: a
+  built-in entry cannot be removed or changed. They are validated with the shape rules of the
+  built-in tables, and an unknown table, a malformed entry, a key a built-in entry already uses or
+  a pattern that does not compile is an error naming it. A finding from an added entry says so in
+  its evidence. Library callers pass the same object as `ScanInput.dataTables`; the entries belong
+  to that one scan. A scan with no `dataTables` reports exactly what it did before. See
+  [Docs/cli-reference.md](Docs/cli-reference.md#datatables-config-key).
 - **Per-check configuration: `checks` in `.promptci/config.json` (#460).** Keyed by check id from
   the rule registry: `"off"` drops a check's findings (not reported, not scored, never gated on),
   and `{ "severity": "info|warning|high|critical" }` reports them at that severity for the baseline,

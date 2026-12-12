@@ -28,6 +28,8 @@ import { UNSCORED_TAG } from './health-score.js';
 import { isReleaseFact, numberInSamePhrase } from './version-mention.js';
 import { isRule, sentenceRoles, type RoledSentence } from './sentence-roles.js';
 import { COMPETING_TECHNOLOGIES_TABLE } from './data-tables.js';
+import type { CompetingTechnologyEntry } from './data-tables.js';
+import { userTableSource } from './data-table-extensions.js';
 
 /**
  * #270: why two files that disagree are not a contradiction one agent sees, or
@@ -1914,13 +1916,21 @@ function termOutsideSpans(s: RoledSentence, termRe: RegExp, from = 0): boolean {
  *
  * Confidence: 0.6 (warning).
  */
-export function detectCompetingTechConflicts(files: InstructionFile[], model: LoadModel = buildLoadModel(files)): PromptCiIssue[] {
+export function detectCompetingTechConflicts(
+  files: InstructionFile[],
+  model: LoadModel = buildLoadModel(files),
+  /** #464: entries this scan adds to the competing-technologies table (`dataTables` config key), already validated. */
+  extraPairs: readonly CompetingTechnologyEntry[] = [],
+): PromptCiIssue[] {
   if (files.length < 2) return [];
 
   const issues: PromptCiIssue[] = [];
   const reported = new Set<string>();
+  // The built-in pairs, then this scan's added ones. With nothing added, the built-in list itself.
+  const pairs = extraPairs.length === 0 ? COMPETING_PAIRS : [...COMPETING_PAIRS, ...extraPairs];
+  const userAdded = new Set<CompetingPairDef>(extraPairs);
 
-  for (const pair of COMPETING_PAIRS) {
+  for (const pair of pairs) {
     const reA = competingTermRegex(pair.termA);
     const reB = competingTermRegex(pair.termB);
     const aboutFiles = pair.dimension === 'file naming convention';
@@ -1968,6 +1978,7 @@ export function detectCompetingTechConflicts(files: InstructionFile[], model: Lo
       evidence: [
         `"${pair.termA}" referenced in: ${filesWithA.map((f) => path.basename(f.path)).join(', ')}`,
         `"${pair.termB}" referenced in: ${filesWithB.map((f) => path.basename(f.path)).join(', ')}`,
+        ...(userAdded.has(pair) ? [`The pair "${pair.termA}" and "${pair.termB}" is ${userTableSource('competing-technologies')}`] : []),
       ],
       recommendation:
         `Review both instruction files and decide which ${pair.dimension} is canonical. ` +

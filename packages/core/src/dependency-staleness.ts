@@ -52,6 +52,8 @@ import {
   PLACEHOLDER_PACKAGE_NAMES_TABLE,
   PLACEHOLDER_PACKAGE_SCOPES_TABLE,
 } from './data-tables.js';
+import type { DeprecatedPackageEntry } from './data-tables.js';
+import { userTableSource } from './data-table-extensions.js';
 
 // ── Name filters ──────────────────────────────────────────────────────────────
 
@@ -101,6 +103,8 @@ type DeprecatedPackage = {
   distinctive: boolean;
   /** Also a command-line tool, so `npx name ...` / `name build` counts as a mention. */
   command: boolean;
+  /** #464: where a user-added entry came from, for the finding's evidence. */
+  source?: string;
 };
 
 /** The deprecated-packages table (data/deprecated-packages.json), by package name. */
@@ -325,13 +329,40 @@ function qualifiedSpanNames(line: string): string[] {
 
 const DEPRECATED_COMMAND_RE = /(?:^|[\s;&|(])(?:(?:npx|bunx|yarn|pnpm\s+(?:exec|dlx)|npm\s+exec)\s+)?(react-scripts|tslint|node-sass)(?=\s|$)/g;
 
+/** The built-in `command: true` names, in the order {@link DEPRECATED_COMMAND_RE} lists them. */
+export const BUILT_IN_COMMAND_NAMES: readonly string[] = ['react-scripts', 'tslint', 'node-sass'];
+
+/** {@link DEPRECATED_COMMAND_RE} for the given command names. Exported for the test that holds the two together. */
+export function deprecatedCommandPattern(names: readonly string[]): RegExp {
+  const alternatives = names.map((name) => name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|');
+  return new RegExp(`(?:^|[\\s;&|(])(?:(?:npx|bunx|yarn|pnpm\\s+(?:exec|dlx)|npm\\s+exec)\\s+)?(${alternatives})(?=\\s|$)`, 'g');
+}
+
+/** The deprecated packages one scan knows, and the pattern for those that are also commands. */
+type DeprecatedSet = { packages: Readonly<Record<string, DeprecatedPackage>>; commandRe: RegExp };
+
+const BUILT_IN_DEPRECATED: DeprecatedSet = { packages: DEPRECATED_PACKAGES, commandRe: DEPRECATED_COMMAND_RE };
+
+/** #464: the built-in deprecated packages and a scan's added ones. With nothing added, the built-in set itself. */
+function deprecatedSetWith(extra: readonly DeprecatedPackageEntry[]): DeprecatedSet {
+  if (extra.length === 0) return BUILT_IN_DEPRECATED;
+  const source = userTableSource('deprecated-packages');
+  // A null prototype: a package may be named `constructor`.
+  const packages: Record<string, DeprecatedPackage> = Object.assign(Object.create(null) as Record<string, DeprecatedPackage>, DEPRECATED_PACKAGES);
+  for (const { name, status, replacement, distinctive, command } of extra) packages[name] = { status, replacement, distinctive, command, source };
+  return {
+    packages,
+    commandRe: deprecatedCommandPattern([...BUILT_IN_COMMAND_NAMES, ...extra.filter((entry) => entry.command).map((entry) => entry.name)]),
+  };
+}
+
 // The trailing comment of a code line (hash, double-slash, slash-star or SQL-style), '' when there is none.
 function commentOf(line: string): string {
   const m = /(?:^|\s)(?:#|\/\/|\/\*|--)\s*(.*)$/.exec(line);
   return m ? m[1]! : '';
 }
 
-function collectMentions(file: InstructionFile): Mention[] {
+function collectMentions(file: InstructionFile, deprecated: DeprecatedSet = BUILT_IN_DEPRECATED): Mention[] {
   const mentions: Mention[] = [];
   const { segments, prose } = readFile(file);
   const add = (pkg: string, kind: MentionKind, line: number, text: string): void => {
@@ -359,11 +390,11 @@ function collectMentions(file: InstructionFile): Mention[] {
 
     if (!seg.fenced || SHELL_LANGS.has(seg.lang)) {
       for (const pkg of installedPackageNames(text, seg.afterCd)) add(pkg, 'install', seg.line, seg.lineText);
-      const cmd = new RegExp(DEPRECATED_COMMAND_RE.source, 'g');
+      const cmd = new RegExp(deprecated.commandRe.source, 'g');
       let m: RegExpExecArray | null;
       // A deprecated tool invoked as a command; the `command: true` entries only.
       while ((m = cmd.exec(text)) !== null) {
-        if (DEPRECATED_PACKAGES[m[1]!]?.command) add(m[1]!, 'command', seg.line, seg.lineText);
+        if (deprecated.packages[m[1]!]?.command) add(m[1]!, 'command', seg.line, seg.lineText);
       }
     }
     if (!seg.fenced || JS_LANGS.has(seg.lang)) {
@@ -372,7 +403,7 @@ function collectMentions(file: InstructionFile): Mention[] {
       for (const pkg of importedPackageNames(text, strictOnly)) add(pkg, 'import', seg.line, seg.lineText);
     }
     // A span that is nothing but a distinctive deprecated package name.
-    if (!seg.fenced && NPM_NAME_RE.test(text) && DEPRECATED_PACKAGES[text]?.distinctive) {
+    if (!seg.fenced && NPM_NAME_RE.test(text) && deprecated.packages[text]?.distinctive) {
       add(text, 'span', seg.line, seg.lineText);
     }
   }
@@ -714,9 +745,10 @@ function typesPackageFor(name: string): string {
 }
 
 function checkPackages(context: RepoContext, files: InstructionFile[], manifests: Manifests): PromptCiIssue[] {
+  const deprecatedSet = deprecatedSetWith(context.dataTables?.['deprecated-packages'] ?? []);
   const byPackage = new Map<string, Mention[]>();
   for (const file of files) {
-    for (const mention of collectMentions(file)) {
+    for (const mention of collectMentions(file, deprecatedSet)) {
       byPackage.set(mention.pkg, [...(byPackage.get(mention.pkg) ?? []), mention]);
     }
   }
@@ -733,7 +765,7 @@ function checkPackages(context: RepoContext, files: InstructionFile[], manifests
   for (const [pkg, mentions] of [...byPackage].sort(([a], [b]) => a.localeCompare(b))) {
     const bare = pkg.startsWith('@') ? pkg : pkg.split('/')[0]!;
     if (NODE_BUILTINS.has(bare) || WELL_KNOWN_CLIS.has(bare) || HOST_PROVIDED_MODULES.has(bare) || isPlaceholder(pkg)) continue;
-    const deprecated = DEPRECATED_PACKAGES[pkg];
+    const deprecated = deprecatedSet.packages[pkg];
 
     if (deprecated) {
       const declared = isDeclared(pkg);
@@ -755,6 +787,7 @@ function checkPackages(context: RepoContext, files: InstructionFile[], manifests
         evidence: [
           ...where.slice(0, 3).map(evidenceLine),
           declared ? `${pkg} is declared in a package.json` : `${pkg} is not declared in any package.json`,
+          ...(deprecated.source ? [`The deprecation entry for ${pkg} is ${deprecated.source}`] : []),
         ],
         recommendation: `Update the instructions to recommend ${deprecated.replacement}${declared ? ', and plan the dependency migration' : ''}; if the repo deliberately keeps ${pkg}, note why.`,
         confidence: 0.7,

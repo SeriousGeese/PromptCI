@@ -340,6 +340,12 @@ they return at full severity and the summary says the deferral lapsed. Any check
 this way. See
 [Docs/cli-reference.md](Docs/cli-reference.md#security-checks-and-deferral).
 
+Add your own entries to the built-in lists with `dataTables`: a package your team has retired, a
+phrase you want replaced with a concrete rule, the shape of an internal token. Entries are
+add-only, a malformed one is an error naming it, and a finding from an added entry says so in its
+evidence. See [Docs/cli-reference.md](Docs/cli-reference.md#datatables-config-key) for the six
+tables and their fields.
+
 Suppress a finding inline where it is wrong for your project:
 
 ```markdown

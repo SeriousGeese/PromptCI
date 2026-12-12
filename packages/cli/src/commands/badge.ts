@@ -82,6 +82,7 @@ async function scoreFromScan(resolvedPath: string): Promise<number> {
     actionPinning: config.actionPinning,
     checks: config.checks,
     asOf: config.asOf,
+    dataTables: config.dataTables,
   });
   return report.healthScore;
 }

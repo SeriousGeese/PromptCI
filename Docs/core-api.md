@@ -386,6 +386,32 @@ The MCP server (`packages/mcp`) does not pass `checks` or `asOf` yet.
 | `AGENT_IDS` | value | Every `AgentId`, in report order. |
 | `AGENT_LABELS` | value | The display name of each `AgentId` (`Claude Code`, `Codex`, ...). |
 
+### Data-table entries
+
+Add entries to the built-in data tables for one scan (#464). The CLI reads this from the
+`dataTables` key of `.promptci/config.json`; a library caller passes it to `scan`.
+[cli-reference.md](cli-reference.md#datatables-config-key) describes the tables and the rules;
+this section is the shape.
+
+**Input: `ScanInput.dataTables`**, a `UserDataTables`: an object keyed by table name, each value
+an array of entries of that table's type (`DeprecatedPackageEntry`, `VaguePhraseEntry` and so on).
+
+`scan` validates it with `parseDataTableExtensions` and rejects with an `Error` naming the entry
+when a table is unknown or closed, an entry is malformed, a key is already used or a pattern is
+rejected. The entries are held in that scan's context only: nothing is registered globally, so
+two scans in one process with different entries do not see each other's. With `dataTables` unset
+or `{}` the report is exactly what it was without it.
+
+| Export | Kind | Meaning |
+| --- | --- | --- |
+| `UserDataTables` | type | The `dataTables` object: table name to the entries added to it. |
+| `parseDataTableExtensions` | value | Validates an unknown value as `UserDataTables`; throws an `Error` naming the bad entry. The optional label starts the message. |
+| `EXTENSIBLE_DATA_TABLES` | value | The names of the tables that take entries. |
+| `DATA_TABLE_SHAPES` | value | Every built-in table with its entry fields, and why it does or does not take entries. |
+| `DataTableShape` | type | One row of `DATA_TABLE_SHAPES`. |
+| `TableExtension` | type | Why a table takes entries, and the flags a pattern added to it must and must not carry. |
+| `dataTablesConfigSchema` | value | Returns the JSON Schema of the `dataTables` key, built from `DATA_TABLE_SHAPES`. |
+
 ### Pull request gate
 
 Compare a pull request's instruction files on its base and head refs, with no model call

@@ -1,6 +1,7 @@
 import type { EffectiveContext } from './effective-context.js';
 import type { CostEstimate, PricingInput } from './model-pricing.js';
 import type { AgentId } from './load-model.js';
+import type { UserDataTables } from './data-table-extensions.js';
 
 /** Core data types for PromptCI */
 
@@ -591,6 +592,14 @@ export type ScanInput = {
    * The CLI passes today's UTC date, or `PROMPTCI_AS_OF`.
    */
   asOf?: string;
+  /**
+   * #464: entries added to the built-in data tables, by table name. Add-only: a
+   * built-in entry cannot be removed or changed. The entries belong to this scan
+   * alone. An unknown table, a malformed entry or a key a built-in entry already
+   * uses makes `scan` reject with an `Error` naming it. A finding an added entry
+   * produces says so in its evidence. Surfaced as the `dataTables` config key.
+   */
+  dataTables?: UserDataTables;
   /**
    * #398: read the repository's git history (one local `git log`, no network)
    * so a dead-reference finding can say where a renamed file went, with an

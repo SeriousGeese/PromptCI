@@ -145,6 +145,7 @@ export async function runDoctorChecks(options: DoctorChecksOptions): Promise<voi
     actionPinning: config.actionPinning,
     checks: config.checks,
     asOf: config.asOf,
+    dataTables: config.dataTables,
   });
   const agents = report.checks?.detectedAgents ?? [];
   const resolved = resolveChecks({

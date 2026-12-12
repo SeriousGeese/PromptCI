@@ -26,6 +26,7 @@ import {
   splitDeferredFindings,
   summarizeChecks,
 } from './check-overrides.js';
+import { parseDataTableExtensions } from './data-table-extensions.js';
 import type { InstructionFile, PromptCiIssue, ScanInput, ScanReport } from './types.js';
 
 /** The files the headline token count covers: the largest per-agent context (#270). */
@@ -88,7 +89,13 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
   const checks = input.checks === undefined ? undefined : parseCheckOverrides(input.checks, 'checks', input.asOf);
   if (checks !== undefined && hasDeferral(checks)) splitDeferredFindings([], checks, input.asOf);
   // A severity for the opt-in `action-pin` check turns it on, and "off" beats `actionPinning: true`.
-  const context = await buildRepoContext(checks === undefined ? input : { ...input, actionPinning: isActionPinEnabled({ ...input, checks }) });
+  // #464: validated here too. The entries live in this scan's context and nowhere else.
+  const dataTables = input.dataTables === undefined ? undefined : parseDataTableExtensions(input.dataTables);
+  const context = await buildRepoContext({
+    ...input,
+    ...(checks === undefined ? {} : { actionPinning: isActionPinEnabled({ ...input, checks }) }),
+    ...(dataTables === undefined ? {} : { dataTables }),
+  });
   // Reasons are metadata, not instructions. Keep the raw files for security
   // checks, suppression parsing, reporting, and token counts.
   const maskFile = (file: InstructionFile) => {
