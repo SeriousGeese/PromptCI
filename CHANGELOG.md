@@ -14,6 +14,14 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **The load-model boundary test covers every detector (#441).** No change to scan results. For
+  contributors: `load-model-boundary-410.test.ts` checked only the four detectors #410 moved onto
+  the load model. It now reads the list of detectors from `detectors.ts`, framework packs included,
+  and a detector that reads files or link fields itself must be listed with the reason. Six checks
+  still read instruction text or a link field themselves (Cursor rules, Copilot instructions,
+  skills, subagents, skill supply-chain and dead references); [Docs/load-model.md](Docs/load-model.md#keeping-checks-on-the-model)
+  lists them with their follow-ups. A new detector module fails the test until it is listed.
+
 - **Running the test suite no longer leaves reports inside the example fixtures (#508).** The CLI
   end-to-end tests scanned `examples/fixture-basic`, `fixture-conflict-scope` and `fixture-conflicts`
   in place and left `.promptci/` reports there. Git ignores those files, so they went unnoticed, and a
