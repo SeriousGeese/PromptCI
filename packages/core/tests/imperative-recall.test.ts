@@ -45,6 +45,8 @@ describe('rules read as rules', () => {
     ['Configure the client in one place.', 'configure'],
     ['Always cover: happy path, validation failure.', 'cover'],
     ['Please index new tables.', 'index'],
+    ['Always hash passwords.', 'hash'],
+    ['Place test files next to the source.', 'place'],
   ])('"%s"', (text, verb) => {
     expect(first(text)).toMatchObject({ role: 'directive', directive: { polarity: 'do', verb } });
   });
@@ -57,6 +59,9 @@ describe('rules read as rules', () => {
     'Test data lives in `fixtures/`.',
     'List recovery stops before the enclosing boundary.',
     'Lint does not enforce it.',
+    'Test criteria apply to every PR.',
+    'Trigger children become the label.',
+    'Download links expire after an hour.',
     'Stop remains resumable in the same chat.',
     'React and the UI layer.',
     'Express for the HTTP layer.',
@@ -92,6 +97,7 @@ describe('"be careful" is vague unless it names the hazard', () => {
   it.each([
     'Be careful with the database.',
     'Be careful around the payment code.',
+    'Be careful with the database as usual.',
     'Be careful when editing config.',
   ])('flags "%s"', async (line) => {
     expect(await vague(line)).toBe(true);

@@ -104,7 +104,7 @@ const QUALIFIER_RE = /^\s*(?:not\s+to|never\s+to|to|about|that|of)\s+\S+(?:\s+\S
  */
 const TOPIC_RE = /^\s*(?:with|around)\s+([^.!?;]*)/i;
 const TOPIC_DETAIL_RE =
-  /:\s+\S|\s[—–-]{1,2}\s|[(`]|\b(?:which|that|who|because|since|as|so|like|such\s+as|especially|can|cannot|may|might|must|will)\b/i;
+  /:\s+\S|\s[—–-]{1,2}\s|[(`]|\b(?:which|that|who|because|since|so|can|cannot|may|might|must|will)\b/i;
 
 /** Whether `after`, the text after "be careful", says what to be careful about. */
 function namesHazard(after: string): boolean {

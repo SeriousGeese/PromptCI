@@ -149,12 +149,12 @@ const IMPERATIVE_VERBS = new Set(
     'assemble assess associate attempt authenticate authorize automate begin blame blend bypass calculate ' +
     'cancel capitalize categorize characterize claim coerce communicate compress concatenate configure conflate ' +
     'connect contact coordinate cover decouple deduplicate derive destructure develop deviate disclose disconnect ' +
-    'dismiss distinguish distribute divide download duplicate eliminate embed embrace emphasize employ encapsulate ' +
+    'dismiss distinguish distribute divide download eliminate embed embrace emphasize employ encapsulate ' +
     'encourage encrypt enumerate establish exceed fabricate finalize flatten forget force-push guess ' +
     'formulate freeze hand-edit hand-roll hard-code hardcode honor honour improvise incorporate indent infer ' +
     'inflate inherit initialize integrate interact interpolate interpret invent iterate join justify learn ' +
     'leverage listen loosen lowercase maximize memorize minimise mix mutate narrate negotiate observe obtain ' +
-    'offload optimise optimize organise overwrite parameterize paraphrase permit persist prioritise ' +
+    'offload optimise optimize organise overwrite parameterize paraphrase permit persist place prioritise ' +
     'reach re-export re-read reconcile recreate redirect reinforce reintroduce reiterate relay ' +
     'repair replicate reread reroute restate restructure retain retrieve revisit revoke roll rotate sanitise ' +
     'satisfy scroll seek segregate simulate solicit solve spawn standardise standardize steer subscribe ' +
@@ -193,6 +193,7 @@ const FINITE_AFTER_SUBJECT = new Set([
   'return', 'returns', 'point', 'points', 'reside', 'resides', 'appear', 'appears', 'show', 'shows', 'look',
   'looks', 'remain', 'remains', 'become', 'becomes', 'end', 'ends', 'start', 'starts', 'land', 'lands', 'break',
   'breaks', 'expect', 'expects', 'handle', 'handles', 'make', 'makes', 'add', 'adds', 'build', 'builds',
+  'expire', 'expires', 'fire', 'fires', 'differ', 'differs',
 ]);
 
 /** Words that, right after an imperative verb, confirm it ("Use the", "Run `x`", "Keep it"). */
@@ -210,7 +211,7 @@ const OBJECT_STARTERS = new Set([
 const VERB_ADVERBS = new Set(['always', 'please']);
 
 /** Verbs read only after one of {@link VERB_ADVERBS}: at the start of a sentence they are mostly names or nouns. */
-const ADVERB_ONLY_VERBS = new Set(['answer', 'batch', 'block', 'branch', 'echo', 'express', 'index', 'offer', 'pair', 'rank', 'react']);
+const ADVERB_ONLY_VERBS = new Set(['answer', 'batch', 'block', 'branch', 'duplicate', 'echo', 'express', 'hash', 'index', 'offer', 'pair', 'rank', 'react']);
 
 /** Verb forms in -s that are seldom a plural noun: "List recovery stops before the enclosing boundary." */
 const SELDOM_NOUNS = new Set(['stops', 'follows', 'waits', 'proceeds', 'resolves', 'exits', 'ensures', 'describes', 'determines']);
@@ -223,8 +224,11 @@ const BASE_FINITE = new Set([
   'live', 'go', 'sit', 'contain', 'include', 'run', 'need', 'use', 'get', 'take', 'belong', 'come', 'stay',
   'fail', 'pass', 'work', 'mean', 'happen', 'depend', 'require', 'produce', 'cover', 'hold', 'keep', 'apply',
   'exist', 'match', 'read', 'write', 'call', 'return', 'point', 'reside', 'appear', 'show', 'look', 'remain',
-  'become', 'end', 'start', 'land', 'break', 'expect', 'handle', 'make', 'add', 'build',
+  'become', 'end', 'start', 'land', 'break', 'expect', 'handle', 'make', 'add', 'build', 'expire', 'fire', 'differ',
 ]);
+
+/** Plural nouns that do not end in -s. */
+const IRREGULAR_PLURALS = new Set(['data', 'people', 'children', 'criteria', 'media', 'indices', 'metadata']);
 
 /** Words of {@link FINITE_AFTER_SUBJECT} that are as often a plural noun ("Put API calls in hooks"). */
 const FINITE_PLURAL_NOUNS = new Set(['calls', 'reads', 'writes', 'builds', 'matches']);
@@ -237,7 +241,7 @@ const AFTER_OBJECT = new Set([
   'with', 'for', 'in', 'on', 'at', 'from', 'to', 'as', 'of', 'by', 'and', 'or', 'but', 'into', 'under', 'over',
   'through', 'via', 'per', 'across', 'behind', 'inside', 'outside', 'between', 'against', 'near', 'above',
   'below', 'without', 'within', 'alongside', 'together', 'when', 'whenever', 'if', 'unless', 'until', 'before',
-  'after', 'while', 'where', 'that', 'instead', 'rather', 'first', 'only',
+  'after', 'while', 'where', 'that', 'instead', 'rather', 'first', 'only', 'next', 'beside',
 ]);
 
 /**
@@ -246,7 +250,7 @@ const AFTER_OBJECT = new Set([
  * requests with ...", "Include code comments."). `following` is the word after it, or ''.
  */
 function isSubjectsVerb(next: string, word: string, following: string): boolean {
-  if (BASE_FINITE.has(word)) return /[^s]s$/.test(next) || next === 'data' || next === 'people';
+  if (BASE_FINITE.has(word)) return /[^s]s$/.test(next) || IRREGULAR_PLURALS.has(next);
   if (FINITE_PLURAL_NOUNS.has(word) || (!FINITE_AFTER_SUBJECT.has(word) && !SELDOM_NOUNS.has(word) && thirdPerson(word, true))) {
     return following !== '' && /^[\p{L}\p{N}`"]/u.test(following) && !AFTER_OBJECT.has(following);
   }

@@ -22,11 +22,11 @@ into the GitHub release notes when you publish, then move them under that versio
   "always" and "please" are always followed by a verb, and a plural noun such as "requests" or
   "tests" is told from a verb by the word after it.
 - **"Be careful with the database" is vague guidance again (#412).** 0.5.2 took "with X" as naming
-  the hazard. Now "with X" or "around X" counts only when the sentence also says what can go wrong
-  ("with operations like indexing which may panic").
+  the hazard. Now "with X" or "around X" counts only when the sentence adds detail, such as what
+  can go wrong ("with operations like indexing which may panic") or a name in code font.
 - **Baselines from 0.5.1 and earlier match vague-guidance findings again.** 0.5.2 changed how the
   evidence of these findings is worded, so a baselined finding came back as new. A baseline written
-  by 0.5.2 reports its vague-guidance findings as new once; rewrite it with `scan --update-baseline`.
+  by 0.5.2 can report its vague-guidance findings as new once; rewrite it with `scan --update-baseline`.
 
 ## 0.5.2
 
