@@ -1,0 +1,4226 @@
+{
+  "sets": [
+    "audit",
+    "heldout",
+    "fresh",
+    "fresh2"
+  ],
+  "summary": {
+    "repos": 26,
+    "withWorkflows": 26,
+    "documentAChecker": 23,
+    "c1": 3,
+    "c1Loose": 8,
+    "c1Readme": 0,
+    "c2": 0,
+    "c2Any": 2,
+    "c3Config": 6,
+    "c3Flags": 3,
+    "c3Paths": 8,
+    "c4Baselines": 0,
+    "c4Config": 8,
+    "c4Bypass": 0,
+    "c5": 4,
+    "c5Documented": 3,
+    "c6": 0
+  },
+  "repos": [
+    {
+      "set": "audit",
+      "repo": "biomejs/biome",
+      "sha": "025a9d7182be",
+      "workflows": 28,
+      "otherCi": [],
+      "ciOpaque": [
+        "script:e2e-tests/test-all.sh",
+        "script:packages/tailwindcss-config-analyzer/src/v4/generate-tailwind-preset-v4.ts",
+        "script:scripts/print-changelog.sh",
+        "script:scripts/update-next-version.sh",
+        "variable-target"
+      ],
+      "preCommit": null,
+      "tools": [
+        {
+          "tool": "tsc",
+          "status": "gated",
+          "tiers": [
+            "contributing"
+          ],
+          "documented": {
+            "cite": "biomejs/biome@025a9d7182be:CONTRIBUTING.md:375",
+            "text": "pnpm --filter \"@biomejs/backend-jsonrpc\" build",
+            "via": [
+              "script build"
+            ],
+            "span": true
+          },
+          "documentedCount": 6,
+          "ci": [
+            {
+              "cite": "biomejs/biome@025a9d7182be:.github/workflows/beta_js_api.yml:67",
+              "command": "tsc",
+              "via": [
+                "script build"
+              ],
+              "soft": false,
+              "gating": false
+            },
+            {
+              "cite": "biomejs/biome@025a9d7182be:.github/workflows/beta_js_api.yml:67",
+              "command": "tsc",
+              "via": [
+                "script build"
+              ],
+              "soft": false,
+              "gating": false
+            },
+            {
+              "cite": "biomejs/biome@025a9d7182be:.github/workflows/beta_js_api.yml:67",
+              "command": "tsc",
+              "via": [
+                "script build"
+              ],
+              "soft": false,
+              "gating": false
+            },
+            {
+              "cite": "biomejs/biome@025a9d7182be:.github/workflows/beta_js_api.yml:75",
+              "command": "tsc",
+              "via": [
+                "script build"
+              ],
+              "soft": false,
+              "gating": false
+            },
+            {
+              "cite": "biomejs/biome@025a9d7182be:.github/workflows/beta_js_api.yml:75",
+              "command": "tsc",
+              "via": [
+                "script build"
+              ],
+              "soft": false,
+              "gating": false
+            },
+            {
+              "cite": "biomejs/biome@025a9d7182be:.github/workflows/beta_js_api.yml:75",
+              "command": "tsc",
+              "via": [
+                "script build"
+              ],
+              "soft": false,
+              "gating": false
+            }
+          ],
+          "ciCount": 26,
+          "argDiff": {
+            "config": {
+              "onlyDocs": [],
+              "onlyCi": [
+                "tsconfig.json"
+              ]
+            }
+          }
+        }
+      ],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [
+          "tsc"
+        ],
+        "c3Flags": [],
+        "c3Paths": [],
+        "c4": {
+          "baselines": [],
+          "config": []
+        },
+        "c4Bypass": [],
+        "c5": [],
+        "c6": []
+      }
+    },
+    {
+      "set": "audit",
+      "repo": "docker/compose",
+      "sha": "f45c4590a355",
+      "workflows": 11,
+      "otherCi": [],
+      "ciOpaque": [
+        "docker"
+      ],
+      "preCommit": null,
+      "tools": [
+        {
+          "tool": "golangci-lint",
+          "status": "mentioned-only",
+          "tiers": [
+            "agent",
+            "contributing"
+          ],
+          "documented": {
+            "cite": "docker/compose@f45c4590a355:AGENTS.md:80",
+            "text": "golangci-lint run --build-tags \"e2e\" ./...",
+            "via": [],
+            "span": true
+          },
+          "documentedCount": 2,
+          "ci": [],
+          "ciCount": 0,
+          "argDiff": null
+        }
+      ],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [
+          "golangci-lint"
+        ],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [],
+        "c3Flags": [],
+        "c3Paths": [],
+        "c4": {
+          "baselines": [],
+          "config": []
+        },
+        "c4Bypass": [],
+        "c5": [],
+        "c6": []
+      }
+    },
+    {
+      "set": "audit",
+      "repo": "elysiajs/elysia",
+      "sha": "e212071ad419",
+      "workflows": 2,
+      "otherCi": [],
+      "ciOpaque": [
+        "script:test/node/cjs/index.js",
+        "script:test/node/esm/index.js"
+      ],
+      "preCommit": null,
+      "tools": [
+        {
+          "tool": "tsc",
+          "status": "gated",
+          "tiers": [
+            "contributing"
+          ],
+          "documented": {
+            "cite": "elysiajs/elysia@e212071ad419:CONTRIBUTING.md:23",
+            "text": "bun test",
+            "via": [
+              "script test",
+              "script test:types"
+            ],
+            "span": true
+          },
+          "documentedCount": 3,
+          "ci": [
+            {
+              "cite": "elysiajs/elysia@e212071ad419:.github/workflows/ci.yml:28",
+              "command": "tsc --project tsconfig.test.json",
+              "via": [
+                "script test",
+                "script test:types"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "elysiajs/elysia@e212071ad419:.github/workflows/ci.yml:31",
+              "command": "tsc --project tsconfig.test.json",
+              "via": [
+                "script test:cf",
+                "script test",
+                "script test:types"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "elysiajs/elysia@e212071ad419:.github/workflows/publish.yml:44",
+              "command": "tsc --project tsconfig.test.json",
+              "via": [
+                "script test",
+                "script test:types"
+              ],
+              "soft": false,
+              "gating": false
+            },
+            {
+              "cite": "elysiajs/elysia@e212071ad419:.github/workflows/publish.yml:47",
+              "command": "tsc --project tsconfig.test.json",
+              "via": [
+                "script test:cf",
+                "script test",
+                "script test:types"
+              ],
+              "soft": false,
+              "gating": false
+            }
+          ],
+          "ciCount": 4,
+          "argDiff": null
+        }
+      ],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [],
+        "c3Flags": [],
+        "c3Paths": [],
+        "c4": {
+          "baselines": [],
+          "config": []
+        },
+        "c4Bypass": [],
+        "c5": [
+          {
+            "tool": "eslint",
+            "config": ".eslintrc.json",
+            "documented": false
+          }
+        ],
+        "c6": []
+      }
+    },
+    {
+      "set": "audit",
+      "repo": "google-gemini/gemini-cli",
+      "sha": "47337ee168e8",
+      "workflows": 47,
+      "otherCi": [],
+      "ciOpaque": [
+        "docker",
+        "script:.github/scripts/pr-triage.sh",
+        "script:.github/scripts/sync-maintainer-labels.cjs",
+        "script:esbuild.config.js",
+        "script:packages/core/scripts/bundle-browser-mcp.mjs",
+        "script:packages/devtools/esbuild.client.js",
+        "script:packages/vscode-ide-companion/esbuild.js",
+        "script:packages/vscode-ide-companion/scripts/run-integration-tests.js",
+        "script:scripts/aggregate_evals.js",
+        "script:scripts/build.js",
+        "script:scripts/build_binary.js",
+        "script:scripts/build_package.js",
+        "script:scripts/build_sandbox.js",
+        "script:scripts/changed_prompt.js",
+        "script:scripts/check-lockfile.js",
+        "script:scripts/copy_bundle_assets.js",
+        "script:scripts/deflake.js",
+        "script:scripts/generate-git-commit-info.js",
+        "script:scripts/generate-settings-doc.ts",
+        "script:scripts/get-release-version.js",
+        "script:scripts/lint.js",
+        "script:scripts/prepare-package.js",
+        "script:scripts/releasing/create-patch-pr.js",
+        "script:scripts/releasing/patch-comment.js",
+        "script:scripts/releasing/patch-create-comment.js",
+        "script:scripts/releasing/patch-trigger.js",
+        "script:scripts/run_eval_regression.js",
+        "script:scripts/version.js",
+        "script:tools/gemini-cli-bot/metrics/index.ts"
+      ],
+      "preCommit": null,
+      "tools": [
+        {
+          "tool": "eslint",
+          "status": "mentioned-only",
+          "tiers": [
+            "contributing"
+          ],
+          "documented": {
+            "cite": "google-gemini/gemini-cli@47337ee168e8:CONTRIBUTING.md:544",
+            "text": "npm run lint:fix",
+            "via": [
+              "script lint:fix"
+            ],
+            "span": true
+          },
+          "documentedCount": 3,
+          "ci": [],
+          "ciCount": 0,
+          "argDiff": null
+        },
+        {
+          "tool": "tsc",
+          "status": "gated",
+          "tiers": [
+            "agent",
+            "contributing"
+          ],
+          "documented": {
+            "cite": "google-gemini/gemini-cli@47337ee168e8:GEMINI.md:57",
+            "text": "npm run preflight",
+            "via": [
+              "script preflight",
+              "script typecheck",
+              "script typecheck"
+            ],
+            "span": true
+          },
+          "documentedCount": 55,
+          "ci": [
+            {
+              "cite": "google-gemini/gemini-cli@47337ee168e8:.github/actions/publish-release/action.yml:126",
+              "command": "tsc -p tsconfig.build.json",
+              "via": [
+                "script build:packages",
+                "script build"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "google-gemini/gemini-cli@47337ee168e8:.github/actions/publish-release/action.yml:126",
+              "command": "tsc",
+              "via": [
+                "script build:packages",
+                "script build"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "google-gemini/gemini-cli@47337ee168e8:.github/actions/publish-release/action.yml:126",
+              "command": "tsc",
+              "via": [
+                "script build:packages",
+                "script build"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "google-gemini/gemini-cli@47337ee168e8:.github/actions/publish-release/action.yml:133",
+              "command": "tsc -p tsconfig.build.json",
+              "via": [
+                "script bundle",
+                "script build"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "google-gemini/gemini-cli@47337ee168e8:.github/actions/publish-release/action.yml:133",
+              "command": "tsc",
+              "via": [
+                "script bundle",
+                "script build"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "google-gemini/gemini-cli@47337ee168e8:.github/actions/publish-release/action.yml:133",
+              "command": "tsc",
+              "via": [
+                "script bundle",
+                "script build"
+              ],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 87,
+          "argDiff": null
+        }
+      ],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [
+          "eslint"
+        ],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [],
+        "c3Flags": [],
+        "c3Paths": [],
+        "c4": {
+          "baselines": [],
+          "config": []
+        },
+        "c4Bypass": [],
+        "c5": [],
+        "c6": []
+      }
+    },
+    {
+      "set": "audit",
+      "repo": "Graphify-Labs/graphify",
+      "sha": "b2d70c5cfb1c",
+      "workflows": 5,
+      "otherCi": [],
+      "ciOpaque": [],
+      "preCommit": [
+        "ruff"
+      ],
+      "tools": [
+        {
+          "tool": "pyright",
+          "status": "absent",
+          "tiers": [
+            "contributing"
+          ],
+          "documented": {
+            "cite": "Graphify-Labs/graphify@b2d70c5cfb1c:CONTRIBUTING.md:55",
+            "text": "uv run pyright",
+            "via": [],
+            "span": false
+          },
+          "documentedCount": 3,
+          "ci": [],
+          "ciCount": 0,
+          "argDiff": null
+        },
+        {
+          "tool": "ruff",
+          "status": "absent",
+          "tiers": [
+            "contributing"
+          ],
+          "documented": {
+            "cite": "Graphify-Labs/graphify@b2d70c5cfb1c:CONTRIBUTING.md:54",
+            "text": "uv run ruff check .",
+            "via": [],
+            "span": false
+          },
+          "documentedCount": 3,
+          "ci": [],
+          "ciCount": 0,
+          "argDiff": null
+        }
+      ],
+      "candidates": {
+        "c1": [
+          "pyright",
+          "ruff"
+        ],
+        "c1Loose": [],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [
+          "bandit"
+        ],
+        "c3Config": [],
+        "c3Flags": [],
+        "c3Paths": [],
+        "c4": {
+          "baselines": [],
+          "config": []
+        },
+        "c4Bypass": [],
+        "c5": [
+          {
+            "tool": "pyright",
+            "config": "pyproject.toml:217",
+            "documented": true
+          },
+          {
+            "tool": "ruff",
+            "config": "pyproject.toml:209",
+            "documented": true
+          }
+        ],
+        "c6": []
+      }
+    },
+    {
+      "set": "audit",
+      "repo": "juanfont/headscale",
+      "sha": "86fed2d94b08",
+      "workflows": 27,
+      "otherCi": [],
+      "ciOpaque": [
+        "docker",
+        "script:tools/release-check-test.sh"
+      ],
+      "preCommit": [
+        "golangci-lint"
+      ],
+      "tools": [
+        {
+          "tool": "golangci-lint",
+          "status": "mentioned-only",
+          "tiers": [
+            "agent",
+            "readme"
+          ],
+          "documented": {
+            "cite": "juanfont/headscale@86fed2d94b08:AGENTS.md:12",
+            "text": "make dev                     # fmt + lint + test + build",
+            "via": [
+              "make fmt-go"
+            ],
+            "span": false
+          },
+          "documentedCount": 8,
+          "ci": [],
+          "ciCount": 0,
+          "argDiff": null
+        }
+      ],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [
+          "golangci-lint"
+        ],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [],
+        "c3Flags": [],
+        "c3Paths": [],
+        "c4": {
+          "baselines": [],
+          "config": []
+        },
+        "c4Bypass": [],
+        "c5": [],
+        "c6": []
+      }
+    },
+    {
+      "set": "audit",
+      "repo": "astral-sh/ruff",
+      "sha": "45661135bba3",
+      "workflows": 30,
+      "otherCi": [],
+      "ciOpaque": [
+        "docker",
+        "script:crates/ruff_python_ast/generate.py",
+        "script:crates/ruff_python_formatter/generate.py",
+        "script:python/py-fuzzer/prepare_corpus.py",
+        "script:scripts/add_plugin.py",
+        "script:scripts/add_rule.py",
+        "script:scripts/build_ruff_pgo.py",
+        "script:scripts/check-cargo-bans.py",
+        "script:scripts/check-scripts.py",
+        "script:scripts/check_docs_formatted.py",
+        "script:scripts/codemod_docstrings.sh",
+        "script:scripts/formatter_ecosystem_checks.sh",
+        "script:scripts/generate_mkdocs.py",
+        "script:scripts/patch-dist-manifest-checksums.py",
+        "script:scripts/publish-crates.py",
+        "script:scripts/publish_pr_report.py",
+        "script:scripts/pull_request_labels_and_title.py",
+        "script:scripts/pull_request_reviewers.py",
+        "script:scripts/release.sh",
+        "script:scripts/transform_readme.py"
+      ],
+      "preCommit": [
+        "actionlint",
+        "ruff",
+        "typos"
+      ],
+      "tools": [
+        {
+          "tool": "actionlint",
+          "status": "gated",
+          "tiers": [
+            "agent",
+            "contributing"
+          ],
+          "documented": {
+            "cite": "astral-sh/ruff@45661135bba3:AGENTS.md:238",
+            "text": "uv run --only-dev --locked prek",
+            "via": [
+              "pre-commit"
+            ],
+            "span": true
+          },
+          "documentedCount": 5,
+          "ci": [
+            {
+              "cite": "astral-sh/ruff@45661135bba3:.github/workflows/ci.yaml:1297",
+              "command": "pre-commit hook actionlint",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "astral-sh/ruff@45661135bba3:.github/workflows/release-prepare.yml:73",
+              "command": "pre-commit hook actionlint",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": false
+            },
+            {
+              "cite": "astral-sh/ruff@45661135bba3:.github/workflows/release-prepare.yml:73",
+              "command": "pre-commit hook actionlint",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": false
+            }
+          ],
+          "ciCount": 3,
+          "argDiff": null
+        },
+        {
+          "tool": "clippy",
+          "status": "gated",
+          "tiers": [
+            "agent",
+            "contributing"
+          ],
+          "documented": {
+            "cite": "astral-sh/ruff@45661135bba3:AGENTS.md:161",
+            "text": "CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --all-features",
+            "via": [],
+            "span": false
+          },
+          "documentedCount": 3,
+          "ci": [
+            {
+              "cite": "astral-sh/ruff@45661135bba3:.github/workflows/ci.yaml:390",
+              "command": "cargo clippy --workspace --all-targets --all-features --locked",
+              "via": [],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "astral-sh/ruff@45661135bba3:.github/workflows/ci.yaml:392",
+              "command": "cargo clippy -p ruff_wasm -p ty_wasm --target wasm32-unknown-unknown --all-features --locked",
+              "via": [],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 2,
+          "argDiff": {
+            "config": {
+              "onlyDocs": [],
+              "onlyCi": [
+                "ruff_wasm",
+                "ty_wasm"
+              ]
+            },
+            "paths": {
+              "onlyDocs": [],
+              "onlyCi": [
+                "wasm32-unknown-unknown"
+              ]
+            }
+          }
+        },
+        {
+          "tool": "pylint",
+          "status": "mentioned-only",
+          "tiers": [
+            "contributing"
+          ],
+          "documented": {
+            "cite": "astral-sh/ruff@45661135bba3:CONTRIBUTING.md:795",
+            "text": "time pylint -j 0 -E $(git ls-files '*.py')",
+            "via": [],
+            "span": true
+          },
+          "documentedCount": 1,
+          "ci": [],
+          "ciCount": 0,
+          "argDiff": null
+        },
+        {
+          "tool": "ruff",
+          "status": "gated",
+          "tiers": [
+            "agent",
+            "contributing",
+            "readme"
+          ],
+          "documented": {
+            "cite": "astral-sh/ruff@45661135bba3:AGENTS.md:238",
+            "text": "uv run --only-dev --locked prek",
+            "via": [
+              "pre-commit"
+            ],
+            "span": true
+          },
+          "documentedCount": 17,
+          "ci": [
+            {
+              "cite": "astral-sh/ruff@45661135bba3:.github/workflows/build-binaries.yml:175",
+              "command": "ruff --help",
+              "via": [],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "astral-sh/ruff@45661135bba3:.github/workflows/build-binaries.yml:175",
+              "command": "ruff --help",
+              "via": [],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "astral-sh/ruff@45661135bba3:.github/workflows/ci.yaml:759",
+              "command": "ruff check",
+              "via": [],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "astral-sh/ruff@45661135bba3:.github/workflows/ci.yaml:1247",
+              "command": "ruff --help",
+              "via": [],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "astral-sh/ruff@45661135bba3:.github/workflows/ci.yaml:1247",
+              "command": "ruff --help",
+              "via": [],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "astral-sh/ruff@45661135bba3:.github/workflows/ci.yaml:1297",
+              "command": "pre-commit hook ruff",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 15,
+          "argDiff": {
+            "config": {
+              "onlyDocs": [
+                "\"lint.per-file-ignores",
+                "/path/to/pyproject.toml"
+              ],
+              "onlyCi": []
+            },
+            "flags": {
+              "onlyDocs": [
+                "--select"
+              ],
+              "onlyCi": []
+            },
+            "paths": {
+              "onlyDocs": [
+                "=",
+                "@arguments.txt",
+                "F401",
+                "F403",
+                "check",
+                "format",
+                "help",
+                "path/to/code",
+                "path/to/code/*.py",
+                "path/to/code/to/file.py"
+              ],
+              "onlyCi": [
+                "documentation",
+                "for"
+              ]
+            }
+          }
+        },
+        {
+          "tool": "typos",
+          "status": "gated",
+          "tiers": [
+            "agent",
+            "contributing"
+          ],
+          "documented": {
+            "cite": "astral-sh/ruff@45661135bba3:AGENTS.md:238",
+            "text": "uv run --only-dev --locked prek",
+            "via": [
+              "pre-commit"
+            ],
+            "span": true
+          },
+          "documentedCount": 5,
+          "ci": [
+            {
+              "cite": "astral-sh/ruff@45661135bba3:.github/workflows/ci.yaml:1297",
+              "command": "pre-commit hook typos",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "astral-sh/ruff@45661135bba3:.github/workflows/release-prepare.yml:73",
+              "command": "pre-commit hook typos",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": false
+            },
+            {
+              "cite": "astral-sh/ruff@45661135bba3:.github/workflows/release-prepare.yml:73",
+              "command": "pre-commit hook typos",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": false
+            }
+          ],
+          "ciCount": 3,
+          "argDiff": null
+        }
+      ],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [
+          "pylint"
+        ],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [
+          "clippy",
+          "ruff"
+        ],
+        "c3Flags": [
+          "ruff"
+        ],
+        "c3Paths": [
+          "clippy",
+          "ruff"
+        ],
+        "c4": {
+          "baselines": [],
+          "config": [
+            {
+              "path": "pyproject.toml",
+              "kind": "ruff or flake8 per-file-ignores"
+            }
+          ]
+        },
+        "c4Bypass": [],
+        "c5": [],
+        "c6": []
+      }
+    },
+    {
+      "set": "audit",
+      "repo": "sqlfluff/sqlfluff",
+      "sha": "6e1f56ea0fd2",
+      "workflows": 17,
+      "otherCi": [],
+      "ciOpaque": [
+        "docker",
+        "script:test/generate_parse_fixture_yml.py",
+        "script:util.py",
+        "script:utils/rustify.py",
+        "tox",
+        "variable-target"
+      ],
+      "preCommit": [
+        "codespell",
+        "mypy",
+        "ruff",
+        "yamllint"
+      ],
+      "tools": [
+        {
+          "tool": "clippy",
+          "status": "gated",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "sqlfluff/sqlfluff@6e1f56ea0fd2:sqlfluffrs/AGENTS.md:117",
+            "text": "cargo clippy",
+            "via": [],
+            "span": false
+          },
+          "documentedCount": 2,
+          "ci": [
+            {
+              "cite": "sqlfluff/sqlfluff@6e1f56ea0fd2:.github/workflows/ci-tests.yml:162",
+              "command": "cargo clippy --workspace --all-targets --features python -- -D warnings",
+              "via": [],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "sqlfluff/sqlfluff@6e1f56ea0fd2:.github/workflows/ci-tests.yml:166",
+              "command": "cargo clippy --workspace --all-targets --features python,verbose-debug -- -D warnings",
+              "via": [],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 2,
+          "argDiff": {
+            "flags": {
+              "onlyDocs": [],
+              "onlyCi": [
+                "--all-targets",
+                "--workspace",
+                "-D warnings"
+              ]
+            },
+            "paths": {
+              "onlyDocs": [],
+              "onlyCi": [
+                "python",
+                "python,verbose-debug"
+              ]
+            }
+          }
+        },
+        {
+          "tool": "codespell",
+          "status": "gated",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "sqlfluff/sqlfluff@6e1f56ea0fd2:AGENTS.md:44",
+            "text": ".venv/bin/pre-commit run --all-files",
+            "via": [
+              "pre-commit"
+            ],
+            "span": true
+          },
+          "documentedCount": 4,
+          "ci": [
+            {
+              "cite": "sqlfluff/sqlfluff@6e1f56ea0fd2:.github/workflows/pre-commit.yml:52",
+              "command": "pre-commit hook codespell",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 1,
+          "argDiff": null
+        },
+        {
+          "tool": "mypy",
+          "status": "gated",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "sqlfluff/sqlfluff@6e1f56ea0fd2:AGENTS.md:44",
+            "text": ".venv/bin/pre-commit run --all-files",
+            "via": [
+              "pre-commit"
+            ],
+            "span": true
+          },
+          "documentedCount": 6,
+          "ci": [
+            {
+              "cite": "sqlfluff/sqlfluff@6e1f56ea0fd2:.github/workflows/pre-commit.yml:52",
+              "command": "pre-commit hook mypy",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 1,
+          "argDiff": null
+        },
+        {
+          "tool": "ruff",
+          "status": "gated",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "sqlfluff/sqlfluff@6e1f56ea0fd2:AGENTS.md:44",
+            "text": ".venv/bin/pre-commit run --all-files",
+            "via": [
+              "pre-commit"
+            ],
+            "span": true
+          },
+          "documentedCount": 8,
+          "ci": [
+            {
+              "cite": "sqlfluff/sqlfluff@6e1f56ea0fd2:.github/workflows/pre-commit.yml:52",
+              "command": "pre-commit hook ruff",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 1,
+          "argDiff": null
+        },
+        {
+          "tool": "yamllint",
+          "status": "gated",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "sqlfluff/sqlfluff@6e1f56ea0fd2:AGENTS.md:44",
+            "text": ".venv/bin/pre-commit run --all-files",
+            "via": [
+              "pre-commit"
+            ],
+            "span": true
+          },
+          "documentedCount": 4,
+          "ci": [
+            {
+              "cite": "sqlfluff/sqlfluff@6e1f56ea0fd2:.github/workflows/pre-commit.yml:52",
+              "command": "pre-commit hook yamllint",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 1,
+          "argDiff": null
+        }
+      ],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [],
+        "c3Flags": [
+          "clippy"
+        ],
+        "c3Paths": [
+          "clippy"
+        ],
+        "c4": {
+          "baselines": [],
+          "config": []
+        },
+        "c4Bypass": [],
+        "c5": [],
+        "c6": []
+      }
+    },
+    {
+      "set": "audit",
+      "repo": "usestrix/strix",
+      "sha": "3ff18754375a",
+      "workflows": 4,
+      "otherCi": [],
+      "ciOpaque": [],
+      "preCommit": [
+        "bandit",
+        "mypy",
+        "ruff"
+      ],
+      "tools": [
+        {
+          "tool": "bandit",
+          "status": "gated",
+          "tiers": [
+            "agent",
+            "contributing"
+          ],
+          "documented": {
+            "cite": "usestrix/strix@3ff18754375a:AGENTS.md:65",
+            "text": "make check-all",
+            "via": [
+              "make security"
+            ],
+            "span": true
+          },
+          "documentedCount": 3,
+          "ci": [
+            {
+              "cite": "usestrix/strix@3ff18754375a:.github/workflows/ci.yml:30",
+              "command": "bandit -r strix/ -c pyproject.toml",
+              "via": [],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 1,
+          "argDiff": null
+        },
+        {
+          "tool": "mypy",
+          "status": "gated",
+          "tiers": [
+            "agent",
+            "contributing"
+          ],
+          "documented": {
+            "cite": "usestrix/strix@3ff18754375a:AGENTS.md:65",
+            "text": "make check-all",
+            "via": [
+              "make type-check"
+            ],
+            "span": true
+          },
+          "documentedCount": 4,
+          "ci": [
+            {
+              "cite": "usestrix/strix@3ff18754375a:.github/workflows/ci.yml:29",
+              "command": "mypy strix/",
+              "via": [],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 1,
+          "argDiff": null
+        },
+        {
+          "tool": "pyright",
+          "status": "absent",
+          "tiers": [
+            "agent",
+            "contributing"
+          ],
+          "documented": {
+            "cite": "usestrix/strix@3ff18754375a:AGENTS.md:65",
+            "text": "make check-all",
+            "via": [
+              "make type-check"
+            ],
+            "span": true
+          },
+          "documentedCount": 2,
+          "ci": [],
+          "ciCount": 0,
+          "argDiff": null
+        },
+        {
+          "tool": "ruff",
+          "status": "gated",
+          "tiers": [
+            "agent",
+            "contributing"
+          ],
+          "documented": {
+            "cite": "usestrix/strix@3ff18754375a:AGENTS.md:65",
+            "text": "make check-all",
+            "via": [
+              "make lint-check"
+            ],
+            "span": true
+          },
+          "documentedCount": 3,
+          "ci": [
+            {
+              "cite": "usestrix/strix@3ff18754375a:.github/workflows/ci.yml:27",
+              "command": "ruff check .",
+              "via": [],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 1,
+          "argDiff": null
+        }
+      ],
+      "candidates": {
+        "c1": [
+          "pyright"
+        ],
+        "c1Loose": [],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [],
+        "c3Flags": [],
+        "c3Paths": [],
+        "c4": {
+          "baselines": [],
+          "config": [
+            {
+              "path": "pyproject.toml",
+              "kind": "ruff or flake8 per-file-ignores"
+            }
+          ]
+        },
+        "c4Bypass": [],
+        "c5": [
+          {
+            "tool": "pyright",
+            "config": "pyproject.toml:356",
+            "documented": true
+          }
+        ],
+        "c6": []
+      }
+    },
+    {
+      "set": "audit",
+      "repo": "sveltejs/svelte",
+      "sha": "a096d546d72f",
+      "workflows": 4,
+      "otherCi": [],
+      "ciOpaque": [
+        "script:packages/svelte/scripts/build.js"
+      ],
+      "preCommit": null,
+      "tools": [
+        {
+          "tool": "eslint",
+          "status": "gated",
+          "tiers": [
+            "contributing"
+          ],
+          "documented": {
+            "cite": "sveltejs/svelte@a096d546d72f:CONTRIBUTING.md:131",
+            "text": "pnpm lint",
+            "via": [
+              "script lint"
+            ],
+            "span": true
+          },
+          "documentedCount": 2,
+          "ci": [
+            {
+              "cite": "sveltejs/svelte@a096d546d72f:.github/workflows/ci.yml:94",
+              "command": "eslint",
+              "via": [
+                "script lint"
+              ],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 1,
+          "argDiff": null
+        },
+        {
+          "tool": "tsc",
+          "status": "gated",
+          "tiers": [
+            "contributing"
+          ],
+          "documented": {
+            "cite": "sveltejs/svelte@a096d546d72f:CONTRIBUTING.md:127",
+            "text": "pnpm check",
+            "via": [
+              "script check",
+              "script check"
+            ],
+            "span": true
+          },
+          "documentedCount": 4,
+          "ci": [
+            {
+              "cite": "sveltejs/svelte@a096d546d72f:.github/workflows/ci.yml:74",
+              "command": "tsgo --project tsconfig.runtime.json --skipLibCheck",
+              "via": [
+                "script check:tsgo"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "sveltejs/svelte@a096d546d72f:.github/workflows/ci.yml:74",
+              "command": "tsgo --skipLibCheck",
+              "via": [
+                "script check:tsgo"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "sveltejs/svelte@a096d546d72f:.github/workflows/ci.yml:91",
+              "command": "tsc --project tsconfig.runtime.json",
+              "via": [
+                "script check",
+                "script check"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "sveltejs/svelte@a096d546d72f:.github/workflows/ci.yml:91",
+              "command": "tsc",
+              "via": [
+                "script check",
+                "script check"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "sveltejs/svelte@a096d546d72f:.github/workflows/ci.yml:91",
+              "command": "tsc",
+              "via": [
+                "script check",
+                "script check"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "sveltejs/svelte@a096d546d72f:.github/workflows/ci.yml:91",
+              "command": "tsc -p tsconfig.non-strict.json",
+              "via": [
+                "script check",
+                "script check"
+              ],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 6,
+          "argDiff": null
+        }
+      ],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [],
+        "c3Flags": [],
+        "c3Paths": [],
+        "c4": {
+          "baselines": [],
+          "config": []
+        },
+        "c4Bypass": [],
+        "c5": [],
+        "c6": []
+      }
+    },
+    {
+      "set": "heldout",
+      "repo": "apache/airflow",
+      "sha": "2b155088f3c0",
+      "workflows": 68,
+      "otherCi": [],
+      "ciOpaque": [
+        "docker",
+        "gradle",
+        "script:dev/backport/update_backport_status.py",
+        "script:dev/breeze/src/airflow_breeze/utils/workflow_status.py",
+        "script:dev/registry/derive_wave_providers.py",
+        "script:dev/registry/patch_providers_json.py",
+        "script:dev/sign.sh",
+        "script:dev/skill-evals/eval.py",
+        "script:dev/verify_release_calendar.py",
+        "script:java-sdk/scripts/ci/smoke-test-staged-binaries.sh",
+        "script:java-sdk/scripts/ci/verify-source-release.sh",
+        "script:scripts/ci/airflow_version_check.py",
+        "script:scripts/ci/analyze_ci_job_durations.py",
+        "script:scripts/ci/analyze_e2e_flaky_tests.py",
+        "script:scripts/ci/configure_runner_for_parallel_tests.sh",
+        "script:scripts/ci/constraints/ci_branch_constraints.sh",
+        "script:scripts/ci/constraints/ci_commit_constraints.sh",
+        "script:scripts/ci/constraints/ci_diff_constraints.sh",
+        "script:scripts/ci/extract_e2e_test_results.py",
+        "script:scripts/ci/install_breeze.sh",
+        "script:scripts/ci/make_mnt_writeable.sh",
+        "script:scripts/ci/move_docker_to_mnt.sh",
+        "script:scripts/ci/notify_uv_lock_conflicts.py",
+        "script:scripts/ci/prek/boring_cyborg.py",
+        "script:scripts/ci/prek/breeze_cmd_line.py",
+        "script:scripts/ci/prek/changelog_duplicates.py",
+        "script:scripts/ci/prek/check_agent_skills.py",
+        "script:scripts/ci/prek/check_airflow_bug_report_template.py",
+        "script:scripts/ci/prek/check_airflow_imports_in_shared.py",
+        "script:scripts/ci/prek/check_applies_to_roots_in_sync.py",
+        "script:scripts/ci/prek/check_auth_manager_mock_targets.py",
+        "script:scripts/ci/prek/check_changelog_format.py",
+        "script:scripts/ci/prek/check_ci_gate_needs.py",
+        "script:scripts/ci/prek/check_ci_workflows_in_sync.py",
+        "script:scripts/ci/prek/check_contextmanager_class_decorators.py",
+        "script:scripts/ci/prek/check_core_shim_targets_exist.py",
+        "script:scripts/ci/prek/check_dependency_lower_bounds.py",
+        "script:scripts/ci/prek/check_distribution_gitignore.py",
+        "script:scripts/ci/prek/check_documented_commands.py",
+        "script:scripts/ci/prek/check_eval_hash.py",
+        "script:scripts/ci/prek/check_example_dag_shell_commands.py",
+        "script:scripts/ci/prek/check_example_dag_tags.py",
+        "script:scripts/ci/prek/check_excluded_provider_markers.py",
+        "script:scripts/ci/prek/check_execution_api_versions.py",
+        "script:scripts/ci/prek/check_fork_ci_gate_config.py",
+        "script:scripts/ci/prek/check_fork_ci_tests_merge.py",
+        "script:scripts/ci/prek/check_go_example_mod_tidy.py",
+        "script:scripts/ci/prek/check_go_sdk_generated_drift.py",
+        "script:scripts/ci/prek/check_go_version_in_sync.py",
+        "script:scripts/ci/prek/check_integrations_list.py",
+        "script:scripts/ci/prek/check_java_sdk_version_in_sync.py",
+        "script:scripts/ci/prek/check_k8s_schemas_published.py",
+        "script:scripts/ci/prek/check_lazy_logging.py",
+        "script:scripts/ci/prek/check_license.py",
+        "script:scripts/ci/prek/check_mapped_column_nullable_annotations.py",
+        "script:scripts/ci/prek/check_metrics_synced_with_the_registry.py",
+        "script:scripts/ci/prek/check_migration_patterns.py",
+        "script:scripts/ci/prek/check_min_python_version.py",
+        "script:scripts/ci/prek/check_new_airflow_exception_usage.py",
+        "script:scripts/ci/prek/check_no_conventional_commit_message.py",
+        "script:scripts/ci/prek/check_no_new_airflow_core_utils_modules.py",
+        "script:scripts/ci/prek/check_notice_files.py",
+        "script:scripts/ci/prek/check_order_dockerfile_extras.py",
+        "script:scripts/ci/prek/check_partition_mapper_defaults_in_sync.py",
+        "script:scripts/ci/prek/check_prek_hooks_pycache_prefix.py",
+        "script:scripts/ci/prek/check_prek_parallel_hooks.py",
+        "script:scripts/ci/prek/check_provide_session_kwargs.py",
+        "script:scripts/ci/prek/check_provider_config_fallback_defaults.py",
+        "script:scripts/ci/prek/check_registry_types_json_sync.py",
+        "script:scripts/ci/prek/check_revision_heads_map.py",
+        "script:scripts/ci/prek/check_rst_license_header.py",
+        "script:scripts/ci/prek/check_scheduled_workflows_skip_forks.py",
+        "script:scripts/ci/prek/check_secrets_search_path_sync.py",
+        "script:scripts/ci/prek/check_shared_distributions_structure.py",
+        "script:scripts/ci/prek/check_shared_distributions_usage.py",
+        "script:scripts/ci/prek/check_shared_mypy_hooks.py",
+        "script:scripts/ci/prek/check_supervisor_schemas_versions.py",
+        "script:scripts/ci/prek/check_system_tests.py",
+        "script:scripts/ci/prek/check_template_context_variable_in_sync.py",
+        "script:scripts/ci/prek/check_template_fields.py",
+        "script:scripts/ci/prek/check_test_only_imports_in_src.py",
+        "script:scripts/ci/prek/check_unspecced_mocks.py",
+        "script:scripts/ci/prek/check_version_consistency.py",
+        "script:scripts/ci/prek/check_window_in_sync.py",
+        "script:scripts/ci/prek/check_xcom_model_columns.py",
+        "script:scripts/ci/prek/check_yaml_importer_schema_versions.py",
+        "script:scripts/ci/prek/checkout_no_credentials.py",
+        "script:scripts/ci/prek/docstring_param_type.py",
+        "script:scripts/ci/prek/extract_permissions.py",
+        "script:scripts/ci/prek/fab_permissions_doc.py",
+        "script:scripts/ci/prek/generate_agent_skills.py",
+        "script:scripts/ci/prek/generate_airflow_diagrams.py",
+        "script:scripts/ci/prek/generate_pypi_readme.py",
+        "script:scripts/ci/prek/generate_supervisor_schemas_snapshot.py",
+        "script:scripts/ci/prek/generate_yaml_importer_schema.py",
+        "script:scripts/ci/prek/inline_scripts_in_docker.py",
+        "script:scripts/ci/prek/lint_dockerfile.py",
+        "script:scripts/ci/prek/lint_json_schema.py",
+        "script:scripts/ci/prek/local_yml_mounts.py",
+        "script:scripts/ci/prek/newsfragments.py",
+        "script:scripts/ci/prek/prevent_deprecated_sqlalchemy_usage.py",
+        "script:scripts/ci/prek/regenerate_java_sdk_verification_metadata.py",
+        "script:scripts/ci/prek/replace_bad_characters.py",
+        "script:scripts/ci/prek/ruff_format.py",
+        "script:scripts/ci/prek/run_mypy_full_dist_local_venv_or_breeze_in_ci.py",
+        "script:scripts/ci/prek/sort_in_the_wild.py",
+        "script:scripts/ci/prek/sort_installed_providers.py",
+        "script:scripts/ci/prek/sort_spelling_wordlist.py",
+        "script:scripts/ci/prek/supported_versions.py",
+        "script:scripts/ci/prek/sync_go_sdk_schemas.py",
+        "script:scripts/ci/prek/sync_java_sdk_docs.py",
+        "script:scripts/ci/prek/sync_java_sdk_supervisor_schema.py",
+        "script:scripts/ci/prek/sync_provider_readme.py",
+        "script:scripts/ci/prek/sync_translation_namespaces.py",
+        "script:scripts/ci/prek/sync_ts_sdk_schemas.py",
+        "script:scripts/ci/prek/sync_uv_min_version_markers.py",
+        "script:scripts/ci/prek/update_airflow_pyproject_toml.py",
+        "script:scripts/ci/prek/update_docker_gpg_keys.py",
+        "script:scripts/ci/prek/update_example_dags_paths.py",
+        "script:scripts/ci/prek/update_go_sdk_readme_matrix.py",
+        "script:scripts/ci/prek/update_java_sdk_readme_matrix.py",
+        "script:scripts/ci/prek/update_lang_sdk_central_matrix.py",
+        "script:scripts/ci/prek/update_notice_year.py",
+        "script:scripts/ci/prek/update_source_date_epoch.py",
+        "script:scripts/ci/prek/update_tested_versions.py",
+        "script:scripts/ci/prek/update_ts_sdk_readme_matrix.py",
+        "script:scripts/ci/prek/update_versions.py",
+        "script:scripts/ci/prek/upgrade_dependency_floors.py",
+        "script:scripts/ci/prek/upgrade_important_versions.py",
+        "script:scripts/ci/slack_notification_state.py",
+        "script:scripts/ci/spot_interruptions.py",
+        "script:scripts/ci/testing/get_min_airflow_version_for_python.py",
+        "script:scripts/ci/testing/run_integration_tests_with_retry.sh",
+        "script:scripts/ci/testing/run_system_tests.sh",
+        "script:scripts/ci/testing/run_unit_tests.sh",
+        "script:scripts/ci/testing/summarize_captured_warnings.py",
+        "script:scripts/ci/verify_helm_chart_package.py",
+        "script:scripts/ci/verify_improvement_proposals_wiki.py",
+        "script:scripts/tools/check_if_limited_dependencies.py",
+        "script:scripts/tools/free_up_disk_space.sh",
+        "script:ts-sdk/scripts/verify-package.mjs"
+      ],
+      "preCommit": [
+        "bandit",
+        "codespell",
+        "ruff",
+        "shellcheck",
+        "yamllint"
+      ],
+      "tools": [
+        {
+          "tool": "bandit",
+          "status": "gated",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "apache/airflow@2b155088f3c0:AGENTS.md:58",
+            "text": "prek run --from-ref <target_branch> --stage pre-commit",
+            "via": [
+              "pre-commit"
+            ],
+            "span": true
+          },
+          "documentedCount": 2,
+          "ci": [
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "pre-commit hook bandit",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "bandit",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "pre-commit hook bandit",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "bandit",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "pre-commit hook bandit",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "bandit",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 16,
+          "argDiff": null
+        },
+        {
+          "tool": "codespell",
+          "status": "gated",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "apache/airflow@2b155088f3c0:AGENTS.md:58",
+            "text": "prek run --from-ref <target_branch> --stage pre-commit",
+            "via": [
+              "pre-commit"
+            ],
+            "span": true
+          },
+          "documentedCount": 1,
+          "ci": [
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "pre-commit hook codespell",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "pre-commit hook codespell",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "pre-commit hook codespell",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/ci-amd.yml:779",
+              "command": "pre-commit hook codespell",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/ci-amd.yml:826",
+              "command": "pre-commit hook codespell",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/ci-arm.yml:650",
+              "command": "pre-commit hook codespell",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": false
+            }
+          ],
+          "ciCount": 8,
+          "argDiff": null
+        },
+        {
+          "tool": "markdownlint",
+          "status": "gated",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "apache/airflow@2b155088f3c0:AGENTS.md:58",
+            "text": "prek run --from-ref <target_branch> --stage pre-commit",
+            "via": [
+              "pre-commit"
+            ],
+            "span": true
+          },
+          "documentedCount": 1,
+          "ci": [
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "markdownlint",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "markdownlint",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "markdownlint",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/ci-amd.yml:779",
+              "command": "markdownlint",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/ci-amd.yml:826",
+              "command": "markdownlint",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/ci-arm.yml:650",
+              "command": "markdownlint",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": false
+            }
+          ],
+          "ciCount": 8,
+          "argDiff": null
+        },
+        {
+          "tool": "ruff",
+          "status": "gated",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "apache/airflow@2b155088f3c0:AGENTS.md:56",
+            "text": "prek run ruff --from-ref <target_branch>",
+            "via": [
+              "pre-commit"
+            ],
+            "span": true
+          },
+          "documentedCount": 4,
+          "ci": [
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "pre-commit hook ruff",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "ruff check --force-exclude",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "pre-commit hook ruff",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "ruff check --force-exclude",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "pre-commit hook ruff",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "ruff check --force-exclude",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 16,
+          "argDiff": {
+            "paths": {
+              "onlyDocs": [
+                "<file_path>"
+              ],
+              "onlyCi": []
+            }
+          }
+        },
+        {
+          "tool": "shellcheck",
+          "status": "gated",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "apache/airflow@2b155088f3c0:AGENTS.md:58",
+            "text": "prek run --from-ref <target_branch> --stage pre-commit",
+            "via": [
+              "pre-commit"
+            ],
+            "span": true
+          },
+          "documentedCount": 1,
+          "ci": [
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "pre-commit hook shellcheck",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "pre-commit hook shellcheck",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "pre-commit hook shellcheck",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/ci-amd.yml:779",
+              "command": "pre-commit hook shellcheck",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/ci-amd.yml:826",
+              "command": "pre-commit hook shellcheck",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/ci-arm.yml:650",
+              "command": "pre-commit hook shellcheck",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": false
+            }
+          ],
+          "ciCount": 8,
+          "argDiff": null
+        },
+        {
+          "tool": "yamllint",
+          "status": "gated",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "apache/airflow@2b155088f3c0:AGENTS.md:58",
+            "text": "prek run --from-ref <target_branch> --stage pre-commit",
+            "via": [
+              "pre-commit"
+            ],
+            "span": true
+          },
+          "documentedCount": 2,
+          "ci": [
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "pre-commit hook yamllint",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "yamllint -c yamllint-config.yml --strict",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "pre-commit hook yamllint",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "yamllint -c yamllint-config.yml --strict",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "pre-commit hook yamllint",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "apache/airflow@2b155088f3c0:.github/workflows/basic-tests.yml:369",
+              "command": "yamllint -c yamllint-config.yml --strict",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 16,
+          "argDiff": null
+        }
+      ],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [
+          "eslint",
+          "oxlint"
+        ],
+        "c3Config": [],
+        "c3Flags": [],
+        "c3Paths": [
+          "ruff"
+        ],
+        "c4": {
+          "baselines": [],
+          "config": [
+            {
+              "path": "airflow-ctl/pyproject.toml",
+              "kind": "ruff or flake8 per-file-ignores"
+            },
+            {
+              "path": "dev/pyproject.toml",
+              "kind": "mypy ignore_errors"
+            },
+            {
+              "path": "pyproject.toml",
+              "kind": "mypy ignore_errors"
+            },
+            {
+              "path": "scripts/pyproject.toml",
+              "kind": "mypy ignore_errors"
+            },
+            {
+              "path": "task-sdk/pyproject.toml",
+              "kind": "ruff or flake8 per-file-ignores"
+            }
+          ]
+        },
+        "c4Bypass": [],
+        "c5": [],
+        "c6": []
+      }
+    },
+    {
+      "set": "heldout",
+      "repo": "n8n-io/n8n",
+      "sha": "80410074f1b9",
+      "workflows": 120,
+      "otherCi": [],
+      "ciOpaque": [
+        "docker",
+        "script:.github/scripts/attest-image-sbom.mjs",
+        "script:.github/scripts/check-inflight.mjs",
+        "script:.github/scripts/cleanup-ghcr-images.mjs",
+        "script:.github/scripts/cleanup-release-branch.mjs",
+        "script:.github/scripts/codespace-preview.mjs",
+        "script:.github/scripts/compute-backport-targets.mjs",
+        "script:.github/scripts/create-github-release.mjs",
+        "script:.github/scripts/determine-release-candidate-branch-for-track.mjs",
+        "script:.github/scripts/determine-release-version-changes.mjs",
+        "script:.github/scripts/determine-version-info.mjs",
+        "script:.github/scripts/docker/assert-manifest-format.mjs",
+        "script:.github/scripts/docker/bake-inputs-changed.mjs",
+        "script:.github/scripts/docker/base-image-alerts.mjs",
+        "script:.github/scripts/docker/base-image-candidates.mjs",
+        "script:.github/scripts/docker/base-image-chain-pr.mjs",
+        "script:.github/scripts/docker/base-image-pin-pr.mjs",
+        "script:.github/scripts/docker/base-image-rebuild.mjs",
+        "script:.github/scripts/docker/base-image-report.mjs",
+        "script:.github/scripts/docker/docker-config.mjs",
+        "script:.github/scripts/docker/docker-tags.mjs",
+        "script:.github/scripts/docker/get-manifest-digests.mjs",
+        "script:.github/scripts/docker/should-smoke-build.mjs",
+        "script:.github/scripts/ensure-provenance-fields.mjs",
+        "script:.github/scripts/ensure-release-candidate-branches.mjs",
+        "script:.github/scripts/fetch-credential-setupability.mjs",
+        "script:.github/scripts/get-release-versions.mjs",
+        "script:.github/scripts/link-check/check-report.mjs",
+        "script:.github/scripts/link-check/extract.mjs",
+        "script:.github/scripts/move-track-tag.mjs",
+        "script:.github/scripts/nightly-sbom-context.mjs",
+        "script:.github/scripts/node-cli/refresh-starter-scaffold.mjs",
+        "script:.github/scripts/owners/owners.mjs",
+        "script:.github/scripts/populate-cloud-databases.mjs",
+        "script:.github/scripts/post-qa-metrics-comment.mjs",
+        "script:.github/scripts/probe-registry.mjs",
+        "script:.github/scripts/promote-backport-labels-on-minor.mjs",
+        "script:.github/scripts/promote-github-release.mjs",
+        "script:.github/scripts/publish-existing-npm-packages.mjs",
+        "script:.github/scripts/quality/check-cubic-config.mjs",
+        "script:.github/scripts/resolve-affected-base.mjs",
+        "script:.github/scripts/resolve-node-version.mjs",
+        "script:.github/scripts/resolve-pnpm-version.mjs",
+        "script:.github/scripts/retry.mjs",
+        "script:.github/scripts/send-build-stats.mjs",
+        "script:.github/scripts/send-docker-stats.mjs",
+        "script:.github/scripts/send-version-release-notification.mjs",
+        "script:.github/scripts/slack/notify.mjs",
+        "script:.github/scripts/split-jscpd-report.mjs",
+        "script:.github/scripts/stale/clean-stale-branches.mjs",
+        "script:.github/scripts/sync-bundle-branch.mjs",
+        "script:.github/scripts/trim-fe-packageJson.js",
+        "script:.github/scripts/update-changelog.mjs",
+        "script:.github/scripts/verify-safechain.mjs",
+        "script:docker/test-get-n8n.sh",
+        "script:packages/@n8n/ai-utilities/scripts/copy-tokenizer-json.js",
+        "script:packages/@n8n/ai-workflow-builder.ee/evaluations/cli/index.ts",
+        "script:packages/@n8n/create-node/bin/create-node.cjs",
+        "script:packages/@n8n/db/scripts/generate-migration-index.mjs",
+        "script:packages/@n8n/expression-runtime/esbuild.config.js",
+        "script:packages/@n8n/extension-sdk/scripts/create-json-schema.ts",
+        "script:packages/@n8n/hooks-api/scripts/check-api.mjs",
+        "script:packages/@n8n/instance-ai/evaluations/cli/index.ts",
+        "script:packages/@n8n/instance-ai/evaluations/discovery/cli.ts",
+        "script:packages/@n8n/json-schema-to-zod/postcjs.cjs",
+        "script:packages/@n8n/json-schema-to-zod/postesm.cjs",
+        "script:packages/@n8n/n8n-node-codegen/src/cli.ts",
+        "script:packages/@n8n/node-cli/bin/n8n-node.mjs",
+        "script:packages/@n8n/node-cli/scripts/copy-templates.mjs",
+        "script:packages/cli/scripts/build.mjs",
+        "script:packages/cli/scripts/bundle-agent-library.mjs",
+        "script:packages/nodes-base/scripts/copy-nodes-json.js",
+        "script:packages/packaging/cli.mjs",
+        "script:packages/packaging/recipes/assistant/stage-input.mjs",
+        "script:packages/quality/environments/containers/n8n-start-stack.ts",
+        "script:packages/quality/policy/code-health/src/cli.ts",
+        "script:packages/quality/testing/janitor/src/cli.ts",
+        "script:packages/quality/testing/playwright/scripts/canvas-perf-sentinels.mjs",
+        "script:packages/quality/testing/playwright/scripts/coverage-analysis.mjs",
+        "script:packages/quality/testing/playwright/scripts/distribute-tests.mjs",
+        "script:packages/quality/testing/playwright/scripts/fetch-impact-map-commit.mjs",
+        "script:packages/quality/testing/playwright/tests/cli-workflows/setup-workflow-tests.ts",
+        "script:scripts/backend-docs-check.mjs",
+        "script:scripts/check-boundaries.mjs",
+        "script:scripts/check-workspace-private-deps.mjs",
+        "script:scripts/format.mjs",
+        "script:scripts/licenses/check-sbom-licenses.mjs",
+        "script:scripts/lint-parity/verify-raw-enum-bridge.mjs",
+        "script:scripts/os-normalize.mjs",
+        "script:scripts/smoke-n8n-image.mjs",
+        "script:scripts/turbo-critical-path.mjs"
+      ],
+      "preCommit": null,
+      "tools": [
+        {
+          "tool": "biome",
+          "status": "gated",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "n8n-io/n8n@80410074f1b9:packages/frontend/AGENTS.md:144",
+            "text": "pnpm exec biome check --write <files>",
+            "via": [],
+            "span": true
+          },
+          "documentedCount": 1,
+          "ci": [
+            {
+              "cite": "n8n-io/n8n@80410074f1b9:.github/workflows/ci-master.yml:40",
+              "command": "biome ci src examples",
+              "via": [
+                "script format:check",
+                "script format:check"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "n8n-io/n8n@80410074f1b9:.github/workflows/ci-master.yml:40",
+              "command": "biome ci .",
+              "via": [
+                "script format:check",
+                "script format:check"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "n8n-io/n8n@80410074f1b9:.github/workflows/ci-master.yml:40",
+              "command": "biome ci .",
+              "via": [
+                "script format:check",
+                "script format:check"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "n8n-io/n8n@80410074f1b9:.github/workflows/ci-master.yml:40",
+              "command": "biome ci src",
+              "via": [
+                "script format:check",
+                "script format:check"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "n8n-io/n8n@80410074f1b9:.github/workflows/ci-master.yml:40",
+              "command": "biome ci .",
+              "via": [
+                "script format:check",
+                "script format:check"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "n8n-io/n8n@80410074f1b9:.github/workflows/ci-master.yml:40",
+              "command": "biome ci .",
+              "via": [
+                "script format:check",
+                "script format:check"
+              ],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 216,
+          "argDiff": {
+            "paths": {
+              "onlyDocs": [
+                "<files>"
+              ],
+              "onlyCi": [
+                ".",
+                "assets",
+                "examples",
+                "images",
+                "memory/idle",
+                "playwright.config.ts",
+                "src",
+                "test"
+              ]
+            }
+          }
+        },
+        {
+          "tool": "oxlint",
+          "status": "mentioned-only",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "n8n-io/n8n@80410074f1b9:packages/frontend/AGENTS.md:144",
+            "text": "pnpm exec oxlint --quiet <files>",
+            "via": [],
+            "span": true
+          },
+          "documentedCount": 2,
+          "ci": [],
+          "ciCount": 0,
+          "argDiff": null
+        },
+        {
+          "tool": "stylelint",
+          "status": "mentioned-only",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "n8n-io/n8n@80410074f1b9:packages/frontend/AGENTS.md:146",
+            "text": "pnpm exec stylelint <files>",
+            "via": [],
+            "span": true
+          },
+          "documentedCount": 1,
+          "ci": [],
+          "ciCount": 0,
+          "argDiff": null
+        },
+        {
+          "tool": "tsc",
+          "status": "gated",
+          "tiers": [
+            "agent",
+            "contributing"
+          ],
+          "documented": {
+            "cite": "n8n-io/n8n@80410074f1b9:AGENTS.md:34",
+            "text": "pnpm --filter @n8n/telemetry catalog",
+            "via": [
+              "script catalog",
+              "script build:unchecked"
+            ],
+            "span": true
+          },
+          "documentedCount": 1299,
+          "ci": [
+            {
+              "cite": "n8n-io/n8n@80410074f1b9:.github/workflows/release-storybook.yml:40",
+              "command": "tsc -p tsconfig.build.json",
+              "via": [
+                "script build",
+                "script build"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "n8n-io/n8n@80410074f1b9:.github/workflows/release-storybook.yml:40",
+              "command": "tsc --build tsconfig.build.esm.json tsconfig.build.cjs.json",
+              "via": [
+                "script build",
+                "script build"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "n8n-io/n8n@80410074f1b9:.github/workflows/release-storybook.yml:40",
+              "command": "tsc --build tsconfig.build.esm.json tsconfig.build.cjs.json",
+              "via": [
+                "script build",
+                "script build"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "n8n-io/n8n@80410074f1b9:.github/workflows/release-storybook.yml:40",
+              "command": "tsc -p ./tsconfig.build.json",
+              "via": [
+                "script build",
+                "script build"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "n8n-io/n8n@80410074f1b9:.github/workflows/release-storybook.yml:40",
+              "command": "tsc -p tsconfig.build.json",
+              "via": [
+                "script build",
+                "script build"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "n8n-io/n8n@80410074f1b9:.github/workflows/release-storybook.yml:40",
+              "command": "tsc -p tsconfig.build.json",
+              "via": [
+                "script build",
+                "script build"
+              ],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 199,
+          "argDiff": {
+            "config": {
+              "onlyDocs": [],
+              "onlyCi": [
+                "evaluations/tsconfig.json",
+                "tsconfig.app.json",
+                "tsconfig.json",
+                "tsconfig.node.json",
+                "tsconfig.vite.json"
+              ]
+            }
+          }
+        }
+      ],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [
+          "oxlint",
+          "stylelint"
+        ],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [
+          "tsc"
+        ],
+        "c3Flags": [],
+        "c3Paths": [
+          "biome"
+        ],
+        "c4": {
+          "baselines": [],
+          "config": []
+        },
+        "c4Bypass": [],
+        "c5": [],
+        "c6": []
+      }
+    },
+    {
+      "set": "heldout",
+      "repo": "pydantic/pydantic-ai",
+      "sha": "baef6a404b5c",
+      "workflows": 46,
+      "otherCi": [],
+      "ciOpaque": [
+        "docker",
+        "script:.github/scripts/agent_provider_health.py",
+        "script:.github/scripts/agent_spend_report.py",
+        "script:.github/scripts/agentic_workflow_guard.py",
+        "script:.github/scripts/category_classify_opencode.py",
+        "script:.github/scripts/check_api_compatibility.py",
+        "script:.github/scripts/check_http_dependencies.py",
+        "script:.github/scripts/ci_duration.py",
+        "script:.github/scripts/community_demand.py",
+        "script:.github/scripts/douwebot_opencode_result.py",
+        "script:.github/scripts/douwebot_opencode_run.py",
+        "script:.github/scripts/feature_digest.py",
+        "script:.github/scripts/gh_aw_native_capture.py",
+        "script:.github/scripts/gh_aw_native_capture/collect_downloaded.cjs",
+        "script:.github/scripts/install-sandbox-tools.sh",
+        "script:.github/scripts/issue_pr_attention_monitor.py",
+        "script:.github/scripts/latest_versions_canary_report.py",
+        "script:.github/scripts/pr_gates.py",
+        "script:.github/scripts/pr_guard_sweep.py",
+        "script:.github/scripts/pr_size.sh",
+        "script:.github/scripts/prefetch-github-context.sh",
+        "script:.github/scripts/prefetch-open-issues.sh",
+        "script:.github/scripts/publish_pr_review_checks.py",
+        "script:.github/scripts/pyright_trend.py",
+        "script:.github/scripts/review_gates.py",
+        "script:.github/scripts/run_pr_review_check.py",
+        "script:.github/scripts/run_triage_chain.py",
+        "script:.github/scripts/shard_durations.py",
+        "script:.github/scripts/stage-gh-aw-agent.sh",
+        "script:.github/scripts/test_agent_provider_health.py",
+        "script:.github/scripts/test_agent_spend_report.py",
+        "script:.github/scripts/test_agentic_workflow_guard.py",
+        "script:.github/scripts/test_check_api_compatibility.py",
+        "script:.github/scripts/test_ci_content_classifier.py",
+        "script:.github/scripts/test_ci_matrix.py",
+        "script:.github/scripts/test_community_demand.py",
+        "script:.github/scripts/test_docs_navigation_workflow.py",
+        "script:.github/scripts/test_douwebot_config_approval.py",
+        "script:.github/scripts/test_douwebot_opencode_result.py",
+        "script:.github/scripts/test_douwebot_opencode_run.py",
+        "script:.github/scripts/test_douwebot_usage_limit.py",
+        "script:.github/scripts/test_feature_digest.py",
+        "script:.github/scripts/test_gh_aw_engine_pin_bump.py",
+        "script:.github/scripts/test_gh_aw_opencode_detect.py",
+        "script:.github/scripts/test_harness_integration_paths.py",
+        "script:.github/scripts/test_issue_pr_attention_monitor.py",
+        "script:.github/scripts/test_latest_versions_canary_report.py",
+        "script:.github/scripts/test_lint_exemptions.py",
+        "script:.github/scripts/test_pax_web_bundle.py",
+        "script:.github/scripts/test_pr_gates.py",
+        "script:.github/scripts/test_pr_guard.py",
+        "script:.github/scripts/test_pr_guard_sweep.py",
+        "script:.github/scripts/test_pr_review_checks.py",
+        "script:.github/scripts/test_pre_agent_steps_tag_fetch.py",
+        "script:.github/scripts/test_protect_github_dir.py",
+        "script:.github/scripts/test_publish_pr_review_checks.py",
+        "script:.github/scripts/test_pydantic_ai_runner.py",
+        "script:.github/scripts/test_pyright_trend.py",
+        "script:.github/scripts/test_release_path_caches.py",
+        "script:.github/scripts/test_review_areas.py",
+        "script:.github/scripts/test_review_lifecycle.py",
+        "script:.github/scripts/test_run_pr_review_check.py",
+        "script:.github/scripts/test_shard_durations.py",
+        "script:.github/scripts/test_size_label.py",
+        "script:.github/scripts/test_sparse_checkout_imports.py",
+        "script:.github/scripts/test_triage_chain.py",
+        "script:.github/scripts/test_triage_telemetry.py",
+        "script:.github/scripts/test_uv_caches.py",
+        "script:.github/scripts/test_weekly_ce_audit.py",
+        "script:.github/scripts/test_workflow_agent.py",
+        "script:.github/scripts/test_write_permission_caches.py",
+        "script:.github/scripts/weekly_ce_audit.py",
+        "script:pydantic_evals/pydantic_evals/_online.py",
+        "script:pydantic_evals/pydantic_evals/generation.py",
+        "script:pydantic_evals/pydantic_evals/online_capability.py",
+        "script:scripts/check_complexity.py",
+        "script:scripts/check_test_waits.py",
+        "script:scripts/test_gather_pydantic_ai_review_context.py",
+        "script:scripts/typecheck_changed.py",
+        "script:scripts/update_openrouter_input_modalities.py",
+        "script:src/pydantic_ai_harness/scripts/gh_aw_engine_lock.py",
+        "script:src/pydantic_ai_harness/scripts/gh_aw_engine_version.py",
+        "script:src/pydantic_ai_pax/scripts/build_bleeding.sh",
+        "script:tests/__init__.py",
+        "script:tests/_inline_snapshot.py",
+        "script:tests/_ports.py",
+        "script:tests/_timeouts.py",
+        "script:tests/cassette_hooks.py",
+        "script:tests/cassette_utils.py",
+        "script:tests/collection_guard.py",
+        "script:tests/conftest.py",
+        "script:tests/cost_guards.py",
+        "script:tests/harness/__init__.py",
+        "script:tests/harness/kubernetes_sandbox/cluster/up.sh",
+        "script:tests/harness/test_doc_snippets.py",
+        "script:tests/harness/test_docs_installation.py",
+        "script:tests/harness/test_docs_parity.py",
+        "script:tests/harness/test_workspace_quickstarts.py",
+        "script:tests/import_examples.py",
+        "script:tests/manifests.py",
+        "script:tests/pax/test_docs_parity.py",
+        "script:tests/test_docs_navigation.py",
+        "script:tests/test_docs_parity.py",
+        "script:tests/test_examples.py",
+        "script:tests/test_skill_examples.py"
+      ],
+      "preCommit": [
+        "codespell"
+      ],
+      "tools": [
+        {
+          "tool": "codespell",
+          "status": "gated",
+          "tiers": [
+            "agent",
+            "contributing"
+          ],
+          "documented": {
+            "cite": "pydantic/pydantic-ai@baef6a404b5c:AGENTS.md:128",
+            "text": "pre-commit",
+            "via": [
+              "pre-commit"
+            ],
+            "span": true
+          },
+          "documentedCount": 2,
+          "ci": [
+            {
+              "cite": "pydantic/pydantic-ai@baef6a404b5c:.github/workflows/ci.yml:487",
+              "command": "pre-commit hook codespell",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "pydantic/pydantic-ai@baef6a404b5c:.github/workflows/ci.yml:807",
+              "command": "pre-commit hook codespell",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "pydantic/pydantic-ai@baef6a404b5c:.github/workflows/ci.yml:839",
+              "command": "pre-commit hook codespell",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 3,
+          "argDiff": null
+        },
+        {
+          "tool": "pyright",
+          "status": "gated",
+          "tiers": [
+            "agent",
+            "contributing"
+          ],
+          "documented": {
+            "cite": "pydantic/pydantic-ai@baef6a404b5c:.github/workflows/AGENTS.md:1195",
+            "text": "uv run pyright -p .github/scripts .github/scripts/agent_provider_health.py",
+            "via": [],
+            "span": true
+          },
+          "documentedCount": 12,
+          "ci": [
+            {
+              "cite": "pydantic/pydantic-ai@baef6a404b5c:.github/workflows/ci.yml:1960",
+              "command": "pyright -p tests/harness/browser_use",
+              "via": [],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 1,
+          "argDiff": {
+            "config": {
+              "onlyDocs": [
+                ".github/scripts"
+              ],
+              "onlyCi": [
+                "tests/harness/browser_use"
+              ]
+            },
+            "paths": {
+              "onlyDocs": [
+                ")",
+                ",--threads",
+                ".github/scripts/agent_provider_health.py",
+                "path/to/file.py",
+                "src/pydantic_ai_harness/pydantic_ai_harness/<capability>",
+                "src/pydantic_ai_pax",
+                "tests/harness/<capability>",
+                "tests/pax"
+              ],
+              "onlyCi": []
+            }
+          }
+        },
+        {
+          "tool": "ruff",
+          "status": "mentioned-only",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "pydantic/pydantic-ai@baef6a404b5c:AGENTS.md:129",
+            "text": "make lint",
+            "via": [
+              "make lint"
+            ],
+            "span": true
+          },
+          "documentedCount": 4,
+          "ci": [],
+          "ciCount": 0,
+          "argDiff": null
+        }
+      ],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [
+          "ruff"
+        ],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [
+          "pyright"
+        ],
+        "c3Flags": [],
+        "c3Paths": [
+          "pyright"
+        ],
+        "c4": {
+          "baselines": [],
+          "config": [
+            {
+              "path": "pyproject.toml",
+              "kind": "ruff or flake8 per-file-ignores"
+            },
+            {
+              "path": "pyproject.toml",
+              "kind": "mypy ignore_errors"
+            }
+          ]
+        },
+        "c4Bypass": [],
+        "c5": [],
+        "c6": []
+      }
+    },
+    {
+      "set": "heldout",
+      "repo": "temporalio/temporal",
+      "sha": "39179ac18a66",
+      "workflows": 24,
+      "otherCi": [],
+      "ciOpaque": [
+        "docker",
+        "script:.github/scripts/notify-new-go-mod.sh",
+        "script:develop/github/monitor_test.sh"
+      ],
+      "preCommit": null,
+      "tools": [],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [],
+        "c3Flags": [],
+        "c3Paths": [],
+        "c4": {
+          "baselines": [],
+          "config": []
+        },
+        "c4Bypass": [],
+        "c5": [],
+        "c6": []
+      }
+    },
+    {
+      "set": "heldout",
+      "repo": "tldraw/tldraw",
+      "sha": "e51ff9807f92",
+      "workflows": 34,
+      "otherCi": [],
+      "ciOpaque": [
+        "script:.github/actions/reuse/index.mjs",
+        "script:apps/dotcom/client/scripts/build.ts",
+        "script:apps/vscode/editor/scripts/build.ts",
+        "script:apps/vscode/extension/scripts/build.ts",
+        "script:apps/vscode/extension/scripts/package.ts",
+        "script:internal/apps-script/build-workspace-app.ts",
+        "script:internal/scripts/api-check.ts",
+        "script:internal/scripts/build-api.ts",
+        "script:internal/scripts/build-package.ts",
+        "script:internal/scripts/bump-versions.ts",
+        "script:internal/scripts/check-circular-deps.ts",
+        "script:internal/scripts/check-packages.ts",
+        "script:internal/scripts/check-worker-bundle.ts",
+        "script:internal/scripts/deploy-analytics.ts",
+        "script:internal/scripts/deploy-bemo.ts",
+        "script:internal/scripts/deploy-dotcom.ts",
+        "script:internal/scripts/deploy-template.ts",
+        "script:internal/scripts/dotcom/cleanup-test-files.ts",
+        "script:internal/scripts/dotcom/copy-random-files-to-staging.ts",
+        "script:internal/scripts/export-template.ts",
+        "script:internal/scripts/i18n-extract.ts",
+        "script:internal/scripts/i18n-validate.ts",
+        "script:internal/scripts/license-report.ts",
+        "script:internal/scripts/lint.ts",
+        "script:internal/scripts/prune-preview-deploys.ts",
+        "script:internal/scripts/publish-editor-extensions.ts",
+        "script:internal/scripts/publish-manual.ts",
+        "script:internal/scripts/publish-new.ts",
+        "script:internal/scripts/publish-patch.ts",
+        "script:internal/scripts/publish-prerelease.ts",
+        "script:internal/scripts/refresh-assets.ts",
+        "script:internal/scripts/trigger-dotcom-hotfix.ts",
+        "script:internal/scripts/trigger-sdk-hotfix.ts",
+        "script:internal/scripts/update-pr-template.ts",
+        "script:packages/create-tldraw/scripts/build.sh",
+        "script:skills/translate/scripts/run.mjs",
+        "script:skills/update-release-notes/scripts/sort-api-changes.mjs",
+        "script:skills/update-release-notes/scripts/update-draft-release.sh"
+      ],
+      "preCommit": null,
+      "tools": [
+        {
+          "tool": "tsc",
+          "status": "gated",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "tldraw/tldraw@e51ff9807f92:AGENTS.md:67",
+            "text": "pnpm build",
+            "via": [
+              "script build",
+              "script build"
+            ],
+            "span": true
+          },
+          "documentedCount": 192,
+          "ci": [
+            {
+              "cite": "tldraw/tldraw@e51ff9807f92:.github/actions/deploy-templates/action.yml:43",
+              "command": "tsc --build",
+              "via": [
+                "script build-types",
+                "script build-types"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "tldraw/tldraw@e51ff9807f92:.github/actions/deploy-templates/action.yml:43",
+              "command": "tsc --build",
+              "via": [
+                "script build-types",
+                "script build-types"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "tldraw/tldraw@e51ff9807f92:.github/actions/deploy-templates/action.yml:43",
+              "command": "tsc --build",
+              "via": [
+                "script build-types",
+                "script build-types"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "tldraw/tldraw@e51ff9807f92:.github/actions/deploy-templates/action.yml:43",
+              "command": "tsc --build",
+              "via": [
+                "script build-types",
+                "script build-types"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "tldraw/tldraw@e51ff9807f92:.github/actions/deploy-templates/action.yml:43",
+              "command": "tsc --build",
+              "via": [
+                "script build-types",
+                "script build-types"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "tldraw/tldraw@e51ff9807f92:.github/actions/deploy-templates/action.yml:43",
+              "command": "tsc --build",
+              "via": [
+                "script build-types",
+                "script build-types"
+              ],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 458,
+          "argDiff": null
+        }
+      ],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [],
+        "c3Flags": [],
+        "c3Paths": [],
+        "c4": {
+          "baselines": [],
+          "config": []
+        },
+        "c4Bypass": [],
+        "c5": [],
+        "c6": []
+      }
+    },
+    {
+      "set": "heldout",
+      "repo": "astral-sh/uv",
+      "sha": "d228b2288777",
+      "workflows": 48,
+      "otherCi": [],
+      "ciOpaque": [
+        "cargo-xtask",
+        "docker",
+        "script:scripts/assemble-release-artifacts.py",
+        "script:scripts/build-trampolines.sh",
+        "script:scripts/build_uv_pgo.py",
+        "script:scripts/cargo-vet-workspaces.py",
+        "script:scripts/check-cargo-bans.py",
+        "script:scripts/check-cargo-lock-changes.py",
+        "script:scripts/check-trampoline-version-consistency.py",
+        "script:scripts/check_cache_compat.py",
+        "script:scripts/check_embedded_python.py",
+        "script:scripts/check_registry.py",
+        "script:scripts/check_system_python.py",
+        "script:scripts/check_uv_wheel_contents.py",
+        "script:scripts/codspeed-profiles.py",
+        "script:scripts/collect-workflow-failure-logs.py",
+        "script:scripts/dist-manifest-to-files.sh",
+        "script:scripts/docker/depot-push-with-retry.sh",
+        "script:scripts/install-cargo-extensions.sh",
+        "script:scripts/patch-dist-manifest-checksums.py",
+        "script:scripts/publish-crates.py",
+        "script:scripts/release.sh",
+        "script:scripts/repair-sdist-cargo-lock.py",
+        "script:scripts/sync-python-version-constants.py",
+        "script:scripts/test-release-wheels-macos.sh",
+        "script:scripts/transform_readme.py",
+        "script:scripts/update-latest-changelog-section.py",
+        "script:scripts/validate-pyproject.sh",
+        "script:scripts/workspace-lock.sh"
+      ],
+      "preCommit": null,
+      "tools": [
+        {
+          "tool": "clippy",
+          "status": "gated",
+          "tiers": [
+            "contributing"
+          ],
+          "documented": {
+            "cite": "astral-sh/uv@d228b2288777:CONTRIBUTING.md:180",
+            "text": "CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --all-features --locked",
+            "via": [],
+            "span": false
+          },
+          "documentedCount": 1,
+          "ci": [
+            {
+              "cite": "astral-sh/uv@d228b2288777:.github/workflows/check-lint.yml:121",
+              "command": "cargo clippy --workspace --all-targets --all-features --locked",
+              "via": [],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "astral-sh/uv@d228b2288777:.github/workflows/check-lint.yml:156",
+              "command": "cargo clippy --workspace --all-targets --all-features --locked",
+              "via": [],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "astral-sh/uv@d228b2288777:.github/workflows/test-windows-trampolines.yml:106",
+              "command": "cargo clippy --all-features --locked --target x86_64-pc-windows-msvc --tests",
+              "via": [],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 3,
+          "argDiff": {
+            "paths": {
+              "onlyDocs": [],
+              "onlyCi": [
+                "x86_64-pc-windows-msvc"
+              ]
+            }
+          }
+        },
+        {
+          "tool": "ruff",
+          "status": "gated",
+          "tiers": [
+            "contributing",
+            "readme"
+          ],
+          "documented": {
+            "cite": "astral-sh/uv@d228b2288777:CONTRIBUTING.md:184",
+            "text": "uv run --only-group=check ruff check .",
+            "via": [],
+            "span": false
+          },
+          "documentedCount": 4,
+          "ci": [
+            {
+              "cite": "astral-sh/uv@d228b2288777:.github/workflows/check-lint.yml:36",
+              "command": "ruff check .",
+              "via": [],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 1,
+          "argDiff": {
+            "paths": {
+              "onlyDocs": [
+                "0.5.0"
+              ],
+              "onlyCi": []
+            }
+          }
+        },
+        {
+          "tool": "shellcheck",
+          "status": "mentioned-only",
+          "tiers": [
+            "contributing"
+          ],
+          "documented": {
+            "cite": "astral-sh/uv@d228b2288777:CONTRIBUTING.md:196",
+            "text": "shellcheck <script>",
+            "via": [],
+            "span": false
+          },
+          "documentedCount": 1,
+          "ci": [],
+          "ciCount": 0,
+          "argDiff": null
+        },
+        {
+          "tool": "ty",
+          "status": "mentioned-only",
+          "tiers": [
+            "contributing"
+          ],
+          "documented": {
+            "cite": "astral-sh/uv@d228b2288777:CONTRIBUTING.md:187",
+            "text": "TY_UV=scripts UV_LOCKED=1 uv run --only-group=check ty check",
+            "via": [],
+            "span": false
+          },
+          "documentedCount": 1,
+          "ci": [],
+          "ciCount": 0,
+          "argDiff": null
+        },
+        {
+          "tool": "typos",
+          "status": "gated",
+          "tiers": [
+            "contributing"
+          ],
+          "documented": {
+            "cite": "astral-sh/uv@d228b2288777:CONTRIBUTING.md:199",
+            "text": "uv run --only-group=typos typos",
+            "via": [],
+            "span": false
+          },
+          "documentedCount": 1,
+          "ci": [
+            {
+              "cite": "astral-sh/uv@d228b2288777:.github/workflows/check-lint.yml:236",
+              "command": "typos",
+              "via": [],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 1,
+          "argDiff": null
+        }
+      ],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [
+          "shellcheck",
+          "ty"
+        ],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [],
+        "c3Flags": [],
+        "c3Paths": [
+          "clippy",
+          "ruff"
+        ],
+        "c4": {
+          "baselines": [],
+          "config": [
+            {
+              "path": "ruff.toml",
+              "kind": "ruff or flake8 per-file-ignores"
+            }
+          ]
+        },
+        "c4Bypass": [],
+        "c5": [],
+        "c6": []
+      }
+    },
+    {
+      "set": "fresh",
+      "repo": "vercel/ai",
+      "sha": "2bb952675fb7",
+      "workflows": 12,
+      "otherCi": [],
+      "ciOpaque": [
+        "docker",
+        "script:packages/gateway/scripts/generate-model-settings.ts",
+        "script:tools/tarballs/smoke-container.sh"
+      ],
+      "preCommit": null,
+      "tools": [
+        {
+          "tool": "oxlint",
+          "status": "absent",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "vercel/ai@2bb952675fb7:AGENTS.md:64",
+            "text": "pnpm lint:types",
+            "via": [
+              "script lint:types",
+              "script lint:types"
+            ],
+            "span": true
+          },
+          "documentedCount": 235,
+          "ci": [],
+          "ciCount": 0,
+          "argDiff": null
+        },
+        {
+          "tool": "svelte-check",
+          "status": "absent",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "vercel/ai@2bb952675fb7:AGENTS.md:68",
+            "text": "pnpm type-check",
+            "via": [
+              "script type-check",
+              "script type-check"
+            ],
+            "span": true
+          },
+          "documentedCount": 4,
+          "ci": [],
+          "ciCount": 0,
+          "argDiff": null
+        },
+        {
+          "tool": "tsc",
+          "status": "absent",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "vercel/ai@2bb952675fb7:AGENTS.md:68",
+            "text": "pnpm type-check",
+            "via": [
+              "script type-check",
+              "script type-check"
+            ],
+            "span": true
+          },
+          "documentedCount": 203,
+          "ci": [],
+          "ciCount": 0,
+          "argDiff": null
+        }
+      ],
+      "candidates": {
+        "c1": [
+          "oxlint",
+          "svelte-check",
+          "tsc"
+        ],
+        "c1Loose": [],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [],
+        "c3Flags": [],
+        "c3Paths": [],
+        "c4": {
+          "baselines": [],
+          "config": []
+        },
+        "c4Bypass": [],
+        "c5": [
+          {
+            "tool": "oxlint",
+            "config": ".oxlintrc.json",
+            "documented": true
+          }
+        ],
+        "c6": []
+      }
+    },
+    {
+      "set": "fresh",
+      "repo": "anthropics/anthropic-sdk-python",
+      "sha": "aa42e66e3bee",
+      "workflows": 4,
+      "otherCi": [],
+      "ciOpaque": [
+        "script:scripts/detect-breaking-changes.py",
+        "script:scripts/utils/check-dependency-caps.py"
+      ],
+      "preCommit": null,
+      "tools": [
+        {
+          "tool": "pyright",
+          "status": "gated",
+          "tiers": [
+            "agent",
+            "contributing"
+          ],
+          "documented": {
+            "cite": "anthropics/anthropic-sdk-python@aa42e66e3bee:CLAUDE.md:46",
+            "text": "./scripts/lint",
+            "via": [
+              "scripts/lint"
+            ],
+            "span": true
+          },
+          "documentedCount": 4,
+          "ci": [
+            {
+              "cite": "anthropics/anthropic-sdk-python@aa42e66e3bee:.github/workflows/ci.yml:32",
+              "command": "pyright --project .",
+              "via": [
+                "scripts/lint"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "anthropics/anthropic-sdk-python@aa42e66e3bee:.github/workflows/ci.yml:175",
+              "command": "pyright --project .",
+              "via": [
+                "scripts/detect-breaking-changes",
+                "scripts/lint"
+              ],
+              "soft": true,
+              "gating": true
+            }
+          ],
+          "ciCount": 2,
+          "argDiff": null
+        },
+        {
+          "tool": "ruff",
+          "status": "gated",
+          "tiers": [
+            "agent",
+            "contributing"
+          ],
+          "documented": {
+            "cite": "anthropics/anthropic-sdk-python@aa42e66e3bee:CLAUDE.md:46",
+            "text": "./scripts/lint",
+            "via": [
+              "scripts/lint"
+            ],
+            "span": true
+          },
+          "documentedCount": 11,
+          "ci": [
+            {
+              "cite": "anthropics/anthropic-sdk-python@aa42e66e3bee:.github/workflows/ci.yml:32",
+              "command": "ruff check . --fix",
+              "via": [
+                "scripts/lint"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "anthropics/anthropic-sdk-python@aa42e66e3bee:.github/workflows/ci.yml:32",
+              "command": "ruff check .",
+              "via": [
+                "scripts/lint"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "anthropics/anthropic-sdk-python@aa42e66e3bee:.github/workflows/ci.yml:175",
+              "command": "ruff check . --fix",
+              "via": [
+                "scripts/detect-breaking-changes",
+                "scripts/lint"
+              ],
+              "soft": true,
+              "gating": true
+            },
+            {
+              "cite": "anthropics/anthropic-sdk-python@aa42e66e3bee:.github/workflows/ci.yml:175",
+              "command": "ruff check .",
+              "via": [
+                "scripts/detect-breaking-changes",
+                "scripts/lint"
+              ],
+              "soft": true,
+              "gating": true
+            }
+          ],
+          "ciCount": 4,
+          "argDiff": null
+        }
+      ],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [],
+        "c3Flags": [],
+        "c3Paths": [],
+        "c4": {
+          "baselines": [],
+          "config": [
+            {
+              "path": "pyproject.toml",
+              "kind": "ruff or flake8 per-file-ignores"
+            }
+          ]
+        },
+        "c4Bypass": [],
+        "c5": [],
+        "c6": []
+      }
+    },
+    {
+      "set": "fresh",
+      "repo": "denoland/deno",
+      "sha": "e931a3e8eca0",
+      "workflows": 11,
+      "otherCi": [],
+      "ciOpaque": [
+        "script:tests/registry/npm/@denotest/bin-created-by-lifecycle/1.0.0/install.mjs",
+        "script:tests/registry/npm/@denotest/install-launch-cjs-temp-dir/1.0.0/install.js",
+        "script:tests/registry/npm/@denotest/node-lifecycle-scripts/1.0.0/install.js",
+        "script:tools/install_prebuilt.js",
+        "script:tools/release/00_start_release.ts",
+        "script:tools/release/01_bump_crate_versions.ts",
+        "script:tools/release/02_create_pr.ts",
+        "script:tools/release/03_publish_crates.ts",
+        "script:tools/release/04_post_publish.ts",
+        "script:tools/release/05_create_release_notes.ts",
+        "script:tools/release/npm/build.ts"
+      ],
+      "preCommit": null,
+      "tools": [
+        {
+          "tool": "clippy",
+          "status": "mentioned-only",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "denoland/deno@e931a3e8eca0:.github/copilot-instructions.md:95",
+            "text": "cargo clippy",
+            "via": [],
+            "span": true
+          },
+          "documentedCount": 1,
+          "ci": [],
+          "ciCount": 0,
+          "argDiff": null
+        },
+        {
+          "tool": "deno lint",
+          "status": "mentioned-only",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "denoland/deno@e931a3e8eca0:.github/copilot-instructions.md:95",
+            "text": "deno lint",
+            "via": [],
+            "span": true
+          },
+          "documentedCount": 1,
+          "ci": [],
+          "ciCount": 0,
+          "argDiff": null
+        }
+      ],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [
+          "clippy",
+          "deno lint"
+        ],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [],
+        "c3Flags": [],
+        "c3Paths": [],
+        "c4": {
+          "baselines": [],
+          "config": []
+        },
+        "c4Bypass": [],
+        "c5": [],
+        "c6": []
+      }
+    },
+    {
+      "set": "fresh",
+      "repo": "langchain-ai/langgraph",
+      "sha": "2415150f2b93",
+      "workflows": 17,
+      "otherCi": [],
+      "ciOpaque": [
+        "docker",
+        "script:.github/scripts/check_sdk_methods.py",
+        "script:docs/generate_redirects.py"
+      ],
+      "preCommit": null,
+      "tools": [],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [],
+        "c3Flags": [],
+        "c3Paths": [],
+        "c4": {
+          "baselines": [],
+          "config": []
+        },
+        "c4Bypass": [],
+        "c5": [],
+        "c6": []
+      }
+    },
+    {
+      "set": "fresh",
+      "repo": "zed-industries/zed",
+      "sha": "9d8742092a52",
+      "workflows": 47,
+      "otherCi": [],
+      "ciOpaque": [
+        "cargo-xtask",
+        "docker",
+        "script:script/github-check-new-issue-for-duplicates.py",
+        "script:script/github-community-pr-board.py",
+        "script:script/github-find-top-duplicated-bugs.py",
+        "script:script/github-guild-board.py",
+        "script:script/github-pr-cleanup.py",
+        "script:script/github-track-duplicate-bot-effectiveness.py",
+        "script:script/github-triage-queue-board.py",
+        "script:script/github-welcome-first-contribution.py",
+        "script:script/update_top_ranking_issues/main.py"
+      ],
+      "preCommit": null,
+      "tools": [],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [],
+        "c3Flags": [],
+        "c3Paths": [],
+        "c4": {
+          "baselines": [],
+          "config": []
+        },
+        "c4Bypass": [],
+        "c5": [],
+        "c6": []
+      }
+    },
+    {
+      "set": "fresh2",
+      "repo": "browser-use/browser-use",
+      "sha": "8e6a1c11b8f8",
+      "workflows": 8,
+      "otherCi": [],
+      "ciOpaque": [
+        "docker",
+        "script:scripts/sync_browser_harness_skill.py"
+      ],
+      "preCommit": [
+        "codespell",
+        "pyright",
+        "ruff"
+      ],
+      "tools": [
+        {
+          "tool": "pyright",
+          "status": "gated",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "browser-use/browser-use@8e6a1c11b8f8:AGENTS.md:38",
+            "text": "uv run pyright",
+            "via": [],
+            "span": false
+          },
+          "documentedCount": 2,
+          "ci": [
+            {
+              "cite": "browser-use/browser-use@8e6a1c11b8f8:.github/workflows/lint.yml:44",
+              "command": "pre-commit hook pyright",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "browser-use/browser-use@8e6a1c11b8f8:.github/workflows/lint.yml:55",
+              "command": "pyright",
+              "via": [],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 2,
+          "argDiff": null
+        },
+        {
+          "tool": "ruff",
+          "status": "gated",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "browser-use/browser-use@8e6a1c11b8f8:AGENTS.md:37",
+            "text": "uv run ruff check && uv run ruff format",
+            "via": [],
+            "span": false
+          },
+          "documentedCount": 2,
+          "ci": [
+            {
+              "cite": "browser-use/browser-use@8e6a1c11b8f8:.github/workflows/lint.yml:32",
+              "command": "ruff check --no-fix --select PLE",
+              "via": [],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "browser-use/browser-use@8e6a1c11b8f8:.github/workflows/lint.yml:44",
+              "command": "pre-commit hook ruff",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "browser-use/browser-use@8e6a1c11b8f8:.github/workflows/publish.yml:123",
+              "command": "ruff check --no-fix --select PLE",
+              "via": [],
+              "soft": false,
+              "gating": false
+            }
+          ],
+          "ciCount": 3,
+          "argDiff": {
+            "flags": {
+              "onlyDocs": [],
+              "onlyCi": [
+                "--select"
+              ]
+            },
+            "paths": {
+              "onlyDocs": [],
+              "onlyCi": [
+                "PLE"
+              ]
+            }
+          }
+        }
+      ],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [],
+        "c3Flags": [
+          "ruff"
+        ],
+        "c3Paths": [
+          "ruff"
+        ],
+        "c4": {
+          "baselines": [],
+          "config": []
+        },
+        "c4Bypass": [],
+        "c5": [],
+        "c6": []
+      }
+    },
+    {
+      "set": "fresh2",
+      "repo": "cline/cline",
+      "sha": "271201e0432e",
+      "workflows": 17,
+      "otherCi": [],
+      "ciOpaque": [
+        "script:apps/vscode-rollout/esbuild.mjs",
+        "script:apps/vscode/scripts/build-proto.mjs",
+        "script:apps/vscode/scripts/build-tests.js",
+        "script:apps/vscode/scripts/download-ripgrep.mjs",
+        "script:apps/vscode/scripts/proto-lint.sh",
+        "script:apps/vscode/scripts/publish-marketplace.mjs",
+        "script:apps/vscode/src/test/e2e/utils/build.mjs"
+      ],
+      "preCommit": null,
+      "tools": [
+        {
+          "tool": "tsc",
+          "status": "gated",
+          "tiers": [
+            "agent",
+            "contributing"
+          ],
+          "documented": {
+            "cite": "cline/cline@271201e0432e:.github/copilot-instructions.md:12",
+            "text": "bun run build",
+            "via": [
+              "script build",
+              "script build:sdk",
+              "script build"
+            ],
+            "span": true
+          },
+          "documentedCount": 114,
+          "ci": [
+            {
+              "cite": "cline/cline@271201e0432e:.github/workflows/cli-publish.yml:139",
+              "command": "tsc -b",
+              "via": [
+                "script build:sdk",
+                "script build",
+                "script build"
+              ],
+              "soft": false,
+              "gating": false
+            },
+            {
+              "cite": "cline/cline@271201e0432e:.github/workflows/cli-publish.yml:139",
+              "command": "tsc",
+              "via": [
+                "script build:sdk",
+                "script build",
+                "script build"
+              ],
+              "soft": false,
+              "gating": false
+            },
+            {
+              "cite": "cline/cline@271201e0432e:.github/workflows/cli-publish.yml:139",
+              "command": "tsc",
+              "via": [
+                "script build:sdk",
+                "script build",
+                "script build"
+              ],
+              "soft": false,
+              "gating": false
+            },
+            {
+              "cite": "cline/cline@271201e0432e:.github/workflows/cli-publish.yml:139",
+              "command": "tsc",
+              "via": [
+                "script build:sdk",
+                "script build",
+                "script build"
+              ],
+              "soft": false,
+              "gating": false
+            },
+            {
+              "cite": "cline/cline@271201e0432e:.github/workflows/cli-publish.yml:139",
+              "command": "tsc",
+              "via": [
+                "script build:sdk",
+                "script build",
+                "script build"
+              ],
+              "soft": false,
+              "gating": false
+            },
+            {
+              "cite": "cline/cline@271201e0432e:.github/workflows/cli-publish.yml:139",
+              "command": "tsc",
+              "via": [
+                "script build:sdk",
+                "script build",
+                "script build"
+              ],
+              "soft": false,
+              "gating": false
+            }
+          ],
+          "ciCount": 315,
+          "argDiff": {
+            "config": {
+              "onlyDocs": [],
+              "onlyCi": [
+                "tsconfig.vscode-compat.json"
+              ]
+            }
+          }
+        }
+      ],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [
+          "tsc"
+        ],
+        "c3Flags": [],
+        "c3Paths": [],
+        "c4": {
+          "baselines": [],
+          "config": []
+        },
+        "c4Bypass": [],
+        "c5": [],
+        "c6": []
+      }
+    },
+    {
+      "set": "fresh2",
+      "repo": "continuedev/continue",
+      "sha": "5522c6f44ca0",
+      "workflows": 31,
+      "otherCi": [],
+      "ciOpaque": [
+        "gradle",
+        "script:binary/build.js",
+        "script:extensions/cli/build.mjs",
+        "script:extensions/cli/smoke-test.mjs",
+        "script:extensions/cli/validate-aliases.mjs",
+        "script:extensions/vscode/scripts/package.js",
+        "script:extensions/vscode/scripts/prepackage.js",
+        "script:extensions/vscode/scripts/write-build-timestamp.js",
+        "script:packages/continue-sdk/typescript/build.sh",
+        "script:scripts/build-packages.js",
+        "variable-target"
+      ],
+      "preCommit": null,
+      "tools": [
+        {
+          "tool": "eslint",
+          "status": "gated",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "continuedev/continue@5522c6f44ca0:extensions/cli/AGENTS.md:9",
+            "text": "npm run lint",
+            "via": [
+              "script lint"
+            ],
+            "span": true
+          },
+          "documentedCount": 3,
+          "ci": [
+            {
+              "cite": "continuedev/continue@5522c6f44ca0:.github/workflows/cli-pr-checks.yml:53",
+              "command": "eslint . --ext ts",
+              "via": [
+                "script lint"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "continuedev/continue@5522c6f44ca0:.github/workflows/cli-pr-checks.yml:53",
+              "command": "eslint .",
+              "via": [
+                "script lint"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "continuedev/continue@5522c6f44ca0:.github/workflows/cli-pr-checks.yml:53",
+              "command": "eslint src --ext ts",
+              "via": [
+                "script lint"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "continuedev/continue@5522c6f44ca0:.github/workflows/cli-pr-checks.yml:53",
+              "command": "eslint --ext ts",
+              "via": [
+                "script lint"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "continuedev/continue@5522c6f44ca0:.github/workflows/pr-checks.yaml:65",
+              "command": "eslint . --ext ts",
+              "via": [
+                "script lint"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "continuedev/continue@5522c6f44ca0:.github/workflows/pr-checks.yaml:65",
+              "command": "eslint .",
+              "via": [
+                "script lint"
+              ],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 16,
+          "argDiff": {
+            "paths": {
+              "onlyDocs": [],
+              "onlyCi": [
+                "src",
+                "ts"
+              ]
+            }
+          }
+        },
+        {
+          "tool": "tsc",
+          "status": "gated",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "continuedev/continue@5522c6f44ca0:extensions/cli/AGENTS.md:9",
+            "text": "npm run lint",
+            "via": [
+              "script lint"
+            ],
+            "span": true
+          },
+          "documentedCount": 2,
+          "ci": [
+            {
+              "cite": "continuedev/continue@5522c6f44ca0:.github/actions/build-vscode-extension/action.yml:106",
+              "command": "tsc -p ./tsconfig.npm.json",
+              "via": [
+                "script build"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "continuedev/continue@5522c6f44ca0:.github/actions/build-vscode-extension/action.yml:106",
+              "command": "tsc",
+              "via": [
+                "script build"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "continuedev/continue@5522c6f44ca0:.github/actions/build-vscode-extension/action.yml:106",
+              "command": "tsc",
+              "via": [
+                "script build"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "continuedev/continue@5522c6f44ca0:.github/actions/build-vscode-extension/action.yml:106",
+              "command": "tsc",
+              "via": [
+                "script build"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "continuedev/continue@5522c6f44ca0:.github/actions/build-vscode-extension/action.yml:106",
+              "command": "tsc",
+              "via": [
+                "script build",
+                "packages/continue-sdk/typescript/build.sh",
+                "script build"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "continuedev/continue@5522c6f44ca0:.github/actions/build-vscode-extension/action.yml:106",
+              "command": "tsc -p tsconfig.esm.json",
+              "via": [
+                "script build",
+                "packages/continue-sdk/typescript/build.sh",
+                "script build"
+              ],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 163,
+          "argDiff": {
+            "config": {
+              "onlyDocs": [],
+              "onlyCi": [
+                "./tsconfig.e2e.json",
+                "./tsconfig.npm.json",
+                "tsconfig.esm.json"
+              ]
+            }
+          }
+        }
+      ],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [
+          "tsc"
+        ],
+        "c3Flags": [],
+        "c3Paths": [
+          "eslint"
+        ],
+        "c4": {
+          "baselines": [],
+          "config": []
+        },
+        "c4Bypass": [],
+        "c5": [],
+        "c6": []
+      }
+    },
+    {
+      "set": "fresh2",
+      "repo": "jlowin/fastmcp",
+      "sha": "fc89ea326a32",
+      "workflows": 39,
+      "otherCi": [],
+      "ciOpaque": [
+        "docker",
+        "script:.github/scripts/triage-label.sh",
+        "script:scripts/auto_close_duplicates.py",
+        "script:scripts/auto_close_needs_mre.py",
+        "script:scripts/backlog_status.py",
+        "script:scripts/draft_release.py",
+        "script:scripts/maintenance_status.py",
+        "script:scripts/pbt_coverage.py",
+        "script:scripts/public_triage.py",
+        "script:scripts/pypi_downloads.py",
+        "script:scripts/rank_issues.py",
+        "script:scripts/triage_floor_feed.py",
+        "script:scripts/triage_floor_queue.py",
+        "script:ts/scripts/generate-api-nav.mjs",
+        "script:ts/scripts/test-browser-bundle.mjs",
+        "script:ts/tests/conformance/run-client.mjs",
+        "script:ts/tests/conformance/run-server.mjs"
+      ],
+      "preCommit": [
+        "codespell",
+        "ruff"
+      ],
+      "tools": [
+        {
+          "tool": "codespell",
+          "status": "gated",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "jlowin/fastmcp@fc89ea326a32:AGENTS.md:29",
+            "text": "prek",
+            "via": [
+              "pre-commit"
+            ],
+            "span": true
+          },
+          "documentedCount": 3,
+          "ci": [
+            {
+              "cite": "jlowin/fastmcp@fc89ea326a32:.github/workflows/run-static.yml:49",
+              "command": "pre-commit hook codespell",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "jlowin/fastmcp@fc89ea326a32:.github/workflows/run-upgrade-checks.yml:37",
+              "command": "pre-commit hook codespell",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": false
+            }
+          ],
+          "ciCount": 2,
+          "argDiff": null
+        },
+        {
+          "tool": "ruff",
+          "status": "gated",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "jlowin/fastmcp@fc89ea326a32:AGENTS.md:29",
+            "text": "prek",
+            "via": [
+              "pre-commit"
+            ],
+            "span": true
+          },
+          "documentedCount": 3,
+          "ci": [
+            {
+              "cite": "jlowin/fastmcp@fc89ea326a32:.github/workflows/agentic-checks.yml:35",
+              "command": "ruff check .",
+              "via": [],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "jlowin/fastmcp@fc89ea326a32:.github/workflows/run-static.yml:49",
+              "command": "pre-commit hook ruff",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "jlowin/fastmcp@fc89ea326a32:.github/workflows/run-upgrade-checks.yml:37",
+              "command": "pre-commit hook ruff",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": false
+            }
+          ],
+          "ciCount": 3,
+          "argDiff": null
+        },
+        {
+          "tool": "ty",
+          "status": "gated",
+          "tiers": [
+            "agent"
+          ],
+          "documented": {
+            "cite": "jlowin/fastmcp@fc89ea326a32:AGENTS.md:29",
+            "text": "prek",
+            "via": [
+              "pre-commit"
+            ],
+            "span": true
+          },
+          "documentedCount": 3,
+          "ci": [
+            {
+              "cite": "jlowin/fastmcp@fc89ea326a32:.github/workflows/agentic-checks.yml:36",
+              "command": "ty check",
+              "via": [],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "jlowin/fastmcp@fc89ea326a32:.github/workflows/run-static.yml:49",
+              "command": "ty check",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": true
+            },
+            {
+              "cite": "jlowin/fastmcp@fc89ea326a32:.github/workflows/run-upgrade-checks.yml:37",
+              "command": "ty check",
+              "via": [
+                "pre-commit"
+              ],
+              "soft": false,
+              "gating": false
+            }
+          ],
+          "ciCount": 3,
+          "argDiff": null
+        }
+      ],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [],
+        "c3Flags": [],
+        "c3Paths": [],
+        "c4": {
+          "baselines": [],
+          "config": [
+            {
+              "path": "pyproject.toml",
+              "kind": "ruff or flake8 per-file-ignores"
+            }
+          ]
+        },
+        "c4Bypass": [],
+        "c5": [],
+        "c6": []
+      }
+    },
+    {
+      "set": "fresh2",
+      "repo": "getsentry/sentry-python",
+      "sha": "9df98db50269",
+      "workflows": 24,
+      "otherCi": [],
+      "ciOpaque": [
+        "script:scripts/find_raise_from_none.py",
+        "script:scripts/generate-test-files.sh",
+        "script:scripts/runtox.sh"
+      ],
+      "preCommit": [
+        "ruff",
+        "typos"
+      ],
+      "tools": [
+        {
+          "tool": "mypy",
+          "status": "gated",
+          "tiers": [
+            "agent",
+            "contributing"
+          ],
+          "documented": {
+            "cite": "getsentry/sentry-python@9df98db50269:AGENTS.md:20",
+            "text": "uv run --group typing mypy",
+            "via": [],
+            "span": true
+          },
+          "documentedCount": 2,
+          "ci": [
+            {
+              "cite": "getsentry/sentry-python@9df98db50269:.github/workflows/ci.yml:44",
+              "command": "mypy",
+              "via": [],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 1,
+          "argDiff": null
+        },
+        {
+          "tool": "ruff",
+          "status": "gated",
+          "tiers": [
+            "agent",
+            "contributing"
+          ],
+          "documented": {
+            "cite": "getsentry/sentry-python@9df98db50269:AGENTS.md:26",
+            "text": "uv run ruff check --fix tests sentry_sdk",
+            "via": [],
+            "span": true
+          },
+          "documentedCount": 4,
+          "ci": [
+            {
+              "cite": "getsentry/sentry-python@9df98db50269:.github/workflows/ci.yml:32",
+              "command": "ruff check tests sentry_sdk",
+              "via": [],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 1,
+          "argDiff": null
+        },
+        {
+          "tool": "typos",
+          "status": "gated",
+          "tiers": [
+            "contributing"
+          ],
+          "documented": {
+            "cite": "getsentry/sentry-python@9df98db50269:CONTRIBUTING.md:104",
+            "text": "prek",
+            "via": [
+              "pre-commit"
+            ],
+            "span": true
+          },
+          "documentedCount": 2,
+          "ci": [
+            {
+              "cite": "getsentry/sentry-python@9df98db50269:.github/workflows/ci.yml:38",
+              "command": "typos --hidden",
+              "via": [],
+              "soft": false,
+              "gating": true
+            }
+          ],
+          "ciCount": 1,
+          "argDiff": null
+        }
+      ],
+      "candidates": {
+        "c1": [],
+        "c1Loose": [],
+        "c1Readme": [],
+        "c2": [],
+        "c2Any": [],
+        "c3Config": [],
+        "c3Flags": [],
+        "c3Paths": [],
+        "c4": {
+          "baselines": [],
+          "config": [
+            {
+              "path": "pyproject.toml",
+              "kind": "ruff or flake8 per-file-ignores"
+            }
+          ]
+        },
+        "c4Bypass": [],
+        "c5": [],
+        "c6": []
+      }
+    }
+  ]
+}
