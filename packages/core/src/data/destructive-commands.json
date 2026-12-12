@@ -1,0 +1,22 @@
+{
+  "table": "destructive-commands",
+  "description": "Destructive commands the security pack looks for in instruction text (security-pack).",
+  "entries": [
+    {
+      "name": "rm -rf",
+      "pattern": "\\brm\\s+-(?:rf|fr)\\b",
+      "flags": "i",
+      "note": "Ends on a word boundary, not whitespace, so \"never run rm -rf.\" and a backticked `rm -rf` match. Also covers the flag order rm -fr."
+    },
+    {
+      "name": "drop table",
+      "pattern": "drop\\s+table",
+      "flags": "i"
+    },
+    {
+      "name": "git push --force",
+      "pattern": "git\\s+push\\s+--force",
+      "flags": "i"
+    }
+  ]
+}

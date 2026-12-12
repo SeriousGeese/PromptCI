@@ -10,6 +10,7 @@ import { treeFor } from './repo-tree.js';
 import { scanFencedLines } from './markdown-fences.js';
 import { htmlCommentLines } from './sample-text.js';
 import { UNSCORED_TAG } from './health-score.js';
+import { CI_SERVICE_SYNONYMS_TABLE, compileTablePattern } from './data-tables.js';
 
 /**
  * CI and Workflow Alignment Detector
@@ -864,26 +865,9 @@ type ServiceNeed = {
 const TOOLCHAIN_IMAGE = /^(?:[\w.-]+\/)*(?:python|node|rust|golang|go|ubuntu|debian|alpine|fedora|centos|buildpack-deps|openjdk|eclipse-temurin|gradle|maven|ruby|php|dotnet\/sdk|sdk|swift|denoland\/deno|oven\/bun|ghcr\.io\/astral-sh\/uv|quay\.io\/pypa\/manylinux[\w_]*|rockylinux|archlinux|amazonlinux|pyston)(?::|@|$)/i;
 
 /** Synonyms for a service, read from its key and image (`postgres:18-alpine` gives postgres, postgresql, psql, ...). */
-const SERVICE_SYNONYMS: ReadonlyArray<readonly [RegExp, readonly string[]]> = [
-  [/postgres|postgis|pgvector|timescale/, ['postgres', 'postgresql', 'psql', 'pgvector', 'postgis']],
-  [/mysql|percona/, ['mysql']],
-  [/mariadb/, ['mariadb', 'mysql']],
-  [/redis|valkey/, ['redis', 'valkey']],
-  [/mongo/, ['mongo', 'mongodb']],
-  [/elasticsearch|elastic\//, ['elasticsearch']],
-  [/opensearch/, ['opensearch']],
-  [/rabbitmq/, ['rabbitmq', 'amqp']],
-  [/kafka|redpanda/, ['kafka', 'redpanda']],
-  [/clickhouse/, ['clickhouse']],
-  [/mssql|sql-server|sqlserver/, ['mssql', 'sql server', 'sqlserver']],
-  [/minio/, ['minio', 's3']],
-  [/localstack/, ['localstack']],
-  [/memcached/, ['memcached']],
-  [/cassandra|scylla/, ['cassandra', 'scylla']],
-  [/dind|docker:/, ['docker-in-docker', 'dind']],
-  [/nats/, ['nats']],
-  [/etcd/, ['etcd']],
-];
+const SERVICE_SYNONYMS: ReadonlyArray<readonly [RegExp, readonly string[]]> = CI_SERVICE_SYNONYMS_TABLE.entries.map(
+  (entry) => [compileTablePattern(entry), entry.terms] as const,
+);
 
 /**
  * Any of these in an instruction file says the tests run against Docker. The bare

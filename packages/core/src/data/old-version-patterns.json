@@ -1,0 +1,76 @@
+{
+  "table": "old-version-patterns",
+  "description": "Framework, language and runtime versions old enough that naming one suggests stale instructions (stale-instructions). Each pattern takes an optional v before the number. Patterns are compiled once, with the flags given.",
+  "entries": [
+    {
+      "label": "React 16 or earlier",
+      "pattern": "\\breact\\s+v?1[0-6]\\b",
+      "flags": "gi"
+    },
+    {
+      "label": "Next.js 9 or earlier",
+      "pattern": "\\bnext\\.?js\\s+v?[1-9]\\b",
+      "flags": "gi"
+    },
+    {
+      "label": "Unity 2019 or earlier",
+      "pattern": "\\bunity\\s+v?201[0-9]\\b",
+      "flags": "gi"
+    },
+    {
+      "label": "Angular 9 or earlier",
+      "pattern": "\\bangular\\s+v?[1-9]\\b",
+      "flags": "gi"
+    },
+    {
+      "label": "Vue 2 or earlier",
+      "pattern": "\\bvue\\s+v?[12]\\b",
+      "flags": "gi"
+    },
+    {
+      "label": "Webpack 3 or earlier",
+      "pattern": "\\bwebpack\\s+v?[1-3]\\b",
+      "flags": "gi"
+    },
+    {
+      "label": "Babel 6 or earlier",
+      "pattern": "\\bbabel\\s+v?[1-6]\\b",
+      "flags": "gi"
+    },
+    {
+      "label": "Node.js 16 or earlier",
+      "pattern": "\\bnode(?:\\.js?)?\\s+v?(1[0-6]|[1-9])\\b",
+      "flags": "gi",
+      "note": "BUG-005: Fixed — original pattern required \"node.js\" (with .js); bare \"Node 12\" was missed. Extended range to 16 since Node 14 & 16 are also EOL."
+    },
+    {
+      "label": "TypeScript 3 or earlier",
+      "pattern": "\\btypescript\\s+v?[1-3]\\b",
+      "flags": "gi"
+    },
+    {
+      "label": "Go 1.17 or earlier",
+      "pattern": "\\bgo\\s+v?1\\.(1[0-7]|[0-9])\\b",
+      "flags": "gi",
+      "note": "BUG-005: Added Go — Go 1.17 and earlier pre-date generics (1.18) and are commonly stale."
+    },
+    {
+      "label": "Python 2",
+      "pattern": "\\bpython\\s+v?2\\.",
+      "flags": "gi",
+      "note": "BUG-005: Added Python 2 — Python 2 reached EOL in 2020."
+    },
+    {
+      "label": "Python 3.9 or earlier",
+      "pattern": "\\bpython\\s+v?3\\.[0-9]\\b",
+      "flags": "gi",
+      "note": "BUG-G2: Python 3.9 and earlier are EOL (3.9 EOL Oct 2025, 3.8 Oct 2024, earlier all prior). Catches \"Python 3.6\", \"Python 3.8\", etc. without a 4-digit year."
+    },
+    {
+      "label": ".NET 5 or earlier",
+      "pattern": "\\.NET\\s+v?[1-5]\\b",
+      "flags": "gi",
+      "note": "BUG-005: Added .NET 5 and earlier (non-LTS / EOL versions)."
+    }
+  ]
+}

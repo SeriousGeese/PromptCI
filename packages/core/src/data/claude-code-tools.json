@@ -1,0 +1,222 @@
+{
+  "table": "claude-code-tools",
+  "description": "Tool names a Claude Code subagent's `tools` field may list (subagents-detector). \"current\" names have a row in the Claude Code tools reference (code.claude.com/docs/en/tools-reference). \"legacy\" names were used by older releases (`Task` is a documented alias of `Agent`) and still appear in real configs, so they are accepted silently.",
+  "entries": [
+    {
+      "name": "Agent",
+      "status": "current"
+    },
+    {
+      "name": "Artifact",
+      "status": "current"
+    },
+    {
+      "name": "AskUserQuestion",
+      "status": "current"
+    },
+    {
+      "name": "Bash",
+      "status": "current"
+    },
+    {
+      "name": "CronCreate",
+      "status": "current"
+    },
+    {
+      "name": "CronDelete",
+      "status": "current"
+    },
+    {
+      "name": "CronList",
+      "status": "current"
+    },
+    {
+      "name": "Edit",
+      "status": "current"
+    },
+    {
+      "name": "EndConversation",
+      "status": "current"
+    },
+    {
+      "name": "EnterPlanMode",
+      "status": "current"
+    },
+    {
+      "name": "EnterWorktree",
+      "status": "current"
+    },
+    {
+      "name": "ExitPlanMode",
+      "status": "current"
+    },
+    {
+      "name": "ExitWorktree",
+      "status": "current"
+    },
+    {
+      "name": "Glob",
+      "status": "current"
+    },
+    {
+      "name": "Grep",
+      "status": "current"
+    },
+    {
+      "name": "ListAgents",
+      "status": "current"
+    },
+    {
+      "name": "ListMcpResourcesTool",
+      "status": "current"
+    },
+    {
+      "name": "LSP",
+      "status": "current"
+    },
+    {
+      "name": "Monitor",
+      "status": "current"
+    },
+    {
+      "name": "NotebookEdit",
+      "status": "current"
+    },
+    {
+      "name": "PowerShell",
+      "status": "current"
+    },
+    {
+      "name": "PushNotification",
+      "status": "current"
+    },
+    {
+      "name": "Read",
+      "status": "current"
+    },
+    {
+      "name": "ReadMcpResourceTool",
+      "status": "current"
+    },
+    {
+      "name": "RemoteTrigger",
+      "status": "current"
+    },
+    {
+      "name": "ReportFindings",
+      "status": "current"
+    },
+    {
+      "name": "ScheduleWakeup",
+      "status": "current"
+    },
+    {
+      "name": "SendFeedback",
+      "status": "current"
+    },
+    {
+      "name": "SendMessage",
+      "status": "current"
+    },
+    {
+      "name": "SendUserFile",
+      "status": "current"
+    },
+    {
+      "name": "ShareOnboardingGuide",
+      "status": "current"
+    },
+    {
+      "name": "Skill",
+      "status": "current"
+    },
+    {
+      "name": "SubagentHandback",
+      "status": "current"
+    },
+    {
+      "name": "TaskCreate",
+      "status": "current"
+    },
+    {
+      "name": "TaskGet",
+      "status": "current"
+    },
+    {
+      "name": "TaskList",
+      "status": "current"
+    },
+    {
+      "name": "TaskOutput",
+      "status": "current"
+    },
+    {
+      "name": "TaskStop",
+      "status": "current"
+    },
+    {
+      "name": "TaskUpdate",
+      "status": "current"
+    },
+    {
+      "name": "TodoWrite",
+      "status": "current"
+    },
+    {
+      "name": "ToolSearch",
+      "status": "current"
+    },
+    {
+      "name": "WaitForMcpServers",
+      "status": "current"
+    },
+    {
+      "name": "WebFetch",
+      "status": "current"
+    },
+    {
+      "name": "WebSearch",
+      "status": "current"
+    },
+    {
+      "name": "Workflow",
+      "status": "current"
+    },
+    {
+      "name": "Write",
+      "status": "current"
+    },
+    {
+      "name": "Task",
+      "status": "legacy"
+    },
+    {
+      "name": "BashOutput",
+      "status": "legacy"
+    },
+    {
+      "name": "KillBash",
+      "status": "legacy"
+    },
+    {
+      "name": "KillShell",
+      "status": "legacy"
+    },
+    {
+      "name": "LS",
+      "status": "legacy"
+    },
+    {
+      "name": "MultiEdit",
+      "status": "legacy"
+    },
+    {
+      "name": "NotebookRead",
+      "status": "legacy"
+    },
+    {
+      "name": "SlashCommand",
+      "status": "legacy"
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "table": "competing-technologies",
+  "description": "Mutually exclusive technology or convention pairs (conflicts): when instruction files recommend both terms of a pair for the same dimension, an agent cannot tell which to follow. Terms are lower case.",
+  "entries": [
+    {
+      "termA": "kebab-case",
+      "termB": "camelcase",
+      "dimension": "file naming convention",
+      "note": "B1 — naming conventions"
+    },
+    {
+      "termA": "kebab-case",
+      "termB": "pascalcase",
+      "dimension": "file naming convention"
+    },
+    {
+      "termA": "camelcase",
+      "termB": "pascalcase",
+      "dimension": "file naming convention"
+    },
+    {
+      "termA": "ef core",
+      "termB": "dapper",
+      "dimension": "data access library",
+      "note": "B2 — ORM / data-access"
+    },
+    {
+      "termA": "entity framework",
+      "termB": "dapper",
+      "dimension": "data access library",
+      "note": "'Entity Framework Core' / 'Entity Framework' are how instructions often spell it"
+    },
+    {
+      "termA": "redux",
+      "termB": "zustand",
+      "dimension": "state management library",
+      "note": "B2 — state management"
+    },
+    {
+      "termA": "redux",
+      "termB": "mobx",
+      "dimension": "state management library"
+    },
+    {
+      "termA": "pip",
+      "termB": "poetry",
+      "dimension": "Python package manager",
+      "note": "B2 — Python package manager"
+    },
+    {
+      "termA": "named exports",
+      "termB": "default exports",
+      "dimension": "module export style",
+      "note": "B3 — Next.js routing: retired (#187). The Pages Router and App Router coexist by design, so recommending one for existing routes and the other for new ones is not a conflict. B5 — export style"
+    },
+    {
+      "termA": "coroutine",
+      "termB": "unitask",
+      "dimension": "Unity async pattern",
+      "note": "B6 — Unity async patterns (singular and plural — instruction files usually use plural)"
+    },
+    {
+      "termA": "coroutine",
+      "termB": "async/await",
+      "dimension": "Unity async pattern"
+    },
+    {
+      "termA": "coroutines",
+      "termB": "unitask",
+      "dimension": "Unity async pattern"
+    },
+    {
+      "termA": "coroutines",
+      "termB": "async/await",
+      "dimension": "Unity async pattern"
+    },
+    {
+      "termA": "unit tests only",
+      "termB": "integration suite",
+      "dimension": "test scope",
+      "note": "BUG-006: test scope — \"unit tests only\" vs \"full integration suite\" are opposing instructions"
+    },
+    {
+      "termA": "unit tests only",
+      "termB": "full test suite",
+      "dimension": "test scope"
+    },
+    {
+      "termA": "lightweight unit tests",
+      "termB": "integration suite",
+      "dimension": "test scope"
+    },
+    {
+      "termA": "cobra",
+      "termB": "urfave",
+      "dimension": "Go CLI framework",
+      "note": "BUG-003: CLI framework pairs"
+    },
+    {
+      "termA": "gorm",
+      "termB": "sqlx",
+      "dimension": "Go data-access library",
+      "note": "BUG-003: Go ORM/data-access pairs"
+    }
+  ]
+}

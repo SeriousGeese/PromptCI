@@ -23,6 +23,7 @@ import micromatch from 'micromatch';
 import { listFiles, resolveReadableWithinRoot, resolveWithinRoot } from './ai-config.js';
 import { MAX_FILE_SIZE } from './scanner.js';
 import type { RepoContext } from './repo-context.js';
+import { BIN_PROVIDERS_TABLE } from './data-tables.js';
 
 export type WorkspaceManifest = {
   /** Repo-relative POSIX directory of the package ('.' = repo root). */
@@ -69,44 +70,9 @@ const DEPENDENCY_BLOCKS = ['dependencies', 'devDependencies', 'peerDependencies'
  * migrate` is valid when `prisma` is a dependency somewhere in the workspace —
  * and a missing script when nothing installs it.
  */
-const BIN_PROVIDERS: Readonly<Record<string, readonly string[]>> = {
-  // compilers / bundlers / transpilers
-  tsc: ['typescript'], tsserver: ['typescript'], tsx: ['tsx'], 'ts-node': ['ts-node'],
-  tsup: ['tsup'], 'tsc-alias': ['tsc-alias'], 'vue-tsc': ['vue-tsc'], esbuild: ['esbuild'],
-  rollup: ['rollup'], webpack: ['webpack-cli', 'webpack'], vite: ['vite'], swc: ['@swc/cli'],
-  babel: ['@babel/cli'], parcel: ['parcel'], rspack: ['@rspack/cli'], unbuild: ['unbuild'],
-  bunchee: ['bunchee'],
-  // lint / format / type tools
-  eslint: ['eslint'], prettier: ['prettier'], biome: ['@biomejs/biome'], oxlint: ['oxlint'],
-  stylelint: ['stylelint'], knip: ['knip'], depcheck: ['depcheck'], madge: ['madge'],
-  commitlint: ['@commitlint/cli'], 'svelte-check': ['svelte-check'], typedoc: ['typedoc'],
-  'size-limit': ['size-limit'],
-  // test runners
-  vitest: ['vitest'], jest: ['jest'], mocha: ['mocha'], ava: ['ava'],
-  playwright: ['@playwright/test', 'playwright'], cypress: ['cypress'],
-  storybook: ['storybook', '@storybook/cli'], msw: ['msw'],
-  // monorepo / release
-  turbo: ['turbo'], nx: ['nx'], lerna: ['lerna'], changeset: ['@changesets/cli'],
-  'semantic-release': ['semantic-release'], husky: ['husky'], 'lint-staged': ['lint-staged'],
-  // frameworks
-  next: ['next'], nuxt: ['nuxt'], nuxi: ['nuxt', 'nuxi'], astro: ['astro'], remix: ['@remix-run/dev'],
-  expo: ['expo'], eas: ['eas-cli'], 'react-native': ['react-native'], ng: ['@angular/cli'],
-  nest: ['@nestjs/cli'], gatsby: ['gatsby'], docusaurus: ['@docusaurus/core'], vitepress: ['vitepress'],
-  tauri: ['@tauri-apps/cli'], electron: ['electron'], 'electron-builder': ['electron-builder'],
-  sanity: ['sanity', '@sanity/cli'], strapi: ['@strapi/strapi'],
-  // data / infra / deploy
-  prisma: ['prisma'], 'drizzle-kit': ['drizzle-kit'], knex: ['knex'], typeorm: ['typeorm'],
-  sequelize: ['sequelize-cli'], supabase: ['supabase'], wrangler: ['wrangler'], vercel: ['vercel'],
-  netlify: ['netlify-cli'], firebase: ['firebase-tools'], sst: ['sst'], cdk: ['aws-cdk'],
-  serverless: ['serverless'],
-  // process / shell helpers
-  nodemon: ['nodemon'], concurrently: ['concurrently'], 'cross-env': ['cross-env'], rimraf: ['rimraf'],
-  dotenv: ['dotenv-cli', 'dotenv'], 'npm-run-all': ['npm-run-all', 'npm-run-all2'],
-  'run-s': ['npm-run-all', 'npm-run-all2'], 'run-p': ['npm-run-all', 'npm-run-all2'],
-  // css / codegen
-  tailwindcss: ['tailwindcss', '@tailwindcss/cli'], postcss: ['postcss-cli'],
-  'graphql-codegen': ['@graphql-codegen/cli'], 'openapi-typescript': ['openapi-typescript'],
-};
+const BIN_PROVIDERS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
+  BIN_PROVIDERS_TABLE.entries.map((entry) => [entry.bin, entry.packages]),
+);
 
 // ── Discovery (async; called once while building the RepoContext) ─────────────
 

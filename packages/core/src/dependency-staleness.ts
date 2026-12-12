@@ -46,6 +46,12 @@ import type { WorkspaceManifest } from './workspace-manifests.js';
 import { MAX_FILE_SIZE } from './scanner.js';
 import { treeFor } from './repo-tree.js';
 import type { RepoTree } from './repo-tree.js';
+import {
+  ALIAS_LIKE_IMPORT_NAMES_TABLE,
+  DEPRECATED_PACKAGES_TABLE,
+  PLACEHOLDER_PACKAGE_NAMES_TABLE,
+  PLACEHOLDER_PACKAGE_SCOPES_TABLE,
+} from './data-tables.js';
 
 // ── Name filters ──────────────────────────────────────────────────────────────
 
@@ -63,33 +69,16 @@ const WELL_KNOWN_CLIS: ReadonlySet<string> = new Set([
   'npm', 'pnpm', 'yarn', 'npx', 'bun', 'bunx', 'deno', 'node', 'corepack', 'nvm', 'fnm', 'volta', 'git',
 ]);
 
-const PLACEHOLDER_NAMES: ReadonlySet<string> = new Set([
-  'package', 'package-name', 'pkg', 'name', 'module', 'module-name', 'lib', 'library', 'dependency', 'dep',
-  'foo', 'bar', 'baz', 'example', 'sample', 'x', 'y', 'z', 'a', 'b', 'c', 'my-package', 'my-lib', 'my-app',
-  'some-package', 'some-lib', 'your-package', 'package-a', 'package-b', 'new-package', 'new-dependency',
-]);
+const PLACEHOLDER_NAMES: ReadonlySet<string> = new Set(PLACEHOLDER_PACKAGE_NAMES_TABLE.entries);
 const PLACEHOLDER_PREFIX_RE = /^(?:your|my|some|example|sample|foo|bar|baz|pkg|package)(?:-|$)/;
-const PLACEHOLDER_SCOPES: ReadonlySet<string> = new Set([
-  'scope', 'your-scope', 'my-scope', 'org', 'your-org', 'my-org', 'yourorg', 'myorg', 'company', 'your-company',
-  'acme', 'example', 'project', 'repo', 'workspace', 'name', 'user', 'username', 'namespace', 'team', 'monorepo',
-  'scope-name', 'org-name', 'your-username',
-]);
+const PLACEHOLDER_SCOPES: ReadonlySet<string> = new Set(PLACEHOLDER_PACKAGE_SCOPES_TABLE.entries);
 
 /**
  * Words that are almost always a path alias or a local directory when they
  * appear as an import's first segment (`import x from 'components/Button'`),
  * not a package.
  */
-const ALIAS_LIKE_NAMES: ReadonlySet<string> = new Set([
-  'src', 'app', 'lib', 'libs', 'components', 'component', 'utils', 'util', 'hooks', 'types', 'config', 'styles',
-  'assets', 'public', 'test', 'tests', 'shared', 'common', 'core', 'store', 'stores', 'services', 'service',
-  'pages', 'features', 'modules', 'server', 'client', 'api', 'db', 'models', 'helpers', 'constants', 'context',
-  'contexts', 'layouts', 'routes', 'views', 'data', 'mocks', 'fixtures', 'schemas', 'icons', 'images', 'ui',
-  'actions', 'reducers', 'providers', 'middleware', 'controllers', 'entities', 'domain',
-  // Words that read as a package but name a dependency group or an adjective.
-  'dev', 'prod', 'optional', 'peer', 'build', 'lint', 'main', 'default', 'latest', 'local', 'root', 'runtime',
-  'required', 'direct', 'transitive', 'external', 'internal', 'vendor',
-]);
+const ALIAS_LIKE_NAMES: ReadonlySet<string> = new Set(ALIAS_LIKE_IMPORT_NAMES_TABLE.entries);
 
 /**
  * A line that tells the reader NOT to use something, or narrates moving away
@@ -114,44 +103,10 @@ type DeprecatedPackage = {
   command: boolean;
 };
 
-const DEPRECATED_PACKAGES: Readonly<Record<string, DeprecatedPackage>> = {
-  moment: {
-    status: 'is a legacy project in maintenance mode',
-    replacement: 'date-fns, Luxon, Day.js, or the Temporal API',
-    distinctive: true,
-    command: false,
-  },
-  request: {
-    status: 'was deprecated by its maintainers in 2020',
-    replacement: 'the built-in fetch, undici, got, or axios',
-    distinctive: false,
-    command: false,
-  },
-  tslint: {
-    status: 'was deprecated in favor of ESLint',
-    replacement: 'ESLint with typescript-eslint',
-    distinctive: true,
-    command: true,
-  },
-  'node-sass': {
-    status: 'is deprecated (LibSass is deprecated; maintained best-effort, no new features)',
-    replacement: 'sass (Dart Sass)',
-    distinctive: true,
-    command: true,
-  },
-  'react-scripts': {
-    status: 'belongs to Create React App, which the React team has deprecated',
-    replacement: 'Vite, Next.js, or another maintained React toolchain',
-    distinctive: true,
-    command: true,
-  },
-  enzyme: {
-    status: 'is unmaintained and has no official adapter for current React versions',
-    replacement: '@testing-library/react',
-    distinctive: true,
-    command: false,
-  },
-};
+/** The deprecated-packages table (data/deprecated-packages.json), by package name. */
+const DEPRECATED_PACKAGES: Readonly<Record<string, DeprecatedPackage>> = Object.fromEntries(
+  DEPRECATED_PACKAGES_TABLE.entries.map(({ name, status, replacement, distinctive, command }) => [name, { status, replacement, distinctive, command }]),
+);
 
 // ── Mention extraction ────────────────────────────────────────────────────────
 

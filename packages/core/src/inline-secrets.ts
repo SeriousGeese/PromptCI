@@ -38,6 +38,7 @@ import { shortHash } from './ai-config.js';
 import { fileIdPath } from './finding-id.js';
 import { forwardIndexOf, lineNumberIndex } from './linear-text.js';
 import { treeFor } from './repo-tree.js';
+import { PLACEHOLDER_PASSWORDS_TABLE, SECRET_SHAPES_TABLE, compileTablePattern } from './data-tables.js';
 import * as path from 'node:path';
 
 /** The agent config files read besides the scanned instruction files; all are shared through git. */
@@ -113,13 +114,7 @@ function isServiceRoleJwt(m: RegExpMatchArray): boolean {
 }
 
 /** Passwords documentation and compose files use for a stand-in, compared in lower case without trailing digits. */
-const PLACEHOLDER_PASSWORDS = new Set([
-  'password', 'passwd', 'pass', 'pwd', 'secret', 'changeme', 'change-me', 'change_me', 'admin', 'root', 'postgres', 'mysql',
-  'mongo', 'mongodb', 'test', 'testing', 'example', 'demo', 'dev', 'user', 'username', 'mypassword', 'yourpassword',
-  'userpass', 'qwerty', 'letmein', 'redacted', 'hunter', 'supersecret', 'secretpassword', 'dbpassword', 'db_password',
-  'database', 'default', 'foobar', 'foo', 'bar', 'secure', 'securepassword', 'strongpassword', 'mysecretpassword', 'p4ssw0rd',
-  's3cret', 'token', 'key', 'apikey', 'host', 'localhost',
-]);
+const PLACEHOLDER_PASSWORDS = new Set(PLACEHOLDER_PASSWORDS_TABLE.entries);
 /** A word a hand-written password carries and an issued one almost never does (`s3cretP4ss`, `dbpass-clear`). */
 const PLACEHOLDER_WORD_RE = /pass|secret|s3cret|hunter|pwd|test|demo|admin|change|sample|dummy|fake|temp|replace|insert|todo|here|abc123/i;
 /** An ALL_CAPS_SNAKE value (`REPLACE_ME_NOW`) names a slot to fill; an issued password is not written that way. */
@@ -143,54 +138,45 @@ function isRealConnectionString(m: RegExpMatchArray): boolean {
   return !LOCAL_HOST_RE.test(host);
 }
 
-/** Shapes from gitleaks' default config (config/gitleaks.toml), narrowed to live credentials. */
-export const SECRET_SHAPES: readonly SecretShape[] = [
-  { kind: 'AWS access key ID', re: /\b(?:AKIA|ASIA)[A-Z2-7]{16}\b/g, prefix: 4, minDistinct: MIN_DISTINCT_CHARS_AWS },
-  { kind: 'GitHub token', re: /\bgh[pousr]_[A-Za-z0-9]{36}\b/g, prefix: 4 },
-  { kind: 'GitHub fine-grained token', re: /\bgithub_pat_\w{82}\b/g, prefix: 11 },
-  { kind: 'GitLab personal access token', re: /\bglpat-[\w-]{20}\b/g, prefix: 6 },
-  { kind: 'Slack token', re: /\bxox[bpae]-\d{10,13}-\d{10,13}[A-Za-z0-9-]{20,80}/g, prefix: 5 },
-  { kind: 'Stripe live key', re: /\b(?:sk|rk)_live_[A-Za-z0-9]{20,99}\b/g, prefix: 8 },
-  { kind: 'Anthropic API key', re: /\bsk-ant-(?:api03|admin01)-[\w-]{93}AA(?![\w-])/g, prefix: (t) => (t.startsWith('sk-ant-admin01-') ? 15 : 13) },
-  { kind: 'OpenAI API key', re: /\bsk-(?:(?:proj|svcacct|admin)-)?[\w-]{20,200}T3BlbkFJ[\w-]{20,200}/g, prefix: (t) => /^sk-(?:(?:proj|svcacct|admin)-)?/.exec(t)![0].length },
-  // Marker-less OpenAI keys (`sk-proj-`, `sk-svcacct-`). No vendor or gitleaks source gives this shape:
-  // the 100 to 200 base64url range is unverified and chosen for precision (a real key is about 150 to
-  // 170 characters; the T3BlbkFJ shape above covers the older ones). Same kind, so one key is one hit.
-  { kind: 'OpenAI API key', re: /\bsk-(?:proj|svcacct)-[A-Za-z0-9_-]{100,200}(?![\w-])/g, prefix: (t) => (t.startsWith('sk-proj-') ? 8 : 11) },
-  // OpenRouter: sk-or-v1- and 64 hex characters (trufflehog pkg/detectors/openrouter/openrouter.go:
-  // \b(sk-or-v1-[0-9a-f]{64})\b). Gitleaks has no OpenRouter rule.
-  { kind: 'OpenRouter API key', re: /\bsk-or-v1-[a-f0-9]{64}\b/g, prefix: 9, minDistinct: 10 },
-  // Groq: gsk_ and 52 alphanumerics (trufflehog pkg/detectors/groq/groq.go: \b(gsk_[a-zA-Z0-9]{52})\b).
-  // Gitleaks has no Groq rule.
-  { kind: 'Groq API key', re: /\bgsk_[A-Za-z0-9]{52}\b/g, prefix: 4 },
-  // Supabase secret API key: sb_secret_ and base64url. The Supabase API keys docs give the prefix only; the
-  // 22 to 48 range is unverified, bracketing the 31 characters of the Supabase CLI's own default key. That
-  // published local key is skipped (SUPABASE_DEMO_SECRET_KEY).
-  { kind: 'Supabase secret key', re: /\bsb_secret_[A-Za-z0-9_-]{22,48}(?![\w-])/g, prefix: 10, accept: (m) => m[0] !== SUPABASE_DEMO_SECRET_KEY },
-  // Supabase service_role JWT: a three-part JWT whose payload carries role service_role (Supabase API keys docs: service_role is a JWT; the role claim is read from the payload).
-  {
-    kind: 'Supabase service_role JWT',
-    re: /(?<![\w-])eyJ[A-Za-z0-9_-]{10,1500}\.eyJ[A-Za-z0-9_-]{10,3000}\.[A-Za-z0-9_-]{20,1000}(?![\w-])/g,
+/**
+ * What a shape needs besides its table row (data/secret-shapes.json), by the row's id: a prefix
+ * that varies with the token, or a test or redaction that reads the match.
+ */
+const SHAPE_HOOKS: Readonly<Record<string, Partial<Pick<SecretShape, 'prefix' | 'secretOf' | 'accept' | 'show'>>>> = {
+  'anthropic-api-key': { prefix: (t) => (t.startsWith('sk-ant-admin01-') ? 15 : 13) },
+  'openai-api-key': { prefix: (t) => /^sk-(?:(?:proj|svcacct|admin)-)?/.exec(t)![0].length },
+  'openai-api-key-markerless': { prefix: (t) => (t.startsWith('sk-proj-') ? 8 : 11) },
+  // The published key of a local Supabase stack is not a leak.
+  'supabase-secret-key': { accept: (m) => m[0] !== SUPABASE_DEMO_SECRET_KEY },
+  'supabase-service-role-jwt': {
     prefix: (t) => t.lastIndexOf('.') + 1,
     accept: isServiceRoleJwt,
     show: (m) => redact(m[0], 3),
   },
-  // Database connection string with a password: the scheme://user:password@host URI form
-  // (Neon and MongoDB Atlas docs show it with stand-in values, which must not fire). Skipped when the password is a stand-in or the host local.
-  {
-    kind: 'connection string with a password',
-    re: /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?):\/\/[^\s:@/'"<>`]{1,64}:([^\s@/'"<>`]{3,128})@([A-Za-z0-9.-]{1,255})/g,
-    prefix: 0,
-    minDistinct: 5,
+  'connection-string-password': {
     secretOf: (m) => m[1]!,
     accept: isRealConnectionString,
     show: (m) => `${m[0].slice(0, m[0].indexOf(':', m[0].indexOf('://') + 3))}:… (password of ${m[1]!.length} characters)`,
   },
-  { kind: 'Google API key', re: /\bAIza[\w-]{35}(?![\w-])/g, prefix: 4 },
-  { kind: 'npm access token', re: /\bnpm_[A-Za-z0-9]{36}\b/g, prefix: 4 },
-  { kind: 'Hugging Face token', re: /\bhf_[A-Za-z]{34}\b/g, prefix: 3 },
-  { kind: 'SendGrid API key', re: /\bSG\.[\w-]{22}\.[\w-]{43}(?![\w-])/g, prefix: 3 },
-];
+};
+
+/**
+ * Shapes from gitleaks' default config (config/gitleaks.toml), narrowed to live credentials: the
+ * secret-shapes table, each row compiled and joined with its hooks. A row from another source
+ * cites it in its note.
+ */
+export const SECRET_SHAPES: readonly SecretShape[] = SECRET_SHAPES_TABLE.entries.map((entry) => {
+  const hooks = Object.hasOwn(SHAPE_HOOKS, entry.id) ? SHAPE_HOOKS[entry.id]! : {};
+  return {
+    kind: entry.kind,
+    re: compileTablePattern(entry),
+    prefix: hooks.prefix ?? entry.prefix ?? 0,
+    ...(entry.minDistinct !== undefined ? { minDistinct: entry.minDistinct } : {}),
+    ...(hooks.secretOf ? { secretOf: hooks.secretOf } : {}),
+    ...(hooks.accept ? { accept: hooks.accept } : {}),
+    ...(hooks.show ? { show: hooks.show } : {}),
+  };
+});
 
 /** Text a made-up stand-in carries: AWS's own documentation key ends in EXAMPLE. */
 const MADE_UP_RE = /example|x{4}|your|dummy|fake|sample|placeholder|redacted|0123456|123456789|abcdefgh|(.)\1{5}/i;

@@ -26,80 +26,10 @@ import { inSpans } from './sentences.js';
 import { isRule, sentenceRoles, type RoleLayer, type RoledSentence } from './sentence-roles.js';
 import { sectionIdPath } from './finding-id.js';
 import { UNSCORED_TAG } from './health-score.js';
+import { VAGUE_PHRASES_TABLE } from './data-tables.js';
 
-const VAGUE_PHRASES = [
-  'write clean code',
-  'write clean',         // catches "write clean Go code", "write clean Python code", etc.
-  'use best practices',
-  'make it production ready',
-  'production ready',       // no-hyphen variant: "keep it production ready"
-  'production-ready',
-  'be careful',
-  'do the right thing',
-  'follow good patterns',
-  'write good tests',
-  'keep it simple',
-  'keep things simple',
-  'best practices',           // catches "Follow best practices" (no "use" prefix)
-  'production-quality',       // "Write production-quality code"
-  'production quality',       // variant without hyphen
-  'follow best practices',    // explicit form
-  'idiomatic code',           // "write idiomatic code"
-  'make sure everything works',
-  'ensure quality',
-  'write quality code',
-  'industry standards',
-  'generally accepted',
-  // BUG-006: Software-quality buzzwords that are non-actionable in agent context
-  'solid principles',         // "follow SOLID principles throughout"
-  'follow solid',             // short form catch
-  'self-documenting',         // "Good code is self-documenting"
-  'make it maintainable',     // "Make it maintainable"
-  'clean maintainable',       // "clean, maintainable code"
-  'good engineering',         // "good engineering practices"
-  // BUG-J1: Formal engineering jargon that sounds specific but provides no actionable constraint
-  'clean architecture',       // "use clean architecture" — no concrete layer rules given
-  'maintainable code',        // "write maintainable code" — what makes it maintainable?
-  'readable code',            // "write readable code" — no concrete readability rules
-  'high-quality code',        // "produce high-quality code" — what quality metric?
-  'high quality code',        // variant without hyphen
-  'follow industry standards', // "follow industry standards" — which standard?
-  // BUG-004 (eval): Language-paradigm platitudes — sound like guidance but provide no
-  // actionable constraint. Previously caught by a broader "idiomatic" trigger that was
-  // narrowed in BUG-010, causing a regression for "write idiomatic Elixir code".
-  'functional programming principles',  // "Follow functional programming principles"
-  'write idiomatic',                    // "write idiomatic Elixir/Python/Rust code"
-  // BUG-003: Subjective UI/UX language — not actionable without concrete criteria
-  'polished and professional',    // "UI looks polished and professional"
-  'looks polished',
-  'feel smooth and native',       // "feel smooth and native"
-  'smooth and native',
-  'feels native',
-  'feel native',
-  'feel smooth',
-  'accessible and usable',        // "accessible and usable by keyboard and screen reader users"
-  'provide good defaults',        // "Provide good defaults"
-  'great user experience',
-  'good user experience',
-  'seamless experience',
-  'intuitive interface',
-  'user-friendly',
-  'easy to use',
-  'delightful',
-  // BUG-J2: Additional subjective UI quality adjectives
-  'looks good',               // "the UI should look good"
-  'visually appealing',       // "make it visually appealing"
-  'native feel',              // "aim for a native feel"
-  // BUG-003: Language-paradigm vague directives that don't specify concrete rules
-  'follow go best practices', // "Follow Go best practices for idiomatic code"
-  'follow rust best practices',
-  'follow python best practices',
-  'idiomatic go',             // "write idiomatic Go code"
-  'idiomatic rust',
-  'idiomatic python',
-  'idiomatic elixir',
-  'idiomatic typescript',
-];
+/** The vague-phrases table (data/vague-phrases.json), in table order. */
+const VAGUE_PHRASES = VAGUE_PHRASES_TABLE.entries.map((entry) => entry.phrase);
 
 /**
  * Minimum surrounding context required to flag a vague phrase.
@@ -136,23 +66,9 @@ const ALL_VAGUE_PHRASES = expandHyphenVariants(VAGUE_PHRASES);
  * phrases stay `info` (0.75). Listed in the post-hyphen-expansion form so the
  * no-hyphen twins ("production ready" ↔ "production-ready") both qualify.
  */
-const HIGH_SIGNAL_PHRASES = new Set<string>([
-  'write clean code',
-  'write clean',
-  'use best practices',
-  'best practices',
-  'follow best practices',
-  'make it production ready',
-  'production ready',
-  'production-ready',
-  'production quality',
-  'production-quality',
-  'be careful',
-  'solid principles',
-  'follow solid',
-  'clean architecture',
-  'make it maintainable',
-]);
+const HIGH_SIGNAL_PHRASES = new Set<string>(
+  VAGUE_PHRASES_TABLE.entries.filter((entry) => entry.signal === 'high').map((entry) => entry.phrase),
+);
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

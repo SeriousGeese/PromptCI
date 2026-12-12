@@ -27,6 +27,7 @@ import { isOnDemandFileType } from './types.js';
 import { UNSCORED_TAG } from './health-score.js';
 import { isReleaseFact, numberInSamePhrase } from './version-mention.js';
 import { isRule, sentenceRoles, type RoledSentence } from './sentence-roles.js';
+import { COMPETING_TECHNOLOGIES_TABLE } from './data-tables.js';
 
 /**
  * #270: why two files that disagree are not a contradiction one agent sees, or
@@ -1833,38 +1834,7 @@ interface CompetingPairDef {
  * BUG-B5: export style
  * BUG-B6: Unity async patterns
  */
-const COMPETING_PAIRS: CompetingPairDef[] = [
-  // B1 — naming conventions
-  { termA: 'kebab-case', termB: 'camelcase', dimension: 'file naming convention' },
-  { termA: 'kebab-case', termB: 'pascalcase', dimension: 'file naming convention' },
-  { termA: 'camelcase', termB: 'pascalcase', dimension: 'file naming convention' },
-  // B2 — ORM / data-access
-  { termA: 'ef core', termB: 'dapper', dimension: 'data access library' },
-  // 'Entity Framework Core' / 'Entity Framework' are how instructions often spell it
-  { termA: 'entity framework', termB: 'dapper', dimension: 'data access library' },
-  // B2 — state management
-  { termA: 'redux', termB: 'zustand', dimension: 'state management library' },
-  { termA: 'redux', termB: 'mobx', dimension: 'state management library' },
-  // B2 — Python package manager
-  { termA: 'pip', termB: 'poetry', dimension: 'Python package manager' },
-  // B3 — Next.js routing: retired (#187). The Pages Router and App Router coexist by design, so
-  // recommending one for existing routes and the other for new ones is not a conflict.
-  // B5 — export style
-  { termA: 'named exports', termB: 'default exports', dimension: 'module export style' },
-  // B6 — Unity async patterns (singular and plural — instruction files usually use plural)
-  { termA: 'coroutine', termB: 'unitask', dimension: 'Unity async pattern' },
-  { termA: 'coroutine', termB: 'async/await', dimension: 'Unity async pattern' },
-  { termA: 'coroutines', termB: 'unitask', dimension: 'Unity async pattern' },
-  { termA: 'coroutines', termB: 'async/await', dimension: 'Unity async pattern' },
-  // BUG-006: test scope — "unit tests only" vs "full integration suite" are opposing instructions
-  { termA: 'unit tests only', termB: 'integration suite', dimension: 'test scope' },
-  { termA: 'unit tests only', termB: 'full test suite', dimension: 'test scope' },
-  { termA: 'lightweight unit tests', termB: 'integration suite', dimension: 'test scope' },
-  // BUG-003: CLI framework pairs
-  { termA: 'cobra', termB: 'urfave', dimension: 'Go CLI framework' },
-  // BUG-003: Go ORM/data-access pairs
-  { termA: 'gorm', termB: 'sqlx', dimension: 'Go data-access library' },
-];
+const COMPETING_PAIRS: readonly CompetingPairDef[] = COMPETING_TECHNOLOGIES_TABLE.entries;
 
 /**
  * #412: how a file mentions a competing term, read sentence by sentence through the sentence-role

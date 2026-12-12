@@ -1,0 +1,538 @@
+{
+  "table": "bin-providers",
+  "description": "Common JS/TS tool binaries and the packages that install them (workspace-manifests). A bare `pnpm <bin>` or `yarn <bin>` runs the installed binary, so it is valid when one of the packages is a dependency somewhere in the workspace.",
+  "entries": [
+    {
+      "bin": "tsc",
+      "packages": [
+        "typescript"
+      ]
+    },
+    {
+      "bin": "tsserver",
+      "packages": [
+        "typescript"
+      ]
+    },
+    {
+      "bin": "tsx",
+      "packages": [
+        "tsx"
+      ]
+    },
+    {
+      "bin": "ts-node",
+      "packages": [
+        "ts-node"
+      ]
+    },
+    {
+      "bin": "tsup",
+      "packages": [
+        "tsup"
+      ]
+    },
+    {
+      "bin": "tsc-alias",
+      "packages": [
+        "tsc-alias"
+      ]
+    },
+    {
+      "bin": "vue-tsc",
+      "packages": [
+        "vue-tsc"
+      ]
+    },
+    {
+      "bin": "esbuild",
+      "packages": [
+        "esbuild"
+      ]
+    },
+    {
+      "bin": "rollup",
+      "packages": [
+        "rollup"
+      ]
+    },
+    {
+      "bin": "webpack",
+      "packages": [
+        "webpack-cli",
+        "webpack"
+      ]
+    },
+    {
+      "bin": "vite",
+      "packages": [
+        "vite"
+      ]
+    },
+    {
+      "bin": "swc",
+      "packages": [
+        "@swc/cli"
+      ]
+    },
+    {
+      "bin": "babel",
+      "packages": [
+        "@babel/cli"
+      ]
+    },
+    {
+      "bin": "parcel",
+      "packages": [
+        "parcel"
+      ]
+    },
+    {
+      "bin": "rspack",
+      "packages": [
+        "@rspack/cli"
+      ]
+    },
+    {
+      "bin": "unbuild",
+      "packages": [
+        "unbuild"
+      ]
+    },
+    {
+      "bin": "bunchee",
+      "packages": [
+        "bunchee"
+      ]
+    },
+    {
+      "bin": "eslint",
+      "packages": [
+        "eslint"
+      ]
+    },
+    {
+      "bin": "prettier",
+      "packages": [
+        "prettier"
+      ]
+    },
+    {
+      "bin": "biome",
+      "packages": [
+        "@biomejs/biome"
+      ]
+    },
+    {
+      "bin": "oxlint",
+      "packages": [
+        "oxlint"
+      ]
+    },
+    {
+      "bin": "stylelint",
+      "packages": [
+        "stylelint"
+      ]
+    },
+    {
+      "bin": "knip",
+      "packages": [
+        "knip"
+      ]
+    },
+    {
+      "bin": "depcheck",
+      "packages": [
+        "depcheck"
+      ]
+    },
+    {
+      "bin": "madge",
+      "packages": [
+        "madge"
+      ]
+    },
+    {
+      "bin": "commitlint",
+      "packages": [
+        "@commitlint/cli"
+      ]
+    },
+    {
+      "bin": "svelte-check",
+      "packages": [
+        "svelte-check"
+      ]
+    },
+    {
+      "bin": "typedoc",
+      "packages": [
+        "typedoc"
+      ]
+    },
+    {
+      "bin": "size-limit",
+      "packages": [
+        "size-limit"
+      ]
+    },
+    {
+      "bin": "vitest",
+      "packages": [
+        "vitest"
+      ]
+    },
+    {
+      "bin": "jest",
+      "packages": [
+        "jest"
+      ]
+    },
+    {
+      "bin": "mocha",
+      "packages": [
+        "mocha"
+      ]
+    },
+    {
+      "bin": "ava",
+      "packages": [
+        "ava"
+      ]
+    },
+    {
+      "bin": "playwright",
+      "packages": [
+        "@playwright/test",
+        "playwright"
+      ]
+    },
+    {
+      "bin": "cypress",
+      "packages": [
+        "cypress"
+      ]
+    },
+    {
+      "bin": "storybook",
+      "packages": [
+        "storybook",
+        "@storybook/cli"
+      ]
+    },
+    {
+      "bin": "msw",
+      "packages": [
+        "msw"
+      ]
+    },
+    {
+      "bin": "turbo",
+      "packages": [
+        "turbo"
+      ]
+    },
+    {
+      "bin": "nx",
+      "packages": [
+        "nx"
+      ]
+    },
+    {
+      "bin": "lerna",
+      "packages": [
+        "lerna"
+      ]
+    },
+    {
+      "bin": "changeset",
+      "packages": [
+        "@changesets/cli"
+      ]
+    },
+    {
+      "bin": "semantic-release",
+      "packages": [
+        "semantic-release"
+      ]
+    },
+    {
+      "bin": "husky",
+      "packages": [
+        "husky"
+      ]
+    },
+    {
+      "bin": "lint-staged",
+      "packages": [
+        "lint-staged"
+      ]
+    },
+    {
+      "bin": "next",
+      "packages": [
+        "next"
+      ]
+    },
+    {
+      "bin": "nuxt",
+      "packages": [
+        "nuxt"
+      ]
+    },
+    {
+      "bin": "nuxi",
+      "packages": [
+        "nuxt",
+        "nuxi"
+      ]
+    },
+    {
+      "bin": "astro",
+      "packages": [
+        "astro"
+      ]
+    },
+    {
+      "bin": "remix",
+      "packages": [
+        "@remix-run/dev"
+      ]
+    },
+    {
+      "bin": "expo",
+      "packages": [
+        "expo"
+      ]
+    },
+    {
+      "bin": "eas",
+      "packages": [
+        "eas-cli"
+      ]
+    },
+    {
+      "bin": "react-native",
+      "packages": [
+        "react-native"
+      ]
+    },
+    {
+      "bin": "ng",
+      "packages": [
+        "@angular/cli"
+      ]
+    },
+    {
+      "bin": "nest",
+      "packages": [
+        "@nestjs/cli"
+      ]
+    },
+    {
+      "bin": "gatsby",
+      "packages": [
+        "gatsby"
+      ]
+    },
+    {
+      "bin": "docusaurus",
+      "packages": [
+        "@docusaurus/core"
+      ]
+    },
+    {
+      "bin": "vitepress",
+      "packages": [
+        "vitepress"
+      ]
+    },
+    {
+      "bin": "tauri",
+      "packages": [
+        "@tauri-apps/cli"
+      ]
+    },
+    {
+      "bin": "electron",
+      "packages": [
+        "electron"
+      ]
+    },
+    {
+      "bin": "electron-builder",
+      "packages": [
+        "electron-builder"
+      ]
+    },
+    {
+      "bin": "sanity",
+      "packages": [
+        "sanity",
+        "@sanity/cli"
+      ]
+    },
+    {
+      "bin": "strapi",
+      "packages": [
+        "@strapi/strapi"
+      ]
+    },
+    {
+      "bin": "prisma",
+      "packages": [
+        "prisma"
+      ]
+    },
+    {
+      "bin": "drizzle-kit",
+      "packages": [
+        "drizzle-kit"
+      ]
+    },
+    {
+      "bin": "knex",
+      "packages": [
+        "knex"
+      ]
+    },
+    {
+      "bin": "typeorm",
+      "packages": [
+        "typeorm"
+      ]
+    },
+    {
+      "bin": "sequelize",
+      "packages": [
+        "sequelize-cli"
+      ]
+    },
+    {
+      "bin": "supabase",
+      "packages": [
+        "supabase"
+      ]
+    },
+    {
+      "bin": "wrangler",
+      "packages": [
+        "wrangler"
+      ]
+    },
+    {
+      "bin": "vercel",
+      "packages": [
+        "vercel"
+      ]
+    },
+    {
+      "bin": "netlify",
+      "packages": [
+        "netlify-cli"
+      ]
+    },
+    {
+      "bin": "firebase",
+      "packages": [
+        "firebase-tools"
+      ]
+    },
+    {
+      "bin": "sst",
+      "packages": [
+        "sst"
+      ]
+    },
+    {
+      "bin": "cdk",
+      "packages": [
+        "aws-cdk"
+      ]
+    },
+    {
+      "bin": "serverless",
+      "packages": [
+        "serverless"
+      ]
+    },
+    {
+      "bin": "nodemon",
+      "packages": [
+        "nodemon"
+      ]
+    },
+    {
+      "bin": "concurrently",
+      "packages": [
+        "concurrently"
+      ]
+    },
+    {
+      "bin": "cross-env",
+      "packages": [
+        "cross-env"
+      ]
+    },
+    {
+      "bin": "rimraf",
+      "packages": [
+        "rimraf"
+      ]
+    },
+    {
+      "bin": "dotenv",
+      "packages": [
+        "dotenv-cli",
+        "dotenv"
+      ]
+    },
+    {
+      "bin": "npm-run-all",
+      "packages": [
+        "npm-run-all",
+        "npm-run-all2"
+      ]
+    },
+    {
+      "bin": "run-s",
+      "packages": [
+        "npm-run-all",
+        "npm-run-all2"
+      ]
+    },
+    {
+      "bin": "run-p",
+      "packages": [
+        "npm-run-all",
+        "npm-run-all2"
+      ]
+    },
+    {
+      "bin": "tailwindcss",
+      "packages": [
+        "tailwindcss",
+        "@tailwindcss/cli"
+      ]
+    },
+    {
+      "bin": "postcss",
+      "packages": [
+        "postcss-cli"
+      ]
+    },
+    {
+      "bin": "graphql-codegen",
+      "packages": [
+        "@graphql-codegen/cli"
+      ]
+    },
+    {
+      "bin": "openapi-typescript",
+      "packages": [
+        "openapi-typescript"
+      ]
+    }
+  ]
+}

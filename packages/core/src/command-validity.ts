@@ -22,6 +22,7 @@ import { UNSCORED_TAG } from './health-score.js';
 import { ciRuns, identifyTaskInSegment } from './ci-alignment.js';
 import { ownPackageNames, packageManagerHits } from './package-manager-hits.js';
 import type { CiRun, CommonTask } from './ci-alignment.js';
+import { PACKAGE_MANAGER_BUILTINS_TABLE } from './data-tables.js';
 
 /**
  * Command Validity Detector
@@ -451,37 +452,19 @@ function isLikelyFilePath(str: string): boolean {
 
 // ── Standard subcommands that are NOT user-defined package scripts ─────────────
 
-const PNPM_BUILTINS = new Set([
-  'install', 'i', 'add', 'remove', 'uninstall', 'test', 'it', 'init',
-  'create', 'publish', 'link', 'unlink', 'outdated', 'audit', 'update',
-  'up', 'exec', 'dlx', 'run', 'store', 'list', 'ls', 'why', 'pack',
-  'recursive', 'm', 'multi', 'prune', 'version', 'run-script',
-  'env', 'config', 'fetch', 'rebuild', 'rb', 'patch', 'patch-commit', 'deploy',
-  'import', 'licenses', 'root', 'bin', 'setup', 'self-update', 'dedupe', 'doctor',
-  'approve-builds', 'sbom', 'cache',
-]);
+/** A package manager's own subcommands, from the package-manager-builtins table (data/package-manager-builtins.json). */
+function builtinsOf(tool: 'pnpm' | 'npm' | 'yarn' | 'bun'): Set<string> {
+  return new Set(PACKAGE_MANAGER_BUILTINS_TABLE.entries.find((entry) => entry.tool === tool)?.commands ?? []);
+}
 
-const NPM_BUILTINS = new Set([
-  'install', 'i', 'ci', 'uninstall', 'remove', 'update', 'outdated',
-  'audit', 'start', 'stop', 'restart', 'test', 'it', 'init', 'create',
-  'publish', 'link', 'unlink', 'pack', 'exec', 'run', 'run-script', 'version',
-]);
+const PNPM_BUILTINS = builtinsOf('pnpm');
 
-const YARN_BUILTINS = new Set([
-  'install', 'add', 'remove', 'upgrade', 'outdated', 'audit', 'init',
-  'create', 'publish', 'link', 'unlink', 'why', 'pack', 'run', 'version',
-  'run-script', 'workspaces', 'exec', 'dlx', 'up', 'info', 'config', 'cache',
-  'bin', 'set', 'node', 'global', 'dedupe', 'patch', 'rebuild', 'plugin',
-  'constraints', 'unplug', 'npm',
-]);
+const NPM_BUILTINS = builtinsOf('npm');
+
+const YARN_BUILTINS = builtinsOf('yarn');
 
 /** `bun <name>` runs a script (or file) only when <name> is not one of bun's own commands. */
-export const BUN_BUILTINS: ReadonlySet<string> = new Set([
-  'install', 'i', 'add', 'a', 'remove', 'rm', 'update', 'test', 'build', 'init',
-  'create', 'c', 'x', 'bunx', 'pm', 'link', 'unlink', 'upgrade', 'repl', 'outdated',
-  'publish', 'patch', 'audit', 'info', 'why', 'completions', 'help', 'feedback',
-  'run', 'exec',
-]);
+export const BUN_BUILTINS: ReadonlySet<string> = builtinsOf('bun');
 
 /** npm and pnpm treat `run-script` as an alias of `run`. */
 const RUN_ALIASES = new Set(['run', 'run-script']);

@@ -25,6 +25,7 @@ import { agentList, agentsReading, alwaysLoadedFiles, buildLoadModel, coLoaded }
 import type { LoadModel } from './load-model.js';
 import { isOnDemandFileType } from './types.js';
 import { UNSCORED_TAG } from './health-score.js';
+import { BOILERPLATE_HEADINGS_TABLE } from './data-tables.js';
 
 /** Tag on the mirrored-instruction-files finding; the fix engine's import recipe keys on it. */
 export const MIRRORED_FILES_TAG = 'mirrored-files';
@@ -71,30 +72,7 @@ const WITHIN_FILE_JACCARD_THRESHOLD = 0.6; // BUG-001
  * BUG-010: Added summary/description terms so short project-preamble sections
  * in multiple instruction files are not flagged as duplicates.
  */
-const BOILERPLATE_HEADINGS = new Set([
-  'introduction',
-  'overview',
-  'notes',
-  'note',
-  'about',
-  'background',
-  'context',
-  'disclaimer',
-  'warning',
-  'important',
-  'readme',
-  // BUG-010 additions
-  'summary',
-  'project summary',
-  'project overview',
-  'project description',
-  'description',
-  'what is this',
-  'table of contents',
-  'contents',
-  'license',
-  'changelog',
-]);
+const BOILERPLATE_HEADINGS = new Set(BOILERPLATE_HEADINGS_TABLE.entries);
 
 /** Normalise text for comparison: lowercase, collapse whitespace, strip markdown syntax. */
 export function normalizeSection(text: string): string {

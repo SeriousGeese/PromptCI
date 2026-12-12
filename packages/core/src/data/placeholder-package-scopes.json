@@ -1,0 +1,30 @@
+{
+  "table": "placeholder-package-scopes",
+  "description": "npm scopes documentation uses as a stand-in, without the @ (dependency-staleness).",
+  "entries": [
+    "scope",
+    "your-scope",
+    "my-scope",
+    "org",
+    "your-org",
+    "my-org",
+    "yourorg",
+    "myorg",
+    "company",
+    "your-company",
+    "acme",
+    "example",
+    "project",
+    "repo",
+    "workspace",
+    "name",
+    "user",
+    "username",
+    "namespace",
+    "team",
+    "monorepo",
+    "scope-name",
+    "org-name",
+    "your-username"
+  ]
+}

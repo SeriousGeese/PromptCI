@@ -1,0 +1,164 @@
+{
+  "table": "ci-service-synonyms",
+  "description": "Names an instruction file may use for a CI service (ci-alignment). pattern is tested against the lower-cased service key and image (\"postgres:18-alpine\"); terms are the words that count as mentioning it.",
+  "entries": [
+    {
+      "id": "postgres",
+      "pattern": "postgres|postgis|pgvector|timescale",
+      "flags": "",
+      "terms": [
+        "postgres",
+        "postgresql",
+        "psql",
+        "pgvector",
+        "postgis"
+      ]
+    },
+    {
+      "id": "mysql",
+      "pattern": "mysql|percona",
+      "flags": "",
+      "terms": [
+        "mysql"
+      ]
+    },
+    {
+      "id": "mariadb",
+      "pattern": "mariadb",
+      "flags": "",
+      "terms": [
+        "mariadb",
+        "mysql"
+      ]
+    },
+    {
+      "id": "redis",
+      "pattern": "redis|valkey",
+      "flags": "",
+      "terms": [
+        "redis",
+        "valkey"
+      ]
+    },
+    {
+      "id": "mongo",
+      "pattern": "mongo",
+      "flags": "",
+      "terms": [
+        "mongo",
+        "mongodb"
+      ]
+    },
+    {
+      "id": "elasticsearch",
+      "pattern": "elasticsearch|elastic\\/",
+      "flags": "",
+      "terms": [
+        "elasticsearch"
+      ]
+    },
+    {
+      "id": "opensearch",
+      "pattern": "opensearch",
+      "flags": "",
+      "terms": [
+        "opensearch"
+      ]
+    },
+    {
+      "id": "rabbitmq",
+      "pattern": "rabbitmq",
+      "flags": "",
+      "terms": [
+        "rabbitmq",
+        "amqp"
+      ]
+    },
+    {
+      "id": "kafka",
+      "pattern": "kafka|redpanda",
+      "flags": "",
+      "terms": [
+        "kafka",
+        "redpanda"
+      ]
+    },
+    {
+      "id": "clickhouse",
+      "pattern": "clickhouse",
+      "flags": "",
+      "terms": [
+        "clickhouse"
+      ]
+    },
+    {
+      "id": "mssql",
+      "pattern": "mssql|sql-server|sqlserver",
+      "flags": "",
+      "terms": [
+        "mssql",
+        "sql server",
+        "sqlserver"
+      ]
+    },
+    {
+      "id": "minio",
+      "pattern": "minio",
+      "flags": "",
+      "terms": [
+        "minio",
+        "s3"
+      ]
+    },
+    {
+      "id": "localstack",
+      "pattern": "localstack",
+      "flags": "",
+      "terms": [
+        "localstack"
+      ]
+    },
+    {
+      "id": "memcached",
+      "pattern": "memcached",
+      "flags": "",
+      "terms": [
+        "memcached"
+      ]
+    },
+    {
+      "id": "cassandra",
+      "pattern": "cassandra|scylla",
+      "flags": "",
+      "terms": [
+        "cassandra",
+        "scylla"
+      ]
+    },
+    {
+      "id": "docker-in-docker",
+      "pattern": "dind|docker:",
+      "flags": "",
+      "terms": [
+        "docker-in-docker",
+        "dind"
+      ]
+    },
+    {
+      "id": "nats",
+      "pattern": "nats",
+      "flags": "",
+      "terms": [
+        "nats"
+      ]
+    },
+    {
+      "id": "etcd",
+      "pattern": "etcd",
+      "flags": "",
+      "terms": [
+        "etcd"
+      ]
+    }
+  ]
+}

@@ -32,6 +32,7 @@ import {
   frontmatterStructureIssues,
 } from './ai-config.js';
 import type { FrontmatterSurface } from './ai-config.js';
+import { CLAUDE_CODE_TOOLS_TABLE } from './data-tables.js';
 
 const SURFACE: FrontmatterSurface = {
   idPrefix: 'agent',
@@ -65,24 +66,14 @@ function isKnownModel(model: string): boolean {
  * `mcp__*` tools and `*` also pass, and a parenthesised entry such as `Agent(worker)` or
  * `Bash(git *)` is checked by its base name.
  */
-const CURRENT_TOOLS = [
-  'Agent', 'Artifact', 'AskUserQuestion', 'Bash', 'CronCreate', 'CronDelete', 'CronList', 'Edit',
-  'EndConversation', 'EnterPlanMode', 'EnterWorktree', 'ExitPlanMode', 'ExitWorktree', 'Glob', 'Grep',
-  'ListAgents', 'ListMcpResourcesTool', 'LSP', 'Monitor', 'NotebookEdit', 'PowerShell', 'PushNotification',
-  'Read', 'ReadMcpResourceTool', 'RemoteTrigger', 'ReportFindings', 'ScheduleWakeup', 'SendFeedback',
-  'SendMessage', 'SendUserFile', 'ShareOnboardingGuide', 'Skill', 'SubagentHandback', 'TaskCreate',
-  'TaskGet', 'TaskList', 'TaskOutput', 'TaskStop', 'TaskUpdate', 'TodoWrite', 'ToolSearch',
-  'WaitForMcpServers', 'WebFetch', 'WebSearch', 'Workflow', 'Write',
-];
+const CURRENT_TOOLS = CLAUDE_CODE_TOOLS_TABLE.entries.filter((entry) => entry.status === 'current').map((entry) => entry.name);
 
 /**
  * Names older Claude Code releases used. `Task` is documented as a still-working alias of `Agent`;
  * the rest no longer have a row in the tools reference but exist in real configs, so they are
  * accepted silently rather than reported as typos.
  */
-const LEGACY_TOOLS = [
-  'Task', 'BashOutput', 'KillBash', 'KillShell', 'LS', 'MultiEdit', 'NotebookRead', 'SlashCommand',
-];
+const LEGACY_TOOLS = CLAUDE_CODE_TOOLS_TABLE.entries.filter((entry) => entry.status === 'legacy').map((entry) => entry.name);
 
 const KNOWN_TOOLS: ReadonlySet<string> = new Set([...CURRENT_TOOLS, ...LEGACY_TOOLS]);
 

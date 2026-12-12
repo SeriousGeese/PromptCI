@@ -1,0 +1,27 @@
+{
+  "table": "boilerplate-headings",
+  "description": "Headings most instruction files share (duplicates), lower case. Sections under one are not compared as duplicates.",
+  "entries": [
+    "introduction",
+    "overview",
+    "notes",
+    "note",
+    "about",
+    "background",
+    "context",
+    "disclaimer",
+    "warning",
+    "important",
+    "readme",
+    "summary",
+    "project summary",
+    "project overview",
+    "project description",
+    "description",
+    "what is this",
+    "table of contents",
+    "contents",
+    "license",
+    "changelog"
+  ]
+}

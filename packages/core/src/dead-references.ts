@@ -45,6 +45,7 @@
 
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
+import { GENERIC_BARE_FILENAMES_TABLE, GITIGNORED_CREDENTIAL_PATHS_TABLE, compileTablePattern } from './data-tables.js';
 import fg from 'fast-glob';
 import type { FixEdit, InstructionFile, PromptCiIssue } from './types.js';
 import { fencedBlocks, scanFencedLines } from './markdown-fences.js';
@@ -470,24 +471,7 @@ const PLACEHOLDER_STEM_RE = /^(foo|bar|baz|qux|quux|example|sample|placeholder|s
  * references to specific existing files. Only suppressed when the reference has NO
  * directory prefix — `src/tokens.json` is specific enough to check.
  */
-const GENERIC_BARE_FILENAMES = new Set([
-  'tokens.json', 'config.json', 'settings.json', 'schema.json', 'manifest.json',
-  'types.ts', 'types.d.ts', 'index.ts', 'index.js', 'main.ts', 'main.go',
-  'app.ts', 'app.js', 'constants.ts', 'utils.ts', 'helpers.ts', 'globals.ts',
-  'routes.ts', 'store.ts', 'models.ts', 'services.ts',
-  // Universal project root files — always present in their respective ecosystems;
-  // flagging them as dead references is always a false positive in real projects.
-  'package.json', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock',
-  'tsconfig.json', 'tsconfig.base.json',
-  'pyproject.toml', 'cargo.toml',
-  // Framework config roots
-  'next.config.js', 'next.config.ts', 'next.config.mjs',
-  'vite.config.ts', 'vite.config.js', 'vite.config.mjs',
-  'eslint.config.js', 'eslint.config.mjs', 'eslint.config.cjs',
-  '.eslintrc.json', '.eslintrc.js', '.eslintrc.yml',
-  'jest.config.ts', 'jest.config.js', 'jest.config.mjs',
-  'vitest.config.ts', 'vitest.config.mts',
-]);
+const GENERIC_BARE_FILENAMES = new Set(GENERIC_BARE_FILENAMES_TABLE.entries);
 
 /**
  * BUG-012: Component/entity name templates used in naming-convention examples.
@@ -552,25 +536,7 @@ function isPlaceholderRef(ref: string): boolean {
  * Matched against the full ref path (not just basename) so that
  * `config/secrets.py` and `secrets.py` are both caught.
  */
-const GITIGNORED_CREDENTIAL_PATTERNS: RegExp[] = [
-  // PromptCI output directory — config and reports are user-created, never committed
-  /(?:^|[/\\])\.promptci[/\\]/,
-  // Python secrets / credentials
-  /(?:^|[\\/])secrets?\.\w+$/i,
-  /(?:^|[\\/])credentials?\.\w+$/i,
-  // .NET environment-specific appsettings (Development / Production are always gitignored)
-  /appsettings\.(?:Development|Production|Staging|Local)\.\w+$/i,
-  // .env files of any form
-  /(?:^|[\\/])\.env(?:\.\w+)?$/i,
-  // Generic local-override configs
-  /(?:^|[\\/])local\.(?:json|yaml|yml|toml|ini|conf|config)$/i,
-  /\.local\.\w+$/i,
-  // Named private-key files without a cert/key extension (e.g. ~/.ssh/id_rsa)
-  /(?:^|[\\/])(?:private(?:key)?|id_rsa|id_ed25519)(?:\.\w+)?$/i,
-  // Certificate/key file EXTENSIONS, regardless of stem — `certs/server.pem`,
-  // `config/client.key`, and a bare `.pem` must all be treated the same way.
-  /\.(?:pem|key|pfx|p12)$/i,
-];
+const GITIGNORED_CREDENTIAL_PATTERNS: RegExp[] = GITIGNORED_CREDENTIAL_PATHS_TABLE.entries.map(compileTablePattern);
 
 function isGitignored(ref: string): boolean {
   const normalised = ref.replace(/\\/g, '/');

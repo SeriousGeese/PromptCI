@@ -73,6 +73,47 @@ documented per-tool rules it encodes, and the co-load level each check uses.
 The CLI (`packages/cli`) is a Commander wrapper over `@promptci/core`, bundled into a single
 `dist/cli.cjs` with esbuild.
 
+## Built-in data tables
+
+The lists a detector looks things up in are data, not code. Each is a JSON file under
+`packages/core/src/data/`, shaped `{ table, description, entries }`. An entry is an object with a
+stable key, or a bare string that is its own key, and may carry a `note` for maintainers. Order is
+kept, because several detectors report the first entry that matches.
+
+| Table (`data/<name>.json`) | Key | Read by | Holds |
+|---|---|---|---|
+| `alias-like-import-names` | the word | `dependency-staleness.ts` | Import first segments that are a path alias or local directory, not a package. |
+| `bin-providers` | `bin` | `workspace-manifests.ts` | JS/TS tool binaries and the packages that install them. |
+| `boilerplate-headings` | the heading | `duplicates.ts` | Headings most instruction files share, not compared as duplicates. |
+| `ci-service-synonyms` | `id` | `ci-alignment.ts` | CI services: a pattern for the service key or image, and the words that mention it. |
+| `claude-code-tools` | `name` | `subagents-detector.ts` | Claude Code tool names, current and legacy. |
+| `competing-technologies` | `termA` + `termB` | `conflicts.ts` | Mutually exclusive technology or convention pairs. |
+| `deprecated-packages` | `name` | `dependency-staleness.ts` | Deprecated or unmaintained npm packages and their replacements. |
+| `destructive-commands` | `name` | `security-pack.ts` | Destructive commands, each a pattern. |
+| `generic-bare-filenames` | the file name | `dead-references.ts` | Bare file names that are examples or exist in every project. |
+| `gitignored-credential-paths` | `id` | `dead-references.ts` | Patterns for credential and local-config paths that are normally gitignored. |
+| `old-version-patterns` | `label` | `stale-instructions.ts` | Patterns for end-of-life framework, language and runtime versions. |
+| `package-manager-builtins` | `tool` | `command-validity.ts` | The own subcommands of pnpm, npm, yarn and bun. |
+| `placeholder-package-names` | the name | `dependency-staleness.ts` | Stand-in package names used in documentation. |
+| `placeholder-package-scopes` | the scope | `dependency-staleness.ts` | Stand-in npm scopes. |
+| `placeholder-passwords` | the password | `inline-secrets.ts` | Stand-in passwords, so a sample connection string is not reported. |
+| `secret-shapes` | `id` | `inline-secrets.ts` | Credential shapes: kind, pattern, prefix length and distinct-character floor. |
+| `vague-phrases` | `phrase` | `vague-guidance.ts` | Phrases that give an agent no constraint, each marked high or soft signal. |
+
+`packages/core/src/data-tables.ts` imports every file statically and exports each as a typed
+`DataTable`, and all of them as `DATA_TABLES`. `tsc` copies the files into `dist/data/`, where the
+compiled package loads them as JSON modules, and esbuild inlines them into `dist/cli.cjs`. Nothing
+reads a table from disk or the network at scan time. A pattern is stored as `pattern` (the source)
+and `flags` (explicit, `""` for none) and is compiled once, when the detector that owns it loads.
+A secret shape whose prefix, acceptance test or redaction needs code keeps that code in
+`inline-secrets.ts`, keyed by the entry's `id`.
+
+Table shapes are checked in `packages/core/tests/data-tables.test.ts`, not at run time: a new table
+needs a row in that file's shape list and in the table above. What stays in TypeScript: the loader
+table (`loader-table.ts`), check provenance, the rule registry, model prices and context windows
+(their keys are types), parser vocabulary such as flag sets and the sentence-role lexicon, and any
+list whose entries hold functions.
+
 ## Distribution & automation
 
 - `action.yml` is the composite action published alongside the package; other repos reference it
