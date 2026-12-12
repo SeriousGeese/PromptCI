@@ -3,11 +3,12 @@
  *
  * Built from the values the validators themselves read: check ids from
  * `RULE_REGISTRY`, the severity, project-type, model and rule-type lists the
- * validators check against, and the data-table shapes (`dataTables`, #464). `scripts/report-schema.mjs` writes the result to
- * `packages/cli/schema/` and fails `--check` when the committed copy is stale.
+ * validators check against, and the data-table shapes (`dataTables`, #464).
+ * `scripts/report-schema.mjs` writes the result to `packages/cli/schema/` and
+ * fails `--check` when the committed copy is stale.
  *
  * The validators stay the authority at scan time: `loadConfig` (packages/cli/src/config.ts),
- * `parseCheckOverrides` and `parseCustomRules`. The schemas describe the same
+ * `parseCheckOverrides`, `parseDataTableExtensions` and `parseCustomRules`. The schemas describe the same
  * shapes for an editor. `packages/cli/tests/config-schema.test.ts` feeds one set of
  * good and bad files to both and fails when they disagree, and lists the few
  * places where they differ on purpose.
