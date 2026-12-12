@@ -37,6 +37,25 @@ beforeAll(() => {
   });
 });
 
+// #508: a scan writes its reports into the scanned directory's .promptci/ unless --output says
+// otherwise. The fixtures under examples/ are scanned in place here, so every such scan goes
+// through scanFixture(), which sends the reports to a temp dir instead. Reports left in a fixture
+// are gitignored and change what the next scan of it finds.
+let reportDir: string;
+beforeAll(() => {
+  reportDir = fs.mkdtempSync(path.join(os.tmpdir(), 'promptci-e2e-reports-'));
+  return () => fs.rmSync(reportDir, { recursive: true, force: true });
+});
+
+/** The `scan` arguments for a committed fixture, with the report files pointed at a temp dir. */
+function scanFixtureArgs(fixture: string, args: string[] = []): string[] {
+  return ['scan', '--path', fixture, '--output', path.join(reportDir, 'report'), ...args];
+}
+
+function scanFixture(fixture: string, args: string[] = []): { status: number; stdout: string; stderr: string } {
+  return cli(scanFixtureArgs(fixture, args));
+}
+
 function cli(args: string[]): { status: number; stdout: string; stderr: string } {
   const result = spawnSync('node', [CLI_PATH, ...args], {
     encoding: 'utf8',
@@ -136,7 +155,7 @@ describe('scan --fail-on (CLI layer)', () => {
   it('exits 1 when --fail-on high and a high issue is present', () => {
     // fixture-conflict-scope holds a Python 2 vs 3 version conflict, reported at high. (Directive
     // conflicts are warning hints at most since #412.)
-    const { status, stderr } = cli(['scan', '--path', VERSION_CONFLICT_FIXTURE, '--fail-on', 'high']);
+    const { status, stderr } = scanFixture(VERSION_CONFLICT_FIXTURE, ['--fail-on', 'high']);
     expect(status).toBe(1);
     expect(stderr).toContain('Failed:');
     expect(stderr).toContain('"high"');
@@ -144,24 +163,24 @@ describe('scan --fail-on (CLI layer)', () => {
 
   it('exits 0 when --fail-on critical and no critical issues are present', () => {
     // fixture-conflicts has warning/info but no critical
-    const { status } = cli(['scan', '--path', CONFLICTS_FIXTURE, '--fail-on', 'critical']);
+    const { status } = scanFixture(CONFLICTS_FIXTURE, ['--fail-on', 'critical']);
     expect(status).toBe(0);
   });
 
   it('exits 1 when --fail-on warning and warning-level issues are present', () => {
     // fixture-conflicts has a warning (duplicate)
-    const { status } = cli(['scan', '--path', CONFLICTS_FIXTURE, '--fail-on', 'warning']);
+    const { status } = scanFixture(CONFLICTS_FIXTURE, ['--fail-on', 'warning']);
     expect(status).toBe(1);
   });
 
   it('exits 0 when --fail-on high and only info/warning issues exist', () => {
     // fixture-basic produces only one info issue (vague guidance) — no high
-    const { status } = cli(['scan', '--path', BASIC_FIXTURE, '--fail-on', 'high']);
+    const { status } = scanFixture(BASIC_FIXTURE, ['--fail-on', 'high']);
     expect(status).toBe(0);
   });
 
   it('exits 1 with error message for invalid --fail-on value', () => {
-    const { status, stderr } = cli(['scan', '--path', BASIC_FIXTURE, '--fail-on', 'blocker']);
+    const { status, stderr } = scanFixture(BASIC_FIXTURE, ['--fail-on', 'blocker']);
     expect(status).toBe(1);
     expect(stderr).toContain('invalid');
     expect(stderr).toContain("'blocker'");
@@ -212,15 +231,15 @@ describe('fixed-value options reject anything outside their choices', () => {
   it('every allowed value is still accepted', () => {
     for (const severity of ['info', 'warning', 'high', 'critical']) {
       for (const args of [
-        ['scan', '--path', BASIC_FIXTURE, '--fail-on', severity],
-        ['scan', '--path', BASIC_FIXTURE, '--baseline', '.promptci/no-such-baseline.json', '--fail-on-new', severity],
+        scanFixtureArgs(BASIC_FIXTURE, ['--fail-on', severity]),
+        scanFixtureArgs(BASIC_FIXTURE, ['--baseline', '.promptci/no-such-baseline.json', '--fail-on-new', severity]),
         ['review-diff', '--path', empty, '--fail-on', severity],
       ]) {
         expect(cli(args).stderr, args.join(' ')).not.toContain('Allowed choices');
       }
     }
     for (const format of ['json', 'sarif']) {
-      const { status, stderr } = cli(['scan', '--path', BASIC_FIXTURE, '--format', format]);
+      const { status, stderr } = scanFixture(BASIC_FIXTURE, ['--format', format]);
       expect(stderr).not.toContain('Allowed choices');
       expect(status).toBe(0);
     }
@@ -240,7 +259,7 @@ describe('fixed-value options reject anything outside their choices', () => {
 
 describe('scan basic CLI behaviour', () => {
   it('--json outputs valid JSON to stdout with correct schema version', () => {
-    const { status, stdout } = cli(['scan', '--path', BASIC_FIXTURE, '--json']);
+    const { status, stdout } = scanFixture(BASIC_FIXTURE, ['--json']);
     expect(status).toBe(0);
     const parsed = JSON.parse(stdout) as { schemaVersion: string; filesScanned: unknown[] };
     expect(parsed.schemaVersion).toBe('0.1');
@@ -248,7 +267,7 @@ describe('scan basic CLI behaviour', () => {
   });
 
   it('JSON output uses repo-relative paths for filesScanned', () => {
-    const { stdout } = cli(['scan', '--path', BASIC_FIXTURE, '--json']);
+    const { stdout } = scanFixture(BASIC_FIXTURE, ['--json']);
     const parsed = JSON.parse(stdout) as { repoPath: string; filesScanned: { path: string }[] };
     // repoPath is absolute; filesScanned paths are relative
     expect(path.isAbsolute(parsed.repoPath)).toBe(true);

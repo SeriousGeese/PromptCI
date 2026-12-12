@@ -14,6 +14,14 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Running the test suite no longer leaves reports inside the example fixtures (#508).** The CLI
+  end-to-end tests scanned `examples/fixture-basic`, `fixture-conflict-scope` and `fixture-conflicts`
+  in place and left `.promptci/` reports there. Git ignores those files, so they went unnoticed, and a
+  later scan of the same fixture could report something different from a clean checkout. The reports
+  now go to a temp dir, and the suite fails if a run adds or changes anything under `examples/`. If
+  you have run the tests in a checkout before, delete the leftovers once:
+  `git clean -fdX examples`.
+
 ## 0.5.3
 
 Restores findings 0.5.2 lost: rules such as "Always indent with tabs" and "Write idiomatic Go code"
