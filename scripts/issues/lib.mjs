@@ -342,16 +342,18 @@ export function mentions(body, login) {
  */
 export function openAsks(posts, login) {
   const me = login.toLowerCase();
-  const done = new Set();
-  for (const p of posts) for (const m of String(p.body).matchAll(ASK_DONE_RE)) done.add(m[1]);
   const out = [];
   posts.forEach((p, idx) => {
     if ((p.author ?? '').toLowerCase() === me) return;
     const later = posts.slice(idx + 1).filter((q) => (q.author ?? '').toLowerCase() === me);
+    const laterPosts = posts.slice(idx + 1);
     const marked = [...String(p.body).matchAll(ASK_RE)].filter((m) => m[2].toLowerCase() === me);
     if (marked.length) {
       for (const [, id] of marked) {
-        if (done.has(id) || later.some((q) => String(q.body).includes(id))) continue;
+        const quotedId = new RegExp(String.raw`(?:^|[^0-9a-f])${id}(?![0-9a-f])`, 'i');
+        const answeredLater = laterPosts.some((q) => ASK_DONE_RE.test(String(q.body)) || quotedId.test(String(q.body)));
+        ASK_DONE_RE.lastIndex = 0;
+        if (answeredLater) continue;
         out.push({ id, from: p.author, at: p.createdAt, text: askText(p.body), repliedSince: later.length > 0 });
       }
       return;

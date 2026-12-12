@@ -496,7 +496,7 @@ function fetchMentioned(repo, login) {
   }`;
   const out = [];
   let after = null;
-  for (let page = 0; page < 10; page++) {
+  for (;;) {
     const args = ['api', 'graphql', '-f', `query=${q}`, '-f', `q=repo:${repo} is:open involves:${login}`];
     if (after) args.push('-f', `after=${after}`);
     const res = ghJson(args).data.search;
