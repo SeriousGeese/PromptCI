@@ -104,7 +104,8 @@ versions together — they must release in lockstep.
    Publish run → "Review deployments").
 4. The workflow verifies, checks tag vs. package versions, publishes core then cli with npm
    provenance, then re-checks what npm serves for both. A second job attaches
-   `report.schema.json` to the tag's GitHub release, opening a draft release if there is none.
+   `report.schema.json`, `config.schema.json` and `custom-rules.schema.json` to the tag's GitHub
+   release, opening a draft release if there is none, and fails if one is missing.
 5. [action.yml](action.yml)'s `cli_version` is bumped in step 1; the action-pin-published
    workflow fails until that version is on npm.
 6. [.pre-commit-hooks.yaml](.pre-commit-hooks.yaml) pins the same version, and the snippets in

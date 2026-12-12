@@ -95,6 +95,13 @@ jobs:
       - name: Check detector catalog is fresh
         run: node scripts/detector-catalog.mjs --check
 
+      # The published JSON Schemas (report.json, config.json, custom-rules.json) are
+      # generated: from the report type, the rule registry and the lists the config
+      # and custom-rules validators check against. Fail when a committed schema is
+      # stale; the fix is `pnpm report-schema` after a build, and committing the result.
+      - name: Check JSON Schemas are fresh
+        run: node scripts/report-schema.mjs --check
+
       # Dogfood: run PromptCI's own scanner against this repo and fail on any new
       # instruction-health regression relative to the committed .promptci/baseline.json.
       # Runs after Build so packages/cli/dist/cli.cjs exists (pnpm selfscan invokes it

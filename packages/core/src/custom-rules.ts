@@ -40,7 +40,7 @@ export const CUSTOM_RULE_TYPES = [
 export type CustomRuleType = (typeof CUSTOM_RULE_TYPES)[number];
 
 const VALID_SEVERITIES: IssueSeverity[] = ['info', 'warning', 'high', 'critical'];
-const VALID_REGEX_FLAGS = /^[gimsuy]*$/;
+export const VALID_REGEX_FLAGS = /^[gimsuy]*$/;
 
 /** A validated custom rule. `severity` is resolved (default `warning`). */
 export type CustomRule = {
