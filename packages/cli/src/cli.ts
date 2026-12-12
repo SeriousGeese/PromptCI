@@ -174,9 +174,14 @@ program
     '--working-tree',
     'compare the working tree instead of the HEAD commit (includes uncommitted edits)',
   )
+  .option(
+    '--only-if-staged',
+    'for commit hooks, with --working-tree: exit 0 without scanning unless a staged file is an instruction file, agent config or a manifest',
+  )
   .option('--github-annotations', 'print new findings as GitHub Actions annotations (workflow commands)')
   .option('--github-summary', 'append a Markdown job summary to the file named by GITHUB_STEP_SUMMARY')
   .action(async (opts: {
+    onlyIfStaged?: boolean;
     base?: string;
     path?: string;
     json?: boolean;
@@ -193,6 +198,7 @@ program
       failOnRegression: opts.failOnRegression || false,
       failOn: opts.failOn as import('@promptci/core').IssueSeverity | undefined,
       workingTree: opts.workingTree || false,
+      onlyIfStaged: opts.onlyIfStaged,
       githubAnnotations: opts.githubAnnotations,
       githubSummary: opts.githubSummary,
     });

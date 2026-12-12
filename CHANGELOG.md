@@ -47,8 +47,10 @@ supported export of `@promptci/core` was removed.
   commit touches instruction files, agent config or manifests. `promptci init --pre-commit` detects
   the hook manager in use (pre-commit, Husky, Lefthook, plain git hooks) and prints the snippet to
   add; it writes nothing. See
-  [Docs/cli-reference.md](Docs/cli-reference.md#pre-commit-hooks). `@promptci/core` exports
-  `commitHookFilesPattern`, the file filter those snippets use.
+  [Docs/cli-reference.md](Docs/cli-reference.md#pre-commit-hooks). The Husky, Lefthook and plain
+  git snippets pass the new `review-diff --only-if-staged` (with `--working-tree`), which exits 0
+  without scanning unless a staged file is on that list. `@promptci/core` exports
+  `commitHookFilesPattern`, the list as one regular expression.
 - **`review-diff` works inside a git hook (#470).** `git commit` exports `GIT_INDEX_FILE` (and
   `GIT_DIR` in a linked worktree) to its hooks. `review-diff` passed them on to the temporary
   worktrees it creates, so in a hook it failed with "index file open failed", and under

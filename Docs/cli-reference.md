@@ -60,6 +60,7 @@ promptci review-diff --json                 # print structured comparison JSON t
 promptci review-diff --fail-on-regression   # exit 1 if score decreases or new issues are introduced
 promptci review-diff --fail-on <severity>   # exit 1 if any issue on this branch is at or above severity
 promptci review-diff --working-tree         # compare uncommitted work instead of the HEAD commit
+promptci review-diff --working-tree --only-if-staged  # commit hooks: exit 0 unless a staged file is one a scan reads
 promptci review-diff --github-annotations   # print the NEW findings as GitHub Actions annotations
 promptci review-diff --github-summary       # append a Markdown job summary (score change, new findings, top fixes)
 
@@ -402,14 +403,12 @@ local files and makes no network request; adding the snippet is up to you.
 ```
 
 The framework installs the pinned `@promptci/cli` into its own Node environment (Node 22 or
-later), so nothing has to be installed in your project. The file filter is part of the hook.
+later), so nothing has to be installed in your project. The hook carries its own file filter.
 
 **Husky.** Add to `.husky/pre-commit`:
 
 ```sh
-if git diff --cached --name-only | grep -qE '^(AGENT\.md|\.cursorrules|\.windsurfrules|\.windsurf/rules/[^/]*\.md|\.devin/rules/[^/]*\.md|\.devin/global_rules\.md|\.kiro/steering/[^/]*\.md|\.roo/rules/(.*/)?[^/]*\.(md|mdc|txt)|\.roo/rules-[^/]*/(.*/)?[^/]*\.(md|mdc|txt)|\.roorules|\.amazonq/rules/[^/]*\.md|\.junie/playbook\.md|\.junie/rules/[^/]*\.md|\.junie/guidelines\.md|\.junie/guidelines/(.*/)?[^/]*\.md|\.clinerules|\.clinerules/(.*/)?[^/]*\.md|SOUL\.md|USER\.md|TOOLS\.md|\.cursor/rules/.*|\.github/copilot-instructions\.md|\.github/instructions/(.*/)?[^/]*\.md|\.github/prompts/(.*/)?[^/]*\.prompt\.md|\.github/chatmodes/[^/]*\.chatmode\.md|\.github/agents/[^/]*\.agent\.md|README\.md|QA\.md|CONTRIBUTING\.md|ARCHITECTURE\.md|DEVELOPMENT\.md|CODING_STANDARDS\.md|CONVENTIONS\.md|GUIDELINES\.md|ai/(.*/)?[^/]*\.md|ai-instructions/(.*/)?[^/]*\.md|prompts/(.*/)?[^/]*\.md|system-prompts/(.*/)?[^/]*\.md|(.*/)?CLAUDE\.md|(.*/)?CLAUDE\.local\.md|(.*/)?AGENTS\.md|(.*/)?AGENTS\.override\.md|(.*/)?GEMINI\.md|\.mcp\.json|\.claude/.*|\.agents/skills/.*|skills/[^/]*/.*|plugins/[^/]*/skills/[^/]*/.*|\.promptci/config\.json|\.promptci/custom-rules\.json|pyproject\.toml|requirements\.txt|Cargo\.toml|pnpm-workspace\.yaml|[^/]*\.csproj|(.*/)?package\.json|(.*/)?GNUmakefile|(.*/)?makefile|(.*/)?Makefile|(.*/)?tsconfig\.json|(.*/)?jsconfig\.json|(.*/)?deno\.json|(.*/)?deno\.jsonc|(.*/)?\.gitignore|\.roorules-[A-Za-z0-9_-]+)$'; then
-  npx --yes @promptci/cli@0.5.1 review-diff --working-tree --fail-on-regression || exit 1
-fi
+npx --yes @promptci/cli@0.5.1 review-diff --working-tree --fail-on-regression --only-if-staged
 ```
 
 **Lefthook.** Add to `lefthook.yml`:
@@ -418,10 +417,7 @@ fi
 pre-commit:
   commands:
     promptci:
-      run: |
-        if git diff --cached --name-only | grep -qE '^(AGENT\.md|\.cursorrules|\.windsurfrules|\.windsurf/rules/[^/]*\.md|\.devin/rules/[^/]*\.md|\.devin/global_rules\.md|\.kiro/steering/[^/]*\.md|\.roo/rules/(.*/)?[^/]*\.(md|mdc|txt)|\.roo/rules-[^/]*/(.*/)?[^/]*\.(md|mdc|txt)|\.roorules|\.amazonq/rules/[^/]*\.md|\.junie/playbook\.md|\.junie/rules/[^/]*\.md|\.junie/guidelines\.md|\.junie/guidelines/(.*/)?[^/]*\.md|\.clinerules|\.clinerules/(.*/)?[^/]*\.md|SOUL\.md|USER\.md|TOOLS\.md|\.cursor/rules/.*|\.github/copilot-instructions\.md|\.github/instructions/(.*/)?[^/]*\.md|\.github/prompts/(.*/)?[^/]*\.prompt\.md|\.github/chatmodes/[^/]*\.chatmode\.md|\.github/agents/[^/]*\.agent\.md|README\.md|QA\.md|CONTRIBUTING\.md|ARCHITECTURE\.md|DEVELOPMENT\.md|CODING_STANDARDS\.md|CONVENTIONS\.md|GUIDELINES\.md|ai/(.*/)?[^/]*\.md|ai-instructions/(.*/)?[^/]*\.md|prompts/(.*/)?[^/]*\.md|system-prompts/(.*/)?[^/]*\.md|(.*/)?CLAUDE\.md|(.*/)?CLAUDE\.local\.md|(.*/)?AGENTS\.md|(.*/)?AGENTS\.override\.md|(.*/)?GEMINI\.md|\.mcp\.json|\.claude/.*|\.agents/skills/.*|skills/[^/]*/.*|plugins/[^/]*/skills/[^/]*/.*|\.promptci/config\.json|\.promptci/custom-rules\.json|pyproject\.toml|requirements\.txt|Cargo\.toml|pnpm-workspace\.yaml|[^/]*\.csproj|(.*/)?package\.json|(.*/)?GNUmakefile|(.*/)?makefile|(.*/)?Makefile|(.*/)?tsconfig\.json|(.*/)?jsconfig\.json|(.*/)?deno\.json|(.*/)?deno\.jsonc|(.*/)?\.gitignore|\.roorules-[A-Za-z0-9_-]+)$'; then
-          npx --yes @promptci/cli@0.5.1 review-diff --working-tree --fail-on-regression || exit 1
-        fi
+      run: npx --yes @promptci/cli@0.5.1 review-diff --working-tree --fail-on-regression --only-if-staged
 ```
 
 **Plain git hook.** Save as `.git/hooks/pre-commit` (or the `pre-commit` file in your
@@ -429,28 +425,32 @@ pre-commit:
 
 ```sh
 #!/bin/sh
-if git diff --cached --name-only | grep -qE '^(AGENT\.md|\.cursorrules|\.windsurfrules|\.windsurf/rules/[^/]*\.md|\.devin/rules/[^/]*\.md|\.devin/global_rules\.md|\.kiro/steering/[^/]*\.md|\.roo/rules/(.*/)?[^/]*\.(md|mdc|txt)|\.roo/rules-[^/]*/(.*/)?[^/]*\.(md|mdc|txt)|\.roorules|\.amazonq/rules/[^/]*\.md|\.junie/playbook\.md|\.junie/rules/[^/]*\.md|\.junie/guidelines\.md|\.junie/guidelines/(.*/)?[^/]*\.md|\.clinerules|\.clinerules/(.*/)?[^/]*\.md|SOUL\.md|USER\.md|TOOLS\.md|\.cursor/rules/.*|\.github/copilot-instructions\.md|\.github/instructions/(.*/)?[^/]*\.md|\.github/prompts/(.*/)?[^/]*\.prompt\.md|\.github/chatmodes/[^/]*\.chatmode\.md|\.github/agents/[^/]*\.agent\.md|README\.md|QA\.md|CONTRIBUTING\.md|ARCHITECTURE\.md|DEVELOPMENT\.md|CODING_STANDARDS\.md|CONVENTIONS\.md|GUIDELINES\.md|ai/(.*/)?[^/]*\.md|ai-instructions/(.*/)?[^/]*\.md|prompts/(.*/)?[^/]*\.md|system-prompts/(.*/)?[^/]*\.md|(.*/)?CLAUDE\.md|(.*/)?CLAUDE\.local\.md|(.*/)?AGENTS\.md|(.*/)?AGENTS\.override\.md|(.*/)?GEMINI\.md|\.mcp\.json|\.claude/.*|\.agents/skills/.*|skills/[^/]*/.*|plugins/[^/]*/skills/[^/]*/.*|\.promptci/config\.json|\.promptci/custom-rules\.json|pyproject\.toml|requirements\.txt|Cargo\.toml|pnpm-workspace\.yaml|[^/]*\.csproj|(.*/)?package\.json|(.*/)?GNUmakefile|(.*/)?makefile|(.*/)?Makefile|(.*/)?tsconfig\.json|(.*/)?jsconfig\.json|(.*/)?deno\.json|(.*/)?deno\.jsonc|(.*/)?\.gitignore|\.roorules-[A-Za-z0-9_-]+)$'; then
-  npx --yes @promptci/cli@0.5.1 review-diff --working-tree --fail-on-regression || exit 1
-fi
+npx --yes @promptci/cli@0.5.1 review-diff --working-tree --fail-on-regression --only-if-staged
 ```
 
 Things to know:
 
+- **`--only-if-staged` is the file filter** for the three shell variants. With it, `review-diff`
+  lists the staged paths first and, when none is an instruction file, agent config (settings,
+  MCP, subagents, skills, PromptCI's own config) or a manifest (`package.json`, `pyproject.toml`,
+  Makefiles and the like), prints one line and exits 0 without scanning. The list comes from the
+  scanner's own discovery lists, so it follows the CLI version you pin. It errs on the side of
+  running: your `include` and `exclude` settings do not narrow it. The flag needs
+  `--working-tree`; without it the command exits 1. The pre-commit framework hook filters with
+  the same list through its `files:` key and does not pass the flag, so
+  `pre-commit run --all-files` still runs the check.
 - **The comparison base is the `main` branch**, as in CI, so the hook asks whether your branch,
   with this commit, is worse than `main`. If your default branch has another name, add
   `--base <branch>`: in the shell snippets after `review-diff`, in the pre-commit framework with
   `args: [--working-tree, --fail-on-regression, --base, <branch>]` on the hook. `--base HEAD`
   compares with the previous commit only. When the base cannot be resolved (a repository with no
-  commit on `main` yet), `review-diff` exits 1 and the hook blocks the commit.
+  commit on `main` yet), `review-diff` exits 1 and the hook blocks a commit that stages one of
+  those files.
 - **It reads the working tree**, not the index. The pre-commit framework stashes unstaged changes
   first, so there the two are the same; in the other three, an unstaged edit to an instruction
-  file is part of what is checked.
-- **The long expression is the file filter.** It is generated from the lists the scanner uses to
-  find instruction files, agent config (settings, MCP, subagents, skills, PromptCI's own config)
-  and manifests (`package.json`, `pyproject.toml`, Makefiles and the like), and it is the same one
-  the pre-commit framework hook carries. It errs on the side of running: it ignores your
-  `include` and `exclude` settings. A new release may extend it; run `promptci init --pre-commit`
-  again to print the current one.
+  file is part of what is checked once the commit stages any file on the list.
+- **Use a release after 0.5.1.** Earlier ones do not have `--only-if-staged`, and their
+  `review-diff` fails inside a git hook.
 - `git commit --no-verify` skips the hook, as it does any other.
 
 ## `severityThreshold` config key

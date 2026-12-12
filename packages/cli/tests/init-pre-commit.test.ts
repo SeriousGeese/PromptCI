@@ -4,7 +4,6 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { commitHookFilesPattern } from '@promptci/core';
 import {
   detectHookManagers,
   findRepoRoot,
@@ -168,8 +167,7 @@ describe('init --pre-commit', () => {
   });
 
   describe('snippets', () => {
-    const gate = `if git diff --cached --name-only | grep -qE '${commitHookFilesPattern()}'; then`;
-    const run = `npx --yes @promptci/cli@${VERSION} review-diff --working-tree --fail-on-regression || exit 1`;
+    const run = `npx --yes @promptci/cli@${VERSION} review-diff --working-tree --fail-on-regression --only-if-staged`;
 
     it('pre-commit framework: the repository, the release tag and the hook id', () => {
       expect(renderHookSnippet('pre-commit', VERSION).snippet).toBe(
@@ -182,24 +180,36 @@ describe('init --pre-commit', () => {
       );
     });
 
-    it('Husky: a gated, pinned run for .husky/pre-commit', () => {
+    it('pre-commit framework: no --only-if-staged, the hook filters by `files:` itself', () => {
+      expect(renderHookSnippet('pre-commit', VERSION).snippet).not.toContain('only-if-staged');
+    });
+
+    it('Husky: one pinned line for .husky/pre-commit', () => {
       const s = renderHookSnippet('husky', VERSION);
       expect(s.target).toContain('.husky/pre-commit');
-      expect(s.snippet).toBe([gate, `  ${run}`, 'fi'].join('\n'));
+      expect(s.snippet).toBe(run);
+    });
+
+    it('no snippet embeds the file filter expression', () => {
+      for (const manager of ['pre-commit', 'husky', 'lefthook', 'git-hooks'] as const) {
+        const { snippet } = renderHookSnippet(manager, VERSION);
+        expect(snippet).not.toContain('grep');
+        expect(snippet.split('\n').every((line) => line.length < 120)).toBe(true);
+      }
     });
 
     it('Lefthook: the same run as a pre-commit command', () => {
       const s = renderHookSnippet('lefthook', VERSION, 'lefthook.yml');
       expect(s.target).toBe('Add to lefthook.yml');
       expect(s.snippet).toBe(
-        ['pre-commit:', '  commands:', '    promptci:', '      run: |', `        ${gate}`, `          ${run}`, '        fi'].join('\n'),
+        ['pre-commit:', '  commands:', '    promptci:', `      run: ${run}`].join('\n'),
       );
       expect(renderHookSnippet('lefthook', VERSION, 'lefthook.toml').target).toContain('shown as YAML');
     });
 
     it('plain git hook: a complete script, and a reminder to make it executable', () => {
       const s = renderHookSnippet('git-hooks', VERSION, '.githooks/pre-commit');
-      expect(s.snippet).toBe(['#!/bin/sh', gate, `  ${run}`, 'fi'].join('\n'));
+      expect(s.snippet).toBe(['#!/bin/sh', run].join('\n'));
       expect(s.after).toBe('Make it executable: chmod +x .githooks/pre-commit');
     });
 

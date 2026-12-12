@@ -1,6 +1,5 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { commitHookFilesPattern } from '@promptci/core';
 
 /**
  * #470: `promptci init --pre-commit`. Finds the hook manager a repository uses
@@ -16,8 +15,16 @@ export type DetectedHookManager = {
   evidence: string;
 };
 
-/** The check every snippet runs. The flags are what makes it a commit gate. */
+/** The check every hook runs. The flags are what makes it a commit gate. */
 export const HOOK_COMMAND = 'review-diff --working-tree --fail-on-regression';
+
+/**
+ * What a hand-rolled hook runs: the check, plus the flag that makes it exit 0
+ * straight away unless the commit stages a file a scan reads. The pre-commit
+ * framework hook does that filtering itself (`files:`) and must NOT pass the
+ * flag: `pre-commit run --all-files` has nothing staged and would always skip.
+ */
+export const SHELL_HOOK_COMMAND = `${HOOK_COMMAND} --only-if-staged`;
 
 const HOOKS_REPO_URL = 'https://github.com/SeriousGeese/PromptCI';
 const DOCS_URL = `${HOOKS_REPO_URL}/blob/main/Docs/cli-reference.md#pre-commit-hooks`;
@@ -146,19 +153,9 @@ async function declaresHusky(packageJsonPath: string): Promise<boolean> {
   }
 }
 
-/**
- * The shell lines a hand-rolled hook runs: the check, and only when the commit
- * stages a file a scan reads. `grep -E` takes the same expression the
- * pre-commit framework's `files:` key does.
- */
-function shellGate(version: string, indent = ''): string {
-  return [
-    `if git diff --cached --name-only | grep -qE '${commitHookFilesPattern()}'; then`,
-    `  npx --yes @promptci/cli@${version} ${HOOK_COMMAND} || exit 1`,
-    'fi',
-  ]
-    .map((line) => `${indent}${line}`)
-    .join('\n');
+/** The one line a hand-rolled hook runs, pinned to `version`. */
+function shellLine(version: string): string {
+  return `npx --yes @promptci/cli@${version} ${SHELL_HOOK_COMMAND}`;
 }
 
 export type HookSnippet = {
@@ -190,14 +187,14 @@ export function renderHookSnippet(manager: HookManager, version: string, evidenc
       return {
         title: 'Husky',
         target: 'Add to .husky/pre-commit',
-        snippet: shellGate(version),
+        snippet: shellLine(version),
       };
     case 'lefthook': {
       const notYaml = evidence !== undefined && !/\.ya?ml$/.test(evidence);
       return {
         title: 'Lefthook',
         target: `Add to ${evidence ?? 'lefthook.yml'}${notYaml ? ' (shown as YAML; write the same keys in your format)' : ''}`,
-        snippet: ['pre-commit:', '  commands:', '    promptci:', '      run: |', shellGate(version, '        ')].join('\n'),
+        snippet: ['pre-commit:', '  commands:', '    promptci:', `      run: ${shellLine(version)}`].join('\n'),
       };
     }
     case 'git-hooks': {
@@ -205,7 +202,7 @@ export function renderHookSnippet(manager: HookManager, version: string, evidenc
       return {
         title: 'Plain git hook',
         target: `Add to ${file} (a new file starts with the #!/bin/sh line)`,
-        snippet: ['#!/bin/sh', shellGate(version)].join('\n'),
+        snippet: ['#!/bin/sh', shellLine(version)].join('\n'),
         after: `Make it executable: chmod +x ${file}`,
       };
     }
@@ -239,7 +236,8 @@ export function renderPreCommitGuide(detected: readonly DetectedHookManager[], v
   }
 
   lines.push(
-    `Each one runs \`promptci ${HOOK_COMMAND}\`, which compares your working tree with the \`main\` branch.`,
+    `Each one runs \`promptci ${HOOK_COMMAND}\`, which compares your working tree with the \`main\` branch,`,
+    'and only when the commit stages an instruction file, agent config or a manifest.',
     'If your default branch has another name, add `--base <branch>`.',
     'Nothing was written: add the snippet yourself.',
   );

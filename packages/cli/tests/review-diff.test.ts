@@ -406,6 +406,133 @@ describe('runReviewDiff CLI command', () => {
     });
   });
 
+  // #470: the flag a commit hook passes, so most commits cost one `git diff`.
+  describe('--only-if-staged', () => {
+    const SKIPPED = 'no instruction files, agent config or manifests are staged';
+    let savedIndex: string | undefined;
+
+    beforeEach(async () => {
+      savedIndex = process.env.GIT_INDEX_FILE;
+      delete process.env.GIT_INDEX_FILE;
+      await initRepo(tmpDir);
+      await writeFiles(tmpDir, {
+        'CLAUDE.md': '## Rules\nEnsure 2026 compatibility guidelines.\n',
+        'src/index.js': 'export {};\n',
+      });
+      commitAll(tmpDir, 'base');
+    });
+
+    afterEach(() => {
+      if (savedIndex === undefined) delete process.env.GIT_INDEX_FILE;
+      else process.env.GIT_INDEX_FILE = savedIndex;
+    });
+
+    /** Runs with the flag, and checks no temporary checkout directory outlives the run. */
+    async function run(extra: Partial<Parameters<typeof runReviewDiff>[0]> = {}): Promise<void> {
+      await runReviewDiff({
+        baseBranch: 'main',
+        scanPath: tmpDir,
+        json: false,
+        failOnRegression: true,
+        workingTree: true,
+        onlyIfStaged: true,
+        ...extra,
+      });
+      expect(git(['worktree', 'list'], tmpDir).split('\n')).toHaveLength(1);
+    }
+
+    it('exits 0 with one line and no scan when nothing staged matches', async () => {
+      await writeFiles(tmpDir, { 'src/index.js': 'export const a = 1;\n' });
+      git(['add', '-A'], tmpDir);
+      // An UNSTAGED regression is not part of this commit.
+      await writeFiles(tmpDir, { 'CLAUDE.md': '## Rules\nEnsure 2023 compatibility guidelines.\n' });
+
+      await run();
+
+      expect(exitCode).toBeUndefined();
+      expect(process.exitCode ?? 0).toBe(0);
+      expect(stdoutOutput.trim().split('\n')).toHaveLength(1);
+      expect(stdoutOutput).toContain(SKIPPED);
+    });
+
+    it('skips when nothing is staged at all', async () => {
+      await run();
+      expect(stdoutOutput).toContain(SKIPPED);
+    });
+
+    // Worktrees are built only after the base resolves, so skipping here also shows none was built.
+    it('skips before the base is resolved, so a missing base cannot block an unrelated commit', async () => {
+      await writeFiles(tmpDir, { 'src/index.js': 'export const a = 1;\n' });
+      git(['add', '-A'], tmpDir);
+      await run({ baseBranch: 'no-such-branch' });
+      expect(stdoutOutput).toContain(SKIPPED);
+    });
+
+    it('keeps stdout clean under --json', async () => {
+      await run({ json: true });
+      expect(stdoutOutput).toBe('');
+      expect(stderrOutput).toContain(SKIPPED);
+    });
+
+    it('runs the normal check when a staged path matches', async () => {
+      await writeFiles(tmpDir, { 'CLAUDE.md': '## Rules\nEnsure 2023 compatibility guidelines.\n' });
+      git(['add', '-A'], tmpDir);
+
+      await expect(run()).rejects.toThrow('process.exit(1)');
+
+      expect(stdoutOutput).not.toContain(SKIPPED);
+      expect(stdoutOutput).toContain('New Issues:    1');
+      expect(stdoutOutput + stderrOutput).toContain('Regression detected');
+    });
+
+    it('runs for a staged manifest and for a staged deletion', async () => {
+      await writeFiles(tmpDir, { 'package.json': '{"name":"x"}\n' });
+      git(['add', '-A'], tmpDir);
+      await run({ json: true, failOnRegression: false });
+      expect(stdoutOutput).not.toBe('');
+      expect(stderrOutput).not.toContain(SKIPPED);
+
+      commitAll(tmpDir, 'manifest');
+      stdoutOutput = '';
+      git(['rm', '-q', 'CLAUDE.md'], tmpDir);
+      await run({ json: true, failOnRegression: false });
+      expect(stdoutOutput).not.toBe('');
+      expect(stderrOutput).not.toContain(SKIPPED);
+    });
+
+    it('reads the index git names for the hook (`git commit -a` stages into a temporary one)', async () => {
+      // The repository's own index has nothing staged; the hook's index does.
+      await writeFiles(tmpDir, { 'CLAUDE.md': '## Rules\nEnsure 2023 compatibility guidelines.\n' });
+      const hookIndex = path.join(tmpDir, '.git', 'next-index');
+      await fs.copyFile(path.join(tmpDir, '.git', 'index'), hookIndex);
+      execFileSync('git', ['add', '-A'], { cwd: tmpDir, env: { ...process.env, GIT_INDEX_FILE: hookIndex } });
+      expect(git(['diff', '--cached', '--name-only'], tmpDir)).toBe('');
+      const before = await fs.readFile(hookIndex);
+      process.env.GIT_INDEX_FILE = hookIndex;
+
+      await run({ json: true, failOnRegression: false });
+
+      expect(JSON.parse(stdoutOutput).newIssuesCount).toBe(1);
+      expect((await fs.readFile(hookIndex)).equals(before)).toBe(true);
+    });
+
+    it('exits 1 with a clear message without --working-tree', async () => {
+      await expect(
+        runReviewDiff({ baseBranch: 'main', scanPath: tmpDir, json: false, failOnRegression: true, onlyIfStaged: true }),
+      ).rejects.toThrow('process.exit(1)');
+      expect(exitCode).toBe(1);
+      expect(stderrOutput).toContain('--only-if-staged needs --working-tree');
+    });
+
+    it('changes nothing when the flag is absent', async () => {
+      await writeFiles(tmpDir, { 'src/index.js': 'export const a = 1;\n' });
+      git(['add', '-A'], tmpDir);
+      await run({ onlyIfStaged: false });
+      expect(stdoutOutput).not.toContain(SKIPPED);
+      expect(stdoutOutput).toContain('Health Score:');
+    });
+  });
+
   it('leaves no worktrees behind', async () => {
     await initRepo(tmpDir);
     await writeFiles(tmpDir, { 'CLAUDE.md': '## Rules\nEnsure 2026 compatibility guidelines.\n' });

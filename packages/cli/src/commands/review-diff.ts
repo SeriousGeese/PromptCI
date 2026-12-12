@@ -2,7 +2,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import { execFileSync } from 'node:child_process';
-import { scan, filterNewIssues, createBaseline } from '@promptci/core';
+import { scan, filterNewIssues, createBaseline, commitHookFilesPattern } from '@promptci/core';
 import type { IssueSeverity, PromptCiIssue } from '@promptci/core';
 import { loadConfig, type CliConfig } from '../config.js';
 import { meetsThreshold } from '../summary.js';
@@ -42,6 +42,11 @@ export type ReviewDiffOptions = {
    * reported as a regression introduced by the PR.
    */
   workingTree?: boolean;
+  /**
+   * #470: for a commit hook. Exit 0 without scanning unless a staged path is an
+   * instruction file, agent config or a manifest. Needs `workingTree`.
+   */
+  onlyIfStaged?: boolean;
   /** #468: print the new findings as GitHub Actions annotations (workflow commands). */
   githubAnnotations?: boolean;
   /** #468: append a Markdown job summary to the file named by GITHUB_STEP_SUMMARY. */
@@ -120,7 +125,40 @@ export function dropGitHookEnv(env: Record<string, string | undefined> = process
   for (const name of GIT_HOOK_ENV) delete env[name];
 }
 
+/**
+ * #470: the staged paths (repo-relative, POSIX), or `null` when git cannot say.
+ *
+ * This one call reads the index git NAMED for the hook, so it runs with
+ * `hookIndex` put back: under `git commit -a` (and `git commit <paths>`) the
+ * staged content is in a temporary index that only GIT_INDEX_FILE points at,
+ * and the repository's own index still shows nothing staged. Reading is safe;
+ * it was writing through that variable that had to stop.
+ */
+function stagedPaths(repoRoot: string, hookIndex: string | undefined): string[] | null {
+  try {
+    const out = execFileSync('git', ['diff', '--cached', '--name-only', '-z'], {
+      cwd: repoRoot,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      encoding: 'utf8',
+      maxBuffer: 32 * 1024 * 1024,
+      env: hookIndex === undefined ? process.env : { ...process.env, GIT_INDEX_FILE: hookIndex },
+    });
+    return out.split('\0').filter((p) => p !== '');
+  } catch {
+    return null;
+  }
+}
+
 export async function runReviewDiff(options: ReviewDiffOptions): Promise<void> {
+  if (options.onlyIfStaged && !options.workingTree) {
+    console.error(
+      'Error: --only-if-staged needs --working-tree. It is for commit hooks, which check the files about to be committed.',
+    );
+    process.exit(1);
+  }
+  // A relative GIT_INDEX_FILE is relative to the top of the work tree, which is
+  // where git runs a hook and where `stagedPaths` runs git.
+  const hookIndex = process.env.GIT_INDEX_FILE;
   dropGitHookEnv();
   const rawPath = options.scanPath ?? process.cwd();
   const resolvedPath = path.resolve(rawPath);
@@ -135,6 +173,21 @@ export async function runReviewDiff(options: ReviewDiffOptions): Promise<void> {
   } catch {
     console.error(`Error: Path "${resolvedPath}" is not inside a git repository, or git is not installed.`);
     process.exit(1);
+  }
+
+  // #470: in a commit hook, most commits touch nothing a scan reads. Say so and
+  // stop before resolving the base or building a worktree. When git cannot list
+  // the staged paths, run the check: a hook that skips on an error hides one.
+  if (options.onlyIfStaged) {
+    const staged = stagedPaths(repoRoot, hookIndex);
+    const relevant = new RegExp(commitHookFilesPattern());
+    if (staged !== null && !staged.some((p) => relevant.test(p))) {
+      const message = 'PromptCI: no instruction files, agent config or manifests are staged; skipping review-diff.';
+      // Keep stdout clean for --json consumers.
+      if (options.json) console.error(message);
+      else console.log(message);
+      return;
+    }
   }
 
   // Scanning a subdirectory must scan the matching subdirectory on the base
