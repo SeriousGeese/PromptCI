@@ -68,6 +68,14 @@ into the GitHub release notes when you publish, then move them under that versio
   Finding ids and fingerprints are unchanged, and the precision benchmark reports the same findings
   before and after.
 
+- **The skill supply-chain check reads `SKILL.md` text from the scan (#520).** No change to scan
+  results: the findings and their ids are the same on the labelled benchmark sets and on the
+  fixtures. The check used to open each `SKILL.md` itself. It now judges the text the scan already
+  holds for it, as the other checks do, and charges it to the same per-scan budget. Two things it
+  still reads itself: the scripts, manifests and other files bundled with a skill, which are not
+  instruction files, and a `SKILL.md` the scan leaves out because it is over 500 KB or holds a NUL
+  byte. That file is still scanned and reported, so padding a skill does not hide it.
+
 - **The load-model boundary test covers every detector (#441).** No change to scan results. For
   contributors: `load-model-boundary-410.test.ts` checked only the four detectors #410 moved onto
   the load model. It now reads the list of detectors from `detectors.ts`, framework packs included,

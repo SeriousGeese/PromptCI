@@ -123,7 +123,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { RepoContext } from './repo-context.js';
-import type { FixEdit, IssueCategory, IssueSeverity, PromptCiIssue } from './types.js';
+import type { FixEdit, InstructionFile, IssueCategory, IssueSeverity, PromptCiIssue } from './types.js';
+import { fileIdPath } from './finding-id.js';
 import { applyLineEditsToText } from './line-edits.js';
 import { lineStableFingerprints } from './baseline.js';
 import type { SkillBundleSkip } from './ai-config.js';
@@ -3539,6 +3540,11 @@ function countLines(buf: Buffer): number {
  * so padding a payload past the head does not hide it; the middle is reported.
  * A priority file (SKILL.md, script, executable) the budget cannot cover is
  * reported at HIGH — the scan fails closed rather than passing it silently.
+ *
+ * `scannedText` (#520) is the text the scan already holds for a SKILL.md. It is
+ * used instead of reading the file by path, and is charged to the budget the
+ * same way. A SKILL.md the scan refused (over its size cap, or with a NUL byte)
+ * has none and is read here, so it is still judged and reported.
  */
 function loadDocs(
   repoRoot: string,
@@ -3546,6 +3552,7 @@ function loadDocs(
   isSkillMd: boolean,
   priority: boolean,
   budget: Budget,
+  scannedText?: string,
 ): { docs: SkillDoc[]; unscanned: Unscanned[] } {
   const budgetSeverity: IssueSeverity = priority ? 'high' : 'warning';
   let cls = isSkillMd ? ({ kind: 'instructions', lang: 'other' } as Classification) : classifyByName(relPath);
@@ -3553,22 +3560,30 @@ function loadDocs(
   if (typeof cls === 'object' && 'report' in cls) {
     return { docs: [], unscanned: [{ path: relPath, reason: cls.report, severity: cls.severity }] };
   }
-  const abs = resolveWithinRoot(repoRoot, relPath);
-  if (!abs) return { docs: [], unscanned: [] };
-  if (!realPathWithinRoot(repoRoot, abs)) {
+  const held = scannedText !== undefined ? Buffer.from(scannedText, 'utf8') : undefined;
+  const abs = held ? undefined : resolveWithinRoot(repoRoot, relPath);
+  if (!held && !abs) return { docs: [], unscanned: [] };
+  if (abs && !realPathWithinRoot(repoRoot, abs)) {
     return { docs: [], unscanned: [{ path: relPath, reason: 'symlink to a location outside the repository — not read', severity: 'warning' }] };
   }
   let fd: number | undefined;
   try {
-    const stat = fs.statSync(abs);
-    if (!stat.isFile()) return { docs: [], unscanned: [] };
-    const size = stat.size;
+    let size: number;
+    if (held) {
+      size = held.length;
+    } else {
+      const stat = fs.statSync(abs!);
+      if (!stat.isFile()) return { docs: [], unscanned: [] };
+      size = stat.size;
+    }
     if (budget.files <= 0 || budget.bytes <= 0 || budget.lines <= 0) {
       return { docs: [], unscanned: [{ path: relPath, reason: 'per-scan budget exhausted — not scanned', severity: budgetSeverity }] };
     }
-    fd = fs.openSync(abs, 'r');
+    if (!held) fd = fs.openSync(abs!, 'r');
+    const range = (position: number, length: number): Buffer =>
+      held ? held.subarray(position, position + length) : readRange(fd!, position, length);
     if (cls === 'probe') {
-      const head = readRange(fd, 0, Math.min(size, BINARY_CHECK_BYTES));
+      const head = range(0, Math.min(size, BINARY_CHECK_BYTES));
       if (isBinary(head)) {
         return { docs: [], unscanned: [{ path: relPath, reason: `${binaryKind(head)} — cannot be reviewed as text`, severity: 'warning' }] };
       }
@@ -3579,7 +3594,7 @@ function loadDocs(
     const unscanned: Unscanned[] = classified.note ? [{ path: relPath, reason: classified.note.reason, severity: classified.note.severity }] : [];
     budget.files--;
     const take = (position: number, length: number, tail: boolean): SkillDoc => {
-      const buf = readRange(fd!, position, length);
+      const buf = range(position, length);
       budget.bytes -= buf.length;
       budget.lines -= countLines(buf);
       return makeDoc(relPath, classified, buf.toString('utf8'), isSkillMd && !tail, tail);
@@ -3905,11 +3920,15 @@ export function detectSkillSupplyChain(context: RepoContext, limits: SkillScanLi
     if (doc.kind !== 'instructions' && doc.kind !== 'script' && !(doc.kind === 'text' && doc.lang === 'sh')) return;
     for (const name of DEPENDENCY_DIR_NAMES) if (DEPENDENCY_REF_RE[name]!.test(doc.content)) state.referenced.add(name);
   };
+  // #520: a SKILL.md's text is the scan's (size-capped and read through the scan's read layer).
+  // Bundle files are not instruction files and the scan does not hold them.
+  const scanned = new Map<string, InstructionFile>();
+  for (const file of [...context.files, ...(context.onDemandFiles ?? [])]) scanned.set(fileIdPath(file), file);
   const visited = new Set<string>();
   const scanFile = (state: SkillState, file: string, isSkillMd: boolean, priority: boolean): ReturnType<typeof loadDocs> => {
     if (visited.has(file)) return { docs: [], unscanned: [] };
     visited.add(file);
-    const loaded = loadDocs(context.repoRoot, file, isSkillMd, priority, budget);
+    const loaded = loadDocs(context.repoRoot, file, isSkillMd, priority, budget, isSkillMd ? scanned.get(file)?.content : undefined);
     state.unscanned.push(...loaded.unscanned);
     const extra: string[] = [];
     if (isSkillMd) state.headContent = loaded.docs[0]?.content;
