@@ -45,6 +45,36 @@ Path and command checks ask "does this exist, and where?". They answer it from o
   cannot list a directory, the map is `incomplete`, and checks treat "not in the map" as "not seen",
   never as "absent".
 
+The same walk notes where three more kinds of file are (#438). They are read the first time a check
+asks, once per map, so a scan that needs none of them reads none of them:
+
+- **Workspaces of other ecosystems** (`map.workspaces`, `workspaceMembership`). A Cargo.toml
+  `[workspace]` (`members`, `exclude`), a pyproject.toml `[tool.uv.workspace]`, the local path
+  dependencies of a poetry project (poetry has no workspace table), the `use` lines of a go.work, the
+  `include` calls of a `settings.gradle` or `settings.gradle.kts`, and the `<module>` elements of a
+  pom.xml. `workspaceMembership(map, dir, kind)` says whether a directory is a `member` of an enclosing
+  workspace, the `root` of its own (a nested independent workspace is a root that no enclosing
+  workspace lists), `excluded`, `independent`, or `unknown`.
+- **Targets that are not npm scripts** (`map.targets`, `targetsIn`, `hasTarget`). Makefile and
+  justfile targets, `[project.scripts]` and `[tool.poetry.scripts]` of a pyproject.toml, and the
+  `[alias]` table of `.cargo/config.toml`, each under the directory it applies to.
+- **Where CI runs** (`map.ci`). For each workflow in `.github/workflows`: the working directory of
+  every job and every `run:` step (the step's `working-directory`, else its job's
+  `defaults.run.working-directory`, else the workflow's, else the root), or "unknown" when it is an
+  expression.
+
+These are small hand-written readers of the subset each format needs
+(`packages/core/src/repo-map-formats.ts`), not parsers of the formats, and they follow the map's rule
+that unknown is never absent. Every entry has a `state` (`read`, `unreadable`, `unfetched`, `corrupt`,
+or `bounded` for a file over 512 KB or past the 5,000 files one section reads) and a `complete` flag,
+false when the file can declare more than the reader lists: a Makefile `include`, a justfile `import`,
+a computed Gradle include, a `${property}` module, a glob expanded over a walk that stopped early, or
+a list cut at 5,000 names. Cargo also takes path dependencies as workspace members; those are not
+read, so a crate under a cargo workspace that neither lists nor excludes it is `unknown`. These
+entries never change the map's own `incomplete`, which keeps its meaning for the checks that read it.
+ci-alignment takes each step's starting directory from `map.ci`; no check reads workspaces or targets
+yet.
+
 The map does not decide what instruction text means: which directory a command runs in, or which
 package a path is written relative to. The text proposes a directory; the map confirms what is in it.
 command-validity (its package index), ci-alignment (scripts defined anywhere) and dead-references
