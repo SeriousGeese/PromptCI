@@ -22,8 +22,11 @@ written by 0.5.1 and earlier match vague-guidance findings again. Scored precisi
 sets is the same as 0.5.2.
 
 Also new: per-check configuration with time-boxed deferrals, JSON Schemas for the report and both
-config files, pre-commit support, and size findings that keep their fingerprint when a file grows.
-Node.js 22.12 or later is required. No supported export of `@promptci/core` was removed.
+config files, `promptci explain`, a badge that counts ignored checks, user entries for six built-in
+data tables, pre-commit support, and size findings that keep their fingerprint when a file grows.
+Read these before upgrading: Node.js 22.12 or later is required, and a config that turns a security
+check off or lowers its severity now fails to load (switch that entry to `defer`). No supported
+export of `@promptci/core` was removed.
 
 - **Rules 0.5.2 read as descriptions are rules again (#412).** 0.5.2 counts a sentence only when it
   gives a rule, and it missed rules whose verb it did not know or whose object looked like a verb:
