@@ -230,7 +230,9 @@ Where each check's claims come from.
 
 One entry per check: the one source for a check's id, the detectors that emit it, its categories,
 default severity, scored or hint status and the agents it is about. It is metadata, read by
-documentation and tooling; the scan does not consult it. [detector-catalog.md](detector-catalog.md)
+documentation and tooling. No detector reads it; the scan uses it only to match findings to the
+ids in [`checks`](#check-configuration) and to count the checks that applied. An entry whose id
+stands for several checks lists them in `covers`. [detector-catalog.md](detector-catalog.md)
 lists every entry.
 
 An entry stands for one finding-id shape, the finest grain an id resolves to. `idForm` says how a
@@ -260,6 +262,74 @@ for (const entry of RULE_REGISTRY) {
 | `RuleEntry` | type | One registry entry. |
 | `RuleIdForm` | type | How a finding id is built from an entry's `id`: `exact`, `hashed` or `keyed`. |
 | `RuleScoring` | type | `scored`, `hint` or `varies`. |
+
+### Check configuration
+
+Turn a check off or change the severity of its findings, by rule-registry id (#460). The CLI reads
+this from the `checks` key of `.promptci/config.json`; a library caller passes it to `scan`.
+[cli-reference.md](cli-reference.md#checks-config-key) describes the behaviour; this section is the
+shape.
+
+**Input: `ScanInput.checks`**, a `CheckOverrides`:
+
+```ts
+type CheckSetting = 'off' | { severity: 'info' | 'warning' | 'high' | 'critical' };
+type CheckOverrides = Readonly<Record<string, CheckSetting>>; // key: RULE_REGISTRY[n].id
+```
+
+`scan` validates it and rejects with an `Error` naming the key when an id is not in the registry
+or a setting is malformed. It applies the overrides to the findings before inline suppression,
+baseline matching, the health score and top fixes. `"off"` drops the findings. A severity changes
+`PromptCiIssue.severity` and nothing else: ids, tags (so scored or hint status) and wording are
+unchanged. A severity for `action-pin` also turns that opt-in check on, and `"off"` wins over
+`actionPinning: true`. With `checks` unset or `{}` the findings, score and top fixes are exactly
+what they were without it.
+
+**Output: `ScanReport.checks`**, a `ReportChecks`, set by every scan and written by
+`generateJsonReport` (as `checks`) and `generateSarifReport` (as `runs[0].properties.checks`):
+
+| Field | Type | What it holds |
+| --- | --- | --- |
+| `detectedAgents` | `AgentId[]` | Agents with an instruction file of their own in the scan, in `AGENT_IDS` order. Empty when none. |
+| `applicable` | `number` | Registry entries that are not off and whose `agents` is `all`, includes a detected agent, or that reported a finding in this scan. `action-pin` counts only when turned on. |
+| `disabled` | `string[]` | Registry ids set to `"off"`, in registry order. Empty when none. |
+| `overridden` | `Array<{ id, severity, defaultSeverity }>` | Each severity in effect, in registry order. `defaultSeverity` is the registry's, `varies` included. `vagueGuidanceSeverity: "warning"` is listed here as `vague`. Empty when none. |
+
+The field is optional on the type only because a report built before it existed, or by hand, has
+none; the renderers accept such a report.
+
+```ts
+import { scan, resolveChecks } from '@promptci/core';
+
+const report = await scan({ repoPath, checks: { vague: 'off', 'dead-ref': { severity: 'high' } } });
+report.checks; // { detectedAgents, applicable, disabled: ['vague'], overridden: [{ id: 'dead-ref', ... }] }
+
+// Every registry entry with its state for this repository:
+const resolved = resolveChecks({
+  checks,
+  agents: report.checks.detectedAgents,
+  findingIds: report.issues.map((i) => i.id),
+});
+```
+
+The MCP server (`packages/mcp`) does not pass `checks` yet.
+
+| Export | Kind | What it is |
+| --- | --- | --- |
+| `CheckOverrides` | type | The `checks` object: registry id to `CheckSetting`. |
+| `CheckSetting` | type | `'off'` or `{ severity }`. |
+| `ReportChecks` | type | The `checks` block of a `ScanReport`. |
+| `parseCheckOverrides` | value | Validates an unknown value as `CheckOverrides`; throws an `Error` naming the bad key. The optional label starts the message. |
+| `applyCheckOverrides` | value | Applies overrides to a list of findings: drops those of a check that is off, sets the severity of those given one. Returns the input array when there is nothing to apply. |
+| `resolveChecks` | value | Every registry entry with its state (`CheckState`) and any severity in effect, from the overrides, the older keys and the detected agents. |
+| `summarizeChecks` | value | The `ReportChecks` for the same input. What `scan` puts in the report. |
+| `isActionPinEnabled` | value | Whether the opt-in `action-pin` check runs, given `checks` and `actionPinning`. |
+| `ResolvedCheck` | type | One row of `resolveChecks`: the rule, its state, and the severity in effect with the key that set it. |
+| `ResolveChecksInput` | type | What `resolveChecks` and `summarizeChecks` take. |
+| `CheckState` | type | `on`, `off`, `off-by-default` or `no-agent`. |
+| `AgentId` | type | An agent's id (`claude-code`, `codex`, `cursor`, ...), as in `ReportChecks.detectedAgents` and `RuleEntry.agents`. |
+| `AGENT_IDS` | value | Every `AgentId`, in report order. |
+| `AGENT_LABELS` | value | The display name of each `AgentId` (`Claude Code`, `Codex`, ...). |
 
 ### Pull request gate
 
@@ -351,9 +421,6 @@ internally. The module column names the source file in `packages/core/src/`.
 | `SettingChange` | type | `instruction-change-gate.ts` |
 | `SkillSourceChange` | type | `instruction-change-gate.ts` |
 | `detectInstructionHiddenText` | value | `instruction-hidden-text.ts` |
-| `AGENT_IDS` | value | `load-model.ts` |
-| `AGENT_LABELS` | value | `load-model.ts` |
-| `AgentId` | type | `load-model.ts` |
 | `AGY_RULE_FILE_MAX_BYTES` | value | `loader-table.ts` |
 | `BUGBOT_RULE_MAX_CHARS` | value | `loader-table.ts` |
 | `CLAUDE_MEMORY_SKIP_BYTES` | value | `loader-table.ts` |

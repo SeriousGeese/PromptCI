@@ -1,0 +1,7 @@
+{
+  "name": "fixture-check-overrides-clean",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}

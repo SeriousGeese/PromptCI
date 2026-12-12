@@ -4,8 +4,10 @@
  * scored or hint status and the agents it is about.
  *
  * It is metadata only. The checks themselves stay in TypeScript in their own
- * modules; nothing here runs at scan time, and no detector reads it, so adding or
- * changing an entry never changes a scan's output. What keeps it true is the
+ * modules and no detector reads it, so adding or changing an entry never changes
+ * what a check finds. The scan reads it in one place, `check-overrides.ts` (#460):
+ * to match findings to the ids a `checks` config names, and to count the checks
+ * that applied for the report's `checks` block. What keeps it true is the
  * registration test (`tests/rule-registry.test.ts`): it scans every fixture under
  * `examples/` and fails on a finding whose id no entry covers, or whose category,
  * severity or scoring disagrees with its entry. `Docs/detector-catalog.md` is
@@ -78,6 +80,12 @@ export type RuleEntry = {
   readonly agents: 'all' | readonly AgentId[];
   /** What the check reports, in a few plain words. */
   readonly title: string;
+  /**
+   * Set when the id stands for several checks that share its shape: what each
+   * one reports. The `checks` config (#460) is keyed by `id`, so turning such an
+   * id off, or giving it a severity, applies to every check listed here.
+   */
+  readonly covers?: readonly string[];
 };
 
 const SKILL_AGENTS: readonly AgentId[] = ['claude-code', 'codex'];
@@ -176,7 +184,16 @@ const ENTRIES: readonly RuleEntry[] = [
   // command-validity
   { id: 'cmd-validity', idForm: 'hashed', detectors: ['command-validity'], categories: ['command_validity'], defaultSeverity: 'varies', scoring: 'hint', agents: 'all', title: 'A documented command may not exist or may disagree with CI' },
   // missing-context
-  { id: 'missing-context', idForm: 'hashed', detectors: ['missing-context'], categories: ['missing_context'], defaultSeverity: 'varies', scoring: 'scored', agents: 'all', title: 'Setup, security, environment or project-type guidance not found' },
+  { id: 'missing-context', idForm: 'hashed', detectors: ['missing-context'], categories: ['missing_context'], defaultSeverity: 'varies', scoring: 'scored', agents: 'all', title: 'Setup, security, environment or project-type guidance not found',
+    covers: [
+      'No setup or validation commands',
+      'A credential section with no scope, validation or expiry guidance',
+      'No security or secret-handling rules',
+      'No secret-rotation or incident-response guidance in a security-sensitive project',
+      'Environment variables referenced with no list of them',
+      'A topic the other instruction files cover that the Copilot instructions do not',
+      'No guidance specific to the detected project type',
+    ] },
   // manifest-consistency
   { id: 'manifest', idForm: 'hashed', detectors: ['manifest-consistency'], categories: ['stale_instruction', 'conflict'], defaultSeverity: 'high', scoring: 'scored', agents: 'all', title: 'A Python or library version, or pip versus Poetry, disagrees with the manifest' },
   { id: 'manifest-package-manager-mismatch', idForm: 'exact', detectors: ['manifest-consistency'], categories: ['conflict'], defaultSeverity: 'warning', scoring: 'scored', agents: 'all', title: 'Instructions use a different package manager than the manifest declares' },
@@ -209,9 +226,21 @@ const ENTRIES: readonly RuleEntry[] = [
   // cross-tool-parity
   { id: 'cross-tool-parity', idForm: 'hashed', detectors: ['cross-tool-parity'], categories: ['conflict'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'Instruction files for different tools have drifted apart' },
   // ci-alignment
-  { id: 'ci-align', idForm: 'hashed', detectors: ['ci-alignment'], categories: ['missing_context', 'conflict', 'stale_instruction'], defaultSeverity: 'varies', scoring: 'varies', agents: 'all', title: 'Instructions disagree with, or do not mention, what CI runs' },
+  { id: 'ci-align', idForm: 'hashed', detectors: ['ci-alignment'], categories: ['missing_context', 'conflict', 'stale_instruction'], defaultSeverity: 'varies', scoring: 'varies', agents: 'all', title: 'Instructions disagree with, or do not mention, what CI runs',
+    covers: [
+      'A task CI runs that no instruction file includes',
+      'Instructions use a different package manager than CI',
+      'A script the instructions name that neither CI nor the manifest defines',
+      'A service the CI tests need that no instruction file mentions',
+    ] },
   // security-pack
-  { id: 'security-pack', idForm: 'hashed', detectors: ['security-pack'], categories: ['security'], defaultSeverity: 'varies', scoring: 'scored', agents: 'all', title: 'A secret-handling, service-role, upload or report safeguard is not stated' },
+  { id: 'security-pack', idForm: 'hashed', detectors: ['security-pack'], categories: ['security'], defaultSeverity: 'varies', scoring: 'scored', agents: 'all', title: 'A secret-handling, service-role, upload or report safeguard is not stated',
+    covers: [
+      'No instruction against committing or printing secrets',
+      'No safeguard for a Supabase service-role key',
+      'No data-boundary guidance for uploads',
+      'No safeguard for generated `.promptci/` reports',
+    ] },
   { id: 'destructive-command', idForm: 'hashed', detectors: ['security-pack'], categories: ['security'], defaultSeverity: 'varies', scoring: 'varies', agents: 'all', title: 'A destructive command is documented without a safeguard' },
   { id: 'security-pack-no-promptci-gitignore', idForm: 'exact', detectors: ['security-pack'], categories: ['security'], defaultSeverity: 'info', scoring: 'scored', agents: 'all', title: '`.promptci/` output is not ignored by git' },
   { id: 'security-pack-unignored-dirs', idForm: 'exact', detectors: ['security-pack'], categories: ['context_bloat'], defaultSeverity: 'warning', scoring: 'scored', agents: 'all', title: 'Build, output or coverage directories are not ignored' },
@@ -346,6 +375,7 @@ function freezeEntry(entry: RuleEntry): RuleEntry {
     detectors: Object.freeze([...entry.detectors]),
     categories: Object.freeze([...entry.categories]),
     agents: entry.agents === 'all' ? 'all' : Object.freeze([...entry.agents]),
+    ...(entry.covers ? { covers: Object.freeze([...entry.covers]) } : {}),
   });
 }
 

@@ -27,7 +27,10 @@ value CUSTOM_RULE_TYPES
 type CheckCommandInput
 type CheckCommandResult
 type CheckCommandStatus
+type CheckOverrides
 type CheckProvenance
+type CheckSetting
+type CheckState
 type CompactFileSummary
 type ConfiguredModelPrice
 type ContextAnalysis
@@ -118,6 +121,9 @@ value RULE_REGISTRY
 type RemovedCommand
 type RemovedCommandTool
 type RepoContext
+type ReportChecks
+type ResolveChecksInput
+type ResolvedCheck
 type RuleActivation
 type RuleCategory
 type RuleChange
@@ -152,6 +158,7 @@ type WorkflowSource
 type WriteReportOptions
 value analyzeContext
 value annotateIssueTokens
+value applyCheckOverrides
 value applyFixRecipe
 value applySuppressions
 value archiveExistingReport
@@ -210,6 +217,7 @@ value generateJsonReport
 value generateMarkdownReport
 value generateSarifReport
 value historyIndexPath
+value isActionPinEnabled
 value isBelowFloor
 value isKnownFileMigration
 value isMechanicalRename
@@ -232,6 +240,7 @@ value modelBudget
 value normalizeKnownPath
 value normalizeSection
 value optimizeContext
+value parseCheckOverrides
 value parseCustomRules
 value parseFrontmatter
 value parsePackageJsonFacts
@@ -253,6 +262,7 @@ value readPythonVersion
 value realPathWithinRoot
 value renderPromptCiGitignore
 value requiresOptIn
+value resolveChecks
 value resolvePricedModel
 value resolveReadableWithinRoot
 value resolveSafePath
@@ -271,5 +281,6 @@ value selectScanPaths
 value selectTopFixes
 value splitReferenceDocs
 value subsetImportCaveat
+value summarizeChecks
 value writeReport
 value writeTargetWithinRoot

@@ -227,6 +227,7 @@ export async function runReviewDiff(options: ReviewDiffOptions): Promise<void> {
       targetModel: config.targetModel,
       vagueGuidanceSeverity: config.vagueGuidanceSeverity,
       actionPinning: config.actionPinning,
+      checks: config.checks,
     };
 
     const baseReport = await scan({ repoPath: baseScanRoot, ...scanOptions });

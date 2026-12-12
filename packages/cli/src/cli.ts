@@ -7,6 +7,7 @@ import { runFix } from './commands/fix.js';
 import { runReviewDiff } from './commands/review-diff.js';
 import { runContextAnalyze, runContextOptimize } from './commands/context.js';
 import { runDoctor } from './commands/doctor.js';
+import { runDoctorChecks } from './commands/doctor-checks.js';
 import { runBadge } from './commands/badge.js';
 import { runReport } from './commands/report.js';
 import { getNewVersionNotice } from './commands/version-notice.js';
@@ -246,8 +247,10 @@ program
   .command('doctor')
   .description('Verify local PromptCI configuration, gitignore settings, and system dependencies')
   .option('--path <dir>', 'target directory (default: current directory)')
-  .action(async (opts: { path?: string }) => {
-    await runDoctor({ scanPath: opts.path });
+  .option('--checks', 'print the detected agents, the checks that apply and the overrides in effect, and write nothing')
+  .action(async (opts: { path?: string; checks?: boolean }) => {
+    if (opts.checks) await runDoctorChecks({ scanPath: opts.path });
+    else await runDoctor({ scanPath: opts.path });
   });
 
 const contextCommand = program

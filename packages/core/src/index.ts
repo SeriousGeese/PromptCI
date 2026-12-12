@@ -139,6 +139,8 @@ export * from './provenance/index.js';
 // default severity, scoring and agents.
 export { RULE_REGISTRY, SUPPRESSION_DETECTOR_ID, findRule, matchingRules, rulesForDetector } from './rule-registry.js';
 export type { RuleEntry, RuleIdForm, RuleScoring } from './rule-registry.js';
+export { parseCheckOverrides, applyCheckOverrides, resolveChecks, summarizeChecks, isActionPinEnabled } from './check-overrides.js';
+export type { CheckState, ResolvedCheck, ResolveChecksInput } from './check-overrides.js';
 
 // pcic-k1t3.2: the loader table (what each agent surface loads, with sources and a
 // checked-on date) and the per-agent effective context a scan reports.

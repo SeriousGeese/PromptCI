@@ -280,6 +280,25 @@ everything. The default `"high"` lets a fresh `promptci init && promptci scan` p
 ordinary warning-level findings while still failing CI on high/critical issues. See
 [Docs/cli-reference.md](Docs/cli-reference.md#severitythreshold-config-key) for details.
 
+Turn a check off, or change the severity of its findings, with `checks`, keyed by check id:
+
+```json
+{
+  "severityThreshold": "high",
+  "checks": {
+    "vague": "off",
+    "dead-ref": { "severity": "high" }
+  }
+}
+```
+
+A check that is off reports nothing and costs no score. A severity applies to the baseline,
+`--fail-on`, the score and every report format. A mistyped id is an error naming it, and every
+report records which checks were turned off or changed. `promptci doctor --checks` prints the
+check ids, which of them apply to your repository and the overrides in effect, without writing
+anything. See [Docs/cli-reference.md](Docs/cli-reference.md#checks-config-key) for the ids that
+cover several checks and how the older `actionPinning` and `vagueGuidanceSeverity` keys fit in.
+
 Suppress a finding inline where it is wrong for your project:
 
 ```markdown

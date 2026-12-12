@@ -17,6 +17,7 @@ import { filterNewIssues } from './baseline.js';
 import { annotateIssueTokens, computeAddressableTokens } from './token-estimates.js';
 import { SKILL_SUPPLY_CHAIN_TAG } from './skill-supply-chain.js';
 import { estimateCost } from './model-pricing.js';
+import { applyCheckOverrides, isActionPinEnabled, parseCheckOverrides, summarizeChecks } from './check-overrides.js';
 import type { InstructionFile, PromptCiIssue, ScanInput, ScanReport } from './types.js';
 
 /** The files the headline token count covers: the largest per-agent context (#270). */
@@ -64,8 +65,17 @@ function applyScanSuppressions(
   };
 }
 
+/** The agents the load model found, or none for a hand-built context with no model. */
+function detectedAgentsOf(context: RepoContext) {
+  const model = loadModelOf(context) as ReturnType<typeof loadModelOf> | undefined;
+  return model?.agents ?? [];
+}
+
 export async function scan(input: ScanInput): Promise<ScanReport> {
-  const context = await buildRepoContext(input);
+  // #460: validated here too, so a core API caller's typo fails as loudly as the CLI's.
+  const checks = input.checks === undefined ? undefined : parseCheckOverrides(input.checks);
+  // A severity for the opt-in `action-pin` check turns it on, and "off" beats `actionPinning: true`.
+  const context = await buildRepoContext(checks === undefined ? input : { ...input, actionPinning: isActionPinEnabled({ ...input, checks }) });
   // Reasons are metadata, not instructions. Keep the raw files for security
   // checks, suppression parsing, reporting, and token counts.
   const maskFile = (file: InstructionFile) => {
@@ -91,7 +101,9 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
   // Invalid annotations are surfaced as warning issues (count against score).
   // Suppressed issues are excluded from health score and topFixes.
   const annotations = parseSuppressions(allScannedFiles);
-  const allIssues = [...issues, ...buildValidationIssues(annotations)];
+  // #460: per-check config first, so suppression, the baseline, the score, top
+  // fixes and every report format see the same findings at the same severities.
+  const allIssues = applyCheckOverrides([...issues, ...buildValidationIssues(annotations)], checks);
   const { active: activeRaw, suppressed: suppressedRaw } = applyScanSuppressions(allIssues, annotations, context);
   const active = annotateIssueTokens(activeRaw, allScannedFiles, context.aliasFiles);
   const suppressed = annotateIssueTokens(suppressedRaw, allScannedFiles, context.aliasFiles);
@@ -151,6 +163,13 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
     // pcic-k1t3.2: what each agent loads, per working directory, and what it ignores.
     ...effectiveContextOf(context),
     ...(estimatedCost ? { estimatedCost } : {}),
+    checks: summarizeChecks({
+      checks,
+      actionPinning: input.actionPinning,
+      vagueGuidanceSeverity: input.vagueGuidanceSeverity,
+      agents: detectedAgentsOf(context),
+      findingIds: allIssues.map((issue) => issue.id),
+    }),
     newIssues,
     baselinedIssues,
     suppressedIssues: suppressed.length > 0 ? suppressed : undefined,

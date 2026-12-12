@@ -1,0 +1,8 @@
+{
+  "checks": {
+    "missing-context": "off",
+    "vague": "off",
+    "dead-ref": { "severity": "high" },
+    "security-pack": { "severity": "warning" }
+  }
+}

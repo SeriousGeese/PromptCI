@@ -1,5 +1,15 @@
 [
   {
+    "id": "context-bloat-file-8ec9a00bfd09",
+    "category": "context_bloat",
+    "title": "Reference document is large",
+    "filePaths": [
+      "README.md"
+    ],
+    "severity": "info",
+    "fingerprint": "171e7259fd089ff498142a8ba91f52f7bb67bd582f2e0923c28b177ff6669c0d"
+  },
+  {
     "id": "context-bloat-file-3f454a98e586",
     "category": "context_bloat",
     "title": "Reference document is large",
@@ -8,15 +18,5 @@
     ],
     "severity": "info",
     "fingerprint": "7bcc298f0d5e199cc65dc768e6d28f2ef9602add60df7c1455d481c4f7bbc62d"
-  },
-  {
-    "id": "context-bloat-file-8ec9a00bfd09",
-    "category": "context_bloat",
-    "title": "Reference document is large",
-    "filePaths": [
-      "README.md"
-    ],
-    "severity": "info",
-    "fingerprint": "c1ef467fda48a9c1d947f6ced6ebcbefbf01f67bc7a07c314fc724e56b41be59"
   }
 ]

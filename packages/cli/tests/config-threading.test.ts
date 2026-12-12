@@ -60,4 +60,13 @@ describe.each(commands)('%s passes the config to scan()', (_name, run) => {
     expect(scanCalls.length).toBeGreaterThan(0);
     for (const call of scanCalls) expect(call.actionPinning).toBe(actionPinning);
   });
+
+  // #460: a call site that drops `checks` would report checks the repository turned off.
+  it('checks', async () => {
+    const checks = { vague: 'off', 'dead-ref': { severity: 'high' } };
+    await fs.writeFile(path.join(tmpDir, '.promptci', 'config.json'), JSON.stringify({ checks }));
+    await run();
+    expect(scanCalls.length).toBeGreaterThan(0);
+    for (const call of scanCalls) expect(call.checks).toEqual(checks);
+  });
 });

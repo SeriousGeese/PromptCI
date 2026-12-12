@@ -7,8 +7,9 @@ import {
   isPriceableModel,
   resolveReadableWithinRoot,
   resolveTargetModel,
+  parseCheckOverrides,
 } from '@promptci/core';
-import type { ConfiguredModelPrice, IssueSeverity, PricingInput, ProjectType } from '@promptci/core';
+import type { CheckOverrides, ConfiguredModelPrice, IssueSeverity, PricingInput, ProjectType } from '@promptci/core';
 
 export type CliConfig = {
   include?: string[];
@@ -20,6 +21,8 @@ export type CliConfig = {
   targetModel?: string;
   vagueGuidanceSeverity?: 'info' | 'warning';
   actionPinning?: boolean;
+  /** #460: per-check settings keyed by rule-registry id: `"off"` or `{ "severity": ... }`. */
+  checks?: CheckOverrides;
   pricing?: PricingInput;
 };
 
@@ -194,6 +197,8 @@ export async function loadConfig(scanPath: string): Promise<CliConfig> {
     if (typeof obj.actionPinning !== 'boolean') throw new Error(`config.actionPinning must be true or false`);
     config.actionPinning = obj.actionPinning;
   }
+  // #460: strict like `pricing`: an id that is not a check is an error naming it.
+  if ('checks' in obj) config.checks = parseCheckOverrides(obj.checks, `${CONFIG_FILE_LABEL}: checks`);
   if ('pricing' in obj) config.pricing = parsePricing(obj.pricing);
 
   return config;

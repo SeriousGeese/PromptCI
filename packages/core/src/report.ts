@@ -677,6 +677,24 @@ export function generateMarkdownReport(report: ScanReport): string {
     lines.push('');
   }
 
+  // #460: checks turned off or re-severitied by configuration. Nothing is printed
+  // for the common case of no such configuration.
+  const checks = report.checks;
+  if (checks && (checks.disabled.length > 0 || checks.overridden.length > 0)) {
+    lines.push('## Check configuration');
+    lines.push('');
+    lines.push(
+      `${fmt(checks.applicable)} ${checks.applicable === 1 ? 'check' : 'checks'} applied to this repository. ` +
+        'Configuration changed the checks below; a check that is off reports nothing and costs no health-score points.',
+    );
+    lines.push('');
+    for (const id of checks.disabled) lines.push(`- \`${id}\`: off`);
+    for (const o of checks.overridden) {
+      lines.push(`- \`${o.id}\`: severity \`${o.severity}\` (default: ${o.defaultSeverity === 'varies' ? 'varies by finding' : `\`${o.defaultSeverity}\``})`);
+    }
+    lines.push('');
+  }
+
   // Files scanned — capped so a large repo doesn't bury the report; the header
   // already carries the true total.
   if (filesScanned.length > 0) {
@@ -737,6 +755,7 @@ export function generateJsonReport(report: ScanReport, pretty = true): string {
     ...(report.trend ? { trend: report.trend } : {}),
     ...(report.effectiveContext ? { effectiveContext: report.effectiveContext } : {}),
     ...(report.estimatedCost ? { estimatedCost: report.estimatedCost } : {}),
+    ...(report.checks ? { checks: report.checks } : {}),
     issues: report.issues.map((issue) => ({
       ...issue,
       filePaths: issue.filePaths.map(rel),
