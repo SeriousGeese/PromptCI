@@ -40,6 +40,19 @@ into the GitHub release notes when you publish, then move them under that versio
   9-byte path text) was fixed with the read layer in 0.5.2; this release adds tests for a chain and
   a loop of such stubs.
 
+- **The repository map now knows about workspaces, targets and CI directories beyond npm (#438).**
+  Nothing a scan reports changes yet: this is groundwork for judging `make`, `just` and `cargo`
+  commands and for the package-manager check. The map (`packages/core/src/repo-map.ts`, internal to
+  `@promptci/core`) reads, when a check first asks for them:
+  cargo, uv, go.work, Gradle and Maven workspace members and exclusions, and poetry path
+  dependencies, so a nested independent workspace can be told apart from a member;
+  Makefile and justfile targets, pyproject scripts and Cargo aliases per directory;
+  and the working directory of every job and `run:` step of each GitHub Actions workflow, which
+  ci-alignment now takes from the map instead of reading it itself. A file that cannot be read or
+  parsed, or that can declare more than its text lists (a Makefile `include`, a computed Gradle
+  include), is recorded as unknown, never as declaring nothing. See
+  [Docs/architecture.md](Docs/architecture.md#the-repository-map).
+
 - **Running the test suite no longer leaves reports inside the example fixtures (#508).** The CLI
   end-to-end tests scanned `examples/fixture-basic`, `fixture-conflict-scope` and `fixture-conflicts`
   in place and left `.promptci/` reports there. Git ignores those files, so they went unnoticed, and a

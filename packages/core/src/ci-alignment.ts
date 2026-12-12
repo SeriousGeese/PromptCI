@@ -7,6 +7,7 @@ import { fileIdPath } from './finding-id.js';
 import { lineStableFingerprints } from './baseline.js';
 import { extractCommands } from './command-validity.js';
 import { npmScripts, repoMapOf } from './repo-map.js';
+import { blockEnd, indentOf, isBlankOrComment, joinRepoDir, keyAt, workflowWorkingDirectories } from './repo-map-formats.js';
 import { treeFor } from './repo-tree.js';
 import { scanFencedLines } from './markdown-fences.js';
 import { htmlCommentLines } from './sample-text.js';
@@ -286,7 +287,8 @@ function gatingWorkflows(workflows: RepoContext['workflows']): (filePath: string
  * `cwd` is repo-relative POSIX (`.` for the root), or `null` when it cannot be
  * known: a `${{ }}` or `$VAR` directory, a `cd` this cannot follow, or a
  * workflow whose text was not read (excluded or oversized). An unknown
- * directory never stands in for the root.
+ * directory never stands in for the root. The step's starting directory comes
+ * from the repository map (#438); the `cd`s of its script are followed here.
  */
 export type CiRun = {
   /** Repo-relative POSIX path of the workflow file. */
@@ -299,118 +301,6 @@ export type CiRun = {
   /** Whether the workflow gates a change (see {@link gatingWorkflows}). */
   gating: boolean;
 };
-
-const indentOf = (line: string): number => /^\s*/.exec(line)![0].length;
-const isBlankOrComment = (line: string): boolean => !line.trim() || /^\s*#/.test(line);
-
-/** `a/./b/../c` from `base`, repo-relative POSIX; `null` outside the root or not knowable from the text. */
-function joinRepoDir(base: string | null, target: string): string | null {
-  if (base === null) return null;
-  let t = target.trim().replace(/^['"]|['"]$/g, '');
-  // The checkout root under its usual names: an absolute path to the root, whatever `base` is.
-  const ROOT_RE = /^(?:\$\{\{\s*github\.workspace\s*\}\}|\$\{?GITHUB_WORKSPACE\}?)(?=\/|$)/;
-  if (ROOT_RE.test(t)) {
-    base = '.';
-    t = t.replace(ROOT_RE, '.');
-  }
-  if (!t || t.startsWith('/') || t.startsWith('~') || /^[A-Za-z]:/.test(t) || /[$`%<>{}*?]/.test(t) || t.startsWith('-')) {
-    return null;
-  }
-  const parts = base === '.' ? [] : base.split('/');
-  for (const seg of t.replace(/\\/g, '/').split('/')) {
-    if (seg === '' || seg === '.') continue;
-    if (seg === '..') {
-      if (parts.pop() === undefined) return null;
-    } else parts.push(seg);
-  }
-  return parts.length === 0 ? '.' : parts.join('/');
-}
-
-/** The value of `key:` among `lines[from..to)` at exactly `indent`, with the index of its line. */
-function keyAt(lines: string[], from: number, to: number, indent: number, key: string): { at: number; value: string } | undefined {
-  const re = new RegExp(`^\\s*(?:-\\s+)?${key}\\s*:(.*)$`);
-  for (let i = from; i < to; i++) {
-    const line = lines[i]!;
-    if (isBlankOrComment(line)) continue;
-    const m = re.exec(line);
-    if (!m) continue;
-    // The key's own column: after a list dash when the line starts an item.
-    const col = line.indexOf(key);
-    if (col === indent) return { at: i, value: m[1]!.replace(/\s+#.*$/, '').trim() };
-  }
-  return undefined;
-}
-
-/** The end (exclusive) of the block whose header is `lines[at]`: the next line at or above its indent. */
-function blockEnd(lines: string[], at: number, indent: number): number {
-  for (let i = at + 1; i < lines.length; i++) {
-    if (isBlankOrComment(lines[i]!)) continue;
-    if (indentOf(lines[i]!) <= indent) return i;
-  }
-  return lines.length;
-}
-
-/** `defaults: run: working-directory:` inside `lines[from..to)`, keys at `indent`; `undefined` when not set. */
-function defaultsWorkingDirectory(lines: string[], from: number, to: number, indent: number): string | undefined {
-  const defaults = keyAt(lines, from, to, indent, 'defaults');
-  if (!defaults) return undefined;
-  const dEnd = blockEnd(lines, defaults.at, indent);
-  const firstChild = lines.slice(defaults.at + 1, dEnd).find((l) => !isBlankOrComment(l));
-  if (!firstChild) return undefined;
-  const run = keyAt(lines, defaults.at + 1, dEnd, indentOf(firstChild), 'run');
-  if (!run) return undefined;
-  const rEnd = blockEnd(lines, run.at, indentOf(firstChild));
-  const runChild = lines.slice(run.at + 1, rEnd).find((l) => !isBlankOrComment(l));
-  if (!runChild) return undefined;
-  return keyAt(lines, run.at + 1, rEnd, indentOf(runChild), 'working-directory')?.value;
-}
-
-/**
- * The directory a `run:` step starts in: the step's own `working-directory`, else
- * its job's `defaults.run.working-directory`, else the workflow's, else the
- * checkout root. A `working-directory` under `with:` is an action input, not the
- * step's directory, so only a key beside `run:` counts.
- */
-function stepWorkingDirectory(lines: string[], runAt: number): string | null {
-  const runLine = lines[runAt]!;
-  const keyCol = runLine.indexOf('run');
-  // The step: the list item holding the `run:` key.
-  let start = runAt;
-  if (!/^\s*-\s/.test(runLine)) {
-    for (start = runAt - 1; start >= 0; start--) {
-      const l = lines[start]!;
-      if (isBlankOrComment(l)) continue;
-      if (indentOf(l) < keyCol) break;
-    }
-    if (start < 0 || !/^\s*-\s/.test(lines[start]!)) return null; // not a step this can read
-  }
-  const dashCol = indentOf(lines[start]!);
-  const end = blockEnd(lines, start, dashCol);
-  const own = keyAt(lines, start, end, keyCol, 'working-directory');
-  if (own) return own.value ? joinRepoDir('.', own.value) : null;
-
-  // The job: the line above the `steps:` key that holds this step (the list may sit
-  // at the key's own indent: `steps:` then `- run:` in the same column).
-  let stepsAt = start - 1;
-  for (; stepsAt >= 0; stepsAt--) {
-    const l = lines[stepsAt]!;
-    if (isBlankOrComment(l)) continue;
-    if (indentOf(l) < dashCol || (indentOf(l) === dashCol && !/^\s*-(?:\s|$)/.test(l))) break;
-  }
-  if (stepsAt < 0 || !/^\s*steps\s*:/.test(lines[stepsAt]!)) return null;
-  const jobKeyIndent = indentOf(lines[stepsAt]!);
-  let jobAt = stepsAt - 1;
-  for (; jobAt >= 0; jobAt--) {
-    const l = lines[jobAt]!;
-    if (!isBlankOrComment(l) && indentOf(l) < jobKeyIndent) break;
-  }
-  if (jobAt < 0) return null;
-  const jobDir = defaultsWorkingDirectory(lines, jobAt + 1, blockEnd(lines, jobAt, indentOf(lines[jobAt]!)), jobKeyIndent);
-  if (jobDir !== undefined) return jobDir ? joinRepoDir('.', jobDir) : null;
-  const top = defaultsWorkingDirectory(lines, 0, lines.length, 0);
-  if (top !== undefined) return top ? joinRepoDir('.', top) : null;
-  return '.';
-}
 
 /**
  * One shell line split into the commands it runs: at `&&`, `||`, `;` and `|`
@@ -501,13 +391,28 @@ export function ciRuns(context: RepoContext): CiRun[] {
   const cached = ciRunsCache.get(context);
   if (cached) return cached;
   const norm = (p: string) => p.replace(/\\/g, '/');
-  const sources = new Map((context.workflows.sources ?? []).map((s) => [norm(s.filePath), s.content.split(/\r?\n/)]));
+  const sources = new Map((context.workflows.sources ?? []).map((s) => [norm(s.filePath), s.content]));
+  // #438: the repository map reads where each step starts. A workflow the scan holds as text
+  // only (a hand-built context, or one the map could not read) is read from that text, the same way.
+  const mapped = sources.size > 0 && (context.tree !== undefined || typeof context.repoRoot === 'string')
+    ? repoMapOf(treeFor(context)).ci
+    : undefined;
+  const fromText = new Map<string, ReadonlyMap<number, string | null>>();
+  const stepDirs = (filePath: string): ReadonlyMap<number, string | null> | undefined => {
+    // A workflow whose text the scan does not hold (excluded or oversized): its directories are not known.
+    const content = sources.get(filePath);
+    if (content === undefined) return undefined;
+    const workflow = mapped?.get(filePath);
+    if (workflow?.state === 'read') return workflow.runs;
+    let dirs = fromText.get(filePath);
+    if (!dirs) fromText.set(filePath, (dirs = workflowWorkingDirectories(content).runs));
+    return dirs;
+  };
   const gates = gatingWorkflows(context.workflows);
   const runs: CiRun[] = [];
   for (const wc of context.workflows.commands) {
     const filePath = norm(wc.filePath);
-    const lines = sources.get(filePath);
-    const start = lines && lines[wc.line - 1] !== undefined ? stepWorkingDirectory(lines, wc.line - 1) : null;
+    const start = stepDirs(filePath)?.get(wc.line) ?? null;
     const gating = gates(filePath);
     for (const { segment, cwd } of runScriptSegments(wc.command, start)) {
       runs.push({ filePath, line: wc.line, segment, cwd, gating });
@@ -843,7 +748,7 @@ function testKeyOnce(command: string, scripts: Record<string, string>, depth: nu
     return null;
   }
   if ((m = /^(?:turbo|nx)\s+(?:run\s+|run-many\s+(?:-t|--target)[= ])?([\w:.-]*test[\w:.-]*)/.exec(c))) return `npm-script:${m[1]}`;
-  // Make and just targets are read by name only: their recipes wait on #438.
+  // Make and just targets are read by name only: the repository map lists target names (#438), not what a recipe runs.
   if ((m = /^(make|just)\s+(?:-[\w-]+(?:\s+(?!-)\S+)?\s+)*([\w.-]+)/.exec(c))) return isTestTargetName(m[2]!) ? `${m[1]} ${m[2]}` : null;
   // A repository script named for tests: `./scripts/test`, `scripts/runtox.sh`, `./test.sh`.
   if ((m = /^(?:bash\s+|sh\s+)?((?:\.{0,2}\/)?(?:[\w.-]+\/)*([\w.-]+))(?:\s|$)/.exec(c)) && (m[1]!.includes('/') || /\.sh$/.test(m[2]!))) {
