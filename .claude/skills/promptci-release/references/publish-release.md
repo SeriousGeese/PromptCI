@@ -28,9 +28,15 @@ git checkout -b bump-vX.Y.Z
 grep -n "cli_version:" -A8 action.yml   # verify a single `default: '...'` line
 # then update that default from the old version to X.Y.Z, by hand or a checked sed
 
+# Same PR again: the pre-commit hook pins the CLI too, and its documented snippets carry the
+# version (`rev: vX.Y.Z`, `@promptci/cli@X.Y.Z`). packages/cli/tests/pre-commit-hooks.test.ts
+# fails until all of them read X.Y.Z.
+grep -n "OLD_VERSION" .pre-commit-hooks.yaml README.md Docs/cli-reference.md   # the lines to update
+
 pnpm check-versions
 
-git add packages/cli/package.json packages/core/package.json action.yml
+git add packages/cli/package.json packages/core/package.json action.yml \
+  .pre-commit-hooks.yaml README.md Docs/cli-reference.md
 git commit -m "chore: bump version to X.Y.Z"
 ```
 

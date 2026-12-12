@@ -60,6 +60,7 @@ promptci review-diff --json                 # print structured comparison JSON t
 promptci review-diff --fail-on-regression   # exit 1 if score decreases or new issues are introduced
 promptci review-diff --fail-on <severity>   # exit 1 if any issue on this branch is at or above severity
 promptci review-diff --working-tree         # compare uncommitted work instead of the HEAD commit
+promptci review-diff --working-tree --only-if-staged  # commit hooks: exit 0 unless a staged file is one a scan reads
 promptci review-diff --github-annotations   # print the NEW findings as GitHub Actions annotations
 promptci review-diff --github-summary       # append a Markdown job summary (score change, new findings, top fixes)
 
@@ -83,6 +84,7 @@ promptci doctor --checks                    # detected agents, the checks that a
 
 # Setup
 promptci init                               # create .promptci/config.json and add the .promptci/ ignore rules
+promptci init --pre-commit                  # print the commit hook snippet for your hook manager; writes nothing
 
 # Shell completion (prints a script; writes nothing, no network)
 promptci completion <shell>                 # bash, zsh, fish or powershell (see below for the profile line)
@@ -377,6 +379,79 @@ The script is static. The shell never runs `promptci` when you press tab, and va
 on your repository (finding ids, model names from your config) are not completed. Printing it
 writes no files, makes no network request and skips the new-version notice. An unknown shell name
 exits 1 and lists the supported ones.
+
+## Pre-commit hooks
+
+A commit hook catches an instruction regression before the commit exists, which is cheaper than a
+failed pull request. Every variant below runs the same check,
+`promptci review-diff --working-tree --fail-on-regression`, and only when the commit stages an
+instruction file, agent config or a manifest. Other commits skip it.
+
+`promptci init --pre-commit` looks for the hook manager your repository uses (the
+[pre-commit](https://pre-commit.com) framework, Husky, Lefthook, or a plain git hook) and prints
+the snippet for it, pinned to the version of the CLI you ran. It prints one snippet per manager
+when it finds several, and the plain git hook when it finds none. It writes nothing, reads only
+local files and makes no network request; adding the snippet is up to you.
+
+**pre-commit framework.** Add under `repos:` in `.pre-commit-config.yaml`:
+
+```yaml
+  - repo: https://github.com/SeriousGeese/PromptCI
+    rev: v0.5.2
+    hooks:
+      - id: promptci
+```
+
+The framework installs the pinned `@promptci/cli` into its own Node environment (Node 22 or
+later), so nothing has to be installed in your project. The hook carries its own file filter.
+
+**Husky.** Add to `.husky/pre-commit`:
+
+```sh
+npx --yes @promptci/cli@0.5.2 review-diff --working-tree --fail-on-regression --only-if-staged
+```
+
+**Lefthook.** Add to `lefthook.yml`:
+
+```yaml
+pre-commit:
+  commands:
+    promptci:
+      run: npx --yes @promptci/cli@0.5.2 review-diff --working-tree --fail-on-regression --only-if-staged
+```
+
+**Plain git hook.** Save as `.git/hooks/pre-commit` (or the `pre-commit` file in your
+`core.hooksPath` directory) and make it executable with `chmod +x`:
+
+```sh
+#!/bin/sh
+npx --yes @promptci/cli@0.5.2 review-diff --working-tree --fail-on-regression --only-if-staged
+```
+
+Things to know:
+
+- **`--only-if-staged` is the file filter** for the three shell variants. With it, `review-diff`
+  lists the staged paths first and, when none is an instruction file, agent config (settings,
+  MCP, subagents, skills, PromptCI's own config) or a manifest (`package.json`, `pyproject.toml`,
+  Makefiles and the like), prints one line and exits 0 without scanning. The list comes from the
+  scanner's own discovery lists, so it follows the CLI version you pin. It errs on the side of
+  running: your `include` and `exclude` settings do not narrow it. The flag needs
+  `--working-tree`; without it the command exits 1. The pre-commit framework hook filters with
+  the same list through its `files:` key and does not pass the flag, so
+  `pre-commit run --all-files` still runs the check.
+- **The comparison base is the `main` branch**, as in CI, so the hook asks whether your branch,
+  with this commit, is worse than `main`. If your default branch has another name, add
+  `--base <branch>`: in the shell snippets after `review-diff`, in the pre-commit framework with
+  `args: [--working-tree, --fail-on-regression, --base, <branch>]` on the hook. `--base HEAD`
+  compares with the previous commit only. When the base cannot be resolved (a repository with no
+  commit on `main` yet), `review-diff` exits 1 and the hook blocks a commit that stages one of
+  those files.
+- **It reads the working tree**, not the index. The pre-commit framework stashes unstaged changes
+  first, so there the two are the same; in the other three, an unstaged edit to an instruction
+  file is part of what is checked once the commit stages any file on the list.
+- **Use a release after 0.5.1.** Earlier ones do not have `--only-if-staged`, and their
+  `review-diff` fails inside a git hook.
+- `git commit --no-verify` skips the hook, as it does any other.
 
 ## `severityThreshold` config key
 

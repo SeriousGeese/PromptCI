@@ -3,6 +3,7 @@ import { Command, Option } from 'commander';
 import { runScan, FORMAT_VALUES, SEVERITY_VALUES } from './commands/scan.js';
 import { runScore } from './commands/score.js';
 import { runInit } from './commands/init.js';
+import { runInitPreCommit } from './commands/pre-commit.js';
 import { runFix } from './commands/fix.js';
 import { runReviewDiff } from './commands/review-diff.js';
 import { runContextAnalyze, runContextOptimize } from './commands/context.js';
@@ -173,9 +174,14 @@ program
     '--working-tree',
     'compare the working tree instead of the HEAD commit (includes uncommitted edits)',
   )
+  .option(
+    '--only-if-staged',
+    'for commit hooks, with --working-tree: exit 0 without scanning unless a staged file is an instruction file, agent config or a manifest',
+  )
   .option('--github-annotations', 'print new findings as GitHub Actions annotations (workflow commands)')
   .option('--github-summary', 'append a Markdown job summary to the file named by GITHUB_STEP_SUMMARY')
   .action(async (opts: {
+    onlyIfStaged?: boolean;
     base?: string;
     path?: string;
     json?: boolean;
@@ -192,6 +198,7 @@ program
       failOnRegression: opts.failOnRegression || false,
       failOn: opts.failOn as import('@promptci/core').IssueSeverity | undefined,
       workingTree: opts.workingTree || false,
+      onlyIfStaged: opts.onlyIfStaged,
       githubAnnotations: opts.githubAnnotations,
       githubSummary: opts.githubSummary,
     });
@@ -239,7 +246,15 @@ program
   .command('init')
   .description('Create a default .promptci/config.json in the target directory')
   .option('--path <dir>', 'target directory (default: current directory)')
-  .action(async (opts: { path?: string }) => {
+  .option(
+    '--pre-commit',
+    'print the commit hook snippet for the hook manager in use (pre-commit, Husky, Lefthook, git hooks); writes nothing',
+  )
+  .action(async (opts: { path?: string; preCommit?: boolean }) => {
+    if (opts.preCommit) {
+      await runInitPreCommit(opts.path ?? process.cwd(), VERSION);
+      return;
+    }
     await runInit(opts.path ?? process.cwd(), { interactive: process.stdin.isTTY });
   });
 
@@ -296,7 +311,9 @@ async function main(): Promise<void> {
   // entirely — it is best-effort by design.
   let notice: Promise<string | null> = Promise.resolve(null);
   program.hook('preAction', (_thisCommand, actionCommand) => {
-    if (!OFFLINE_COMMANDS.has(actionCommand.name())) notice = getNewVersionNotice(VERSION);
+    // `init --pre-commit` only prints a snippet: no probe, and no update-check file (#470).
+    const printsOnly = actionCommand.name() === 'init' && actionCommand.opts().preCommit === true;
+    if (!OFFLINE_COMMANDS.has(actionCommand.name()) && !printsOnly) notice = getNewVersionNotice(VERSION);
   });
   // A bare `promptci` / `npx @promptci/cli` runs the zero-config score teaser.
   const argv = process.argv.length <= 2 ? [...process.argv, 'score'] : process.argv;

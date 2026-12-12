@@ -660,10 +660,10 @@ function selectWorkflowFiles(
 }
 
 /** Root names GNU make looks up when no `-f` is given. */
-const ROOT_MAKEFILE_NAMES: readonly string[] = ['GNUmakefile', 'makefile', 'Makefile'];
+export const ROOT_MAKEFILE_NAMES: readonly string[] = ['GNUmakefile', 'makefile', 'Makefile'];
 
 /** Root manifests read for cross-referencing (version/script checks), never scanned as prose. */
-const ROOT_MANIFEST_NAMES: readonly string[] = ['package.json', 'pyproject.toml', 'requirements.txt', 'Cargo.toml'];
+export const ROOT_MANIFEST_NAMES: readonly string[] = ['package.json', 'pyproject.toml', 'requirements.txt', 'Cargo.toml'];
 
 /**
  * The narrowest ignore list anything in core's context-reading paths uses:
@@ -676,7 +676,7 @@ const ROOT_MANIFEST_NAMES: readonly string[] = ['package.json', 'pyproject.toml'
 const MINIMAL_IGNORE_DIRS: readonly string[] = ['node_modules', '.git'];
 
 /** tsconfig/jsconfig/deno configs dependency-staleness.ts reads at the root and at each manifest's directory. */
-const NESTED_CONFIG_NAMES: readonly string[] = ['tsconfig.json', 'jsconfig.json', 'deno.json', 'deno.jsonc'];
+export const NESTED_CONFIG_NAMES: readonly string[] = ['tsconfig.json', 'jsconfig.json', 'deno.json', 'deno.jsonc'];
 
 function selectContextFiles(
   paths: readonly string[],

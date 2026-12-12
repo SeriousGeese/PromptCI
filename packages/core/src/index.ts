@@ -127,6 +127,8 @@ export {
 } from './promptci-gitignore.js';
 
 export { selectScanPaths } from './discovery.js';
+// #470: the files whose change makes a commit hook worth running, as one portable regular expression.
+export { commitHookFilesPattern } from './commit-hook-files.js';
 // pcic-k1t3.10: when a tool loads a rule file (every request, or only for some files, modes or requests).
 export { ruleActivation } from './rule-activation.js';
 export type { RuleActivation } from './rule-activation.js';
