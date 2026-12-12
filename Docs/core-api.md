@@ -119,6 +119,7 @@ The finding type and the types its fields and the report use.
 | `createBaseline` | value | Builds a baseline from findings. |
 | `filterNewIssues` | value | Splits findings into new and baselined against a baseline. |
 | `computeFingerprint` | value | A finding's fingerprint. |
+| `earlierFingerprints` | value | The fingerprints earlier releases gave the same finding, which a baseline entry may still carry. |
 | `assertValidBaseline` | value | Throws unless a parsed value is a valid baseline. |
 | `Baseline` | type | A baseline file's contents. |
 | `BaselineEntry` | type | One baseline entry. |
@@ -369,6 +370,7 @@ internally. The module column names the source file in `packages/core/src/`.
 | `emptyAiConfigFiles` | value | `ai-config.ts` |
 | `parseFrontmatter` | value | `ai-config.ts` |
 | `legacyFingerprint` | value | `baseline.ts` |
+| `measurementFingerprint` | value | `baseline.ts` |
 | `detectBuriedCriticalInstructions` | value | `buried-critical.ts` |
 | `CHECK_COMMAND_CHECKED` | value | `check-command.ts` |
 | `CHECK_COMMAND_MAX_LENGTH` | value | `check-command.ts` |

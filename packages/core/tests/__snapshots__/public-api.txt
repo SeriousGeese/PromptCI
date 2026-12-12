@@ -207,6 +207,7 @@ value detectWindsurfRules
 value detectWithinSectionDedup
 value diffInstructionChanges
 value discoverAiConfigFiles
+value earlierFingerprints
 value emptyAiConfigFiles
 value estimateCost
 value estimateTokens
@@ -237,6 +238,7 @@ value loadCustomRules
 value loaderRow
 value loaderTableDateProblems
 value matchingRules
+value measurementFingerprint
 value modelBudget
 value normalizeKnownPath
 value normalizeSection

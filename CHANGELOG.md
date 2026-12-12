@@ -14,6 +14,20 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Size findings keep their fingerprint when the size changes (#492).** "Reference document is
+  large", "Instruction file may be too large" and the other findings whose evidence states a
+  measurement hashed that measurement into their fingerprint, so any edit that changed a flagged
+  file's size made a baselined finding read as new. They now carry a `fingerprintKey` naming the
+  file and the threshold tier it is past; a finding that moves to another tier still reads as new.
+  The same holds for the total, the Copilot line hint, README dominance, the Codex chain limit,
+  `absentPattern` and `requiredSection` custom rules, the environment-variable list, near-identical
+  subagents and unignored build directories. A baseline or previous report written by 0.5.2 or
+  earlier still matches, with no refresh, until the measurement next changes; run
+  `--update-baseline` once to write the stable fingerprints. SARIF `partialFingerprints` for these
+  findings change once. `@promptci/core` exports `earlierFingerprints`, and `PromptCiIssue` gains
+  the optional `fingerprintKeySupersedesContent`. See
+  [Docs/cli-reference.md](Docs/cli-reference.md#size-findings-keep-their-fingerprint-when-the-size-changes).
+
 ## 0.5.2
 
 A second precision release. Checks now judge an instruction file by everything its agent loads with

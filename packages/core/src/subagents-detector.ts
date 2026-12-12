@@ -21,6 +21,7 @@
 import * as path from 'node:path';
 import type { RepoContext } from './repo-context.js';
 import type { PromptCiIssue } from './types.js';
+import { measurementFingerprint } from './baseline.js';
 import {
   parseFrontmatter,
   readTextWithinRoot,
@@ -221,6 +222,8 @@ export function detectSubagents(context: RepoContext): PromptCiIssue[] {
           filePaths: pair,
           locations: pair.map((p) => ({ filePath: p, startLine: 1, endLine: 1 })),
           evidence: [`Body similarity: ${Math.round(sim * 100)}%`, `Agents: ${pair.join(', ')}`],
+          // #492: one finding per pair of agents, whatever the similarity measured.
+          ...measurementFingerprint(`subagent-dup-prompt:${pair.map(toPosix).join('|')}`),
           recommendation: 'Differentiate the agents\' instructions, or merge them into one agent if they do the same job.',
           confidence: sim === 1 ? 0.8 : 0.55,
         }));

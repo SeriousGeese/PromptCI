@@ -966,10 +966,39 @@ conflicts, agent-practice gaps and per-agent "No behavioral guidance" findings i
 evidence in the basis is written with `en-US` digit grouping, as 0.4.17 wrote it on an `en-US`
 machine.
 
+### Size findings keep their fingerprint when the size changes
+
+A finding whose evidence states a measurement carries a `fingerprintKey` naming what it is about,
+and its fingerprint hashes the category and that key, never the measured value (#492). A file that
+grows or shrinks while it stays past the same threshold is the same finding, so a baselined size
+finding stays baselined and `--fail-on-new` stays green. A finding that moves to another threshold
+tier (a file past the warning threshold that passes the high one, a reference document an `@`
+import starts loading) has another key and reads as new.
+
+| Finding | Key |
+|---|---|
+| "Instruction file may be too large" / "is very large", "Reference document is large", "On-demand prompt file is large", the `.windsurfrules` size findings | the file and the tier (`reference`, `warning`, `high`) |
+| "Total instruction context may be too large" / "is very large" | the tier |
+| "Copilot instructions file is long", "README dominates scanned instruction context" | the file |
+| "AGENTS.md chain may exceed Codex's default size limit" | the file the chain crosses the limit at |
+| A custom rule of type `absentPattern` or `requiredSection` | the rule id |
+| "Environment variables referenced but no comprehensive list documented" | one per repository |
+| "Two subagents share near-identical system prompts" | the two agent files |
+| "Unignored build, output, or coverage directories" | the directories named |
+
+Releases up to 0.5.2 hashed the measurement. These findings also carry
+`fingerprintKeySupersedesContent: true`, and a baseline entry or previous `report.json` holding
+the fingerprint those releases wrote still matches the finding (`earlierFingerprints` in
+`@promptci/core`), so upgrading shows nothing as new and needs no baseline refresh. That earlier
+fingerprint depends on the measurement, as it always did: a baseline written by an earlier release
+matches until the size next changes. Run `--update-baseline` once after upgrading to write the
+stable fingerprints; from then on a size change needs no refresh. SARIF
+`partialFingerprints["promptci/v1"]` for these findings changes once with the upgrade.
+
 ### Grouped findings and fingerprints
 
 A finding is matched to the baseline by its fingerprint: category, title, file paths and
-evidence, never the id or line numbers. Three grouped findings use a fixed identity instead,
+evidence, never the id or the line numbers in `locations`. Three grouped findings use a fixed identity instead,
 because what they list changes as the repository improves: the agent-practice finding (one per
 repository, listing the practices not found), the action-pin finding (one per workflow file,
 listing its unpinned actions, when `actionPinning` is on) and the mirrored-instruction-files finding (one `warning` per group
@@ -1049,7 +1078,7 @@ change.
 
 Each finding's `partialFingerprints["promptci/v1"]` is PromptCI's own stable identity key (the
 same category+title+filePaths+evidence fingerprint `--baseline` already uses, or category plus
-`fingerprintKey` for the two grouped findings described under Baselines) — it is a hint for
+`fingerprintKey` for the grouped and size findings described under Baselines) — it is a hint for
 GitHub's own cross-run matching, not the `primaryLocationLineHash` GitHub computes and uses
 itself. Within a single run, multiple findings can legitimately share the same `promptci/v1`
 value (the fingerprint excludes line numbers, so e.g. two instances of the same duplicate check
