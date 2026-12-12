@@ -37,6 +37,19 @@ entries before upgrading a pipeline. No supported export of `@promptci/core` was
   score's change against the base and the new findings). Nothing is on by default in the CLI. The Action passes both; set its `annotations`
   or `job_summary` input to `'false'` to turn one off. An older pinned `cli_version` keeps working
   without them. At most 10 annotations per level are printed per step.
+- **Size findings keep their fingerprint when the size changes (#492).** "Reference document is
+  large", "Instruction file may be too large" and the other findings whose evidence states a
+  measurement hashed that measurement into their fingerprint, so any edit that changed a flagged
+  file's size made a baselined finding read as new. They now carry a `fingerprintKey` naming the
+  file and the threshold tier it is past; a finding that moves to another tier still reads as new.
+  The same holds for the total, the Copilot line hint, README dominance, the Codex chain limit,
+  `absentPattern` and `requiredSection` custom rules, the environment-variable list, near-identical
+  subagents and unignored build directories. A baseline or previous report written by 0.5.1 or
+  earlier still matches, with no refresh, until the measurement next changes; run
+  `--update-baseline` once to write the stable fingerprints. SARIF `partialFingerprints` for these
+  findings change once. `@promptci/core` exports `earlierFingerprints`, and `PromptCiIssue` gains
+  the optional `fingerprintKeySupersedesContent`. See
+  [Docs/cli-reference.md](Docs/cli-reference.md#size-findings-keep-their-fingerprint-when-the-size-changes).
 - **New hint: a service CI tests need that no instruction file mentions (#472).** When a CI job runs
   a documented test command and also starts a service (`services:`, a `container:` image or
   `docker compose`), and no instruction file names that service or Docker, the scan reports one

@@ -5,7 +5,8 @@
 import * as fs from 'node:fs/promises';
 import * as nodePath from 'node:path';
 import type { IssueSeverity, PromptCiIssue, ScanReport, ScanReportJson, ScanTrend } from './types.js';
-import { computeFingerprint } from './baseline.js';
+import { computeFingerprint, earlierFingerprints } from './baseline.js';
+import type { FingerprintableIssue } from './baseline.js';
 import { writeTargetWithinRoot } from './path-containment.js';
 import { snippet, visibleText } from './evidence.js';
 import { roundSig2 } from './model-pricing.js';
@@ -140,6 +141,8 @@ type TrendIssueLike = {
   evidence?: string[];
   /** A grouped finding's stable identity (see `PromptCiIssue.fingerprintKey`). */
   fingerprintKey?: string;
+  /** See `PromptCiIssue.fingerprintKeySupersedesContent`. */
+  fingerprintKeySupersedesContent?: unknown;
   /** A reworded finding's earlier wording (see `PromptCiIssue.fingerprintBasis`). */
   fingerprintBasis?: { title?: unknown; evidence?: unknown; filePaths?: unknown };
 };
@@ -155,30 +158,33 @@ type TrendIssueLike = {
  * issue whose severity had risen.
  */
 function trendIssueKey(issue: TrendIssueLike, repoPath?: string): string {
-  return computeFingerprint(
-    {
-      category: issue.category ?? '',
-      title: issue.title ?? '',
-      filePaths: issue.filePaths ?? [],
-      evidence: issue.evidence ?? [],
-      // Carried through so a grouped finding whose list changed is the same
-      // issue in the trend too, as it is in the baseline and SARIF.
-      ...(typeof issue.fingerprintKey === 'string' ? { fingerprintKey: issue.fingerprintKey } : {}),
-      // A previous report.json carries it too, so a reworded finding is the same issue in the trend.
-      ...(typeof issue.fingerprintBasis?.title === 'string' && Array.isArray(issue.fingerprintBasis.evidence)
-        ? {
-            fingerprintBasis: {
-              title: issue.fingerprintBasis.title,
-              evidence: issue.fingerprintBasis.evidence as string[],
-              ...(Array.isArray(issue.fingerprintBasis.filePaths)
-                ? { filePaths: issue.fingerprintBasis.filePaths as string[] }
-                : {}),
-            },
-          }
-        : {}),
-    },
-    repoPath,
-  );
+  return computeFingerprint(trendFingerprintable(issue), repoPath);
+}
+
+/** The fields of a live or rehydrated issue that its fingerprint is computed from. */
+function trendFingerprintable(issue: TrendIssueLike): FingerprintableIssue {
+  return {
+    category: issue.category ?? '',
+    title: issue.title ?? '',
+    filePaths: issue.filePaths ?? [],
+    evidence: issue.evidence ?? [],
+    // Carried through so a grouped finding whose list changed is the same
+    // issue in the trend too, as it is in the baseline and SARIF.
+    ...(typeof issue.fingerprintKey === 'string' ? { fingerprintKey: issue.fingerprintKey } : {}),
+    ...(issue.fingerprintKeySupersedesContent === true ? { fingerprintKeySupersedesContent: true } : {}),
+    // A previous report.json carries it too, so a reworded finding is the same issue in the trend.
+    ...(typeof issue.fingerprintBasis?.title === 'string' && Array.isArray(issue.fingerprintBasis.evidence)
+      ? {
+          fingerprintBasis: {
+            title: issue.fingerprintBasis.title,
+            evidence: issue.fingerprintBasis.evidence as string[],
+            ...(Array.isArray(issue.fingerprintBasis.filePaths)
+              ? { filePaths: issue.fingerprintBasis.filePaths as string[] }
+              : {}),
+          },
+        }
+      : {}),
+  };
 }
 
 /**
@@ -986,6 +992,16 @@ export async function computeTrend(
     // fingerprint differently across the two scans.
     const currentIds = new Set(trendIssueKeys(currentIssues, report.repoPath));
     const previousIds = new Set(trendIssueKeys(previousIssues, report.repoPath));
+    // #492: a finding that now has a stable key is the one a previous report, written
+    // before it had the key, holds under its earlier fingerprint: neither new nor resolved.
+    for (const issue of currentIssues) {
+      const key = trendIssueKey(issue, report.repoPath);
+      if (previousIds.has(key)) continue;
+      const earlier = earlierFingerprints(trendFingerprintable(issue), report.repoPath).find((fp) => previousIds.has(fp));
+      if (earlier === undefined) continue;
+      previousIds.delete(earlier);
+      previousIds.add(key);
+    }
 
     // R2: derive new/resolved ids from the DEDUPLICATED id sets, not by
     // filtering the raw (possibly duplicated) issues arrays. The old code

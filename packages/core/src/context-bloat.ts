@@ -14,7 +14,7 @@
 import * as crypto from 'node:crypto';
 import type { InstructionFile, PromptCiIssue } from './types.js';
 import { fileIdPath } from './finding-id.js';
-import { legacyFingerprint } from './baseline.js';
+import { legacyFingerprint, measurementFingerprint } from './baseline.js';
 import { NO_CHANGE_TAG, UNSCORED_TAG } from './health-score.js';
 import { aliasesWithNewType } from './alias-files.js';
 import { splitReferenceDocs } from './reference-docs.js';
@@ -97,9 +97,20 @@ function legacySizeEvidence(chars: number, tokens: number): string[] {
   return [`charCount: ${fmt(chars)}`, `estimatedTokens: ~${fmt(tokens)}`];
 }
 
-/** A finding shown with `title` and `evidence` whose fingerprint keeps the 0.4.17 evidence. */
-function withLegacyEvidence(title: string, evidence: string[], legacy: string[]) {
-  return { title, evidence, ...legacyFingerprint(title, evidence, title, legacy) };
+/**
+ * A finding shown with `title` and `evidence`. Its fingerprint is `key` (#492): what the
+ * finding is about, not the size measured, so the same file growing or shrinking past the
+ * same threshold is the same finding. `legacy` is the 0.4.17 evidence, which the
+ * fingerprint hashed up to 0.5.1 and a baseline written then still matches
+ * (`earlierFingerprints`).
+ */
+function withLegacyEvidence(key: string, title: string, evidence: string[], legacy: string[]) {
+  return { title, evidence, ...legacyFingerprint(title, evidence, title, legacy), ...measurementFingerprint(key) };
+}
+
+/** The fingerprint key of a per-file size finding: the file and the threshold tier it is past. */
+function fileSizeKey(file: InstructionFile, tier: 'reference' | 'warning' | 'high'): string {
+  return `context-bloat-file:${fileIdPath(file)}:${tier}`;
 }
 
 /** What to do about one file past a size threshold, with the size that clears the finding. */
@@ -186,8 +197,8 @@ function totalScope(ctx: ReturnType<typeof largestContext>): string {
 /**
  * pcic-k1t3.2: roughly which lines of the crossing file fall past the limit, from
  * the bytes before it. Approximate: the docs say Codex stops adding files at the
- * limit, not where inside a file it stops. Summary text only, so the finding's
- * fingerprint (title, evidence, files) is unchanged.
+ * limit, not where inside a file it stops. Summary text only, so the fingerprint
+ * earlier releases wrote (title, evidence, files) is unchanged.
  */
 function cutOffRange(chain: readonly InstructionFile[], crossing: InstructionFile): string {
   const cut = codexCutOff(chain);
@@ -243,6 +254,8 @@ function codexLimitFindings(model: LoadModel): PromptCiIssue[] {
       filePaths: paths,
       locations: [{ filePath: crossing.path }],
       evidence: [`${fmt(bytes)} bytes in ${rels.join(' + ')}, ${cutOff ? 'over' : 'at'} ${fmt(CODEX_PROJECT_DOC_MAX_BYTES)}`],
+      // #492: one finding per file the chain crosses the limit at, whatever the byte count.
+      ...measurementFingerprint(`context-bloat-codex-limit:${fileIdPath(crossing)}`),
       recommendation:
         `Bring the chain under ${fmt(CODEX_PROJECT_DOC_MAX_BYTES)} bytes: move sections Codex needs only for some tasks into ` +
         'documents it opens on demand, and shorten the longest sections. If the team sets project_doc_max_bytes higher in ' +
@@ -307,6 +320,7 @@ export function detectContextBloat(
           severity: 'info',
           category: 'context_bloat',
           ...withLegacyEvidence(
+            fileSizeKey(file, 'reference'),
             onDemand ? 'On-demand prompt file is large' : 'Reference document is large',
             [sizeEvidence(charCount, estimatedTokens)],
             legacySizeEvidence(charCount, estimatedTokens),
@@ -333,6 +347,7 @@ export function detectContextBloat(
         severity: 'high',
         category: 'context_bloat',
         ...withLegacyEvidence(
+          fileSizeKey(file, 'high'),
           isWindsurf ? '.windsurfrules is past the Windsurf size limit' : 'Instruction file is very large',
           [sizeEvidence(charCount, estimatedTokens)],
           legacySizeEvidence(charCount, estimatedTokens),
@@ -352,6 +367,7 @@ export function detectContextBloat(
         severity: 'warning',
         category: 'context_bloat',
         ...withLegacyEvidence(
+          fileSizeKey(file, 'warning'),
           isWindsurf ? '.windsurfrules may exceed the Windsurf size limit' : 'Instruction file may be too large',
           [sizeEvidence(charCount, estimatedTokens)],
           legacySizeEvidence(charCount, estimatedTokens),
@@ -376,6 +392,7 @@ export function detectContextBloat(
         severity: 'info',
         category: 'context_bloat',
         ...withLegacyEvidence(
+          `context-bloat-copilot-lines:${fileIdPath(file)}`,
           'Copilot instructions file is long',
           [
             `${fmt(file.lineCount)} lines`,
@@ -413,7 +430,8 @@ export function detectContextBloat(
   const externalFiles = largestCtx?.external ?? [];
   // #319: an unscanned import is part of the total, so it is located and named in the advice too.
   const allPaths = [...alwaysLoaded, ...externalFiles].map((f) => f.path);
-  // Fingerprint only: the total as releases before #270 measured it (every
+  // Earlier fingerprint only (the fingerprint itself is the threshold tier, #492):
+  // the total as releases before #270 measured it (every
   // always-loaded file of every tool, an AGENTS.override.md pair counted once,
   // README nothing imports left out), so a baseline committed then still matches
   // this finding on unchanged files. It is never shown.
@@ -464,6 +482,7 @@ export function detectContextBloat(
       title: 'Total instruction context is very large',
       evidence: totalEvidence,
       fingerprintBasis: { title: 'Total instruction context is very large', ...totalBasis },
+      ...measurementFingerprint('context-bloat-total:high'),
       summary: `Total is ${fmt(totalChars)} chars, above high threshold (${fmt(t.totalHigh)}).${totalScope(largestCtx)}`,
       filePaths: allPaths,
       locations: allPaths.map((p) => ({ filePath: p })),
@@ -479,6 +498,7 @@ export function detectContextBloat(
       title: 'Total instruction context may be too large',
       evidence: totalEvidence,
       fingerprintBasis: { title: 'Total instruction context may be too large', ...totalBasis },
+      ...measurementFingerprint('context-bloat-total:warning'),
       summary: `Total is ${fmt(totalChars)} chars, above warning threshold (${fmt(t.totalWarning)}).${totalScope(largestCtx)}`,
       filePaths: allPaths,
       locations: allPaths.map((p) => ({ filePath: p })),
@@ -505,6 +525,7 @@ export function detectContextBloat(
       severity: 'info',
       category: 'context_bloat',
       ...withLegacyEvidence(
+        `context-bloat-readme-dominates:${fileIdPath(readme)}`,
         'README dominates scanned instruction context',
         [`README: about ${fmt(readme.estimatedTokens)} of ${fmt(totalTokens)} always-loaded tokens`],
         // The pre-#270 total, so a baseline committed then still matches (see totalBasis).
