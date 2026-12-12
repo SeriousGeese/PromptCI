@@ -299,3 +299,75 @@ function indent(text, prefix) {
     .map((l) => `${prefix}${l}`.trimEnd())
     .join('\n');
 }
+
+// ── Asks: GitHub @mentions as an async decision inbox ────────────────────────────────────────
+//
+// An ask is a comment that @mentions a person and carries a hidden marker:
+//   <!-- promptci-ask id=<8 hex> to=<login> -->
+// It stays open until it is answered: a later comment carrying
+//   <!-- promptci-ask-done id=<8 hex> -->
+// or a later comment by the asked person that mentions the id. Several asks can share an issue,
+// so one reply does not close all of them. A plain @mention with no marker is an informal ask: it
+// stays open until the mentioned person comments after it. Closing the issue closes its asks.
+
+const ASK_RE = /<!--\s*promptci-ask\s+id=([0-9a-f]{8})\s+to=([A-Za-z0-9-]+)\s*-->/g;
+const ASK_DONE_RE = /<!--\s*promptci-ask-done\s+id=([0-9a-f]{8})\s*-->/g;
+
+export function askMarker(id, to) {
+  return `<!-- promptci-ask id=${id} to=${to} -->`;
+}
+
+export function askDoneMarker(id) {
+  return `<!-- promptci-ask-done id=${id} -->`;
+}
+
+/** Text GitHub would notify on: fenced blocks, inline code and quotes do not count as mentions. */
+function mentionableText(body) {
+  return String(body)
+    .replace(/^(\s*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\2[^\n]*$/gm, '')
+    .replace(/`[^`\n]*`/g, '')
+    .replace(/^\s*>.*$/gm, '');
+}
+
+export function mentions(body, login) {
+  const name = login.toLowerCase();
+  const re = /(^|[^\w@/`.-])@([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))(?![\w/-])/g;
+  for (const m of mentionableText(body).matchAll(re)) if (m[2].toLowerCase() === name) return true;
+  return false;
+}
+
+/**
+ * The open asks for `login` on one issue. `posts` are the issue body and its comments, oldest
+ * first, each { author, body, createdAt }. A person's own posts never ask them anything.
+ */
+export function openAsks(posts, login) {
+  const me = login.toLowerCase();
+  const out = [];
+  posts.forEach((p, idx) => {
+    if ((p.author ?? '').toLowerCase() === me) return;
+    const later = posts.slice(idx + 1).filter((q) => (q.author ?? '').toLowerCase() === me);
+    const laterPosts = posts.slice(idx + 1);
+    const marked = [...String(p.body).matchAll(ASK_RE)].filter((m) => m[2].toLowerCase() === me);
+    if (marked.length) {
+      for (const [, id] of marked) {
+        const quotedId = new RegExp(String.raw`(?:^|[^0-9a-f])${id}(?![0-9a-f])`, 'i');
+        const answeredLater = laterPosts.some((q) => ASK_DONE_RE.test(String(q.body)) || quotedId.test(String(q.body)));
+        ASK_DONE_RE.lastIndex = 0;
+        if (answeredLater) continue;
+        out.push({ id, from: p.author, at: p.createdAt, text: askText(p.body), repliedSince: later.length > 0 });
+      }
+      return;
+    }
+    if (mentions(p.body, login) && !later.length) out.push({ id: null, from: p.author, at: p.createdAt, text: askText(p.body), repliedSince: false });
+  });
+  return out;
+}
+
+/**
+ * The ask's visible text, for a terminal: the marker removed, and every `<` shown as `‹` so no
+ * HTML comment or tag in the comment can survive into the output. This is display only; nothing
+ * renders it as HTML.
+ */
+function askText(body) {
+  return String(body).replace(ASK_RE, '').replace(/</g, '\u2039').trim();
+}

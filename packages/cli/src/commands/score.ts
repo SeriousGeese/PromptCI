@@ -132,6 +132,8 @@ export async function runScore(options: ScoreOptions): Promise<void> {
     vagueGuidanceSeverity: config.vagueGuidanceSeverity,
     actionPinning: config.actionPinning,
     checks: config.checks,
+    asOf: config.asOf,
+    dataTables: config.dataTables,
   });
 
   process.stdout.write(formatScoreTeaser(report));

@@ -42,7 +42,9 @@ Detectors are rule-based. Nothing in this repo calls an LLM, period — there is
 no auth, and no upload code in the package. No network, no clock, and no randomness in detector
 code either, so the same input always produces the same report. (The one deliberate exception is
 the best-effort, once-a-day npm version check in the CLI, which never affects scan output and is
-opt-out via `CI` / `NO_UPDATE_NOTIFIER` / `PROMPTCI_NO_UPDATE_NOTIFIER`.) Every detector change
+opt-out via `CI` / `NO_UPDATE_NOTIFIER` / `PROMPTCI_NO_UPDATE_NOTIFIER`.) A `defer` in `checks` is
+judged against a scan date that core takes as input (`ScanInput.asOf`); the CLI reads today's UTC
+date for it, only when a check is deferred, and `PROMPTCI_AS_OF` overrides it. Every detector change
 needs a fixture under `examples/` that triggers it and a case that must stay clean, and findings
 must be worded cautiously — "possible conflict", not a certainty.
 

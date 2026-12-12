@@ -16,7 +16,7 @@ import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { scan } from '../src/scan.js';
-import { assertValidBaseline, computeFingerprint, filterNewIssues } from '../src/baseline.js';
+import { assertValidBaseline, computeFingerprint, earlierFingerprints, filterNewIssues } from '../src/baseline.js';
 import { LOADER_TAG } from '../src/effective-context.js';
 
 const repoPath = path.resolve(__dirname, '../../../examples/fixture-reworded-findings');
@@ -64,7 +64,8 @@ describe('a baseline written by 0.4.17 still matches the reworded findings', () 
     ]);
     const expected = baseline.filter((entry) => !narrowed.has(entry.id));
     expect(expected).toHaveLength(baseline.length - narrowed.size);
-    const current = new Set(report.issues.map((i) => computeFingerprint(i, repoPath)));
+    // #492: the size findings now have a stable key; the fingerprint 0.4.17 wrote is their earlier one.
+    const current = new Set(report.issues.flatMap((i) => [computeFingerprint(i, repoPath), ...earlierFingerprints(i, repoPath)]));
     const resolved = expected.filter((entry) => !current.has(entry.fingerprint));
     expect(resolved.map((e) => `${e.id} ${e.title}`)).toEqual([]);
     expect(report.issues).toHaveLength(expected.length);

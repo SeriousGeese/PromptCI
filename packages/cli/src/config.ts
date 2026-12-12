@@ -8,8 +8,11 @@ import {
   resolveReadableWithinRoot,
   resolveTargetModel,
   parseCheckOverrides,
+  hasDeferral,
+  parseDataTableExtensions,
 } from '@promptci/core';
-import type { CheckOverrides, ConfiguredModelPrice, IssueSeverity, PricingInput, ProjectType } from '@promptci/core';
+import { resolveAsOf } from './lib/as-of.js';
+import type { CheckOverrides, ConfiguredModelPrice, IssueSeverity, PricingInput, ProjectType, UserDataTables } from '@promptci/core';
 
 export type CliConfig = {
   include?: string[];
@@ -21,8 +24,17 @@ export type CliConfig = {
   targetModel?: string;
   vagueGuidanceSeverity?: 'info' | 'warning';
   actionPinning?: boolean;
-  /** #460: per-check settings keyed by rule-registry id: `"off"` or `{ "severity": ... }`. */
+  /** #460: per-check settings keyed by rule-registry id: `"off"`, `{ "severity": ... }` or `{ "defer": ... }` (#491). */
   checks?: CheckOverrides;
+  /**
+   * #491: the scan date (`YYYY-MM-DD`, UTC) the deferrals in `checks` are judged
+   * against. Not a config key: `loadConfig` sets it, from `PROMPTCI_AS_OF` or
+   * today's UTC date, only when `checks` defers a check. Every scan a command
+   * runs is passed this one value.
+   */
+  asOf?: string;
+  /** #464: entries added to the built-in data tables, by table name. Add-only. */
+  dataTables?: UserDataTables;
   pricing?: PricingInput;
 };
 
@@ -198,7 +210,17 @@ export async function loadConfig(scanPath: string): Promise<CliConfig> {
     config.actionPinning = obj.actionPinning;
   }
   // #460: strict like `pricing`: an id that is not a check is an error naming it.
-  if ('checks' in obj) config.checks = parseCheckOverrides(obj.checks, `${CONFIG_FILE_LABEL}: checks`);
+  if ('checks' in obj) {
+    config.checks = parseCheckOverrides(obj.checks, `${CONFIG_FILE_LABEL}: checks`);
+    // #491: a deferral is measured from the scan date, so its 90-day limit is
+    // checked once the date is known. The clock is read only in that case.
+    if (hasDeferral(config.checks)) {
+      config.asOf = resolveAsOf();
+      config.checks = parseCheckOverrides(obj.checks, `${CONFIG_FILE_LABEL}: checks`, config.asOf);
+    }
+  }
+  // #464: strict like `checks`: an unknown table, a malformed entry or a built-in key is an error naming it.
+  if ('dataTables' in obj) config.dataTables = parseDataTableExtensions(obj.dataTables, `${CONFIG_FILE_LABEL}: dataTables`);
   if ('pricing' in obj) config.pricing = parsePricing(obj.pricing);
 
   return config;

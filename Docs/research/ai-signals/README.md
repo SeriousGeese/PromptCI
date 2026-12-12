@@ -13,6 +13,7 @@ that plausibly change how well coding agents work. Start with the verdicts.
 | [harness-matrix.md](harness-matrix.md) | #360 | Loader-table gaps filled: agy, ignore semantics, settings scopes, hooks |
 | [inventory.md](inventory.md) | #359 | Which repositories have which surfaces, per set |
 | [telemetry-failure-modes.md](telemetry-failure-modes.md) | #366 | Pilot telemetry as evidence: failure modes, mapped to S1 to S5 |
+| [red-baseline.md](red-baseline.md) | #474 | Follow-up: can repository files predict that a required checker is already red? Four candidates from the issue and two more, measured on train. Verdict: drop, with what would reopen it. |
 
 Each topic's prototype script sits in the folder of the same name. Scripts are offline and
 deterministic, and they read the precision bench's clone cache.

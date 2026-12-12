@@ -29,6 +29,8 @@ import { UNSCORED_TAG } from './health-score.js';
 import { sentenceRoles, type RoledSentence, type RoleLayer } from './sentence-roles.js';
 import type { Block } from './sentences.js';
 import { OLD_VERSION_PATTERNS_TABLE, compileTablePattern } from './data-tables.js';
+import type { OldVersionPatternEntry } from './data-tables.js';
+import { userTableSource } from './data-table-extensions.js';
 
 // ─── Pattern definitions ──────────────────────────────────────────────────────
 
@@ -198,10 +200,15 @@ const DEPRECATED_NEAR_VERSION_RE =
  * manifest-consistency.ts's checkNodeVersionMismatch (which already accepts
  * `v?`).
  */
-const OLD_VERSION_PATTERNS: Array<{ re: RegExp; label: string }> = OLD_VERSION_PATTERNS_TABLE.entries.map((entry) => ({
+const OLD_VERSION_PATTERNS: Array<{ re: RegExp; label: string; source?: string }> = OLD_VERSION_PATTERNS_TABLE.entries.map((entry) => ({
   re: compileTablePattern(entry),
   label: entry.label,
 }));
+
+export type StaleInstructionsOptions = {
+  /** #464: entries this scan adds to the old-version-patterns table (`dataTables` config key), already validated. */
+  extraOldVersionPatterns?: readonly OldVersionPatternEntry[];
+};
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -231,6 +238,8 @@ function collectMatchesWithIndex(text: string, re: RegExp): Array<{ match: strin
   const cloned = new RegExp(re.source, re.flags);
   while ((m = cloned.exec(text)) !== null) {
     results.push({ match: m[0], index: m.index });
+    // #464: a user-added pattern may match no characters; move on, or the loop never ends.
+    if (m[0].length === 0) cloned.lastIndex++;
   }
   return results;
 }
@@ -343,9 +352,18 @@ function blankSpans(s: RoledSentence, keepCode: boolean): string {
  * Returns one issue per offending section (multiple patterns in the same
  * section are merged into a single issue).
  */
-export function detectStaleInstructions(files: InstructionFile[]): PromptCiIssue[] {
+export function detectStaleInstructions(files: InstructionFile[], options: StaleInstructionsOptions = {}): PromptCiIssue[] {
   const issues: PromptCiIssue[] = [];
   const seen = new Set<string>();
+  // #464: the built-in patterns, then this scan's added ones. With nothing added, the built-in list itself.
+  const extra = options.extraOldVersionPatterns ?? [];
+  const oldVersionPatterns =
+    extra.length === 0
+      ? OLD_VERSION_PATTERNS
+      : [
+          ...OLD_VERSION_PATTERNS,
+          ...extra.map((entry) => ({ re: compileTablePattern(entry), label: entry.label, source: userTableSource('old-version-patterns') })),
+        ];
 
   for (const file of files) {
     for (const section of file.sections) {
@@ -403,11 +421,11 @@ export function detectStaleInstructions(files: InstructionFile[]): PromptCiIssue
       // BUG-013: Skip matches that appear in a negation context
       // ("do not add Vue 2 compat", "avoid Vue 2", etc.) — those are current rules,
       // not stale instructions.
-      for (const { re, label } of OLD_VERSION_PATTERNS) {
+      for (const { re, label, source } of oldVersionPatterns) {
         const hits = collectMatchesWithIndex(textNoCode, re);
         const relevantHits = hits.filter(({ index }) => !isVersionInNegationContext(textNoCode, index));
         if (relevantHits.length > 0) {
-          evidence.push(`Old version reference: ${label} ("${relevantHits[0]!.match}")`);
+          evidence.push(`Old version reference: ${label} ("${relevantHits[0]!.match}")${source ? `, ${source}` : ''}`);
           confidence = Math.max(confidence, 0.7);
         }
       }

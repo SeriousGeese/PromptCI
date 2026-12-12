@@ -53,7 +53,7 @@ export { analyzeContext } from './context-analysis.js';
 export type { ContextAnalysis } from './context-analysis.js';
 export { scan } from './scan.js';
 export { ADDRESSABLE_CATEGORIES, estimateTokens, annotateIssueTokens, computeAddressableTokens } from './token-estimates.js';
-export { computeFingerprint, createBaseline, filterNewIssues, assertValidBaseline, legacyFingerprint } from './baseline.js';
+export { computeFingerprint, earlierFingerprints, measurementFingerprint, createBaseline, filterNewIssues, assertValidBaseline, legacyFingerprint } from './baseline.js';
 export { applyFixRecipe, resolveSafePath, isRepairable, isOptInRecipe, isScriptRenameRecipe, isOptInMigration, isKnownFileMigration, requiresOptIn, planMirrorImport } from './fix-engine.js';
 export type { MirrorImportPlan } from './fix-engine.js';
 export { subsetImportCaveat } from './mirror-import.js';
@@ -141,8 +141,23 @@ export * from './provenance/index.js';
 // default severity, scoring and agents.
 export { RULE_REGISTRY, SUPPRESSION_DETECTOR_ID, findRule, matchingRules, rulesForDetector } from './rule-registry.js';
 export type { RuleEntry, RuleIdForm, RuleScoring } from './rule-registry.js';
-export { parseCheckOverrides, applyCheckOverrides, resolveChecks, summarizeChecks, isActionPinEnabled } from './check-overrides.js';
+export { parseCheckOverrides, suggestCheckId, applyCheckOverrides, resolveChecks, summarizeChecks, isActionPinEnabled } from './check-overrides.js';
 export type { CheckState, ResolvedCheck, ResolveChecksInput } from './check-overrides.js';
+// #491: time-boxed deferral of a check, judged against a scan date the caller passes.
+export {
+  MAX_DEFERRAL_DAYS,
+  DEFERRAL_NOTICE_DAYS,
+  isSecurityCheck,
+  isScanDate,
+  hasDeferral,
+  splitDeferredFindings,
+  deferralNotes,
+  formatDaysLeft,
+} from './check-overrides.js';
+export type { DeferralState } from './check-overrides.js';
+// #464: add-only user entries for the built-in data tables. The table shapes stay internal to the module.
+export { EXTENSIBLE_DATA_TABLES, parseDataTableExtensions, dataTablesConfigSchema } from './data-table-extensions.js';
+export type { UserDataTables } from './data-table-extensions.js';
 
 // pcic-k1t3.2: the loader table (what each agent surface loads, with sources and a
 // checked-on date) and the per-agent effective context a scan reports.

@@ -1,0 +1,7 @@
+{
+  "name": "fixture-security-defer",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,2142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://promptci.seriousgeese.dev/schemas/config.schema.json",
+  "title": "PromptCI configuration",
+  "description": "Settings for `promptci scan` and the other commands, read from .promptci/config.json. Every key is optional: name only what you change. Generated from the rule registry and the lists the config loader checks against.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "The JSON Schema for this file, for editor completion and validation. PromptCI ignores it.",
+      "type": "string"
+    },
+    "include": {
+      "description": "Globs of instruction files to scan in addition to the ones found by default.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "exclude": {
+      "description": "Globs of files to leave out of the scan.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "severityThreshold": {
+      "description": "The lowest severity that makes `promptci scan` exit non-zero when --fail-on is not given. It does not hide findings.",
+      "type": "string",
+      "enum": [
+        "info",
+        "warning",
+        "high",
+        "critical"
+      ]
+    },
+    "projectType": {
+      "description": "The kind of project, which selects the stack-specific checks. `auto` detects it.",
+      "type": "string",
+      "enum": [
+        "auto",
+        "typescript",
+        "nextjs",
+        "unity",
+        "dotnet",
+        "python",
+        "go",
+        "rust",
+        "unknown"
+      ]
+    },
+    "contextBudget": {
+      "description": "Character budget for all always-loaded instructions together. Overrides the targetModel preset.",
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "fileContextBudget": {
+      "description": "Character budget for one instruction file. Overrides the targetModel preset.",
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "targetModel": {
+      "description": "Scale the context-size thresholds to this model: a model id, or a family alias such as \"claude\".",
+      "type": "string",
+      "enum": [
+        "claude-opus-5",
+        "claude-opus-4-8",
+        "claude-sonnet-5",
+        "claude-sonnet-4-6",
+        "claude-haiku-4-5",
+        "claude-fable-5",
+        "gpt-5",
+        "gpt-5-mini",
+        "gemini-2.5-pro",
+        "gemini-2.5-flash",
+        "claude",
+        "claude-opus",
+        "claude-sonnet",
+        "claude-haiku",
+        "gpt",
+        "openai",
+        "copilot",
+        "gemini"
+      ]
+    },
+    "vagueGuidanceSeverity": {
+      "description": "The older key for the `vague` check: `warning` reports vague guidance as a scored warning.",
+      "type": "string",
+      "enum": [
+        "info",
+        "warning"
+      ]
+    },
+    "actionPinning": {
+      "description": "The older key for the opt-in `action-pin` check: true runs it.",
+      "type": "boolean"
+    },
+    "checks": {
+      "description": "Per-check settings, keyed by check id (the \"Finding id\" column of the detector catalog, without its hash or key). A check not named keeps its defaults.",
+      "type": "object",
+      "properties": {
+        "duplicate": {
+          "description": "Duplicate or near-duplicate sections, mirrored files, and a heading repeated in one file. Default severity: set per finding.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "within-section-dup": {
+          "description": "One section restates the same point in several paragraphs. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "conflict": {
+          "description": "Possible contradictory directives. Default severity: set per finding.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "version-conflict": {
+          "description": "Instruction files name different versions of one framework or runtime. Default severity: set per finding.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "competing-tech": {
+          "description": "Instruction files recommend mutually exclusive technologies. Default severity: set per finding.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "loader-claude-agents-md-not-read": {
+          "description": "Claude Code does not read an AGENTS.md beside a CLAUDE.md. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "loader-cursor-md-rule-ignored": {
+          "description": "Cursor ignores a `.md` file under `.cursor/rules`. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "migrate-cursorrules-to-mdc": {
+          "description": "A `.cursorrules` file can move to `.cursor/rules`. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "loader-junie-guidelines-not-read": {
+          "description": "Junie guidelines shadowed by an AGENTS.md. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "migrate-junie-guidelines-to-agents": {
+          "description": "`.junie/guidelines.md` can be renamed to `.junie/AGENTS.md`. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "migrate-claude-md-mirror": {
+          "description": "A CLAUDE.md copies AGENTS.md word for word. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "context-bloat-file": {
+          "description": "One instruction file exceeds a size, line or per-tool limit. Default severity: set per finding.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "context-bloat-total": {
+          "description": "The largest always-loaded context exceeds the total budget. Default severity: set per finding.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "stale": {
+          "description": "Possibly stale content: old years, dated TODOs, deprecated wording, outdated versions. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "cmd-validity": {
+          "description": "A documented command may not exist or may disagree with CI. Default severity: set per finding.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "missing-context": {
+          "description": "Setup, security, environment or project-type guidance not found. Covers: No setup or validation commands; A credential section with no scope, validation or expiry guidance; No security or secret-handling rules; No secret-rotation or incident-response guidance in a security-sensitive project; Environment variables referenced with no list of them; A topic the other instruction files cover that the Copilot instructions do not; No guidance specific to the detected project type. Default severity: set per finding.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "manifest": {
+          "description": "A Python or library version, or pip versus Poetry, disagrees with the manifest. Default severity: high.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "manifest-package-manager-mismatch": {
+          "description": "Instructions use a different package manager than the manifest declares. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "manifest-missing-script": {
+          "description": "Instructions name a package script the manifest does not define. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "manifest-node-version-mismatch": {
+          "description": "A stated Node.js version disagrees with `engines.node`. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "manifest-js-tooling-mismatch": {
+          "description": "Instructions name a JavaScript tool the manifest does not install. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "dep-staleness-deprecated": {
+          "description": "Instructions recommend an end-of-life package. Default severity: set per finding.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "dep-staleness-missing-package": {
+          "description": "Instructions name a package no `package.json` declares. Default severity: set per finding.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "dep-staleness-react-dom-render": {
+          "description": "`ReactDOM.render` guidance on React 18 or later. Default severity: set per finding.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "dep-staleness-get-initial-props": {
+          "description": "`getInitialProps` guidance in an app-router Next.js project. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "dep-staleness-ngmodule": {
+          "description": "NgModule-centric guidance in an Angular project with no modules. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "vague": {
+          "description": "Guidance too generic to act on. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "dead-ref": {
+          "description": "A referenced local file or directory may not exist. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "agent-practice": {
+          "description": "Common agent-practice guidance not found. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "per-file-behavior": {
+          "description": "One tool's instruction files hold no behavioural guidance. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "per-file-behavioral-gap": {
+          "description": "One tool-specific file lacks a practice the other files state. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "copilot-agent-behavior": {
+          "description": "General or agent-behaviour guidance placed only in Copilot instructions. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "do-not-edit": {
+          "description": "A \"do not edit\" header on a human-maintained instruction file. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "auto-gen-header": {
+          "description": "A misleading auto-generated header on a human-maintained instruction file. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "claude-xml-tag": {
+          "description": "A Claude-specific XML tag in a file that is not Claude's. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "prose-pointer": {
+          "description": "A CLAUDE.md points at AGENTS.md in words, not with an import. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "unread-import": {
+          "description": "An imported file the scan could not read, so its guidance was not checked. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "canonical-ambiguous-authority": {
+          "description": "Several instruction files each claim to be the canonical source. Default severity: set per finding.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "behavior-duplication": {
+          "description": "Large duplicated behaviour guidance in a tool-specific file. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "cross-tool-parity": {
+          "description": "Instruction files for different tools have drifted apart. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ci-align": {
+          "description": "Instructions disagree with, or do not mention, what CI runs. Covers: A task CI runs that no instruction file includes; Instructions use a different package manager than CI; A script the instructions name that neither CI nor the manifest defines; A service the CI tests need that no instruction file mentions. Default severity: set per finding.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "security-pack": {
+          "description": "A secret-handling, service-role, upload or report safeguard is not stated. Covers: No instruction against committing or printing secrets; No safeguard for a Supabase service-role key; No data-boundary guidance for uploads; No safeguard for generated `.promptci/` reports. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "destructive-command": {
+          "description": "A destructive command is documented without a safeguard. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "security-pack-no-promptci-gitignore": {
+          "description": "`.promptci/` output is not ignored by git. Default severity: info. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "security-pack-unignored-dirs": {
+          "description": "Build, output or coverage directories are not ignored. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "security-pack-broad-include": {
+          "description": "A broad include pattern that scans generated directories. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "security-pack-inspect-reports-first": {
+          "description": "An instruction that prioritizes generated reports over source docs. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "action-pin": {
+          "description": "GitHub Actions in one workflow are not pinned to a commit SHA. Default severity: info. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "nextjs-missing-app-router-guidance": {
+          "description": "Next.js app router in use with no guidance for it. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "nextjs-stale-pages-router-guidance": {
+          "description": "Pages-router guidance in an app-router Next.js project. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "python-missing-pytest-guidance": {
+          "description": "pytest is configured with no guidance on running it. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "python-multiple-env-managers": {
+          "description": "Instructions name more than one Python environment manager. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "rust-missing-verification-commands": {
+          "description": "No cargo verification commands in a Rust project. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "rust-version-mismatch": {
+          "description": "A stated Rust version disagrees with the manifest. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "go-missing-testing-commands": {
+          "description": "No `go test` guidance in a Go project. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "dotnet-missing-validation-commands": {
+          "description": "No `dotnet` build or test commands in a .NET project. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "dotnet-obsolete-framework-reference": {
+          "description": "Instructions name an obsolete .NET framework. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "jvm-build-tool-mismatch": {
+          "description": "Instructions use a different JVM build tool than the project. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "jvm-missing-test-commands": {
+          "description": "No test commands in a JVM project. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "jvm-java-version-mismatch": {
+          "description": "A stated Java version disagrees with the build file. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "php-missing-test-commands": {
+          "description": "No test commands in a PHP project. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "php-version-mismatch": {
+          "description": "A stated PHP version disagrees with `composer.json`. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ruby-missing-test-commands": {
+          "description": "No test commands in a Ruby project. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ruby-version-mismatch": {
+          "description": "A stated Ruby version disagrees with the project. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "typescript-missing-typecheck-guidance": {
+          "description": "No type-check command in a TypeScript project. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "typescript-strictness-mismatch": {
+          "description": "Stated TypeScript strictness disagrees with `tsconfig.json`. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "typescript-module-system-mismatch": {
+          "description": "Stated module system disagrees with the project. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "typescript-import-extension-mismatch": {
+          "description": "Stated import-extension rule disagrees with the project. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "unity-missing-monobehaviour-guidance": {
+          "description": "No MonoBehaviour guidance in a Unity project. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "unity-missing-serialization-guidance": {
+          "description": "No serialization guidance in a Unity project. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "unity-missing-test-guidance": {
+          "description": "No test guidance in a Unity project. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "prompt-cache-volatile-timestamp": {
+          "description": "A timestamp or date that changes between turns. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "prompt-cache-pasted-report": {
+          "description": "A pasted report or log in an always-loaded file. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "prompt-cache-volatile-branch-task": {
+          "description": "Branch or task state in an always-loaded file. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "prompt-cache-local-paths": {
+          "description": "Machine-specific absolute paths. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "prompt-cache-large-table": {
+          "description": "A large table in an always-loaded file. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-skill-no-frontmatter": {
+          "description": "Skill has no YAML frontmatter. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-skill-unterminated": {
+          "description": "Skill frontmatter is not closed. Default severity: high.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-skill-fm-error": {
+          "description": "Skill frontmatter has a structural problem. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-skill-missing-name": {
+          "description": "Skill frontmatter has no `name`. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-skill-name-dir-mismatch": {
+          "description": "Skill `name` does not match its directory. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-skill-missing-description": {
+          "description": "Skill frontmatter has no `description`. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-skill-empty-description": {
+          "description": "Skill `description` is too short to trigger reliably. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-skill-dead-ref": {
+          "description": "Skill references a bundled file that may not exist. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-skill-overlap": {
+          "description": "Several skills share the same trigger description. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "skill-supply-chain-remote-exec": {
+          "description": "Skill may download and execute remote code. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "skill-supply-chain-encoded-exec": {
+          "description": "Skill may decode and execute an encoded payload. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "skill-supply-chain-remote-eval": {
+          "description": "Skill may evaluate code fetched at run time. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "skill-supply-chain-dynamic-eval": {
+          "description": "Skill may evaluate dynamically built code. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "skill-supply-chain-credential-exfil": {
+          "description": "Skill may read credentials and send them out. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "skill-supply-chain-exfil-instruction": {
+          "description": "Skill text may instruct the agent to send data out. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "skill-supply-chain-instruction-override": {
+          "description": "Skill text may try to override the agent's instructions. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "skill-supply-chain-conceal-from-user": {
+          "description": "Skill text may tell the agent to hide something from the user. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "skill-supply-chain-permission-bypass": {
+          "description": "Skill may run an agent with approval prompts turned off. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "skill-supply-chain-hidden-unicode": {
+          "description": "Invisible Unicode characters in a skill. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "skill-supply-chain-hidden-html-comment": {
+          "description": "Instruction-like text in an HTML comment in a skill. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "skill-supply-chain-hidden-html-element": {
+          "description": "Instruction-like text in a hidden HTML element in a skill. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "skill-supply-chain-encoded-blob": {
+          "description": "A large encoded blob in a skill. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "skill-supply-chain-unpinned-remote-dep": {
+          "description": "Skill depends on a remote resource with no pinned version. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "skill-supply-chain-missing-script": {
+          "description": "Skill runs a bundled script that may not exist. Default severity: set per finding.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "skill-supply-chain-unscanned-files": {
+          "description": "Part of a skill could not be scanned. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-agent-no-frontmatter": {
+          "description": "Subagent has no YAML frontmatter. Default severity: high.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-agent-unterminated": {
+          "description": "Subagent frontmatter is not closed. Default severity: high.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-agent-fm-error": {
+          "description": "Subagent frontmatter has a structural problem. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-agent-missing-name": {
+          "description": "Subagent frontmatter has no `name`. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-agent-missing-description": {
+          "description": "Subagent frontmatter has no `description`. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-agent-unknown-model": {
+          "description": "Subagent names a model that is not recognized. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-agent-unknown-tools": {
+          "description": "Subagent grants tools that may not exist. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-agent-dup-prompt": {
+          "description": "Two subagents share near-identical system prompts. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-hook-invalid-json": {
+          "description": "A settings file is not valid JSON. Default severity: high.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-hook-curl-pipe-sh": {
+          "description": "A hook pipes a download into a shell. Default severity: high.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-hook-unquoted-project-dir": {
+          "description": "A hook uses `$CLAUDE_PROJECT_DIR` unquoted. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-hook-exec-unbraced-project-dir": {
+          "description": "An exec-form hook uses `$CLAUDE_PROJECT_DIR` without braces. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-hook-missing-script": {
+          "description": "A hook runs a script that does not exist. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-mcp-invalid-json": {
+          "description": "`.mcp.json` is not valid JSON. Default severity: high.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-mcp-duplicate-name": {
+          "description": "Duplicate MCP server name. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-mcp-no-command-or-url": {
+          "description": "MCP server has neither a command nor a url. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-mcp-url-without-type": {
+          "description": "MCP server has a url but no type. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-mcp-placeholder-env": {
+          "description": "MCP server env value is an unfilled placeholder. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-mcp-missing-command": {
+          "description": "MCP server command path does not exist. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-mcp-unparsed-config": {
+          "description": "An MCP config could not be read for unpinned launches. Default severity: info. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-mcp-unpinned-launch": {
+          "description": "MCP server launched from a package or image with no pinned version. Default severity: warning. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverityFromWarning"
+            }
+          ]
+        },
+        "ai-config-cursor-no-frontmatter": {
+          "description": "Cursor rule has no YAML frontmatter. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-cursor-unterminated": {
+          "description": "Cursor rule frontmatter is not closed. Default severity: high.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-cursor-fm-error": {
+          "description": "Cursor rule frontmatter has a structural problem. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-cursor-no-trigger": {
+          "description": "Cursor rule is manual-only: nothing makes it apply automatically. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-cursor-dead-glob": {
+          "description": "Cursor rule glob matches no files. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-copilot-no-frontmatter": {
+          "description": "Copilot instructions file has no YAML frontmatter. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-copilot-unterminated": {
+          "description": "Copilot instructions file frontmatter is not closed. Default severity: high.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-copilot-fm-error": {
+          "description": "Copilot instructions file frontmatter has a structural problem. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-copilot-no-applyto": {
+          "description": "Copilot instructions file has no `applyTo` glob or description. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-copilot-dead-glob": {
+          "description": "Copilot `applyTo` glob matches no files. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-copilot-ignored-glob": {
+          "description": "Copilot `applyTo` glob matches only ignored files. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-copilot-not-instructions-md": {
+          "description": "A Copilot path-specific instructions file is not named `*.instructions.md`. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-copilot-prompt-unterminated": {
+          "description": "Copilot prompt file frontmatter is not closed. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-copilot-chatmode-unterminated": {
+          "description": "Copilot chat mode file frontmatter is not closed. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-copilot-agent-unterminated": {
+          "description": "Copilot custom agent file frontmatter is not closed. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-windsurf-scope": {
+          "description": "`.windsurfrules` mixes language-specific rules into a workspace-wide file. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-rule-activation-windsurf-unknown-trigger": {
+          "description": "Windsurf rule has an unknown trigger. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-rule-activation-windsurf-glob-without-globs": {
+          "description": "Windsurf glob rule names no files. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-rule-activation-windsurf-model-decision-without-description": {
+          "description": "Windsurf model_decision rule has no description. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-rule-activation-kiro-frontmatter-not-first": {
+          "description": "Kiro steering frontmatter is not the first content. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-rule-activation-kiro-unknown-inclusion": {
+          "description": "Kiro steering file has an unknown inclusion mode. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-rule-activation-kiro-filematch-without-pattern": {
+          "description": "Kiro fileMatch steering file names no files. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-rule-activation-kiro-auto-missing-fields": {
+          "description": "Kiro auto steering file lacks a required field. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-rule-activation-kiro-file-ref-missing": {
+          "description": "Kiro `#[[file:...]]` reference to a missing file. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "inline-secret": {
+          "description": "A credential-shaped string in an instruction or agent config file. Default severity: high. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverityFromHigh"
+            }
+          ]
+        },
+        "instruction-hidden-text-hidden-unicode": {
+          "description": "Invisible Unicode characters in an instruction file. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "instruction-hidden-text-instruction-override": {
+          "description": "Text that may try to override the agent's instructions. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "instruction-hidden-text-conceal-from-user": {
+          "description": "Text that may tell the agent to hide something from the user. Default severity: set per finding. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "agent-permissions-claude-bypass-mode": {
+          "description": "Shared Claude Code settings turn on `bypassPermissions`. Default severity: warning. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverityFromWarning"
+            }
+          ]
+        },
+        "agent-permissions-claude-allow-all-shell": {
+          "description": "Shared Claude Code settings allow every `Bash` command. Default severity: warning. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverityFromWarning"
+            }
+          ]
+        },
+        "agent-permissions-codex-no-approval-no-sandbox": {
+          "description": "A project Codex config has no approval and no sandbox. Default severity: warning. A security check: it cannot be turned off or lowered, only deferred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkSeverityFromWarning"
+            }
+          ]
+        },
+        "negative-overload": {
+          "description": "A file whose directives are mostly prohibitions. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "buried-critical": {
+          "description": "High-stakes instructions concentrated late in a long file. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "custom": {
+          "description": "A repository-defined rule from `.promptci/custom-rules.json`. Default severity: set per finding.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "suppression-invalid": {
+          "description": "A `promptci-ignore` annotation that suppresses nothing. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "dataTables": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Entries added to built-in data tables, by table name. Add-only: a built-in entry cannot be removed or changed.",
+      "properties": {
+        "competing-technologies": {
+          "type": "array",
+          "maxItems": 500,
+          "description": "Entries added to the built-in competing-technologies table. Mutually exclusive technology or convention pairs (conflicts): when instruction files recommend both terms of a pair for the same dimension, an agent cannot tell which to follow. Terms are lower case.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "termA",
+              "termB",
+              "dimension"
+            ],
+            "properties": {
+              "termA": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^A-Z]*$"
+              },
+              "termB": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^A-Z]*$"
+              },
+              "dimension": {
+                "type": "string",
+                "minLength": 1
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "deprecated-packages": {
+          "type": "array",
+          "maxItems": 500,
+          "description": "Entries added to the built-in deprecated-packages table. npm packages whose maintainers have deprecated them or stopped maintaining them (dependency-staleness). status is worded cautiously and completes \"`<name>` <status>\". distinctive: a bare code span of the name counts as a mention (false for names that are also ordinary words). command: the package is also a command-line tool, so `npx <name>` counts as a mention.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "status",
+              "replacement",
+              "distinctive",
+              "command"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "type": "string",
+                "minLength": 1
+              },
+              "replacement": {
+                "type": "string",
+                "minLength": 1
+              },
+              "distinctive": {
+                "type": "boolean"
+              },
+              "command": {
+                "type": "boolean"
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "destructive-commands": {
+          "type": "array",
+          "maxItems": 500,
+          "description": "Entries added to the built-in destructive-commands table. Destructive commands the security pack looks for in instruction text (security-pack).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "pattern",
+              "flags"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "pattern": {
+                "type": "string",
+                "minLength": 1
+              },
+              "flags": {
+                "type": "string",
+                "pattern": "^[dgimsuvy]*$"
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "old-version-patterns": {
+          "type": "array",
+          "maxItems": 500,
+          "description": "Entries added to the built-in old-version-patterns table. Framework, language and runtime versions old enough that naming one suggests stale instructions (stale-instructions). Each pattern takes an optional v before the number. Patterns are compiled once, with the flags given.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "pattern",
+              "flags"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "pattern": {
+                "type": "string",
+                "minLength": 1
+              },
+              "flags": {
+                "type": "string",
+                "pattern": "^[dgimsuvy]*$"
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "secret-shapes": {
+          "type": "array",
+          "maxItems": 500,
+          "description": "Entries added to the built-in secret-shapes table. Credential shapes read in instruction and agent config files (inline-secrets), from gitleaks' default config narrowed to live credentials unless a note says otherwise. Each pattern starts with a fixed prefix and uses bounded quantifiers. prefix: characters of the fixed prefix, left out of the made-up check; absent where code computes it. minDistinct: fewest distinct characters the random part must hold (default 12). A shape may also have callbacks in inline-secrets.ts, keyed by id.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "kind",
+              "pattern",
+              "flags"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "minLength": 1
+              },
+              "pattern": {
+                "type": "string",
+                "minLength": 1
+              },
+              "flags": {
+                "type": "string",
+                "pattern": "^[dgimsuvy]*$"
+              },
+              "prefix": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minDistinct": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "vague-phrases": {
+          "type": "array",
+          "maxItems": 500,
+          "description": "Entries added to the built-in vague-phrases table. Phrases that read as guidance but give an agent no constraint (vague-guidance). Lower case; matched on word boundaries. A hyphenated phrase also matches with spaces. signal \"high\" marks the broad quality platitudes (confidence 0.80); \"soft\" the style, UX and paradigm phrases (0.75).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "phrase",
+              "signal"
+            ],
+            "properties": {
+              "phrase": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^A-Z]*$"
+              },
+              "signal": {
+                "enum": [
+                  "high",
+                  "soft"
+                ]
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "pricing": {
+      "description": "Rates and usage for the estimated-cost section of the report.",
+      "type": "object",
+      "properties": {
+        "currency": {
+          "description": "The currency of the rates. Only USD is supported.",
+          "const": "USD"
+        },
+        "defaultModel": {
+          "description": "The model every agent is priced at unless --model is given: a key of pricing.models, or one of claude-fable-5-2, claude-fable-5, claude-opus-5-5, claude-opus-5, claude-opus-4-8, claude-sonnet-5-5, claude-sonnet-5, claude-sonnet-4-6, claude-haiku-5-5, claude-haiku-4-5, gpt-6.2-astra, gpt-6.2-sol, gpt-5, gpt-5-mini, gemini-3.1-pro-preview.",
+          "type": "string"
+        },
+        "models": {
+          "description": "Your own rates, keyed by model id. They win over the bundled price for the same model.",
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "inputPerMTok": {
+                "description": "USD per million input tokens.",
+                "type": "number",
+                "minimum": 0
+              },
+              "cacheReadPerMTok": {
+                "description": "USD per million cached input tokens read.",
+                "type": "number",
+                "minimum": 0
+              },
+              "cacheWritePerMTok": {
+                "description": "USD per million tokens written to the cache.",
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "inputPerMTok",
+              "cacheReadPerMTok"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "sessionsPerMonth": {
+          "description": "Sessions per month, for a monthly figure. A positive whole number.",
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "checkOff": {
+      "description": "Turn the check off: it reports nothing. Not accepted by a security check, which can be deferred instead.",
+      "const": "off"
+    },
+    "checkSeverity": {
+      "description": "Report every finding of the check at this severity, set the check aside until a date, or both.",
+      "type": "object",
+      "properties": {
+        "severity": {
+          "description": "The severity every finding of this check is given. For a security check it is a floor: a finding the check rates higher keeps its own severity.",
+          "type": "string",
+          "enum": [
+            "info",
+            "warning",
+            "high",
+            "critical"
+          ]
+        },
+        "defer": {
+          "$ref": "#/$defs/checkDeferral"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "severity"
+          ]
+        },
+        {
+          "required": [
+            "defer"
+          ]
+        }
+      ],
+      "additionalProperties": false
+    },
+    "checkDeferral": {
+      "description": "Set the check aside until a date: its findings are listed as deferred and are out of the score, the baseline and the gates. After the date they are reported again. The scan refuses a date more than 90 days after the scan date.",
+      "type": "object",
+      "properties": {
+        "until": {
+          "description": "The last day the deferral holds, as a UTC date written YYYY-MM-DD. At most 90 days after the scan date.",
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        },
+        "reason": {
+          "description": "Why the check is deferred, in a few words. It is shown in the report.",
+          "type": "string",
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "until",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "checkSeverityFromWarning": {
+      "description": "For a security check whose default severity is warning: raise its severity, set the check aside until a date, or both. It cannot be turned off or lowered.",
+      "type": "object",
+      "properties": {
+        "severity": {
+          "description": "A floor of warning or higher: a finding the check rates higher keeps its own severity.",
+          "type": "string",
+          "enum": [
+            "warning",
+            "high",
+            "critical"
+          ]
+        },
+        "defer": {
+          "$ref": "#/$defs/checkDeferral"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "severity"
+          ]
+        },
+        {
+          "required": [
+            "defer"
+          ]
+        }
+      ],
+      "additionalProperties": false
+    },
+    "checkSeverityFromHigh": {
+      "description": "For a security check whose default severity is high: raise its severity, set the check aside until a date, or both. It cannot be turned off or lowered.",
+      "type": "object",
+      "properties": {
+        "severity": {
+          "description": "A floor of high or higher: a finding the check rates higher keeps its own severity.",
+          "type": "string",
+          "enum": [
+            "high",
+            "critical"
+          ]
+        },
+        "defer": {
+          "$ref": "#/$defs/checkDeferral"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "severity"
+          ]
+        },
+        {
+          "required": [
+            "defer"
+          ]
+        }
+      ],
+      "additionalProperties": false
+    }
+  }
+}

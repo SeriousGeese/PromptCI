@@ -693,11 +693,15 @@
           "type": "number"
         },
         "fingerprintKey": {
-          "description": "Stable identity for a finding whose evidence is a LIST of members (the repository's missing agent practices, a workflow's unpinned actions). When set, the baseline/SARIF fingerprint hashes `category` and this key instead of the title, files and evidence, so pinning one action or adding one rule keeps the finding's identity rather than reading as resolved plus new. Detectors set it only on such grouped findings; every other finding's fingerprint is unchanged.",
+          "description": "Stable identity for a finding whose evidence is a LIST of members (the repository's missing agent practices, a workflow's unpinned actions). When set, the baseline/SARIF fingerprint hashes `category` and this key instead of the title, files and evidence, so pinning one action or adding one rule keeps the finding's identity rather than reading as resolved plus new. Detectors set it on such grouped findings, and on a finding whose evidence states a measurement (a file's size, a count, a similarity), so the same finding with a different measurement keeps its identity; every other finding's fingerprint is unchanged.",
           "type": "string"
         },
+        "fingerprintKeySupersedesContent": {
+          "description": "Set with `fingerprintKey` on a finding that releases up to 0.5.2 fingerprinted by title, files and evidence: a baseline entry or previous report carrying that fingerprint still matches the finding, so the move to a key shows nothing as new.",
+          "type": "boolean"
+        },
         "fingerprintBasis": {
-          "description": "The title and evidence the baseline/SARIF/trend fingerprint hashes in place of the shown ones. Set only on a finding whose wording changed after a release, carrying the earlier wording, so a baseline committed before the change still matches the same, unchanged finding (a reworded title or evidence line is not a new finding). Absent on every other finding, whose fingerprint is unchanged.",
+          "description": "The title and evidence the baseline/SARIF/trend fingerprint hashes in place of the shown ones. Set only on a finding whose wording changed after a release, carrying the earlier wording, so a baseline committed before the change still matches the same, unchanged finding (a reworded title or evidence line is not a new finding). Absent on every other finding, whose fingerprint is unchanged. On a finding that also carries `fingerprintKey`, the key is the fingerprint and this is what its earlier one hashed.",
           "$ref": "#/$defs/FingerprintBasis"
         },
         "tags": {
@@ -781,6 +785,67 @@
               "id",
               "severity",
               "defaultSeverity"
+            ]
+          }
+        },
+        "asOf": {
+          "description": "The scan date the deferrals were judged against (`ScanInput.asOf`, a `YYYY-MM-DD` UTC date). Present only when `checks` defers a check.",
+          "type": "string"
+        },
+        "deferred": {
+          "description": "The deferrals that hold on `asOf`, in registry order, each with the findings it set aside. Those findings are not in `issues`, and are not scored, gated on or baselined. `daysLeft` is `until` minus `asOf` in days (0 on the last day). `findings` is empty when the check found nothing. Absent when no deferral holds.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "until": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "daysLeft": {
+                "type": "number"
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/PromptCiIssue"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "until",
+              "reason",
+              "daysLeft",
+              "findings"
+            ]
+          }
+        },
+        "lapsed": {
+          "description": "The deferrals whose `until` is before `asOf`, in registry order. They no longer apply: the check's findings are reported as usual. Absent when none.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "until": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "until",
+              "reason"
             ]
           }
         }

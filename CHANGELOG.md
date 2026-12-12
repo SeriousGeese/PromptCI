@@ -24,37 +24,98 @@ into the GitHub release notes when you publish, then move them under that versio
   variable or built URL, a loopback or private host, and `.env.example`, `.env.sample` and
   `.env.template` stay quiet.
 
-## 0.5.2
+## 0.5.3
 
-A second precision release. Checks now judge an instruction file by everything its agent loads with
-it, read paths and commands from where the text places them, and count a word only in a sentence
-that gives a rule. Scored findings judged right on the labelled sets, 0.5.1 to 0.5.2: audit 77% to
-80%, heldout 71% to 81%, fresh 86% and fresh2 80% (both unchanged), fresh3 60% to 72%. On fresh4, 18
-repositories labelled after this work and not used for it, 67% are right (142 of 213). Health scores
-rise on repositories that had the removed findings.
+Restores findings 0.5.2 lost: rules such as "Always indent with tabs" and "Write idiomatic Go code"
+read as rules again, so contradictions and vague guidance built on them are reported. Baselines
+written by 0.5.1 and earlier match vague-guidance findings again. Scored precision on the labelled
+sets is the same as 0.5.2.
 
-The GitHub Action now annotates pull requests and writes a job summary by default,
-`scan --output` moves the JSON report, and Node.js 22.12 or later is required. Read those three
-entries before upgrading a pipeline. No supported export of `@promptci/core` was removed.
+Also new: per-check configuration with time-boxed deferrals, JSON Schemas for the report and both
+config files, pre-commit support, and size findings that keep their fingerprint when a file grows.
+Node.js 22.12 or later is required. No supported export of `@promptci/core` was removed.
 
+- **Rules 0.5.2 read as descriptions are rules again (#412).** 0.5.2 counts a sentence only when it
+  gives a rule, and it missed rules whose verb it did not know or whose object looked like a verb:
+  "Always indent with tabs", "Always merge pull requests with a merge commit", "Write idiomatic Go
+  code", "Submit unit tests for your changes". So "Always indent with tabs" against "Never indent
+  with tabs; indent with four spaces" was no longer reported as a conflict. The verb list is longer,
+  "always" and "please" are always followed by a verb, and a plural noun such as "requests" or
+  "tests" is told from a verb by the word after it.
+- **"Be careful with the database" is vague guidance again (#412).** 0.5.2 took "with X" as naming
+  the hazard. Now "with X" or "around X" counts only when the sentence adds detail, such as what
+  can go wrong ("with operations like indexing which may panic") or a name in code font.
+- **Baselines from 0.5.1 and earlier match vague-guidance findings again.** 0.5.2 changed how the
+  evidence of these findings is worded, so a baselined finding came back as new. A baseline written
+  by 0.5.2 can report its vague-guidance findings as new once; rewrite it with `scan --update-baseline`.
+- **Size findings keep their fingerprint when the size changes (#492).** "Reference document is
+  large", "Instruction file may be too large" and the other findings whose evidence states a
+  measurement hashed that measurement into their fingerprint, so any edit that changed a flagged
+  file's size made a baselined finding read as new. They now carry a `fingerprintKey` naming the
+  file and the threshold tier it is past; a finding that moves to another tier still reads as new.
+  The same holds for the total, the Copilot line hint, README dominance, the Codex chain limit,
+  `absentPattern` and `requiredSection` custom rules, the environment-variable list, near-identical
+  subagents and unignored build directories. A baseline or previous report written by 0.5.2 or
+  earlier still matches, with no refresh, until the measurement next changes; run
+  `--update-baseline` once to write the stable fingerprints. SARIF `partialFingerprints` for these
+  findings change once. `@promptci/core` exports `earlierFingerprints`, and `PromptCiIssue` gains
+  the optional `fingerprintKeySupersedesContent`. See
+  [Docs/cli-reference.md](Docs/cli-reference.md#size-findings-keep-their-fingerprint-when-the-size-changes).
+- **JSON Schemas for `.promptci/config.json` and `.promptci/custom-rules.json` (#461).**
+  `config.schema.json` and `custom-rules.schema.json` are generated from the rule registry and the
+  lists the loaders check against, with check ids and severities as enums. They ship in
+  `@promptci/cli` (`dist/`) and are attached to each GitHub release; their `$id` names the CLI
+  release. `promptci init` now writes a `$schema` line first in the config it creates, and
+  `promptci doctor` suggests one for a config without it. PromptCI ignores the line. The schemas
+  mark a key PromptCI does not read (a misspelt top-level key), which a scan still ignores.
+  Releases 0.5.2 and earlier have neither schema, so a versioned address names a later release.
+  [Docs/cli-reference.md](Docs/cli-reference.md#schemas-for-configjson-and-custom-rulesjson) lists
+  the addresses.
+- **A security check cannot be turned off or lowered; defer it instead (#491).** A security check is
+  one whose category is `security` (`inline-secret`, `security-pack`, `destructive-command`,
+  `action-pin`, the `agent-permissions-*`, `instruction-hidden-text-*` and most
+  `skill-supply-chain-*` checks, and the two MCP launch checks). In the new `checks` key (#460,
+  below), `"off"` on one of them, or a severity below its default, is a config error: every command
+  that reads `.promptci/config.json` exits 1 with a message naming the key. A severity that is
+  accepted is a floor, so a finding the check rates higher keeps its own severity. Write a deferral
+  instead: `"security-pack": { "defer": { "until": "2027-01-31", "reason": "why" } }`. To leave
+  `action-pin` off, leave it out (it is off unless asked for). Releases 0.5.2 and earlier do not
+  read `checks`, so no config that had an effect there changes. Checks outside the security category
+  can still be turned off.
+  - **Deferral.** `{ "defer": { "until": "YYYY-MM-DD", "reason": "..." } }` works on any check.
+    `until` is a UTC date at most 90 days after the scan date and `reason` is required; anything
+    else is a config error naming the key. While it holds, the findings are out of the score, the
+    baseline and the gates, and are listed as deferred in the JSON, Markdown and SARIF reports.
+    After `until` they return at full severity and the summary and the Markdown report say
+    `deferral of <id> lapsed on <date>`; in the last 14 days they say how many days are left.
+    `promptci doctor --checks` shows each deferral with its end date and days left.
+  - **Scan date.** The CLI judges deferrals against today's UTC date, or `PROMPTCI_AS_OF` when set,
+    and reads it only when a check is deferred. `@promptci/core` never reads the clock: `scan()`
+    takes `asOf`, and rejects a `checks` that defers a check without it.
+  - **Config schema:** `config.schema.json` describes `defer`, and for a security check offers no
+    `"off"` and no severity below its default. The 90-day limit needs the scan date, so the scan
+    checks it.
+  - **Report change:** when a check is deferred, `checks` gains `asOf`, `deferred` and `lapsed`
+    (`report.schema.json` describes them). A report with no deferral is unchanged.
+  - `@promptci/core` adds `ScanInput.asOf`, `CheckDeferral`, `DeferralState`,
+    `splitDeferredFindings`, `hasDeferral`, `isSecurityCheck`, `isScanDate`, `deferralNotes`,
+    `formatDaysLeft`, `MAX_DEFERRAL_DAYS` and `DEFERRAL_NOTICE_DAYS`. `parseCheckOverrides` takes an
+    optional scan date, and `applyCheckOverrides` treats a security check's severity as a floor. See
+    [Docs/cli-reference.md](Docs/cli-reference.md#security-checks-and-deferral).
+- **Add your own entries to built-in data tables: `dataTables` in `.promptci/config.json` (#464).**
+  Six tables take entries: `deprecated-packages`, `old-version-patterns`, `vague-phrases`,
+  `secret-shapes`, `destructive-commands` and `competing-technologies`. Entries are add-only: a
+  built-in entry cannot be removed or changed. They are validated with the shape rules of the
+  built-in tables, and an unknown table, a malformed entry, a key a built-in entry already uses or
+  a pattern that does not compile is an error naming it. A finding from an added entry says so in
+  its evidence. `config.schema.json` describes the tables and their entry fields. Library callers
+  pass the same object as `ScanInput.dataTables`; the entries belong to that one scan. Without
+  `dataTables` a scan reports what it did in 0.5.2 and earlier. See
+  [Docs/cli-reference.md](Docs/cli-reference.md#datatables-config-key).
 - **Node.js 22.12 or later.** `engines.node` in `@promptci/cli` and `@promptci/core` is now
   `>=22.12`, and `promptci doctor` checks the minor version too. `@promptci/core` loads its built-in
   data tables as JSON modules (#463), which Node 22.0 to 22.11 accept only with an
   `ExperimentalWarning` on stderr. The bundled CLI is not affected, but follows the same floor.
-- **Annotations and a job summary in GitHub Actions (#468).** `scan` and `review-diff` take
-  `--github-annotations`, which marks findings on their file and line, and `--github-summary`, which
-  adds the score, the findings and the top fixes to the run's summary page (for `review-diff`, the
-  score's change against the base and the new findings). Nothing is on by default in the CLI. The Action passes both; set its `annotations`
-  or `job_summary` input to `'false'` to turn one off. An older pinned `cli_version` keeps working
-  without them. At most 10 annotations per level are printed per step.
-- **New hint: a service CI tests need that no instruction file mentions (#472).** When a CI job runs
-  a documented test command and also starts a service (`services:`, a `container:` image or
-  `docker compose`), and no instruction file names that service or Docker, the scan reports one
-  unscored `info` finding per repository.
-- **Loader table: ignore files, settings scopes and hooks (#360).** Rows can now record which
-  ignore files an agent honours, its settings files by scope and its hook lifecycle, and there are
-  rows for the Antigravity CLI and Copilot agent mode in VS Code. No check reads the new fields, so
-  findings are unchanged.
 - **Pre-commit support (#470).** This repository now carries a `.pre-commit-hooks.yaml`, so the
   [pre-commit](https://pre-commit.com) framework can run
   `promptci review-diff --working-tree --fail-on-regression` before a commit, and only when the
@@ -69,14 +130,8 @@ entries before upgrading a pipeline. No supported export of `@promptci/core` was
   `GIT_DIR` in a linked worktree) to its hooks. `review-diff` passed them on to the temporary
   worktrees it creates, so in a hook it failed with "index file open failed", and under
   `git commit -a` it overwrote the index being committed, which made the commit go through empty
-  (the edits stayed in the working tree). It now drops those variables. Releases up to 0.5.1 have
+  (the edits stayed in the working tree). It now drops those variables. Releases 0.5.2 and earlier have
   the fault, so use a later one in a commit hook.
-- **`scan --output` writes nothing into the scanned repository's `.promptci/` (#355).** With
-  `--output <file>` the JSON report now goes to `<file>.json` (or to the new `--json-output <file>`)
-  where it used to go to `<repo>/.promptci/report.json`, and with `--format sarif --output <file>`
-  the Markdown and JSON reports go to `<file>.md` and `<file>.json`. A step that reads
-  `.promptci/report.json` after such a scan should read the new path, for example
-  `promptci badge --report <file>.json`. Without `--output` nothing changes.
 - **Built-in data lists moved into JSON tables (#463).** Seventeen lists the detectors look things
   up in (deprecated packages, vague phrases, credential shapes and others) now live under
   `packages/core/src/data/` and are bundled into the package; [Docs/architecture.md](Docs/architecture.md)
@@ -96,6 +151,60 @@ entries before upgrading a pipeline. No supported export of `@promptci/core` was
     `disabled`, `overridden`), and every SARIF log carries it as `runs[0].properties.checks`.
     Nothing else in a report changes for a repository with no `checks` key; the Markdown report
     gains a "Check configuration" section only when a check is turned off or re-severitied.
+- **`report.schema.json`: a JSON Schema for the JSON report (#462).** Generated from the
+  `ScanReportJson` type and checked against it by test, shipped in both npm packages
+  (`dist/report.schema.json`; `@promptci/core/report.schema.json` resolves to it) and attached to
+  each GitHub release as `report.schema.json`. Its `$id` names the CLI release. The schema allows
+  properties it does not name, so a newer report validates against an older schema.
+  [Docs/report-schema.md](Docs/report-schema.md) has the locations and a `jq` and `gh` recipe.
+  `ScanReportJson` no longer declares `newIssues` and `baselinedIssues`: `generateJsonReport` never
+  wrote them, so they were always `undefined` on a parsed report. Read them from the `ScanReport`
+  that `scan` returns.
+- **The badge shows ignored checks (#466).** With checks turned off or deferred (#491) in
+  `.promptci/config.json`, the badge message reads `92/100 (6 ignored)`, counting the checks that
+  would otherwise apply to the detected agents. When a check is turned off, deferred or given a
+  severity, the label side turns Shields' `blue`; the right side stays the score band. The Markdown
+  snippet `promptci badge` prints carries a hover title with the counts (checks run, ignored,
+  overridden). With no `checks` key, and for a report without a `checks` block, the badge JSON is
+  unchanged.
+- **`promptci explain` (#469).** Explain a check or finding id using the rule registry, including
+  its categories, severity, scoring, agents, configuration and suppression guidance. `--json`
+  prints stable output; committed train-set precision is included where the benchmark has enough
+  judged findings. The command is offline and writes nothing.
+
+## 0.5.2
+
+A second precision release. Checks now judge an instruction file by everything its agent loads with
+it, read paths and commands from where the text places them, and count a word only in a sentence
+that gives a rule. Scored findings judged right on the labelled sets, 0.5.1 to 0.5.2: audit 77% to
+80%, heldout 71% to 81%, fresh 86% and fresh2 80% (both unchanged), fresh3 60% to 72%. On fresh4, 18
+repositories labelled after this work and not used for it, 67% are right (142 of 213). Health scores
+rise on repositories that had the removed findings.
+
+The GitHub Action now annotates pull requests and writes a job summary by default, and
+`scan --output` moves the JSON report. Read those two entries before upgrading a pipeline. No
+supported export of `@promptci/core` was removed.
+
+- **Annotations and a job summary in GitHub Actions (#468).** `scan` and `review-diff` take
+  `--github-annotations`, which marks findings on their file and line, and `--github-summary`, which
+  adds the score, the findings and the top fixes to the run's summary page (for `review-diff`, the
+  score's change against the base and the new findings). Nothing is on by default in the CLI. The Action passes both; set its `annotations`
+  or `job_summary` input to `'false'` to turn one off. An older pinned `cli_version` keeps working
+  without them. At most 10 annotations per level are printed per step.
+- **New hint: a service CI tests need that no instruction file mentions (#472).** When a CI job runs
+  a documented test command and also starts a service (`services:`, a `container:` image or
+  `docker compose`), and no instruction file names that service or Docker, the scan reports one
+  unscored `info` finding per repository.
+- **Loader table: ignore files, settings scopes and hooks (#360).** Rows can now record which
+  ignore files an agent honours, its settings files by scope and its hook lifecycle, and there are
+  rows for the Antigravity CLI and Copilot agent mode in VS Code. No check reads the new fields, so
+  findings are unchanged.
+- **`scan --output` writes nothing into the scanned repository's `.promptci/` (#355).** With
+  `--output <file>` the JSON report now goes to `<file>.json` (or to the new `--json-output <file>`)
+  where it used to go to `<repo>/.promptci/report.json`, and with `--format sarif --output <file>`
+  the Markdown and JSON reports go to `<file>.md` and `<file>.json`. A step that reads
+  `.promptci/report.json` after such a scan should read the new path, for example
+  `promptci badge --report <file>.json`. Without `--output` nothing changes.
 - **Rule registry (#459).** `@promptci/core` exports `RULE_REGISTRY`, one entry per check with its
   id, detectors, categories, default severity, scored or hint status and agents, and `findRule` to
   resolve a finding id to its entry. [Docs/detector-catalog.md](Docs/detector-catalog.md) lists
@@ -114,15 +223,6 @@ entries before upgrading a pipeline. No supported export of `@promptci/core` was
   '--fail-on <severity>' argument 'blocker' is invalid. Allowed choices are info, warning, high,
   critical.` where it used to read `Error: invalid --fail-on value "blocker". Must be one of: info,
   warning, high, critical`. A script that matches on the old text needs updating.
-- **`report.schema.json`: a JSON Schema for the JSON report (#462).** Generated from the
-  `ScanReportJson` type and checked against it by test, shipped in both npm packages
-  (`dist/report.schema.json`; `@promptci/core/report.schema.json` resolves to it) and attached to
-  each GitHub release as `report.schema.json`. Its `$id` names the CLI release. The schema allows
-  properties it does not name, so a newer report validates against an older schema.
-  [Docs/report-schema.md](Docs/report-schema.md) has the locations and a `jq` and `gh` recipe.
-  `ScanReportJson` no longer declares `newIssues` and `baselinedIssues`: `generateJsonReport` never
-  wrote them, so they were always `undefined` on a parsed report. Read them from the `ScanReport`
-  that `scan` returns.
 - **Directive conflicts are unscored hints, warning at most (#412).** "Possible conflicting
   instruction" findings no longer count toward the health score and are never reported at high:
   no labelled precision-corpus set holds a conflict judged right, so their precision is not yet

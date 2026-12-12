@@ -109,8 +109,21 @@ and `flags` (explicit, `""` for none) and is compiled once, when the detector th
 A secret shape whose prefix, acceptance test or redaction needs code keeps that code in
 `inline-secrets.ts`, keyed by the entry's `id`.
 
-Table shapes are checked in `packages/core/tests/data-tables.test.ts`, not at run time: a new table
-needs a row in that file's shape list and in the table above. What stays in TypeScript: the loader
+Table shapes (the fields of an entry) are declared once, in `DATA_TABLE_SHAPES` in
+`packages/core/src/data-table-extensions.ts`. `packages/core/tests/data-tables.test.ts` checks the
+built-in tables against them, and they are not checked again at run time. A new table needs a row
+in `DATA_TABLE_SHAPES`, saying whether users may add entries and why, and a row in the table above.
+
+Six tables take user entries through the `dataTables` config key (#464): `competing-technologies`,
+`deprecated-packages`, `destructive-commands`, `old-version-patterns`, `secret-shapes` and
+`vague-phrases`. These are the tables whose entries produce findings and that a team can sensibly
+extend. Entries are add-only and are validated at run time by `parseDataTableExtensions`, with the
+same entry rules as the built-in tables plus checks on a user's pattern
+([cli-reference.md](cli-reference.md#datatables-config-key)). The validated entries travel in the
+scan's `RepoContext.dataTables`, never in module state, so scans in one process do not share them.
+A detector that reads an extensible table keeps its built-in constants, built once at load, and
+uses them as they are when the scan added nothing; otherwise it builds the same structures from
+the built-in entries followed by the added ones, for that call. What stays in TypeScript: the loader
 table (`loader-table.ts`), check provenance, the rule registry, model prices and context windows
 (their keys are types), parser vocabulary such as flag sets and the sentence-role lexicon, and any
 list whose entries hold functions.

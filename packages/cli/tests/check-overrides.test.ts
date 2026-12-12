@@ -76,7 +76,7 @@ describe('loadConfig: checks', () => {
   it.each([
     ['a typo in a check id', { 'dead-refs': 'off' }, '.promptci/config.json: checks has an unknown check id "dead-refs" (did you mean "dead-ref"?)'],
     ['a finding id', { 'dead-ref-482cc449fd44': 'off' }, 'unknown check id "dead-ref-482cc449fd44": that is a finding id, and its check id is "dead-ref"'],
-    ['a bad setting', { vague: true }, '.promptci/config.json: checks["vague"] must be "off" or'],
+    ['a bad setting', { vague: true }, '.promptci/config.json: checks["vague"] must be "off", { "severity"'],
     ['a bad severity', { vague: { severity: 'low' } }, '.promptci/config.json: checks["vague"].severity must be one of: info, warning, high, critical'],
     ['a non-object', [], '.promptci/config.json: checks must be an object keyed by check id'],
   ])('rejects %s with an error naming it', async (_label, checks, message) => {

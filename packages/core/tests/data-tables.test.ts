@@ -7,7 +7,9 @@
  *    flags as the regular expression literal the detector held before the move.
  *    The literals below are those originals, in table order.
  *
- * Nothing here is checked at run time, so a malformed table fails in this file.
+ * The built-in tables are not checked at run time, so a malformed one fails in
+ * this file. The entry rules live in src/data-table-extensions.ts, which applies
+ * them at run time to the entries a user adds (#464).
  */
 
 import * as fs from 'node:fs';
@@ -15,125 +17,63 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
-  ALIAS_LIKE_IMPORT_NAMES_TABLE,
-  BIN_PROVIDERS_TABLE,
   BOILERPLATE_HEADINGS_TABLE,
   CI_SERVICE_SYNONYMS_TABLE,
-  CLAUDE_CODE_TOOLS_TABLE,
   COMPETING_TECHNOLOGIES_TABLE,
   CREDENTIAL_VENDOR_DOMAINS_TABLE,
   DATA_TABLES,
-  DEPRECATED_PACKAGES_TABLE,
   DESTRUCTIVE_COMMANDS_TABLE,
   GENERIC_BARE_FILENAMES_TABLE,
   GITIGNORED_CREDENTIAL_PATHS_TABLE,
   OLD_VERSION_PATTERNS_TABLE,
   PACKAGE_MANAGER_BUILTINS_TABLE,
-  PLACEHOLDER_PACKAGE_NAMES_TABLE,
-  PLACEHOLDER_PACKAGE_SCOPES_TABLE,
   PLACEHOLDER_PASSWORDS_TABLE,
   SECRET_SHAPES_TABLE,
   VAGUE_PHRASES_TABLE,
   compileTablePattern,
 } from '../src/data-tables.js';
 import type { DataTable, TablePattern } from '../src/data-tables.js';
+import { DATA_TABLE_SHAPES, tableEntryKey, tableEntryProblems, tableFieldSpec } from '../src/data-table-extensions.js';
+import type { TableFields } from '../src/data-table-extensions.js';
 import { BUILTINS_BY_TOOL, BUN_BUILTINS } from '../src/command-validity.js';
 import { MIN_DISTINCT_CHARS_AWS, SECRET_SHAPES } from '../src/inline-secrets.js';
 
 const DATA_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'data');
 
-type FieldType = 'string' | 'flags' | 'boolean' | 'number' | 'strings' | readonly string[];
-/** Field name to its type; a trailing `?` on the name marks it optional. An array of strings is an enum. */
-type Fields = Record<string, FieldType>;
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0;
-}
-
-function fieldProblem(value: unknown, type: FieldType): string | null {
-  if (type === 'string') return isNonEmptyString(value) ? null : 'is not a non-empty string';
-  // Flags are explicit even when there are none: an empty string, never a missing field.
-  if (type === 'flags') return typeof value === 'string' && /^[dgimsuvy]*$/.test(value) ? null : 'is not a string of regular expression flags';
-  if (type === 'boolean') return typeof value === 'boolean' ? null : 'is not a boolean';
-  if (type === 'number') return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? null : 'is not a non-negative integer';
-  if (type === 'strings') {
-    if (!Array.isArray(value) || value.length === 0 || !value.every(isNonEmptyString)) return 'is not a non-empty array of strings';
-    return new Set(value).size === value.length ? null : 'repeats a string';
-  }
-  return typeof value === 'string' && type.includes(value) ? null : `is not one of ${type.join(', ')}`;
-}
-
 /** Every way `table` departs from its documented shape; empty when it is well formed. */
-function shapeProblems(table: DataTable<unknown>, fields: Fields | null): string[] {
+function shapeProblems(table: DataTable<unknown>, fields: TableFields | null): string[] {
   const problems: string[] = [];
   if (!/^[a-z][a-z0-9-]*$/.test(table.name)) problems.push(`name ${JSON.stringify(table.name)} is not kebab-case`);
-  if (!isNonEmptyString(table.description)) problems.push('description is empty');
+  if (typeof table.description !== 'string' || table.description.length === 0) problems.push('description is empty');
   if (!Array.isArray(table.entries) || table.entries.length === 0) return [...problems, 'entries is not a non-empty array'];
-
-  const keys = new Set<string>();
-  const keyed = (key: string, at: number) => {
-    if (keys.has(key)) problems.push(`entry ${at}: key ${JSON.stringify(key)} is used twice`);
-    keys.add(key);
-  };
 
   if (fields === null) {
     if (table.key !== null) problems.push('a list of strings has no key fields');
-    table.entries.forEach((entry, at) => {
-      if (!isNonEmptyString(entry)) problems.push(`entry ${at} is not a non-empty string`);
-      else keyed(entry, at);
-    });
-    return problems;
+  } else {
+    const spec = tableFieldSpec(fields);
+    if (table.key === null || table.key.length === 0) return [...problems, 'a table of objects needs key fields'];
+    for (const field of table.key) {
+      const known = spec.get(field);
+      if (!known || known.optional || (known.type !== 'string' && known.type !== 'lower' && typeof known.type === 'string'))
+        problems.push(`key field ${field} is not a required string field`);
+    }
   }
 
-  const spec = new Map(Object.entries({ ...fields, 'note?': 'string' as const }).map(([name, type]) => [name.replace(/\?$/, ''), { type, optional: name.endsWith('?') }]));
-  if (table.key === null || table.key.length === 0) return [...problems, 'a table of objects needs key fields'];
-  for (const field of table.key) {
-    const known = spec.get(field);
-    if (!known || known.optional || (known.type !== 'string' && typeof known.type === 'string')) problems.push(`key field ${field} is not a required string field`);
-  }
+  const keys = new Set<string>();
   table.entries.forEach((entry, at) => {
-    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
-      problems.push(`entry ${at} is not an object`);
-      return;
-    }
-    const row = entry as Record<string, unknown>;
-    for (const name of Object.keys(row)) if (!spec.has(name)) problems.push(`entry ${at}: unknown field ${name}`);
-    for (const [name, { type, optional }] of spec) {
-      if (!(name in row)) {
-        if (!optional) problems.push(`entry ${at}: missing ${name}`);
-        continue;
-      }
-      const problem = fieldProblem(row[name], type);
-      if (problem) problems.push(`entry ${at}: ${name} ${problem}`);
-    }
-    keyed(table.key!.map((field) => String(row[field])).join('\u0000'), at);
+    // The entry rules are the ones a user's added entries meet at run time (#464).
+    const entryProblems = tableEntryProblems(entry, fields);
+    problems.push(...entryProblems.map((problem) => `entry ${at}${problem}`));
+    if (entryProblems.some((problem) => !problem.startsWith(':'))) return;
+    const key = tableEntryKey(entry, table.key);
+    if (keys.has(key)) problems.push(`entry ${at}: key ${JSON.stringify(key)} is used twice`);
+    keys.add(key);
   });
   return problems;
 }
 
-const PATTERN: Fields = { pattern: 'string', flags: 'flags' };
-
-/** Each table with the fields its entries hold (`null` for a list of strings). */
-const SHAPES: ReadonlyArray<readonly [DataTable<unknown>, Fields | null]> = [
-  [ALIAS_LIKE_IMPORT_NAMES_TABLE, null],
-  [BIN_PROVIDERS_TABLE, { bin: 'string', packages: 'strings' }],
-  [BOILERPLATE_HEADINGS_TABLE, null],
-  [CI_SERVICE_SYNONYMS_TABLE, { id: 'string', ...PATTERN, terms: 'strings' }],
-  [CLAUDE_CODE_TOOLS_TABLE, { name: 'string', status: ['current', 'legacy'] }],
-  [COMPETING_TECHNOLOGIES_TABLE, { termA: 'string', termB: 'string', dimension: 'string' }],
-  [CREDENTIAL_VENDOR_DOMAINS_TABLE, { id: 'string', prefixes: 'strings', domains: 'strings' }],
-  [DEPRECATED_PACKAGES_TABLE, { name: 'string', status: 'string', replacement: 'string', distinctive: 'boolean', command: 'boolean' }],
-  [DESTRUCTIVE_COMMANDS_TABLE, { name: 'string', ...PATTERN }],
-  [GENERIC_BARE_FILENAMES_TABLE, null],
-  [GITIGNORED_CREDENTIAL_PATHS_TABLE, { id: 'string', ...PATTERN }],
-  [OLD_VERSION_PATTERNS_TABLE, { label: 'string', ...PATTERN }],
-  [PACKAGE_MANAGER_BUILTINS_TABLE, { tool: ['pnpm', 'npm', 'yarn', 'bun'], commands: 'strings' }],
-  [PLACEHOLDER_PACKAGE_NAMES_TABLE, null],
-  [PLACEHOLDER_PACKAGE_SCOPES_TABLE, null],
-  [PLACEHOLDER_PASSWORDS_TABLE, null],
-  [SECRET_SHAPES_TABLE, { id: 'string', kind: 'string', ...PATTERN, 'prefix?': 'number', 'minDistinct?': 'number' }],
-  [VAGUE_PHRASES_TABLE, { phrase: 'string', signal: ['high', 'soft'] }],
-];
+/** Each table with the fields its entries hold (`null` for a list of strings): the shapes checked at run time too. */
+const SHAPES: ReadonlyArray<readonly [DataTable<unknown>, TableFields | null]> = DATA_TABLE_SHAPES.map((shape) => [shape.table, shape.fields]);
 
 describe('built-in data tables: registry', () => {
   it('registers every file under src/data, in name order, and nothing else', () => {

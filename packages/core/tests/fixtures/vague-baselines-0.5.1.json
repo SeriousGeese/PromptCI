@@ -1,0 +1,74 @@
+[
+  {
+    "name": "list item",
+    "files": {
+      "AGENTS.md": "# AGENTS.md\n\nA service.\n\n## Code\n\n- Write idiomatic Go code.\n- Run `gofmt -l .` and `go vet ./...`; both must be clean.\n"
+    },
+    "baseline": [
+      {
+        "id": "vague-76128fbe2df8",
+        "category": "vague_guidance",
+        "title": "Vague guidance detected",
+        "filePaths": [
+          "AGENTS.md"
+        ],
+        "severity": "info",
+        "fingerprint": "0763709ef5ca880b082c44524d8e2d59af53e25c53405622c59bcef9f4f4408d"
+      }
+    ]
+  },
+  {
+    "name": "two sentences on one line",
+    "files": {
+      "AGENTS.md": "# AGENTS.md\n\nA service.\n\n## Code\n\nBe careful with the database. Use good judgement.\n"
+    },
+    "baseline": [
+      {
+        "id": "vague-76128fbe2df8",
+        "category": "vague_guidance",
+        "title": "Vague guidance detected",
+        "filePaths": [
+          "AGENTS.md"
+        ],
+        "severity": "info",
+        "fingerprint": "ad546ad22b1bf4ce7ef1132bd8ff3f2bb5971f92edea9453626a3f4fd5582867"
+      }
+    ]
+  },
+  {
+    "name": "a sentence wrapped over two lines",
+    "files": {
+      "AGENTS.md": "# AGENTS.md\n\nA service.\n\n## Code\n\nWrite clean code in every module and follow\nbest practices.\n"
+    },
+    "baseline": [
+      {
+        "id": "vague-76128fbe2df8",
+        "category": "vague_guidance",
+        "title": "Vague guidance detected",
+        "filePaths": [
+          "AGENTS.md"
+        ],
+        "severity": "info",
+        "fingerprint": "b215387f2929263b8ab0031c6448bf4932c7a467eb2e20dca213a1169e3aa55f"
+      }
+    ]
+  },
+  {
+    "name": "more than three lines",
+    "files": {
+      "AGENTS.md": "# AGENTS.md\n\nA service.\n\n## Code\n\n- Write clean code.\n- Be careful.\n- Keep it simple.\n- Follow best practices.\n"
+    },
+    "baseline": [
+      {
+        "id": "vague-76128fbe2df8",
+        "category": "vague_guidance",
+        "title": "Vague guidance detected",
+        "filePaths": [
+          "AGENTS.md"
+        ],
+        "severity": "info",
+        "fingerprint": "8260a700458918a5dc124f21b80dccaece766f165a4044fe2eb980ce12eb3be8"
+      }
+    ]
+  }
+]

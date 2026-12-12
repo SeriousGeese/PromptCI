@@ -13,7 +13,9 @@
  * clock at scan time. A pattern is stored as a source string with its flags and
  * compiled once, when the detector that owns it loads.
  *
- * Shapes are checked in data-tables.test.ts, not at run time.
+ * The shapes are declared in data-table-extensions.ts. data-tables.test.ts checks
+ * the built-in tables against them, not at run time; entries a user adds (#464)
+ * are checked against the same shapes at run time.
  * Docs/architecture.md lists the tables.
  */
 

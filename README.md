@@ -158,7 +158,7 @@ config:
 
 ```yaml
   - repo: https://github.com/SeriousGeese/PromptCI
-    rev: v0.5.2
+    rev: v0.5.3
     hooks:
       - id: promptci
 ```
@@ -215,8 +215,8 @@ See [Docs/cli-reference.md](Docs/cli-reference.md#sarif) for `--format sarif` an
 ## Health badge
 
 Show your instruction-health score in your README, like the badge at the top of this page.
-`promptci badge` scans and writes a Shields.io endpoint JSON (score only — no findings or file
-contents) to `.promptci/health-badge.json`:
+`promptci badge` scans and writes a Shields.io endpoint JSON (score and check counts only — no
+finding text, file names, or contents) to `.promptci/health-badge.json`:
 
 ```bash
 npx @promptci/cli badge
@@ -228,6 +228,12 @@ reference its raw URL, URL-encoded, from a Shields.io endpoint badge:
 ```markdown
 [![instruction health](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2F<owner>%2F<repo>%2F<branch>%2F.promptci%2Fhealth-badge.json)](https://github.com/SeriousGeese/PromptCI)
 ```
+
+When a report includes check settings, the JSON counts applicable checks turned off or deferred in the message
+and uses Shields' named `blue` label colour when checks are turned off, deferred or given a severity.
+Blue distinguishes a configuration change; the badge's right-hand `color` remains the score band.
+The Markdown snippet printed by the command includes a hover tooltip with checks run, ignored and
+overridden. Older reports without check settings keep the original badge JSON.
 
 The score is self-reported by your own scan; regenerate the file in CI to keep it current. See
 [Docs/cli-reference.md](Docs/cli-reference.md#badge-a-readme-health-badge) for the options.
@@ -288,10 +294,16 @@ points; see [Docs/cli-reference.md](Docs/cli-reference.md#unscored-findings).
 
 ```json
 {
+  "$schema": "https://promptci.seriousgeese.dev/schemas/<version>/config.schema.json",
   "severityThreshold": "high",
   "projectType": "auto"
 }
 ```
+
+The `$schema` line names the config's [JSON Schema](Docs/cli-reference.md#schemas-for-configjson-and-custom-rulesjson)
+for the CLI version that wrote it, so an editor completes keys and check ids and marks typos.
+`https://promptci.seriousgeese.dev/schemas/config.schema.json` is the latest release's; PromptCI
+itself ignores the line.
 
 `severityThreshold` is `scan`'s default `--fail-on` gate — the lowest severity that
 makes a scan exit non-zero. It does **not** hide findings; the report always lists
@@ -318,6 +330,28 @@ check ids, which of them apply to your repository and the overrides in effect, w
 anything. See [Docs/cli-reference.md](Docs/cli-reference.md#checks-config-key) for the ids that
 cover several checks and how the older `actionPinning` and `vagueGuidanceSeverity` keys fit in.
 
+Security checks cannot be turned off or lowered. Set one aside for a limited time with a deferral:
+
+```json
+{
+  "checks": {
+    "inline-secret": { "defer": { "until": "2027-01-31", "reason": "Rotating the key, see OPS-12" } }
+  }
+}
+```
+
+`until` is a UTC date at most 90 days after the scan date, and `reason` is required. Until then the
+findings are listed in every report as deferred and do not affect the score or the gates. After it
+they return at full severity and the summary says the deferral lapsed. Any check can be deferred
+this way. See
+[Docs/cli-reference.md](Docs/cli-reference.md#security-checks-and-deferral).
+
+Add your own entries to the built-in lists with `dataTables`: a package your team has retired, a
+phrase you want replaced with a concrete rule, the shape of an internal token. Entries are
+add-only, a malformed one is an error naming it, and a finding from an added entry says so in its
+evidence. See [Docs/cli-reference.md](Docs/cli-reference.md#datatables-config-key) for the six
+tables and their fields.
+
 Suppress a finding inline where it is wrong for your project:
 
 ```markdown
@@ -327,7 +361,9 @@ Suppress a finding inline where it is wrong for your project:
 
 Add repo-specific checks in `.promptci/custom-rules.json` — deterministic `forbiddenPattern` and
 `requiredSection` rules that run alongside the built-in detectors. Commit the file so a local
-scan and CI evaluate the same rules; see [Docs/custom-rules.md](Docs/custom-rules.md).
+scan and CI evaluate the same rules; see [Docs/custom-rules.md](Docs/custom-rules.md). The file has
+a JSON Schema too: `https://promptci.seriousgeese.dev/schemas/<version>/custom-rules.schema.json`,
+or `https://promptci.seriousgeese.dev/schemas/custom-rules.schema.json` for the latest release.
 
 ## Repository structure
 
@@ -357,6 +393,8 @@ and no `.env` file to create:
 - `NO_UPDATE_NOTIFIER` — set to any value to disable the once-a-day npm version check.
 - `PROMPTCI_NO_UPDATE_NOTIFIER` — PromptCI-specific alias for the same opt-out.
 - `CI` — when set (as CI providers do automatically), the version check is skipped too.
+- `PROMPTCI_AS_OF` — a `YYYY-MM-DD` UTC date to use as the scan date in place of today's. Read only
+  when `checks` defers a check, to reproduce a scan or preview the day a deferral ends.
 
 Nothing else in the package inspects the environment. (Release automation in this repo
 publishes to npm via OIDC trusted publishing — no npm token exists anywhere, and the CLI
