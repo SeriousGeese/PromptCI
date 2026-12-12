@@ -861,6 +861,12 @@ export function parseFrontmatter(content: string): Frontmatter {
     if (Object.prototype.hasOwnProperty.call(result.data, key)) {
       result.errors.push(`Duplicate frontmatter key "${key}" (line ${i + 1})`);
     } else {
+      // #507: assigning to `__proto__` would set the object's prototype instead of a key.
+      if (key === '__proto__') {
+        for (const table of [result.data, result.keyLines]) {
+          Object.defineProperty(table, key, { value: undefined, writable: true, enumerable: true, configurable: true });
+        }
+      }
       result.keyLines[key] = i + 1; // first occurrence
     }
 

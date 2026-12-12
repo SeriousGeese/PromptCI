@@ -1236,8 +1236,9 @@ function changedKeys(
   const out: SettingChange[] = [];
   for (const key of [...new Set([...Object.keys(before ?? {}), ...Object.keys(after)])].sort(byString)) {
     if (HARMLESS_SETTINGS.includes(key) || skip.has(key)) continue;
-    const a = after[key];
-    const b = before?.[key];
+    // Own keys only: a setting may be named `constructor`.
+    const a = Object.hasOwn(after, key) ? after[key] : undefined;
+    const b = before !== undefined && Object.hasOwn(before, key) ? before[key] : undefined;
     if (stable(a) === stable(b)) continue;
     out.push({
       path,
@@ -1290,7 +1291,7 @@ function settingsDiff(
   const sources: SkillSourceChange[] = [];
   const beforeMarkets = objectAt(before, 'extraKnownMarketplaces');
   for (const [name, def] of Object.entries(objectAt(after, 'extraKnownMarketplaces')).sort(([a], [b]) => byString(a, b))) {
-    if (name in beforeMarkets && stable(beforeMarkets[name]) === stable(def)) continue;
+    if (Object.hasOwn(beforeMarkets, name) && stable(beforeMarkets[name]) === stable(def)) continue;
     const { source, unpinned } = marketplaceSource(def);
     sources.push({ path, kind: 'marketplace', name, source, ...(unpinned ? { unpinned } : {}) });
   }

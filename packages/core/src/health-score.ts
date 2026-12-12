@@ -89,7 +89,7 @@ export function isScored(issue: PromptCiIssue): boolean {
 /** The cap bucket an issue's deduction counts against, if any. */
 function deductionBucket(issue: PromptCiIssue): { key: string; cap: number } | undefined {
   for (const tag of issue.tags ?? []) {
-    const cap = TAG_DEDUCTION_CAP[tag];
+    const cap = Object.hasOwn(TAG_DEDUCTION_CAP, tag) ? TAG_DEDUCTION_CAP[tag] : undefined;
     if (cap !== undefined) return { key: `tag:${tag}`, cap };
   }
   const cap = CATEGORY_DEDUCTION_CAP[issue.category];

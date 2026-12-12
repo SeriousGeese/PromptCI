@@ -111,7 +111,7 @@ export function parseWorkspaceManifest(dir: string, raw: string): WorkspaceManif
     for (const dep of Object.keys(specs)) {
       if (specs[dep]!.startsWith('workspace:')) continue;
       dependencies.add(dep);
-      if (!(dep in versions)) versions[dep] = specs[dep]!;
+      if (!Object.hasOwn(versions, dep)) versions[dep] = specs[dep]!;
     }
   }
   return {
@@ -312,7 +312,7 @@ export function isKnownBinary(context: RepoContext, name: string): boolean {
   if ((context.workspaces ?? []).some((ws) => ws.bins.includes(name))) return true;
   const installed = installedPackages(context);
   if (installed.has(name)) return true;
-  const providers = BIN_PROVIDERS[name];
+  const providers = Object.hasOwn(BIN_PROVIDERS, name) ? BIN_PROVIDERS[name] : undefined;
   if (!providers) return false;
   if (context.workspaces === undefined || context.workspacesTruncated) return true;
   return providers.some((provider) => installed.has(provider));

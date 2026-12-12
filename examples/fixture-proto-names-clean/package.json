@@ -1,0 +1,17 @@
+{
+  "name": "fixture-proto-names-clean",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "vitest run",
+    "format": "prettier --write ."
+  },
+  "dependencies": {
+    "zod": "^3.23.0"
+  },
+  "devDependencies": {
+    "prettier": "^3.3.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}

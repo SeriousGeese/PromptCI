@@ -29,7 +29,7 @@ const SEVERITY_ORDER: Record<IssueSeverity, number> = {
 };
 
 function severityValue(s: string): number {
-  return SEVERITY_ORDER[s as IssueSeverity] ?? -1;
+  return Object.hasOwn(SEVERITY_ORDER, s) ? SEVERITY_ORDER[s as IssueSeverity] : -1;
 }
 
 function normalizeSlashes(value: string): string {

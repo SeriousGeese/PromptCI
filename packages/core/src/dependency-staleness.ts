@@ -108,8 +108,11 @@ type DeprecatedPackage = {
 };
 
 /** The deprecated-packages table (data/deprecated-packages.json), by package name. */
-const DEPRECATED_PACKAGES: Readonly<Record<string, DeprecatedPackage>> = Object.fromEntries(
-  DEPRECATED_PACKAGES_TABLE.entries.map(({ name, status, replacement, distinctive, command }) => [name, { status, replacement, distinctive, command }]),
+const DEPRECATED_PACKAGES: Readonly<Record<string, DeprecatedPackage>> = Object.assign(
+  Object.create(null) as Record<string, DeprecatedPackage>,
+  Object.fromEntries(
+    DEPRECATED_PACKAGES_TABLE.entries.map(({ name, status, replacement, distinctive, command }) => [name, { status, replacement, distinctive, command }]),
+  ),
 );
 
 // ── Mention extraction ────────────────────────────────────────────────────────
@@ -226,7 +229,7 @@ function installedPackageNames(text: string, afterCd: boolean): string[] {
     const tokens = command.replace(/^\s*(?:[$>%]\s+|[({]\s*)+/, '').trim().split(/\s+/);
     const manager = tokens[0];
     if (manager === 'cd' || manager === 'pushd') break; // the rest of the line runs somewhere else
-    const verbs = manager ? INSTALL_VERBS[manager] : undefined;
+    const verbs = manager && Object.hasOwn(INSTALL_VERBS, manager) ? INSTALL_VERBS[manager] : undefined;
     if (!verbs) continue;
     // The install targets a directory given by a flag, whose manifest is not necessarily the root's.
     if (tokens.some((t) => CWD_FLAGS.has(t) || /^--(?:prefix|cwd|dir)=/.test(t))) continue;
@@ -394,7 +397,7 @@ function collectMentions(file: InstructionFile, deprecated: DeprecatedSet = BUIL
       let m: RegExpExecArray | null;
       // A deprecated tool invoked as a command; the `command: true` entries only.
       while ((m = cmd.exec(text)) !== null) {
-        if (deprecated.packages[m[1]!]?.command) add(m[1]!, 'command', seg.line, seg.lineText);
+        if (Object.hasOwn(deprecated.packages, m[1]!) && deprecated.packages[m[1]!]!.command) add(m[1]!, 'command', seg.line, seg.lineText);
       }
     }
     if (!seg.fenced || JS_LANGS.has(seg.lang)) {
@@ -403,7 +406,7 @@ function collectMentions(file: InstructionFile, deprecated: DeprecatedSet = BUIL
       for (const pkg of importedPackageNames(text, strictOnly)) add(pkg, 'import', seg.line, seg.lineText);
     }
     // A span that is nothing but a distinctive deprecated package name.
-    if (!seg.fenced && NPM_NAME_RE.test(text) && deprecated.packages[text]?.distinctive) {
+    if (!seg.fenced && NPM_NAME_RE.test(text) && Object.hasOwn(deprecated.packages, text) && deprecated.packages[text]!.distinctive) {
       add(text, 'span', seg.line, seg.lineText);
     }
   }
@@ -440,6 +443,10 @@ const TOOLING_PAIRS: Readonly<Record<string, readonly string[]>> = {
 };
 
 type Catalogs = { default: Record<string, string>; named: Record<string, Record<string, string>> };
+
+/** A table with no prototype: a catalog or a package in one may be named `constructor` or `__proto__`. */
+const bare = <T>(): Record<string, T> => Object.create(null) as Record<string, T>;
+const emptyCatalogs = (): Catalogs => ({ default: bare(), named: bare() });
 
 type Manifests = {
   /** Every dependency name and package name the repo's package.json files declare (plus Deno import-map keys). */
@@ -487,7 +494,7 @@ function contextManifests(context: RepoContext): Manifests {
     localNames: new Set(),
     aliasNames: new Set(),
     aliasScopes: new Set(),
-    catalogs: { default: {}, named: {} },
+    catalogs: emptyCatalogs(),
     truncated: context.workspacesTruncated === true,
     lazyLoaded: false,
   };
@@ -580,7 +587,7 @@ const CATALOG_ENTRY_RE = /^\s+(['"]?)(@?[^'":\s]+(?:\/[^'":\s]+)?)\1\s*:\s*['"]?
 
 /** `catalog:` and `catalogs:` of pnpm-workspace.yaml (the small subset of YAML they use). */
 function parseCatalogs(rawYaml: string): Catalogs {
-  const out: Catalogs = { default: {}, named: {} };
+  const out = emptyCatalogs();
   let section: 'catalog' | 'catalogs' | null = null;
   let named: string | null = null;
   for (const line of rawYaml.split(/\r?\n/)) {
@@ -605,7 +612,7 @@ function parseCatalogs(rawYaml: string): Catalogs {
       const header = /^ {1,3}(['"]?)([^'":\s]+)\1\s*:\s*(?:#.*)?$/.exec(line);
       if (header) {
         named = header[2]!;
-        out.named[named] ??= {};
+        out.named[named] ??= bare();
         continue;
       }
       const m = CATALOG_ENTRY_RE.exec(line);
@@ -803,7 +810,7 @@ function checkPackages(context: RepoContext, files: InstructionFile[], manifests
     // Declarations may live in manifests we could not read: do not guess.
     if (manifests.truncated) continue;
     // manifest-consistency already reports a Jest/Vitest or Playwright/Cypress mix-up.
-    if (TOOLING_PAIRS[pkg]?.some((other) => isDeclared(other))) continue;
+    if (Object.hasOwn(TOOLING_PAIRS, pkg) && TOOLING_PAIRS[pkg]!.some((other) => isDeclared(other))) continue;
 
     const scope = scopeOf(pkg);
     const viaInstall = explicit.some((m) => m.kind === 'install');
