@@ -361,12 +361,11 @@ export function openAsks(posts, login) {
   return out;
 }
 
-/** The ask's visible text: markers and HTML comments removed until none remain (nested ones too). */
+/**
+ * The ask's visible text, for a terminal: the marker removed, and every `<` shown as `‹` so no
+ * HTML comment or tag in the comment can survive into the output. This is display only; nothing
+ * renders it as HTML.
+ */
 function askText(body) {
-  let text = String(body).replace(ASK_RE, '');
-  for (let prev; prev !== text; ) {
-    prev = text;
-    text = text.replace(/<!--[\s\S]*?-->/g, '');
-  }
-  return text.replace(/<!--|-->/g, '').trim();
+  return String(body).replace(ASK_RE, '').replace(/</g, '\u2039').trim();
 }
