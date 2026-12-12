@@ -103,7 +103,8 @@ versions together — they must release in lockstep.
 3. Approve the run when it pauses on the `release` environment (Actions tab → the queued
    Publish run → "Review deployments").
 4. The workflow verifies, checks tag vs. package versions, publishes core then cli with npm
-   provenance, then re-checks what npm serves for both.
+   provenance, then re-checks what npm serves for both. A second job attaches
+   `report.schema.json` to the tag's GitHub release, opening a draft release if there is none.
 5. [action.yml](action.yml)'s `cli_version` is bumped in step 1; the action-pin-published
    workflow fails until that version is on npm.
 

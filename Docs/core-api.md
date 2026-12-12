@@ -50,7 +50,7 @@ Run a scan, or build the context and run the detectors yourself.
 | `scan` | value | Scans a repository and returns a `ScanReport`. The main entry point. |
 | `ScanInput` | type | What `scan`, `buildRepoContext`, `scanFiles` and `analyzeContext` take. |
 | `ScanReport` | type | What `scan` returns. |
-| `ScanReportJson` | type | The shape `generateJsonReport` writes. |
+| `ScanReportJson` | type | The shape `generateJsonReport` writes. [report.schema.json](report-schema.md) is generated from it. |
 | `buildRepoContext` | value | Reads a repository into the context `runDetectors` takes. |
 | `RepoContext` | type | The context `buildRepoContext` returns. Pass it to `runDetectors`; its fields are not supported (see below). |
 | `runDetectors` | value | Runs every built-in detector on a `RepoContext` and returns the raw findings (no suppressions or scoring). |
