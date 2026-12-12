@@ -18,6 +18,7 @@ import {
 
 import type { IssueSeverity, PromptCiIssue, Baseline } from '@promptci/core';
 import { loadConfig } from '../config.js';
+import { resolveAsOf } from '../lib/as-of.js';
 import { requireDirectoryOrExit } from '../lib/directory.js';
 import { formatSummary, anyIssuesMeetThreshold } from '../summary.js';
 import { annotationRoot, emitGithubOutput, findingsFromIssues, renderScanSummary } from '../github-output.js';
@@ -183,7 +184,7 @@ export async function runScan(options: ScanOptions): Promise<void> {
     vagueGuidanceSeverity: config.vagueGuidanceSeverity,
     actionPinning: config.actionPinning,
     checks: config.checks,
-    asOf: config.asOf,
+    asOf: config.asOf ?? resolveAsOf(),
     dataTables: config.dataTables,
     pricing,
     pricingModel: options.model,

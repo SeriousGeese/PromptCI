@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { scan, filterNewIssues, createBaseline, commitHookFilesPattern } from '@promptci/core';
 import type { IssueSeverity, PromptCiIssue } from '@promptci/core';
 import { loadConfig, type CliConfig } from '../config.js';
+import { resolveAsOf } from '../lib/as-of.js';
 import { meetsThreshold } from '../summary.js';
 import { checkBrokenReferences, brokenReferencesFailed } from './review-diff-gate.js';
 import type { BrokenReferenceCheck } from './review-diff-gate.js';
@@ -304,7 +305,7 @@ export async function runReviewDiff(options: ReviewDiffOptions): Promise<void> {
       vagueGuidanceSeverity: config.vagueGuidanceSeverity,
       actionPinning: config.actionPinning,
       checks: config.checks,
-      asOf: config.asOf,
+      asOf: config.asOf ?? resolveAsOf(),
       dataTables: config.dataTables,
     };
 

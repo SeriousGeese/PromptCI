@@ -393,8 +393,9 @@ and no `.env` file to create:
 - `NO_UPDATE_NOTIFIER` — set to any value to disable the once-a-day npm version check.
 - `PROMPTCI_NO_UPDATE_NOTIFIER` — PromptCI-specific alias for the same opt-out.
 - `CI` — when set (as CI providers do automatically), the version check is skipped too.
-- `PROMPTCI_AS_OF` — a `YYYY-MM-DD` UTC date to use as the scan date in place of today's. Read only
-  when `checks` defers a check, to reproduce a scan or preview the day a deferral ends.
+- `PROMPTCI_AS_OF` — a `YYYY-MM-DD` UTC date to use as the scan date in place of today's. It only
+  affects a scan when `checks` defers a check or an inline `promptci-ignore` has `until=`; set it
+  to reproduce a scan or preview the day a deferral or an ignore ends.
 
 Nothing else in the package inspects the environment. (Release automation in this repo
 publishes to npm via OIDC trusted publishing — no npm token exists anywhere, and the CLI

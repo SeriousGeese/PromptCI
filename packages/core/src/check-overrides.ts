@@ -121,6 +121,19 @@ function parseDeferral(raw: unknown, where: string, asOf: string | undefined): C
   return { until, reason };
 }
 
+/**
+ * #493: the number of days from one `YYYY-MM-DD` date to another (`until` minus
+ * `asOf`: 0 on the same day, negative when `until` is the earlier), or
+ * `undefined` when either is not a real calendar date. The inline
+ * `promptci-ignore` end date is judged with this, so it and a `defer` share one
+ * calendar.
+ */
+export function daysUntil(until: string, asOf: string): number | undefined {
+  const end = dayNumber(until);
+  const start = dayNumber(asOf);
+  return end === undefined || start === undefined ? undefined : end - start;
+}
+
 /** The check id for a finding id, or a close registry id for a likely typo. */
 export function suggestCheckId(input: string): string | undefined {
   const rule = findRule(input);

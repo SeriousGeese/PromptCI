@@ -16,7 +16,19 @@
  *   Exact finding (pcic-dj8y; suppresses ONE finding by id, wherever it is located, nothing else):
  *     <!-- promptci-ignore: finding/<finding-id> reason: <required explanation> -->
  *
+ *   End date (#493; any of the three forms): `until=YYYY-MM-DD` in the comment, before or after
+ *   the reason, is the last day the annotation hides anything:
+ *     <!-- promptci-ignore: security until=2027-01-31
+ *          reason: <required explanation> -->
+ *     <!-- promptci-ignore: finding/<finding-id> until=2027-01-31 reason: <required explanation> -->
+ *
  * Rules:
+ *   - `until`, when given, must be a real calendar date. A malformed one → warning issue, and the
+ *     annotation does not suppress anything. It is judged against the scan date the caller passes
+ *     (`asOf`): after it, more than 90 days before it, or with no scan date, the annotation
+ *     suppresses nothing and `ReportIgnores.notApplied` says why. An annotation that hides a
+ *     finding of a security check is expected to carry one; without it the finding is still
+ *     hidden (until 0.6.0) and `ReportIgnores.undatedSecurity` lists it.
  *   - `reason` is required. Missing reason → warning issue, issue is NOT suppressed.
  *   - `category` must be a valid IssueCategory value or the special token `all`.
  *   - Invalid category → warning issue, annotation does not suppress anything.
@@ -26,7 +38,9 @@
  */
 
 import * as crypto from 'node:crypto';
-import type { IssueCategory, InstructionFile, InstructionSection, PromptCiIssue } from './types.js';
+import type { IssueCategory, InstructionFile, InstructionSection, PromptCiIssue, ReportIgnores } from './types.js';
+import { DEFERRAL_NOTICE_DAYS, MAX_DEFERRAL_DAYS, daysUntil, formatDaysLeft, isScanDate, isSecurityCheck } from './check-overrides.js';
+import { findRule } from './rule-registry.js';
 import { blankCodeBlockLines, scanFencedLines } from './markdown-fences.js';
 import { lineNumberIndex } from './linear-text.js';
 
@@ -68,6 +82,11 @@ export type SuppressionAnnotation = {
   /** The exact finding id, set only on a VALID `finding/<id>` annotation. */
   findingId?: string;
   reason: string;
+  /**
+   * #493: the `until=YYYY-MM-DD` end date, set only on a VALID annotation that carries one. The
+   * last day the annotation hides anything; see {@link resolveSuppressions}.
+   */
+  until?: string;
   startLine: number;
   /** Last line (inclusive) within the suppression scope. */
   endLine: number;
@@ -184,9 +203,33 @@ function extractReason(body: string): string | null {
   return m ? m[1].trim() : null;
 }
 
+/**
+ * #493: the value of an `until=` token in the comment body, or null when there is none. The
+ * token stands on its own (after whitespace), anywhere in the body: before `reason:`, on its own
+ * line, or at the end of the reason. The value is whatever follows up to the next whitespace, so
+ * a malformed date is returned as written for {@link untilProblem} to report.
+ */
+function extractUntil(body: string): string | null {
+  const m = /(?:^|\s)until=(\S*)/i.exec(body);
+  return m ? m[1]! : null;
+}
+
+/** #493: why an `until` value is not usable, or undefined when it is absent or a real date. */
+function untilProblem(until: string | null): string | undefined {
+  // Held as a boolean: `isScanDate` is a type guard, and its false branch would narrow a string away.
+  const isDate: boolean = isScanDate(until);
+  if (until === null || isDate) return undefined;
+  const shown = until.length > 40 ? `${until.slice(0, 40)}...` : until;
+  return (
+    `promptci-ignore has until="${shown}", which is not a calendar date written YYYY-MM-DD (UTC). ` +
+    'The annotation hides nothing until the date is corrected.'
+  );
+}
+
 function validate(
   rawCategory: string,
   reason: string | null,
+  until: string | null = null,
 ): { valid: boolean; message?: string } {
   if (!VALID_SUPPRESSION_CATEGORIES.has(rawCategory)) {
     return {
@@ -204,6 +247,8 @@ function validate(
         'Add: reason: <explanation of why this is intentional>.',
     };
   }
+  const badUntil = untilProblem(until);
+  if (badUntil !== undefined) return { valid: false, message: badUntil };
   return { valid: true };
 }
 
@@ -241,7 +286,8 @@ export function blankFileFindingSuppressions(file: InstructionFile): string {
     .filter((annotation) => annotation.valid && annotation.findingId)
     .map((annotation) => [annotation.startLine, annotation]));
   if (!exactByLine.size) return content;
-  const pattern = /^(\uFEFF?) {0,3}<!--[ \t]*promptci-ignore:[ \t]*finding\/(\S+)[ \t]+[Rr][Ee][Aa][Ss][Oo][Nn]:([^<>\r\n]*?)-->[ \t]*(\r?)$/;
+  // #493: an `until=` token may sit between the selector and the reason.
+  const pattern = /^(\uFEFF?) {0,3}<!--[ \t]*promptci-ignore:[ \t]*finding\/(\S+)[ \t]+(?:[Uu][Nn][Tt][Ii][Ll]=\S+[ \t]+)?[Rr][Ee][Aa][Ss][Oo][Nn]:([^<>\r\n]*?)-->[ \t]*(\r?)$/;
   return scanFencedLines(content).map(({ inFence, text, lineNumber }) => {
     const annotation = exactByLine.get(lineNumber);
     const match = inFence || !annotation ? null : pattern.exec(text);
@@ -285,17 +331,25 @@ function parseFileSuppressions(file: InstructionFile): SuppressionAnnotation[] {
     const startLine = charToLine(contentForParsing, m.index);
     if (rawCategory.startsWith(FINDING_SELECTOR_PREFIX)) {
       const findingId = rawCategory.slice(FINDING_SELECTOR_PREFIX.length);
-      const reason = /^\s+reason:([^\r\n]*)$/i.exec(body)?.[1]?.trim() ?? '';
-      const valid = formatFileFindingSuppression(findingId, reason) !== null;
+      const reason = /^\s+(?:until=\S*\s+)?reason:([^\r\n]*)$/i.exec(body)?.[1]?.trim() ?? '';
+      const until = extractUntil(body);
+      const selectorValid = formatFileFindingSuppression(findingId, reason) !== null;
+      const badUntil = untilProblem(until);
+      const valid = selectorValid && badUntil === undefined;
       annotations.push({
         filePath,
         category: 'finding',
         ...(valid ? { findingId } : {}),
         reason,
+        ...(valid && until !== null ? { until } : {}),
         startLine,
         endLine: lineCount,
         valid,
-        validationMessage: valid ? undefined : 'Invalid promptci-ignore finding selector. Use finding/<id> with a non-empty, single-line reason.',
+        validationMessage: valid
+          ? undefined
+          : selectorValid
+            ? badUntil
+            : 'Invalid promptci-ignore finding selector. Use finding/<id> with a non-empty, single-line reason.',
       });
       continue;
     }
@@ -304,11 +358,13 @@ function parseFileSuppressions(file: InstructionFile): SuppressionAnnotation[] {
     scope ??= sectionScope(sections, content);
     const endLine = getSectionEndLine(startLine, annotationEndLine, sections, lineCount, scope);
     const reason = extractReason(body);
-    const { valid, message } = validate(rawCategory, reason);
+    const until = extractUntil(body);
+    const { valid, message } = validate(rawCategory, reason, until);
     annotations.push({
       filePath,
       category: valid ? (rawCategory as IssueCategory | 'all') : 'all',
       reason: reason ?? '',
+      ...(valid && until !== null ? { until } : {}),
       startLine,
       endLine,
       valid,
@@ -334,6 +390,7 @@ function parseFileSuppressions(file: InstructionFile): SuppressionAnnotation[] {
     endOffset: number;
     category?: string;
     reason?: string | null;
+    until?: string | null;
   }
 
   const markers: RangeMarker[] = [];
@@ -345,6 +402,7 @@ function parseFileSuppressions(file: InstructionFile): SuppressionAnnotation[] {
       endOffset: m.index + m[0].length,
       category: m[1]?.trim() ?? '',
       reason: extractReason(m[2] ?? ''),
+      until: extractUntil(m[2] ?? ''),
     });
   }
   const endRe = new RegExp(RANGE_END_RE.source, RANGE_END_RE.flags);
@@ -380,11 +438,12 @@ function parseFileSuppressions(file: InstructionFile): SuppressionAnnotation[] {
 
     const startLine = charToLine(contentForParsing, openStart.offset);
     const endLine = charToLine(contentForParsing, marker.endOffset);
-    const { valid, message } = validate(openStart.category ?? '', openStart.reason ?? null);
+    const { valid, message } = validate(openStart.category ?? '', openStart.reason ?? null, openStart.until ?? null);
     annotations.push({
       filePath,
       category: valid ? (openStart.category as IssueCategory | 'all') : 'all',
       reason: openStart.reason ?? '',
+      ...(valid && openStart.until != null ? { until: openStart.until } : {}),
       startLine,
       endLine,
       valid,
@@ -430,16 +489,71 @@ export function buildValidationIssues(
       filePaths: [ann.filePath],
       locations: [{ filePath: ann.filePath, startLine: ann.startLine }],
       evidence: [],
-      recommendation:
-        'Ensure the annotation has a valid category and a non-empty reason field. ' +
-        'Example: <!-- promptci-ignore: vague_guidance\n     reason: This section documents examples. -->',
+      recommendation: ann.validationMessage?.includes('until="')
+        ? 'Write the end date as until=YYYY-MM-DD, a real calendar date at most 90 days ahead. ' +
+          'Example: <!-- promptci-ignore: security until=2027-01-31\n     reason: Rotating the key, see OPS-12. -->'
+        : 'Ensure the annotation has a valid category and a non-empty reason field. ' +
+          'Example: <!-- promptci-ignore: vague_guidance\n     reason: This section documents examples. -->',
       confidence: 1.0,
     }));
 }
 
+/** Whether one valid annotation covers one issue. See {@link applySuppressions} for the rules. */
+function annotationMatches(ann: SuppressionAnnotation, issue: PromptCiIssue): boolean {
+  // pcic-dj8y: an exact-finding annotation matches one finding by id and nothing
+  // else; it never falls through to the category or line-range rules below.
+  if (ann.category === 'finding') {
+    return ann.findingId !== undefined && issue.id === ann.findingId && issue.filePaths.includes(ann.filePath);
+  }
+
+  // Category check
+  if (ann.category !== 'all' && ann.category !== issue.category) return false;
+
+  // Issues with explicit locations: require line overlap in the same file.
+  // If a location has no startLine (e.g. dead-ref detector found a file but
+  // not the exact line), fall back to file-path-only matching so that an
+  // annotation anywhere in the file can suppress it.
+  if (issue.locations.length > 0) {
+    const locationMatches = issue.locations.some((loc) => {
+      if (loc.filePath !== ann.filePath) return false;
+      if (loc.startLine === undefined) return true;
+      const issueEnd = loc.endLine ?? loc.startLine;
+      return loc.startLine <= ann.endLine && issueEnd >= ann.startLine;
+    });
+    if (locationMatches) return true;
+
+    const issueFilePaths = new Set(issue.filePaths);
+    const hasLocationInIssueFile = issue.locations.some((loc) => issueFilePaths.has(loc.filePath));
+    if (!hasLocationInIssueFile && issue.filePaths.includes(ann.filePath)) return true;
+
+    return false;
+  }
+
+  // Issues with no locations (e.g. agent_practices, missing_context):
+  // match if any of the issue's filePaths is the annotated file
+  return issue.filePaths.includes(ann.filePath);
+}
+
+/** #493: how {@link resolveSuppressions} judges end dates, and which annotations may hide which finding. */
+export type SuppressionOptions = {
+  /**
+   * The scan date (`YYYY-MM-DD`, UTC) every `until=` is judged against. Without it an annotation
+   * with `until` hides nothing. This module never reads the clock.
+   */
+  asOf?: string;
+  /** Return false to keep an annotation from hiding a finding it would otherwise match. */
+  allows?: (issue: PromptCiIssue, annotation: SuppressionAnnotation) => boolean;
+};
+
+/** #493: whether a finding belongs to a security check: its registry entry lists the `security` category. */
+function isSecurityFinding(issue: PromptCiIssue): boolean {
+  const rule = findRule(issue.id);
+  return rule !== undefined && isSecurityCheck(rule);
+}
+
 /**
  * Partition a flat issues array into active and suppressed based on the
- * provided annotations.
+ * provided annotations, and say what the annotations' end dates did (#493).
  *
  * Matching rules:
  *   - Exact finding (`category === 'finding'`): issue.id === annotation.findingId and
@@ -453,64 +567,165 @@ export function buildValidationIssues(
  *
  * Only valid annotations are used for matching; invalid ones emit warning issues
  * that are never themselves suppressed.
+ *
+ * End dates (#493), the same for every finding, security or not:
+ *   - An annotation with `until` hides findings while `asOf` is on or before `until` and `until`
+ *     is at most {@link MAX_DEFERRAL_DAYS} days after `asOf`. Lapsed, too far ahead, or judged
+ *     with no `asOf`, it hides nothing and is listed in `ignores.notApplied` with the reason.
+ *   - An annotation with no `until` hides findings as before. When one of them belongs to a
+ *     security check and no annotation with `until` covers it, the annotation is listed in
+ *     `ignores.undatedSecurity`: it works until 0.6.0 and should be given an end date.
+ *
+ * `ignores` is undefined when there is nothing to say: no annotation has `until`, and none hides
+ * a security finding without one. A malformed `asOf` throws.
+ */
+export function resolveSuppressions(
+  issues: PromptCiIssue[],
+  annotations: SuppressionAnnotation[],
+  options: SuppressionOptions = {},
+): { active: PromptCiIssue[]; suppressed: PromptCiIssue[]; ignores?: ReportIgnores } {
+  const { asOf, allows } = options;
+  if (asOf !== undefined && !isScanDate(asOf))
+    throw new Error(`asOf must be a calendar date written YYYY-MM-DD (UTC), not ${JSON.stringify(asOf)}`);
+
+  // Judge every end date once. `usable` keeps the annotations that may hide something.
+  type NotApplied = NonNullable<ReportIgnores['notApplied']>[number];
+  const usable: SuppressionAnnotation[] = [];
+  const daysLeftOf = new Map<SuppressionAnnotation, number>();
+  const unused: Array<{ annotation: SuppressionAnnotation; why: NotApplied['why']; daysAhead?: number }> = [];
+  for (const annotation of annotations) {
+    if (!annotation.valid) continue;
+    if (annotation.until === undefined) {
+      usable.push(annotation);
+      continue;
+    }
+    const ahead = asOf === undefined ? undefined : daysUntil(annotation.until, asOf);
+    if (ahead === undefined) unused.push({ annotation, why: 'no-scan-date' });
+    else if (ahead < 0) unused.push({ annotation, why: 'lapsed' });
+    else if (ahead > MAX_DEFERRAL_DAYS) unused.push({ annotation, why: 'too-far', daysAhead: ahead });
+    else {
+      usable.push(annotation);
+      daysLeftOf.set(annotation, ahead);
+    }
+  }
+
+  const active: PromptCiIssue[] = [];
+  const suppressed: PromptCiIssue[] = [];
+  // Finding ids by the annotation they are listed under in `ignores`.
+  const hidden = new Map<SuppressionAnnotation, string[]>();
+  const credit = (annotation: SuppressionAnnotation, issue: PromptCiIssue) => {
+    const ids = hidden.get(annotation);
+    if (ids) ids.push(issue.id);
+    else hidden.set(annotation, [issue.id]);
+  };
+
+  for (const issue of issues) {
+    const covers = (ann: SuppressionAnnotation) => annotationMatches(ann, issue) && (allows === undefined || allows(issue, ann));
+    const first = usable.find(covers);
+    if (first === undefined) {
+      active.push(issue);
+      continue;
+    }
+    suppressed.push(issue);
+    if (first.until !== undefined) credit(first, issue);
+    else if (isSecurityFinding(issue)) {
+      // An undated annotation is fine for a security finding that a dated one covers too.
+      credit(usable.find((ann) => ann.until !== undefined && covers(ann)) ?? first, issue);
+    }
+  }
+
+  // Report order: files as given, then lines. Annotations arrive single-line ones first per file.
+  const fileOrder = new Map<string, number>();
+  for (const annotation of annotations) if (!fileOrder.has(annotation.filePath)) fileOrder.set(annotation.filePath, fileOrder.size);
+  const inOrder = <T extends { annotation: SuppressionAnnotation }>(entries: T[]): T[] =>
+    [...entries].sort(
+      (a, b) =>
+        fileOrder.get(a.annotation.filePath)! - fileOrder.get(b.annotation.filePath)! || a.annotation.startLine - b.annotation.startLine,
+    );
+  const ref = (annotation: SuppressionAnnotation) => ({ file: annotation.relativePath ?? annotation.filePath, line: annotation.startLine });
+
+  const dated = inOrder(usable.filter((annotation) => annotation.until !== undefined).map((annotation) => ({ annotation }))).map(
+    ({ annotation }) => ({
+      ...ref(annotation),
+      until: annotation.until!,
+      daysLeft: daysLeftOf.get(annotation)!,
+      findings: hidden.get(annotation) ?? [],
+    }),
+  );
+  const notApplied = inOrder(unused).map(({ annotation, why, daysAhead }) => ({
+    ...ref(annotation),
+    until: annotation.until!,
+    why,
+    ...(daysAhead === undefined ? {} : { daysAhead }),
+    findings: active
+      .filter((issue) => annotationMatches(annotation, issue) && (allows === undefined || allows(issue, annotation)))
+      .map((issue) => issue.id),
+  }));
+  const undatedSecurity = inOrder(
+    [...hidden.keys()].filter((annotation) => annotation.until === undefined).map((annotation) => ({ annotation })),
+  ).map(({ annotation }) => ({ ...ref(annotation), findings: hidden.get(annotation)! }));
+
+  if (dated.length === 0 && notApplied.length === 0 && undatedSecurity.length === 0) return { active, suppressed };
+  return {
+    active,
+    suppressed,
+    ignores: {
+      ...(asOf !== undefined && dated.length + notApplied.length > 0 ? { asOf } : {}),
+      ...(dated.length > 0 ? { dated } : {}),
+      ...(notApplied.length > 0 ? { notApplied } : {}),
+      ...(undatedSecurity.length > 0 ? { undatedSecurity } : {}),
+    },
+  };
+}
+
+/**
+ * {@link resolveSuppressions} without the end-date report: the active and the suppressed
+ * findings. `asOf` is the scan date an annotation's `until=` is judged against (#493); without
+ * it an annotation that has `until` suppresses nothing.
  */
 export function applySuppressions(
   issues: PromptCiIssue[],
   annotations: SuppressionAnnotation[],
+  asOf?: string,
 ): { active: PromptCiIssue[]; suppressed: PromptCiIssue[] } {
-  const validAnnotations = annotations.filter((a) => a.valid);
-
-  const active: PromptCiIssue[] = [];
-  const suppressed: PromptCiIssue[] = [];
-
-  for (const issue of issues) {
-    const isSuppressed = validAnnotations.some((ann) => {
-      // pcic-dj8y: an exact-finding annotation matches one finding by id and nothing
-      // else; it never falls through to the category or line-range rules below.
-      if (ann.category === 'finding') {
-        return (
-          ann.findingId !== undefined &&
-          issue.id === ann.findingId &&
-          issue.filePaths.includes(ann.filePath)
-        );
-      }
-
-      // Category check
-      if (ann.category !== 'all' && ann.category !== issue.category) return false;
-
-      // Issues with explicit locations: require line overlap in the same file.
-      // If a location has no startLine (e.g. dead-ref detector found a file but
-      // not the exact line), fall back to file-path-only matching so that an
-      // annotation anywhere in the file can suppress it.
-      if (issue.locations.length > 0) {
-        const locationMatches = issue.locations.some((loc) => {
-          if (loc.filePath !== ann.filePath) return false;
-          if (loc.startLine === undefined) return true;
-          const issueEnd = loc.endLine ?? loc.startLine;
-          return loc.startLine <= ann.endLine && issueEnd >= ann.startLine;
-        });
-        if (locationMatches) return true;
-
-        const issueFilePaths = new Set(issue.filePaths);
-        const hasLocationInIssueFile = issue.locations.some((loc) => issueFilePaths.has(loc.filePath));
-        if (!hasLocationInIssueFile && issue.filePaths.includes(ann.filePath)) return true;
-
-        return false;
-      }
-
-      // Issues with no locations (e.g. agent_practices, missing_context):
-      // match if any of the issue's filePaths is the annotated file
-      return issue.filePaths.includes(ann.filePath);
-    });
-
-    if (isSuppressed) {
-      suppressed.push(issue);
-    } else {
-      active.push(issue);
-    }
-  }
-
+  const { active, suppressed } = resolveSuppressions(issues, annotations, { asOf });
   return { active, suppressed };
+}
+
+/** The version from which an inline ignore with no `until` stops hiding a security finding (#493). */
+export const UNDATED_SECURITY_IGNORE_CUTOVER = '0.6.0';
+
+const findingCount = (n: number) => `${n} ${n === 1 ? 'finding' : 'findings'}`;
+
+/**
+ * #493: what a reader should be told about the end dates of inline `promptci-ignore`
+ * annotations, one plain sentence each: every annotation whose `until` does not hold, then every
+ * undated one that hides a security finding, then every one within {@link DEFERRAL_NOTICE_DAYS}
+ * days of its end. The Markdown report and the CLI summary both print these. Empty when there is
+ * nothing to say.
+ */
+export function ignoreNotes(ignores: ReportIgnores | undefined): string[] {
+  const notes: string[] = [];
+  const at = (entry: { file: string; line: number }) => `promptci-ignore at ${entry.file}:${entry.line}`;
+  for (const entry of ignores?.notApplied ?? []) {
+    const effect = entry.findings.length > 0 ? `${findingCount(entry.findings.length)} it covered ${entry.findings.length === 1 ? 'is' : 'are'} reported` : 'it hides nothing';
+    if (entry.why === 'lapsed') notes.push(`${at(entry)} lapsed on ${entry.until}: ${effect}`);
+    else if (entry.why === 'too-far')
+      notes.push(
+        `${at(entry)} has until=${entry.until}, ${entry.daysAhead} days after the scan date ${ignores?.asOf}: ` +
+          `an ignore can run at most ${MAX_DEFERRAL_DAYS} days, so ${effect}`,
+      );
+    else notes.push(`${at(entry)} has until=${entry.until}, and the scan was given no scan date (asOf) to judge it against, so ${effect}`);
+  }
+  for (const entry of ignores?.undatedSecurity ?? [])
+    notes.push(
+      `${at(entry)} hides ${findingCount(entry.findings.length).replace(' ', ' security ')} and has no end date: ` +
+        `add until=YYYY-MM-DD, at most ${MAX_DEFERRAL_DAYS} days ahead. From ${UNDATED_SECURITY_IGNORE_CUTOVER} an ignore without until will not hide a security finding`,
+    );
+  for (const entry of ignores?.dated ?? []) {
+    if (entry.daysLeft <= DEFERRAL_NOTICE_DAYS) notes.push(`${at(entry)} ends on ${entry.until} (${formatDaysLeft(entry.daysLeft)})`);
+  }
+  return notes;
 }
 
 /** @internal Compile-time type check to ensure VALID_ISSUE_CATEGORIES matches IssueCategory exactly */

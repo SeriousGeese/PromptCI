@@ -9,7 +9,7 @@ import { buildLoadModel, largestContext } from './load-model.js';
 import { buildEffectiveContext } from './effective-context.js';
 import type { RepoContext } from './repo-context.js';
 import { runDetectors } from './detectors.js';
-import { parseSuppressions, buildValidationIssues, applySuppressions, blankFileFindingSuppressions } from './suppression.js';
+import { parseSuppressions, buildValidationIssues, resolveSuppressions, blankFileFindingSuppressions } from './suppression.js';
 import { parseSections } from './scanner.js';
 import type { SuppressionAnnotation } from './suppression.js';
 import { computeHealthScore, selectTopFixes } from './health-score.js';
@@ -56,22 +56,20 @@ function applyScanSuppressions(
   issues: PromptCiIssue[],
   annotations: SuppressionAnnotation[],
   context: RepoContext,
-): { active: PromptCiIssue[]; suppressed: PromptCiIssue[] } {
+  asOf: string | undefined,
+): ReturnType<typeof resolveSuppressions> {
   // Tolerates hand-built contexts (older shapes, test doubles) without these lists.
   const skillDirs = (context.aiConfig?.allSkills ?? context.aiConfig?.skills ?? [])
     .map((skillMd) => path.dirname(path.resolve(context.repoRoot, skillMd)) + path.sep);
-  const outsideSkills = annotations.filter(
-    (ann) => !skillDirs.some((dir) => path.resolve(ann.filePath).startsWith(dir)),
+  const outsideSkills = new Set(
+    annotations.filter((ann) => !skillDirs.some((dir) => path.resolve(ann.filePath).startsWith(dir))),
   );
   const isSupplyChain = (issue: PromptCiIssue) => issue.tags?.[0] === SKILL_SUPPLY_CHAIN_TAG;
-  const regular = applySuppressions(issues.filter((i) => !isSupplyChain(i)), annotations);
-  const supplyChain = applySuppressions(issues.filter(isSupplyChain), outsideSkills);
-  const suppressedSet = new Set([...regular.suppressed, ...supplyChain.suppressed]);
-  // Keep detector order in both lists.
-  return {
-    active: issues.filter((i) => !suppressedSet.has(i)),
-    suppressed: issues.filter((i) => suppressedSet.has(i)),
-  };
+  // #493: one pass, so the end-date report (`ignores`) sees the carve-out too. Detector order is kept.
+  return resolveSuppressions(issues, annotations, {
+    asOf,
+    allows: (issue, ann) => !isSupplyChain(issue) || outsideSkills.has(ann),
+  });
 }
 
 /** The agents the load model found, or none for a hand-built context with no model. */
@@ -129,7 +127,7 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
   // them under `checks.deferred`.
   const { issues: reportable, deferred: deferredRaw } = splitDeferredFindings(allIssues, checks, input.asOf);
   const deferred = annotateIssueTokens(deferredRaw, allScannedFiles, context.aliasFiles);
-  const { active: activeRaw, suppressed: suppressedRaw } = applyScanSuppressions(reportable, annotations, context);
+  const { active: activeRaw, suppressed: suppressedRaw, ignores } = applyScanSuppressions(reportable, annotations, context, input.asOf);
   const active = annotateIssueTokens(activeRaw, allScannedFiles, context.aliasFiles);
   const suppressed = annotateIssueTokens(suppressedRaw, allScannedFiles, context.aliasFiles);
 
@@ -200,5 +198,7 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
     newIssues,
     baselinedIssues,
     suppressedIssues: suppressed.length > 0 ? suppressed : undefined,
+    // #493: what the end dates of inline ignores did. Absent when there is nothing to say.
+    ...(ignores ? { ignores } : {}),
   };
 }

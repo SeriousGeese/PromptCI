@@ -65,9 +65,10 @@ function disableConfiguration(
         : 'off',
     },
     ...(isSecurity
-      ? { securityNote: 'Security checks cannot be switched off; a deferral expires after at most 90 days.' }
+      ? { securityNote: 'Security checks cannot be switched off; a deferral expires after at most 90 days. An inline ignore needs until=YYYY-MM-DD, also at most 90 days ahead.' }
       : {}),
-    inlineSuppression: `<!-- promptci-ignore: finding/${findingId ?? '<finding-id>'} reason: Explain why this finding does not apply. -->`,
+    // #493: an inline ignore on a security finding takes an end date too.
+    inlineSuppression: `<!-- promptci-ignore: finding/${findingId ?? '<finding-id>'} ${isSecurity ? 'until=YYYY-MM-DD ' : ''}reason: Explain why this finding does not apply. -->`,
   };
 }
 

@@ -323,6 +323,24 @@ report.checks.deferred; // [{ id: 'inline-secret', until, reason, daysLeft: 16, 
 one for each lapsed deferral ("deferral of `<id>` lapsed on `<date>`"), and one for each deferral
 within 14 days (`DEFERRAL_NOTICE_DAYS`) of its end, with the days left.
 
+**End dates on inline ignores (#493).** An inline `promptci-ignore` can carry `until=YYYY-MM-DD`,
+judged against the same `asOf` with the same 90-day limit. An annotation that hides a finding of a
+security check is expected to carry it.
+
+- `asOf` on or before `until`, and `until` at most 90 days after it: the annotation hides its
+  findings, and is listed under `report.ignores.dated` with `daysLeft`.
+- Lapsed, or more than 90 days ahead: it hides nothing, the findings are in `issues`, and it is
+  listed under `report.ignores.notApplied` with `why` (`lapsed` or `too-far`).
+- **No `asOf`: `scan` does not reject.** An annotation with `until` hides nothing and is listed
+  under `notApplied` with `why: 'no-scan-date'`. Pass `asOf` to have end dates judged.
+- A malformed `until` makes the annotation invalid: a `suppression-invalid` finding quotes it.
+- No `until`, hiding a security finding: still hidden until 0.6.0, and listed under
+  `report.ignores.undatedSecurity`.
+
+`report.ignores` (a `ReportIgnores`) is absent when no annotation has `until` and none hides a
+security finding without one. `ignoreNotes(report.ignores)` returns the sentences the Markdown
+report and the CLI summary print for it.
+
 **Output: `ScanReport.checks`**, a `ReportChecks`, set by every scan and written by
 `generateJsonReport` (as `checks`) and `generateSarifReport` (as `runs[0].properties.checks`):
 
@@ -377,6 +395,10 @@ The MCP server (`packages/mcp`) does not pass `checks` or `asOf` yet.
 | `MAX_DEFERRAL_DAYS` | value | `90`: the longest a deferral may run after the scan date. |
 | `DEFERRAL_NOTICE_DAYS` | value | `14`: from this many days before a deferral ends, reports say how many days are left. |
 | `DeferralState` | type | A `CheckDeferral` judged against a scan date: adds `daysLeft` and `active`. |
+| `daysUntil` | value | The days from a scan date to an `until` date (0 on the same day, negative once past), or `undefined` when either is not a real date. |
+| `ReportIgnores` | type | The `ignores` block of a `ScanReport`: inline ignores whose end date holds (`dated`), does not (`notApplied`), or is missing on a security finding (`undatedSecurity`). |
+| `IgnoreAnnotationRef` | type | `{ file, line }`: where an inline ignore is written, in a `ReportIgnores` entry. |
+| `ignoreNotes` | value | The sentences to show for a report's `ignores`: end dates that do not hold, undated ignores on security findings, and ignores about to end. |
 | `resolveChecks` | value | Every registry entry with its state (`CheckState`) and any severity in effect, from the overrides, the older keys and the detected agents. |
 | `summarizeChecks` | value | The `ReportChecks` for the same input. What `scan` puts in the report. |
 | `isActionPinEnabled` | value | Whether the opt-in `action-pin` check runs, given `checks` and `actionPinning`. |
@@ -565,10 +587,13 @@ internally. The module column names the source file in `packages/core/src/`.
 | `detectSkills` | value | `skills-detector.ts` |
 | `detectSubagents` | value | `subagents-detector.ts` |
 | `SuppressionAnnotation` | type | `suppression.ts` |
+| `SuppressionOptions` | type | `suppression.ts` |
+| `UNDATED_SECURITY_IGNORE_CUTOVER` | value | `suppression.ts` |
 | `applySuppressions` | value | `suppression.ts` |
 | `buildValidationIssues` | value | `suppression.ts` |
 | `formatFileFindingSuppression` | value | `suppression.ts` |
 | `parseSuppressions` | value | `suppression.ts` |
+| `resolveSuppressions` | value | `suppression.ts` |
 | `ADDRESSABLE_CATEGORIES` | value | `token-estimates.ts` |
 | `annotateIssueTokens` | value | `token-estimates.ts` |
 | `computeAddressableTokens` | value | `token-estimates.ts` |
