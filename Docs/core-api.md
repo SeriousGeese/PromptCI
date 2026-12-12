@@ -407,10 +407,7 @@ or `{}` the report is exactly what it was without it.
 | `UserDataTables` | type | The `dataTables` object: table name to the entries added to it. |
 | `parseDataTableExtensions` | value | Validates an unknown value as `UserDataTables`; throws an `Error` naming the bad entry. The optional label starts the message. |
 | `EXTENSIBLE_DATA_TABLES` | value | The names of the tables that take entries. |
-| `DATA_TABLE_SHAPES` | value | Every built-in table with its entry fields, and why it does or does not take entries. |
-| `DataTableShape` | type | One row of `DATA_TABLE_SHAPES`. |
-| `TableExtension` | type | Why a table takes entries, and the flags a pattern added to it must and must not carry. |
-| `dataTablesConfigSchema` | value | Returns the JSON Schema of the `dataTables` key, built from `DATA_TABLE_SHAPES`. |
+| `dataTablesConfigSchema` | value | Returns the JSON Schema of the `dataTables` key, built from the same table shapes the parser checks entries against. |
 
 ### Pull request gate
 

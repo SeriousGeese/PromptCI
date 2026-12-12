@@ -40,8 +40,6 @@ type CostFigures
 type CustomRule
 type CustomRuleType
 value CustomRulesError
-value DATA_TABLE_SHAPES
-type DataTableShape
 value DEFERRAL_NOTICE_DAYS
 type DeferralState
 type DetectorDefinition
@@ -155,7 +153,6 @@ type SkillSupplyChainRule
 type SourceStance
 type SuppressionAnnotation
 value TARGET_MODELS
-type TableExtension
 type TargetModel
 type TopFix
 value UNSCORED_TAG
