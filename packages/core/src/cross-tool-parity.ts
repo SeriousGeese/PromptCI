@@ -53,6 +53,7 @@ import * as crypto from 'node:crypto';
 import type { FileType, InstructionFile, PromptCiIssue } from './types.js';
 import { scanFencedLines } from './markdown-fences.js';
 import { fileIdPath } from './finding-id.js';
+import { lineStableFingerprints } from './baseline.js';
 import { snippet } from './evidence.js';
 import { UNSCORED_TAG } from './health-score.js';
 import { agentsOverridePairs, ruleActivation } from './rule-activation.js';
@@ -535,6 +536,14 @@ export function detectCrossToolParity(files: InstructionFile[], options: CrossTo
       filePaths: [...new Set(mentions.map((m) => m.facts.file.path))],
       locations: mentions.map((m) => ({ filePath: m.facts.file.path, startLine: m.place.line })),
       evidence: mentions.map((m) => `${m.facts.label}:${m.place.line}: ${m.place.text}`),
+      // #504: the evidence carries each mention's line. Identity is the disagreement (what, where,
+      // about which value) and the text of the lines shown; findings are merged per disagreement
+      // above, so no two share a key.
+      ...lineStableFingerprints()(
+        'cross-tool-parity',
+        [...new Set(mentions.map((m) => fileIdPath(m.facts.file)))],
+        [g.dimension, g.scope, g.key, ...mentions.map((m) => `${m.facts.label}: ${m.place.text}`)],
+      ),
       recommendation:
         `Decide which ${g.dimension} is correct for this repository and state it once, in AGENTS.md. ` +
         `Make the tool-specific file a short pointer to it rather than restating the rule: replace the ` +
