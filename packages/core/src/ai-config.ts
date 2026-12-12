@@ -24,6 +24,7 @@ import { hasExactCase } from './exact-case.js';
 import { createGitSymlinkOracle, readLinkStub } from './git-symlinks.js';
 import type { GitSymlinkOracle } from './git-symlinks.js';
 import type { PromptCiIssue, ScanInput } from './types.js';
+import { lineStableFingerprints } from './baseline.js';
 import {
   SKILL_GLOBS,
   DISCOVERY_IGNORE_DIRS,
@@ -986,6 +987,9 @@ export function frontmatterStructureIssues(
       filePaths: [filePath],
       locations: [{ filePath, startLine: 1, endLine: 1 }],
       evidence: [`First line: ${content.split(/\r?\n/)[0]?.slice(0, 60) ?? '(empty)'}`],
+      // #504: the evidence quotes line 1, so a line added above it changed the fingerprint.
+      // Identity is the surface and the file: a file has no frontmatter block once.
+      ...lineStableFingerprints()(`ai-config-${surface.idPrefix}-no-frontmatter`, [filePath.replace(/\\/g, '/')], []),
       recommendation: surface.recommendation,
       confidence: surface.noFrontmatterConfidence ?? 0.85,
     })];
@@ -1007,6 +1011,10 @@ export function frontmatterStructureIssues(
     }));
   }
 
+  // #504: each parse error states its frontmatter line ("line 4", "on line 5"). Identity is the
+  // surface, the file and the error without those numbers; two errors that then read the same
+  // (the same bad line twice) are numbered apart.
+  const stableKey = lineStableFingerprints();
   for (const err of fm.errors) {
     // BUG-007: surface a clear, user-facing finding that names the offending
     // key and points at the offending line, rather than a generic "structural
@@ -1028,6 +1036,7 @@ export function frontmatterStructureIssues(
       filePaths: [filePath],
       locations: [{ filePath, startLine: anchorLine, endLine: anchorLine }],
       evidence: [err],
+      ...stableKey(`ai-config-${surface.idPrefix}-fm-error`, [filePath.replace(/\\/g, '/')], [err.replace(/\bline \d+\b/g, 'line')]),
       recommendation:
         'Fix the frontmatter so it is valid YAML with flat, unique keys. ' +
         'Nested maps are not supported — flatten the offending key or move it into the body.',

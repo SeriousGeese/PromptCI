@@ -40,6 +40,8 @@ import { isExcludedPath } from './repo-context.js';
 import type { RepoContext } from './repo-context.js';
 import { scanFencedLines } from './markdown-fences.js';
 import { snippet } from './evidence.js';
+import { fileIdPath } from './finding-id.js';
+import { lineStableFingerprints } from './baseline.js';
 import { resolveReadableWithinRoot } from './path-containment.js';
 import { isKnownBinary, parseWorkspaceManifest } from './workspace-manifests.js';
 import type { WorkspaceManifest } from './workspace-manifests.js';
@@ -718,6 +720,19 @@ function evidenceLine(m: { file: InstructionFile; line: number; text: string }):
   return `${m.file.relativePath ?? path.basename(m.file.path)}:${m.line}: "${snippet(m.text, 100)}"`;
 }
 
+/**
+ * #504: the evidence lines above carry line numbers. Identity is the check, what it is about
+ * (the package or API), the files and the text of the lines shown. One finding per check and
+ * subject, so no two share a key.
+ */
+function mentionsKey(check: string, subject: string, where: Array<{ file: InstructionFile; text: string }>) {
+  return lineStableFingerprints()(
+    `dep-staleness-${check}`,
+    where.map((m) => fileIdPath(m.file)),
+    [subject, ...where.slice(0, 3).map((m) => m.text)],
+  );
+}
+
 function isPlaceholder(name: string): boolean {
   const scope = scopeOf(name);
   if (scope !== undefined) return PLACEHOLDER_SCOPES.has(scope.slice(1));
@@ -789,6 +804,7 @@ function checkPackages(context: RepoContext, files: InstructionFile[], manifests
             ? 'A package.json in this repo still declares it, so an agent will keep extending the old dependency. '
             : 'No package.json in this repo declares it, so an agent following the instructions would add a deprecated dependency. ') +
           `Consider ${deprecated.replacement} instead, or confirm the repo intends to keep using it.`,
+        ...mentionsKey('deprecated', pkg, where),
         filePaths: where.map((m) => m.file.path),
         locations: locationsOf(where),
         evidence: [
@@ -837,6 +853,7 @@ function checkPackages(context: RepoContext, files: InstructionFile[], manifests
         `Instruction files refer to the npm package \`${pkg}\`, but no package.json in this repo declares it. ` +
         'It may have been removed or renamed since the instructions were written. ' +
         'Treat this as a prompt to check, not a certainty: it may be an optional or external tool.',
+      ...mentionsKey('missing-package', pkg, where),
       filePaths: where.map((m) => m.file.path),
       locations: locationsOf(where),
       evidence: [...where.slice(0, 3).map(evidenceLine), `${pkg} is not declared in any package.json`],
@@ -932,6 +949,7 @@ function checkReactRender(context: RepoContext, files: InstructionFile[], manife
           ? '`ReactDOM.render` was removed in React 19, so code an agent writes from this guidance will fail.'
           : 'In React 18 it still runs but only in legacy mode (with a console warning) and without concurrent features.') +
         ' Use `createRoot` from `react-dom/client` instead.',
+      ...mentionsKey('react-dom-render', 'ReactDOM.render', hits),
       filePaths: hits.map((h) => h.file.path),
       locations: locationsOf(hits),
       evidence: [...hits.slice(0, 3).map(evidenceLine), `package.json declares react ${lowest.spec}`],
@@ -984,6 +1002,7 @@ function checkGetInitialProps(context: RepoContext, files: InstructionFile[], ma
         'Instruction files mention `getInitialProps`, but this project uses the Next.js `app/` router ' +
         '(and has no `pages/` directory). `getInitialProps` only applies to the pages router, so an ' +
         'agent following this guidance would write data fetching that never runs.',
+      ...mentionsKey('get-initial-props', 'getInitialProps', hits),
       filePaths: hits.map((h) => h.file.path),
       locations: locationsOf(hits),
       evidence: [...hits.slice(0, 3).map(evidenceLine), 'an app/ directory with layout/page files exists; no pages/ directory'],
@@ -1032,6 +1051,7 @@ function checkNgModule(context: RepoContext, files: InstructionFile[], manifests
         `Instruction files describe NgModules, but package.json declares @angular/core ${angular.spec} ` +
         'and the repo has no `*.module.ts` files. New Angular projects use standalone components, so an agent ' +
         'following this guidance may scaffold NgModules the project does not use.',
+      ...mentionsKey('ngmodule', 'NgModule', hits),
       filePaths: hits.map((h) => h.file.path),
       locations: locationsOf(hits),
       evidence: [...hits.slice(0, 3).map(evidenceLine), `package.json declares @angular/core ${angular.spec}; no *.module.ts files`],

@@ -39,6 +39,8 @@ import type { RepoTree } from '../repo-tree.js';
 import { parseJsonc } from '../dependency-staleness.js';
 import { identifyTasksInCommand, TASK_INSTRUCTION_PATTERNS } from '../ci-alignment.js';
 import { parseVersionSpec } from '../manifest-versions.js';
+import { fileIdPath } from '../finding-id.js';
+import { lineStableFingerprints } from '../baseline.js';
 
 const MAX_EXTENDS_HOPS = 5;
 const MAX_EVIDENCE = 5;
@@ -60,6 +62,18 @@ function claims(files: InstructionFile[], test: (line: string) => boolean): Clai
 
 const evidenceOf = (found: Claim[], root: string) =>
   found.slice(0, MAX_EVIDENCE).map((c) => `${relative(c.file.path, root)}:${c.line}: ${c.text.length > 160 ? `${c.text.slice(0, 160)}…` : c.text}`);
+
+/**
+ * #504: `evidenceOf` states each claim's line. Identity is the check, the files, the setting the
+ * claims disagree with (`settings`) and the text of the claims shown. Each check reports at most
+ * once per scan, so no two findings share a key.
+ */
+const claimsKey = (check: string, found: Claim[], settings: string[] = []) =>
+  lineStableFingerprints()(
+    check,
+    [...new Set(found.map((c) => fileIdPath(c.file)))],
+    [...settings, ...found.slice(0, MAX_EVIDENCE).map((c) => c.text)],
+  );
 
 function relative(filePath: string, root: string): string {
   const p = filePath.replace(/\\/g, '/');
@@ -353,6 +367,7 @@ function strictnessIssue(found: Claim[], root: string, summary: string, recommen
     filePaths: paths,
     locations: found.slice(0, MAX_EVIDENCE).map((c) => ({ filePath: c.file.path, startLine: c.line, endLine: c.line })),
     evidence: evidenceOf(found, root),
+    ...claimsKey('typescript-strictness-mismatch', found),
     recommendation,
     confidence: 0.7,
   };
@@ -519,7 +534,7 @@ const SOURCE_TARGET_RE = /\b(?:source|src|application|app|library|lib)\b(?:\s+(?
 /** A clause about tooling only: "Config files like `jest.config.js` use CommonJS", not "... for source files and config files". */
 const toolingOnly = (clause: string) => TOOLING_LINE_RE.test(clause) && !SOURCE_TARGET_RE.test(clause);
 
-function moduleIssue(found: Claim[], root: string, summary: string, evidence: string[], recommendation: string): PromptCiIssue {
+function moduleIssue(found: Claim[], root: string, summary: string, evidence: string[], recommendation: string, variant = 'format'): PromptCiIssue {
   return {
     id: 'typescript-module-system-mismatch',
     severity: 'warning',
@@ -529,6 +544,8 @@ function moduleIssue(found: Claim[], root: string, summary: string, evidence: st
     filePaths: [...new Set(found.map((c) => c.file.path))],
     locations: found.slice(0, MAX_EVIDENCE).map((c) => ({ filePath: c.file.path, startLine: c.line, endLine: c.line })),
     evidence: [...evidence, ...evidenceOf(found, root)],
+    // The format check (3a) and the `.mts` / `.cts` check (3b) can both report in one scan.
+    ...claimsKey(`typescript-module-system-mismatch:${variant}`, found, evidence),
     recommendation,
     confidence: 0.65,
   };
@@ -573,7 +590,7 @@ function checkModuleSystem(context: RepoContext, tree: RepoTree): PromptCiIssue[
     if (found.length > 0) issues.push(moduleIssue(found, repoRoot,
       `Instructions describe \`.mts\` files as CommonJS or \`.cts\` files as ES modules, but with \`"module": "${module.value}"\` in ${moduleFrom}, \`.mts\` files are always ES modules and \`.cts\` files always CommonJS.`,
       [`${module.from ?? 'tsconfig.json'} "module": "${module.value}"`],
-      'Describe `.mts` files as ES modules and `.cts` files as CommonJS.'));
+      'Describe `.mts` files as ES modules and `.cts` files as CommonJS.', 'mts-cts'));
   }
 
   // 3c. Extensionless relative imports in ES module files under node16 / nodenext resolution.
@@ -596,6 +613,7 @@ function checkModuleSystem(context: RepoContext, tree: RepoTree): PromptCiIssue[
           filePaths: [...new Set(found.map((c) => c.file.path))],
           locations: found.slice(0, MAX_EVIDENCE).map((c) => ({ filePath: c.file.path, startLine: c.line, endLine: c.line })),
           evidence: [`${from} ${setting}`, 'package.json "type": "module"', ...evidenceOf(found, repoRoot)],
+          ...claimsKey('typescript-import-extension-mismatch', found, [`${from} ${setting}`]),
           recommendation: 'Tell the agent to write relative imports with the `.js` extension, or switch to `"moduleResolution": "bundler"` if a bundler resolves the imports.',
           confidence: 0.65,
         });

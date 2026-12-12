@@ -53,6 +53,21 @@ into the GitHub release notes when you publish, then move them under that versio
   passed: the annotation hides nothing and `report.ignores.notApplied` says so. `applySuppressions`
   takes the scan date as an optional third argument.
 
+- **Findings keep their fingerprint when their line moves (#504).** About twenty-five checks put a line
+  number into the evidence their fingerprint hashed ("(line 7)", "AGENTS.md:14:", "found at lines:
+  3, 10"), so an edit above a baselined finding made it read as new. They now carry a
+  `fingerprintKey` built from the check, the files and the matched text: negative-instruction and
+  buried-critical hints, duplicate and overlapping headings, within-section repetition, cross-tool
+  disagreements, deprecated or missing packages and stale framework APIs, the TypeScript
+  mismatches, hidden-text and prompt-injection findings, CI alignment, "Command may not match CI",
+  `forbiddenPattern` custom rules, the Codex no-approval/no-sandbox config, and frontmatter errors.
+  Security findings follow the same rule: a moved line is the same finding, and a changed match or
+  one more match is a new one. Two identical matches in one file stay two findings. A baseline or
+  previous report written by 0.5.3 or earlier still matches, with no refresh, until the line next
+  moves; run `--update-baseline` once to write the stable fingerprints. SARIF `partialFingerprints`
+  for these findings change once. No finding is added, removed or reworded. See
+  [Docs/cli-reference.md](Docs/cli-reference.md#findings-keep-their-fingerprint-when-their-line-moves).
+
 ## 0.5.3
 
 Restores findings 0.5.2 lost: rules such as "Always indent with tabs" and "Write idiomatic Go code"

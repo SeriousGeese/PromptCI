@@ -34,6 +34,7 @@ import type { InstructionFile, PromptCiIssue } from './types.js';
 import { INSTRUCTION_FILE_TYPES } from './types.js';
 import { snippet } from './evidence.js';
 import { fileIdPath } from './finding-id.js';
+import { measurementFingerprint } from './baseline.js';
 import { NO_CHANGE_TAG, UNSCORED_TAG } from './health-score.js';
 import { BEHAVIOUR_EVALS_METHOD } from './behaviour-evals.js';
 import { isRule, sentenceRoles } from './sentence-roles.js';
@@ -164,6 +165,9 @@ export function detectBuriedCriticalInstructions(files: InstructionFile[]): Prom
         `them near the top of the file can point to the detail below. ${BEHAVIOUR_EVALS_METHOD}.`,
       confidence: 0.3,
       tags: [UNSCORED_TAG, NO_CHANGE_TAG],
+      // #504: one finding per file, about where its keyword lines sit; the line numbers
+      // listed and the example are not its identity.
+      ...measurementFingerprint(`buried-critical:${fileIdPath(file)}`),
     });
   }
 

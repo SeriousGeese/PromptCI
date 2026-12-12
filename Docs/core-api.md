@@ -469,6 +469,7 @@ internally. The module column names the source file in `packages/core/src/`.
 | `emptyAiConfigFiles` | value | `ai-config.ts` |
 | `parseFrontmatter` | value | `ai-config.ts` |
 | `legacyFingerprint` | value | `baseline.ts` |
+| `lineStableFingerprints` | value | `baseline.ts` |
 | `measurementFingerprint` | value | `baseline.ts` |
 | `detectBuriedCriticalInstructions` | value | `buried-critical.ts` |
 | `CHECK_COMMAND_CHECKED` | value | `check-command.ts` |

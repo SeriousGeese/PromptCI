@@ -1293,6 +1293,48 @@ matches until the size next changes. Run `--update-baseline` once after upgradin
 stable fingerprints; from then on a size change needs no refresh. SARIF
 `partialFingerprints["promptci/v1"]` for these findings changes once with the upgrade.
 
+### Findings keep their fingerprint when their line moves
+
+A finding whose evidence states a line number ("(line 7)", "AGENTS.md:14:", "found at lines: 3,
+10") also carries a `fingerprintKey`, and its fingerprint hashes the category and that key, never
+the line number (#504). The key names the check, the files and the text the finding matched, so an
+edit above the finding that moves it down the file leaves it baselined. Changing the matched text
+makes a new finding, and so does one more match where the finding lists its matches. This holds for
+security findings too: hidden-text and prompt-injection findings on a moved line stay baselined,
+and a reworded or added match reads as new.
+
+| Finding | What the key is built from |
+|---|---|
+| "High proportion of negative instructions", "Critical instructions near the bottom of a long file" | the file (one per file; the lines shown are examples) |
+| "Duplicate section heading in one file", "Overlapping section headings in one file" | the file, the heading text, and for a duplicate how many sections carry it |
+| "Possible repetition within section" | the file, the section heading and the two paragraphs |
+| Cross-tool disagreements with AGENTS.md (package manager, test runner, forbidden path) | what disagrees and the lines shown |
+| Deprecated or missing packages, `ReactDOM.render`, `getInitialProps`, NgModule guidance | the package or API, the files, the lines shown |
+| TypeScript strictness, module-system and import-extension mismatches | the files, the setting and the claims shown |
+| Hidden Unicode, prompt-injection override and conceal-from-user text in instruction files | the rule, the file, the excerpts shown and the number of matches |
+| A skill finding whose evidence says "fetched/decoded at line N", or an overlong continuation chain "at line N" | the rule, the files, the excerpts shown and the number of matches |
+| "CI runs `<task>` but no instruction file appears to include it" | the task and the CI commands that run it |
+| "Possible reference to missing script" | the file and the script name |
+| "CI tests may need … which no instruction file mentions" | the documented commands and the CI services, containers and steps shown |
+| "Command may not match CI" | the file, the tool, the command and the CI command |
+| A custom rule of type `forbiddenPattern` | the rule id, the file and the matched text |
+| "Project Codex config runs commands without approval or sandbox" | the config file and the two settings |
+| Frontmatter parse errors (skills, subagents, Cursor rules, Copilot instruction files) | the file and the error without its line number |
+| "… is missing YAML frontmatter" | the file |
+
+When two findings of one check in one file match the same text (the same unparseable frontmatter
+line twice, two sections with the same heading and the same repeated paragraphs), the second key
+ends in `#2`, the third in `#3`, so they stay separate findings.
+
+Releases up to 0.5.3 hashed the line number. As with size findings, these findings carry
+`fingerprintKeySupersedesContent: true`, and a baseline entry or previous `report.json` holding the
+fingerprint those releases wrote still matches, so upgrading shows nothing as new. That earlier
+fingerprint depends on the line number: a baseline written by an earlier release matches until the
+line next moves. Run `--update-baseline` once after upgrading to write the stable fingerprints.
+SARIF `partialFingerprints["promptci/v1"]` for these findings changes once with the upgrade. Finding
+ids are not part of the fingerprint and are unchanged; a few (duplicate headings, within-section
+repetition) still hash a line number.
+
 ### Grouped findings and fingerprints
 
 A finding is matched to the baseline by its fingerprint: category, title, file paths and
@@ -1376,7 +1418,7 @@ change.
 
 Each finding's `partialFingerprints["promptci/v1"]` is PromptCI's own stable identity key (the
 same category+title+filePaths+evidence fingerprint `--baseline` already uses, or category plus
-`fingerprintKey` for the grouped and size findings described under Baselines) — it is a hint for
+`fingerprintKey` for the grouped, size and line-numbered findings described under Baselines) — it is a hint for
 GitHub's own cross-run matching, not the `primaryLocationLineHash` GitHub computes and uses
 itself. Within a single run, multiple findings can legitimately share the same `promptci/v1`
 value (the fingerprint excludes line numbers, so e.g. two instances of the same duplicate check
