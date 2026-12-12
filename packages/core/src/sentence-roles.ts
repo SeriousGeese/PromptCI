@@ -142,7 +142,25 @@ const IMPERATIVE_VERBS = new Set(
     'submit substitute suggest summarize supersede supply suppress surface swap switch sync tag take target tell ' +
     'test thread throw tie time touch trace track transform translate treat trigger trim trust try tune turn type ' +
     'unwrap update upgrade upload use validate vendor verify view wait walk warn watch wire wrap write yield ' +
-    'analyse analyze color colour deliver drive exercise perform qualify triage'
+    'analyse analyze color colour deliver drive exercise perform qualify triage ' +
+    // Verbs rules on real repositories use that the first list lacked: without them "Always indent
+    // with tabs" read as a description while "Never indent with tabs" read as a rule.
+    'acknowledge activate adapt address adhere adopt advise aggregate allocate amend anchor approve arrange ' +
+    'assemble assess associate attempt authenticate authorize automate begin blame blend bypass calculate ' +
+    'cancel capitalize categorize characterize claim coerce communicate compress concatenate configure conflate ' +
+    'connect contact coordinate cover decouple deduplicate derive destructure develop deviate disclose disconnect ' +
+    'dismiss distinguish distribute divide download duplicate eliminate embed embrace emphasize employ encapsulate ' +
+    'encourage encrypt enumerate establish exceed fabricate finalize flatten forget force-push guess ' +
+    'formulate freeze hand-edit hand-roll hard-code hardcode honor honour improvise incorporate indent infer ' +
+    'inflate inherit initialize integrate interact interpolate interpret invent iterate join justify learn ' +
+    'leverage listen loosen lowercase maximize memorize minimise mix mutate narrate negotiate observe obtain ' +
+    'offload optimise optimize organise overwrite parameterize paraphrase permit persist prioritise ' +
+    'reach re-export re-read reconcile recreate redirect reinforce reintroduce reiterate relay ' +
+    'repair replicate reread reroute restate restructure retain retrieve revisit revoke roll rotate sanitise ' +
+    'satisfy scroll seek segregate simulate solicit solve spawn standardise standardize steer subscribe ' +
+    'summarise suspend swallow synchronize synthesize tackle tailor terminate throttle tighten toggle transcribe ' +
+    'transfer traverse truncate uncomment understand undo unify uninstall uppercase utilize vary visit ' +
+    'weaken weigh'
   ).split(' '),
 );
 
@@ -187,6 +205,53 @@ const OBJECT_STARTERS = new Set([
   'new', 'unless', 'until', 'there', 'here', 'so', 'than', 'without', 'within', 'across', 'against', 'per',
   'two', 'three', 'four', 'five', 'several', 'many', 'few', 'most', 'enough', 'just', 'exactly', 'at',
 ]);
+
+/** "Always X", "Please X": X is a verb, never the noun of a subject ("Always merge pull requests with ..."). */
+const VERB_ADVERBS = new Set(['always', 'please']);
+
+/** Verbs read only after one of {@link VERB_ADVERBS}: at the start of a sentence they are mostly names or nouns. */
+const ADVERB_ONLY_VERBS = new Set(['answer', 'batch', 'block', 'branch', 'echo', 'express', 'index', 'offer', 'pair', 'rank', 'react']);
+
+/** Verb forms in -s that are seldom a plural noun: "List recovery stops before the enclosing boundary." */
+const SELDOM_NOUNS = new Set(['stops', 'follows', 'waits', 'proceeds', 'resolves', 'exits', 'ensures', 'describes', 'determines']);
+
+/**
+ * Finite verbs in base form. One needs a plural subject, so after a singular word it is not the
+ * subject's verb: "Write idiomatic Go code", "Keep action-only work in `action()`".
+ */
+const BASE_FINITE = new Set([
+  'live', 'go', 'sit', 'contain', 'include', 'run', 'need', 'use', 'get', 'take', 'belong', 'come', 'stay',
+  'fail', 'pass', 'work', 'mean', 'happen', 'depend', 'require', 'produce', 'cover', 'hold', 'keep', 'apply',
+  'exist', 'match', 'read', 'write', 'call', 'return', 'point', 'reside', 'appear', 'show', 'look', 'remain',
+  'become', 'end', 'start', 'land', 'break', 'expect', 'handle', 'make', 'add', 'build',
+]);
+
+/** Words of {@link FINITE_AFTER_SUBJECT} that are as often a plural noun ("Put API calls in hooks"). */
+const FINITE_PLURAL_NOUNS = new Set(['calls', 'reads', 'writes', 'builds', 'matches']);
+
+/**
+ * Words that follow an object noun and seldom a transitive verb: "Submit unit tests for your
+ * changes", "Keep status updates under 5 words", against "Quote stripping uses the helper".
+ */
+const AFTER_OBJECT = new Set([
+  'with', 'for', 'in', 'on', 'at', 'from', 'to', 'as', 'of', 'by', 'and', 'or', 'but', 'into', 'under', 'over',
+  'through', 'via', 'per', 'across', 'behind', 'inside', 'outside', 'between', 'against', 'near', 'above',
+  'below', 'without', 'within', 'alongside', 'together', 'when', 'whenever', 'if', 'unless', 'until', 'before',
+  'after', 'while', 'where', 'that', 'instead', 'rather', 'first', 'only',
+]);
+
+/**
+ * Whether `word`, the word after `next`, is the finite verb of a noun subject ("Test files live in
+ * tests/", "Quote stripping uses the helper"), not the noun the imperative acts on ("Merge pull
+ * requests with ...", "Include code comments."). `following` is the word after it, or ''.
+ */
+function isSubjectsVerb(next: string, word: string, following: string): boolean {
+  if (BASE_FINITE.has(word)) return /[^s]s$/.test(next) || next === 'data' || next === 'people';
+  if (FINITE_PLURAL_NOUNS.has(word) || (!FINITE_AFTER_SUBJECT.has(word) && !SELDOM_NOUNS.has(word) && thirdPerson(word, true))) {
+    return following !== '' && /^[\p{L}\p{N}`"]/u.test(following) && !AFTER_OBJECT.has(following);
+  }
+  return FINITE_AFTER_SUBJECT.has(word) || SELDOM_NOUNS.has(word);
+}
 
 /**
  * Adjectives that often follow an imperative verb or its object ("Provide good defaults", "Keep logs
@@ -499,13 +564,15 @@ function readClause(text: string, s: Sentence, offset: number, later = false): C
   const first = ws[i] ?? '';
   const verb = lower[i] ?? '';
   const capitalOk = later || /^[A-Z]/.test(first) || i > 0 || /^[a-z]/.test(text) /* list items */;
-  if (capitalOk && (IMPERATIVE_VERBS.has(verb) || (verb === 'make' && lower[i + 1] === 'sure'))) {
+  const afterVerbAdverb = i > 0 && VERB_ADVERBS.has(lower[i - 1]!);
+  if (capitalOk && (IMPERATIVE_VERBS.has(verb) || (afterVerbAdverb && ADVERB_ONLY_VERBS.has(verb)) || (verb === 'make' && lower[i + 1] === 'sure'))) {
     const next = lower[i + 1] ?? '';
     const nextRaw = ws[i + 1] ?? '';
     const afterNext = lower[i + 2] ?? '';
     const causative = ['make', 'let', 'help', 'have', 'see', 'watch', 'get', 'hear'].includes(verb);
-    const nounSubject =
-      // "Use of X is ...": a noun.
+    const nounSubject = afterVerbAdverb
+      ? verb === 'note' && next === 'that'
+      : // "Use of X is ...": a noun.
       next === 'of' ||
       // "Build scripts generate the bundle": a plural noun, then a verb in base form. Verbs that take
       // an object and a bare infinitive ("Make tests pass", "Let CI run") are not read this way.
@@ -516,9 +583,10 @@ function readClause(text: string, s: Sentence, offset: number, later = false): C
       // default imports".
       (next && !causative && !OBJECT_ADJECTIVES.has(next) && !OBJECT_STARTERS.has(next) && !nextRaw.startsWith('`') &&
         !/[^e]ed$/.test(next) && !NOUN_MODIFIERS.has(next) &&
-        (FINITE_AFTER_SUBJECT.has(afterNext) || thirdPerson(afterNext, true))) ||
-      // "Build output goes", "Use cases include": next itself is a finite verb.
-      (FINITE_AFTER_SUBJECT.has(next) && !['use', 'run', 'add', 'call', 'read', 'write', 'make', 'build', 'keep', 'start', 'end', 'look', 'show', 'match', 'handle', 'expect', 'take', 'get', 'go', 'stay', 'pass', 'apply', 'cover', 'hold', 'point', 'work'].includes(next)) ||
+        isSubjectsVerb(next, afterNext, lower[i + 3] ?? '')) ||
+      // "Lint does not enforce it", "Stop remains resumable": next itself is a finite verb. One in
+      // base form is not, after a singular noun: "Search live GitHub".
+      (FINITE_AFTER_SUBJECT.has(next) && !BASE_FINITE.has(next)) ||
       // A possessive or a plural subject: "Tests' fixtures", "Check's output".
       /['’]s?$/.test(first) ||
       // "Note that X" is a lead-in to a statement.
@@ -529,7 +597,7 @@ function readClause(text: string, s: Sentence, offset: number, later = false): C
     // imperative reading whatever follows.
     const clauseVerb = CLAUSE_VERBS.has(verb) || (verb === 'make' && next === 'sure');
     // A one-word sentence ("Done.") or a verb with nothing after it in a paragraph is too thin.
-    if ((!nounSubject || (clauseVerb && ws[i + 1] !== ':')) && (next || later || lower.length > i + 1)) {
+    if ((!nounSubject || (clauseVerb && ws[i + 1] !== ':')) && (next || later || afterVerbAdverb)) {
       const verbAt = text.toLowerCase().indexOf(verb);
       return {
         reason: i > 0 ? 'adverb + imperative' : 'imperative',
