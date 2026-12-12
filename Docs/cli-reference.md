@@ -698,6 +698,98 @@ setup. Where both an older key and `checks` name a check, `checks` decides:
 The report lists `vagueGuidanceSeverity: "warning"` under `overridden`. `actionPinning: true`
 changes no severity, so it only adds one to the applicable count.
 
+## `dataTables` config key
+
+The built-in checks look things up in data tables: deprecated packages, vague phrases, credential
+shapes and so on ([architecture.md](architecture.md#built-in-data-tables) lists them).
+`.promptci/config.json` may set `dataTables` to **add** entries to some of them, so a repository
+can name its own end-of-life package or internal token format without writing a custom rule:
+
+```json
+{
+  "dataTables": {
+    "deprecated-packages": [
+      {
+        "name": "orders-http-v1",
+        "status": "reached end of life on the Acme platform",
+        "replacement": "orders-http",
+        "distinctive": true,
+        "command": false
+      }
+    ],
+    "vague-phrases": [{ "phrase": "keep it tidy", "signal": "soft" }],
+    "secret-shapes": [
+      { "id": "acme-service-token", "kind": "Acme service token", "pattern": "\\bacme_live_[A-Za-z0-9]{32}\\b", "flags": "g", "prefix": 10 }
+    ]
+  }
+}
+```
+
+The key is sparse: name only the tables you add to. Entries are **add-only**. A built-in entry
+cannot be removed or changed; if one is wrong for your repository, suppress the finding with
+`promptci-ignore` or turn the check off with [`checks`](#checks-config-key). An added entry
+behaves like a built-in one (same check, same finding id shape, same severity), and a finding it
+produces says so in its evidence, for example
+`"keep it tidy" is from .promptci/config.json dataTables.vague-phrases`.
+
+Six tables take entries. Every entry may also carry a `note` string, which is never read.
+
+| Table | Check | Entry fields |
+| --- | --- | --- |
+| `deprecated-packages` | `dep-staleness-deprecated` | `name` (npm package name), `status` (completes "`<name>`, which …"; word it cautiously), `replacement` (completes "Consider … instead"), `distinctive` (`true` when a bare `` `name` `` code span should count as a mention; `false` for a name that is also an ordinary word), `command` (`true` when it is also a command-line tool, so `npx name` counts). |
+| `old-version-patterns` | `stale` | `label` (what the finding calls the version range), `pattern`, `flags` (must include `g`). |
+| `vague-phrases` | `vague` | `phrase` (lower case; a hyphenated phrase also matches without the hyphen), `signal` (`high` or `soft`; sets the finding's confidence to 0.80 or 0.75). |
+| `secret-shapes` | `inline-secret` | `id`, `kind` (what the finding calls the credential), `pattern`, `flags` (must include `g`), optional `prefix` (characters of the fixed prefix: evidence shows the prefix and four more characters, and the made-up-value test reads what follows it; default 0), optional `minDistinct` (the fewest distinct characters a real value holds; default 12). |
+| `destructive-commands` | `destructive-command` | `name` (the command as the finding names it), `pattern`, `flags` (must not include `g` or `y`). |
+| `competing-technologies` | `competing-tech` | `termA`, `termB` (lower case; matched as whole words, case-insensitively), `dimension` (what the two compete over, as in "Possible `<dimension>` conflict"). |
+
+A secret shape is data only: the built-in shapes that need code (a JWT whose payload is decoded, a
+connection string whose password is tested) keep that code, and an added shape gets the default
+treatment: a value that reads as made up (`example`, `xxxx`, too few distinct characters) is
+skipped, and evidence shows the first characters and the length, never the whole value.
+
+The other eleven tables do not take entries. Eight are lists that only remove findings
+(placeholder names and passwords, generic file names, boilerplate headings, credential paths,
+binary providers); a finding that is wrong for one repository is handled with `promptci-ignore` or
+`checks`, and an entry in `placeholder-passwords` would hide a possible credential. Three are the
+vocabulary of the tools themselves (CI service names, package-manager subcommands, Claude Code
+tool names).
+
+### Validation
+
+The key is validated before anything is scanned, with the shape rules the built-in tables are
+tested against. A mistake is an error naming the entry, and the command exits 1:
+
+```text
+.promptci/config.json: dataTables has an unknown table "vague-phrase" (did you mean "vague-phrases"?); the tables that take entries are: ...
+.promptci/config.json: dataTables["deprecated-packages"][0]: missing command
+.promptci/config.json: dataTables["vague-phrases"][0]: "best practices" is already a built-in entry (entries can be added, not changed)
+```
+
+An unknown table, a table that does not take entries, an unknown or missing field, a value of the
+wrong type and a key that a built-in entry or an earlier added entry already uses are all errors.
+One table takes at most 500 added entries.
+
+[`config.schema.json`](#schemas-for-configjson-and-custom-rulesjson) describes the tables and the
+fields of an entry, generated from the same shape rules, so an editor completes them. The scan
+stays the authority for what a schema cannot state: the pattern rules below and the duplicate keys.
+
+A `pattern` is a JavaScript regular expression source and `flags` is its flags, always given (use
+`""` for none). In JSON a backslash is written twice: `"\\bacme\\b"`. A pattern is rejected when it:
+
+- does not compile with its flags, or is longer than 1000 characters;
+- lacks a flag the check needs or carries one it cannot use (see the table above);
+- matches the empty string;
+- repeats a group that itself holds an unbounded repeat, such as `(a+)+` or `(\w+\s?)*`. Such a
+  pattern can take exponential time on some input. The test is syntactic and deliberately simple:
+  it does not catch every slow pattern (two alternatives that match the same text, `(a|a)+`, pass),
+  so prefer patterns with a fixed prefix and bounded repeats, as the built-in ones are.
+
+The `scan`, `score`, `badge`, `fix`, `review-diff` and `doctor --checks` commands read the key.
+The MCP server does not read `.promptci/config.json`. Library callers pass the same object as
+`dataTables` to `scan` ([core-api.md](core-api.md#data-table-entries)); the entries belong to that
+one scan.
+
 ## `vagueGuidanceSeverity` config key
 
 `.promptci/config.json` may set `vagueGuidanceSeverity` (`info` | `warning`). By default every

@@ -24,6 +24,7 @@ import type { InstructionFile, ProjectType, ScanInput, ScanMetrics } from './typ
 import { budgetForTargetModel } from './model-budgets.js';
 import { loadCustomRules } from './custom-rules.js';
 import type { CustomRule } from './custom-rules.js';
+import type { UserDataTables } from './data-table-extensions.js';
 import { COMPOSITE_ACTION_GLOBS } from './discovery.js';
 
 export type PackageManagerName = 'pnpm' | 'npm' | 'yarn' | 'bun' | 'unknown';
@@ -121,6 +122,12 @@ export type RepoContext = {
   vagueGuidanceSeverity?: 'info' | 'warning';
   /** #370: the opt-in `action-pinning` check runs only when this is true (`actionPinning` config key). */
   actionPinning?: boolean;
+  /**
+   * #464: the entries this scan adds to the built-in data tables (`dataTables`
+   * config key), already validated. Absent when none were added, and then every
+   * detector reads the built-in tables alone.
+   */
+  dataTables?: UserDataTables;
   /** #398: dead-reference findings may consult git history (see ScanInput.gitHistory). */
   gitHistory?: boolean;
   /**
@@ -670,6 +677,7 @@ export async function buildRepoContext(input: ScanInput): Promise<RepoContext> {
     fileContextBudget: input.fileContextBudget ?? modelPreset?.fileContextBudget,
     vagueGuidanceSeverity: input.vagueGuidanceSeverity,
     ...(input.actionPinning === true ? { actionPinning: true } : {}),
+    ...(input.dataTables && Object.keys(input.dataTables).length > 0 ? { dataTables: input.dataTables } : {}),
     ...(input.gitHistory !== false && input.knownPaths === undefined ? { gitHistory: true } : {}),
     onDemandFiles,
     ...(aliasFiles.length > 0 ? { aliasFiles } : {}),

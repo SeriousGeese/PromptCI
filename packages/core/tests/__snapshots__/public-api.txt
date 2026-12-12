@@ -43,6 +43,7 @@ value CustomRulesError
 value DEFERRAL_NOTICE_DAYS
 type DeferralState
 type DetectorDefinition
+value EXTENSIBLE_DATA_TABLES
 type EffectiveAgentContext
 type EffectiveContext
 type EffectiveFile
@@ -155,6 +156,7 @@ value TARGET_MODELS
 type TargetModel
 type TopFix
 value UNSCORED_TAG
+type UserDataTables
 type VersionFloor
 type WorkflowCommand
 type WorkflowFacts
@@ -180,6 +182,7 @@ value computeFingerprint
 value computeHealthScore
 value createBaseline
 value damerauLevenshtein
+value dataTablesConfigSchema
 value daysSince
 value deferralNotes
 value detectActionPinning
@@ -254,6 +257,7 @@ value normalizeSection
 value optimizeContext
 value parseCheckOverrides
 value parseCustomRules
+value parseDataTableExtensions
 value parseFrontmatter
 value parsePackageJsonFacts
 value parseSections

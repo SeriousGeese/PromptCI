@@ -1744,6 +1744,226 @@
       },
       "additionalProperties": false
     },
+    "dataTables": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Entries added to built-in data tables, by table name. Add-only: a built-in entry cannot be removed or changed.",
+      "properties": {
+        "competing-technologies": {
+          "type": "array",
+          "maxItems": 500,
+          "description": "Entries added to the built-in competing-technologies table. Mutually exclusive technology or convention pairs (conflicts): when instruction files recommend both terms of a pair for the same dimension, an agent cannot tell which to follow. Terms are lower case.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "termA",
+              "termB",
+              "dimension"
+            ],
+            "properties": {
+              "termA": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^A-Z]*$"
+              },
+              "termB": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^A-Z]*$"
+              },
+              "dimension": {
+                "type": "string",
+                "minLength": 1
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "deprecated-packages": {
+          "type": "array",
+          "maxItems": 500,
+          "description": "Entries added to the built-in deprecated-packages table. npm packages whose maintainers have deprecated them or stopped maintaining them (dependency-staleness). status is worded cautiously and completes \"`<name>` <status>\". distinctive: a bare code span of the name counts as a mention (false for names that are also ordinary words). command: the package is also a command-line tool, so `npx <name>` counts as a mention.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "status",
+              "replacement",
+              "distinctive",
+              "command"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "type": "string",
+                "minLength": 1
+              },
+              "replacement": {
+                "type": "string",
+                "minLength": 1
+              },
+              "distinctive": {
+                "type": "boolean"
+              },
+              "command": {
+                "type": "boolean"
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "destructive-commands": {
+          "type": "array",
+          "maxItems": 500,
+          "description": "Entries added to the built-in destructive-commands table. Destructive commands the security pack looks for in instruction text (security-pack).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "pattern",
+              "flags"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "pattern": {
+                "type": "string",
+                "minLength": 1
+              },
+              "flags": {
+                "type": "string",
+                "pattern": "^[dgimsuvy]*$"
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "old-version-patterns": {
+          "type": "array",
+          "maxItems": 500,
+          "description": "Entries added to the built-in old-version-patterns table. Framework, language and runtime versions old enough that naming one suggests stale instructions (stale-instructions). Each pattern takes an optional v before the number. Patterns are compiled once, with the flags given.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "pattern",
+              "flags"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "pattern": {
+                "type": "string",
+                "minLength": 1
+              },
+              "flags": {
+                "type": "string",
+                "pattern": "^[dgimsuvy]*$"
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "secret-shapes": {
+          "type": "array",
+          "maxItems": 500,
+          "description": "Entries added to the built-in secret-shapes table. Credential shapes read in instruction and agent config files (inline-secrets), from gitleaks' default config narrowed to live credentials unless a note says otherwise. Each pattern starts with a fixed prefix and uses bounded quantifiers. prefix: characters of the fixed prefix, left out of the made-up check; absent where code computes it. minDistinct: fewest distinct characters the random part must hold (default 12). A shape may also have callbacks in inline-secrets.ts, keyed by id.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "kind",
+              "pattern",
+              "flags"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "minLength": 1
+              },
+              "pattern": {
+                "type": "string",
+                "minLength": 1
+              },
+              "flags": {
+                "type": "string",
+                "pattern": "^[dgimsuvy]*$"
+              },
+              "prefix": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minDistinct": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "vague-phrases": {
+          "type": "array",
+          "maxItems": 500,
+          "description": "Entries added to the built-in vague-phrases table. Phrases that read as guidance but give an agent no constraint (vague-guidance). Lower case; matched on word boundaries. A hyphenated phrase also matches with spaces. signal \"high\" marks the broad quality platitudes (confidence 0.80); \"soft\" the style, UX and paradigm phrases (0.75).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "phrase",
+              "signal"
+            ],
+            "properties": {
+              "phrase": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^A-Z]*$"
+              },
+              "signal": {
+                "enum": [
+                  "high",
+                  "soft"
+                ]
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
     "pricing": {
       "description": "Rates and usage for the estimated-cost section of the report.",
       "type": "object",

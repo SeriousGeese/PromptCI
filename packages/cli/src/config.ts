@@ -9,9 +9,10 @@ import {
   resolveTargetModel,
   parseCheckOverrides,
   hasDeferral,
+  parseDataTableExtensions,
 } from '@promptci/core';
 import { resolveAsOf } from './lib/as-of.js';
-import type { CheckOverrides, ConfiguredModelPrice, IssueSeverity, PricingInput, ProjectType } from '@promptci/core';
+import type { CheckOverrides, ConfiguredModelPrice, IssueSeverity, PricingInput, ProjectType, UserDataTables } from '@promptci/core';
 
 export type CliConfig = {
   include?: string[];
@@ -32,6 +33,8 @@ export type CliConfig = {
    * runs is passed this one value.
    */
   asOf?: string;
+  /** #464: entries added to the built-in data tables, by table name. Add-only. */
+  dataTables?: UserDataTables;
   pricing?: PricingInput;
 };
 
@@ -216,6 +219,8 @@ export async function loadConfig(scanPath: string): Promise<CliConfig> {
       config.checks = parseCheckOverrides(obj.checks, `${CONFIG_FILE_LABEL}: checks`, config.asOf);
     }
   }
+  // #464: strict like `checks`: an unknown table, a malformed entry or a built-in key is an error naming it.
+  if ('dataTables' in obj) config.dataTables = parseDataTableExtensions(obj.dataTables, `${CONFIG_FILE_LABEL}: dataTables`);
   if ('pricing' in obj) config.pricing = parsePricing(obj.pricing);
 
   return config;

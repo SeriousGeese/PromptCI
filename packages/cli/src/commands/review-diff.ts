@@ -305,6 +305,7 @@ export async function runReviewDiff(options: ReviewDiffOptions): Promise<void> {
       actionPinning: config.actionPinning,
       checks: config.checks,
       asOf: config.asOf,
+      dataTables: config.dataTables,
     };
 
     const baseReport = await scan({ repoPath: baseScanRoot, ...scanOptions });

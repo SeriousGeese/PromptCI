@@ -155,6 +155,9 @@ export {
   formatDaysLeft,
 } from './check-overrides.js';
 export type { DeferralState } from './check-overrides.js';
+// #464: add-only user entries for the built-in data tables. The table shapes stay internal to the module.
+export { EXTENSIBLE_DATA_TABLES, parseDataTableExtensions, dataTablesConfigSchema } from './data-table-extensions.js';
+export type { UserDataTables } from './data-table-extensions.js';
 
 // pcic-k1t3.2: the loader table (what each agent surface loads, with sources and a
 // checked-on date) and the per-agent effective context a scan reports.

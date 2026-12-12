@@ -39,6 +39,8 @@ import { fileIdPath } from './finding-id.js';
 import { forwardIndexOf, lineNumberIndex } from './linear-text.js';
 import { treeFor } from './repo-tree.js';
 import { PLACEHOLDER_PASSWORDS_TABLE, SECRET_SHAPES_TABLE, compileTablePattern } from './data-tables.js';
+import type { SecretShapeEntry } from './data-tables.js';
+import { userTableSource } from './data-table-extensions.js';
 import * as path from 'node:path';
 
 /** The agent config files read besides the scanned instruction files; all are shared through git. */
@@ -67,7 +69,7 @@ export const MIN_PRIVATE_KEY_BODY = 64;
 /** How far past a BEGIN line the END line is looked for. */
 const PRIVATE_KEY_LOOKAHEAD = 12_000;
 
-type SecretShape = {
+export type SecretShape = {
   kind: string;
   /** A global regex starting with a fixed prefix; every quantifier is bounded. */
   re: RegExp;
@@ -85,6 +87,8 @@ type SecretShape = {
   accept?: (m: RegExpMatchArray) => boolean;
   /** What a reader sees instead of the default redaction, for a match that holds a secret mid-string. */
   show?: (m: RegExpMatchArray) => string;
+  /** #464: where a user-added shape came from, for the finding's evidence. */
+  source?: string;
 };
 
 /** The key `supabase start` prints for every local stack: Supabase CLI packages/stack/src/Defaults.ts DEFAULT_LOCAL_SECRET_KEY. Published, so not a leak. */
@@ -188,7 +192,22 @@ export function looksMadeUp(token: string, prefix: number, minDistinct = MIN_DIS
   return new Set(body).size < minDistinct;
 }
 
-export type SecretHit = { kind: string; line: number; shown: string };
+export type SecretHit = { kind: string; line: number; shown: string; source?: string };
+
+/**
+ * #464: the shapes a scan adds (`dataTables` config key, already validated), compiled. Data only:
+ * a user shape has no hooks, so its prefix is a number and the default acceptance and redaction apply.
+ */
+export function userSecretShapes(entries: readonly SecretShapeEntry[]): SecretShape[] {
+  const source = userTableSource('secret-shapes');
+  return entries.map((entry) => ({
+    kind: entry.kind,
+    re: compileTablePattern(entry),
+    prefix: entry.prefix ?? 0,
+    ...(entry.minDistinct !== undefined ? { minDistinct: entry.minDistinct } : {}),
+    source,
+  }));
+}
 
 /** What a reader sees instead of the secret: the first characters and the length. */
 function redact(token: string, prefix: number): string {
@@ -222,12 +241,13 @@ function pemBodyLength(body: string): number {
 }
 
 /** Every credential-shaped string in `content`, in order of appearance per kind. */
-export function findSecrets(content: string): SecretHit[] {
+export function findSecrets(content: string, extraShapes: readonly SecretShape[] = []): SecretHit[] {
   const lineOf = lineNumberIndex(content);
   const hits: SecretHit[] = [];
   /** kind and offset of each hit: two shapes of one kind (OpenAI's) report one key once. */
   const found = new Set<string>();
-  for (const shape of SECRET_SHAPES) {
+  // The built-in shapes, then this scan's added ones. With nothing added, the built-in list itself.
+  for (const shape of extraShapes.length === 0 ? SECRET_SHAPES : [...SECRET_SHAPES, ...extraShapes]) {
     const re = new RegExp(shape.re.source, shape.re.flags);
     for (const m of content.matchAll(re)) {
       const prefix = typeof shape.prefix === 'number' ? shape.prefix : shape.prefix(m[0]);
@@ -237,7 +257,12 @@ export function findSecrets(content: string): SecretHit[] {
       const secret = shape.secretOf ? shape.secretOf(m) : m[0];
       if (looksMadeUp(secret, shape.secretOf ? 0 : prefix, shape.minDistinct)) continue;
       found.add(at);
-      hits.push({ kind: shape.kind, line: lineOf(m.index), shown: shape.show ? shape.show(m) : redact(m[0], prefix) });
+      hits.push({
+        kind: shape.kind,
+        line: lineOf(m.index),
+        shown: shape.show ? shape.show(m) : redact(m[0], prefix),
+        ...(shape.source ? { source: shape.source } : {}),
+      });
     }
   }
   // PEM private keys: a BEGIN header, a base64 body and an END line. The header is
@@ -288,14 +313,15 @@ export function detectInlineSecrets(context: RepoContext): PromptCiIssue[] {
     sources.push({ relPath: rel, issuePath: path.resolve(context.repoRoot, rel), content: read.content });
   }
 
+  const extraShapes = userSecretShapes(context.dataTables?.['secret-shapes'] ?? []);
   const issues: PromptCiIssue[] = [];
   for (const source of sources) {
-    const hits = findSecrets(source.content);
+    const hits = findSecrets(source.content, extraShapes);
     if (hits.length === 0) continue;
     const kinds = [...new Set(hits.map((h) => h.kind))].sort();
     const evidence = hits
       .slice(0, MAX_EVIDENCE)
-      .map((h) => `Line ${h.line}: ${h.kind} ${h.shown}`);
+      .map((h) => `Line ${h.line}: ${h.kind} ${h.shown}${h.source ? `, shape ${h.source}` : ''}`);
     if (hits.length > MAX_EVIDENCE) evidence.push(`...and ${hits.length - MAX_EVIDENCE} more`);
     issues.push({
       id: `inline-secret-${shortHash(source.relPath)}`,

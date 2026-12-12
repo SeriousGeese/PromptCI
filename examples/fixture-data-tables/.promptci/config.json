@@ -1,0 +1,28 @@
+{
+  "dataTables": {
+    "deprecated-packages": [
+      {
+        "name": "orders-http-v1",
+        "status": "reached end of life on the Acme platform",
+        "replacement": "orders-http",
+        "distinctive": true,
+        "command": false
+      }
+    ],
+    "old-version-patterns": [
+      { "label": "Acme Platform 2 or earlier", "pattern": "\\bacme\\s+platform\\s+v?[12]\\b", "flags": "gi" }
+    ],
+    "vague-phrases": [{ "phrase": "keep it tidy", "signal": "soft" }],
+    "secret-shapes": [
+      {
+        "id": "acme-service-token",
+        "kind": "Acme service token",
+        "pattern": "\\bacme_live_[A-Za-z0-9]{32}\\b",
+        "flags": "g",
+        "prefix": 10
+      }
+    ],
+    "destructive-commands": [{ "name": "acme db reset", "pattern": "\\bacme\\s+db\\s+reset\\b", "flags": "i" }],
+    "competing-technologies": [{ "termA": "acme-queue", "termB": "acme-stream", "dimension": "message transport" }]
+  }
+}
