@@ -27,38 +27,33 @@ into the GitHub release notes when you publish, then move them under that versio
 - **Baselines from 0.5.1 and earlier match vague-guidance findings again.** 0.5.2 changed how the
   evidence of these findings is worded, so a baselined finding came back as new. A baseline written
   by 0.5.2 can report its vague-guidance findings as new once; rewrite it with `scan --update-baseline`.
-
-## 0.5.2
-
-A second precision release. Checks now judge an instruction file by everything its agent loads with
-it, read paths and commands from where the text places them, and count a word only in a sentence
-that gives a rule. Scored findings judged right on the labelled sets, 0.5.1 to 0.5.2: audit 77% to
-80%, heldout 71% to 81%, fresh 86% and fresh2 80% (both unchanged), fresh3 60% to 72%. On fresh4, 18
-repositories labelled after this work and not used for it, 67% are right (142 of 213). Health scores
-rise on repositories that had the removed findings.
-
-The GitHub Action now annotates pull requests and writes a job summary by default,
-`scan --output` moves the JSON report, and Node.js 22.12 or later is required. Read those three
-entries before upgrading a pipeline. No supported export of `@promptci/core` was removed.
-
+- **Size findings keep their fingerprint when the size changes (#492).** "Reference document is
+  large", "Instruction file may be too large" and the other findings whose evidence states a
+  measurement hashed that measurement into their fingerprint, so any edit that changed a flagged
+  file's size made a baselined finding read as new. They now carry a `fingerprintKey` naming the
+  file and the threshold tier it is past; a finding that moves to another tier still reads as new.
+  The same holds for the total, the Copilot line hint, README dominance, the Codex chain limit,
+  `absentPattern` and `requiredSection` custom rules, the environment-variable list, near-identical
+  subagents and unignored build directories. A baseline or previous report written by 0.5.2 or
+  earlier still matches, with no refresh, until the measurement next changes; run
+  `--update-baseline` once to write the stable fingerprints. SARIF `partialFingerprints` for these
+  findings change once. `@promptci/core` exports `earlierFingerprints`, and `PromptCiIssue` gains
+  the optional `fingerprintKeySupersedesContent`. See
+  [Docs/cli-reference.md](Docs/cli-reference.md#size-findings-keep-their-fingerprint-when-the-size-changes).
+- **JSON Schemas for `.promptci/config.json` and `.promptci/custom-rules.json` (#461).**
+  `config.schema.json` and `custom-rules.schema.json` are generated from the rule registry and the
+  lists the loaders check against, with check ids and severities as enums. They ship in
+  `@promptci/cli` (`dist/`) and are attached to each GitHub release; their `$id` names the CLI
+  release. `promptci init` now writes a `$schema` line first in the config it creates, and
+  `promptci doctor` suggests one for a config without it. PromptCI ignores the line. The schemas
+  mark a key PromptCI does not read (a misspelt top-level key), which a scan still ignores.
+  Releases 0.5.2 and earlier have neither schema, so a versioned address names a later release.
+  [Docs/cli-reference.md](Docs/cli-reference.md#schemas-for-configjson-and-custom-rulesjson) lists
+  the addresses.
 - **Node.js 22.12 or later.** `engines.node` in `@promptci/cli` and `@promptci/core` is now
   `>=22.12`, and `promptci doctor` checks the minor version too. `@promptci/core` loads its built-in
   data tables as JSON modules (#463), which Node 22.0 to 22.11 accept only with an
   `ExperimentalWarning` on stderr. The bundled CLI is not affected, but follows the same floor.
-- **Annotations and a job summary in GitHub Actions (#468).** `scan` and `review-diff` take
-  `--github-annotations`, which marks findings on their file and line, and `--github-summary`, which
-  adds the score, the findings and the top fixes to the run's summary page (for `review-diff`, the
-  score's change against the base and the new findings). Nothing is on by default in the CLI. The Action passes both; set its `annotations`
-  or `job_summary` input to `'false'` to turn one off. An older pinned `cli_version` keeps working
-  without them. At most 10 annotations per level are printed per step.
-- **New hint: a service CI tests need that no instruction file mentions (#472).** When a CI job runs
-  a documented test command and also starts a service (`services:`, a `container:` image or
-  `docker compose`), and no instruction file names that service or Docker, the scan reports one
-  unscored `info` finding per repository.
-- **Loader table: ignore files, settings scopes and hooks (#360).** Rows can now record which
-  ignore files an agent honours, its settings files by scope and its hook lifecycle, and there are
-  rows for the Antigravity CLI and Copilot agent mode in VS Code. No check reads the new fields, so
-  findings are unchanged.
 - **Pre-commit support (#470).** This repository now carries a `.pre-commit-hooks.yaml`, so the
   [pre-commit](https://pre-commit.com) framework can run
   `promptci review-diff --working-tree --fail-on-regression` before a commit, and only when the
@@ -73,14 +68,8 @@ entries before upgrading a pipeline. No supported export of `@promptci/core` was
   `GIT_DIR` in a linked worktree) to its hooks. `review-diff` passed them on to the temporary
   worktrees it creates, so in a hook it failed with "index file open failed", and under
   `git commit -a` it overwrote the index being committed, which made the commit go through empty
-  (the edits stayed in the working tree). It now drops those variables. Releases up to 0.5.1 have
+  (the edits stayed in the working tree). It now drops those variables. Releases 0.5.2 and earlier have
   the fault, so use a later one in a commit hook.
-- **`scan --output` writes nothing into the scanned repository's `.promptci/` (#355).** With
-  `--output <file>` the JSON report now goes to `<file>.json` (or to the new `--json-output <file>`)
-  where it used to go to `<repo>/.promptci/report.json`, and with `--format sarif --output <file>`
-  the Markdown and JSON reports go to `<file>.md` and `<file>.json`. A step that reads
-  `.promptci/report.json` after such a scan should read the new path, for example
-  `promptci badge --report <file>.json`. Without `--output` nothing changes.
 - **Built-in data lists moved into JSON tables (#463).** Seventeen lists the detectors look things
   up in (deprecated packages, vague phrases, credential shapes and others) now live under
   `packages/core/src/data/` and are bundled into the package; [Docs/architecture.md](Docs/architecture.md)
@@ -100,6 +89,49 @@ entries before upgrading a pipeline. No supported export of `@promptci/core` was
     `disabled`, `overridden`), and every SARIF log carries it as `runs[0].properties.checks`.
     Nothing else in a report changes for a repository with no `checks` key; the Markdown report
     gains a "Check configuration" section only when a check is turned off or re-severitied.
+- **`report.schema.json`: a JSON Schema for the JSON report (#462).** Generated from the
+  `ScanReportJson` type and checked against it by test, shipped in both npm packages
+  (`dist/report.schema.json`; `@promptci/core/report.schema.json` resolves to it) and attached to
+  each GitHub release as `report.schema.json`. Its `$id` names the CLI release. The schema allows
+  properties it does not name, so a newer report validates against an older schema.
+  [Docs/report-schema.md](Docs/report-schema.md) has the locations and a `jq` and `gh` recipe.
+  `ScanReportJson` no longer declares `newIssues` and `baselinedIssues`: `generateJsonReport` never
+  wrote them, so they were always `undefined` on a parsed report. Read them from the `ScanReport`
+  that `scan` returns.
+
+## 0.5.2
+
+A second precision release. Checks now judge an instruction file by everything its agent loads with
+it, read paths and commands from where the text places them, and count a word only in a sentence
+that gives a rule. Scored findings judged right on the labelled sets, 0.5.1 to 0.5.2: audit 77% to
+80%, heldout 71% to 81%, fresh 86% and fresh2 80% (both unchanged), fresh3 60% to 72%. On fresh4, 18
+repositories labelled after this work and not used for it, 67% are right (142 of 213). Health scores
+rise on repositories that had the removed findings.
+
+The GitHub Action now annotates pull requests and writes a job summary by default, and
+`scan --output` moves the JSON report. Read those two entries before upgrading a pipeline. No
+supported export of `@promptci/core` was removed.
+
+- **Annotations and a job summary in GitHub Actions (#468).** `scan` and `review-diff` take
+  `--github-annotations`, which marks findings on their file and line, and `--github-summary`, which
+  adds the score, the findings and the top fixes to the run's summary page (for `review-diff`, the
+  score's change against the base and the new findings). Nothing is on by default in the CLI. The Action passes both; set its `annotations`
+  or `job_summary` input to `'false'` to turn one off. An older pinned `cli_version` keeps working
+  without them. At most 10 annotations per level are printed per step.
+- **New hint: a service CI tests need that no instruction file mentions (#472).** When a CI job runs
+  a documented test command and also starts a service (`services:`, a `container:` image or
+  `docker compose`), and no instruction file names that service or Docker, the scan reports one
+  unscored `info` finding per repository.
+- **Loader table: ignore files, settings scopes and hooks (#360).** Rows can now record which
+  ignore files an agent honours, its settings files by scope and its hook lifecycle, and there are
+  rows for the Antigravity CLI and Copilot agent mode in VS Code. No check reads the new fields, so
+  findings are unchanged.
+- **`scan --output` writes nothing into the scanned repository's `.promptci/` (#355).** With
+  `--output <file>` the JSON report now goes to `<file>.json` (or to the new `--json-output <file>`)
+  where it used to go to `<repo>/.promptci/report.json`, and with `--format sarif --output <file>`
+  the Markdown and JSON reports go to `<file>.md` and `<file>.json`. A step that reads
+  `.promptci/report.json` after such a scan should read the new path, for example
+  `promptci badge --report <file>.json`. Without `--output` nothing changes.
 - **Rule registry (#459).** `@promptci/core` exports `RULE_REGISTRY`, one entry per check with its
   id, detectors, categories, default severity, scored or hint status and agents, and `findRule` to
   resolve a finding id to its entry. [Docs/detector-catalog.md](Docs/detector-catalog.md) lists
@@ -118,15 +150,6 @@ entries before upgrading a pipeline. No supported export of `@promptci/core` was
   '--fail-on <severity>' argument 'blocker' is invalid. Allowed choices are info, warning, high,
   critical.` where it used to read `Error: invalid --fail-on value "blocker". Must be one of: info,
   warning, high, critical`. A script that matches on the old text needs updating.
-- **`report.schema.json`: a JSON Schema for the JSON report (#462).** Generated from the
-  `ScanReportJson` type and checked against it by test, shipped in both npm packages
-  (`dist/report.schema.json`; `@promptci/core/report.schema.json` resolves to it) and attached to
-  each GitHub release as `report.schema.json`. Its `$id` names the CLI release. The schema allows
-  properties it does not name, so a newer report validates against an older schema.
-  [Docs/report-schema.md](Docs/report-schema.md) has the locations and a `jq` and `gh` recipe.
-  `ScanReportJson` no longer declares `newIssues` and `baselinedIssues`: `generateJsonReport` never
-  wrote them, so they were always `undefined` on a parsed report. Read them from the `ScanReport`
-  that `scan` returns.
 - **Directive conflicts are unscored hints, warning at most (#412).** "Possible conflicting
   instruction" findings no longer count toward the health score and are never reported at high:
   no labelled precision-corpus set holds a conflict judged right, so their precision is not yet

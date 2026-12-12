@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { execSync } from 'node:child_process';
 import { loadConfig } from '../config.js';
 import { errorDetail, isMissingPathError, requireDirectoryOrExit } from '../lib/directory.js';
+import { SCHEMA_KEY, configSchemaUrl } from '../lib/schema-url.js';
 
 export type DoctorOptions = {
   scanPath?: string;
@@ -84,10 +85,18 @@ export async function runDoctor(options: DoctorOptions): Promise<void> {
   } catch (err) {
     configAccessError = err;
   }
+  // #461: a valid config with no `$schema` line gets a suggestion, never a failure.
+  let configLacksSchema = false;
   if (configAccessError === null) {
     try {
       await loadConfig(resolvedPath);
       configMsg = 'Valid configuration file found';
+      try {
+        const parsed: unknown = JSON.parse(await fs.readFile(configPath, 'utf-8'));
+        configLacksSchema = typeof parsed === 'object' && parsed !== null && !(SCHEMA_KEY in parsed);
+      } catch {
+        // loadConfig did not read this file (it resolves outside the scan path): nothing to suggest.
+      }
     } catch (err: unknown) {
       configOk = false;
       configMsg = `Invalid configuration: ${err instanceof Error ? err.message : String(err)}`;
@@ -177,6 +186,12 @@ export async function runDoctor(options: DoctorOptions): Promise<void> {
 
   if (configOk) {
     console.log(`\x1b[32m[✓]\x1b[0m Config file schema: ${configMsg}`);
+    if (configLacksSchema) {
+      console.log(
+        `\x1b[36m[i]\x1b[0m Editor support: add "${SCHEMA_KEY}": "${configSchemaUrl(runningVersion)}" ` +
+          `to .promptci/config.json for completion and typo checks`,
+      );
+    }
   } else {
     console.log(`\x1b[31m[✗]\x1b[0m Config file schema: ${configMsg}`);
     criticalFailure = true;

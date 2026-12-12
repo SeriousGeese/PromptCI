@@ -2,6 +2,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as readline from 'node:readline';
 import { detectProjectType, renderPromptCiGitignore, isWithinRoot, PROJECT_TYPES as CORE_PROJECT_TYPES, type ProjectType } from '@promptci/core';
+import { SCHEMA_KEY, configSchemaUrl } from '../lib/schema-url.js';
 
 // Every core project type except 'auto', which is offered implicitly by
 // accepting the detected type rather than as a menu entry.
@@ -14,7 +15,14 @@ const PROJECT_TYPES: ProjectType[] = CORE_PROJECT_TYPES.filter((t) => t !== 'aut
 // warning-level findings a new repo produces — CI fails on high/critical, while
 // warnings and info surface in the report without breaking the build. Users who
 // want a stricter gate can lower it (see Docs/cli-reference.md).
+//
+// #461: `$schema` comes first and names the schema this CLI release published,
+// so an editor completes and checks the file against the version that wrote it.
+// esbuild inlines package.json at build time (see cli.ts).
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const CLI_VERSION = (require('../../package.json') as { version: string }).version;
 const DEFAULT_CONFIG = {
+  [SCHEMA_KEY]: configSchemaUrl(CLI_VERSION),
   severityThreshold: 'high',
   projectType: 'auto',
 };

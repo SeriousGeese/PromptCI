@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import type { PromptCiIssue } from './types.js';
 import { isOnDemandFileType } from './types.js';
 import { UNSCORED_TAG } from './health-score.js';
+import { measurementFingerprint } from './baseline.js';
 import type { RepoContext } from './repo-context.js';
 import { matchEvidence } from './evidence.js';
 import { inOrderOnOneLine } from './linear-text.js';
@@ -730,6 +731,8 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
           : ''),
       filePaths: ['.gitignore'],
       locations: [],
+      // #492: the directories named, not how many tracked files each holds.
+      ...measurementFingerprint(`security-pack-unignored-dirs:${[...unignoredDirs].sort().join('|')}`),
       evidence: unignoredDirs.map((d) => {
         const tracked = trackedCounts.get(d);
         const base = `Directory "${d}" exists but is not ignored in .gitignore`;

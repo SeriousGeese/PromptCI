@@ -453,6 +453,45 @@ Things to know:
   `review-diff` fails inside a git hook.
 - `git commit --no-verify` skips the hook, as it does any other.
 
+## Schemas for `config.json` and `custom-rules.json`
+
+`.promptci/config.json` and `.promptci/custom-rules.json` each have a published
+[JSON Schema](https://json-schema.org/) (draft 2020-12). Name it in a `$schema` line and an editor
+that reads JSON Schemas completes the keys, check ids and severities, and marks a typo as you type:
+
+```json
+{
+  "$schema": "https://promptci.seriousgeese.dev/schemas/<version>/config.schema.json",
+  "checks": { "vague": "off" }
+}
+```
+
+| File | One release | Latest release |
+| --- | --- | --- |
+| `config.json` | `https://promptci.seriousgeese.dev/schemas/<version>/config.schema.json` | `https://promptci.seriousgeese.dev/schemas/config.schema.json` |
+| `custom-rules.json` | `https://promptci.seriousgeese.dev/schemas/<version>/custom-rules.schema.json` | `https://promptci.seriousgeese.dev/schemas/custom-rules.schema.json` |
+
+`<version>` is the `@promptci/cli` version, without a `v`. Releases 0.5.2 and earlier published
+neither schema, so use a later version or the latest address. The versioned address matches the CLI you
+have installed, so it never names a check that CLI does not know; the latest address follows new
+releases. The same files are attached to each GitHub release
+(`https://github.com/SeriousGeese/PromptCI/releases/download/v<version>/config.schema.json`, or
+`releases/latest/download/` for the newest) and ship in the npm package
+(`node_modules/@promptci/cli/dist/config.schema.json` and `custom-rules.schema.json`).
+
+- `promptci init` writes the versioned `$schema` line into the config it creates. `promptci doctor`
+  suggests the line for a config that has none.
+- PromptCI ignores `$schema`: it makes no network request for it and a scan is the same with or
+  without it. In `custom-rules.json` it goes beside `rules`, so use the `{ "rules": [...] }` form.
+- The schemas are generated from the rule registry and from the lists the loaders check against,
+  and a test feeds the same good and bad files to the loader and the schema. The scan stays the
+  authority: a few rules cannot be written in a schema (a `pattern` that does not compile, two
+  custom rules with one id, a `pricing.defaultModel` with no price) and are reported by the scan.
+- The schemas are stricter in one way. A key PromptCI does not read (a misspelt top-level key, an
+  extra key on a custom rule) is ignored by the scan and marked by the schema, which is how a typo
+  shows up in the editor. `targetModel` is matched as written in the schema, and in any letter case
+  by the scan.
+
 ## `severityThreshold` config key
 
 `.promptci/config.json` may set `severityThreshold` (`info` | `warning` | `high` | `critical`).
@@ -966,10 +1005,39 @@ conflicts, agent-practice gaps and per-agent "No behavioral guidance" findings i
 evidence in the basis is written with `en-US` digit grouping, as 0.4.17 wrote it on an `en-US`
 machine.
 
+### Size findings keep their fingerprint when the size changes
+
+A finding whose evidence states a measurement carries a `fingerprintKey` naming what it is about,
+and its fingerprint hashes the category and that key, never the measured value (#492). A file that
+grows or shrinks while it stays past the same threshold is the same finding, so a baselined size
+finding stays baselined and `--fail-on-new` stays green. A finding that moves to another threshold
+tier (a file past the warning threshold that passes the high one, a reference document an `@`
+import starts loading) has another key and reads as new.
+
+| Finding | Key |
+|---|---|
+| "Instruction file may be too large" / "is very large", "Reference document is large", "On-demand prompt file is large", the `.windsurfrules` size findings | the file and the tier (`reference`, `warning`, `high`) |
+| "Total instruction context may be too large" / "is very large" | the tier |
+| "Copilot instructions file is long", "README dominates scanned instruction context" | the file |
+| "AGENTS.md chain may exceed Codex's default size limit" | the file the chain crosses the limit at |
+| A custom rule of type `absentPattern` or `requiredSection` | the rule id |
+| "Environment variables referenced but no comprehensive list documented" | one per repository |
+| "Two subagents share near-identical system prompts" | the two agent files |
+| "Unignored build, output, or coverage directories" | the directories named |
+
+Releases up to 0.5.2 hashed the measurement. These findings also carry
+`fingerprintKeySupersedesContent: true`, and a baseline entry or previous `report.json` holding
+the fingerprint those releases wrote still matches the finding (`earlierFingerprints` in
+`@promptci/core`), so upgrading shows nothing as new and needs no baseline refresh. That earlier
+fingerprint depends on the measurement, as it always did: a baseline written by an earlier release
+matches until the size next changes. Run `--update-baseline` once after upgrading to write the
+stable fingerprints; from then on a size change needs no refresh. SARIF
+`partialFingerprints["promptci/v1"]` for these findings changes once with the upgrade.
+
 ### Grouped findings and fingerprints
 
 A finding is matched to the baseline by its fingerprint: category, title, file paths and
-evidence, never the id or line numbers. Three grouped findings use a fixed identity instead,
+evidence, never the id or the line numbers in `locations`. Three grouped findings use a fixed identity instead,
 because what they list changes as the repository improves: the agent-practice finding (one per
 repository, listing the practices not found), the action-pin finding (one per workflow file,
 listing its unpinned actions, when `actionPinning` is on) and the mirrored-instruction-files finding (one `warning` per group
@@ -1049,7 +1117,7 @@ change.
 
 Each finding's `partialFingerprints["promptci/v1"]` is PromptCI's own stable identity key (the
 same category+title+filePaths+evidence fingerprint `--baseline` already uses, or category plus
-`fingerprintKey` for the two grouped findings described under Baselines) — it is a hint for
+`fingerprintKey` for the grouped and size findings described under Baselines) — it is a hint for
 GitHub's own cross-run matching, not the `primaryLocationLineHash` GitHub computes and uses
 itself. Within a single run, multiple findings can legitimately share the same `promptci/v1`
 value (the fingerprint excludes line numbers, so e.g. two instances of the same duplicate check

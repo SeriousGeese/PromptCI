@@ -23,7 +23,7 @@ import { RULE_REGISTRY, findRule } from './rule-registry.js';
 import type { RuleEntry } from './rule-registry.js';
 import type { CheckOverrides, CheckSetting, IssueSeverity, PromptCiIssue, ReportChecks } from './types.js';
 
-const SEVERITIES: readonly IssueSeverity[] = ['info', 'warning', 'high', 'critical'];
+export const SEVERITIES: readonly IssueSeverity[] = ['info', 'warning', 'high', 'critical'];
 
 /** The one check that is off unless asked for (`actionPinning: true`, or a severity for it in `checks`). */
 const OPT_IN_CHECK_ID = 'action-pin';
