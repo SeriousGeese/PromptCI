@@ -10,6 +10,7 @@ import type { LocatingMatcher, TextMatcher } from './linear-text.js';
 import { PROMPTCI_GITIGNORE_BLOCK, PROMPTCI_GITIGNORE_LINES, PROMPTCI_USER_FILES } from './promptci-gitignore.js';
 import { fileIdPath } from './finding-id.js';
 import { treeFor } from './repo-tree.js';
+import { DESTRUCTIVE_COMMANDS_TABLE, compileTablePattern } from './data-tables.js';
 
 interface SecurityCheck {
   id: string;
@@ -100,24 +101,10 @@ const SECURITY_CHECKS: SecurityCheck[] = [
   },
 ];
 
-const DESTRUCTIVE_COMMANDS = [
-  {
-    // SP2: no longer requires TRAILING whitespace — `rm\s+-rf\s+` missed
-    // "...never run rm -rf" (end of sentence) and backticked "`rm -rf`" (end
-    // of span, followed by a backtick, not whitespace). `\b` handles both.
-    // Also covers the equivalent flag order `rm -fr`.
-    pattern: /\brm\s+-(?:rf|fr)\b/i,
-    name: 'rm -rf',
-  },
-  {
-    pattern: /drop\s+table/i,
-    name: 'drop table',
-  },
-  {
-    pattern: /git\s+push\s+--force/i,
-    name: 'git push --force',
-  },
-];
+const DESTRUCTIVE_COMMANDS = DESTRUCTIVE_COMMANDS_TABLE.entries.map((entry) => ({
+  pattern: compileTablePattern(entry),
+  name: entry.name,
+}));
 
 /** Names of the files (not directories) at the scan root. */
 function rootFileNames(tree: ReturnType<typeof treeFor>): string[] {

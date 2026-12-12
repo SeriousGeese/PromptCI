@@ -28,6 +28,7 @@ import { sectionIdPath } from './finding-id.js';
 import { UNSCORED_TAG } from './health-score.js';
 import { sentenceRoles, type RoledSentence, type RoleLayer } from './sentence-roles.js';
 import type { Block } from './sentences.js';
+import { OLD_VERSION_PATTERNS_TABLE, compileTablePattern } from './data-tables.js';
 
 // ─── Pattern definitions ──────────────────────────────────────────────────────
 
@@ -197,28 +198,10 @@ const DEPRECATED_NEAR_VERSION_RE =
  * manifest-consistency.ts's checkNodeVersionMismatch (which already accepts
  * `v?`).
  */
-const OLD_VERSION_PATTERNS: Array<{ re: RegExp; label: string }> = [
-  { re: /\breact\s+v?1[0-6]\b/gi, label: 'React 16 or earlier' },
-  { re: /\bnext\.?js\s+v?[1-9]\b/gi, label: 'Next.js 9 or earlier' },
-  { re: /\bunity\s+v?201[0-9]\b/gi, label: 'Unity 2019 or earlier' },
-  { re: /\bangular\s+v?[1-9]\b/gi, label: 'Angular 9 or earlier' },
-  { re: /\bvue\s+v?[12]\b/gi, label: 'Vue 2 or earlier' },
-  { re: /\bwebpack\s+v?[1-3]\b/gi, label: 'Webpack 3 or earlier' },
-  { re: /\bbabel\s+v?[1-6]\b/gi, label: 'Babel 6 or earlier' },
-  // BUG-005: Fixed — original pattern required "node.js" (with .js); bare "Node 12" was missed.
-  //          Extended range to 16 since Node 14 & 16 are also EOL.
-  { re: /\bnode(?:\.js?)?\s+v?(1[0-6]|[1-9])\b/gi, label: 'Node.js 16 or earlier' },
-  { re: /\btypescript\s+v?[1-3]\b/gi, label: 'TypeScript 3 or earlier' },
-  // BUG-005: Added Go — Go 1.17 and earlier pre-date generics (1.18) and are commonly stale.
-  { re: /\bgo\s+v?1\.(1[0-7]|[0-9])\b/gi, label: 'Go 1.17 or earlier' },
-  // BUG-005: Added Python 2 — Python 2 reached EOL in 2020.
-  { re: /\bpython\s+v?2\./gi, label: 'Python 2' },
-  // BUG-G2: Python 3.9 and earlier are EOL (3.9 EOL Oct 2025, 3.8 Oct 2024, earlier all prior).
-  // Catches "Python 3.6", "Python 3.8", etc. without a 4-digit year.
-  { re: /\bpython\s+v?3\.[0-9]\b/gi, label: 'Python 3.9 or earlier' },
-  // BUG-005: Added .NET 5 and earlier (non-LTS / EOL versions).
-  { re: /\.NET\s+v?[1-5]\b/gi, label: '.NET 5 or earlier' },
-];
+const OLD_VERSION_PATTERNS: Array<{ re: RegExp; label: string }> = OLD_VERSION_PATTERNS_TABLE.entries.map((entry) => ({
+  re: compileTablePattern(entry),
+  label: entry.label,
+}));
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 

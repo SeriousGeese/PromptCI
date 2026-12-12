@@ -20,6 +20,11 @@ into the GitHub release notes when you publish, then move them under that versio
   the Markdown and JSON reports go to `<file>.md` and `<file>.json`. A step that reads
   `.promptci/report.json` after such a scan should read the new path, for example
   `promptci badge --report <file>.json`. Without `--output` nothing changes.
+- **Built-in data lists moved into JSON tables (#463).** Seventeen lists the detectors look things
+  up in (deprecated packages, vague phrases, credential shapes and others) now live under
+  `packages/core/src/data/` and are bundled into the package; [Docs/architecture.md](Docs/architecture.md)
+  lists them. Scan output is unchanged. `@promptci/core`'s compiled output now loads them as JSON
+  modules (`import ... with { type: 'json' }`); the bundled CLI has them inlined.
 - **Rule registry (#459).** `@promptci/core` exports `RULE_REGISTRY`, one entry per check with its
   id, detectors, categories, default severity, scored or hint status and agents, and `findRule` to
   resolve a finding id to its entry. [Docs/detector-catalog.md](Docs/detector-catalog.md) lists

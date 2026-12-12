@@ -1,0 +1,48 @@
+{
+  "table": "deprecated-packages",
+  "description": "npm packages whose maintainers have deprecated them or stopped maintaining them (dependency-staleness). status is worded cautiously and completes \"`<name>` <status>\". distinctive: a bare code span of the name counts as a mention (false for names that are also ordinary words). command: the package is also a command-line tool, so `npx <name>` counts as a mention.",
+  "entries": [
+    {
+      "name": "moment",
+      "status": "is a legacy project in maintenance mode",
+      "replacement": "date-fns, Luxon, Day.js, or the Temporal API",
+      "distinctive": true,
+      "command": false
+    },
+    {
+      "name": "request",
+      "status": "was deprecated by its maintainers in 2020",
+      "replacement": "the built-in fetch, undici, got, or axios",
+      "distinctive": false,
+      "command": false
+    },
+    {
+      "name": "tslint",
+      "status": "was deprecated in favor of ESLint",
+      "replacement": "ESLint with typescript-eslint",
+      "distinctive": true,
+      "command": true
+    },
+    {
+      "name": "node-sass",
+      "status": "is deprecated (LibSass is deprecated; maintained best-effort, no new features)",
+      "replacement": "sass (Dart Sass)",
+      "distinctive": true,
+      "command": true
+    },
+    {
+      "name": "react-scripts",
+      "status": "belongs to Create React App, which the React team has deprecated",
+      "replacement": "Vite, Next.js, or another maintained React toolchain",
+      "distinctive": true,
+      "command": true
+    },
+    {
+      "name": "enzyme",
+      "status": "is unmaintained and has no official adapter for current React versions",
+      "replacement": "@testing-library/react",
+      "distinctive": true,
+      "command": false
+    }
+  ]
+}

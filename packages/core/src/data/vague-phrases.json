@@ -1,0 +1,288 @@
+{
+  "table": "vague-phrases",
+  "description": "Phrases that read as guidance but give an agent no constraint (vague-guidance). Lower case; matched on word boundaries. A hyphenated phrase also matches with spaces. signal \"high\" marks the broad quality platitudes (confidence 0.80); \"soft\" the style, UX and paradigm phrases (0.75).",
+  "entries": [
+    {
+      "phrase": "write clean code",
+      "signal": "high"
+    },
+    {
+      "phrase": "write clean",
+      "signal": "high",
+      "note": "catches \"write clean Go code\", \"write clean Python code\", etc."
+    },
+    {
+      "phrase": "use best practices",
+      "signal": "high"
+    },
+    {
+      "phrase": "make it production ready",
+      "signal": "high"
+    },
+    {
+      "phrase": "production ready",
+      "signal": "high",
+      "note": "no-hyphen variant: \"keep it production ready\""
+    },
+    {
+      "phrase": "production-ready",
+      "signal": "high"
+    },
+    {
+      "phrase": "be careful",
+      "signal": "high"
+    },
+    {
+      "phrase": "do the right thing",
+      "signal": "soft"
+    },
+    {
+      "phrase": "follow good patterns",
+      "signal": "soft"
+    },
+    {
+      "phrase": "write good tests",
+      "signal": "soft"
+    },
+    {
+      "phrase": "keep it simple",
+      "signal": "soft"
+    },
+    {
+      "phrase": "keep things simple",
+      "signal": "soft"
+    },
+    {
+      "phrase": "best practices",
+      "signal": "high",
+      "note": "catches \"Follow best practices\" (no \"use\" prefix)"
+    },
+    {
+      "phrase": "production-quality",
+      "signal": "high",
+      "note": "\"Write production-quality code\""
+    },
+    {
+      "phrase": "production quality",
+      "signal": "high",
+      "note": "variant without hyphen"
+    },
+    {
+      "phrase": "follow best practices",
+      "signal": "high",
+      "note": "explicit form"
+    },
+    {
+      "phrase": "idiomatic code",
+      "signal": "soft",
+      "note": "\"write idiomatic code\""
+    },
+    {
+      "phrase": "make sure everything works",
+      "signal": "soft"
+    },
+    {
+      "phrase": "ensure quality",
+      "signal": "soft"
+    },
+    {
+      "phrase": "write quality code",
+      "signal": "soft"
+    },
+    {
+      "phrase": "industry standards",
+      "signal": "soft"
+    },
+    {
+      "phrase": "generally accepted",
+      "signal": "soft"
+    },
+    {
+      "phrase": "solid principles",
+      "signal": "high",
+      "note": "BUG-006: Software-quality buzzwords that are non-actionable in agent context \"follow SOLID principles throughout\""
+    },
+    {
+      "phrase": "follow solid",
+      "signal": "high",
+      "note": "short form catch"
+    },
+    {
+      "phrase": "self-documenting",
+      "signal": "soft",
+      "note": "\"Good code is self-documenting\""
+    },
+    {
+      "phrase": "make it maintainable",
+      "signal": "high",
+      "note": "\"Make it maintainable\""
+    },
+    {
+      "phrase": "clean maintainable",
+      "signal": "soft",
+      "note": "\"clean, maintainable code\""
+    },
+    {
+      "phrase": "good engineering",
+      "signal": "soft",
+      "note": "\"good engineering practices\""
+    },
+    {
+      "phrase": "clean architecture",
+      "signal": "high",
+      "note": "BUG-J1: Formal engineering jargon that sounds specific but provides no actionable constraint \"use clean architecture\" — no concrete layer rules given"
+    },
+    {
+      "phrase": "maintainable code",
+      "signal": "soft",
+      "note": "\"write maintainable code\" — what makes it maintainable?"
+    },
+    {
+      "phrase": "readable code",
+      "signal": "soft",
+      "note": "\"write readable code\" — no concrete readability rules"
+    },
+    {
+      "phrase": "high-quality code",
+      "signal": "soft",
+      "note": "\"produce high-quality code\" — what quality metric?"
+    },
+    {
+      "phrase": "high quality code",
+      "signal": "soft",
+      "note": "variant without hyphen"
+    },
+    {
+      "phrase": "follow industry standards",
+      "signal": "soft",
+      "note": "\"follow industry standards\" — which standard?"
+    },
+    {
+      "phrase": "functional programming principles",
+      "signal": "soft",
+      "note": "BUG-004 (eval): Language-paradigm platitudes — sound like guidance but provide no actionable constraint. Previously caught by a broader \"idiomatic\" trigger that was narrowed in BUG-010, causing a regression for \"write idiomatic Elixir code\". \"Follow functional programming principles\""
+    },
+    {
+      "phrase": "write idiomatic",
+      "signal": "soft",
+      "note": "\"write idiomatic Elixir/Python/Rust code\""
+    },
+    {
+      "phrase": "polished and professional",
+      "signal": "soft",
+      "note": "BUG-003: Subjective UI/UX language — not actionable without concrete criteria \"UI looks polished and professional\""
+    },
+    {
+      "phrase": "looks polished",
+      "signal": "soft"
+    },
+    {
+      "phrase": "feel smooth and native",
+      "signal": "soft",
+      "note": "\"feel smooth and native\""
+    },
+    {
+      "phrase": "smooth and native",
+      "signal": "soft"
+    },
+    {
+      "phrase": "feels native",
+      "signal": "soft"
+    },
+    {
+      "phrase": "feel native",
+      "signal": "soft"
+    },
+    {
+      "phrase": "feel smooth",
+      "signal": "soft"
+    },
+    {
+      "phrase": "accessible and usable",
+      "signal": "soft",
+      "note": "\"accessible and usable by keyboard and screen reader users\""
+    },
+    {
+      "phrase": "provide good defaults",
+      "signal": "soft",
+      "note": "\"Provide good defaults\""
+    },
+    {
+      "phrase": "great user experience",
+      "signal": "soft"
+    },
+    {
+      "phrase": "good user experience",
+      "signal": "soft"
+    },
+    {
+      "phrase": "seamless experience",
+      "signal": "soft"
+    },
+    {
+      "phrase": "intuitive interface",
+      "signal": "soft"
+    },
+    {
+      "phrase": "user-friendly",
+      "signal": "soft"
+    },
+    {
+      "phrase": "easy to use",
+      "signal": "soft"
+    },
+    {
+      "phrase": "delightful",
+      "signal": "soft"
+    },
+    {
+      "phrase": "looks good",
+      "signal": "soft",
+      "note": "BUG-J2: Additional subjective UI quality adjectives \"the UI should look good\""
+    },
+    {
+      "phrase": "visually appealing",
+      "signal": "soft",
+      "note": "\"make it visually appealing\""
+    },
+    {
+      "phrase": "native feel",
+      "signal": "soft",
+      "note": "\"aim for a native feel\""
+    },
+    {
+      "phrase": "follow go best practices",
+      "signal": "soft",
+      "note": "BUG-003: Language-paradigm vague directives that don't specify concrete rules \"Follow Go best practices for idiomatic code\""
+    },
+    {
+      "phrase": "follow rust best practices",
+      "signal": "soft"
+    },
+    {
+      "phrase": "follow python best practices",
+      "signal": "soft"
+    },
+    {
+      "phrase": "idiomatic go",
+      "signal": "soft",
+      "note": "\"write idiomatic Go code\""
+    },
+    {
+      "phrase": "idiomatic rust",
+      "signal": "soft"
+    },
+    {
+      "phrase": "idiomatic python",
+      "signal": "soft"
+    },
+    {
+      "phrase": "idiomatic elixir",
+      "signal": "soft"
+    },
+    {
+      "phrase": "idiomatic typescript",
+      "signal": "soft"
+    }
+  ]
+}
