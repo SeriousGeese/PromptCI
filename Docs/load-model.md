@@ -193,6 +193,9 @@ meaning changes, because labels and users' baselines match on ids.
    - A source of guidance in a human-facing doc still counts: on the training labels, a file
      with no rules while CONTRIBUTING.md has some is a right finding.
    - A file outside every load set (no agent reads it) is judged alone, as before.
+   - A plain-language form of a rule ("Keep scope small", #389 and #403) counts in the judged
+     file and in the files of its set, and only removes findings: a file whose rules are all in
+     that form gets neither finding, and is never the file a finding says to copy from.
 2. **Duplicates**. Not migrated. Measured against the labels:
    - Reporting cross-file pairs only at `same-context` dropped 3 right findings on the training
      sets (the elysia and browser-use `AGENTS.md`/`CLAUDE.md` mirrors, airflow's sibling

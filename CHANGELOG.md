@@ -22,6 +22,24 @@ into the GitHub release notes when you publish, then move them under that versio
   skills, subagents, skill supply-chain and dead references); [Docs/load-model.md](Docs/load-model.md#keeping-checks-on-the-model)
   lists them with their follow-ups. A new detector module fails the test until it is listed.
 
+- **Working rules said in other words are recognised (#403).** The agent-practice checks now read
+  two more families of wording:
+  - Scope control that names the scope: "Keep scope small", "keep the scope of each PR narrow",
+    "stay within the scope of the task", "don't expand the scope", "avoid scope creep".
+  - A verification loop said without "run": a result checked before a hand-off ("Verify that the
+    tests pass before committing", "make sure lint is clean before you open a pull request") or a
+    check that has to pass before one ("All tests must pass before pushing"). The line, or the list
+    under it, must name a check (lint, tests, format, typecheck, build).
+
+  A tool file such as `CLAUDE.md` whose rules are in these or the earlier plain-language forms
+  (#389) no longer gets the "No behavioral guidance" hint. Plain-language wording only removes
+  findings: such a file gets no per-rule "Missing critical guidance" hint in its place, and it is
+  still never named as the file another one should copy from. On the precision benchmark this
+  removes 4 hints on the fresh4 holdout set, none of them labelled right, and changes nothing on
+  the other sets. The stub half of #403 (an `@` import target that is a link stub was sized as its
+  9-byte path text) was fixed with the read layer in 0.5.2; this release adds tests for a chain and
+  a loop of such stubs.
+
 - **Running the test suite no longer leaves reports inside the example fixtures (#508).** The CLI
   end-to-end tests scanned `examples/fixture-basic`, `fixture-conflict-scope` and `fixture-conflicts`
   in place and left `.promptci/` reports there. Git ignores those files, so they went unnoticed, and a

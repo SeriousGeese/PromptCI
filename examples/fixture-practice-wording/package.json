@@ -1,0 +1,8 @@
+{
+  "name": "fixture-practice-wording",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "lint": "eslint ."
+  }
+}

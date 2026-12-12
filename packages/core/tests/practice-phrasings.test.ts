@@ -141,11 +141,81 @@ describe('#389: plain-language forms and the per-file checks', () => {
     expect(issues.filter((i) => i.title.includes('ask when unsure'))).toEqual([]);
   });
 
-  it('a file whose only rule is plain-language still gets no behavioral-guidance credit of its own', () => {
+  it('#403: a file whose only rule is plain-language is not reported as having no behavioral guidance', () => {
     const agents = typed('# Rules\nRun pnpm test before committing.', '/repo/AGENTS.md', 'agents');
     const claude = typed('# Claude\nKeep your changes minimal.', '/repo/CLAUDE.md', 'claude');
+    // A plain-language form only removes a finding: no per-rule finding takes the coarse one's place.
+    expect(detectAgentPractices([agents, claude]).filter((i) => /^per-file-/.test(i.id))).toEqual([]);
+  });
+
+  it('#403: a file with a rule in the usual wording still gets its per-rule findings', () => {
+    const agents = typed('# Rules\nRun pnpm test before committing.', '/repo/AGENTS.md', 'agents');
+    const claude = typed('# Claude\nPrefer focused diffs.\nKeep scope small.', '/repo/CLAUDE.md', 'claude');
     const titles = detectAgentPractices([agents, claude]).map((i) => i.title);
-    expect(titles).toContain('No behavioral guidance in CLAUDE.md');
+    expect(titles).toContain('Missing critical guidance "verification loop" in CLAUDE.md');
+  });
+
+  it('#403: a plain-language form still names no file as the source of a "no behavioral guidance" finding', () => {
+    const agents = typed('# Rules\nKeep scope small.\nVerify that the tests pass before committing.', '/repo/AGENTS.md', 'agents');
+    const claude = typed('# Claude\nUse British spelling in docs.', '/repo/CLAUDE.md', 'claude');
+    expect(detectAgentPractices([agents, claude]).filter((i) => /^per-file-/.test(i.id))).toEqual([]);
+  });
+});
+
+describe('#403: scope and verification said in other words', () => {
+  it('counts the scope itself being kept small, and not a scope that is something else', () => {
+    for (const content of [
+      'Write code for the most common usecase. Keep scope small.',
+      'Keep the scope of each PR narrow.',
+      'Stay within the scope of the task.',
+      "Don't expand the scope without asking.",
+      'Avoid scope creep.',
+    ]) {
+      expect(notFound(content), content).not.toContain('scope control');
+    }
+    for (const content of [
+      'Keep the scope list minimal when you request an OAuth token.',
+      'Variables in block scope are small and short-lived.',
+      'Scope creep was the reason for the 2.0 rewrite.',
+      'The scope of the task is in the issue.',
+    ]) {
+      expect(notFound(content), content).toContain('scope control');
+    }
+  });
+
+  it('counts a result checked, or a check that must pass, before a hand-off', () => {
+    for (const content of [
+      'Verify that the tests pass before committing.',
+      'Regression tests must fail without the fix. Verify that before committing them.',
+      'Before you open a pull request, make sure lint is clean.',
+      'All tests must pass before pushing.',
+      'Before committing, confirm:\n\n- the build succeeds\n- nothing else changed',
+    ]) {
+      expect(notFound(content), content).not.toContain('verification loop');
+    }
+    for (const content of [
+      'Verify your signing key before committing.',
+      'No need to verify the tests before committing a docs-only change.',
+      'Verify that the tests pass.',
+      'Tests must pass in CI.',
+      'Before committing, check the build directory is ignored.',
+      '- [ ] Verify that the tests pass before committing',
+    ]) {
+      expect(notFound(content), content).toContain('verification loop');
+    }
+  });
+});
+
+describe('examples/fixture-practice-wording-clean and fixture-practice-wording (#403)', () => {
+  const perFile = async (name: string) =>
+    (await scan({ repoPath: path.join(EXAMPLES, name) })).issues.filter((i) => /^per-file-/.test(i.id)).map((i) => i.title);
+
+  it('reports no per-file gap for a CLAUDE.md that states its rules in plain language', async () => {
+    expect(await perFile('fixture-practice-wording-clean')).toEqual([]);
+  });
+
+  it('still reports a CLAUDE.md whose lines only share words with a rule', async () => {
+    expect(await perFile('fixture-practice-wording')).toEqual(['No behavioral guidance in CLAUDE.md']);
   });
 });
 
