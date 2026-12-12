@@ -14,6 +14,17 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+## 0.5.3
+
+Restores findings 0.5.2 lost: rules such as "Always indent with tabs" and "Write idiomatic Go code"
+read as rules again, so contradictions and vague guidance built on them are reported. Baselines
+written by 0.5.1 and earlier match vague-guidance findings again. Scored precision on the labelled
+sets is the same as 0.5.2.
+
+Also new: per-check configuration with time-boxed deferrals, JSON Schemas for the report and both
+config files, pre-commit support, and size findings that keep their fingerprint when a file grows.
+Node.js 22.12 or later is required. No supported export of `@promptci/core` was removed.
+
 - **Rules 0.5.2 read as descriptions are rules again (#412).** 0.5.2 counts a sentence only when it
   gives a rule, and it missed rules whose verb it did not know or whose object looked like a verb:
   "Always indent with tabs", "Always merge pull requests with a merge commit", "Write idiomatic Go
@@ -50,18 +61,17 @@ into the GitHub release notes when you publish, then move them under that versio
   Releases 0.5.2 and earlier have neither schema, so a versioned address names a later release.
   [Docs/cli-reference.md](Docs/cli-reference.md#schemas-for-configjson-and-custom-rulesjson) lists
   the addresses.
-- **Breaking for some configs: a security check cannot be turned off or lowered; defer it instead
-  (#491).** A security check is one whose category is `security` (`inline-secret`, `security-pack`,
-  `destructive-command`, `action-pin`, the `agent-permissions-*`, `instruction-hidden-text-*` and
-  most `skill-supply-chain-*` checks, and the two MCP launch checks). In `checks`, `"off"` on one of
-  them, or a severity below its default, is now a config error: every command that reads
-  `.promptci/config.json` exits 1 with a message naming the key. A severity that is accepted is a
-  floor, so a finding the check rates higher keeps its own severity. **Migration:** a config that
-  worked with 0.5.2 and earlier and has, say, `"security-pack": "off"` or
-  `"inline-secret": { "severity": "info" }` must change that entry to a deferral, or drop it:
-  `"security-pack": { "defer": { "until": "2027-01-31", "reason": "why" } }`. For `"action-pin":
-  "off"`, remove the key (the check is off unless asked for). Checks outside the security category
-  behave as before.
+- **A security check cannot be turned off or lowered; defer it instead (#491).** A security check is
+  one whose category is `security` (`inline-secret`, `security-pack`, `destructive-command`,
+  `action-pin`, the `agent-permissions-*`, `instruction-hidden-text-*` and most
+  `skill-supply-chain-*` checks, and the two MCP launch checks). In the new `checks` key (#460,
+  below), `"off"` on one of them, or a severity below its default, is a config error: every command
+  that reads `.promptci/config.json` exits 1 with a message naming the key. A severity that is
+  accepted is a floor, so a finding the check rates higher keeps its own severity. Write a deferral
+  instead: `"security-pack": { "defer": { "until": "2027-01-31", "reason": "why" } }`. To leave
+  `action-pin` off, leave it out (it is off unless asked for). Releases 0.5.2 and earlier do not
+  read `checks`, so no config that had an effect there changes. Checks outside the security category
+  can still be turned off.
   - **Deferral.** `{ "defer": { "until": "YYYY-MM-DD", "reason": "..." } }` works on any check.
     `until` is a UTC date at most 90 days after the scan date and `reason` is required; anything
     else is a config error naming the key. While it holds, the findings are out of the score, the
