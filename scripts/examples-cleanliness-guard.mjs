@@ -33,7 +33,9 @@ function git(repoRoot, args) {
  */
 export function examplesStatus(repoRoot = REPO_ROOT) {
   return [
-    ...git(repoRoot, ['status', '--porcelain', '-z', '--untracked-files=all', '--', 'examples']),
+    ...git(repoRoot, ['status', '--porcelain', '-z', '--untracked-files=all', '--', 'examples']).filter(
+      (entry) => !entry.startsWith('!! '),
+    ),
     ...git(repoRoot, ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--', 'examples']).map(
       (file) => `!! ${file}`,
     ),
