@@ -471,7 +471,8 @@ that reads JSON Schemas completes the keys, check ids and severities, and marks 
 | `config.json` | `https://promptci.seriousgeese.dev/schemas/<version>/config.schema.json` | `https://promptci.seriousgeese.dev/schemas/config.schema.json` |
 | `custom-rules.json` | `https://promptci.seriousgeese.dev/schemas/<version>/custom-rules.schema.json` | `https://promptci.seriousgeese.dev/schemas/custom-rules.schema.json` |
 
-`<version>` is the `@promptci/cli` version, without a `v`. The versioned address matches the CLI you
+`<version>` is the `@promptci/cli` version, without a `v`. Releases 0.5.2 and earlier published
+neither schema, so use a later version or the latest address. The versioned address matches the CLI you
 have installed, so it never names a check that CLI does not know; the latest address follows new
 releases. The same files are attached to each GitHub release
 (`https://github.com/SeriousGeese/PromptCI/releases/download/v<version>/config.schema.json`, or

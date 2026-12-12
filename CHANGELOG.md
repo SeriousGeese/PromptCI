@@ -27,6 +27,16 @@ into the GitHub release notes when you publish, then move them under that versio
   findings change once. `@promptci/core` exports `earlierFingerprints`, and `PromptCiIssue` gains
   the optional `fingerprintKeySupersedesContent`. See
   [Docs/cli-reference.md](Docs/cli-reference.md#size-findings-keep-their-fingerprint-when-the-size-changes).
+- **JSON Schemas for `.promptci/config.json` and `.promptci/custom-rules.json` (#461).**
+  `config.schema.json` and `custom-rules.schema.json` are generated from the rule registry and the
+  lists the loaders check against, with check ids and severities as enums. They ship in
+  `@promptci/cli` (`dist/`) and are attached to each GitHub release; their `$id` names the CLI
+  release. `promptci init` now writes a `$schema` line first in the config it creates, and
+  `promptci doctor` suggests one for a config without it. PromptCI ignores the line. The schemas
+  mark a key PromptCI does not read (a misspelt top-level key), which a scan still ignores.
+  Releases 0.5.2 and earlier have neither schema, so a versioned address names a later release.
+  [Docs/cli-reference.md](Docs/cli-reference.md#schemas-for-configjson-and-custom-rulesjson) lists
+  the addresses.
 
 ## 0.5.2
 
@@ -118,15 +128,6 @@ entries before upgrading a pipeline. No supported export of `@promptci/core` was
   '--fail-on <severity>' argument 'blocker' is invalid. Allowed choices are info, warning, high,
   critical.` where it used to read `Error: invalid --fail-on value "blocker". Must be one of: info,
   warning, high, critical`. A script that matches on the old text needs updating.
-- **JSON Schemas for `.promptci/config.json` and `.promptci/custom-rules.json` (#461).**
-  `config.schema.json` and `custom-rules.schema.json` are generated from the rule registry and the
-  lists the loaders check against, with check ids and severities as enums. They ship in
-  `@promptci/cli` (`dist/`) and are attached to each GitHub release; their `$id` names the CLI
-  release. `promptci init` now writes a `$schema` line first in the config it creates, and
-  `promptci doctor` suggests one for a config without it. PromptCI ignores the line. The schemas
-  mark a key PromptCI does not read (a misspelt top-level key), which a scan still ignores.
-  [Docs/cli-reference.md](Docs/cli-reference.md#schemas-for-configjson-and-custom-rulesjson) lists
-  the addresses.
 - **`report.schema.json`: a JSON Schema for the JSON report (#462).** Generated from the
   `ScanReportJson` type and checked against it by test, shipped in both npm packages
   (`dist/report.schema.json`; `@promptci/core/report.schema.json` resolves to it) and attached to
