@@ -23,10 +23,14 @@ that gives a rule. Scored findings judged right on the labelled sets, 0.5.1 to 0
 repositories labelled after this work and not used for it, 67% are right (142 of 213). Health scores
 rise on repositories that had the removed findings.
 
-The GitHub Action now annotates pull requests and writes a job summary by default, and
-`scan --output` moves the JSON report. Read those two entries before upgrading a pipeline. No
-supported export of `@promptci/core` was removed.
+The GitHub Action now annotates pull requests and writes a job summary by default,
+`scan --output` moves the JSON report, and Node.js 22.12 or later is required. Read those three
+entries before upgrading a pipeline. No supported export of `@promptci/core` was removed.
 
+- **Node.js 22.12 or later.** `engines.node` in `@promptci/cli` and `@promptci/core` is now
+  `>=22.12`, and `promptci doctor` checks the minor version too. `@promptci/core` loads its built-in
+  data tables as JSON modules (#463), which Node 22.0 to 22.11 accept only with an
+  `ExperimentalWarning` on stderr. The bundled CLI is not affected, but follows the same floor.
 - **Annotations and a job summary in GitHub Actions (#468).** `scan` and `review-diff` take
   `--github-annotations`, which marks findings on their file and line, and `--github-summary`, which
   adds the score, the findings and the top fixes to the run's summary page (for `review-diff`, the

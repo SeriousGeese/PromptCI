@@ -5,7 +5,7 @@ mergeable change looks like.
 
 ## Setup
 
-Requirements: Node.js 22 or newer. The package manager release is pinned in the
+Requirements: Node.js 22.12 or newer. The package manager release is pinned in the
 `packageManager` field of `package.json`; `corepack enable` picks it up automatically.
 
 ```bash

@@ -17,7 +17,7 @@
     "./report.schema.json": "./dist/report.schema.json"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12"
   },
   "publishConfig": {
     "access": "public"

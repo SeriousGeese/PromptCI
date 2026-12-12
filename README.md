@@ -54,7 +54,7 @@ run. See [How PromptCI compares](Docs/comparison.md) for a dated, sourced compar
 
 ## Quickstart
 
-Requires Node.js 22+.
+Requires Node.js 22.12+.
 
 For a 10-second read on your repo, run the CLI with no arguments (same as `promptci score`).
 It needs no account, makes no network calls, and writes no files:

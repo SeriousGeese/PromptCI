@@ -61,8 +61,8 @@ body:
     id: env
     attributes:
       label: Environment
-      description: OS, Node version, pnpm version. PromptCI targets Node 22+ and pnpm 9+.
-      placeholder: "macOS 15.3, Node 22.11.0, pnpm 9.15.9"
+      description: OS, Node version, pnpm version. PromptCI targets Node 22.12+ and pnpm 9+.
+      placeholder: "macOS 15.3, Node 22.12.0, pnpm 9.15.9"
     validations:
       required: true
 
