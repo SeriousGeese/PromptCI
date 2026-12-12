@@ -14,6 +14,24 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Add your own entries to built-in data tables: `dataTables` in `.promptci/config.json` (#464).**
+  Six tables take entries: `deprecated-packages`, `old-version-patterns`, `vague-phrases`,
+  `secret-shapes`, `destructive-commands` and `competing-technologies`. Entries are add-only: a
+  built-in entry cannot be removed or changed. They are validated with the shape rules of the
+  built-in tables, and an unknown table, a malformed entry, a key a built-in entry already uses or
+  a pattern that does not compile is an error naming it. A finding from an added entry says so in
+  its evidence. `config.schema.json` describes the tables and their entry fields. Library callers
+  pass the same object as `ScanInput.dataTables`; the entries belong to that one scan. Without
+  `dataTables` a scan reports what it did in 0.5.2 and earlier. See
+  [Docs/cli-reference.md](Docs/cli-reference.md#datatables-config-key).
+- **The badge shows ignored checks (#466).** With checks turned off or deferred (#491) in
+  `.promptci/config.json`, the badge message reads `92/100 (6 ignored)`, counting the checks that
+  would otherwise apply to the detected agents. When a check is turned off, deferred or given a
+  severity, the label side turns Shields' `blue`; the right side stays the score band. The Markdown
+  snippet `promptci badge` prints carries a hover title with the counts (checks run, ignored,
+  overridden). With no `checks` key, and for a report without a `checks` block, the badge JSON is
+  unchanged.
+
 ## 0.5.3
 
 Restores findings 0.5.2 lost: rules such as "Always indent with tabs" and "Write idiomatic Go code"
@@ -92,16 +110,6 @@ Node.js 22.12 or later is required. No supported export of `@promptci/core` was 
     `formatDaysLeft`, `MAX_DEFERRAL_DAYS` and `DEFERRAL_NOTICE_DAYS`. `parseCheckOverrides` takes an
     optional scan date, and `applyCheckOverrides` treats a security check's severity as a floor. See
     [Docs/cli-reference.md](Docs/cli-reference.md#security-checks-and-deferral).
-- **Add your own entries to built-in data tables: `dataTables` in `.promptci/config.json` (#464).**
-  Six tables take entries: `deprecated-packages`, `old-version-patterns`, `vague-phrases`,
-  `secret-shapes`, `destructive-commands` and `competing-technologies`. Entries are add-only: a
-  built-in entry cannot be removed or changed. They are validated with the shape rules of the
-  built-in tables, and an unknown table, a malformed entry, a key a built-in entry already uses or
-  a pattern that does not compile is an error naming it. A finding from an added entry says so in
-  its evidence. `config.schema.json` describes the tables and their entry fields. Library callers
-  pass the same object as `ScanInput.dataTables`; the entries belong to that one scan. Without
-  `dataTables` a scan reports what it did in 0.5.2 and earlier. See
-  [Docs/cli-reference.md](Docs/cli-reference.md#datatables-config-key).
 - **Node.js 22.12 or later.** `engines.node` in `@promptci/cli` and `@promptci/core` is now
   `>=22.12`, and `promptci doctor` checks the minor version too. `@promptci/core` loads its built-in
   data tables as JSON modules (#463), which Node 22.0 to 22.11 accept only with an
@@ -150,13 +158,6 @@ Node.js 22.12 or later is required. No supported export of `@promptci/core` was 
   `ScanReportJson` no longer declares `newIssues` and `baselinedIssues`: `generateJsonReport` never
   wrote them, so they were always `undefined` on a parsed report. Read them from the `ScanReport`
   that `scan` returns.
-- **The badge shows ignored checks (#466).** With checks turned off or deferred (#491) in
-  `.promptci/config.json`, the badge message reads `92/100 (6 ignored)`, counting the checks that
-  would otherwise apply to the detected agents. When a check is turned off, deferred or given a
-  severity, the label side turns Shields' `blue`; the right side stays the score band. The Markdown
-  snippet `promptci badge` prints carries a hover title with the counts (checks run, ignored,
-  overridden). With no `checks` key, and for a report without a `checks` block, the badge JSON is
-  unchanged.
 
 ## 0.5.2
 
