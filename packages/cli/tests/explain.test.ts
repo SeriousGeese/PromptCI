@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { RULE_REGISTRY } from '@promptci/core';
 import { explainCheck, formatExplanation } from '../src/commands/explain.js';
+import weights from '../../../benchmarks/precision/weights-v0.5.1.json' with { type: 'json' };
+import { PRECISION_SOURCE, TRAIN_PRECISION } from '../src/commands/explain.js';
 
 describe('explainCheck', () => {
   it('explains every registry entry', () => {
@@ -20,9 +22,8 @@ describe('explainCheck', () => {
     expect(custom.findingId).toBe('custom:require-license');
   });
 
-  it('suggests the closest check for an unknown id, including a finding-shaped typo', () => {
+  it('suggests the closest check for an unknown id', () => {
     expect(() => explainCheck('vauge')).toThrow('did you mean "vague"');
-    expect(() => explainCheck('vauge-0123456789ab')).toThrow('did you mean "vague"');
   });
 
   it('includes only committed train precision with at least five judged findings', () => {
@@ -30,9 +31,19 @@ describe('explainCheck', () => {
       right: 1,
       judged: 19,
       percent: 5.3,
-      source: 'v0.5.1 train sets',
+      source: 'v0.5.1 (4ff1632), train sets',
     });
     expect(explainCheck('skill-supply-chain-remote-eval')).not.toHaveProperty('precision');
+  });
+
+  it('keeps its embedded precision table aligned with the committed train weights', () => {
+    const expected = Object.fromEntries(
+      Object.entries(weights.checks)
+        .filter(([, [, judged]]) => judged >= weights.minJudged)
+        .map(([id, [right, judged]]) => [id, { right, judged }]),
+    );
+    expect(TRAIN_PRECISION).toEqual(expected);
+    expect(PRECISION_SOURCE).toBe(weights.source);
   });
 
   it('uses deferral guidance for security checks and off for other checks', () => {
@@ -47,6 +58,8 @@ describe('explainCheck', () => {
   it('formats the same stable JSON data consistently', () => {
     const explanation = explainCheck('vague');
     expect(JSON.stringify(explanation, null, 2)).toBe(JSON.stringify(explainCheck('vague'), null, 2));
-    expect(formatExplanation(explanation)).toContain('Measured precision: 5.3% (1/19 judged; v0.5.1 train sets)');
+    expect(formatExplanation(explanation)).toContain(
+      'Measured precision: 5.3% (1/19 judged; v0.5.1 (4ff1632), train sets)',
+    );
   });
 });

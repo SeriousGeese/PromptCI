@@ -298,6 +298,7 @@ value selectTopFixes
 value splitDeferredFindings
 value splitReferenceDocs
 value subsetImportCaveat
+value suggestCheckId
 value summarizeChecks
 value writeReport
 value writeTargetWithinRoot

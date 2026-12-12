@@ -12,6 +12,7 @@ import {
   isActionPinEnabled,
   parseCheckOverrides,
   resolveChecks,
+  suggestCheckId,
   summarizeChecks,
 } from '../src/check-overrides.js';
 import { scan } from '../src/scan.js';
@@ -95,6 +96,14 @@ describe('parseCheckOverrides', () => {
     expect(() => parseCheckOverrides({ nope: 'off' }, '.promptci/config.json: checks')).toThrow(
       /^\.promptci\/config\.json: checks has an unknown check id "nope"/,
     );
+  });
+});
+
+describe('suggestCheckId', () => {
+  it('resolves findings and suggests close check ids', () => {
+    expect(suggestCheckId('vague-0123456789ab')).toBe('vague');
+    expect(suggestCheckId('vauge')).toBe('vague');
+    expect(suggestCheckId('no-such-check-at-all')).toBeUndefined();
   });
 });
 

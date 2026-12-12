@@ -141,7 +141,7 @@ export * from './provenance/index.js';
 // default severity, scoring and agents.
 export { RULE_REGISTRY, SUPPRESSION_DETECTOR_ID, findRule, matchingRules, rulesForDetector } from './rule-registry.js';
 export type { RuleEntry, RuleIdForm, RuleScoring } from './rule-registry.js';
-export { parseCheckOverrides, applyCheckOverrides, resolveChecks, summarizeChecks, isActionPinEnabled } from './check-overrides.js';
+export { parseCheckOverrides, suggestCheckId, applyCheckOverrides, resolveChecks, summarizeChecks, isActionPinEnabled } from './check-overrides.js';
 export type { CheckState, ResolvedCheck, ResolveChecksInput } from './check-overrides.js';
 // #491: time-boxed deferral of a check, judged against a scan date the caller passes.
 export {

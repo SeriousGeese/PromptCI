@@ -1,4 +1,4 @@
-import { findRule, parseCheckOverrides, RULE_REGISTRY } from '@promptci/core';
+import { findRule, RULE_REGISTRY, suggestCheckId } from '@promptci/core';
 import type { RuleEntry } from '@promptci/core';
 
 type MeasuredPrecision = {
@@ -8,7 +8,7 @@ type MeasuredPrecision = {
 
 // These are the committed v0.5.1 train-set counts. Omit checks below the
 // benchmark's minJudged threshold (5); holdout labels are never used.
-const TRAIN_PRECISION: Readonly<Record<string, MeasuredPrecision>> = {
+export const TRAIN_PRECISION: Readonly<Record<string, MeasuredPrecision>> = {
   'agent-practice': { right: 10, judged: 25 },
   'ai-config-mcp-unpinned-launch': { right: 5, judged: 5 },
   'ai-config-skill-dead-ref': { right: 1, judged: 32 },
@@ -30,7 +30,7 @@ const TRAIN_PRECISION: Readonly<Record<string, MeasuredPrecision>> = {
   vague: { right: 1, judged: 19 },
 };
 
-const PRECISION_SOURCE = 'v0.5.1 train sets';
+export const PRECISION_SOURCE = 'v0.5.1 (4ff1632), train sets';
 export type CheckExplanation = {
   checkId: string;
   findingId?: string;
@@ -71,25 +71,10 @@ function disableConfiguration(
   };
 }
 
-function suggestedCheckId(input: string): string | undefined {
-  const base = input.includes(':')
-    ? input.slice(0, input.indexOf(':'))
-    : input.replace(/-[0-9a-f]{12}$/i, '');
-  for (const candidate of base === input ? [input] : [input, base]) {
-    try {
-      parseCheckOverrides({ [candidate]: 'off' }, 'explain');
-    } catch (err) {
-      const suggestion = /\(did you mean "([^"]+)"\?\)/.exec(err instanceof Error ? err.message : '');
-      if (suggestion?.[1]) return suggestion[1];
-    }
-  }
-  return undefined;
-}
-
 export function explainCheck(input: string): CheckExplanation {
   const rule = RULE_REGISTRY.find((entry) => entry.id === input) ?? findRule(input);
   if (!rule) {
-    const suggestion = suggestedCheckId(input);
+    const suggestion = suggestCheckId(input);
     throw new Error(
       `Unknown check or finding id ${JSON.stringify(input)}${suggestion ? ` (did you mean "${suggestion}"?)` : ''}`,
     );
