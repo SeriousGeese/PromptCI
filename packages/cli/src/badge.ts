@@ -13,6 +13,7 @@
  */
 
 import { scoreLabel } from '@promptci/core';
+import type { BadgeCheckCounts } from './badge-checks.mjs';
 
 /** The JSON document shields.io's endpoint badge reads (schemaVersion 1). */
 export type ShieldsBadge = {
@@ -20,6 +21,7 @@ export type ShieldsBadge = {
   label: string;
   message: string;
   color: string;
+  labelColor?: string;
 };
 
 export const BADGE_LABEL = 'instruction health';
@@ -42,7 +44,11 @@ export function badgeColor(score: number): string {
 }
 
 /** Build the endpoint JSON for a 0–100 health score. */
-export function buildBadge(score: number, label: string = BADGE_LABEL): ShieldsBadge {
+export function buildBadge(
+  score: number,
+  label: string = BADGE_LABEL,
+  checks?: BadgeCheckCounts,
+): ShieldsBadge {
   if (!Number.isFinite(score)) {
     throw new Error(`Health score must be a finite number, got ${String(score)}.`);
   }
@@ -50,8 +56,9 @@ export function buildBadge(score: number, label: string = BADGE_LABEL): ShieldsB
   return {
     schemaVersion: 1,
     label,
-    message: `${clamped}/100`,
+    message: `${clamped}/100${checks && checks.ignored > 0 ? ` (${checks.ignored} ignored)` : ''}`,
     color: badgeColor(clamped),
+    ...(checks?.modified ? { labelColor: 'blue' } : {}),
   };
 }
 
@@ -61,12 +68,15 @@ export function buildBadge(score: number, label: string = BADGE_LABEL): ShieldsB
  * image alt text, so `[`, `]` and `\` are backslash-escaped to keep a label
  * like `a]b` from closing the link text early.
  */
-export function badgeMarkdown(label: string, badgePath: string): string {
+export function badgeMarkdown(label: string, badgePath: string, checks?: BadgeCheckCounts): string {
   const alt = label.replace(/[\\[\]]/g, (c) => `\\${c}`);
+  const title = checks
+    ? ` "Checks run: ${checks.run}; ignored: ${checks.ignored}; overridden: ${checks.overridden}"`
+    : '';
   // Placeholders stay literal (not %3C-encoded) so they are easy to spot and replace.
   const raw =
     'https%3A%2F%2Fraw.githubusercontent.com%2F<owner>%2F<repo>%2F<branch>%2F' + encodeURIComponent(badgePath);
-  return `[![${alt}](https://img.shields.io/endpoint?url=${raw})](https://github.com/SeriousGeese/PromptCI)`;
+  return `[![${alt}](https://img.shields.io/endpoint?url=${raw}${title})](https://github.com/SeriousGeese/PromptCI)`;
 }
 
 /**

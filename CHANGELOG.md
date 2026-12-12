@@ -140,6 +140,13 @@ into the GitHub release notes when you publish, then move them under that versio
   `ScanReportJson` no longer declares `newIssues` and `baselinedIssues`: `generateJsonReport` never
   wrote them, so they were always `undefined` on a parsed report. Read them from the `ScanReport`
   that `scan` returns.
+- **The badge shows ignored checks (#466).** With checks turned off or deferred (#491) in
+  `.promptci/config.json`, the badge message reads `92/100 (6 ignored)`, counting the checks that
+  would otherwise apply to the detected agents. When a check is turned off, deferred or given a
+  severity, the label side turns Shields' `blue`; the right side stays the score band. The Markdown
+  snippet `promptci badge` prints carries a hover title with the counts (checks run, ignored,
+  overridden). With no `checks` key, and for a report without a `checks` block, the badge JSON is
+  unchanged.
 
 ## 0.5.2
 

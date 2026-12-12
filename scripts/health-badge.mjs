@@ -7,13 +7,13 @@
 // report is fresh; CI regenerates it after the self-scan and fails if the
 // committed copy is stale.
 //
-// Kept deterministic and dependency-free: no network, no clock in the output.
-// colorFor mirrors scoreLabel in packages/core/src/report.ts; the two are locked
-// together by packages/cli/tests/health-badge.test.ts, which imports both and
-// fails if the bands drift.
+// Kept deterministic: no network or clock in the output. colorFor mirrors
+// scoreLabel in packages/core/src/report.ts; the test locks their bands and the
+// badge output to the CLI.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { summarizeBadgeChecks } from '../packages/cli/src/badge-checks.mjs';
 
 /** Shields.io named colour for a health score, banded like report.ts scoreLabel. */
 export function colorFor(score) {
@@ -24,12 +24,14 @@ export function colorFor(score) {
 }
 
 /** Build the Shields.io endpoint JSON object for a numeric health score. */
-export function buildBadge(score) {
+export function buildBadge(score, reportChecks) {
+  const checks = reportChecks ? summarizeBadgeChecks(reportChecks) : undefined;
   return {
     schemaVersion: 1,
     label: 'instruction health',
-    message: `${score}/100`,
+    message: `${score}/100${checks && checks.ignored > 0 ? ` (${checks.ignored} ignored)` : ''}`,
     color: colorFor(score),
+    ...(checks?.modified ? { labelColor: 'blue' } : {}),
   };
 }
 
@@ -63,8 +65,9 @@ function main() {
     process.exit(1);
   }
 
-  fs.writeFileSync(badgePath, JSON.stringify(buildBadge(score), null, 2) + '\n');
-  console.error(`health-badge: wrote ${path.relative(repoRoot, badgePath)} (${score}/100)`);
+  const badge = buildBadge(score, report.checks);
+  fs.writeFileSync(badgePath, JSON.stringify(badge, null, 2) + '\n');
+  console.error(`health-badge: wrote ${path.relative(repoRoot, badgePath)} (${badge.message})`);
 }
 
 // Run only when invoked directly (node scripts/health-badge.mjs), not when the

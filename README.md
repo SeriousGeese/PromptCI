@@ -215,8 +215,8 @@ See [Docs/cli-reference.md](Docs/cli-reference.md#sarif) for `--format sarif` an
 ## Health badge
 
 Show your instruction-health score in your README, like the badge at the top of this page.
-`promptci badge` scans and writes a Shields.io endpoint JSON (score only — no findings or file
-contents) to `.promptci/health-badge.json`:
+`promptci badge` scans and writes a Shields.io endpoint JSON (score and check counts only — no
+finding text, file names, or contents) to `.promptci/health-badge.json`:
 
 ```bash
 npx @promptci/cli badge
@@ -228,6 +228,12 @@ reference its raw URL, URL-encoded, from a Shields.io endpoint badge:
 ```markdown
 [![instruction health](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2F<owner>%2F<repo>%2F<branch>%2F.promptci%2Fhealth-badge.json)](https://github.com/SeriousGeese/PromptCI)
 ```
+
+When a report includes check settings, the JSON counts applicable checks turned off or deferred in the message
+and uses Shields' named `blue` label colour when checks are turned off, deferred or given a severity.
+Blue distinguishes a configuration change; the badge's right-hand `color` remains the score band.
+The Markdown snippet printed by the command includes a hover tooltip with checks run, ignored and
+overridden. Older reports without check settings keep the original badge JSON.
 
 The score is self-reported by your own scan; regenerate the file in CI to keep it current. See
 [Docs/cli-reference.md](Docs/cli-reference.md#badge-a-readme-health-badge) for the options.
