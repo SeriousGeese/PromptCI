@@ -89,12 +89,12 @@ const LEGITIMATE: Record<string, Exception> = {
  * stubs; a direct read is not), so each is its own PR measured with `pnpm bench:precision`.
  */
 const KNOWN_GAPS: Record<string, Exception> = {
-  // TODO(#441 follow-up): judge the scanned copilot instruction files, and ask isLinkedName.
+  // TODO(#520): judge the scanned copilot instruction files, and ask isLinkedName.
   'copilot-instructions-detector.ts': {
     allows: ['reads .aliasOf', 'uses readTextWithinRoot'],
     reason: 'reads `.github/instructions/*.instructions.md` from disk by path, and skips aliases by reading `aliasOf`.',
   },
-  // TODO(#441 follow-up): judge the scanned `.mdc` rule files.
+  // TODO(#520): judge the scanned `.mdc` rule files.
   'cursor-rules-detector.ts': {
     allows: ['uses readTextWithinRoot'],
     reason: 'reads `.cursor/rules/*.mdc` from disk by path instead of the scanned rule files.',
@@ -104,17 +104,17 @@ const KNOWN_GAPS: Record<string, Exception> = {
     allows: ['reads .realRelativePath'],
     reason: 'resolves references from the real directory of a link scanned under its own name (#411).',
   },
-  // TODO(#441 follow-up): take SKILL.md from the scan; the bundle walk itself can stay.
+  // TODO(#520): take SKILL.md from the scan; the bundle walk itself can stay.
   'skill-supply-chain.ts': {
     allows: ['imports node:fs'],
     reason: 'reads every file in a skill bundle by byte range under a per-scan budget (scripts and binaries, but SKILL.md too).',
   },
-  // TODO(#441 follow-up): judge the scanned SKILL.md files (context.onDemandFiles).
+  // TODO(#520): judge the scanned SKILL.md files (context.onDemandFiles).
   'skills-detector.ts': {
     allows: ['uses readTextWithinRoot'],
     reason: 'reads each SKILL.md from disk by path instead of the scanned skill files.',
   },
-  // TODO(#441 follow-up): judge the scanned subagent files (context.onDemandFiles).
+  // TODO(#520): judge the scanned subagent files (context.onDemandFiles).
   'subagents-detector.ts': {
     allows: ['uses readTextWithinRoot'],
     reason: 'reads `.claude/agents/*.md` from disk by path instead of the scanned agent files.',

@@ -247,11 +247,11 @@ until it is listed:
 
   | Module | What it reads itself | Follow-up |
   |---|---|---|
-  | `cursor-rules-detector.ts` | `.cursor/rules/*.mdc`, from disk by path | after #441 |
-  | `copilot-instructions-detector.ts` | `.github/instructions/*.instructions.md`, from disk by path; `aliasOf` | after #441 |
-  | `skills-detector.ts` | each `SKILL.md`, from disk by path | after #441 |
-  | `subagents-detector.ts` | `.claude/agents/*.md`, from disk by path | after #441 |
-  | `skill-supply-chain.ts` | every file in a skill bundle by byte range, `SKILL.md` too | after #441 |
+  | `cursor-rules-detector.ts` | `.cursor/rules/*.mdc`, from disk by path | #520 |
+  | `copilot-instructions-detector.ts` | `.github/instructions/*.instructions.md`, from disk by path; `aliasOf` | #520 |
+  | `skills-detector.ts` | each `SKILL.md`, from disk by path | #520 |
+  | `subagents-detector.ts` | `.claude/agents/*.md`, from disk by path | #520 |
+  | `skill-supply-chain.ts` | every file in a skill bundle by byte range, `SKILL.md` too | #520 |
   | `dead-references.ts` | `realRelativePath`, for a link scanned under its own name | #411 |
 
   A scanned file is size-capped, filtered by `exclude` and read through link stubs, and a direct
