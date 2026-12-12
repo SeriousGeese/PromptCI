@@ -229,8 +229,8 @@ reference its raw URL, URL-encoded, from a Shields.io endpoint badge:
 [![instruction health](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2F<owner>%2F<repo>%2F<branch>%2F.promptci%2Fhealth-badge.json)](https://github.com/SeriousGeese/PromptCI)
 ```
 
-When a report includes check settings, the JSON notes applicable disabled checks in the message
-and uses Shields' named `blue` label colour when checks are disabled or severities overridden.
+When a report includes check settings, the JSON counts applicable checks turned off or deferred in the message
+and uses Shields' named `blue` label colour when checks are turned off, deferred or given a severity.
 Blue distinguishes a configuration change; the badge's right-hand `color` remains the score band.
 The Markdown snippet printed by the command includes a hover tooltip with checks run, ignored and
 overridden. Older reports without check settings keep the original badge JSON.

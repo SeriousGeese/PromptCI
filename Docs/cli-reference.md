@@ -294,8 +294,8 @@ contents.
 The colour follows the report's score bands: `brightgreen` (90+, Healthy), `yellowgreen`
 (70–89, Fair), `orange` (50–69, Needs attention), `red` (below 50).
 
-When the report has a `checks` block, applicable disabled checks are appended to the message, for
-example `"92/100 (6 ignored)"`. The optional `labelColor` is `blue` when checks are disabled or
+When the report has a `checks` block, applicable checks turned off or deferred are counted in the message, for
+example `"92/100 (6 ignored)"`. The optional `labelColor` is `blue` when checks are turned off, deferred or
 severities overridden. Shields' named `blue` distinguishes a configuration change;
 `color` remains the score-band colour. The printed Markdown snippet adds a hover title such as
 `"Checks run: 42; ignored: 6; overridden: 2"`. A report without `checks`

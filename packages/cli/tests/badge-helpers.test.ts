@@ -45,6 +45,22 @@ describe('badge helpers', () => {
     });
   });
 
+  it('counts deferred checks (#491) as ignored, once each, and not lapsed ones', () => {
+    const checks = summarizeBadgeChecks({
+      detectedAgents: ['claude-code'],
+      applicable: 12,
+      disabled: ['stale'],
+      overridden: [],
+      // `stale` both off and deferred still counts once; a Cursor-only check does not apply.
+      deferred: [{ id: 'agent-permissions-claude-bypass-mode' }, { id: 'stale' }, { id: 'ai-config-cursor-dead-glob' }],
+    });
+    expect(checks).toEqual({ run: 12, ignored: 2, overridden: 0, modified: true });
+
+    // A report whose only deferral has lapsed carries no `deferred` entries: nothing is ignored.
+    const lapsedOnly = summarizeBadgeChecks({ detectedAgents: ['claude-code'], applicable: 12, disabled: [], overridden: [] });
+    expect(lapsedOnly).toEqual({ run: 12, ignored: 0, overridden: 0, modified: false });
+  });
+
   it('colours by the report score bands', () => {
     expect(badgeColor(100)).toBe('brightgreen');
     expect(badgeColor(90)).toBe('brightgreen');

@@ -55,7 +55,13 @@ function isBadgeCheckInput(value: unknown): value is BadgeCheckInput {
     checks.detectedAgents.every((agent) => typeof agent === 'string') &&
     Array.isArray(checks.disabled) &&
     checks.disabled.every((id) => typeof id === 'string') &&
-    Array.isArray(checks.overridden)
+    Array.isArray(checks.overridden) &&
+    // #491: present only when a check is deferred; each entry names its check.
+    (checks.deferred === undefined ||
+      (Array.isArray(checks.deferred) &&
+        checks.deferred.every(
+          (entry) => typeof entry === 'object' && entry !== null && typeof (entry as { id?: unknown }).id === 'string',
+        )))
   );
 }
 
