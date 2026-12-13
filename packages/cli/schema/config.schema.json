@@ -1014,6 +1014,17 @@
             }
           ]
         },
+        "ai-config-skill-large-body": {
+          "description": "Skill body is larger than the Agent Skills specification recommends. Default severity: info.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
         "ai-config-skill-overlap": {
           "description": "Several skills share the same trigger description. Default severity: info.",
           "anyOf": [

@@ -120,6 +120,27 @@ into the GitHub release notes when you publish, then move them under that versio
   hand-built context that lists skills in `aiConfig.skills` but carries no scanned files gets no
   skill findings.
 
+- **A file where a skills directory is expected no longer hides every skill.** When `.agents/skills`
+  (or any other fixed skills directory) was a plain file, skill discovery failed as a whole and
+  the scan reported no skills at all. That is the state of a repository that links
+  `.agents/skills` to a shared `skills/` folder, on a checkout without symlink support (git's
+  default on Windows). The other skills are now found; the link file itself is still not read.
+
+- **Skills in each tool's own directory are read.** Skill discovery now also covers
+  `.gemini/skills/`, `.cline/skills/`, `.cursor/skills/`, `.codex/skills/` and `.opencode/skills/`
+  at the repository root, the project skill locations the Gemini CLI, Cline, Cursor and OpenCode
+  documentation names. Skills there get the frontmatter, description, bundled-file and
+  supply-chain checks, so a repository that uses them may report new findings. Descriptions of
+  `.gemini/skills` skills now count toward Gemini CLI's always-loaded listing, as the load model
+  already described, so a Gemini CLI context total may rise; descriptions in the other four
+  directories are not yet counted toward any agent's listing. The commit-hook `files:` pattern in
+  `.pre-commit-hooks.yaml` now includes all five.
+
+- **New hint: a skill body over the recommended size (`ai-config-skill-large-body`).** A SKILL.md
+  whose body is over about 5,000 tokens or 500 lines, the two sizes the Agent Skills specification
+  recommends staying under, is reported as an unscored info hint that suggests moving reference
+  material into linked files. Fixtures: `examples/fixture-skill-large-body` and its clean twin.
+
 - **The load-model boundary test covers every detector (#441).** No change to scan results. For
   contributors: `load-model-boundary-410.test.ts` checked only the four detectors #410 moved onto
   the load model. It now reads the list of detectors from `detectors.ts`, framework packs included,
