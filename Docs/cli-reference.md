@@ -520,7 +520,7 @@ releases. The same files are attached to each GitHub release
   works in the repository; it adds to the built-in list:
 
   ```json
-  "json.schemaDownload.trustedDomains": { "https://promptci.seriousgeese.dev/": true }
+  "json.schemaDownload.trustedDomains": ["https://promptci.seriousgeese.dev"]
   ```
 
 - `promptci init` writes the versioned `$schema` line into the config it creates. `promptci doctor`
