@@ -47,6 +47,7 @@ const MIGRATED = [
   'rule-activation-detector.ts',
   'security-pack.ts',
   'stale-instructions.ts',
+  'subagents-detector.ts',
   'vague-guidance.ts',
   'windsurf-detector.ts',
   'within-section-dedup.ts',
@@ -109,11 +110,6 @@ const KNOWN_GAPS: Record<string, Exception> = {
   'skills-detector.ts': {
     allows: ['uses readTextWithinRoot'],
     reason: 'reads each SKILL.md from disk by path instead of the scanned skill files.',
-  },
-  // TODO(#520): judge the scanned subagent files (context.onDemandFiles).
-  'subagents-detector.ts': {
-    allows: ['uses readTextWithinRoot'],
-    reason: 'reads `.claude/agents/*.md` from disk by path instead of the scanned agent files.',
   },
 };
 

@@ -252,13 +252,16 @@ until it is listed:
   |---|---|---|
   | `copilot-instructions-detector.ts` | `.github/instructions/*.instructions.md`, from disk by path; `aliasOf` | #520 |
   | `skills-detector.ts` | each `SKILL.md`, from disk by path | #520 |
-  | `subagents-detector.ts` | `.claude/agents/*.md`, from disk by path | #520 |
   | `skill-supply-chain.ts` | every file in a skill bundle by byte range, `SKILL.md` too | #520 |
   | `dead-references.ts` | `realRelativePath`, for a link scanned under its own name | #411 |
 
   A scanned file is size-capped, filtered by `exclude` and read through link stubs, and a direct
   read is none of these, so each move can change finding ids and is its own PR, measured with
   `pnpm bench:precision`.
+
+  `subagents-detector.ts` left this table in #520: it judges the scan's files of type `agent`
+  (`context.onDemandFiles`). A linked agent file is now judged as the file it points at, under
+  the link's name, and a second name for a scanned file is an alias, judged once.
 
 An exception allows the lookups it names and no others, and the test fails when a listed
 exception no longer has them, so the module moves to `MIGRATED`. #412 can add its detectors when
