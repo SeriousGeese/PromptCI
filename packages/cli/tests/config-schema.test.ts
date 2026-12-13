@@ -142,6 +142,12 @@ describe('the committed schemas are generated from source', () => {
     ]);
   });
 
+  it('publish.yml attaches every schema the script knows (#465: the site serves them by these names)', () => {
+    const workflow = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/publish.yml'), 'utf8');
+    const attached = /^\s*SCHEMA_ASSETS:\s*(.+?)\s*$/m.exec(workflow)?.[1]?.split(/\s+/);
+    expect(attached).toEqual(SCHEMAS.map((s: { asset: string }) => s.asset));
+  });
+
   it('check ids are the registry ids, each completed by an editor as its own property', () => {
     const checks = (configSchema.properties as Record<string, JsonSchema>).checks!;
     expect(Object.keys(checks.properties as JsonSchema)).toEqual(RULE_REGISTRY.map((rule) => rule.id));
