@@ -514,6 +514,15 @@ releases. The same files are attached to each GitHub release
 `releases/latest/download/` for the newest) and ship in the npm package
 (`node_modules/@promptci/cli/dist/config.schema.json` and `custom-rules.schema.json`).
 
+- **VS Code needs the address trusted once.** It loads schemas only from the domains in its
+  `json.schemaDownload.trustedDomains` setting, and otherwise warns "Unable to load schema" on the
+  `$schema` line. Add this to your user settings, or to `.vscode/settings.json` for everyone who
+  works in the repository; it adds to the built-in list:
+
+  ```json
+  "json.schemaDownload.trustedDomains": ["https://promptci.seriousgeese.dev"]
+  ```
+
 - `promptci init` writes the versioned `$schema` line into the config it creates. `promptci doctor`
   suggests the line for a config that has none.
 - PromptCI ignores `$schema`: it makes no network request for it and a scan is the same with or

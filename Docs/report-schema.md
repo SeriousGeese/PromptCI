@@ -10,14 +10,16 @@ know which fields exist and what they hold.
 
 | Source | Location |
 | --- | --- |
+| Site, one release | `https://promptci.seriousgeese.dev/schemas/<version>/report.schema.json` |
+| Site, latest release | `https://promptci.seriousgeese.dev/schemas/report.schema.json` |
 | GitHub release asset, one release | `https://github.com/SeriousGeese/PromptCI/releases/download/v<version>/report.schema.json` |
 | GitHub release asset, latest release | `https://github.com/SeriousGeese/PromptCI/releases/latest/download/report.schema.json` |
 | `@promptci/cli` on npm | `node_modules/@promptci/cli/dist/report.schema.json` |
 | `@promptci/core` on npm | `node_modules/@promptci/core/dist/report.schema.json`, also importable as `@promptci/core/report.schema.json` |
 
-The schema is named by CLI release. Its `$id` is
-`https://promptci.seriousgeese.dev/schemas/<version>/report.schema.json`, where `<version>` is the
-`@promptci/cli` version it shipped with. The copy in the repository,
+The schema is named by CLI release. Its `$id` is the site's one-release address, where `<version>`
+is the `@promptci/cli` version it shipped with, without a `v`. Releases 0.5.2 and earlier published no
+schema. The copy in the repository,
 [packages/core/schema/report.schema.json](../packages/core/schema/report.schema.json), carries the
 unversioned `$id` and is stamped with the version when the packages are built.
 
