@@ -194,6 +194,15 @@ export const SCAN_IGNORE_DIRS: readonly string[] = [
 export const SKILL_GLOBS: readonly string[] = [
   '.claude/**/SKILL.md',
   '.agents/skills/**/SKILL.md',
+  // Each tool's own project skills directory, as its documentation names it:
+  // Gemini CLI (`.gemini/skills`), Cline (`.cline/skills`), Cursor
+  // (`.cursor/skills`, and `.codex/skills` for compatibility) and OpenCode
+  // (`.opencode/skills`). See provenance `ai-config-skills/tool-skill-directories`.
+  '.gemini/skills/**/SKILL.md',
+  '.cline/skills/**/SKILL.md',
+  '.cursor/skills/**/SKILL.md',
+  '.codex/skills/**/SKILL.md',
+  '.opencode/skills/**/SKILL.md',
   'skills/*/SKILL.md',
   'plugins/*/skills/*/SKILL.md',
 ];
@@ -238,6 +247,8 @@ export const DISCOVERY_IGNORE_DIRS: readonly string[] = [
  */
 export const SKILL_CONTAINER_DIRS: ReadonlySet<string> = new Set([
   '.', '.claude', '.agents', '.claude/skills', '.agents/skills', '.claude/plugins', 'skills', 'plugins',
+  '.gemini', '.cline', '.cursor', '.codex', '.opencode',
+  '.gemini/skills', '.cline/skills', '.cursor/skills', '.codex/skills', '.opencode/skills',
 ]);
 
 export function isSkillContainerDir(dir: string): boolean {

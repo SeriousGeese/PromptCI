@@ -58,6 +58,7 @@ import { RepoTree, errorCode, incompleteCheckIssue, isAbsoluteAnywhere } from '.
 import type { Lookup } from './repo-tree.js';
 import { forwardIndexOf } from './linear-text.js';
 import { UNSCORED_TAG } from './health-score.js';
+import { notInCheckoutReader, notInCheckoutReason } from './non-checkout-paths.js';
 import { PACKAGE_MANIFESTS, dirsWith, repoMapOf } from './repo-map.js';
 import { lineStructure } from './command-context.js';
 import type { LineStructure } from './command-context.js';
@@ -2040,6 +2041,8 @@ export function detectDeadReferences(
     // pcic-oonz: the file's own lines, so a rewrite can be confirmed
     // unambiguous on the line it would edit.
     const fileLineTexts = file.content.split(/\r?\n/);
+    // #436: what the text says about paths that are not part of this checkout, read on first need.
+    let notInCheckout: ReturnType<typeof notInCheckoutReader> | undefined;
 
     for (const { ref, evidence, line, kind, codeSpan, linkRaw, inCodeContext, importLine, atRef, alternatives, sentencePaths } of refs) {
       // BUG-009: Skip obvious placeholder/example filenames (foo.ts, bar.go, etc.)
@@ -2128,6 +2131,18 @@ export function detectDeadReferences(
         alternatives?.some((alt) => judgeReference(alt, 'file', false, fileDir, ctx!) === null)
       ) {
         continue;
+      }
+      // #436: a code span the text describes as output, as another repository's or an
+      // installed package's file, as a path inside an archive or a run-time folder, or as a
+      // config location a tool reads when the user creates it: not a claim that it is here.
+      if (confidence !== UNJUDGED && linkRaw === undefined && !atRef && importLine !== true && (codeSpan === true || kind === 'rootedPath')) {
+        notInCheckout ??= notInCheckoutReader(file.content, path.basename(tree.root));
+        const exists = (rel: string, asDir: boolean): boolean =>
+          [fileDir, tree.root].some((base) => {
+            const found = tree.lookup(path.resolve(base, rel));
+            return found.state === 'found' && (!asDir || found.isDir);
+          });
+        if (notInCheckoutReason(notInCheckout, line, ref, exists) !== undefined) continue;
       }
       if (confidence === UNJUDGED) {
         const evidenceText = `Not checked: ${evidence}`;

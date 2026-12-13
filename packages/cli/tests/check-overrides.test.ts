@@ -76,7 +76,7 @@ describe('loadConfig: checks', () => {
   it.each([
     ['a typo in a check id', { 'dead-refs': 'off' }, '.promptci/config.json: checks has an unknown check id "dead-refs" (did you mean "dead-ref"?)'],
     ['a finding id', { 'dead-ref-482cc449fd44': 'off' }, 'unknown check id "dead-ref-482cc449fd44": that is a finding id, and its check id is "dead-ref"'],
-    ['a bad setting', { vague: true }, '.promptci/config.json: checks["vague"] must be "off" or'],
+    ['a bad setting', { vague: true }, '.promptci/config.json: checks["vague"] must be "off", { "severity"'],
     ['a bad severity', { vague: { severity: 'low' } }, '.promptci/config.json: checks["vague"].severity must be one of: info, warning, high, critical'],
     ['a non-object', [], '.promptci/config.json: checks must be an object keyed by check id'],
   ])('rejects %s with an error naming it', async (_label, checks, message) => {
@@ -117,9 +117,10 @@ describe('promptci scan with checks', () => {
 
   it('--fail-on does not see a check that is off', async () => {
     const repo = await copyFixture('fixture-check-overrides-clean');
-    await expect(runScan({ scanPath: repo, failOn: 'warning' })).rejects.toThrow('process.exit(1)');
+    // The dead reference is a cross-reference hint, set aside unless asked for.
+    await expect(runScan({ scanPath: repo, failOn: 'warning', crossReferenceHints: true })).rejects.toThrow('process.exit(1)');
     await writeConfig(repo, { checks: { 'dead-ref': 'off' } });
-    await expect(runScan({ scanPath: repo, failOn: 'warning' })).resolves.toBeUndefined();
+    await expect(runScan({ scanPath: repo, failOn: 'warning', crossReferenceHints: true })).resolves.toBeUndefined();
   });
 
   it('lowering a severity lets a gate pass', async () => {

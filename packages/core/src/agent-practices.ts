@@ -109,6 +109,31 @@ const RUN_CHECKS_BEFORE_HANDOFF: TextMatcher = {
     }),
 };
 
+/** Checking a result: "verify", "confirm", "make sure", "ensure", "check that". A bare "check" is a noun too often. */
+const VERIFY_VERB_RE = /\b(?:verif(?:y|ies|ying)|validat(?:e|es|ing)|confirm(?:s|ing)?|ensur(?:e|es|ing)|mak(?:e|es|ing)\s+sure|double-?check(?:s|ing)?|check(?:s|ing)?\s+that)\b/i;
+/** A negated verification and the rest of its clause: "no need to verify the tests before pushing" is no rule to. */
+const NOT_VERIFY_CLAUSE_RE =
+  /\b(?:don(?:'|’)?t|do\s+not|never|no\s+need\s+to|needn(?:'|’)?t)\s+(?:\w+\s+)?(?:verif(?:y|ying)|validat(?:e|ing)|confirm(?:ing)?|ensur(?:e|ing)|mak(?:e|ing)\s+sure|double-?check(?:ing)?|check(?:ing)?\s+that)\b[^.;!?\n]*/gi;
+/** A check that has to pass: "all tests must pass", "the build should be green", "lint needs to be clean". */
+const MUST_PASS_RE =
+  /\b(?:lint(?:s|er|ers|ing)?|tests?|format(?:s|ter|ters|ting)?|type-?check(?:s|er|ing)?|build|checks|ci)\b[^.;!?\n]{0,40}?\b(?:must|should|need(?:s)?\s+to|ha(?:s|ve)\s+to)\s+(?:all\s+|still\s+)?(?:pass|be\s+(?:green|clean|passing))\b/i;
+
+/**
+ * #403: the same loop said without "run": a result checked before a hand-off
+ * ("Verify that the tests pass before committing", "Make sure lint is clean
+ * before you open a PR") or a check that has to pass before one ("All tests must
+ * pass before pushing"). A check (lint, tests, format, typecheck, build) is named
+ * on the line or in its list, so "verify your email before committing" does not count.
+ */
+const VERIFY_BEFORE_HANDOFF: TextMatcher = {
+  test: (text) =>
+    leadInUnits(text).some((unit) => {
+      if (!HANDOFF_RE.test(unit)) return false;
+      const affirmed = unit.replace(NOT_VERIFY_CLAUSE_RE, ' ');
+      return (VERIFY_VERB_RE.test(affirmed) && CHECK_WORD_RE.test(affirmed)) || MUST_PASS_RE.test(affirmed);
+    }),
+};
+
 interface PracticeCheck {
   id: string;
   title: string;
@@ -122,7 +147,8 @@ interface PracticeCheck {
    * logical change per PR"). They count wherever the practice is looked for in a
    * file, but never name a file as the SOURCE of the guidance in the per-file
    * checks, so recognising them clears a "not found" without raising a new
-   * per-file gap elsewhere.
+   * per-file gap elsewhere. #403: that includes the per-file "no behavioral
+   * guidance" check, which reads them in the file it judges and its load set.
    */
   phrasings?: TextMatcher[];
   recommendation: string;
@@ -162,7 +188,8 @@ const CHECKS: PracticeCheck[] = [
     ],
     // #389: "Before committing, run the formatter and linter"; "run these before
     // you open a pull request:" followed by a list of make/script targets.
-    phrasings: [RUN_CHECKS_BEFORE_HANDOFF],
+    // #403: "Verify that the tests pass before committing"; "All tests must pass before pushing".
+    phrasings: [RUN_CHECKS_BEFORE_HANDOFF, VERIFY_BEFORE_HANDOFF],
     recommendation:
       'Add an explicit rule such as: "Before saying done, run pnpm lint && pnpm typecheck && pnpm test && pnpm build. ' +
       'Work is not complete until all checks pass." Name every gate the repository has (lint, typecheck, tests) in that step, not the tests alone.',
@@ -290,6 +317,13 @@ const CHECKS: PracticeCheck[] = [
       /\bprefer\s+(?:smaller|small|focused|minimal|narrow)\b[\s,]*(?:(?:and\s+)?(?:focused|minimal|small|scoped)\b[\s,]*)?(?:diffs?|changes?|edits?|prs?|pull\s+requests?|commits?|patch(?:es)?|updates?)\b/i,
       /\bone\s+(?:logical\s+|focused\s+|single\s+)?(?:change|concern|fix)\s+per\s+(?:pr|pull\s+request|commit|patch|merge\s+request)\b/i,
       /\b(?:no|avoid|(?:don(?:'|’)?t|do\s+not|never)\s+(?:do|make))\s+(?:any\s+)?drive-?by\s+(?:changes?|edits?|fix(?:es)?|refactor\w*)\b/i,
+      // #403: the scope itself named. "Keep scope small"; "keep the scope of each PR narrow";
+      // "stay within the scope of the task"; "don't expand the scope"; "avoid scope creep".
+      // Only "scope" or "scope of ...", so "keep the scope list minimal" (OAuth scopes) does not count.
+      /\bkeep\s+(?:the\s+|your\s+)?scope\s+(?:of\s+[^.!?\n]{1,40}?\s+)?(?:as\s+)?(?:small|narrow|tight|minimal|focused|limited|contained)\b/i,
+      /\b(?:stay|stick|remain|keep)\s+(?:strictly\s+)?(?:with)?in\s+(?:the\s+)?scope\s+of\s+(?:the\s+|your\s+|this\s+|each\s+)?(?:task|issue|request|ticket|pr|pull\s+request|change)\b/i,
+      /\b(?:don(?:'|’)?t|do\s+not|never|avoid)\s+(?:expand|widen|broaden|grow|increas)\w*\s+(?:the\s+)?scope\b/i,
+      /\b(?:avoid|no|prevent|resist)\s+scope[-\s]creep\b/i,
       /\b(?:never|don(?:'|’)?t|do\s+not|avoid)\s+["'“‘]?(?:touch|chang|edit|modif|fix|refactor|includ|bundl|fold|mix|add|improv|drop|remov|delet|rewrit|reformat)\w*["'”’]?[^.!?\n]{0,80}\bunrelated\s+(?:to\s+[^.!?\n]{0,40}?\b(?:change|task|pr|pull\s+request|issue|fix)\b|changes?\b|code\b|edits?\b|fix(?:es)?\b|refactor\w*|files?\b)/i,
     ],
     recommendation:
@@ -1044,6 +1078,17 @@ export function detectAgentPractices(
   const hasBehavioralGuidance = (file: InstructionFile) =>
     matchesAny(stripChecklistLines(file.content), KEY_BEHAVIORAL_PATTERNS);
 
+  // #403: the file being judged, and the files read with it, also count for a plain-language
+  // form ("Keep scope small"). Such a form still names no file as the source of a gap elsewhere,
+  // so `hasBehavioralGuidance` stays the test for the file the finding points to. A plain-language
+  // form only ever removes a finding: a file it clears gets no per-rule finding in its place
+  // (see settledOnPlainLanguage).
+  const KEY_BEHAVIORAL_PHRASINGS = ['no-verification-loop', 'no-honesty-policy', 'no-scope-control', 'no-read-before-edit'].flatMap(
+    (id) => CHECKS.find((c) => c.id === id)!.phrasings ?? [],
+  );
+  const statesBehavioralGuidance = (file: InstructionFile) =>
+    hasBehavioralGuidance(file) || matchesAny(stripChecklistLines(file.content), KEY_BEHAVIORAL_PHRASINGS);
+
   // #410: a per-agent file is judged on what its agent holds with it (agentLoadSet), not alone.
   const loadSets = new Map<InstructionFile, AgentLoadSet | undefined>();
   const loadSetOf = (file: InstructionFile, target: BehaviorTarget): AgentLoadSet | undefined => {
@@ -1081,6 +1126,8 @@ export function detectAgentPractices(
    * something to add to a file that carries no rules.
    */
   const settledOnLoadSet = new Set<InstructionFile>();
+  /** #403: files whose only behavioral rules are plain-language forms. The per-check loop skips them too. */
+  const settledOnPlainLanguage = new Set<InstructionFile>();
 
   // AP4: files that already get the coarse "no behavioral guidance at all"
   // finding below. The per-check loop further down skips these — without
@@ -1099,8 +1146,8 @@ export function detectAgentPractices(
       const hint = prosePointerIssue(file, agentsFile, forwarding?.kind === 'prose' ? forwarding : undefined);
       if (!issues.some((i) => i.id === hint.id)) issues.push(hint);
     }
-    if (hasBehavioralGuidance(file)) {
-      // ── Duplication vs Forwarding Check ────────────────────────────────────
+    if (statesBehavioralGuidance(file)) {
+      if (!hasBehavioralGuidance(file)) settledOnPlainLanguage.add(file);
       continue;
     }
 
@@ -1115,7 +1162,7 @@ export function detectAgentPractices(
     // #410: the agent reads this file together with others. When one of them has behavioral
     // guidance, the agent has it; when another agent holds the very same text, the gap is shared.
     const set = loadSetOf(file, target);
-    if (set && (companions(file, set).some(hasBehavioralGuidance) || sharesItsText(set, target.agentId))) {
+    if (set && (companions(file, set).some(statesBehavioralGuidance) || sharesItsText(set, target.agentId))) {
       settledOnLoadSet.add(file);
       continue;
     }
@@ -1184,7 +1231,7 @@ export function detectAgentPractices(
       // AP4: already covered by the coarser "no behavioral guidance at all"
       // finding above — don't also pile on a granular per-check issue.
       if (filesWithNoGuidanceFinding.has(file.path)) continue;
-      if (settledOnLoadSet.has(file)) continue;
+      if (settledOnLoadSet.has(file) || settledOnPlainLanguage.has(file)) continue;
       // #410: a gap in text another agent holds identically is the repository's (see sharesItsText).
       const set = loadSetOf(file, target);
       if (set && sharesItsText(set, target.agentId)) continue;

@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://promptci.seriousgeese.dev/schemas/custom-rules.schema.json",
+  "title": "PromptCI custom rules",
+  "description": "Repository-specific checks, read from .promptci/custom-rules.json: an object with a `rules` array, or a bare array of rules. Generated from the lists the custom-rules validator checks against.",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "description": "The JSON Schema for this file, for editor completion and validation. PromptCI ignores it.",
+          "type": "string"
+        },
+        "rules": {
+          "description": "The rules, run in order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rule"
+          }
+        }
+      },
+      "required": [
+        "rules"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/rule"
+      }
+    }
+  ],
+  "$defs": {
+    "rule": {
+      "description": "One custom rule. Its findings have the id `custom:<id>`.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Unique within the file. Becomes the finding id `custom:<id>`.",
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "type": {
+          "description": "forbiddenPattern flags each file that matches; absentPattern flags when no file matches; requiredSection flags when no file has the heading; crossFileConflict flags when the matched value differs between files.",
+          "type": "string",
+          "enum": [
+            "forbiddenPattern",
+            "absentPattern",
+            "requiredSection",
+            "crossFileConflict"
+          ]
+        },
+        "message": {
+          "description": "The finding title shown in the report.",
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "severity": {
+          "description": "The severity of the finding. Default: warning.",
+          "type": "string",
+          "enum": [
+            "info",
+            "warning",
+            "high",
+            "critical"
+          ]
+        },
+        "files": {
+          "description": "Globs of repository-relative paths the rule checks. Default: every scanned instruction file.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "pattern": {
+          "description": "A JavaScript regular expression source. Needed by every type but requiredSection.",
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "flags": {
+          "description": "Regular expression flags for `pattern`.",
+          "type": "string"
+        },
+        "heading": {
+          "description": "The section heading that must be present. Needed by requiredSection.",
+          "type": "string",
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "message"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "requiredSection"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "heading"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "forbiddenPattern",
+                  "absentPattern",
+                  "crossFileConflict"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "pattern"
+            ],
+            "properties": {
+              "flags": {
+                "type": "string",
+                "pattern": "^[gimsuy]*$"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

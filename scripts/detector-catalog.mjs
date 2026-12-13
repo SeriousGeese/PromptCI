@@ -47,7 +47,7 @@ const NOTES = {
   'dependency-staleness': { what: 'Packages an install command or import names that no `package.json` declares; end-of-life packages (moment, request, tslint, node-sass, react-scripts, enzyme); version-gated APIs (`ReactDOM.render` on React 18+, `getInitialProps` in an app-router Next.js project, NgModule guidance where standalone components are the default).', fixtures: ['dependency-staleness'] },
   'vague-guidance': { what: 'Guidance too generic to act on ("write clean code"), counted only in sentences that give guidance: rules, and noun-phrase lists introduced by a colon; headings, table cells, descriptions, labels and pointers to other documents are skipped.', fixtures: ['basic', 'suppression', 'heuristic-hints', 'vague-roles', 'vague-roles-clean'] },
   'dead-references': { what: 'Local files and directories the instructions mention that no longer exist. Unscored for now (#395).', fixtures: ['dead-ref-resolution', 'moved-refs', 'stale-paths', 'path-references', 'reference-shapes', 'symlink-stubs', 'symlink-stubs-clean', 'monorepo-refs', 'unseen-refs', 'layout-refs', 'layout-refs-clean'] },
-  'agent-practices': { what: 'Common practices (a verification loop, "ask when unsure") that no instruction file mentions.', fixtures: ['basic', 'symlink-stubs', 'symlink-stubs-clean', 'practice-phrasings', 'practice-phrasings-clean', 'per-file-load-set', 'per-file-load-set-clean', 'do-not-edit-header', 'do-not-edit-header-clean'], tests: ['agent-practices-410.test.ts'] },
+  'agent-practices': { what: 'Common practices (a verification loop, "ask when unsure") that no instruction file mentions.', fixtures: ['basic', 'symlink-stubs', 'symlink-stubs-clean', 'practice-phrasings', 'practice-phrasings-clean', 'practice-wording', 'practice-wording-clean', 'per-file-load-set', 'per-file-load-set-clean', 'do-not-edit-header', 'do-not-edit-header-clean'], tests: ['agent-practices-410.test.ts'] },
   'canonical-owner': { what: 'Instruction files that each claim to be the canonical source, or that forward authority to a file that does not claim it.', tests: ['canonical-owner.test.ts'] },
   'cross-tool-parity': { what: 'Instruction files for different AI tools that drift apart.', fixtures: ['cross-tool-parity', 'cross-tool-parity-clean', 'cross-tool-parity-no-anchor'] },
   'ci-alignment': { what: 'Instructions that disagree with the project\'s GitHub Actions workflows.', fixtures: ['grouped-findings', 'dead-ref-resolution', 'heuristic-hints', 'heuristic-hints-clean', 'ci-nested-scripts', 'ci-nested-scripts-clean', 'ci-service-unmentioned', 'ci-service-documented'] },
@@ -123,7 +123,7 @@ const checkRows = RULE_REGISTRY.map((rule) => {
   const cats = CATEGORIES.filter((c) => rule.categories.includes(c)).map((c) => `\`${c}\``).join(', ');
   const agents = rule.agents === 'all' ? 'all' : rule.agents.map((a) => `\`${a}\``).join(', ');
   const detectors = rule.detectors.map((d) => `\`${d}\``).join(', ');
-  return `| \`${FINDING_ID[rule.idForm](rule.id)}\` | ${esc(rule.title)} | ${detectors} | ${cats} | ${rule.defaultSeverity} | ${rule.scoring} | ${agents} |`;
+  return `| \`${FINDING_ID[rule.idForm](rule.id)}\` | ${esc(rule.title)} | ${detectors} | ${cats} | ${rule.defaultSeverity} | ${rule.evidenceType === 'cross-reference' ? 'hint (cross-reference)' : rule.scoring} | ${agents} |`;
 });
 
 // The packs are the modules framework-packs.ts imports, not every file under frameworks/.
@@ -146,7 +146,7 @@ For a section or range, \`promptci-ignore\` takes a finding **category**, not a 
      reason: why this is intentional -->
 \`\`\`
 
-Use \`promptci-ignore-start\` / \`promptci-ignore-end\` for a range. An annotation with no reason, or an unknown category, suppresses nothing and is itself reported. Suppressed findings stay in the SARIF output marked as suppressed and do not affect the health score. Config-level alternatives are \`exclude\` patterns in \`.promptci/config.json\`; the \`custom-rules\` detector is covered in [custom-rules.md](custom-rules.md). Details: [\`suppression.ts\`](../packages/core/src/suppression.ts) and [\`examples/fixture-suppression\`](../examples/fixture-suppression/).
+Use \`promptci-ignore-start\` / \`promptci-ignore-end\` for a range. An annotation with no reason, or an unknown category, suppresses nothing and is itself reported. An annotation can carry an end date, \`until=YYYY-MM-DD\` (at most 90 days ahead), and one that hides a finding of a security check needs it: see [Inline ignores and end dates](cli-reference.md#inline-ignores-and-end-dates). Suppressed findings stay in the SARIF output marked as suppressed and do not affect the health score. Config-level alternatives are \`exclude\` patterns in \`.promptci/config.json\`; the \`custom-rules\` detector is covered in [custom-rules.md](custom-rules.md). Details: [\`suppression.ts\`](../packages/core/src/suppression.ts) and [\`examples/fixture-suppression\`](../examples/fixture-suppression/).
 
 To suppress one specific finding, use \`finding/<id>\` with the exact finding \`id\` from the JSON report. It suppresses exactly that finding wherever it is located (no locations, a file with no line, or a located line) and does not suppress other findings in the same category. Place the annotation in the reported file, outside any fenced code block. Line and range annotations remain available; they are category-scoped:
 
@@ -168,7 +168,7 @@ One row per entry of the rule registry, \`RULE_REGISTRY\` in [\`packages/core/sr
 
 - **Finding id**: the \`id\` a finding carries in the JSON report. \`<hash>\` is 12 hex digits that identify what the finding is about; \`<key>\` is readable text such as a custom rule's id. Where a detector hashes the specific check into the id, one row stands for every check that shares the shape.
 - **Default severity**: the severity every finding of the check has under default configuration, or \`varies\` when the check sets it per finding.
-- **Scoring**: \`scored\` findings cost health-score points; a \`hint\` is reported but costs none; \`varies\` when the check decides per finding.
+- **Scoring**: \`scored\` findings cost health-score points; a \`hint\` is reported but costs none; a \`hint (cross-reference)\` is one \`promptci scan\` sets aside unless asked (see [Cross-reference hints](cli-reference.md#cross-reference-hints)); \`varies\` when the check decides per finding.
 - **Agents**: the agents whose own files or configuration the check reads, or \`all\`.
 
 The \`${SUPPRESSION_DETECTOR_ID}\` detector is the scan's own check of \`promptci-ignore\` annotations; it is not in \`DETECTORS\`.

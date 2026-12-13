@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import type { PromptCiIssue } from './types.js';
 import { isOnDemandFileType } from './types.js';
 import { UNSCORED_TAG } from './health-score.js';
+import { measurementFingerprint } from './baseline.js';
 import type { RepoContext } from './repo-context.js';
 import { matchEvidence } from './evidence.js';
 import { inOrderOnOneLine } from './linear-text.js';
@@ -11,6 +12,7 @@ import { PROMPTCI_GITIGNORE_BLOCK, PROMPTCI_GITIGNORE_LINES, PROMPTCI_USER_FILES
 import { fileIdPath } from './finding-id.js';
 import { treeFor } from './repo-tree.js';
 import { DESTRUCTIVE_COMMANDS_TABLE, compileTablePattern } from './data-tables.js';
+import { userTableSource } from './data-table-extensions.js';
 
 interface SecurityCheck {
   id: string;
@@ -101,7 +103,7 @@ const SECURITY_CHECKS: SecurityCheck[] = [
   },
 ];
 
-const DESTRUCTIVE_COMMANDS = DESTRUCTIVE_COMMANDS_TABLE.entries.map((entry) => ({
+const DESTRUCTIVE_COMMANDS: ReadonlyArray<{ pattern: RegExp; name: string; source?: string }> = DESTRUCTIVE_COMMANDS_TABLE.entries.map((entry) => ({
   pattern: compileTablePattern(entry),
   name: entry.name,
 }));
@@ -542,8 +544,17 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
   }
 
   // 5. Destructive Commands in instructions
+  // #464: the built-in commands, then this scan's added ones. With nothing added, the built-in list itself.
+  const extraCommands = context.dataTables?.['destructive-commands'] ?? [];
+  const destructiveCommands =
+    extraCommands.length === 0
+      ? DESTRUCTIVE_COMMANDS
+      : [
+          ...DESTRUCTIVE_COMMANDS,
+          ...extraCommands.map((entry) => ({ pattern: compileTablePattern(entry), name: entry.name, source: userTableSource('destructive-commands') })),
+        ];
   for (const file of files) {
-    for (const cmd of DESTRUCTIVE_COMMANDS) {
+    for (const cmd of destructiveCommands) {
       if (cmd.pattern.test(file.content)) {
         // Check if there is safety language nearby or in the same file
         const safetyPatterns = [
@@ -573,7 +584,10 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
                 : ''),
             filePaths: [file.path],
             locations: [], // Could be improved with line numbers
-            evidence: [`Destructive command "${cmd.name}" found in ${path.basename(file.path)} without safety language.`],
+            evidence: [
+              `Destructive command "${cmd.name}" found in ${path.basename(file.path)} without safety language.`,
+              ...(cmd.source ? [`"${cmd.name}" is ${cmd.source}`] : []),
+            ],
             recommendation:
               `Add safety language such as "Ask for confirmation before running ${cmd.name}" ` +
               `to ensure destructive operations are not performed accidentally.`,
@@ -730,6 +744,8 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
           : ''),
       filePaths: ['.gitignore'],
       locations: [],
+      // #492: the directories named, not how many tracked files each holds.
+      ...measurementFingerprint(`security-pack-unignored-dirs:${[...unignoredDirs].sort().join('|')}`),
       evidence: unignoredDirs.map((d) => {
         const tracked = trackedCounts.get(d);
         const base = `Directory "${d}" exists but is not ignored in .gitignore`;

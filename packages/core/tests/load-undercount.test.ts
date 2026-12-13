@@ -288,4 +288,18 @@ describe('load model extras: skill and command listings (#272)', () => {
     // #319: Codex lists `.agents/skills` (learn.chatgpt.com/docs/build-skills).
     expect(contexts.find((c) => c.agent === 'codex')!.listingChars).toBe('Shared skill.'.length);
   });
+
+  it('lists a discovered .gemini/skills skill for Gemini CLI only', async () => {
+    const contexts = await contextsOf(
+      repo({
+        'CLAUDE.md': '# X\n',
+        'GEMINI.md': '# X\n',
+        'AGENTS.md': '# X\n',
+        '.gemini/skills/four/SKILL.md': skill('Gemini skill.'),
+      }),
+    );
+    expect(contexts.find((c) => c.agent === 'gemini-cli')!.listingChars).toBe('Gemini skill.'.length);
+    expect(contexts.find((c) => c.agent === 'claude-code')!.listingChars ?? 0).toBe(0);
+    expect(contexts.find((c) => c.agent === 'codex')!.listingChars ?? 0).toBe(0);
+  });
 });

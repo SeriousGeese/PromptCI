@@ -1,6 +1,6 @@
 {
   "name": "@promptci/cli",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "Instruction health for AI coding workflows — scan CLAUDE.md, AGENTS.md, .cursorrules and more for duplicates, conflicts, staleness, and context bloat",
   "license": "Apache-2.0",
   "type": "module",
@@ -36,13 +36,14 @@
     "ci"
   ],
   "scripts": {
-    "build": "esbuild src/cli.ts --bundle --platform=node --format=cjs --minify --outfile=dist/cli.cjs && node ../../scripts/report-schema.mjs --stamp dist/report.schema.json",
+    "build": "esbuild src/cli.ts --bundle --platform=node --format=cjs --minify --outfile=dist/cli.cjs && node ../../scripts/report-schema.mjs --stamp dist/report.schema.json dist/config.schema.json dist/custom-rules.schema.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "prepublishOnly": "pnpm run build"
   },
   "devDependencies": {
     "@promptci/core": "workspace:*",
     "@types/node": "^26.6.11",
+    "ajv": "^8.20.0",
     "commander": "^15.1.0",
     "esbuild": "^0.28.2",
     "typescript": "*",

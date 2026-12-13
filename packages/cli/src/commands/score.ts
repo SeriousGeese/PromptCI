@@ -2,6 +2,7 @@ import * as path from 'node:path';
 import { scan, scoreLabel } from '@promptci/core';
 import type { IssueSeverity, PromptCiIssue, ScanReport } from '@promptci/core';
 import { loadConfig } from '../config.js';
+import { resolveAsOf } from '../lib/as-of.js';
 import { requireDirectoryOrExit } from '../lib/directory.js';
 
 /**
@@ -132,6 +133,8 @@ export async function runScore(options: ScoreOptions): Promise<void> {
     vagueGuidanceSeverity: config.vagueGuidanceSeverity,
     actionPinning: config.actionPinning,
     checks: config.checks,
+    asOf: config.asOf ?? resolveAsOf(),
+    dataTables: config.dataTables,
   });
 
   process.stdout.write(formatScoreTeaser(report));

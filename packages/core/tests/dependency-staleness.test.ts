@@ -880,7 +880,7 @@ describe('in a scan', () => {
     });
     const report = await scan({ repoPath: repo });
     const found = report.issues.filter((i) => i.id.startsWith('dep-staleness-'));
-    expect(found.map((i) => i.severity).sort()).toEqual(['high', 'warning']);
+    expect(found.map((i) => i.severity).sort()).toEqual(['warning', 'warning']);
     expect(found.every((i) => i.category === 'stale_instruction')).toBe(true);
   });
 

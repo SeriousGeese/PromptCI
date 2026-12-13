@@ -1,0 +1,10 @@
+{
+  "checks": {
+    "agent-permissions-claude-bypass-mode": {
+      "defer": {
+        "until": "2026-06-30",
+        "reason": "The sandbox image that makes prompts safe to restore ships with the spring platform release."
+      }
+    }
+  }
+}

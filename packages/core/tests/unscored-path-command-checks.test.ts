@@ -94,7 +94,7 @@ describe('path and command checks are unscored hints (#395)', () => {
     for (const issue of [...note, ...unparsable]) expect(isScored(issue)).toBe(false);
   });
 
-  it('keeps the other stale_instruction checks scored', async () => {
+  it('reports the manifest checks as hints too: they read prose as a claim about the repository', async () => {
     const report = await scan({
       repoPath: repo({
         'package.json': JSON.stringify({ name: 'demo', engines: { node: '>=22' }, scripts: { test: 'vitest' } }),
@@ -103,7 +103,7 @@ describe('path and command checks are unscored hints (#395)', () => {
     });
     const manifest = report.issues.filter((i) => i.category === 'stale_instruction' && !i.id.startsWith('stale-'));
     expect(manifest.length).toBeGreaterThan(0);
-    for (const issue of manifest) expect(isScored(issue)).toBe(true);
+    for (const issue of manifest) expect(isScored(issue)).toBe(false);
   });
 
   it('keeps the skill frontmatter check scored', async () => {

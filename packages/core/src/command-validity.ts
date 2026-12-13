@@ -4,6 +4,7 @@ import type { RepoContext } from './repo-context.js';
 import type { InstructionFile, PromptCiIssue } from './types.js';
 import { fencedBlocks, scanFencedLines } from './markdown-fences.js';
 import { fileIdPath } from './finding-id.js';
+import { lineStableFingerprints } from './baseline.js';
 import { anyWorkspaceHasScript, hasScript, isKnownBinary, selectWorkspaces } from './workspace-manifests.js';
 import { makefileDefines, readMakefile } from './makefile.js';
 import type { MakefileFacts } from './makefile.js';
@@ -1499,6 +1500,13 @@ function ciContradictionIssue(file: InstructionFile, cmd: ExtractedCommand, c: C
     filePaths: [file.path],
     locations: [{ filePath: file.path, startLine: cmd.line, endLine: cmd.line }],
     evidence: [`Command: \`${cmd.text}\``, `In file: ${file.path}`, `CI command: \`${ciCommand}\` in ${c.run.filePath} (line ${c.run.line})`],
+    // #504: the evidence states the CI command's line. Identity is the file, the tool, the
+    // command and the CI command it differs from; the caller reports one per file and tool.
+    ...lineStableFingerprints()(
+      'cmd-validity-ci-contradiction',
+      [fileIdPath(file)],
+      [c.tool, cmd.text, c.run.filePath, c.run.segment],
+    ),
     recommendation:
       `If ${c.ciPm} is the project's package manager, write the command the way CI runs it so an agent ` +
       `uses the same tool and lockfile. If ${c.tool} is meant here on purpose, say why next to the command.`,

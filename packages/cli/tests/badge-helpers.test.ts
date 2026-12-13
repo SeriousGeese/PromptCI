@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildBadge, badgeColor, BADGE_LABEL, badgeMarkdown, gitignoreException } from '../src/badge.js';
+import { summarizeBadgeChecks } from '../src/badge-checks.mjs';
 
 describe('badge helpers', () => {
   it('produces a Shields.io endpoint document (schemaVersion 1)', () => {
@@ -9,6 +10,55 @@ describe('badge helpers', () => {
       message: '93/100',
       color: 'brightgreen',
     });
+  });
+
+  it('marks modified check configuration and counts only disabled checks that apply', () => {
+    const checks = summarizeBadgeChecks({
+      detectedAgents: ['claude-code'],
+      applicable: 12,
+      disabled: ['ai-config-cursor-dead-glob', 'stale'],
+      overridden: [{ id: 'vague', severity: 'warning', defaultSeverity: 'info' }],
+    });
+
+    expect(checks).toEqual({ run: 12, ignored: 1, overridden: 1, modified: true });
+    expect(buildBadge(92, BADGE_LABEL, checks)).toEqual({
+      schemaVersion: 1,
+      label: BADGE_LABEL,
+      message: '92/100 (1 ignored)',
+      color: 'brightgreen',
+      labelColor: 'blue',
+    });
+    expect(badgeMarkdown(BADGE_LABEL, '.promptci/health-badge.json', checks)).toContain(
+      '"Checks run: 12; ignored: 1; overridden: 1"',
+    );
+
+    const overrideOnly = summarizeBadgeChecks({
+      detectedAgents: ['claude-code'],
+      applicable: 12,
+      disabled: [],
+      overridden: [{ id: 'vague', severity: 'warning', defaultSeverity: 'info' }],
+    });
+    expect(buildBadge(92, BADGE_LABEL, overrideOnly)).toMatchObject({
+      message: '92/100',
+      color: 'brightgreen',
+      labelColor: 'blue',
+    });
+  });
+
+  it('counts deferred checks (#491) as ignored, once each, and not lapsed ones', () => {
+    const checks = summarizeBadgeChecks({
+      detectedAgents: ['claude-code'],
+      applicable: 12,
+      disabled: ['stale'],
+      overridden: [],
+      // `stale` both off and deferred still counts once; a Cursor-only check does not apply.
+      deferred: [{ id: 'agent-permissions-claude-bypass-mode' }, { id: 'stale' }, { id: 'ai-config-cursor-dead-glob' }],
+    });
+    expect(checks).toEqual({ run: 12, ignored: 2, overridden: 0, modified: true });
+
+    // A report whose only deferral has lapsed carries no `deferred` entries: nothing is ignored.
+    const lapsedOnly = summarizeBadgeChecks({ detectedAgents: ['claude-code'], applicable: 12, disabled: [], overridden: [] });
+    expect(lapsedOnly).toEqual({ run: 12, ignored: 0, overridden: 0, modified: false });
   });
 
   it('colours by the report score bands', () => {

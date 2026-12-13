@@ -14,6 +14,7 @@
 import * as crypto from 'node:crypto';
 import type { InstructionFile, ProjectType, PromptCiIssue } from './types.js';
 import { fencedBlockContents, stripCodeBlocks } from './markdown-fences.js';
+import { measurementFingerprint } from './baseline.js';
 
 const PROJECT_TYPE_RULES: Record<
   Exclude<ProjectType, 'auto' | 'unknown'>,
@@ -450,6 +451,8 @@ function checkEnvVarList(files: InstructionFile[]): PromptCiIssue | null {
     filePaths: files.map((f) => f.path),
     locations: [],
     evidence: [`${envVarNames.size} env-var-like names found: ${examples}…`],
+    // #492: one finding per repository, however many names are found.
+    ...measurementFingerprint('missing-context:env-var-list'),
     recommendation:
       'Add an "Environment Variables" or "Required Environment" section listing every required variable, ' +
       'its purpose, and a safe example value. A .env.example file reference also satisfies this check.',
@@ -593,8 +596,8 @@ export function detectMissingContext(
   // ── Project-type-specific checks ──────────────────────────────────────────
   if (projectType === 'auto' || projectType === 'unknown') return issues;
 
+  if (!Object.hasOwn(PROJECT_TYPE_RULES, projectType)) return issues;
   const rules = PROJECT_TYPE_RULES[projectType as keyof typeof PROJECT_TYPE_RULES];
-  if (!rules) return issues;
 
   const allContent = files.map((f) => f.content.toLowerCase()).join('\n');
   const present = rules.keywords.filter((kw) => keywordPresent(allContent, kw));

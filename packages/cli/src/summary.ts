@@ -1,5 +1,6 @@
 import * as nodePath from 'node:path';
 import { buildEstimateLink } from './estimate-link.js';
+import { deferralNotes, ignoreNotes } from '@promptci/core';
 import type { IssueSeverity, PromptCiIssue, ScanReport, TopFix, HistoryEntry } from '@promptci/core';
 
 export type SummaryOptions = {
@@ -91,10 +92,28 @@ export function formatSummary(report: ScanReport, options: SummaryOptions = {}):
     );
   }
 
+  const hiddenCount = report.hiddenHints?.length ?? 0;
+  if (hiddenCount > 0) {
+    lines.push(`  Hidden: ${hiddenCount} cross-reference hint${hiddenCount === 1 ? '' : 's'} (--cross-reference-hints lists ${hiddenCount === 1 ? 'it' : 'them'})`);
+  }
+
   const suppressedCount = report.suppressedIssues?.length ?? 0;
   if (suppressedCount > 0) {
     lines.push(`  Suppressed: ${suppressedCount} (see report for details)`);
   }
+
+  // #491: findings set aside by a deferral, and what is about to end or has ended.
+  const deferred = report.checks?.deferred ?? [];
+  if (deferred.length > 0) {
+    const findings = deferred.reduce((sum, entry) => sum + entry.findings.length, 0);
+    lines.push(
+      `  Deferred: ${findings} ${findings === 1 ? 'finding' : 'findings'} from ${deferred.length} ` +
+        `${deferred.length === 1 ? 'check' : 'checks'}, not scored or gated on (see report for details)`,
+    );
+  }
+  for (const note of deferralNotes(report.checks)) lines.push(`  Note: ${note}`);
+  // #493: inline ignores whose end date does not hold, is missing on a security finding, or is near.
+  for (const note of ignoreNotes(report.ignores)) lines.push(`  Note: ${note}`);
 
   if (report.metrics && report.metrics.instructionFileCount > 0) {
     const tokens = report.metrics.estimatedInstructionTokens;

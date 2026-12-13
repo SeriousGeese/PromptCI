@@ -5,10 +5,14 @@
 import * as fs from 'node:fs/promises';
 import * as nodePath from 'node:path';
 import type { IssueSeverity, PromptCiIssue, ScanReport, ScanReportJson, ScanTrend } from './types.js';
-import { computeFingerprint } from './baseline.js';
+import { computeFingerprint, earlierFingerprints } from './baseline.js';
+import type { FingerprintableIssue } from './baseline.js';
 import { writeTargetWithinRoot } from './path-containment.js';
 import { snippet, visibleText } from './evidence.js';
 import { roundSig2 } from './model-pricing.js';
+import { deferralNotes, formatDaysLeft, isSecurityCheck } from './check-overrides.js';
+import { ignoreNotes } from './suppression.js';
+import { RULE_REGISTRY } from './rule-registry.js';
 import type { AgentCostEstimate, CostEstimate } from './model-pricing.js';
 
 export type WriteReportOptions = {
@@ -140,6 +144,8 @@ type TrendIssueLike = {
   evidence?: string[];
   /** A grouped finding's stable identity (see `PromptCiIssue.fingerprintKey`). */
   fingerprintKey?: string;
+  /** See `PromptCiIssue.fingerprintKeySupersedesContent`. */
+  fingerprintKeySupersedesContent?: unknown;
   /** A reworded finding's earlier wording (see `PromptCiIssue.fingerprintBasis`). */
   fingerprintBasis?: { title?: unknown; evidence?: unknown; filePaths?: unknown };
 };
@@ -155,30 +161,33 @@ type TrendIssueLike = {
  * issue whose severity had risen.
  */
 function trendIssueKey(issue: TrendIssueLike, repoPath?: string): string {
-  return computeFingerprint(
-    {
-      category: issue.category ?? '',
-      title: issue.title ?? '',
-      filePaths: issue.filePaths ?? [],
-      evidence: issue.evidence ?? [],
-      // Carried through so a grouped finding whose list changed is the same
-      // issue in the trend too, as it is in the baseline and SARIF.
-      ...(typeof issue.fingerprintKey === 'string' ? { fingerprintKey: issue.fingerprintKey } : {}),
-      // A previous report.json carries it too, so a reworded finding is the same issue in the trend.
-      ...(typeof issue.fingerprintBasis?.title === 'string' && Array.isArray(issue.fingerprintBasis.evidence)
-        ? {
-            fingerprintBasis: {
-              title: issue.fingerprintBasis.title,
-              evidence: issue.fingerprintBasis.evidence as string[],
-              ...(Array.isArray(issue.fingerprintBasis.filePaths)
-                ? { filePaths: issue.fingerprintBasis.filePaths as string[] }
-                : {}),
-            },
-          }
-        : {}),
-    },
-    repoPath,
-  );
+  return computeFingerprint(trendFingerprintable(issue), repoPath);
+}
+
+/** The fields of a live or rehydrated issue that its fingerprint is computed from. */
+function trendFingerprintable(issue: TrendIssueLike): FingerprintableIssue {
+  return {
+    category: issue.category ?? '',
+    title: issue.title ?? '',
+    filePaths: issue.filePaths ?? [],
+    evidence: issue.evidence ?? [],
+    // Carried through so a grouped finding whose list changed is the same
+    // issue in the trend too, as it is in the baseline and SARIF.
+    ...(typeof issue.fingerprintKey === 'string' ? { fingerprintKey: issue.fingerprintKey } : {}),
+    ...(issue.fingerprintKeySupersedesContent === true ? { fingerprintKeySupersedesContent: true } : {}),
+    // A previous report.json carries it too, so a reworded finding is the same issue in the trend.
+    ...(typeof issue.fingerprintBasis?.title === 'string' && Array.isArray(issue.fingerprintBasis.evidence)
+      ? {
+          fingerprintBasis: {
+            title: issue.fingerprintBasis.title,
+            evidence: issue.fingerprintBasis.evidence as string[],
+            ...(Array.isArray(issue.fingerprintBasis.filePaths)
+              ? { filePaths: issue.fingerprintBasis.filePaths as string[] }
+              : {}),
+          },
+        }
+      : {}),
+  };
 }
 
 /**
@@ -625,15 +634,14 @@ export function generateMarkdownReport(report: ScanReport): string {
   }
 
   // Issues
+  lines.push('## Issues');
+  lines.push('');
   if (issues.length === 0) {
-    lines.push('## Issues');
-    lines.push('');
     lines.push('No issues found. Instruction files look good!');
     lines.push('');
   } else {
-    lines.push('## Issues');
+    lines.push('For details about any check, run `promptci explain <finding-id>`.');
     lines.push('');
-
     const groups = buildIssueGroups(issues);
 
     // Mini table of contents — jump links to each non-empty group.
@@ -654,6 +662,22 @@ export function generateMarkdownReport(report: ScanReport): string {
         lines.push('');
       });
     }
+  }
+
+  // Cross-reference hints the scan set aside (ScanInput.hideCrossReferenceHints).
+  const hidden = report.hiddenHints?.length ?? 0;
+  if (hidden > 0) {
+    const one = hidden === 1;
+    lines.push(`## Hidden hints (${hidden})`);
+    lines.push('');
+    lines.push(
+      `${hidden} ${one ? 'hint is' : 'hints are'} not shown. ${one ? 'It compares' : 'They compare'} a path, command, version or tool ` +
+      `named in the instructions with the repository, and may misread an example or a mention. ` +
+      `${one ? 'It does' : 'They do'} not affect the health score. ` +
+      'Run `promptci scan --cross-reference-hints` to list ' + `${one ? 'it' : 'them'}; ` +
+      'the JSON report has ' + `${one ? 'it' : 'them'}` + ' under `hiddenHints`.',
+    );
+    lines.push('');
   }
 
   // Suppressed issues
@@ -677,9 +701,69 @@ export function generateMarkdownReport(report: ScanReport): string {
     lines.push('');
   }
 
+  // #493: the end dates of inline ignores: which hold, which do not and why, and
+  // which security findings are hidden with no end date. Nothing is printed when
+  // no annotation has `until` and none hides a security finding without one.
+  const ignores = report.ignores;
+  if (ignores) {
+    lines.push('## Ignore end dates');
+    lines.push('');
+    lines.push(
+      'An inline `promptci-ignore` can carry `until=YYYY-MM-DD`, the last day it hides anything, at most 90 days after the scan date' +
+        `${ignores.asOf ? ` (${ignores.asOf} for this scan)` : ''}. One that hides a finding of a security check needs it.`,
+    );
+    lines.push('');
+    const notes = ignoreNotes(ignores);
+    if (notes.length > 0) {
+      for (const note of notes) lines.push(`> **Note:** ${visibleText(note)}.`);
+      lines.push('');
+    }
+    const ids = (findings: string[]) => (findings.length > 0 ? findings.map((id) => `\`${id}\``).join(', ') : 'no finding in this scan');
+    for (const entry of ignores.dated ?? [])
+      lines.push(`- \`${entry.file}\` L${entry.line}: until ${entry.until} (${formatDaysLeft(entry.daysLeft)}), hides ${ids(entry.findings)}`);
+    for (const entry of ignores.notApplied ?? []) {
+      const why = entry.why === 'lapsed' ? 'lapsed' : entry.why === 'too-far' ? 'more than 90 days ahead' : 'no scan date';
+      lines.push(`- \`${entry.file}\` L${entry.line}: until ${entry.until}, not applied (${why}); would hide ${ids(entry.findings)}`);
+    }
+    for (const entry of ignores.undatedSecurity ?? [])
+      lines.push(`- \`${entry.file}\` L${entry.line}: no end date, hides ${ids(entry.findings)}`);
+    lines.push('');
+  }
+
+  // #491: checks set aside until a date, with what they found, and the deferrals
+  // that have lapsed. Nothing is printed when no check is deferred.
+  const checks = report.checks;
+  const deferredChecks = checks?.deferred ?? [];
+  const lapsedChecks = checks?.lapsed ?? [];
+  if (deferredChecks.length > 0 || lapsedChecks.length > 0) {
+    const deferredCount = deferredChecks.reduce((sum, entry) => sum + entry.findings.length, 0);
+    lines.push(`## Deferred checks (${deferredCount} ${deferredCount === 1 ? 'finding' : 'findings'} set aside)`);
+    lines.push('');
+    lines.push(
+      `Judged against the scan date ${checks?.asOf ?? '(not recorded)'}. A deferred check's findings are listed here and do not ` +
+        'affect the health score, the baseline or a `--fail-on` gate until the deferral ends; after that they are reported as usual.',
+    );
+    lines.push('');
+    const notes = deferralNotes(checks);
+    if (notes.length > 0) {
+      for (const note of notes) lines.push(`> **Note:** ${note}.`);
+      lines.push('');
+    }
+    for (const entry of deferredChecks) {
+      lines.push(`- \`${entry.id}\`: deferred until ${entry.until} (${formatDaysLeft(entry.daysLeft)}). Reason: ${visibleText(entry.reason)}`);
+      for (const finding of entry.findings) {
+        const primaryFile = finding.filePaths[0] ? ` in \`${rel(finding.filePaths[0])}\`` : '';
+        lines.push(`  - **${finding.severity}** ${finding.title}${primaryFile} (\`${finding.id}\`)`);
+      }
+    }
+    for (const entry of lapsedChecks) {
+      lines.push(`- \`${entry.id}\`: deferral lapsed on ${entry.until}. Reason given: ${visibleText(entry.reason)}`);
+    }
+    lines.push('');
+  }
+
   // #460: checks turned off or re-severitied by configuration. Nothing is printed
   // for the common case of no such configuration.
-  const checks = report.checks;
   if (checks && (checks.disabled.length > 0 || checks.overridden.length > 0)) {
     lines.push('## Check configuration');
     lines.push('');
@@ -690,7 +774,9 @@ export function generateMarkdownReport(report: ScanReport): string {
     lines.push('');
     for (const id of checks.disabled) lines.push(`- \`${id}\`: off`);
     for (const o of checks.overridden) {
-      lines.push(`- \`${o.id}\`: severity \`${o.severity}\` (default: ${o.defaultSeverity === 'varies' ? 'varies by finding' : `\`${o.defaultSeverity}\``})`);
+      // #491: for a security check the configured severity is a floor.
+      const floor = RULE_REGISTRY.some((rule) => rule.id === o.id && isSecurityCheck(rule)) ? 'at least ' : '';
+      lines.push(`- \`${o.id}\`: severity ${floor}\`${o.severity}\` (default: ${o.defaultSeverity === 'varies' ? 'varies by finding' : `\`${o.defaultSeverity}\``})`);
     }
     lines.push('');
   }
@@ -755,7 +841,28 @@ export function generateJsonReport(report: ScanReport, pretty = true): string {
     ...(report.trend ? { trend: report.trend } : {}),
     ...(report.effectiveContext ? { effectiveContext: report.effectiveContext } : {}),
     ...(report.estimatedCost ? { estimatedCost: report.estimatedCost } : {}),
-    ...(report.checks ? { checks: report.checks } : {}),
+    // #493: annotation paths are repo-relative already.
+    ...(report.ignores ? { ignores: report.ignores } : {}),
+    ...(report.checks
+      ? {
+          checks: {
+            ...report.checks,
+            // #491: deferred findings carry repo-relative paths, like `issues`.
+            ...(report.checks.deferred
+              ? {
+                  deferred: report.checks.deferred.map((entry) => ({
+                    ...entry,
+                    findings: entry.findings.map((issue) => ({
+                      ...issue,
+                      filePaths: issue.filePaths.map(rel),
+                      locations: issue.locations.map((loc) => ({ ...loc, filePath: rel(loc.filePath) })),
+                    })),
+                  })),
+                }
+              : {}),
+          },
+        }
+      : {}),
     issues: report.issues.map((issue) => ({
       ...issue,
       filePaths: issue.filePaths.map(rel),
@@ -773,6 +880,15 @@ export function generateJsonReport(report: ScanReport, pretty = true): string {
       estimatedTokens: f.estimatedTokens,
       ...(f.aliasOf !== undefined ? { aliasOf: f.aliasOf } : {}),
     })),
+    ...(report.hiddenHints && report.hiddenHints.length > 0
+      ? {
+          hiddenHints: report.hiddenHints.map((issue) => ({
+            ...issue,
+            filePaths: issue.filePaths.map(rel),
+            locations: issue.locations.map((loc) => ({ ...loc, filePath: rel(loc.filePath) })),
+          })),
+        }
+      : {}),
     ...(report.suppressedIssues && report.suppressedIssues.length > 0
       ? {
           suppressedIssues: report.suppressedIssues.map((issue) => ({
@@ -986,6 +1102,16 @@ export async function computeTrend(
     // fingerprint differently across the two scans.
     const currentIds = new Set(trendIssueKeys(currentIssues, report.repoPath));
     const previousIds = new Set(trendIssueKeys(previousIssues, report.repoPath));
+    // #492: a finding that now has a stable key is the one a previous report, written
+    // before it had the key, holds under its earlier fingerprint: neither new nor resolved.
+    for (const issue of currentIssues) {
+      const key = trendIssueKey(issue, report.repoPath);
+      if (previousIds.has(key)) continue;
+      const earlier = earlierFingerprints(trendFingerprintable(issue), report.repoPath).find((fp) => previousIds.has(fp));
+      if (earlier === undefined) continue;
+      previousIds.delete(earlier);
+      previousIds.add(key);
+    }
 
     // R2: derive new/resolved ids from the DEDUPLICATED id sets, not by
     // filtering the raw (possibly duplicated) issues arrays. The old code

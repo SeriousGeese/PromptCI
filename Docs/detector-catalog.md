@@ -12,7 +12,7 @@ For a section or range, `promptci-ignore` takes a finding **category**, not a de
      reason: why this is intentional -->
 ```
 
-Use `promptci-ignore-start` / `promptci-ignore-end` for a range. An annotation with no reason, or an unknown category, suppresses nothing and is itself reported. Suppressed findings stay in the SARIF output marked as suppressed and do not affect the health score. Config-level alternatives are `exclude` patterns in `.promptci/config.json`; the `custom-rules` detector is covered in [custom-rules.md](custom-rules.md). Details: [`suppression.ts`](../packages/core/src/suppression.ts) and [`examples/fixture-suppression`](../examples/fixture-suppression/).
+Use `promptci-ignore-start` / `promptci-ignore-end` for a range. An annotation with no reason, or an unknown category, suppresses nothing and is itself reported. An annotation can carry an end date, `until=YYYY-MM-DD` (at most 90 days ahead), and one that hides a finding of a security check needs it: see [Inline ignores and end dates](cli-reference.md#inline-ignores-and-end-dates). Suppressed findings stay in the SARIF output marked as suppressed and do not affect the health score. Config-level alternatives are `exclude` patterns in `.promptci/config.json`; the `custom-rules` detector is covered in [custom-rules.md](custom-rules.md). Details: [`suppression.ts`](../packages/core/src/suppression.ts) and [`examples/fixture-suppression`](../examples/fixture-suppression/).
 
 To suppress one specific finding, use `finding/<id>` with the exact finding `id` from the JSON report. It suppresses exactly that finding wherever it is located (no locations, a file with no line, or a located line) and does not suppress other findings in the same category. Place the annotation in the reported file, outside any fenced code block. Line and range annotations remain available; they are category-scoped:
 
@@ -41,7 +41,7 @@ Provenance for each detector's claims lives in [check-provenance.md](check-prove
 | `dependency-staleness` | Packages an install command or import names that no `package.json` declares; end-of-life packages (moment, request, tslint, node-sass, react-scripts, enzyme); version-gated APIs (`ReactDOM.render` on React 18+, `getInitialProps` in an app-router Next.js project, NgModule guidance where standalone components are the default). | `stale_instruction` | [`fixture-dependency-staleness`](../examples/fixture-dependency-staleness/) |
 | `vague-guidance` | Guidance too generic to act on ("write clean code"), counted only in sentences that give guidance: rules, and noun-phrase lists introduced by a colon; headings, table cells, descriptions, labels and pointers to other documents are skipped. | `vague_guidance` | [`fixture-basic`](../examples/fixture-basic/)<br>[`fixture-suppression`](../examples/fixture-suppression/)<br>[`fixture-heuristic-hints`](../examples/fixture-heuristic-hints/)<br>[`fixture-vague-roles`](../examples/fixture-vague-roles/)<br>[`fixture-vague-roles-clean`](../examples/fixture-vague-roles-clean/) |
 | `dead-references` | Local files and directories the instructions mention that no longer exist. Unscored for now (#395). | `structure` | [`fixture-dead-ref-resolution`](../examples/fixture-dead-ref-resolution/)<br>[`fixture-moved-refs`](../examples/fixture-moved-refs/)<br>[`fixture-stale-paths`](../examples/fixture-stale-paths/)<br>[`fixture-path-references`](../examples/fixture-path-references/)<br>[`fixture-reference-shapes`](../examples/fixture-reference-shapes/)<br>[`fixture-symlink-stubs`](../examples/fixture-symlink-stubs/)<br>[`fixture-symlink-stubs-clean`](../examples/fixture-symlink-stubs-clean/)<br>[`fixture-monorepo-refs`](../examples/fixture-monorepo-refs/)<br>[`fixture-unseen-refs`](../examples/fixture-unseen-refs/)<br>[`fixture-layout-refs`](../examples/fixture-layout-refs/)<br>[`fixture-layout-refs-clean`](../examples/fixture-layout-refs-clean/) |
-| `agent-practices` | Common practices (a verification loop, "ask when unsure") that no instruction file mentions. | `structure`, `agent_practices` | [`fixture-basic`](../examples/fixture-basic/)<br>[`fixture-symlink-stubs`](../examples/fixture-symlink-stubs/)<br>[`fixture-symlink-stubs-clean`](../examples/fixture-symlink-stubs-clean/)<br>[`fixture-practice-phrasings`](../examples/fixture-practice-phrasings/)<br>[`fixture-practice-phrasings-clean`](../examples/fixture-practice-phrasings-clean/)<br>[`fixture-per-file-load-set`](../examples/fixture-per-file-load-set/)<br>[`fixture-per-file-load-set-clean`](../examples/fixture-per-file-load-set-clean/)<br>[`fixture-do-not-edit-header`](../examples/fixture-do-not-edit-header/)<br>[`fixture-do-not-edit-header-clean`](../examples/fixture-do-not-edit-header-clean/)<br>[`agent-practices-410.test.ts`](../packages/core/tests/agent-practices-410.test.ts) |
+| `agent-practices` | Common practices (a verification loop, "ask when unsure") that no instruction file mentions. | `structure`, `agent_practices` | [`fixture-basic`](../examples/fixture-basic/)<br>[`fixture-symlink-stubs`](../examples/fixture-symlink-stubs/)<br>[`fixture-symlink-stubs-clean`](../examples/fixture-symlink-stubs-clean/)<br>[`fixture-practice-phrasings`](../examples/fixture-practice-phrasings/)<br>[`fixture-practice-phrasings-clean`](../examples/fixture-practice-phrasings-clean/)<br>[`fixture-practice-wording`](../examples/fixture-practice-wording/)<br>[`fixture-practice-wording-clean`](../examples/fixture-practice-wording-clean/)<br>[`fixture-per-file-load-set`](../examples/fixture-per-file-load-set/)<br>[`fixture-per-file-load-set-clean`](../examples/fixture-per-file-load-set-clean/)<br>[`fixture-do-not-edit-header`](../examples/fixture-do-not-edit-header/)<br>[`fixture-do-not-edit-header-clean`](../examples/fixture-do-not-edit-header-clean/)<br>[`agent-practices-410.test.ts`](../packages/core/tests/agent-practices-410.test.ts) |
 | `canonical-owner` | Instruction files that each claim to be the canonical source, or that forward authority to a file that does not claim it. | `duplicate`, `structure` | [`canonical-owner.test.ts`](../packages/core/tests/canonical-owner.test.ts) |
 | `cross-tool-parity` | Instruction files for different AI tools that drift apart. | `conflict` | [`fixture-cross-tool-parity`](../examples/fixture-cross-tool-parity/)<br>[`fixture-cross-tool-parity-clean`](../examples/fixture-cross-tool-parity-clean/)<br>[`fixture-cross-tool-parity-no-anchor`](../examples/fixture-cross-tool-parity-no-anchor/) |
 | `ci-alignment` | Instructions that disagree with the project's GitHub Actions workflows. | `conflict`, `missing_context`, `stale_instruction` | [`fixture-grouped-findings`](../examples/fixture-grouped-findings/)<br>[`fixture-dead-ref-resolution`](../examples/fixture-dead-ref-resolution/)<br>[`fixture-heuristic-hints`](../examples/fixture-heuristic-hints/)<br>[`fixture-heuristic-hints-clean`](../examples/fixture-heuristic-hints-clean/)<br>[`fixture-ci-nested-scripts`](../examples/fixture-ci-nested-scripts/)<br>[`fixture-ci-nested-scripts-clean`](../examples/fixture-ci-nested-scripts-clean/)<br>[`fixture-ci-service-unmentioned`](../examples/fixture-ci-service-unmentioned/)<br>[`fixture-ci-service-documented`](../examples/fixture-ci-service-documented/) |
@@ -67,11 +67,11 @@ Provenance for each detector's claims lives in [check-provenance.md](check-prove
 
 ## Checks
 
-One row per entry of the rule registry, `RULE_REGISTRY` in [`packages/core/src/rule-registry.ts`](../packages/core/src/rule-registry.ts) (157 checks), in registry order. It is the one source for these facts; this table is generated from it.
+One row per entry of the rule registry, `RULE_REGISTRY` in [`packages/core/src/rule-registry.ts`](../packages/core/src/rule-registry.ts) (158 checks), in registry order. It is the one source for these facts; this table is generated from it.
 
 - **Finding id**: the `id` a finding carries in the JSON report. `<hash>` is 12 hex digits that identify what the finding is about; `<key>` is readable text such as a custom rule's id. Where a detector hashes the specific check into the id, one row stands for every check that shares the shape.
 - **Default severity**: the severity every finding of the check has under default configuration, or `varies` when the check sets it per finding.
-- **Scoring**: `scored` findings cost health-score points; a `hint` is reported but costs none; `varies` when the check decides per finding.
+- **Scoring**: `scored` findings cost health-score points; a `hint` is reported but costs none; a `hint (cross-reference)` is one `promptci scan` sets aside unless asked (see [Cross-reference hints](cli-reference.md#cross-reference-hints)); `varies` when the check decides per finding.
 - **Agents**: the agents whose own files or configuration the check reads, or `all`.
 
 The `suppression` detector is the scan's own check of `promptci-ignore` annotations; it is not in `DETECTORS`.
@@ -80,9 +80,9 @@ The `suppression` detector is the scan's own check of `promptci-ignore` annotati
 | --- | --- | --- | --- | --- | --- | --- |
 | `duplicate-<hash>` | Duplicate or near-duplicate sections, mirrored files, and a heading repeated in one file | `duplicates`, `duplicate-headings` | `duplicate` | varies | varies | all |
 | `within-section-dup-<hash>` | One section restates the same point in several paragraphs | `within-section-dedup` | `duplicate` | info | scored | all |
-| `conflict-<hash>` | Possible contradictory directives | `conflicts` | `conflict` | varies | hint | all |
-| `version-conflict-<hash>` | Instruction files name different versions of one framework or runtime | `version-conflicts` | `conflict` | varies | varies | all |
-| `competing-tech-<hash>` | Instruction files recommend mutually exclusive technologies | `competing-tech-conflicts` | `conflict` | varies | varies | all |
+| `conflict-<hash>` | Possible contradictory directives | `conflicts` | `conflict` | varies | hint (cross-reference) | all |
+| `version-conflict-<hash>` | Instruction files name different versions of one framework or runtime | `version-conflicts` | `conflict` | varies | hint (cross-reference) | all |
+| `competing-tech-<hash>` | Instruction files recommend mutually exclusive technologies | `competing-tech-conflicts` | `conflict` | varies | hint (cross-reference) | all |
 | `loader-claude-agents-md-not-read-<hash>` | Claude Code does not read an AGENTS.md beside a CLAUDE.md | `effective-context` | `structure` | info | scored | `claude-code` |
 | `loader-cursor-md-rule-ignored-<hash>` | Cursor ignores a `.md` file under `.cursor/rules` | `effective-context` | `ai_config` | warning | scored | `cursor` |
 | `migrate-cursorrules-to-mdc-<hash>` | A `.cursorrules` file can move to `.cursor/rules` | `effective-context` | `ai_config` | info | scored | `cursor` |
@@ -91,34 +91,34 @@ The `suppression` detector is the scan's own check of `promptci-ignore` annotati
 | `migrate-claude-md-mirror-<hash>` | A CLAUDE.md copies AGENTS.md word for word | `effective-context` | `structure` | info | scored | `claude-code` |
 | `context-bloat-file-<hash>` | One instruction file exceeds a size, line or per-tool limit | `context-bloat` | `context_bloat` | varies | varies | all |
 | `context-bloat-total` | The largest always-loaded context exceeds the total budget | `context-bloat` | `context_bloat` | varies | scored | all |
-| `stale-<hash>` | Possibly stale content: old years, dated TODOs, deprecated wording, outdated versions | `stale-instructions` | `stale_instruction` | warning | hint | all |
-| `cmd-validity-<hash>` | A documented command may not exist or may disagree with CI | `command-validity` | `command_validity` | varies | hint | all |
+| `stale-<hash>` | Possibly stale content: old years, dated TODOs, deprecated wording, outdated versions | `stale-instructions` | `stale_instruction` | warning | hint (cross-reference) | all |
+| `cmd-validity-<hash>` | A documented command may not exist or may disagree with CI | `command-validity` | `command_validity` | varies | hint (cross-reference) | all |
 | `missing-context-<hash>` | Setup, security, environment or project-type guidance not found | `missing-context` | `missing_context` | varies | scored | all |
-| `manifest-<hash>` | A Python or library version, or pip versus Poetry, disagrees with the manifest | `manifest-consistency` | `conflict`, `stale_instruction` | high | scored | all |
-| `manifest-package-manager-mismatch` | Instructions use a different package manager than the manifest declares | `manifest-consistency` | `conflict` | warning | hint | all |
-| `manifest-missing-script:<key>` | Instructions name a package script the manifest does not define | `manifest-consistency` | `stale_instruction` | warning | scored | all |
-| `manifest-node-version-mismatch:<key>` | A stated Node.js version disagrees with `engines.node` | `manifest-consistency` | `stale_instruction` | warning | scored | all |
-| `manifest-js-tooling-mismatch:<key>` | Instructions name a JavaScript tool the manifest does not install | `manifest-consistency` | `conflict` | warning | scored | all |
-| `dep-staleness-deprecated-<hash>` | Instructions recommend an end-of-life package | `dependency-staleness` | `stale_instruction` | varies | scored | all |
-| `dep-staleness-missing-package-<hash>` | Instructions name a package no `package.json` declares | `dependency-staleness` | `stale_instruction` | varies | scored | all |
-| `dep-staleness-react-dom-render-<hash>` | `ReactDOM.render` guidance on React 18 or later | `dependency-staleness` | `stale_instruction` | varies | scored | all |
-| `dep-staleness-get-initial-props-<hash>` | `getInitialProps` guidance in an app-router Next.js project | `dependency-staleness` | `stale_instruction` | warning | scored | all |
-| `dep-staleness-ngmodule-<hash>` | NgModule-centric guidance in an Angular project with no modules | `dependency-staleness` | `stale_instruction` | info | scored | all |
+| `manifest-<hash>` | A Python or library version, or pip versus Poetry, disagrees with the manifest | `manifest-consistency` | `conflict`, `stale_instruction` | warning | hint (cross-reference) | all |
+| `manifest-package-manager-mismatch` | Instructions use a different package manager than the manifest declares | `manifest-consistency` | `conflict` | warning | hint (cross-reference) | all |
+| `manifest-missing-script:<key>` | Instructions name a package script the manifest does not define | `manifest-consistency` | `stale_instruction` | warning | hint (cross-reference) | all |
+| `manifest-node-version-mismatch:<key>` | A stated Node.js version disagrees with `engines.node` | `manifest-consistency` | `stale_instruction` | warning | hint (cross-reference) | all |
+| `manifest-js-tooling-mismatch:<key>` | Instructions name a JavaScript tool the manifest does not install | `manifest-consistency` | `conflict` | warning | hint (cross-reference) | all |
+| `dep-staleness-deprecated-<hash>` | Instructions recommend an end-of-life package | `dependency-staleness` | `stale_instruction` | varies | hint (cross-reference) | all |
+| `dep-staleness-missing-package-<hash>` | Instructions name a package no `package.json` declares | `dependency-staleness` | `stale_instruction` | varies | hint (cross-reference) | all |
+| `dep-staleness-react-dom-render-<hash>` | `ReactDOM.render` guidance on React 18 or later | `dependency-staleness` | `stale_instruction` | varies | hint (cross-reference) | all |
+| `dep-staleness-get-initial-props-<hash>` | `getInitialProps` guidance in an app-router Next.js project | `dependency-staleness` | `stale_instruction` | warning | hint (cross-reference) | all |
+| `dep-staleness-ngmodule-<hash>` | NgModule-centric guidance in an Angular project with no modules | `dependency-staleness` | `stale_instruction` | info | hint (cross-reference) | all |
 | `vague-<hash>` | Guidance too generic to act on | `vague-guidance` | `vague_guidance` | info | hint | all |
-| `dead-ref-<hash>` | A referenced local file or directory may not exist | `dead-references` | `structure` | warning | hint | all |
+| `dead-ref-<hash>` | A referenced local file or directory may not exist | `dead-references` | `structure` | warning | hint (cross-reference) | all |
 | `agent-practice-<hash>` | Common agent-practice guidance not found | `agent-practices` | `agent_practices` | info | hint | all |
 | `per-file-behavior-<hash>` | One tool's instruction files hold no behavioural guidance | `agent-practices` | `agent_practices` | info | hint | all |
 | `per-file-behavioral-gap-<hash>` | One tool-specific file lacks a practice the other files state | `agent-practices` | `agent_practices` | info | hint | all |
 | `copilot-agent-behavior-<hash>` | General or agent-behaviour guidance placed only in Copilot instructions | `agent-practices` | `structure` | warning | scored | `copilot` |
-| `do-not-edit-<hash>` | A "do not edit" header on a human-maintained instruction file | `agent-practices` | `agent_practices` | warning | scored | all |
+| `do-not-edit-<hash>` | A "do not edit" header on a human-maintained instruction file | `agent-practices` | `agent_practices` | warning | hint (cross-reference) | all |
 | `auto-gen-header-<hash>` | A misleading auto-generated header on a human-maintained instruction file | `agent-practices` | `agent_practices` | warning | scored | all |
 | `claude-xml-tag-<hash>` | A Claude-specific XML tag in a file that is not Claude's | `agent-practices` | `structure` | warning | scored | all |
-| `prose-pointer-<hash>` | A CLAUDE.md points at AGENTS.md in words, not with an import | `agent-practices` | `agent_practices` | info | hint | `claude-code` |
+| `prose-pointer-<hash>` | A CLAUDE.md points at AGENTS.md in words, not with an import | `agent-practices` | `agent_practices` | info | hint (cross-reference) | `claude-code` |
 | `unread-import-<hash>` | An imported file the scan could not read, so its guidance was not checked | `agent-practices` | `agent_practices` | info | hint | `claude-code` |
 | `canonical-ambiguous-authority-<hash>` | Several instruction files each claim to be the canonical source | `canonical-owner` | `structure` | varies | varies | all |
 | `behavior-duplication-<hash>` | Large duplicated behaviour guidance in a tool-specific file | `canonical-owner` | `duplicate` | info | scored | all |
 | `cross-tool-parity-<hash>` | Instruction files for different tools have drifted apart | `cross-tool-parity` | `conflict` | info | hint | all |
-| `ci-align-<hash>` | Instructions disagree with, or do not mention, what CI runs | `ci-alignment` | `conflict`, `missing_context`, `stale_instruction` | varies | varies | all |
+| `ci-align-<hash>` | Instructions disagree with, or do not mention, what CI runs | `ci-alignment` | `conflict`, `missing_context`, `stale_instruction` | varies | hint (cross-reference) | all |
 | `security-pack-<hash>` | A secret-handling, service-role, upload or report safeguard is not stated | `security-pack` | `security` | varies | scored | all |
 | `destructive-command-<hash>` | A destructive command is documented without a safeguard | `security-pack` | `security` | varies | varies | all |
 | `security-pack-no-promptci-gitignore` | `.promptci/` output is not ignored by git | `security-pack` | `security` | info | scored | all |
@@ -127,25 +127,25 @@ The `suppression` detector is the scan's own check of `promptci-ignore` annotati
 | `security-pack-inspect-reports-first-<hash>` | An instruction that prioritizes generated reports over source docs | `security-pack` | `context_bloat` | info | scored | all |
 | `action-pin-<hash>` | GitHub Actions in one workflow are not pinned to a commit SHA | `action-pinning` | `security` | info | hint | all |
 | `nextjs-missing-app-router-guidance` | Next.js app router in use with no guidance for it | `framework-packs` | `structure` | warning | scored | all |
-| `nextjs-stale-pages-router-guidance` | Pages-router guidance in an app-router Next.js project | `framework-packs` | `stale_instruction` | warning | scored | all |
+| `nextjs-stale-pages-router-guidance` | Pages-router guidance in an app-router Next.js project | `framework-packs` | `stale_instruction` | warning | hint (cross-reference) | all |
 | `python-missing-pytest-guidance` | pytest is configured with no guidance on running it | `framework-packs` | `structure` | info | scored | all |
 | `python-multiple-env-managers` | Instructions name more than one Python environment manager | `framework-packs` | `conflict` | warning | scored | all |
 | `rust-missing-verification-commands` | No cargo verification commands in a Rust project | `framework-packs` | `structure` | warning | scored | all |
-| `rust-version-mismatch` | A stated Rust version disagrees with the manifest | `framework-packs` | `stale_instruction` | warning | scored | all |
+| `rust-version-mismatch` | A stated Rust version disagrees with the manifest | `framework-packs` | `stale_instruction` | warning | hint (cross-reference) | all |
 | `go-missing-testing-commands` | No `go test` guidance in a Go project | `framework-packs` | `structure` | warning | scored | all |
 | `dotnet-missing-validation-commands` | No `dotnet` build or test commands in a .NET project | `framework-packs` | `structure` | warning | scored | all |
-| `dotnet-obsolete-framework-reference` | Instructions name an obsolete .NET framework | `framework-packs` | `stale_instruction` | warning | scored | all |
-| `jvm-build-tool-mismatch` | Instructions use a different JVM build tool than the project | `framework-packs` | `conflict` | warning | scored | all |
+| `dotnet-obsolete-framework-reference` | Instructions name an obsolete .NET framework | `framework-packs` | `stale_instruction` | warning | hint (cross-reference) | all |
+| `jvm-build-tool-mismatch` | Instructions use a different JVM build tool than the project | `framework-packs` | `conflict` | warning | hint (cross-reference) | all |
 | `jvm-missing-test-commands` | No test commands in a JVM project | `framework-packs` | `structure` | warning | scored | all |
-| `jvm-java-version-mismatch` | A stated Java version disagrees with the build file | `framework-packs` | `stale_instruction` | warning | scored | all |
+| `jvm-java-version-mismatch` | A stated Java version disagrees with the build file | `framework-packs` | `stale_instruction` | warning | hint (cross-reference) | all |
 | `php-missing-test-commands` | No test commands in a PHP project | `framework-packs` | `structure` | warning | scored | all |
-| `php-version-mismatch` | A stated PHP version disagrees with `composer.json` | `framework-packs` | `stale_instruction` | warning | scored | all |
+| `php-version-mismatch` | A stated PHP version disagrees with `composer.json` | `framework-packs` | `stale_instruction` | warning | hint (cross-reference) | all |
 | `ruby-missing-test-commands` | No test commands in a Ruby project | `framework-packs` | `structure` | warning | scored | all |
-| `ruby-version-mismatch` | A stated Ruby version disagrees with the project | `framework-packs` | `stale_instruction` | warning | scored | all |
+| `ruby-version-mismatch` | A stated Ruby version disagrees with the project | `framework-packs` | `stale_instruction` | warning | hint (cross-reference) | all |
 | `typescript-missing-typecheck-guidance` | No type-check command in a TypeScript project | `framework-packs` | `missing_context` | warning | scored | all |
-| `typescript-strictness-mismatch` | Stated TypeScript strictness disagrees with `tsconfig.json` | `framework-packs` | `conflict` | warning | scored | all |
-| `typescript-module-system-mismatch` | Stated module system disagrees with the project | `framework-packs` | `conflict` | warning | scored | all |
-| `typescript-import-extension-mismatch` | Stated import-extension rule disagrees with the project | `framework-packs` | `conflict` | warning | scored | all |
+| `typescript-strictness-mismatch` | Stated TypeScript strictness disagrees with `tsconfig.json` | `framework-packs` | `conflict` | warning | hint (cross-reference) | all |
+| `typescript-module-system-mismatch` | Stated module system disagrees with the project | `framework-packs` | `conflict` | warning | hint (cross-reference) | all |
+| `typescript-import-extension-mismatch` | Stated import-extension rule disagrees with the project | `framework-packs` | `conflict` | warning | hint (cross-reference) | all |
 | `unity-missing-monobehaviour-guidance` | No MonoBehaviour guidance in a Unity project | `framework-packs` | `structure` | warning | scored | all |
 | `unity-missing-serialization-guidance` | No serialization guidance in a Unity project | `framework-packs` | `structure` | warning | scored | all |
 | `unity-missing-test-guidance` | No test guidance in a Unity project | `framework-packs` | `structure` | info | scored | all |
@@ -161,7 +161,8 @@ The `suppression` detector is the scan's own check of `promptci-ignore` annotati
 | `ai-config-skill-name-dir-mismatch-<hash>` | Skill `name` does not match its directory | `ai-config-skills` | `ai_config` | info | hint | `claude-code`, `codex` |
 | `ai-config-skill-missing-description-<hash>` | Skill frontmatter has no `description` | `ai-config-skills` | `ai_config` | info | hint | `claude-code`, `codex` |
 | `ai-config-skill-empty-description-<hash>` | Skill `description` is too short to trigger reliably | `ai-config-skills` | `ai_config` | info | hint | `claude-code`, `codex` |
-| `ai-config-skill-dead-ref-<hash>` | Skill references a bundled file that may not exist | `ai-config-skills` | `ai_config` | warning | hint | `claude-code`, `codex` |
+| `ai-config-skill-dead-ref-<hash>` | Skill references a bundled file that may not exist | `ai-config-skills` | `ai_config` | warning | hint (cross-reference) | `claude-code`, `codex` |
+| `ai-config-skill-large-body-<hash>` | Skill body is larger than the Agent Skills specification recommends | `ai-config-skills` | `ai_config` | info | hint | `claude-code`, `codex` |
 | `ai-config-skill-overlap-<hash>` | Several skills share the same trigger description | `ai-config-skills` | `ai_config` | info | hint | `claude-code`, `codex` |
 | `skill-supply-chain-remote-exec-<hash>` | Skill may download and execute remote code | `skill-supply-chain` | `security` | varies | scored | `claude-code`, `codex` |
 | `skill-supply-chain-encoded-exec-<hash>` | Skill may decode and execute an encoded payload | `skill-supply-chain` | `security` | varies | scored | `claude-code`, `codex` |
@@ -177,7 +178,7 @@ The `suppression` detector is the scan's own check of `promptci-ignore` annotati
 | `skill-supply-chain-hidden-html-element-<hash>` | Instruction-like text in a hidden HTML element in a skill | `skill-supply-chain` | `security` | varies | scored | `claude-code`, `codex` |
 | `skill-supply-chain-encoded-blob-<hash>` | A large encoded blob in a skill | `skill-supply-chain` | `security` | varies | scored | `claude-code`, `codex` |
 | `skill-supply-chain-unpinned-remote-dep-<hash>` | Skill depends on a remote resource with no pinned version | `skill-supply-chain` | `security` | varies | scored | `claude-code`, `codex` |
-| `skill-supply-chain-missing-script-<hash>` | Skill runs a bundled script that may not exist | `skill-supply-chain` | `ai_config` | varies | scored | `claude-code`, `codex` |
+| `skill-supply-chain-missing-script-<hash>` | Skill runs a bundled script that may not exist | `skill-supply-chain` | `ai_config` | varies | hint (cross-reference) | `claude-code`, `codex` |
 | `skill-supply-chain-unscanned-files-<hash>` | Part of a skill could not be scanned | `skill-supply-chain` | `security` | varies | scored | `claude-code`, `codex` |
 | `ai-config-agent-no-frontmatter-<hash>` | Subagent has no YAML frontmatter | `ai-config-subagents` | `ai_config` | high | scored | `claude-code` |
 | `ai-config-agent-unterminated-<hash>` | Subagent frontmatter is not closed | `ai-config-subagents` | `ai_config` | high | scored | `claude-code` |

@@ -54,7 +54,8 @@ const IMPORTING_TOOL_BY_BASENAME: Readonly<Record<string, 'claude-code' | 'gemin
 
 /** The importing tool for an instruction file, or undefined when it documents no import. */
 export function importingToolFor(filePath: string): 'claude-code' | 'gemini-cli' | undefined {
-  return IMPORTING_TOOL_BY_BASENAME[path.basename(filePath)];
+  const base = path.basename(filePath);
+  return Object.hasOwn(IMPORTING_TOOL_BY_BASENAME, base) ? IMPORTING_TOOL_BY_BASENAME[base] : undefined;
 }
 
 /**

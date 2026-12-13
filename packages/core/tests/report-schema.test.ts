@@ -222,6 +222,12 @@ describe('every report validates against the schema', () => {
     expectValid(generateJsonReport(report));
   });
 
+  it('a report with cross-reference hints set aside', async () => {
+    const report = await scan({ repoPath: path.join(EXAMPLES, 'fixture-evidence-policy'), hideCrossReferenceHints: true });
+    expect(report.hiddenHints?.length).toBeGreaterThan(0);
+    expectValid(generateJsonReport(report));
+  });
+
   it('exercised every top-level key the schema describes', () => {
     expect([...seen].sort()).toEqual(Object.keys(committed.properties as JsonSchema).sort());
   });

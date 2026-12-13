@@ -1,8 +1,10 @@
 /**
  * Skills Detector (issue #23)
  *
- * Audits Agent Skills — `SKILL.md` files under `.claude/`, `.agents/skills/`
- * and plugin `skills/<name>/` directories — against filesystem reality:
+ * Audits Agent Skills — `SKILL.md` files under `.claude/`, `.agents/skills/`,
+ * each tool's own skills directory (`.gemini/skills/`, `.cline/skills/`,
+ * `.cursor/skills/`, `.codex/skills/`, `.opencode/skills/`) and plugin
+ * `skills/<name>/` directories — against filesystem reality:
  *
  *  - Frontmatter validity: closed and parseable. Every field is optional for
  *    Claude Code (`name` defaults to the directory name, `description` to the
@@ -16,6 +18,10 @@
  *    resolve neither beside the skill nor from the repo root.
  *
  * All checks are deterministic and offline. Findings are cautiously worded.
+ *
+ * #520: a skill's text is the text the scan read (`context.onDemandFiles`, or
+ * `context.files` for a SKILL.md the scanner typed as something else), never a
+ * second read from disk, so this check judges what every other check judges.
  */
 
 import * as path from 'node:path';
@@ -23,7 +29,6 @@ import type { RepoContext } from './repo-context.js';
 import type { PromptCiIssue } from './types.js';
 import {
   parseFrontmatter,
-  readTextWithinRoot,
   isFileWithinRoot,
   shortHash,
   toPosix,
@@ -32,8 +37,10 @@ import {
   frontmatterStructureIssues,
 } from './ai-config.js';
 import type { FrontmatterSurface } from './ai-config.js';
+import { fileIdPath } from './finding-id.js';
 import { buildManifestDirs, creationTarget, inNonCandidateTree, isRuntimeRooted, walk } from './dead-references.js';
 import { UNSCORED_TAG } from './health-score.js';
+import { estimateTokens } from './token-estimates.js';
 import { createGitIgnoreChecker } from './gitignore.js';
 import type { IgnoreVerdict } from './gitignore.js';
 import { isAbsoluteAnywhere, treeFor } from './repo-tree.js';
@@ -47,6 +54,7 @@ import {
   linkLabels,
   runtimeRootedPaths,
 } from './reference-context.js';
+import { notInCheckoutReader, notInCheckoutReason } from './non-checkout-paths.js';
 
 /**
  * #378: metasyntactic file names (`src/foo.py`) are illustrations in authoring
@@ -56,17 +64,29 @@ import {
  */
 const METASYNTACTIC_STEM_RE = /^(?:foo|bar|baz|qux)$/i;
 
-/** A skill reference that is a fill-in-the-blank example, not a file of the skill or the repo. */
-function isIllustrativeRef(ref: string): boolean {
+/**
+ * A skill reference that is a fill-in-the-blank example, not a file of the skill or the repo.
+ * `hasBundleDir` says whether the skill has a directory of that name: #436, `scripts/foo.py` in
+ * a skill with no `scripts/` directory at all is authoring guidance, not a bundled file gone.
+ */
+function isIllustrativeRef(ref: string, hasBundleDir: (name: string) => boolean): boolean {
   if (hasTemplateSegment(ref)) return true;
-  const firstSegment = ref.replace(/^\.?\//, '').split('/')[0]!.toLowerCase();
-  if (BUNDLE_DIRS.has(firstSegment)) return false;
+  const firstSegment = ref.replace(/^\.?\//, '').split('/')[0]!;
   const base = ref.slice(ref.lastIndexOf('/') + 1);
-  return METASYNTACTIC_STEM_RE.test(base.replace(/\.[^.]*$/, ''));
+  if (!METASYNTACTIC_STEM_RE.test(base.replace(/\.[^.]*$/, ''))) return false;
+  return !BUNDLE_DIRS.has(firstSegment.toLowerCase()) || !hasBundleDir(firstSegment);
 }
 
 /** A description shorter than this (after trimming) is treated as effectively empty. */
 const MIN_DESCRIPTION_CHARS = 12;
+
+/**
+ * The Agent Skills specification's two size recommendations for a SKILL.md body:
+ * under 5,000 tokens of instructions, and under 500 lines with detail moved to
+ * separate files. The whole body enters the conversation each time the skill is used.
+ */
+export const SKILL_BODY_MAX_TOKENS = 5_000;
+export const SKILL_BODY_MAX_LINES = 500;
 
 const SURFACE: FrontmatterSurface = {
   idPrefix: 'skill',
@@ -341,6 +361,21 @@ function isCommitProhibition(lineText: string, ref: string): boolean {
   return re.test(lineText);
 }
 
+/**
+ * #520: the scan's text for each scanned path. `aiConfig.skills` says where a skill lives;
+ * the text comes from here. A SKILL.md under `.claude/skills/` and one the scanner's patterns
+ * do not cover (`.agents/skills/`, plugin `skills/`) are in `onDemandFiles`; one elsewhere under
+ * `.claude/` is in `files`; a second name for a scanned file is in `aliasFiles`, with its text.
+ */
+function scannedText(context: RepoContext): Map<string, string> {
+  const text = new Map<string, string>();
+  // The scanned file last, so it wins over an alias of the same path.
+  for (const file of [...(context.aliasFiles ?? []), ...context.files, ...(context.onDemandFiles ?? [])]) {
+    text.set(fileIdPath(file), file.content);
+  }
+  return text;
+}
+
 export function detectSkills(context: RepoContext): PromptCiIssue[] {
   const issues: PromptCiIssue[] = [];
   const parsed: ParsedSkill[] = [];
@@ -362,14 +397,47 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
   let fileList: { paths: string[]; complete: boolean } | undefined;
   const files = () => (fileList ??= repoFiles(tree));
 
+  const scanned = scannedText(context);
+
   for (const filePath of context.aiConfig.skills) {
-    const content = readTextWithinRoot(context.repoRoot, filePath);
+    // A skill the scan did not read (unreadable, or over the scanner's size cap) is not judged.
+    const content = scanned.get(toPosix(filePath));
     if (content === undefined) continue;
 
     const dirName = toPosix(path.dirname(filePath)).split('/').pop() ?? '';
     const fm = parseFrontmatter(content);
 
     issues.push(...skillStructureIssues(filePath, content, fm));
+
+    // Body size (advice from the specification, not a limit any tool enforces).
+    // Lines as an editor counts them: CRLF and LF checkouts agree, a BOM and the
+    // newline that ends the file add nothing.
+    const sizeLines = content.replace(/^\uFEFF/, '').split(/\r?\n/);
+    if (sizeLines.length > 1 && sizeLines[sizeLines.length - 1] === '') sizeLines.pop();
+    const bodyStart = fm.present && fm.fenceEndLine > 0 ? fm.fenceEndLine : 0;
+    const bodyLineCount = sizeLines.length - bodyStart;
+    const bodyTokens = estimateTokens(sizeLines.slice(bodyStart).join('\n').length);
+    if (bodyTokens > SKILL_BODY_MAX_TOKENS || bodyLineCount > SKILL_BODY_MAX_LINES) {
+      const fmt = (n: number): string => n.toLocaleString('en-US');
+      issues.push(base({
+        id: id('large-body', filePath),
+        severity: 'info',
+        title: 'Skill body is larger than the Agent Skills specification recommends',
+        summary:
+          `${filePath}: the body is about ${fmt(bodyTokens)} tokens over ${fmt(bodyLineCount)} lines. The Agent Skills specification ` +
+          `recommends under ${fmt(SKILL_BODY_MAX_TOKENS)} tokens and under ${fmt(SKILL_BODY_MAX_LINES)} lines, because the whole body is ` +
+          'loaded each time the skill is used. This may cost more context than the task needs (advice, not an enforced limit).',
+        filePaths: [filePath],
+        locations: [{ filePath, startLine: bodyStart + 1, endLine: sizeLines.length }],
+        evidence: [`Body: ~${fmt(bodyTokens)} tokens, ${fmt(bodyLineCount)} lines`],
+        recommendation:
+          'Consider moving detailed reference material into separate files in the skill directory and linking them from ' +
+          'SKILL.md, so the agent reads them only when a step needs them.',
+        confidence: 0.5,
+        tags: [UNSCORED_TAG, 'cost', 'context'],
+      }));
+    }
+
     if (!fm.present) continue;
 
     const name = typeof fm.data.name === 'string' ? fm.data.name.trim() : undefined;
@@ -461,13 +529,14 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
     let runtimePaths: Set<string> | undefined;
     let layout: SkillLayout | undefined;
     const runtimePathsOf = (): Set<string> => (runtimePaths ??= skillRuntimePaths(tree, skillDir, content));
+    let notInCheckout: ReturnType<typeof notInCheckoutReader> | undefined;
     for (const { ref, line } of extractFileRefs(content)) {
       // Files that are not part of a checkout by nature: the reader's home
       // directory, run-time paths (`$RUN/session.log`, #345), git internals,
       // and "never commit `X`"-style prohibitions.
       if (isRuntimeRooted(ref) || /^\/?\.git\//.test(ref)) continue;
       // `path/to/file.ts`, `scripts/foo.py`: an example of the form, not a file.
-      if (isIllustrativeRef(ref)) continue;
+      if (isIllustrativeRef(ref, (name) => tree.isDir(path.join(tree.root, skillDir, name)))) continue;
       const candidates = resolutionCandidates(skillDir, ref);
       if (!candidates) continue; // e.g. `/usr/bin/tool.sh` — a system path, not a repo file
       if (candidates.some((candidate) => isFileWithinRoot(tree, candidate))) continue;
@@ -488,6 +557,14 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
       // `references/`… files are always checked, whatever a variable points at.
       const firstSegment = ref.replace(/^\.\//, '').split('/')[0]!.toLowerCase();
       if (!BUNDLE_DIRS.has(firstSegment) && runtimePathsOf().has(ref.replace(/^\.\//, ''))) continue;
+      // #436: output the skill describes, another repository's or an installed package's
+      // file, a path inside an archive or a run-time folder: not a bundled file.
+      notInCheckout ??= notInCheckoutReader(content, path.basename(tree.root));
+      const existsForSkill = (rel: string, asDir: boolean): boolean =>
+        (resolutionCandidates(skillDir, rel) ?? []).some((c) =>
+          asDir ? tree.isDir(path.join(tree.root, c)) : tree.exists(path.join(tree.root, c)),
+        );
+      if (notInCheckoutReason(notInCheckout, line, ref, existsForSkill) !== undefined) continue;
       // `reactivity/batch.js` for `packages/x/src/internal/reactivity/batch.js`: a
       // shortened path to a file this repository has, not a missing one.
       const suffix = resolvesAsRepoSuffix(files, ref, skillDirs);

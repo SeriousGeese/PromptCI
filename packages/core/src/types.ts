@@ -1,6 +1,7 @@
 import type { EffectiveContext } from './effective-context.js';
 import type { CostEstimate, PricingInput } from './model-pricing.js';
 import type { AgentId } from './load-model.js';
+import type { UserDataTables } from './data-table-extensions.js';
 
 /** Core data types for PromptCI */
 
@@ -268,16 +269,28 @@ export type PromptCiIssue = {
    * set, the baseline/SARIF fingerprint hashes `category` and this key instead
    * of the title, files and evidence, so pinning one action or adding one rule
    * keeps the finding's identity rather than reading as resolved plus new.
-   * Detectors set it only on such grouped findings; every other finding's
-   * fingerprint is unchanged.
+   * Detectors set it on such grouped findings, on a finding whose evidence
+   * states a measurement (a file's size, a count, a similarity), so the same
+   * finding with a different measurement keeps its identity, and on a finding
+   * whose evidence states a line number, so the same finding on another line
+   * keeps its identity (there the key hashes the matched text); every other
+   * finding's fingerprint is unchanged.
    */
   fingerprintKey?: string;
+  /**
+   * Set with `fingerprintKey` on a finding that an earlier release fingerprinted by
+   * title, files and evidence (a measurement up to 0.5.2, a line number up to 0.5.3):
+   * a baseline entry or previous report carrying that fingerprint still matches the
+   * finding, so the move to a key shows nothing as new.
+   */
+  fingerprintKeySupersedesContent?: boolean;
   /**
    * The title and evidence the baseline/SARIF/trend fingerprint hashes in place of the
    * shown ones. Set only on a finding whose wording changed after a release, carrying the
    * earlier wording, so a baseline committed before the change still matches the same,
    * unchanged finding (a reworded title or evidence line is not a new finding). Absent on
-   * every other finding, whose fingerprint is unchanged.
+   * every other finding, whose fingerprint is unchanged. On a finding that also carries
+   * `fingerprintKey`, the key is the fingerprint and this is what its earlier one hashed.
    */
   fingerprintBasis?: FingerprintBasis;
   tags?: string[];
@@ -348,6 +361,20 @@ export type ScanReport = {
    */
   suppressedIssues?: PromptCiIssue[];
   /**
+   * Hints from cross-reference checks (a path, command, version or tool the
+   * instructions name, compared with the repository), set aside because the scan
+   * ran with `hideCrossReferenceHints`. They are unscored, and are in none of
+   * `issues`, `topFixes`, `newIssues` and `baselinedIssues`. Absent when the
+   * option is off or there are none.
+   */
+  hiddenHints?: PromptCiIssue[];
+  /**
+   * #493: what the scan has to say about the end dates (`until=YYYY-MM-DD`) of
+   * inline `promptci-ignore` annotations. Absent when no annotation carries an
+   * end date and none hides a security finding without one.
+   */
+  ignores?: ReportIgnores;
+  /**
    * pcic-k1t3.2: per agent, the files it loads on every turn in each working
    * directory, where Codex stops reading, tokens per turn, and the scanned files
    * it will not load, with the loader-table reason. Optional: absent on reports
@@ -371,11 +398,75 @@ export type ScanReport = {
 };
 
 /**
+ * #493: one inline `promptci-ignore` annotation, by where it is written: `file`
+ * is repo-relative with forward slashes (the absolute path for a file a caller
+ * built by hand), `line` is the line its comment starts on.
+ */
+export type IgnoreAnnotationRef = { file: string; line: number };
+
+/**
+ * #493: the end dates of inline `promptci-ignore` annotations, judged against
+ * the scan date (`ScanInput.asOf`). An annotation may carry `until=YYYY-MM-DD`,
+ * the last day it hides anything, at most 90 days after the scan date. One that
+ * hides a finding of a security check (a registry entry whose categories
+ * include `security`) is expected to carry it. Every list is in file order as
+ * scanned, then line order, and is absent when empty. `findings` holds finding
+ * ids.
+ */
+export type ReportIgnores = {
+  /** The scan date the end dates were judged against. Present when an annotation has `until` and the scan was given a date. */
+  asOf?: string;
+  /**
+   * Annotations whose `until` holds on `asOf`, with the findings each one hides
+   * (a finding two annotations cover is listed under the first). `daysLeft` is
+   * `until` minus `asOf` in days, 0 on the last day.
+   */
+  dated?: Array<IgnoreAnnotationRef & { until: string; daysLeft: number; findings: string[] }>;
+  /**
+   * Annotations whose `until` does not hold, so they hide nothing: `lapsed`
+   * (`until` is before `asOf`), `too-far` (`until` is more than 90 days after
+   * `asOf`; `daysAhead` says how many) or `no-scan-date` (the scan was given no
+   * `asOf` to judge it against). `findings` are the reported findings the
+   * annotation would otherwise hide.
+   */
+  notApplied?: Array<
+    IgnoreAnnotationRef & { until: string; why: 'lapsed' | 'too-far' | 'no-scan-date'; daysAhead?: number; findings: string[] }
+  >;
+  /**
+   * Annotations with no `until` that hide a finding of a security check, with
+   * those findings. They still hide them; from 0.6.0 they will not.
+   */
+  undatedSecurity?: Array<IgnoreAnnotationRef & { findings: string[] }>;
+};
+
+/**
+ * #491: a time-boxed deferral of one check. While the scan date (`ScanInput.asOf`)
+ * is on or before `until`, the check's findings are listed under
+ * `checks.deferred` and are not scored, gated on or baselined. After `until` the
+ * deferral no longer applies and the findings are reported as usual.
+ */
+export type CheckDeferral = {
+  /** The last day the deferral holds: an absolute UTC date, `YYYY-MM-DD`, at most 90 days after the scan date. */
+  until: string;
+  /** Why the check is deferred. Required and not blank. */
+  reason: string;
+};
+
+/**
  * #460: one check's setting in the `checks` config: `"off"` drops its findings
  * (they are not reported, baselined, gated on or scored), and
  * `{ "severity": ... }` reports every one of its findings at that severity.
+ *
+ * #491: `{ "defer": { "until", "reason" } }` sets a check aside until a date; it
+ * may be combined with `severity`, which applies once the deferral has lapsed. A
+ * security check (a registry entry whose categories include `security`) cannot
+ * be `"off"`, and a severity for it is a floor: a finding is reported at the
+ * higher of that and the severity the check computed.
  */
-export type CheckSetting = 'off' | { severity: IssueSeverity };
+export type CheckSetting =
+  | 'off'
+  | { severity: IssueSeverity; defer?: CheckDeferral }
+  | { severity?: IssueSeverity; defer: CheckDeferral };
 
 /**
  * #460: the `checks` key of `.promptci/config.json`, keyed by rule-registry id
@@ -409,6 +500,24 @@ export type ReportChecks = {
    * per finding). Empty when none. A check that is also `disabled` is not listed.
    */
   overridden: Array<{ id: string; severity: IssueSeverity; defaultSeverity: IssueSeverity | 'varies' }>;
+  /**
+   * #491: the scan date the deferrals were judged against (`ScanInput.asOf`, a
+   * `YYYY-MM-DD` UTC date). Present only when `checks` defers a check.
+   */
+  asOf?: string;
+  /**
+   * #491: the deferrals that hold on `asOf`, in registry order, each with the
+   * findings it set aside. Those findings are not in `issues`, and are not
+   * scored, gated on or baselined. `daysLeft` is `until` minus `asOf` in days (0
+   * on the last day). `findings` is empty when the check found nothing. Absent
+   * when no deferral holds.
+   */
+  deferred?: Array<{ id: string; until: string; reason: string; daysLeft: number; findings: PromptCiIssue[] }>;
+  /**
+   * #491: the deferrals whose `until` is before `asOf`, in registry order. They no
+   * longer apply: the check's findings are reported as usual. Absent when none.
+   */
+  lapsed?: Array<{ id: string; until: string; reason: string }>;
 };
 
 export type ScanMetrics = {
@@ -525,15 +634,43 @@ export type ScanInput = {
    */
   actionPinning?: boolean;
   /**
+   * Set aside the hints of cross-reference checks (rule-registry entries with
+   * `evidenceType: 'cross-reference'`): they move from `issues` to
+   * `ScanReport.hiddenHints`. Off by default, so a library caller gets every
+   * finding; the CLI's `scan` turns it on unless `crossReferenceHints` is set.
+   */
+  hideCrossReferenceHints?: boolean;
+  /**
    * #460: per-check configuration, keyed by rule-registry id: `"off"`, or
-   * `{ severity }`. Applied to the findings before inline suppression, baseline
-   * matching, the health score and top fixes, so every consumer of the report
-   * sees the same severities. An id that is not in the registry, or a malformed
+   * `{ severity }` or `{ defer }` (#491, which needs `asOf`). Applied to the
+   * findings before inline suppression, baseline matching, the health score and
+   * top fixes, so every consumer of the report sees the same severities. An id that is not in the registry, or a malformed
    * setting, makes `scan` reject with an `Error` naming the key. A severity for
    * `action-pin` also turns that opt-in check on; `"off"` wins over
    * `actionPinning: true`. Surfaced as the `checks` config key.
    */
   checks?: CheckOverrides;
+  /**
+   * #491: the scan date, a `YYYY-MM-DD` UTC date, which every `defer` in `checks`
+   * is judged against. Core never reads the clock, so the caller states the date:
+   * the same files and the same `asOf` give the same findings. Required when
+   * `checks` defers a check (`scan` rejects otherwise).
+   *
+   * #493: also what the `until=` of an inline `promptci-ignore` is judged
+   * against. A scan with no `asOf` does not reject for that: an annotation with
+   * `until` then hides nothing, and `report.ignores.notApplied` says so. Unused
+   * when nothing is deferred and no annotation has `until`. The CLI passes
+   * today's UTC date, or `PROMPTCI_AS_OF`.
+   */
+  asOf?: string;
+  /**
+   * #464: entries added to the built-in data tables, by table name. Add-only: a
+   * built-in entry cannot be removed or changed. The entries belong to this scan
+   * alone. An unknown table, a malformed entry or a key a built-in entry already
+   * uses makes `scan` reject with an `Error` naming it. A finding an added entry
+   * produces says so in its evidence. Surfaced as the `dataTables` config key.
+   */
+  dataTables?: UserDataTables;
   /**
    * #398: read the repository's git history (one local `git log`, no network)
    * so a dead-reference finding can say where a renamed file went, with an

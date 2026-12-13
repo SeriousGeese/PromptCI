@@ -1,0 +1,534 @@
+{
+  "fixture-reworded-findings": {
+    "options": {
+      "contextBudget": 10000,
+      "fileContextBudget": 3000
+    },
+    "baseline": [
+      {
+        "id": "context-bloat-file-5350685f7672",
+        "category": "context_bloat",
+        "title": "README dominates scanned instruction context",
+        "filePaths": [
+          "README.md"
+        ],
+        "severity": "info",
+        "fingerprint": "092a91c928f5dadbcf177c4db2f08d33d571f620198295d3746b3d33eb0dc30b"
+      },
+      {
+        "id": "context-bloat-file-0f01752a45df",
+        "category": "context_bloat",
+        "title": "Instruction file may be too large",
+        "filePaths": [
+          ".github/copilot-instructions.md"
+        ],
+        "severity": "warning",
+        "fingerprint": "0dde76c712800a78b691b0954c3b4ef0a9e28ba7ac43ea76f89f3ae69b47ff2b"
+      },
+      {
+        "id": "per-file-behavior-6ac74fe56dfd",
+        "category": "agent_practices",
+        "title": "No behavioral guidance in Cursor rules file .cursor/rules/style.mdc",
+        "filePaths": [
+          ".cursor/rules/style.mdc"
+        ],
+        "severity": "info",
+        "fingerprint": "1ba73409da1884e2437547b03e23afe372f838978fb79fe64b2872c4c6389bbc"
+      },
+      {
+        "id": "agent-practice-4ee6c50ec915",
+        "category": "agent_practices",
+        "title": "Some common agent-practice guidance was not found",
+        "filePaths": [
+          ".cursor/rules/style.mdc",
+          ".github/copilot-instructions.md",
+          "AGENTS.md",
+          "CLAUDE.md",
+          "README.md"
+        ],
+        "severity": "info",
+        "fingerprint": "1f6b1a9d62ee259eaf4521c004319246a47be42bb3dbd8cf4d0ae3658b8c64f3"
+      },
+      {
+        "id": "context-bloat-file-37dd68363fc1",
+        "category": "context_bloat",
+        "title": "Instruction file may be too large",
+        "filePaths": [
+          "AGENTS.md"
+        ],
+        "severity": "warning",
+        "fingerprint": "21c18f5a7557244db5de05ffc58b097733c1aef515bbdb6a5fafa50ccdaa801b"
+      },
+      {
+        "id": "cross-tool-parity-ad6587492a37",
+        "category": "conflict",
+        "title": "Possible package manager disagreement with AGENTS.md: npm is used in AGENTS.md and ruled out in .github/copilot-instructions.md",
+        "filePaths": [
+          ".github/copilot-instructions.md",
+          "AGENTS.md"
+        ],
+        "severity": "info",
+        "fingerprint": "2301dede50a060896429f1f255b8f138ba62dfab2cf6f96cc70f5d6d453b749b"
+      },
+      {
+        "id": "context-bloat-file-c6b01f3ef273",
+        "category": "context_bloat",
+        "title": "Copilot instructions file is long",
+        "filePaths": [
+          ".github/copilot-instructions.md"
+        ],
+        "severity": "info",
+        "fingerprint": "233b50e76e6962d9da516f4f33a8d62e93c97a951bbcf8b4d484f211d27e0a2a"
+      },
+      {
+        "id": "per-file-behavioral-gap-0abecd080f6d",
+        "category": "agent_practices",
+        "title": "No change suggested: \"read before edit\" is not in CLAUDE.md",
+        "filePaths": [
+          "AGENTS.md",
+          "CLAUDE.md"
+        ],
+        "severity": "info",
+        "fingerprint": "24ed5047af1d3064bc013922330d2ebd17f91f8c85ffcee3ffa98f315871d647"
+      },
+      {
+        "id": "per-file-behavioral-gap-ae4a0b154760",
+        "category": "agent_practices",
+        "title": "No change suggested: \"read before edit\" is not in .github/copilot-instructions.md",
+        "filePaths": [
+          ".github/copilot-instructions.md",
+          "AGENTS.md"
+        ],
+        "severity": "info",
+        "fingerprint": "3b8175ee0b1511d624a0106ecb0695d4ca7fabd1ffa43f71795ef532737adf37"
+      },
+      {
+        "id": "context-bloat-total",
+        "category": "context_bloat",
+        "title": "Total instruction context may be too large",
+        "filePaths": [
+          "CLAUDE.md",
+          "README.md"
+        ],
+        "severity": "warning",
+        "fingerprint": "3bce9342aeea435ca1adbfae1bbad25f7a00e5610b95c5c7e25e2a5893f88570"
+      },
+      {
+        "id": "per-file-behavioral-gap-9290750a29c4",
+        "category": "agent_practices",
+        "title": "No change suggested: \"report failures honestly\" is not in CLAUDE.md",
+        "filePaths": [
+          ".github/copilot-instructions.md",
+          "CLAUDE.md"
+        ],
+        "severity": "info",
+        "fingerprint": "7df4f654c938fafa42f81b9bdc2206231e03c4e61f7fcd09d7d3056ceaefe4a3"
+      },
+      {
+        "id": "loader-claude-agents-md-not-read-37dd68363fc1",
+        "category": "structure",
+        "title": "Claude Code may not read this AGENTS.md",
+        "filePaths": [
+          "AGENTS.md"
+        ],
+        "severity": "info",
+        "fingerprint": "8054741f78bd0fe39e531060240788c204654afaf0553ada4f0c399d6f66de53"
+      },
+      {
+        "id": "conflict-67fffd48bdaa",
+        "category": "conflict",
+        "title": "Possible conflicting instruction: npm run db:migrate",
+        "filePaths": [
+          ".github/copilot-instructions.md",
+          "AGENTS.md"
+        ],
+        "severity": "warning",
+        "fingerprint": "e600e241e598f5b970077cb2b16236ffe66b8c9aadcee259b177cf35e5537349"
+      },
+      {
+        "id": "missing-context-57a2b147e686",
+        "category": "missing_context",
+        "title": "No security or secret-handling rules found",
+        "filePaths": [
+          ".cursor/rules/style.mdc",
+          ".github/copilot-instructions.md",
+          "AGENTS.md",
+          "CLAUDE.md",
+          "README.md"
+        ],
+        "severity": "info",
+        "fingerprint": "e612ddc20178517808f24e3639b348a77a7f215590224109b1da4807ffea457b"
+      },
+      {
+        "id": "per-file-behavioral-gap-5434ad0a7fef",
+        "category": "agent_practices",
+        "title": "Missing critical guidance \"verification loop\" in .github/copilot-instructions.md",
+        "filePaths": [
+          ".github/copilot-instructions.md",
+          "AGENTS.md"
+        ],
+        "severity": "info",
+        "fingerprint": "fa020e12f8ffa09edb0cd492fe1ac6e0cc5cc5361ffc5c88118c061eb136f467"
+      }
+    ]
+  },
+  "fixture-codex-doc-limit": {
+    "options": {},
+    "baseline": [
+      {
+        "id": "missing-context-de4eb8572d87",
+        "category": "missing_context",
+        "title": "No setup or validation commands found",
+        "filePaths": [
+          "AGENTS.md",
+          "packages/api/AGENTS.md",
+          "packages/api/billing/AGENTS.md"
+        ],
+        "severity": "warning",
+        "fingerprint": "0241de99ab17ed9ca0dbdcfcff7a09f35aed77cf09e9abd08f340bac685ab591"
+      },
+      {
+        "id": "context-bloat-file-6578548c260d",
+        "category": "context_bloat",
+        "title": "AGENTS.md chain may exceed Codex's default size limit",
+        "filePaths": [
+          "AGENTS.md",
+          "packages/api/AGENTS.md",
+          "packages/api/billing/AGENTS.md"
+        ],
+        "severity": "warning",
+        "fingerprint": "158a0b574a08cf0551b5d4bb4841c6bbffc1d1f280ad92aaedc8ea8077ad0201"
+      },
+      {
+        "id": "missing-context-57a2b147e686",
+        "category": "missing_context",
+        "title": "No security or secret-handling rules found",
+        "filePaths": [
+          "AGENTS.md",
+          "packages/api/AGENTS.md",
+          "packages/api/billing/AGENTS.md"
+        ],
+        "severity": "info",
+        "fingerprint": "1c5658a2ada7db87ea30f30aa709f0048c3b2722e73ce1138a1efd0c6b50e233"
+      },
+      {
+        "id": "agent-practice-4ee6c50ec915",
+        "category": "agent_practices",
+        "title": "Some common agent-practice guidance was not found",
+        "filePaths": [
+          "AGENTS.md",
+          "packages/api/AGENTS.md",
+          "packages/api/billing/AGENTS.md"
+        ],
+        "severity": "info",
+        "fingerprint": "1f6b1a9d62ee259eaf4521c004319246a47be42bb3dbd8cf4d0ae3658b8c64f3"
+      },
+      {
+        "id": "context-bloat-file-67b99f1bd4fc",
+        "category": "context_bloat",
+        "title": "Instruction file may be too large",
+        "filePaths": [
+          "packages/api/AGENTS.md"
+        ],
+        "severity": "warning",
+        "fingerprint": "5daa80981586f00d382875e9295d14845437f6bdc54717c96327ad197d2f12c0"
+      },
+      {
+        "id": "context-bloat-total",
+        "category": "context_bloat",
+        "title": "Total instruction context may be too large",
+        "filePaths": [
+          "AGENTS.md",
+          "packages/api/AGENTS.md",
+          "packages/api/billing/AGENTS.md"
+        ],
+        "severity": "warning",
+        "fingerprint": "994f2fcc6ecdf748af62a77c137946b877fd84257c3d72cd4280f136569aeb74"
+      },
+      {
+        "id": "context-bloat-file-37dd68363fc1",
+        "category": "context_bloat",
+        "title": "Instruction file may be too large",
+        "filePaths": [
+          "AGENTS.md"
+        ],
+        "severity": "warning",
+        "fingerprint": "dfe9c13171b692df9968492841fd28834669d10e1351a834f6b3c9a3a85112f5"
+      },
+      {
+        "id": "duplicate-c239d0443ff6",
+        "category": "duplicate",
+        "title": "Possible mirrored instruction files: AGENTS.md, packages/api/AGENTS.md",
+        "filePaths": [
+          "AGENTS.md",
+          "packages/api/AGENTS.md"
+        ],
+        "severity": "warning",
+        "fingerprint": "f4a99cb6b20cfa1ff92f66024a1ea84b831c6cc48ffac15c64bf08b0e1f1713f"
+      }
+    ]
+  },
+  "fixture-custom-rules": {
+    "options": {},
+    "baseline": [
+      {
+        "id": "agent-practice-4ee6c50ec915",
+        "category": "agent_practices",
+        "title": "Some common agent-practice guidance was not found",
+        "filePaths": [
+          "CLAUDE.md"
+        ],
+        "severity": "info",
+        "fingerprint": "1f6b1a9d62ee259eaf4521c004319246a47be42bb3dbd8cf4d0ae3658b8c64f3"
+      },
+      {
+        "id": "missing-context-57a2b147e686",
+        "category": "missing_context",
+        "title": "No security or secret-handling rules found",
+        "filePaths": [
+          "CLAUDE.md"
+        ],
+        "severity": "info",
+        "fingerprint": "4177e4b6d615c6d1a5c6581add0e8c0f1bd86a66e47c8767d90844bc47a43e62"
+      },
+      {
+        "id": "security-pack-29f36b1901e4",
+        "category": "security",
+        "title": "Missing safeguard for .promptci/ reports",
+        "filePaths": [
+          "CLAUDE.md"
+        ],
+        "severity": "info",
+        "fingerprint": "56e335f980c28bcbd4e88cb5239fd25cef101cd0cfc691eb74da120b161ed701"
+      },
+      {
+        "id": "custom:require-setup-section",
+        "category": "custom",
+        "title": "Instructions must include a Setup section",
+        "filePaths": [
+          "CLAUDE.md"
+        ],
+        "severity": "warning",
+        "fingerprint": "5c449ee9f1c4e1a9d0b0e80ff5ed44526eaee917d1787cca41a2161f72d6e5c3"
+      },
+      {
+        "id": "custom:require-license",
+        "category": "custom",
+        "title": "Instruction files must reference an SPDX license identifier",
+        "filePaths": [
+          "CLAUDE.md"
+        ],
+        "severity": "warning",
+        "fingerprint": "7a3d32681fa892ca42a9a44a7568fa63aaa3b9a3404773950150c44b246d0e9b"
+      },
+      {
+        "id": "missing-context-de4eb8572d87",
+        "category": "missing_context",
+        "title": "No setup or validation commands found",
+        "filePaths": [
+          "CLAUDE.md"
+        ],
+        "severity": "warning",
+        "fingerprint": "a8dd89009fa271a73c6da9f4c2a7f9b9f8627a485e432d04a21faecbc78c2db2"
+      },
+      {
+        "id": "custom:no-todo:2d5d10cfc503",
+        "category": "custom",
+        "title": "Leftover TODO in instruction files",
+        "filePaths": [
+          "CLAUDE.md"
+        ],
+        "severity": "info",
+        "fingerprint": "c07ed5be511ea9c7264b60b20bb5c4551b0eb98760dbb110666a53f0c41ab1de"
+      },
+      {
+        "id": "security-pack-no-promptci-gitignore",
+        "category": "security",
+        "title": "Missing .promptci/ ignore in .gitignore",
+        "filePaths": [
+          ".gitignore"
+        ],
+        "severity": "info",
+        "fingerprint": "e9c3de8451551a7e66cef2c987c09111dc2b57aa11d9d3fbbe940ee214a344bb"
+      }
+    ]
+  },
+  "fixture-heuristic-hints": {
+    "options": {},
+    "baseline": [
+      {
+        "id": "duplicate-21aa1349a737",
+        "category": "duplicate",
+        "title": "Overlapping section headings in one file: \"Testing\" / \"Testing Guidelines\"",
+        "filePaths": [
+          "AGENTS.md"
+        ],
+        "severity": "info",
+        "fingerprint": "0222ab945d191d78bcfa39969f0f911b639ed4aab33eefd8c18f3ff2b93045c3"
+      },
+      {
+        "id": "vague-2989895b7bd3",
+        "category": "vague_guidance",
+        "title": "Vague guidance detected",
+        "filePaths": [
+          "AGENTS.md"
+        ],
+        "severity": "info",
+        "fingerprint": "10305c072d62c3ba7613160cd8fe8ae07af1bab39ec4e5b1ee296777d20c65db"
+      },
+      {
+        "id": "agent-practice-4ee6c50ec915",
+        "category": "agent_practices",
+        "title": "Some common agent-practice guidance was not found",
+        "filePaths": [
+          "AGENTS.md"
+        ],
+        "severity": "info",
+        "fingerprint": "1f6b1a9d62ee259eaf4521c004319246a47be42bb3dbd8cf4d0ae3658b8c64f3"
+      },
+      {
+        "id": "ci-align-97d28c24f8f8",
+        "category": "missing_context",
+        "title": "CI runs `format` but no instruction file appears to include it",
+        "filePaths": [
+          "AGENTS.md"
+        ],
+        "severity": "warning",
+        "fingerprint": "21104c902d609d927c124ca316551ffcd376a0f0892e886785bb47168d31d02c"
+      },
+      {
+        "id": "missing-context-c1fbb98b2eea",
+        "category": "missing_context",
+        "title": "Security-sensitive project missing secret rotation / incident response guidance",
+        "filePaths": [
+          "AGENTS.md"
+        ],
+        "severity": "warning",
+        "fingerprint": "566a40c4eef66e1e6be4c6abcfd07aca1af792829d52653ae8861397b792ab4a"
+      },
+      {
+        "id": "missing-context-ab871bb8d5f1",
+        "category": "missing_context",
+        "title": "Environment variables referenced but no comprehensive list documented",
+        "filePaths": [
+          "AGENTS.md"
+        ],
+        "severity": "info",
+        "fingerprint": "6871eea3f8ac5b876efa04f38f5d92bd17f9f3af7fdcc95c51d4207588e49f77"
+      },
+      {
+        "id": "ci-align-c3fa904fc5ac",
+        "category": "stale_instruction",
+        "title": "Possible reference to missing script: `docs:preview` (not in CI or package.json)",
+        "filePaths": [
+          "AGENTS.md"
+        ],
+        "severity": "warning",
+        "fingerprint": "93b04a8e8b91882bccbafa2f915e3c311b22c406bd9424cb8ea92962a2509365"
+      },
+      {
+        "id": "stale-ccb53c24431d",
+        "category": "stale_instruction",
+        "title": "Instruction may reference outdated content",
+        "filePaths": [
+          "AGENTS.md"
+        ],
+        "severity": "warning",
+        "fingerprint": "aa17512d840e08de4ebe74ca32c5650a5f018021014cd00f8b056ebc34df8180"
+      },
+      {
+        "id": "duplicate-e2620d552076",
+        "category": "duplicate",
+        "title": "Possible duplicate: Rendering / Layout",
+        "filePaths": [
+          "AGENTS.md"
+        ],
+        "severity": "warning",
+        "fingerprint": "cd9db97dac991e9d5818e62cc5af65c857adf294447a94ff5fc8dcd436093965"
+      }
+    ]
+  },
+  "fixture-deliberate-dirs": {
+    "options": {},
+    "baseline": [
+      {
+        "id": "missing-context-57a2b147e686",
+        "category": "missing_context",
+        "title": "No security or secret-handling rules found",
+        "filePaths": [
+          "CLAUDE.md",
+          "README.md"
+        ],
+        "severity": "info",
+        "fingerprint": "060b4ec8a01b0bc94b087d9ee0877a6fbea3913e42cffe2f87c9ad11623cc7df"
+      },
+      {
+        "id": "security-pack-unignored-dirs",
+        "category": "context_bloat",
+        "title": "Unignored build, output, or coverage directories",
+        "filePaths": [
+          ".gitignore"
+        ],
+        "severity": "warning",
+        "fingerprint": "1004eff1508c20b072616997b549e25780adffdc41f95b18694a9747b1670ade"
+      },
+      {
+        "id": "agent-practice-4ee6c50ec915",
+        "category": "agent_practices",
+        "title": "Some common agent-practice guidance was not found",
+        "filePaths": [
+          "CLAUDE.md",
+          "README.md"
+        ],
+        "severity": "info",
+        "fingerprint": "1f6b1a9d62ee259eaf4521c004319246a47be42bb3dbd8cf4d0ae3658b8c64f3"
+      },
+      {
+        "id": "jvm-missing-test-commands",
+        "category": "structure",
+        "title": "Missing JVM Build and Test Commands",
+        "filePaths": [
+          "CLAUDE.md",
+          "README.md"
+        ],
+        "severity": "warning",
+        "fingerprint": "a3bad3e8ef510eda31dc24c0142046de794a91b385343fad55387489c2594ad5"
+      }
+    ]
+  },
+  "fixture-tracked-build-dir": {
+    "options": {},
+    "baseline": [
+      {
+        "id": "agent-practice-4ee6c50ec915",
+        "category": "agent_practices",
+        "title": "Some common agent-practice guidance was not found",
+        "filePaths": [
+          "CLAUDE.md"
+        ],
+        "severity": "info",
+        "fingerprint": "1f6b1a9d62ee259eaf4521c004319246a47be42bb3dbd8cf4d0ae3658b8c64f3"
+      },
+      {
+        "id": "missing-context-57a2b147e686",
+        "category": "missing_context",
+        "title": "No security or secret-handling rules found",
+        "filePaths": [
+          "CLAUDE.md"
+        ],
+        "severity": "info",
+        "fingerprint": "4177e4b6d615c6d1a5c6581add0e8c0f1bd86a66e47c8767d90844bc47a43e62"
+      },
+      {
+        "id": "security-pack-unignored-dirs",
+        "category": "context_bloat",
+        "title": "Unignored build, output, or coverage directories",
+        "filePaths": [
+          ".gitignore"
+        ],
+        "severity": "warning",
+        "fingerprint": "a77a4e9a3f53ec0ba5b9ddbfd4c006e623990baf16d27efe529229fea17c70a6"
+      }
+    ]
+  }
+}

@@ -23,6 +23,7 @@ import * as path from 'node:path';
 import micromatch from 'micromatch';
 import type { InstructionFile, IssueSeverity, PromptCiIssue } from './types.js';
 import { snippet } from './evidence.js';
+import { lineStableFingerprints, measurementFingerprint } from './baseline.js';
 import { fileIdPath } from './finding-id.js';
 import { realPathWithinRoot } from './path-containment.js';
 import { agentList, agentsVerb, buildLoadModel, coverageGroups } from './load-model.js';
@@ -39,7 +40,7 @@ export const CUSTOM_RULE_TYPES = [
 export type CustomRuleType = (typeof CUSTOM_RULE_TYPES)[number];
 
 const VALID_SEVERITIES: IssueSeverity[] = ['info', 'warning', 'high', 'critical'];
-const VALID_REGEX_FLAGS = /^[gimsuy]*$/;
+export const VALID_REGEX_FLAGS = /^[gimsuy]*$/;
 
 /** A validated custom rule. `severity` is resolved (default `warning`). */
 export type CustomRule = {
@@ -244,6 +245,9 @@ function runForbiddenPattern(files: InstructionFile[], rule: CustomRule): Prompt
       filePaths: [file.path],
       locations: [{ filePath: file.path, startLine: line, endLine: line }],
       evidence: [`Matched text: "${snippet(match[0], 120)}" (line ${line})`],
+      // #504: one finding per rule and file, for the first match. Identity is the rule, the file
+      // and the matched text, not the line it is on.
+      ...lineStableFingerprints()(`custom-rule-forbidden-pattern:${rule.id}`, [fileIdPath(file)], [match[0]]),
       recommendation: `Remove or revise the flagged content to satisfy custom rule "${rule.id}".`,
     });
   }
@@ -262,6 +266,8 @@ function runAbsentPattern(files: InstructionFile[], rule: CustomRule): PromptCiI
       filePaths: files.map((f) => f.path),
       locations: files.map((f) => ({ filePath: f.path })),
       evidence: [`Required pattern was not found in any of ${files.length} checked file(s).`],
+      // #492: one finding per rule, however many files were checked.
+      ...measurementFingerprint(`custom-rule-required-pattern:${rule.id}`),
       recommendation: `Add content matching custom rule "${rule.id}" to one of the instruction files.`,
     },
   ];
@@ -286,6 +292,7 @@ function runRequiredSection(files: InstructionFile[], rule: CustomRule): PromptC
       filePaths: files.map((f) => f.path),
       locations: files.map((f) => ({ filePath: f.path })),
       evidence: [`No section heading matching "${rule.heading}" was found in ${files.length} checked file(s).`],
+      ...measurementFingerprint(`custom-rule-required-section:${rule.id}`),
       recommendation: `Add a "${rule.heading}" section to one of the instruction files to satisfy custom rule "${rule.id}".`,
     },
   ];

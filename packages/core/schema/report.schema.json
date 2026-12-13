@@ -56,6 +56,17 @@
         "$ref": "#/$defs/PromptCiIssue"
       }
     },
+    "hiddenHints": {
+      "description": "Hints from cross-reference checks (a path, command, version or tool the instructions name, compared with the repository), set aside because the scan ran with `hideCrossReferenceHints`. They are unscored, and are in none of `issues`, `topFixes`, `newIssues` and `baselinedIssues`. Absent when the option is off or there are none.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PromptCiIssue"
+      }
+    },
+    "ignores": {
+      "description": "What the scan has to say about the end dates (`until=YYYY-MM-DD`) of inline `promptci-ignore` annotations. Absent when no annotation carries an end date and none hides a security finding without one.",
+      "$ref": "#/$defs/ReportIgnores"
+    },
     "effectiveContext": {
       "description": "Per agent, the files it loads on every turn in each working directory, where Codex stops reading, tokens per turn, and the scanned files it will not load, with the loader-table reason. Optional: absent on reports built before core 0.5.0 and on hand-built reports.",
       "$ref": "#/$defs/EffectiveContext"
@@ -693,11 +704,15 @@
           "type": "number"
         },
         "fingerprintKey": {
-          "description": "Stable identity for a finding whose evidence is a LIST of members (the repository's missing agent practices, a workflow's unpinned actions). When set, the baseline/SARIF fingerprint hashes `category` and this key instead of the title, files and evidence, so pinning one action or adding one rule keeps the finding's identity rather than reading as resolved plus new. Detectors set it only on such grouped findings; every other finding's fingerprint is unchanged.",
+          "description": "Stable identity for a finding whose evidence is a LIST of members (the repository's missing agent practices, a workflow's unpinned actions). When set, the baseline/SARIF fingerprint hashes `category` and this key instead of the title, files and evidence, so pinning one action or adding one rule keeps the finding's identity rather than reading as resolved plus new. Detectors set it on such grouped findings, on a finding whose evidence states a measurement (a file's size, a count, a similarity), so the same finding with a different measurement keeps its identity, and on a finding whose evidence states a line number, so the same finding on another line keeps its identity (there the key hashes the matched text); every other finding's fingerprint is unchanged.",
           "type": "string"
         },
+        "fingerprintKeySupersedesContent": {
+          "description": "Set with `fingerprintKey` on a finding that an earlier release fingerprinted by title, files and evidence (a measurement up to 0.5.2, a line number up to 0.5.3): a baseline entry or previous report carrying that fingerprint still matches the finding, so the move to a key shows nothing as new.",
+          "type": "boolean"
+        },
         "fingerprintBasis": {
-          "description": "The title and evidence the baseline/SARIF/trend fingerprint hashes in place of the shown ones. Set only on a finding whose wording changed after a release, carrying the earlier wording, so a baseline committed before the change still matches the same, unchanged finding (a reworded title or evidence line is not a new finding). Absent on every other finding, whose fingerprint is unchanged.",
+          "description": "The title and evidence the baseline/SARIF/trend fingerprint hashes in place of the shown ones. Set only on a finding whose wording changed after a release, carrying the earlier wording, so a baseline committed before the change still matches the same, unchanged finding (a reworded title or evidence line is not a new finding). Absent on every other finding, whose fingerprint is unchanged. On a finding that also carries `fingerprintKey`, the key is the fingerprint and this is what its earlier one hashed.",
           "$ref": "#/$defs/FingerprintBasis"
         },
         "tags": {
@@ -783,6 +798,67 @@
               "defaultSeverity"
             ]
           }
+        },
+        "asOf": {
+          "description": "The scan date the deferrals were judged against (`ScanInput.asOf`, a `YYYY-MM-DD` UTC date). Present only when `checks` defers a check.",
+          "type": "string"
+        },
+        "deferred": {
+          "description": "The deferrals that hold on `asOf`, in registry order, each with the findings it set aside. Those findings are not in `issues`, and are not scored, gated on or baselined. `daysLeft` is `until` minus `asOf` in days (0 on the last day). `findings` is empty when the check found nothing. Absent when no deferral holds.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "until": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "daysLeft": {
+                "type": "number"
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/PromptCiIssue"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "until",
+              "reason",
+              "daysLeft",
+              "findings"
+            ]
+          }
+        },
+        "lapsed": {
+          "description": "The deferrals whose `until` is before `asOf`, in registry order. They no longer apply: the check's findings are reported as usual. Absent when none.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "until": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "until",
+              "reason"
+            ]
+          }
         }
       },
       "required": [
@@ -791,6 +867,118 @@
         "disabled",
         "overridden"
       ]
+    },
+    "ReportIgnores": {
+      "description": "The end dates of inline `promptci-ignore` annotations, judged against the scan date (`ScanInput.asOf`). An annotation may carry `until=YYYY-MM-DD`, the last day it hides anything, at most 90 days after the scan date. One that hides a finding of a security check (a registry entry whose categories include `security`) is expected to carry it. Every list is in file order as scanned, then line order, and is absent when empty. `findings` holds finding ids.",
+      "type": "object",
+      "properties": {
+        "asOf": {
+          "description": "The scan date the end dates were judged against. Present when an annotation has `until` and the scan was given a date.",
+          "type": "string"
+        },
+        "dated": {
+          "description": "Annotations whose `until` holds on `asOf`, with the findings each one hides (a finding two annotations cover is listed under the first). `daysLeft` is `until` minus `asOf` in days, 0 on the last day.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "line": {
+                "type": "number"
+              },
+              "until": {
+                "type": "string"
+              },
+              "daysLeft": {
+                "type": "number"
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "file",
+              "line",
+              "until",
+              "daysLeft",
+              "findings"
+            ]
+          }
+        },
+        "notApplied": {
+          "description": "Annotations whose `until` does not hold, so they hide nothing: `lapsed` (`until` is before `asOf`), `too-far` (`until` is more than 90 days after `asOf`; `daysAhead` says how many) or `no-scan-date` (the scan was given no `asOf` to judge it against). `findings` are the reported findings the annotation would otherwise hide.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "line": {
+                "type": "number"
+              },
+              "until": {
+                "type": "string"
+              },
+              "why": {
+                "type": "string",
+                "enum": [
+                  "lapsed",
+                  "no-scan-date",
+                  "too-far"
+                ]
+              },
+              "daysAhead": {
+                "type": "number"
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "file",
+              "line",
+              "until",
+              "why",
+              "findings"
+            ]
+          }
+        },
+        "undatedSecurity": {
+          "description": "Annotations with no `until` that hide a finding of a security check, with those findings. They still hide them; from 0.6.0 they will not.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "line": {
+                "type": "number"
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "file",
+              "line",
+              "findings"
+            ]
+          }
+        }
+      }
     },
     "ScanMetrics": {
       "type": "object",

@@ -22,11 +22,15 @@
 import * as crypto from 'node:crypto';
 import type { InstructionFile, InstructionSection, IssueSeverity, PromptCiIssue } from './types.js';
 import { isOnDemandFileType } from './types.js';
+import { legacyFingerprint } from './baseline.js';
+import { stripCodeBlocks } from './markdown-fences.js';
 import { inSpans } from './sentences.js';
 import { isRule, sentenceRoles, type RoleLayer, type RoledSentence } from './sentence-roles.js';
 import { sectionIdPath } from './finding-id.js';
 import { UNSCORED_TAG } from './health-score.js';
 import { VAGUE_PHRASES_TABLE } from './data-tables.js';
+import type { VaguePhraseEntry } from './data-tables.js';
+import { userTableSource } from './data-table-extensions.js';
 
 /** The vague-phrases table (data/vague-phrases.json), in table order. */
 const VAGUE_PHRASES = VAGUE_PHRASES_TABLE.entries.map((entry) => entry.phrase);
@@ -91,10 +95,25 @@ const PHRASE_PATTERNS = new Map<string, RegExp>(
  */
 const QUALIFIABLE = new Set(['be careful']);
 /**
- * A complement that names the hazard ("not to X", "with X", "that X"). "When editing config" names
- * only the moment, so "be careful when ..." still does not say what to do.
+ * A complement that names the hazard ("not to X", "about leaking X", "that X"). "When editing config"
+ * names only the moment, so "be careful when ..." still does not say what to do.
  */
-const QUALIFIER_RE = /^\s*(?:not\s+to|never\s+to|to|with|about|around|that|of)\s+\S+(?:\s+\S+){1,}/i;
+const QUALIFIER_RE = /^\s*(?:not\s+to|never\s+to|to|about|that|of)\s+\S+(?:\s+\S+){1,}/i;
+/**
+ * "With X" and "around X" name only the topic: "be careful with the database" says no more than "be
+ * careful". They qualify when the rest of the clause says what goes wrong or which part ("with
+ * operations like indexing which may panic", "with the cache: it is shared").
+ */
+const TOPIC_RE = /^\s*(?:with|around)\s+([^.!?;]*)/i;
+const TOPIC_DETAIL_RE =
+  /:\s+\S|\s[—–-]{1,2}\s|[(`]|\b(?:which|that|who|because|since|so|can|cannot|may|might|must|will)\b/i;
+
+/** Whether `after`, the text after "be careful", says what to be careful about. */
+function namesHazard(after: string): boolean {
+  if (QUALIFIER_RE.test(after)) return true;
+  const topic = TOPIC_RE.exec(after);
+  return topic !== null && TOPIC_DETAIL_RE.test(topic[1]!);
+}
 
 /**
  * #412: the vague phrases a section uses as guidance. A phrase counts only inside a sentence the
@@ -104,7 +123,7 @@ const QUALIFIER_RE = /^\s*(?:not\s+to|never\s+to|to|with|about|around|that|of)\s
  * to discuss best practices"), link titles and examples are not guidance an agent is asked to
  * follow. A rule over the length budget carries enough specifics to act on, as before.
  */
-const GLOBAL_PATTERNS = new Map<RegExp, RegExp>();
+const GLOBAL_PATTERNS = new WeakMap<RegExp, RegExp>();
 function globalPattern(re: RegExp): RegExp {
   let g = GLOBAL_PATTERNS.get(re);
   if (!g) {
@@ -127,7 +146,7 @@ function usesPhrase(sentence: RoledSentence, lower: string, labelEnd: number, ph
     const end = start + m[0].length;
     if (start < labelEnd) continue;
     if (inSpans(sentence.codeSpans, start, end) || inSpans(sentence.quoteSpans, start, end) || inSpans(sentence.linkSpans, start, end)) continue;
-    if (QUALIFIABLE.has(phrase) && QUALIFIER_RE.test(sentence.text.slice(end))) continue;
+    if (QUALIFIABLE.has(phrase) && namesHazard(sentence.text.slice(end))) continue;
     return true;
   }
   return false;
@@ -205,10 +224,68 @@ function sentencesOfSection(file: InstructionFile, section: InstructionSection):
   return { layer, sentences: out };
 }
 
+/**
+ * The evidence 0.5.1 and earlier showed for `section`: each line, and each pair of adjacent lines,
+ * within the length budget that holds a phrase, in phrase order. #412 reads sentences instead, so the
+ * shown evidence changed; a finding 0.5.1 also reported keeps its fingerprint through
+ * `fingerprintBasis`, and a committed baseline still matches it. Empty when 0.5.1 reported nothing.
+ */
+function legacyEvidence(section: InstructionSection): string[] {
+  const lines = stripCodeBlocks(section.text, { stripInlineCode: true })
+    .split('\n')
+    .map((l) => l.trim());
+  const candidates: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    const next = lines[i + 1];
+    if (!line) continue;
+    if (line.length <= MAX_LINE_LENGTH_TO_FLAG) candidates.push(line);
+    if (next && line.length + 1 + next.length <= MAX_LINE_LENGTH_TO_FLAG) candidates.push(`${line} ${next}`);
+  }
+  const found = new Set<string>();
+  for (const phrase of ALL_VAGUE_PHRASES) {
+    const phraseRe = PHRASE_PATTERNS.get(phrase)!;
+    for (const text of candidates) if (phraseRe.test(text.toLowerCase())) found.add(text);
+  }
+  return [...found].slice(0, 3).map((l) => `Line: "${l}"`);
+}
+
 function issueId(section: InstructionSection): string {
   const key = `${sectionIdPath(section)}:${section.startLine}:vague`;
   const hash = crypto.createHash('sha1').update(key).digest('hex').slice(0, 12);
   return `vague-${hash}`;
+}
+
+/** The phrases one scan looks for: every phrase in match order, the high-signal ones, and a matcher per phrase. */
+type PhraseSet = {
+  all: readonly string[];
+  highSignal: ReadonlySet<string>;
+  patterns: ReadonlyMap<string, RegExp>;
+  /** The phrases, hyphen twins included, that only a user-added entry supplies. */
+  userAdded: ReadonlySet<string>;
+};
+
+const BUILT_IN_PHRASES: PhraseSet = {
+  all: ALL_VAGUE_PHRASES,
+  highSignal: HIGH_SIGNAL_PHRASES,
+  patterns: PHRASE_PATTERNS,
+  userAdded: new Set(),
+};
+
+/**
+ * #464: the built-in phrases followed by a scan's added ones, built the way the
+ * built-in set is. With nothing added it is the built-in set itself.
+ */
+function phraseSetWith(extra: readonly VaguePhraseEntry[]): PhraseSet {
+  if (extra.length === 0) return BUILT_IN_PHRASES;
+  const all = expandHyphenVariants([...VAGUE_PHRASES, ...extra.map((entry) => entry.phrase)]);
+  const builtIn = new Set(ALL_VAGUE_PHRASES);
+  return {
+    all,
+    highSignal: new Set([...HIGH_SIGNAL_PHRASES, ...extra.filter((entry) => entry.signal === 'high').map((entry) => entry.phrase)]),
+    patterns: new Map(all.map((phrase) => [phrase, PHRASE_PATTERNS.get(phrase) ?? new RegExp(`\\b${escapeRegExp(phrase)}\\b`)])),
+    userAdded: new Set(all.filter((phrase) => !builtIn.has(phrase))),
+  };
 }
 
 export type VagueGuidanceOptions = {
@@ -218,6 +295,8 @@ export type VagueGuidanceOptions = {
    * unscored info hints (#372). Confidence still reflects the matched tier.
    */
   severityOverride?: 'info' | 'warning';
+  /** #464: entries this scan adds to the vague-phrases table (`dataTables` config key), already validated. */
+  extraPhrases?: readonly VaguePhraseEntry[];
 };
 
 export function detectVagueGuidance(
@@ -227,6 +306,7 @@ export function detectVagueGuidance(
   const issues: PromptCiIssue[] = [];
   // One issue per section — collect all matching phrases and lines first
   const seen = new Set<string>();
+  const phrases = phraseSetWith(options.extraPhrases ?? []);
 
   // #270: a command, output style or prompt is the task at hand when it runs,
   // not a standing rule, so "be careful" there is not vague rulebook guidance.
@@ -246,15 +326,15 @@ export function detectVagueGuidance(
         const lower = sentence.text.toLowerCase();
         const labelEnd = labelEndOf(sentence);
         let hit = false;
-        for (const phrase of ALL_VAGUE_PHRASES) {
+        for (const phrase of phrases.all) {
           if (found.has(phrase) && hit) continue;
-          if (!usesPhrase(sentence, lower, labelEnd, phrase, PHRASE_PATTERNS.get(phrase)!)) continue;
+          if (!usesPhrase(sentence, lower, labelEnd, phrase, phrases.patterns.get(phrase)!)) continue;
           found.add(phrase);
           hit = true;
         }
         if (hit && matchedLines.length < 3) matchedLines.push(sentence.text.replace(/^\[[ xX]\]\s*/, ''));
       }
-      const matchedPhrases = ALL_VAGUE_PHRASES.filter((p) => found.has(p));
+      const matchedPhrases = phrases.all.filter((p) => found.has(p));
 
       if (matchedPhrases.length === 0) continue;
       seen.add(sectionKey);
@@ -263,20 +343,32 @@ export function detectVagueGuidance(
 
       // FEAT-004: confidence follows the strongest phrase in the section. #372: the
       // severity is info and unscored unless the config override asks for enforcement.
-      const isHighSignal = matchedPhrases.some((p) => HIGH_SIGNAL_PHRASES.has(p));
+      const isHighSignal = matchedPhrases.some((p) => phrases.highSignal.has(p));
+      const userPhrases = matchedPhrases.filter((p) => phrases.userAdded.has(p));
       const severity: IssueSeverity = options.severityOverride ?? 'info';
       const confidence = isHighSignal ? 0.8 : 0.75;
+
+      const title = 'Vague guidance detected';
+      const evidence = [
+        ...matchedLines.map((l) => `Line: "${l}"`),
+        // #464: say which matched phrases came from the config, not the built-in table.
+        ...(userPhrases.length > 0
+          ? [`${userPhrases.map((p) => `"${p}"`).join(', ')} ${userPhrases.length === 1 ? 'is' : 'are'} ${userTableSource('vague-phrases')}`]
+          : []),
+      ];
+      const legacy = legacyEvidence(section);
 
       issues.push({
         id: issueId(section),
         severity,
         ...(options.severityOverride === 'warning' ? {} : { tags: [UNSCORED_TAG] }),
         category: 'vague_guidance',
-        title: 'Vague guidance detected',
+        title,
         summary: `This section contains guidance that may be too vague to be actionable: ${phraseList}.`,
         filePaths: [file.path],
         locations: [{ filePath: file.path, startLine: section.startLine, endLine: section.endLine }],
-        evidence: matchedLines.slice(0, 3).map((l) => `Line: "${l}"`),
+        evidence,
+        ...(legacy.length > 0 ? legacyFingerprint(title, evidence, title, legacy) : {}),
         recommendation:
           'Replace vague guidance with concrete constraints — specific commands, forbidden ' +
           'patterns, or measurable criteria. For example, replace "write clean code" with ' +

@@ -54,7 +54,11 @@ sentence counted.
 - An imperative is a known base-form verb at the start of the clause (after leading adverbs such
   as "always", "only", "first"), unless the words after it show it is a noun subject ("Test files
   live in tests/", "List recovery stops"). Verbs that take a clause ("Ensure X uses Y") keep the
-  imperative reading.
+  imperative reading, and the word after "always" or "please" is never a noun subject. A word that
+  is both a plural noun and a verb ("tests", "requests", "changes") is the object when a
+  preposition, a conjunction or the end of the clause follows ("Merge pull requests with a merge
+  commit"), and the verb when an object follows ("Test location mirrors source"). A verb in base
+  form needs a plural subject, so "Write idiomatic Go code" is a rule.
 - "Never" followed by a third-person verb ("never aborts") describes; "Never push" is a rule.
 - A directive after a dash, semicolon or colon counts ("Size labels are automatic — don't set
   them").

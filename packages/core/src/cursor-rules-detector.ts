@@ -9,15 +9,22 @@
  *  - Rules with no trigger at all (no `description`, no `globs`, not
  *    `alwaysApply`): manual-only (included when @-mentioned), reported as info.
  *
+ * The rules judged are the ones the scan read (#520): a rule the scan left out
+ * (`exclude`, the size cap, a binary file, an ignored directory) is not judged,
+ * and a rule that is a link, or a link stub on a checkout without link support,
+ * is judged on the text it links to, under its own name. The file listing the
+ * dead-glob test walks is repository data, not instruction text.
+ *
  * Deterministic and offline; findings are cautiously worded.
  */
 
 import micromatch from 'micromatch';
 import type { RepoContext } from './repo-context.js';
-import type { PromptCiIssue } from './types.js';
+import type { InstructionFile, PromptCiIssue } from './types.js';
+import { fileIdPath } from './finding-id.js';
+import { textSource } from './load-model.js';
 import {
   parseFrontmatter,
-  readTextWithinRoot,
   listFiles,
   shortHash,
   asStringList,
@@ -47,6 +54,35 @@ const SURFACE: FrontmatterSurface = {
  */
 const GLOB_TEST_IGNORE = ['**/node_modules/**', '**/.git/**'];
 
+/** Where Cursor reads project rules from: the repository root's `.cursor/rules`, subfolders included. */
+const CURSOR_RULE_GLOB = '.cursor/rules/**/*.mdc';
+
+function isCursorRule(file: InstructionFile): boolean {
+  return micromatch.isMatch(fileIdPath(file), CURSOR_RULE_GLOB, { dot: true });
+}
+
+const byPath = (a: InstructionFile, b: InstructionFile): number => {
+  const [x, y] = [fileIdPath(a), fileIdPath(b)];
+  return x < y ? -1 : x > y ? 1 : 0;
+};
+
+/**
+ * The scanned Cursor rules, in path order. A linked name whose text the scan
+ * holds under another name (`aliasFiles`) is a rule Cursor reads too, so it is
+ * judged under its own name, unless a rule already judged carries the same
+ * file's text: one text is judged once.
+ */
+function scannedCursorRules(context: RepoContext): InstructionFile[] {
+  const rules = [...context.files, ...(context.onDemandFiles ?? [])].filter(isCursorRule);
+  const judged = new Set(rules.map(textSource));
+  for (const alias of (context.aliasFiles ?? []).filter(isCursorRule).sort(byPath)) {
+    if (judged.has(textSource(alias))) continue;
+    judged.add(textSource(alias));
+    rules.push(alias);
+  }
+  return rules.sort(byPath);
+}
+
 function id(kind: string, key: string): string {
   return `ai-config-cursor-${kind}-${shortHash(key)}`;
 }
@@ -62,7 +98,7 @@ function isTestableGlob(glob: string): boolean {
 
 export function detectCursorRules(context: RepoContext): PromptCiIssue[] {
   const issues: PromptCiIssue[] = [];
-  const files = context.aiConfig.cursorRules;
+  const files = scannedCursorRules(context);
 
   // ONE repo walk shared by every dead-glob test, built lazily so repos
   // without testable globs never pay for it. Testing each glob with its own
@@ -73,9 +109,9 @@ export function detectCursorRules(context: RepoContext): PromptCiIssue[] {
     return micromatch.some(repoListing, patterns, { dot: true });
   };
 
-  for (const filePath of files) {
-    const content = readTextWithinRoot(context.repoRoot, filePath);
-    if (content === undefined) continue;
+  for (const file of files) {
+    const filePath = fileIdPath(file);
+    const content = file.content;
 
     const fm = parseFrontmatter(content);
 

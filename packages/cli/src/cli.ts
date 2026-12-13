@@ -11,6 +11,7 @@ import { runDoctor } from './commands/doctor.js';
 import { runDoctorChecks } from './commands/doctor-checks.js';
 import { runBadge } from './commands/badge.js';
 import { runReport } from './commands/report.js';
+import { runExplain } from './commands/explain.js';
 import { getNewVersionNotice } from './commands/version-notice.js';
 import { registerCompletionCommand } from './commands/completion.js';
 
@@ -89,6 +90,10 @@ program
   )
   .option('--github-annotations', 'print findings as GitHub Actions annotations (workflow commands)')
   .option('--github-summary', 'append a Markdown job summary to the file named by GITHUB_STEP_SUMMARY')
+  .option(
+    '--cross-reference-hints',
+    'list the hints that compare a path, command, version or tool named in the instructions with the repository (set aside by default)',
+  )
   .action(async (opts: {
     path?: string;
     json?: boolean;
@@ -107,6 +112,7 @@ program
     sessionsPerMonth?: string;
     githubAnnotations?: boolean;
     githubSummary?: boolean;
+    crossReferenceHints?: boolean;
   }) => {
     await runScan({
       scanPath: opts.path,
@@ -127,6 +133,7 @@ program
       sessionsPerMonth: opts.sessionsPerMonth !== undefined ? Number(opts.sessionsPerMonth) : undefined,
       githubAnnotations: opts.githubAnnotations,
       githubSummary: opts.githubSummary,
+      crossReferenceHints: opts.crossReferenceHints,
     });
   });
 
@@ -180,6 +187,10 @@ program
   )
   .option('--github-annotations', 'print new findings as GitHub Actions annotations (workflow commands)')
   .option('--github-summary', 'append a Markdown job summary to the file named by GITHUB_STEP_SUMMARY')
+  .option(
+    '--cross-reference-hints',
+    'compare the hints that check a path, command, version or tool named in the instructions against the repository (set aside by default)',
+  )
   .action(async (opts: {
     onlyIfStaged?: boolean;
     base?: string;
@@ -190,6 +201,7 @@ program
     workingTree?: boolean;
     githubAnnotations?: boolean;
     githubSummary?: boolean;
+    crossReferenceHints?: boolean;
   }) => {
     await runReviewDiff({
       baseBranch: opts.base || 'main',
@@ -201,6 +213,7 @@ program
       onlyIfStaged: opts.onlyIfStaged,
       githubAnnotations: opts.githubAnnotations,
       githubSummary: opts.githubSummary,
+      crossReferenceHints: opts.crossReferenceHints,
     });
   });
 
@@ -221,6 +234,15 @@ program
       output: opts.output,
       label: opts.label,
     });
+  });
+
+program
+  .command('explain')
+  .description('Explain a check or finding id (writes nothing, makes no network calls)')
+  .argument('<check-id>', 'check id or finding id from a report')
+  .option('--json', 'print stable JSON')
+  .action((checkId: string, opts: { json?: boolean }) => {
+    runExplain(checkId, opts.json === true);
   });
 
 program
@@ -301,7 +323,7 @@ registerCompletionCommand(program);
 // it never runs for these. `report` builds a feedback URL and must not touch
 // the network at all (#413). `completion` prints a script that a shell profile
 // evaluates on every start (#467).
-const OFFLINE_COMMANDS = new Set(['score', 'report', 'completion']);
+const OFFLINE_COMMANDS = new Set(['score', 'report', 'explain', 'completion']);
 
 async function main(): Promise<void> {
   // Start the best-effort update check once the command is known, so its

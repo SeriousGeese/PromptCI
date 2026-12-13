@@ -15,6 +15,7 @@ import { buildRepoContext } from '../src/repo-context.js';
 import { detectSkills } from '../src/skills-detector.js';
 import { detectMcpConfig } from '../src/mcp-config-detector.js';
 import { makeTempRepo, writeFile, ctx } from './ai-config-helpers.js';
+import { skillCtx } from './skills-context.js';
 
 const cleanups: string[] = [];
 afterEach(() => {
@@ -55,6 +56,27 @@ describe('discoverAiConfigFiles', () => {
     });
   });
 
+  it('keeps every other skill when a skills directory is a plain file', () => {
+    // A committed `.agents/skills -> ../skills` link is a small text file on a
+    // checkout without symlink support (git's default on Windows).
+    const dir = repo();
+    writeFile(dir, 'skills/pdf/SKILL.md', '# no frontmatter');
+    writeBrokenSkill(dir);
+    writeFile(dir, '.agents/skills', '../skills');
+    const files = discoverAiConfigFiles(dir);
+    expect(files.skills).toEqual(['.claude/skills/pdf/SKILL.md', 'skills/pdf/SKILL.md']);
+    expect(files.allSkills).toEqual(files.skills);
+  });
+
+  it("discovers skills in each tool's own skills directory", () => {
+    const dir = repo();
+    const tools = ['.gemini', '.cline', '.cursor', '.codex', '.opencode'];
+    for (const tool of tools) writeBrokenSkill(dir, `${tool}/skills/pdf/SKILL.md`);
+    // Not a documented skills directory: stays undiscovered.
+    writeBrokenSkill(dir, '.factory/skills/pdf/SKILL.md');
+    expect(discoverAiConfigFiles(dir).skills).toEqual(tools.map((tool) => `${tool}/skills/pdf/SKILL.md`).sort());
+  });
+
   it('honors exclude patterns', () => {
     const dir = repo();
     writeBrokenSkill(dir, '.claude/templates/pdf/SKILL.md');
@@ -89,8 +111,8 @@ describe('detectors honor the discovery policy', () => {
   it('an excluded skill file produces no ai_config findings', () => {
     const dir = repo();
     writeBrokenSkill(dir, '.claude/templates/pdf/SKILL.md');
-    expect(detectSkills(ctx(dir)).length).toBeGreaterThan(0);
-    expect(detectSkills(ctx(dir, { exclude: ['.claude/templates/**'] }))).toEqual([]);
+    expect(detectSkills(skillCtx(dir)).length).toBeGreaterThan(0);
+    expect(detectSkills(skillCtx(dir, { exclude: ['.claude/templates/**'] }))).toEqual([]);
   });
 
   it('an excluded .mcp.json produces no ai_config findings', () => {

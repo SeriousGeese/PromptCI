@@ -75,6 +75,40 @@ describe('promptci doctor CLI command', () => {
     expect(stdoutOutput).toContain('Diagnostics passed: Local setup is healthy!');
   });
 
+  it('suggests a $schema line for a valid config without one, and still passes (#461)', async () => {
+    Object.defineProperty(process, 'versions', { value: { node: '22.12.0' }, configurable: true });
+    const configDir = path.join(tmpDir, '.promptci');
+    await fs.mkdir(configDir, { recursive: true });
+    await fs.writeFile(path.join(configDir, 'config.json'), JSON.stringify({ projectType: 'typescript' }), 'utf-8');
+    await fs.writeFile(path.join(tmpDir, '.gitignore'), '.promptci/\n', 'utf-8');
+
+    await runDoctor({ scanPath: tmpDir });
+
+    expect(stdoutOutput).toMatch(
+      /Editor support: add "\$schema": "https:\/\/promptci\.seriousgeese\.dev\/schemas\/\d+\.\d+\.\d+\/config\.schema\.json" to \.promptci\/config\.json/,
+    );
+    expect(stdoutOutput).toContain('Diagnostics passed: Local setup is healthy!');
+  });
+
+  it('says nothing about $schema when the config has one, or when there is no config (#461)', async () => {
+    Object.defineProperty(process, 'versions', { value: { node: '22.12.0' }, configurable: true });
+    await fs.writeFile(path.join(tmpDir, '.gitignore'), '.promptci/\n', 'utf-8');
+
+    await runDoctor({ scanPath: tmpDir });
+    expect(stdoutOutput).not.toContain('Editor support');
+
+    const configDir = path.join(tmpDir, '.promptci');
+    await fs.mkdir(configDir, { recursive: true });
+    await fs.writeFile(
+      path.join(configDir, 'config.json'),
+      JSON.stringify({ $schema: 'https://promptci.seriousgeese.dev/schemas/config.schema.json', projectType: 'typescript' }),
+      'utf-8',
+    );
+    await runDoctor({ scanPath: tmpDir });
+    expect(stdoutOutput).toContain('Config file schema: Valid configuration file found');
+    expect(stdoutOutput).not.toContain('Editor support');
+  });
+
   it('doctor performs no network requests', async () => {
     Object.defineProperty(process, 'versions', {
       value: { node: '22.12.0' },

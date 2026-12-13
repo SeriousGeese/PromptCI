@@ -7,7 +7,7 @@
       "README.md"
     ],
     "severity": "info",
-    "fingerprint": "17bd23fee4211313b42a5b687c48012f40b288ed01c39c91cf7c713477bb6848"
+    "fingerprint": "264889ca67c149f5236fe7aadb40ac4ca38aa073a4cd10d1d230e52034f939a3"
   },
   {
     "id": "context-bloat-file-3f454a98e586",
@@ -17,6 +17,6 @@
       "CONTRIBUTING.md"
     ],
     "severity": "info",
-    "fingerprint": "d7643bddfb4256280c67fd5340c7c85fa11d178fe0e0c2193933b7d992188329"
+    "fingerprint": "5bb98f6f38e9b7a8abfee3ea28ad523e7ddcb8cb177e3fb3367d2f9c70dfb354"
   }
 ]

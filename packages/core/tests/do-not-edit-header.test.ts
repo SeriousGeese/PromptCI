@@ -45,6 +45,8 @@ describe('doNotEditHeader', () => {
       'Do not edit it, rather file a PR\n',
       'Do not change\nbenchmark methods during a path migration.\n',
       '- Do not edit\n  the lockfile by hand.\n',
+      // #356: a content rule in the middle of a paragraph, under an ordinary heading.
+      '# Benchmark task\n\nWork in the current repository. Complete the task below. Do not change remotes, push, publish, or contact the upstream repository.\n',
     ]) {
       expect(doNotEditHeader(text), text).toBeNull();
     }
@@ -72,6 +74,9 @@ describe('fixture-do-not-edit-header and its clean twin', () => {
   });
 
   it('reports nothing for content rules', async () => {
-    expect(headerFindings((await scan({ repoPath: CLEAN })).issues)).toEqual([]);
+    const result = await scan({ repoPath: CLEAN });
+    // #356: prompts/run.md, with a "Do not change …" rule mid-paragraph, is scanned and stays clean.
+    expect(result.filesScanned.map((f) => path.relative(CLEAN, f.path).split(path.sep).join('/'))).toContain('prompts/run.md');
+    expect(headerFindings(result.issues)).toEqual([]);
   });
 });

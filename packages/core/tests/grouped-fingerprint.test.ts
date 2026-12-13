@@ -148,7 +148,10 @@ describe('computeFingerprint for every other finding is unchanged', () => {
 
   it('only the two grouped families set fingerprintKey on the fixture corpus', async () => {
     const report = await scan({ repoPath: TRIGGER, actionPinning: true });
-    const keyed = report.issues.filter((i) => i.fingerprintKey !== undefined).map((i) => i.id.replace(/-[0-9a-f]{12}$/, ''));
+    // A key that supersedes a content fingerprint (#492 measurements, #504 line numbers) is not a grouped one.
+    const keyed = report.issues
+      .filter((i) => i.fingerprintKey !== undefined && i.fingerprintKeySupersedesContent !== true)
+      .map((i) => i.id.replace(/-[0-9a-f]{12}$/, ''));
     expect([...new Set(keyed)].sort()).toEqual(['action-pin', 'agent-practice']);
   });
 });

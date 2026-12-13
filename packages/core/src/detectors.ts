@@ -78,7 +78,7 @@ export const DETECTORS: DetectorDefinition[] = [
   },
   {
     id: 'competing-tech-conflicts',
-    run: (context) => detectCompetingTechConflicts(context.files, loadModelOf(context)),
+    run: (context) => detectCompetingTechConflicts(context.files, loadModelOf(context), context.dataTables?.['competing-technologies']),
   },
   {
     // pcic-k1t3.2/.4: files an agent will not load (precedence, ignored paths) and format migrations.
@@ -96,7 +96,7 @@ export const DETECTORS: DetectorDefinition[] = [
   },
   {
     id: 'stale-instructions',
-    run: (context) => detectStaleInstructions(context.files),
+    run: (context) => detectStaleInstructions(context.files, { extraOldVersionPatterns: context.dataTables?.['old-version-patterns'] }),
   },
   {
     id: 'command-validity',
@@ -124,7 +124,10 @@ export const DETECTORS: DetectorDefinition[] = [
   {
     id: 'vague-guidance',
     run: (context) =>
-      detectVagueGuidance(context.files, { severityOverride: context.vagueGuidanceSeverity }),
+      detectVagueGuidance(context.files, {
+        severityOverride: context.vagueGuidanceSeverity,
+        extraPhrases: context.dataTables?.['vague-phrases'],
+      }),
   },
   {
     id: 'dead-references',

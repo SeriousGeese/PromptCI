@@ -104,7 +104,8 @@ versions together — they must release in lockstep.
    Publish run → "Review deployments").
 4. The workflow verifies, checks tag vs. package versions, publishes core then cli with npm
    provenance, then re-checks what npm serves for both. A second job attaches
-   `report.schema.json` to the tag's GitHub release, opening a draft release if there is none.
+   `report.schema.json`, `config.schema.json` and `custom-rules.schema.json` to the tag's GitHub
+   release, opening a draft release if there is none, and fails if one is missing.
 5. [action.yml](action.yml)'s `cli_version` is bumped in step 1; the action-pin-published
    workflow fails until that version is on npm.
 6. [.pre-commit-hooks.yaml](.pre-commit-hooks.yaml) pins the same version, and the snippets in
@@ -124,6 +125,9 @@ Detector changes shift results for every user, so they carry extra requirements.
 2. **Add fixtures.** Repos under `examples/` are the scanner's test corpus
    (`fixture-basic`, `fixture-clean`, `fixture-conflicts`, `fixture-suppression`, and others).
    A new rule needs both a fixture that triggers it and a case that must stay clean.
+   Tests must not write into a fixture: a CLI scan writes its reports to the scanned directory's
+   `.promptci/` unless you pass `--output` with a temp path, so do that or scan a temp copy. The
+   suite fails if a run adds or changes anything under `examples/`.
 3. **Word findings cautiously.** Findings are heuristic. "Possible conflict", "These sections
    appear similar", "Consider reviewing" — never assert certainty.
 4. **Check for noise.** Run `pnpm bench:precision`

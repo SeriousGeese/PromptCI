@@ -26,6 +26,7 @@ import type { InstructionFile, PromptCiIssue } from './types.js';
 import { INSTRUCTION_FILE_TYPES } from './types.js';
 import { snippet } from './evidence.js';
 import { fileIdPath } from './finding-id.js';
+import { measurementFingerprint } from './baseline.js';
 import { NO_CHANGE_TAG, UNSCORED_TAG } from './health-score.js';
 import { BEHAVIOUR_EVALS_METHOD } from './behaviour-evals.js';
 import { isRule, sentenceRoles, type RoledSentence } from './sentence-roles.js';
@@ -99,6 +100,9 @@ export function detectNegativeInstructionOverload(files: InstructionFile[]): Pro
         `${BEHAVIOUR_EVALS_METHOD}.`,
       confidence: 0.5,
       tags: [UNSCORED_TAG, NO_CHANGE_TAG],
+      // #504: one finding per file, about the file's ratio; the three directives shown are
+      // examples, so neither their line numbers nor which three come first is its identity.
+      ...measurementFingerprint(`negative-overload:${fileIdPath(file)}`),
     });
   }
 

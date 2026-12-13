@@ -9,7 +9,7 @@ import { buildLoadModel, largestContext } from './load-model.js';
 import { buildEffectiveContext } from './effective-context.js';
 import type { RepoContext } from './repo-context.js';
 import { runDetectors } from './detectors.js';
-import { parseSuppressions, buildValidationIssues, applySuppressions, blankFileFindingSuppressions } from './suppression.js';
+import { parseSuppressions, buildValidationIssues, resolveSuppressions, blankFileFindingSuppressions } from './suppression.js';
 import { parseSections } from './scanner.js';
 import type { SuppressionAnnotation } from './suppression.js';
 import { computeHealthScore, selectTopFixes } from './health-score.js';
@@ -17,7 +17,18 @@ import { filterNewIssues } from './baseline.js';
 import { annotateIssueTokens, computeAddressableTokens } from './token-estimates.js';
 import { SKILL_SUPPLY_CHAIN_TAG } from './skill-supply-chain.js';
 import { estimateCost } from './model-pricing.js';
-import { applyCheckOverrides, isActionPinEnabled, parseCheckOverrides, summarizeChecks } from './check-overrides.js';
+import {
+  applyCheckOverrides,
+  hasDeferral,
+  isActionPinEnabled,
+  isScanDate,
+  parseCheckOverrides,
+  splitDeferredFindings,
+  summarizeChecks,
+} from './check-overrides.js';
+import { applyEvidencePolicy, isCrossReferenceHint } from './evidence-policy.js';
+import { findRule } from './rule-registry.js';
+import { parseDataTableExtensions } from './data-table-extensions.js';
 import type { InstructionFile, PromptCiIssue, ScanInput, ScanReport } from './types.js';
 
 /** The files the headline token count covers: the largest per-agent context (#270). */
@@ -47,22 +58,20 @@ function applyScanSuppressions(
   issues: PromptCiIssue[],
   annotations: SuppressionAnnotation[],
   context: RepoContext,
-): { active: PromptCiIssue[]; suppressed: PromptCiIssue[] } {
+  asOf: string | undefined,
+): ReturnType<typeof resolveSuppressions> {
   // Tolerates hand-built contexts (older shapes, test doubles) without these lists.
   const skillDirs = (context.aiConfig?.allSkills ?? context.aiConfig?.skills ?? [])
     .map((skillMd) => path.dirname(path.resolve(context.repoRoot, skillMd)) + path.sep);
-  const outsideSkills = annotations.filter(
-    (ann) => !skillDirs.some((dir) => path.resolve(ann.filePath).startsWith(dir)),
+  const outsideSkills = new Set(
+    annotations.filter((ann) => !skillDirs.some((dir) => path.resolve(ann.filePath).startsWith(dir))),
   );
   const isSupplyChain = (issue: PromptCiIssue) => issue.tags?.[0] === SKILL_SUPPLY_CHAIN_TAG;
-  const regular = applySuppressions(issues.filter((i) => !isSupplyChain(i)), annotations);
-  const supplyChain = applySuppressions(issues.filter(isSupplyChain), outsideSkills);
-  const suppressedSet = new Set([...regular.suppressed, ...supplyChain.suppressed]);
-  // Keep detector order in both lists.
-  return {
-    active: issues.filter((i) => !suppressedSet.has(i)),
-    suppressed: issues.filter((i) => suppressedSet.has(i)),
-  };
+  // #493: one pass, so the end-date report (`ignores`) sees the carve-out too. Detector order is kept.
+  return resolveSuppressions(issues, annotations, {
+    asOf,
+    allows: (issue, ann) => !isSupplyChain(issue) || outsideSkills.has(ann),
+  });
 }
 
 /** The agents the load model found, or none for a hand-built context with no model. */
@@ -73,9 +82,20 @@ function detectedAgentsOf(context: RepoContext) {
 
 export async function scan(input: ScanInput): Promise<ScanReport> {
   // #460: validated here too, so a core API caller's typo fails as loudly as the CLI's.
-  const checks = input.checks === undefined ? undefined : parseCheckOverrides(input.checks);
+  // #491: the scan date is an input. A malformed one, or a deferral with no date
+  // to judge it against, fails here, before any file is read.
+  if (input.asOf !== undefined && !isScanDate(input.asOf))
+    throw new Error(`asOf must be a calendar date written YYYY-MM-DD (UTC), not ${JSON.stringify(input.asOf)}`);
+  const checks = input.checks === undefined ? undefined : parseCheckOverrides(input.checks, 'checks', input.asOf);
+  if (checks !== undefined && hasDeferral(checks)) splitDeferredFindings([], checks, input.asOf);
   // A severity for the opt-in `action-pin` check turns it on, and "off" beats `actionPinning: true`.
-  const context = await buildRepoContext(checks === undefined ? input : { ...input, actionPinning: isActionPinEnabled({ ...input, checks }) });
+  // #464: validated here too. The entries live in this scan's context and nowhere else.
+  const dataTables = input.dataTables === undefined ? undefined : parseDataTableExtensions(input.dataTables);
+  const context = await buildRepoContext({
+    ...input,
+    ...(checks === undefined ? {} : { actionPinning: isActionPinEnabled({ ...input, checks }) }),
+    ...(dataTables === undefined ? {} : { dataTables }),
+  });
   // Reasons are metadata, not instructions. Keep the raw files for security
   // checks, suppression parsing, reporting, and token counts.
   const maskFile = (file: InstructionFile) => {
@@ -90,7 +110,9 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
   // demoted to drift) and read a suppression reason as guidance.
   const masked = files.some((f, i) => f !== context.files[i]) || (aliasFiles ?? []).some((f, i) => f !== context.aliasFiles![i]);
   const loadModel = masked && context.loadModel ? buildLoadModel(files, aliasFiles ?? [], context.loadExtras ?? {}) : context.loadModel;
-  const issues = runDetectors({ ...context, files, aliasFiles, loadModel }, context);
+  // Cross-reference checks are hints, and a finding only in documents no agent loads is not reported
+  // (evidence-policy.ts). Before per-check config, suppression, the baseline and the score, so all see the same findings.
+  const issues = applyEvidencePolicy(runDetectors({ ...context, files, aliasFiles, loadModel }, context), context);
 
   // On-demand skill/agent bodies are held out of context.files so the prose
   // detectors skip them, but they still appear in the report inventory and can
@@ -104,8 +126,22 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
   // #460: per-check config first, so suppression, the baseline, the score, top
   // fixes and every report format see the same findings at the same severities.
   const allIssues = applyCheckOverrides([...issues, ...buildValidationIssues(annotations)], checks);
-  const { active: activeRaw, suppressed: suppressedRaw } = applyScanSuppressions(allIssues, annotations, context);
-  const active = annotateIssueTokens(activeRaw, allScannedFiles, context.aliasFiles);
+  // #491: a check whose deferral holds on `asOf` has its findings set aside here,
+  // so they are not suppressed, baselined, scored or gated on; the report lists
+  // them under `checks.deferred`.
+  const { issues: reportable, deferred: deferredRaw } = splitDeferredFindings(allIssues, checks, input.asOf);
+  const deferred = annotateIssueTokens(deferredRaw, allScannedFiles, context.aliasFiles);
+  const { active: activeRaw, suppressed: suppressedRaw, ignores } = applyScanSuppressions(reportable, annotations, context, input.asOf);
+  const activeAll = annotateIssueTokens(activeRaw, allScannedFiles, context.aliasFiles);
+  // Cross-reference hints are set aside on request: out of the findings, the top fixes and the baseline split.
+  // One whose check `checks` gives a severity stays: the repository asked for it.
+  const isHidden = (issue: PromptCiIssue): boolean => {
+    if (!input.hideCrossReferenceHints || !isCrossReferenceHint(issue)) return false;
+    const setting = checks?.[findRule(issue.id)!.id];
+    return setting === undefined || setting === 'off' || setting.severity === undefined;
+  };
+  const hiddenHints = activeAll.filter(isHidden);
+  const active = hiddenHints.length > 0 ? activeAll.filter((issue) => !isHidden(issue)) : activeAll;
   const suppressed = annotateIssueTokens(suppressedRaw, allScannedFiles, context.aliasFiles);
 
   const healthScore = computeHealthScore(active);
@@ -126,7 +162,8 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
     // headline: Codex may load only the start of the file that crosses its
     // 32 KiB limit, while a flagged section is counted whole.
     estimatedAddressableTokens: Math.min(
-      computeAddressableTokens(active, headlineFiles(context), context.aliasFiles),
+      // Over every active finding, hidden hints included: a display option does not change a metric.
+      computeAddressableTokens(activeAll, headlineFiles(context), context.aliasFiles),
       context.metrics.estimatedInstructionTokens,
     ),
   };
@@ -169,9 +206,14 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
       vagueGuidanceSeverity: input.vagueGuidanceSeverity,
       agents: detectedAgentsOf(context),
       findingIds: allIssues.map((issue) => issue.id),
+      asOf: input.asOf,
+      deferredFindings: deferred,
     }),
     newIssues,
     baselinedIssues,
     suppressedIssues: suppressed.length > 0 ? suppressed : undefined,
+    ...(hiddenHints.length > 0 ? { hiddenHints } : {}),
+    // #493: what the end dates of inline ignores did. Absent when there is nothing to say.
+    ...(ignores ? { ignores } : {}),
   };
 }

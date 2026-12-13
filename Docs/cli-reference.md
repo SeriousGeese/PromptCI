@@ -10,6 +10,11 @@ For repo-specific checks beyond the built-in detectors, see
 promptci score                              # print the health score + top 3 findings; writes nothing, no network
 promptci score --path <dir>                 # score a specific directory
 
+# Explain a check
+promptci explain <check-id>                 # describe a check from the detector catalog
+promptci explain <finding-id>               # resolve a finding id from a report to its check
+promptci explain <check-id> --json          # print stable JSON for scripts
+
 # Scanning
 promptci scan                               # scan current directory
 promptci scan --path <dir>                  # scan a specific directory
@@ -33,6 +38,7 @@ promptci scan --model <model>               # price the estimated-cost section a
 promptci scan --sessions-per-month <n>      # add a monthly figure to the estimated-cost section
 promptci scan --github-annotations          # print findings as GitHub Actions annotations (see "GitHub Actions output")
 promptci scan --github-summary              # append a Markdown job summary to the file named by GITHUB_STEP_SUMMARY
+promptci scan --cross-reference-hints       # list the hints set aside by default (see "Cross-reference hints")
 
 # Context Analysis
 promptci context analyze                    # print context analysis without writing scan reports
@@ -67,7 +73,7 @@ promptci review-diff --github-summary       # append a Markdown job summary (sco
 # Badge
 promptci badge                              # scan, then write .promptci/health-badge.json (Shields.io endpoint JSON)
 promptci badge --path <dir>                 # target directory to scan
-promptci badge --report <file>              # take the score from an existing report.json instead of scanning
+promptci badge --report <file>              # take the score and check counts from an existing report.json instead of scanning
 promptci badge --output <file>              # badge JSON path, relative to --path
 promptci badge --label <text>               # badge label (default: "instruction health")
 
@@ -92,6 +98,28 @@ promptci completion <shell>                 # bash, zsh, fish or powershell (see
 promptci --version
 promptci --help
 ```
+
+## `explain`: understand a check
+
+`promptci explain <check-id>` describes what a registry check looks for, its categories,
+default severity, scoring status, applicable agents, configuration and inline suppression. You
+can also pass a finding id from a report, including hashed ids such as
+`vague-0123456789ab` and custom ids such as `custom:require-license`; the command resolves it to
+the registry check. An unknown id exits 1 and suggests a close check id when one is available.
+
+`--json` prints the same information as stable JSON. Its fields are `checkId`, optional
+`findingId`, `title`, `categories`, `defaultSeverity`, `scoring`, `agents`, optional `covers`,
+optional `precision`, and `configuration`. Precision is shown only when the committed
+v0.5.1 train-set benchmark has at least five judged findings for that check; the percentage is
+right / judged. Checks without a qualifying measurement omit the field.
+
+For non-security checks, add the shown `checks` entry to `.promptci/config.json` to turn the
+check off. Security checks cannot be switched off: the shown config defers the check until the
+date you choose, for at most 90 days, with a reason. To suppress one finding instead, put the
+shown `promptci-ignore: finding/<finding-id>` annotation in the instruction file containing it;
+the reason is required. For a security check the shown annotation carries `until=YYYY-MM-DD`: see
+[Inline ignores and end dates](#inline-ignores-and-end-dates). `explain` is offline and writes no
+files.
 
 ## Where `scan` writes its reports
 
@@ -279,7 +307,7 @@ repository, which a deterministic, offline scanner will not do.
 ## `badge`: a README health badge
 
 `promptci badge` writes a [Shields.io endpoint](https://shields.io/badges/endpoint-badge) JSON
-document with the health score — and nothing else: no finding text, file names, or file
+document with the health score and compact check counts — no finding text, file names, or file
 contents.
 
 ```json
@@ -294,9 +322,16 @@ contents.
 The colour follows the report's score bands: `brightgreen` (90+, Healthy), `yellowgreen`
 (70–89, Fair), `orange` (50–69, Needs attention), `red` (below 50).
 
+When the report has a `checks` block, applicable checks turned off or deferred are counted in the message, for
+example `"92/100 (6 ignored)"`. The optional `labelColor` is `blue` when checks are turned off, deferred or
+severities overridden. Shields' named `blue` distinguishes a configuration change;
+`color` remains the score-band colour. The printed Markdown snippet adds a hover title such as
+`"Checks run: 42; ignored: 6; overridden: 2"`. A report without `checks`
+(including older reports) keeps the original badge JSON and has no tooltip counts.
+
 By default it scans the repository with the same `.promptci/config.json` settings as `scan`
-(without writing the scan reports). Pass `--report .promptci/report.json` to reuse the score of a
-scan you already ran — for example right after `promptci scan` in CI.
+(without writing the scan reports). Pass `--report .promptci/report.json` to reuse the score and
+check counts of a scan you already ran — for example right after `promptci scan` in CI.
 
 Commit the file and point a Shields.io endpoint badge at its raw URL (URL-encoded):
 
@@ -397,7 +432,7 @@ local files and makes no network request; adding the snippet is up to you.
 
 ```yaml
   - repo: https://github.com/SeriousGeese/PromptCI
-    rev: v0.5.2
+    rev: v0.5.3
     hooks:
       - id: promptci
 ```
@@ -408,7 +443,7 @@ later), so nothing has to be installed in your project. The hook carries its own
 **Husky.** Add to `.husky/pre-commit`:
 
 ```sh
-npx --yes @promptci/cli@0.5.2 review-diff --working-tree --fail-on-regression --only-if-staged
+npx --yes @promptci/cli@0.5.3 review-diff --working-tree --fail-on-regression --only-if-staged
 ```
 
 **Lefthook.** Add to `lefthook.yml`:
@@ -417,7 +452,7 @@ npx --yes @promptci/cli@0.5.2 review-diff --working-tree --fail-on-regression --
 pre-commit:
   commands:
     promptci:
-      run: npx --yes @promptci/cli@0.5.2 review-diff --working-tree --fail-on-regression --only-if-staged
+      run: npx --yes @promptci/cli@0.5.3 review-diff --working-tree --fail-on-regression --only-if-staged
 ```
 
 **Plain git hook.** Save as `.git/hooks/pre-commit` (or the `pre-commit` file in your
@@ -425,7 +460,7 @@ pre-commit:
 
 ```sh
 #!/bin/sh
-npx --yes @promptci/cli@0.5.2 review-diff --working-tree --fail-on-regression --only-if-staged
+npx --yes @promptci/cli@0.5.3 review-diff --working-tree --fail-on-regression --only-if-staged
 ```
 
 Things to know:
@@ -453,6 +488,48 @@ Things to know:
   `review-diff` fails inside a git hook.
 - `git commit --no-verify` skips the hook, as it does any other.
 
+## Schemas for `config.json` and `custom-rules.json`
+
+`.promptci/config.json` and `.promptci/custom-rules.json` each have a published
+[JSON Schema](https://json-schema.org/) (draft 2020-12). Name it in a `$schema` line and an editor
+that reads JSON Schemas completes the keys, check ids and severities, and marks a typo as you type:
+
+```json
+{
+  "$schema": "https://promptci.seriousgeese.dev/schemas/<version>/config.schema.json",
+  "checks": { "vague": "off" }
+}
+```
+
+| File | One release | Latest release |
+| --- | --- | --- |
+| `config.json` | `https://promptci.seriousgeese.dev/schemas/<version>/config.schema.json` | `https://promptci.seriousgeese.dev/schemas/config.schema.json` |
+| `custom-rules.json` | `https://promptci.seriousgeese.dev/schemas/<version>/custom-rules.schema.json` | `https://promptci.seriousgeese.dev/schemas/custom-rules.schema.json` |
+
+`<version>` is the `@promptci/cli` version, without a `v`. Releases 0.5.2 and earlier published
+neither schema, so use a later version or the latest address. The versioned address matches the CLI you
+have installed, so it never names a check that CLI does not know; the latest address follows new
+releases. The same files are attached to each GitHub release
+(`https://github.com/SeriousGeese/PromptCI/releases/download/v<version>/config.schema.json`, or
+`releases/latest/download/` for the newest) and ship in the npm package
+(`node_modules/@promptci/cli/dist/config.schema.json` and `custom-rules.schema.json`).
+
+- `promptci init` writes the versioned `$schema` line into the config it creates. `promptci doctor`
+  suggests the line for a config that has none.
+- PromptCI ignores `$schema`: it makes no network request for it and a scan is the same with or
+  without it. In `custom-rules.json` it goes beside `rules`, so use the `{ "rules": [...] }` form.
+- The schemas are generated from the rule registry and from the lists the loaders check against,
+  and a test feeds the same good and bad files to the loader and the schema. The scan stays the
+  authority: a few rules cannot be written in a schema (a `pattern` that does not compile, two
+  custom rules with one id, a `pricing.defaultModel` with no price, a `defer.until` more than 90
+  days ahead or on a day that does not exist) and are reported by the scan.
+- For a [security check](#security-checks-and-deferral) the config schema offers no `"off"` and no
+  severity below the check's default, so an editor marks both as you type.
+- The schemas are stricter in one way. A key PromptCI does not read (a misspelt top-level key, an
+  extra key on a custom rule) is ignored by the scan and marked by the schema, which is how a typo
+  shows up in the editor. `targetModel` is matched as written in the schema, and in any letter case
+  by the scan.
+
 ## `severityThreshold` config key
 
 `.promptci/config.json` may set `severityThreshold` (`info` | `warning` | `high` | `critical`).
@@ -473,14 +550,16 @@ silent surprise.
 
 ## `checks` config key
 
-`.promptci/config.json` may set `checks`: an object that turns a check off or changes the severity
-of its findings. It is sparse: a check you do not name keeps its defaults.
+`.promptci/config.json` may set `checks`: an object that turns a check off, changes the severity
+of its findings, or defers it until a date. It is sparse: a check you do not name keeps its
+defaults.
 
 ```json
 {
   "checks": {
     "vague": "off",
-    "dead-ref": { "severity": "high" }
+    "dead-ref": { "severity": "high" },
+    "inline-secret": { "defer": { "until": "2027-01-31", "reason": "Rotating the key, see OPS-12" } }
   }
 }
 ```
@@ -497,8 +576,10 @@ of its findings. It is sparse: a check you do not name keeps its defaults.
   and all three report formats see the new severity. Only the severity changes. A check the
   registry lists as a hint stays unscored however high you set it, so raising one makes it gate
   CI without moving the score; a scored check costs more or less with its new severity.
+- **`{ "defer": { "until": "YYYY-MM-DD", "reason": "..." } }`** sets the check aside until a
+  date, at most 90 days ahead. See [Security checks and deferral](#security-checks-and-deferral).
 - **A wrong id is an error, not a silent no-op.** An id that is not in the registry, a value that
-  is neither `"off"` nor a severity object, or an unknown severity makes every command that reads
+  is not `"off"`, a severity object or a deferral, or an unknown severity makes every command that reads
   the config exit 1 with a message naming the key, for example
   `.promptci/config.json: checks has an unknown check id "vauge" (did you mean "vague"?)`.
 - **Finding ids do not change**, so an existing baseline and existing `promptci-ignore` lines keep
@@ -535,6 +616,114 @@ not turned off and either:
 
 The opt-in `action-pin` check counts only when it is turned on.
 
+### Security checks and deferral
+
+A **security check** is one whose category in [detector-catalog.md](detector-catalog.md#checks) is
+`security`: `inline-secret`, `security-pack`, `destructive-command`, the `agent-permissions-*`,
+`instruction-hidden-text-*` and most `skill-supply-chain-*` checks, the two MCP launch checks and
+`action-pin`. A config edit cannot switch one off for good:
+
+- `"off"` on a security check is a config error.
+- So is a severity lower than the check's default. Raising it is fine.
+- A severity that is accepted acts as a **floor**: a finding is reported at the higher of the
+  configured severity and the one the check worked out, so the setting can raise a finding and
+  never lower one. This matters for checks whose default varies by finding, such as
+  `security-pack`.
+- `action-pin` is off unless asked for, so there is nothing to turn off: leave it (and
+  `actionPinning`) out.
+
+Both errors name the key and point here:
+
+```text
+.promptci/config.json: checks["inline-secret"] cannot be "off": "inline-secret" is a security check. To set it aside for a limited time, defer it: { "defer": { "until": "YYYY-MM-DD", "reason": "..." } }, with "until" at most 90 days ahead
+```
+
+**Deferral.** Any check, security or not, can be deferred:
+
+```json
+{ "checks": { "inline-secret": { "defer": { "until": "2027-01-31", "reason": "Rotating the key, see OPS-12" } } } }
+```
+
+- `until` is an absolute UTC date, the last day the deferral holds. It can be at most **90 days
+  after the scan date**. There is no `days` field: a committed number has no start date.
+- `reason` is required and cannot be blank.
+- To renew, edit the date. The change is visible in review and in history.
+- `defer` can sit beside `severity`; the severity applies once the deferral has ended.
+- A date more than 90 days ahead, a date that is not a real `YYYY-MM-DD` date, or a missing
+  reason is a config error naming the key, for example
+  `.promptci/config.json: checks["inline-secret"].defer.until "2027-06-01" is 137 days after the scan date 2027-01-15: a deferral can run at most 90 days.`
+
+While the deferral holds, the check's findings are not in `issues`, cost no health-score points,
+are not baselined and never trip `--fail-on` or `--fail-on-new`. They are not dropped: every
+report lists them as deferred, with `until` and `reason` (see below), and the scan summary counts
+them.
+
+After `until` the deferral **lapses**. That is not a config error. The findings come back at full
+severity, gates fail on them as usual, and the summary and the Markdown report say
+`deferral of inline-secret lapsed on 2027-01-31`. In the last 14 days before `until` they say how
+many days are left. Remove the `defer` once the finding is fixed.
+
+**The scan date.** A deferral is judged against the scan date: today's date in UTC, or
+`PROMPTCI_AS_OF=YYYY-MM-DD` when that is set. Set it to reproduce an earlier scan or to see what a
+scan will report after a deferral ends. The same files and the same date give the same report. The
+date is used only when a check is deferred or an inline ignore has an end date (below), and the
+report records it in those cases: a repository with neither gets the same report whatever the day.
+`review-diff` uses one date for both sides of the comparison.
+
+```bash
+PROMPTCI_AS_OF=2027-02-01 promptci scan --fail-on high
+```
+
+### Inline ignores and end dates
+
+An inline `promptci-ignore` annotation can carry an end date, `until=YYYY-MM-DD`, in any of its
+three forms (section, `promptci-ignore-start` range, or `finding/<finding-id>`). Write it in the
+comment as its own word, before `reason:` or on a line of its own:
+
+```markdown
+<!-- promptci-ignore: security until=2027-01-31
+     reason: Rotating the key, see OPS-12. -->
+
+<!-- promptci-ignore: finding/inline-secret-0123456789ab until=2027-01-31 reason: Rotating the key, see OPS-12. -->
+```
+
+`until` is the last day the annotation hides anything. It follows the rules of a `defer`: an
+absolute UTC date, at most **90 days after the scan date**, judged against the same scan date
+(today in UTC, or `PROMPTCI_AS_OF`).
+
+**An annotation that hides a finding of a security check needs `until`.** A security check is one
+whose category in the [detector catalog](detector-catalog.md#checks) is `security`, whatever
+category the annotation names (`security`, `all` or `finding/<id>`).
+
+| The annotation | What the scan does |
+| --- | --- |
+| `until` on or after the scan date, at most 90 days ahead | Hides the finding. In the last 14 days the summary and the Markdown report say how many days are left. |
+| `until` before the scan date | **Lapsed**: hides nothing. The finding is reported, scored and gated on, with the note `promptci-ignore at AGENTS.md:14 lapsed on 2027-01-31`. |
+| `until` more than 90 days after the scan date | Hides nothing, with a note giving the number of days and the 90-day limit. Use a nearer date and renew it by editing the date. |
+| `until` that is not a real `YYYY-MM-DD` date (`2027-02-30`, `2027-2-3`, `soon`) | The annotation is invalid, like one with no reason: it hides nothing and is reported as an "Invalid promptci-ignore annotation" warning that quotes the value. |
+| No `until`, on a security finding | **Still hides the finding until 0.6.0**, and every scan warns: `promptci-ignore at AGENTS.md:21 hides 1 security finding and has no end date: add until=YYYY-MM-DD, at most 90 days ahead.` From 0.6.0 an ignore with no `until` will not hide a security finding. |
+| No `until`, on any other finding | Hides the finding, as before. Nothing is reported. |
+
+`until` works the same way on an annotation that hides findings of other checks: it is honoured,
+with the same lapse and the same 90-day limit. It is optional there.
+
+A lapsed or too-distant ignore is not a config error and does not stop the scan. When a security
+finding is covered both by an annotation with a date that holds and by one with no date (a
+file-wide `all`, say), there is no warning.
+
+The report records what the end dates did. In `report.json` an `ignores` object, left out when no
+annotation has `until` and none hides a security finding without one, holds `asOf` (the scan
+date), `dated` (`{ file, line, until, daysLeft, findings }` for each annotation whose date
+holds), `notApplied` (`{ file, line, until, why, findings }` for each whose date does not, with
+`why` one of `lapsed`, `too-far` or `no-scan-date`, and `daysAhead` for `too-far`) and
+`undatedSecurity` (`{ file, line, findings }`). `findings` are finding ids, and each list is left
+out when empty. The Markdown report has an "Ignore end dates" section with the same entries and
+notes, and the scan summary prints each note. SARIF is unchanged: a hidden finding is a result
+with a `suppressions` entry, and one that is no longer hidden is an ordinary result.
+
+The MCP server does not pass a scan date, so there an annotation with `until` hides nothing
+(`why` is `no-scan-date`); an annotation with no `until` works as it does in the CLI.
+
 ### Where the setup is recorded
 
 - **JSON** (`report.json`, `--json`): a `checks` object, always present.
@@ -542,9 +731,17 @@ The opt-in `action-pin` check counts only when it is turned on.
   the ids turned off, and `overridden` lists `{ id, severity, defaultSeverity }` for each
   severity in effect (`defaultSeverity` is `varies` for a check that sets it per finding).
   `disabled` and `overridden` are empty arrays when nothing is configured.
-- **SARIF**: the same object, as `runs[0].properties.checks`.
+  When a check is deferred there are three more keys: `asOf` (the scan date), `deferred`
+  (`{ id, until, reason, daysLeft, findings }` for each deferral that holds, with the findings it
+  set aside) and `lapsed` (`{ id, until, reason }` for each that has ended). `deferred` and
+  `lapsed` are left out when empty.
+- **SARIF**: the same object, as `runs[0].properties.checks`, with `findingCount` in place of each
+  deferral's `findings`. The deferred findings are results of the run, each with a `suppressions`
+  entry whose justification gives the end date and the reason.
 - **Markdown**: a "Check configuration" section listing the applied count, the checks turned off
-  and the severities changed. It is left out when nothing is turned off or changed.
+  and the severities changed. It is left out when nothing is turned off or changed. A "Deferred
+  checks" section lists each deferral with its end date, days left, reason and findings, and each
+  lapsed one; it is left out when no check is deferred.
 
 ```json
 "checks": {
@@ -564,6 +761,16 @@ agent was not detected. It scans in memory to find the agents and writes nothing
 baseline, no config. A config error exits 1 with the same message `scan` prints. Without
 `--checks`, `doctor` is unchanged.
 
+A deferred check is listed under "Overrides in effect" with its end date and the days left, and a
+lapsed one says so; the scan date used is printed above:
+
+```text
+Scan date for deferrals: 2027-01-15 (UTC; set PROMPTCI_AS_OF to use another)
+
+Overrides in effect (.promptci/config.json):
+  inline-secret                         deferred until 2027-01-31 (16 days left): Rotating the key, see OPS-12
+```
+
 ### The older keys
 
 `vagueGuidanceSeverity` and `actionPinning` (below) keep working and are read as part of the same
@@ -571,11 +778,103 @@ setup. Where both an older key and `checks` name a check, `checks` decides:
 
 | Older key | Same as | Difference |
 | --- | --- | --- |
-| `"actionPinning": true` | `"checks": { "action-pin": { "severity": "info" } }` | None. Giving `action-pin` any severity in `checks` turns the check on. `"action-pin": "off"` wins over `"actionPinning": true`. |
+| `"actionPinning": true` | `"checks": { "action-pin": { "severity": "info" } }` | None. Giving `action-pin` any severity in `checks` turns the check on. `"action-pin": "off"` is a config error, because `action-pin` is a security check; to leave it off, set neither key. |
 | `"vagueGuidanceSeverity": "warning"` | `"checks": { "vague": { "severity": "warning" } }` | The older key also makes the findings count toward the health score. The `checks` form changes the severity only, so they stay unscored hints. With both set, the severity comes from `checks`. |
 
 The report lists `vagueGuidanceSeverity: "warning"` under `overridden`. `actionPinning: true`
 changes no severity, so it only adds one to the applicable count.
+
+## `dataTables` config key
+
+The built-in checks look things up in data tables: deprecated packages, vague phrases, credential
+shapes and so on ([architecture.md](architecture.md#built-in-data-tables) lists them).
+`.promptci/config.json` may set `dataTables` to **add** entries to some of them, so a repository
+can name its own end-of-life package or internal token format without writing a custom rule:
+
+```json
+{
+  "dataTables": {
+    "deprecated-packages": [
+      {
+        "name": "orders-http-v1",
+        "status": "reached end of life on the Acme platform",
+        "replacement": "orders-http",
+        "distinctive": true,
+        "command": false
+      }
+    ],
+    "vague-phrases": [{ "phrase": "keep it tidy", "signal": "soft" }],
+    "secret-shapes": [
+      { "id": "acme-service-token", "kind": "Acme service token", "pattern": "\\bacme_live_[A-Za-z0-9]{32}\\b", "flags": "g", "prefix": 10 }
+    ]
+  }
+}
+```
+
+The key is sparse: name only the tables you add to. Entries are **add-only**. A built-in entry
+cannot be removed or changed; if one is wrong for your repository, suppress the finding with
+`promptci-ignore` or turn the check off with [`checks`](#checks-config-key). An added entry
+behaves like a built-in one (same check, same finding id shape, same severity), and a finding it
+produces says so in its evidence, for example
+`"keep it tidy" is from .promptci/config.json dataTables.vague-phrases`.
+
+Six tables take entries. Every entry may also carry a `note` string, which is never read.
+
+| Table | Check | Entry fields |
+| --- | --- | --- |
+| `deprecated-packages` | `dep-staleness-deprecated` | `name` (npm package name), `status` (completes "`<name>`, which …"; word it cautiously), `replacement` (completes "Consider … instead"), `distinctive` (`true` when a bare `` `name` `` code span should count as a mention; `false` for a name that is also an ordinary word), `command` (`true` when it is also a command-line tool, so `npx name` counts). |
+| `old-version-patterns` | `stale` | `label` (what the finding calls the version range), `pattern`, `flags` (must include `g`). |
+| `vague-phrases` | `vague` | `phrase` (lower case; a hyphenated phrase also matches without the hyphen), `signal` (`high` or `soft`; sets the finding's confidence to 0.80 or 0.75). |
+| `secret-shapes` | `inline-secret` | `id`, `kind` (what the finding calls the credential), `pattern`, `flags` (must include `g`), optional `prefix` (characters of the fixed prefix: evidence shows the prefix and four more characters, and the made-up-value test reads what follows it; default 0), optional `minDistinct` (the fewest distinct characters a real value holds; default 12). |
+| `destructive-commands` | `destructive-command` | `name` (the command as the finding names it), `pattern`, `flags` (must not include `g` or `y`). |
+| `competing-technologies` | `competing-tech` | `termA`, `termB` (lower case; matched as whole words, case-insensitively), `dimension` (what the two compete over, as in "Possible `<dimension>` conflict"). |
+
+A secret shape is data only: the built-in shapes that need code (a JWT whose payload is decoded, a
+connection string whose password is tested) keep that code, and an added shape gets the default
+treatment: a value that reads as made up (`example`, `xxxx`, too few distinct characters) is
+skipped, and evidence shows the first characters and the length, never the whole value.
+
+The other eleven tables do not take entries. Eight are lists that only remove findings
+(placeholder names and passwords, generic file names, boilerplate headings, credential paths,
+binary providers); a finding that is wrong for one repository is handled with `promptci-ignore` or
+`checks`, and an entry in `placeholder-passwords` would hide a possible credential. Three are the
+vocabulary of the tools themselves (CI service names, package-manager subcommands, Claude Code
+tool names).
+
+### Validation
+
+The key is validated before anything is scanned, with the shape rules the built-in tables are
+tested against. A mistake is an error naming the entry, and the command exits 1:
+
+```text
+.promptci/config.json: dataTables has an unknown table "vague-phrase" (did you mean "vague-phrases"?); the tables that take entries are: ...
+.promptci/config.json: dataTables["deprecated-packages"][0]: missing command
+.promptci/config.json: dataTables["vague-phrases"][0]: "best practices" is already a built-in entry (entries can be added, not changed)
+```
+
+An unknown table, a table that does not take entries, an unknown or missing field, a value of the
+wrong type and a key that a built-in entry or an earlier added entry already uses are all errors.
+One table takes at most 500 added entries.
+
+[`config.schema.json`](#schemas-for-configjson-and-custom-rulesjson) describes the tables and the
+fields of an entry, generated from the same shape rules, so an editor completes them. The scan
+stays the authority for what a schema cannot state: the pattern rules below and the duplicate keys.
+
+A `pattern` is a JavaScript regular expression source and `flags` is its flags, always given (use
+`""` for none). In JSON a backslash is written twice: `"\\bacme\\b"`. A pattern is rejected when it:
+
+- does not compile with its flags, or is longer than 1000 characters;
+- lacks a flag the check needs or carries one it cannot use (see the table above);
+- matches the empty string;
+- repeats a group that itself holds an unbounded repeat, such as `(a+)+` or `(\w+\s?)*`. Such a
+  pattern can take exponential time on some input. The test is syntactic and deliberately simple:
+  it does not catch every slow pattern (two alternatives that match the same text, `(a|a)+`, pass),
+  so prefer patterns with a fixed prefix and bounded repeats, as the built-in ones are.
+
+The `scan`, `score`, `badge`, `fix`, `review-diff` and `doctor --checks` commands read the key.
+The MCP server does not read `.promptci/config.json`. Library callers pass the same object as
+`dataTables` to `scan` ([core-api.md](core-api.md#data-table-entries)); the entries belong to that
+one scan.
 
 ## `vagueGuidanceSeverity` config key
 
@@ -604,6 +903,55 @@ to `scan()`.
 ```json
 { "actionPinning": true }
 ```
+
+## Cross-reference hints
+
+A cross-reference check reads a mention in the instructions as a claim (a path, a command, a
+version, a package or a tool) and compares it with something else: the repository's files, another
+instruction, or a table of what is current. It is right only when the mention really is such a
+claim, and not an example, a quotation or a note about another project. On the repositories the
+precision benchmark holds out, the scored findings of these checks were right 13% of the time or
+less, against 82% or more for the checks that measure the files themselves.
+
+So every finding of a cross-reference check is a hint: it carries the `unscored` tag, costs no
+health-score points, and is reported at `warning` or below. The
+[detector catalog](detector-catalog.md) shows each of these checks as `hint (cross-reference)`.
+They are the conflict, version-conflict and competing-technology checks, outdated content,
+command validity, dead references (in instruction files and in skills), a skill script that may
+not exist, the manifest checks (package manager, script, Node.js version, tooling), dependency
+staleness, a "do not edit" header on a human-maintained instruction file (`do-not-edit`; the
+generated-file header check `auto-gen-header` stays scored), prose pointers, CI alignment, and
+the framework-pack checks
+that compare a stated version or setting with the project's own. This holds for every command
+and for library callers.
+
+`promptci scan` and `promptci review-diff` also set these hints aside. That includes the ones
+that were hints before (conflicts, dead references, command validity, outdated content), and
+findings that come from your own [`dataTables`](#datatables-config-key) entries for those checks.
+`scan` gives their count in its summary and in the Markdown report and lists them in the JSON
+report under `hiddenHints`; `review-diff` prints the count in its text output and does not
+compare them. They are not in `issues`, the top fixes, SARIF, the GitHub annotations and job
+summary, or the `--fail-on` gates. `--update-baseline` does record them, so listing them later
+reports none as new. `promptci report <id>` finds a hidden hint by its id. To list them with the
+other findings, pass `--cross-reference-hints` or set the config key:
+
+```json
+{ "crossReferenceHints": true }
+```
+
+A check given a severity in [`checks`](#checks-config-key) is never set aside: with
+`"dead-ref": { "severity": "high" }` the dead references are listed, at `high`, and
+`--fail-on high` fails on them. The `score`, `badge` and `fix` commands and the MCP server do
+not set hints aside (a hint never changes the score, and `fix` needs the dead-reference hints
+to repair links). Library callers get every finding unless they pass
+`hideCrossReferenceHints: true` to `scan()`.
+
+Separately, and for every command, a finding that sits only in a reference document no agent
+loads (a `README.md` or `CONTRIBUTING.md` that no instruction file imports with `@path`) is not
+reported, since it says nothing about what an agent is told. Security findings are still reported
+wherever they are, and so are the findings of your own custom rules. The note on a large
+reference document stays, and a repository with no instruction file an agent loads keeps every
+finding.
 
 ## `targetModel` config key
 
@@ -859,6 +1207,8 @@ prints what it printed before. The [composite action](../action.yml) passes both
   ```
 
   `critical` and `high` become `error`, `warning` stays `warning`, and `info` becomes `notice`.
+  (A broken file reference is a [cross-reference hint](#cross-reference-hints): this example is
+  from a run with `--cross-reference-hints`.)
   `scan` annotates every finding, or only the ones outside the baseline when `--baseline` is
   given. `review-diff` annotates the findings the change introduces and the references it
   breaks, never what the base already had.
@@ -941,6 +1291,9 @@ may reference outdated content"). On repositories they were not tuned on, they w
 repositories it was not tuned on. Their findings stay at `warning` or below, so `--fail-on high`
 does not fail on them; `--fail-on warning` and `--fail-on-new warning` still do.
 
+Checks that compare what the instructions say with the repository are hints too, and `scan` sets
+them aside by default: see [Cross-reference hints](#cross-reference-hints).
+
 One CI hint is unscored because it fires rarely and its precision is not yet measured (#472): "CI
 tests may need ... which no instruction file mentions". It is one `info` finding per repository at
 most, reported when a gating workflow job runs a test command an instruction file documents and
@@ -966,10 +1319,81 @@ conflicts, agent-practice gaps and per-agent "No behavioral guidance" findings i
 evidence in the basis is written with `en-US` digit grouping, as 0.4.17 wrote it on an `en-US`
 machine.
 
+### Size findings keep their fingerprint when the size changes
+
+A finding whose evidence states a measurement carries a `fingerprintKey` naming what it is about,
+and its fingerprint hashes the category and that key, never the measured value (#492). A file that
+grows or shrinks while it stays past the same threshold is the same finding, so a baselined size
+finding stays baselined and `--fail-on-new` stays green. A finding that moves to another threshold
+tier (a file past the warning threshold that passes the high one, a reference document an `@`
+import starts loading) has another key and reads as new.
+
+| Finding | Key |
+|---|---|
+| "Instruction file may be too large" / "is very large", "Reference document is large", "On-demand prompt file is large", the `.windsurfrules` size findings | the file and the tier (`reference`, `warning`, `high`) |
+| "Total instruction context may be too large" / "is very large" | the tier |
+| "Copilot instructions file is long", "README dominates scanned instruction context" | the file |
+| "AGENTS.md chain may exceed Codex's default size limit" | the file the chain crosses the limit at |
+| A custom rule of type `absentPattern` or `requiredSection` | the rule id |
+| "Environment variables referenced but no comprehensive list documented" | one per repository |
+| "Two subagents share near-identical system prompts" | the two agent files |
+| "Unignored build, output, or coverage directories" | the directories named |
+
+Releases up to 0.5.2 hashed the measurement. These findings also carry
+`fingerprintKeySupersedesContent: true`, and a baseline entry or previous `report.json` holding
+the fingerprint those releases wrote still matches the finding (`earlierFingerprints` in
+`@promptci/core`), so upgrading shows nothing as new and needs no baseline refresh. That earlier
+fingerprint depends on the measurement, as it always did: a baseline written by an earlier release
+matches until the size next changes. Run `--update-baseline` once after upgrading to write the
+stable fingerprints; from then on a size change needs no refresh. SARIF
+`partialFingerprints["promptci/v1"]` for these findings changes once with the upgrade.
+
+### Findings keep their fingerprint when their line moves
+
+A finding whose evidence states a line number ("(line 7)", "AGENTS.md:14:", "found at lines: 3,
+10") also carries a `fingerprintKey`, and its fingerprint hashes the category and that key, never
+the line number (#504). The key names the check, the files and the text the finding matched, so an
+edit above the finding that moves it down the file leaves it baselined. Changing the matched text
+makes a new finding, and so does one more match where the finding lists its matches. This holds for
+security findings too: hidden-text and prompt-injection findings on a moved line stay baselined,
+and a reworded or added match reads as new.
+
+| Finding | What the key is built from |
+|---|---|
+| "High proportion of negative instructions", "Critical instructions near the bottom of a long file" | the file (one per file; the lines shown are examples) |
+| "Duplicate section heading in one file", "Overlapping section headings in one file" | the file, the heading text, and for a duplicate how many sections carry it |
+| "Possible repetition within section" | the file, the section heading and the two paragraphs |
+| Cross-tool disagreements with AGENTS.md (package manager, test runner, forbidden path) | what disagrees and the lines shown |
+| Deprecated or missing packages, `ReactDOM.render`, `getInitialProps`, NgModule guidance | the package or API, the files, the lines shown |
+| TypeScript strictness, module-system and import-extension mismatches | the files, the setting and the claims shown |
+| Hidden Unicode, prompt-injection override and conceal-from-user text in instruction files | the rule, the file, the excerpts shown and the number of matches |
+| A skill finding whose evidence says "fetched/decoded at line N", or an overlong continuation chain "at line N" | the rule, the files, the excerpts shown and the number of matches |
+| "CI runs `<task>` but no instruction file appears to include it" | the task and the CI commands that run it |
+| "Possible reference to missing script" | the file and the script name |
+| "CI tests may need … which no instruction file mentions" | the documented commands and the CI services, containers and steps shown |
+| "Command may not match CI" | the file, the tool, the command and the CI command |
+| A custom rule of type `forbiddenPattern` | the rule id, the file and the matched text |
+| "Project Codex config runs commands without approval or sandbox" | the config file and the two settings |
+| Frontmatter parse errors (skills, subagents, Cursor rules, Copilot instruction files) | the file and the error without its line number |
+| "… is missing YAML frontmatter" | the file |
+
+When two findings of one check in one file match the same text (the same unparseable frontmatter
+line twice, two sections with the same heading and the same repeated paragraphs), the second key
+ends in `#2`, the third in `#3`, so they stay separate findings.
+
+Releases up to 0.5.3 hashed the line number. As with size findings, these findings carry
+`fingerprintKeySupersedesContent: true`, and a baseline entry or previous `report.json` holding the
+fingerprint those releases wrote still matches, so upgrading shows nothing as new. That earlier
+fingerprint depends on the line number: a baseline written by an earlier release matches until the
+line next moves. Run `--update-baseline` once after upgrading to write the stable fingerprints.
+SARIF `partialFingerprints["promptci/v1"]` for these findings changes once with the upgrade. Finding
+ids are not part of the fingerprint and are unchanged; a few (duplicate headings, within-section
+repetition) still hash a line number.
+
 ### Grouped findings and fingerprints
 
 A finding is matched to the baseline by its fingerprint: category, title, file paths and
-evidence, never the id or line numbers. Three grouped findings use a fixed identity instead,
+evidence, never the id or the line numbers in `locations`. Three grouped findings use a fixed identity instead,
 because what they list changes as the repository improves: the agent-practice finding (one per
 repository, listing the practices not found), the action-pin finding (one per workflow file,
 listing its unpinned actions, when `actionPinning` is on) and the mirrored-instruction-files finding (one `warning` per group
@@ -1049,7 +1473,7 @@ change.
 
 Each finding's `partialFingerprints["promptci/v1"]` is PromptCI's own stable identity key (the
 same category+title+filePaths+evidence fingerprint `--baseline` already uses, or category plus
-`fingerprintKey` for the two grouped findings described under Baselines) — it is a hint for
+`fingerprintKey` for the grouped, size and line-numbered findings described under Baselines) — it is a hint for
 GitHub's own cross-run matching, not the `primaryLocationLineHash` GitHub computes and uses
 itself. Within a single run, multiple findings can legitimately share the same `promptci/v1`
 value (the fingerprint excludes line numbers, so e.g. two instances of the same duplicate check

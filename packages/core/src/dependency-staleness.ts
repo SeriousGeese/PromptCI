@@ -40,6 +40,8 @@ import { isExcludedPath } from './repo-context.js';
 import type { RepoContext } from './repo-context.js';
 import { scanFencedLines } from './markdown-fences.js';
 import { snippet } from './evidence.js';
+import { fileIdPath } from './finding-id.js';
+import { lineStableFingerprints } from './baseline.js';
 import { resolveReadableWithinRoot } from './path-containment.js';
 import { isKnownBinary, parseWorkspaceManifest } from './workspace-manifests.js';
 import type { WorkspaceManifest } from './workspace-manifests.js';
@@ -52,6 +54,8 @@ import {
   PLACEHOLDER_PACKAGE_NAMES_TABLE,
   PLACEHOLDER_PACKAGE_SCOPES_TABLE,
 } from './data-tables.js';
+import type { DeprecatedPackageEntry } from './data-tables.js';
+import { userTableSource } from './data-table-extensions.js';
 
 // ── Name filters ──────────────────────────────────────────────────────────────
 
@@ -101,11 +105,16 @@ type DeprecatedPackage = {
   distinctive: boolean;
   /** Also a command-line tool, so `npx name ...` / `name build` counts as a mention. */
   command: boolean;
+  /** #464: where a user-added entry came from, for the finding's evidence. */
+  source?: string;
 };
 
 /** The deprecated-packages table (data/deprecated-packages.json), by package name. */
-const DEPRECATED_PACKAGES: Readonly<Record<string, DeprecatedPackage>> = Object.fromEntries(
-  DEPRECATED_PACKAGES_TABLE.entries.map(({ name, status, replacement, distinctive, command }) => [name, { status, replacement, distinctive, command }]),
+const DEPRECATED_PACKAGES: Readonly<Record<string, DeprecatedPackage>> = Object.assign(
+  Object.create(null) as Record<string, DeprecatedPackage>,
+  Object.fromEntries(
+    DEPRECATED_PACKAGES_TABLE.entries.map(({ name, status, replacement, distinctive, command }) => [name, { status, replacement, distinctive, command }]),
+  ),
 );
 
 // ── Mention extraction ────────────────────────────────────────────────────────
@@ -222,7 +231,7 @@ function installedPackageNames(text: string, afterCd: boolean): string[] {
     const tokens = command.replace(/^\s*(?:[$>%]\s+|[({]\s*)+/, '').trim().split(/\s+/);
     const manager = tokens[0];
     if (manager === 'cd' || manager === 'pushd') break; // the rest of the line runs somewhere else
-    const verbs = manager ? INSTALL_VERBS[manager] : undefined;
+    const verbs = manager && Object.hasOwn(INSTALL_VERBS, manager) ? INSTALL_VERBS[manager] : undefined;
     if (!verbs) continue;
     // The install targets a directory given by a flag, whose manifest is not necessarily the root's.
     if (tokens.some((t) => CWD_FLAGS.has(t) || /^--(?:prefix|cwd|dir)=/.test(t))) continue;
@@ -325,13 +334,40 @@ function qualifiedSpanNames(line: string): string[] {
 
 const DEPRECATED_COMMAND_RE = /(?:^|[\s;&|(])(?:(?:npx|bunx|yarn|pnpm\s+(?:exec|dlx)|npm\s+exec)\s+)?(react-scripts|tslint|node-sass)(?=\s|$)/g;
 
+/** The built-in `command: true` names, in the order {@link DEPRECATED_COMMAND_RE} lists them. */
+export const BUILT_IN_COMMAND_NAMES: readonly string[] = ['react-scripts', 'tslint', 'node-sass'];
+
+/** {@link DEPRECATED_COMMAND_RE} for the given command names. Exported for the test that holds the two together. */
+export function deprecatedCommandPattern(names: readonly string[]): RegExp {
+  const alternatives = names.map((name) => name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|');
+  return new RegExp(`(?:^|[\\s;&|(])(?:(?:npx|bunx|yarn|pnpm\\s+(?:exec|dlx)|npm\\s+exec)\\s+)?(${alternatives})(?=\\s|$)`, 'g');
+}
+
+/** The deprecated packages one scan knows, and the pattern for those that are also commands. */
+type DeprecatedSet = { packages: Readonly<Record<string, DeprecatedPackage>>; commandRe: RegExp };
+
+const BUILT_IN_DEPRECATED: DeprecatedSet = { packages: DEPRECATED_PACKAGES, commandRe: DEPRECATED_COMMAND_RE };
+
+/** #464: the built-in deprecated packages and a scan's added ones. With nothing added, the built-in set itself. */
+function deprecatedSetWith(extra: readonly DeprecatedPackageEntry[]): DeprecatedSet {
+  if (extra.length === 0) return BUILT_IN_DEPRECATED;
+  const source = userTableSource('deprecated-packages');
+  // A null prototype: a package may be named `constructor`.
+  const packages: Record<string, DeprecatedPackage> = Object.assign(Object.create(null) as Record<string, DeprecatedPackage>, DEPRECATED_PACKAGES);
+  for (const { name, status, replacement, distinctive, command } of extra) packages[name] = { status, replacement, distinctive, command, source };
+  return {
+    packages,
+    commandRe: deprecatedCommandPattern([...BUILT_IN_COMMAND_NAMES, ...extra.filter((entry) => entry.command).map((entry) => entry.name)]),
+  };
+}
+
 // The trailing comment of a code line (hash, double-slash, slash-star or SQL-style), '' when there is none.
 function commentOf(line: string): string {
   const m = /(?:^|\s)(?:#|\/\/|\/\*|--)\s*(.*)$/.exec(line);
   return m ? m[1]! : '';
 }
 
-function collectMentions(file: InstructionFile): Mention[] {
+function collectMentions(file: InstructionFile, deprecated: DeprecatedSet = BUILT_IN_DEPRECATED): Mention[] {
   const mentions: Mention[] = [];
   const { segments, prose } = readFile(file);
   const add = (pkg: string, kind: MentionKind, line: number, text: string): void => {
@@ -359,11 +395,11 @@ function collectMentions(file: InstructionFile): Mention[] {
 
     if (!seg.fenced || SHELL_LANGS.has(seg.lang)) {
       for (const pkg of installedPackageNames(text, seg.afterCd)) add(pkg, 'install', seg.line, seg.lineText);
-      const cmd = new RegExp(DEPRECATED_COMMAND_RE.source, 'g');
+      const cmd = new RegExp(deprecated.commandRe.source, 'g');
       let m: RegExpExecArray | null;
       // A deprecated tool invoked as a command; the `command: true` entries only.
       while ((m = cmd.exec(text)) !== null) {
-        if (DEPRECATED_PACKAGES[m[1]!]?.command) add(m[1]!, 'command', seg.line, seg.lineText);
+        if (Object.hasOwn(deprecated.packages, m[1]!) && deprecated.packages[m[1]!]!.command) add(m[1]!, 'command', seg.line, seg.lineText);
       }
     }
     if (!seg.fenced || JS_LANGS.has(seg.lang)) {
@@ -372,7 +408,7 @@ function collectMentions(file: InstructionFile): Mention[] {
       for (const pkg of importedPackageNames(text, strictOnly)) add(pkg, 'import', seg.line, seg.lineText);
     }
     // A span that is nothing but a distinctive deprecated package name.
-    if (!seg.fenced && NPM_NAME_RE.test(text) && DEPRECATED_PACKAGES[text]?.distinctive) {
+    if (!seg.fenced && NPM_NAME_RE.test(text) && Object.hasOwn(deprecated.packages, text) && deprecated.packages[text]!.distinctive) {
       add(text, 'span', seg.line, seg.lineText);
     }
   }
@@ -409,6 +445,10 @@ const TOOLING_PAIRS: Readonly<Record<string, readonly string[]>> = {
 };
 
 type Catalogs = { default: Record<string, string>; named: Record<string, Record<string, string>> };
+
+/** A table with no prototype: a catalog or a package in one may be named `constructor` or `__proto__`. */
+const bare = <T>(): Record<string, T> => Object.create(null) as Record<string, T>;
+const emptyCatalogs = (): Catalogs => ({ default: bare(), named: bare() });
 
 type Manifests = {
   /** Every dependency name and package name the repo's package.json files declare (plus Deno import-map keys). */
@@ -456,7 +496,7 @@ function contextManifests(context: RepoContext): Manifests {
     localNames: new Set(),
     aliasNames: new Set(),
     aliasScopes: new Set(),
-    catalogs: { default: {}, named: {} },
+    catalogs: emptyCatalogs(),
     truncated: context.workspacesTruncated === true,
     lazyLoaded: false,
   };
@@ -549,7 +589,7 @@ const CATALOG_ENTRY_RE = /^\s+(['"]?)(@?[^'":\s]+(?:\/[^'":\s]+)?)\1\s*:\s*['"]?
 
 /** `catalog:` and `catalogs:` of pnpm-workspace.yaml (the small subset of YAML they use). */
 function parseCatalogs(rawYaml: string): Catalogs {
-  const out: Catalogs = { default: {}, named: {} };
+  const out = emptyCatalogs();
   let section: 'catalog' | 'catalogs' | null = null;
   let named: string | null = null;
   for (const line of rawYaml.split(/\r?\n/)) {
@@ -574,7 +614,7 @@ function parseCatalogs(rawYaml: string): Catalogs {
       const header = /^ {1,3}(['"]?)([^'":\s]+)\1\s*:\s*(?:#.*)?$/.exec(line);
       if (header) {
         named = header[2]!;
-        out.named[named] ??= {};
+        out.named[named] ??= bare();
         continue;
       }
       const m = CATALOG_ENTRY_RE.exec(line);
@@ -680,6 +720,19 @@ function evidenceLine(m: { file: InstructionFile; line: number; text: string }):
   return `${m.file.relativePath ?? path.basename(m.file.path)}:${m.line}: "${snippet(m.text, 100)}"`;
 }
 
+/**
+ * #504: the evidence lines above carry line numbers. Identity is the check, what it is about
+ * (the package or API), the files and the text of the lines shown. One finding per check and
+ * subject, so no two share a key.
+ */
+function mentionsKey(check: string, subject: string, where: Array<{ file: InstructionFile; text: string }>) {
+  return lineStableFingerprints()(
+    `dep-staleness-${check}`,
+    where.map((m) => fileIdPath(m.file)),
+    [subject, ...where.slice(0, 3).map((m) => m.text)],
+  );
+}
+
 function isPlaceholder(name: string): boolean {
   const scope = scopeOf(name);
   if (scope !== undefined) return PLACEHOLDER_SCOPES.has(scope.slice(1));
@@ -714,9 +767,10 @@ function typesPackageFor(name: string): string {
 }
 
 function checkPackages(context: RepoContext, files: InstructionFile[], manifests: Manifests): PromptCiIssue[] {
+  const deprecatedSet = deprecatedSetWith(context.dataTables?.['deprecated-packages'] ?? []);
   const byPackage = new Map<string, Mention[]>();
   for (const file of files) {
-    for (const mention of collectMentions(file)) {
+    for (const mention of collectMentions(file, deprecatedSet)) {
       byPackage.set(mention.pkg, [...(byPackage.get(mention.pkg) ?? []), mention]);
     }
   }
@@ -733,7 +787,7 @@ function checkPackages(context: RepoContext, files: InstructionFile[], manifests
   for (const [pkg, mentions] of [...byPackage].sort(([a], [b]) => a.localeCompare(b))) {
     const bare = pkg.startsWith('@') ? pkg : pkg.split('/')[0]!;
     if (NODE_BUILTINS.has(bare) || WELL_KNOWN_CLIS.has(bare) || HOST_PROVIDED_MODULES.has(bare) || isPlaceholder(pkg)) continue;
-    const deprecated = DEPRECATED_PACKAGES[pkg];
+    const deprecated = deprecatedSet.packages[pkg];
 
     if (deprecated) {
       const declared = isDeclared(pkg);
@@ -750,11 +804,13 @@ function checkPackages(context: RepoContext, files: InstructionFile[], manifests
             ? 'A package.json in this repo still declares it, so an agent will keep extending the old dependency. '
             : 'No package.json in this repo declares it, so an agent following the instructions would add a deprecated dependency. ') +
           `Consider ${deprecated.replacement} instead, or confirm the repo intends to keep using it.`,
+        ...mentionsKey('deprecated', pkg, where),
         filePaths: where.map((m) => m.file.path),
         locations: locationsOf(where),
         evidence: [
           ...where.slice(0, 3).map(evidenceLine),
           declared ? `${pkg} is declared in a package.json` : `${pkg} is not declared in any package.json`,
+          ...(deprecated.source ? [`The deprecation entry for ${pkg} is ${deprecated.source}`] : []),
         ],
         recommendation: `Update the instructions to recommend ${deprecated.replacement}${declared ? ', and plan the dependency migration' : ''}; if the repo deliberately keeps ${pkg}, note why.`,
         confidence: 0.7,
@@ -770,7 +826,7 @@ function checkPackages(context: RepoContext, files: InstructionFile[], manifests
     // Declarations may live in manifests we could not read: do not guess.
     if (manifests.truncated) continue;
     // manifest-consistency already reports a Jest/Vitest or Playwright/Cypress mix-up.
-    if (TOOLING_PAIRS[pkg]?.some((other) => isDeclared(other))) continue;
+    if (Object.hasOwn(TOOLING_PAIRS, pkg) && TOOLING_PAIRS[pkg]!.some((other) => isDeclared(other))) continue;
 
     const scope = scopeOf(pkg);
     const viaInstall = explicit.some((m) => m.kind === 'install');
@@ -797,6 +853,7 @@ function checkPackages(context: RepoContext, files: InstructionFile[], manifests
         `Instruction files refer to the npm package \`${pkg}\`, but no package.json in this repo declares it. ` +
         'It may have been removed or renamed since the instructions were written. ' +
         'Treat this as a prompt to check, not a certainty: it may be an optional or external tool.',
+      ...mentionsKey('missing-package', pkg, where),
       filePaths: where.map((m) => m.file.path),
       locations: locationsOf(where),
       evidence: [...where.slice(0, 3).map(evidenceLine), `${pkg} is not declared in any package.json`],
@@ -892,6 +949,7 @@ function checkReactRender(context: RepoContext, files: InstructionFile[], manife
           ? '`ReactDOM.render` was removed in React 19, so code an agent writes from this guidance will fail.'
           : 'In React 18 it still runs but only in legacy mode (with a console warning) and without concurrent features.') +
         ' Use `createRoot` from `react-dom/client` instead.',
+      ...mentionsKey('react-dom-render', 'ReactDOM.render', hits),
       filePaths: hits.map((h) => h.file.path),
       locations: locationsOf(hits),
       evidence: [...hits.slice(0, 3).map(evidenceLine), `package.json declares react ${lowest.spec}`],
@@ -944,6 +1002,7 @@ function checkGetInitialProps(context: RepoContext, files: InstructionFile[], ma
         'Instruction files mention `getInitialProps`, but this project uses the Next.js `app/` router ' +
         '(and has no `pages/` directory). `getInitialProps` only applies to the pages router, so an ' +
         'agent following this guidance would write data fetching that never runs.',
+      ...mentionsKey('get-initial-props', 'getInitialProps', hits),
       filePaths: hits.map((h) => h.file.path),
       locations: locationsOf(hits),
       evidence: [...hits.slice(0, 3).map(evidenceLine), 'an app/ directory with layout/page files exists; no pages/ directory'],
@@ -992,6 +1051,7 @@ function checkNgModule(context: RepoContext, files: InstructionFile[], manifests
         `Instruction files describe NgModules, but package.json declares @angular/core ${angular.spec} ` +
         'and the repo has no `*.module.ts` files. New Angular projects use standalone components, so an agent ' +
         'following this guidance may scaffold NgModules the project does not use.',
+      ...mentionsKey('ngmodule', 'NgModule', hits),
       filePaths: hits.map((h) => h.file.path),
       locations: locationsOf(hits),
       evidence: [...hits.slice(0, 3).map(evidenceLine), `package.json declares @angular/core ${angular.spec}; no *.module.ts files`],

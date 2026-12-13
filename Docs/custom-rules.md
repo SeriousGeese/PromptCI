@@ -19,13 +19,18 @@ crashes and never silently skips your rules.
 
 ```json
 {
+  "$schema": "https://promptci.seriousgeese.dev/schemas/<version>/custom-rules.schema.json",
   "rules": [
     { "id": "…", "type": "…", "message": "…" }
   ]
 }
 ```
 
-A bare top-level array (`[ { … } ]`) is also accepted. Every rule needs:
+A bare top-level array (`[ { … } ]`) is also accepted. The optional `$schema` line names the file's
+JSON Schema, so an editor completes rule keys and marks typos; PromptCI ignores it. `<version>` is
+your `@promptci/cli` version, and leaving `<version>/` out gives the latest release's schema. See
+[Schemas for `config.json` and `custom-rules.json`](cli-reference.md#schemas-for-configjson-and-custom-rulesjson)
+for every place the schema is published. Every rule needs:
 
 | Field | Required | Notes |
 |---|---|---|

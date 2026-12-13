@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { scoreLabel } from '@promptci/core';
 import { buildBadge as cliBuildBadge } from '../src/badge.js';
-// The badge script duplicates core's score bands (it must stay dependency-free
-// so `pnpm selfscan:update` works without importing core's build output). This
-// test is the lock between the two: if report.ts rebands scoreLabel, or the
-// script's colorFor drifts, it fails and forces them back in sync.
+import { summarizeBadgeChecks } from '../src/badge-checks.mjs';
+// The badge script duplicates core's score bands while sharing the check-count
+// helper with the CLI. This test locks the score bands and badge output together.
 // @ts-expect-error — plain .mjs module without type declarations
 import { buildBadge, colorFor } from '../../../scripts/health-badge.mjs';
 
@@ -49,5 +48,16 @@ describe('health-badge script', () => {
       message: '42/100',
       color: 'red',
     });
+  });
+
+  it('matches the CLI badge when the report has modified check settings', () => {
+    const checks = {
+      detectedAgents: ['claude-code'],
+      applicable: 12,
+      disabled: ['ai-config-cursor-dead-glob', 'stale'],
+      overridden: [{ id: 'vague', severity: 'warning', defaultSeverity: 'info' }],
+    };
+
+    expect(buildBadge(92, checks)).toEqual(cliBuildBadge(92, 'instruction health', summarizeBadgeChecks(checks)));
   });
 });

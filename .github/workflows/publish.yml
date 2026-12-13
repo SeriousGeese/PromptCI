@@ -124,9 +124,10 @@ jobs:
       - name: Verify published versions match
         run: pnpm check-versions --registry --tag "${{ steps.tag.outputs.version }}"
 
-  # #462: attach the report schema to the GitHub release under a stable asset
-  # name, `report.schema.json`. The site serves the schema from this asset, so
-  # the name and the `$id` inside it (which names this release) are a contract.
+  # #462, #461: attach the published JSON Schemas to the GitHub release under
+  # stable asset names: `report.schema.json`, `config.schema.json` and
+  # `custom-rules.schema.json`. The site serves each schema from its asset, so
+  # the names and the `$id` inside each (which names this release) are a contract.
   #
   # A separate job on purpose: it is the only one that needs `contents: write`,
   # and it holds no OIDC token, so the token that can publish to npm never
@@ -138,30 +139,55 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      # The asset names, also the file names `--stamp` picks each schema by.
+      SCHEMA_ASSETS: report.schema.json config.schema.json custom-rules.schema.json
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # No install: --stamp copies the committed schema and sets `$id` from
-      # packages/cli/package.json, with nothing but Node. The result is
-      # byte-identical to the dist/report.schema.json the npm packages carry.
-      - name: Stamp the report schema with the release version
-        run: node scripts/report-schema.mjs --stamp "$RUNNER_TEMP/report.schema.json"
+      # No install: --stamp copies each committed schema and sets `$id` from
+      # packages/cli/package.json, with nothing but Node. The results are
+      # byte-identical to the dist/*.schema.json files the npm packages carry.
+      - name: Stamp the schemas with the release version
+        run: |
+          set -euo pipefail
+          files=()
+          for name in $SCHEMA_ASSETS; do files+=("$RUNNER_TEMP/schemas/$name"); done
+          node scripts/report-schema.mjs --stamp "${files[@]}"
 
       # The release is normally drafted by a maintainer (see the release
       # runbook). When one exists for the tag, draft or published, add the
-      # asset to it; otherwise open a draft that carries it, for a maintainer
-      # to write up and publish.
-      - name: Attach report.schema.json to the release
+      # assets to it; otherwise open a draft that carries them, for a
+      # maintainer to write up and publish.
+      - name: Attach the schemas to the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          asset="$RUNNER_TEMP/report.schema.json"
+          files=()
+          for name in $SCHEMA_ASSETS; do files+=("$RUNNER_TEMP/schemas/$name"); done
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$asset" --clobber
+            gh release upload "$TAG" "${files[@]}" --clobber
           else
-            gh release create "$TAG" "$asset" --draft --verify-tag --generate-notes --title "$TAG"
+            gh release create "$TAG" "${files[@]}" --draft --verify-tag --generate-notes --title "$TAG"
           fi
+
+      # Read the release back: the job fails when an asset is not on it.
+      - name: Check every schema is attached
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          attached="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
+          missing=0
+          for name in $SCHEMA_ASSETS; do
+            if ! grep -qxF "$name" <<<"$attached"; then
+              echo "::error::$name is not attached to release $TAG"
+              missing=1
+            fi
+          done
+          exit "$missing"

@@ -16,6 +16,7 @@ import * as crypto from 'node:crypto';
 import type { InstructionFile, InstructionSection, PromptCiIssue } from './types.js';
 import { INSTRUCTION_FILE_TYPES } from './types.js';
 import { snippet } from './evidence.js';
+import { lineStableFingerprints } from './baseline.js';
 import { fileIdPath } from './finding-id.js';
 
 /** Persistent, always-loaded instruction files this detector applies to. */
@@ -110,6 +111,9 @@ function issueId(filePath: string, startLine: number): string {
 
 export function detectWithinSectionDedup(files: InstructionFile[]): PromptCiIssue[] {
   const issues: PromptCiIssue[] = [];
+  // #504: the evidence numbers the two paragraphs by their place in the section; identity is
+  // the file, the section heading and the two paragraphs' text.
+  const stableKey = lineStableFingerprints();
 
   for (const file of files) {
     if (!TARGET_FILE_TYPES.has(file.fileType)) continue;
@@ -162,6 +166,7 @@ export function detectWithinSectionDedup(files: InstructionFile[]): PromptCiIssu
           'Merge the near-duplicate paragraphs into one clear statement. If both are ' +
           'intentional (e.g. a summary and a detailed version), make the distinction explicit.',
         confidence: 0.5,
+        ...stableKey('within-section-dup', [fileIdPath(file)], [heading, best.a.text, best.b.text]),
       });
     }
   }

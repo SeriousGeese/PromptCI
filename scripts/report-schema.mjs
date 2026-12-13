@@ -1,20 +1,27 @@
 #!/usr/bin/env node
-// The JSON Schema for report.json (#462), derived from the TypeScript type that
-// `generateJsonReport` writes (`ScanReportJson` in packages/core/src/types.ts).
+// The published JSON Schemas (see SCHEMAS below for the list):
 //
-//   node scripts/report-schema.mjs                 regenerate packages/core/schema/report.schema.json
-//   node scripts/report-schema.mjs --check         fail if the committed schema is stale
-//   node scripts/report-schema.mjs --stamp <file>  write the release copy, `$id` named by the CLI version
+//   report.schema.json        report.json (#462), derived from the TypeScript type that
+//                             `generateJsonReport` writes (`ScanReportJson` in packages/core/src/types.ts)
+//   config.schema.json        .promptci/config.json (#461), built by packages/core/src/config-schema.ts
+//   custom-rules.schema.json  .promptci/custom-rules.json (#461), same module
 //
-// The committed schema carries the unversioned `$id` (the address the site serves
+//   node scripts/report-schema.mjs                    regenerate every committed schema
+//   node scripts/report-schema.mjs --check            fail if a committed schema is stale
+//   node scripts/report-schema.mjs --stamp <file>...  write release copies, `$id` named by the CLI version;
+//                                                     each file's name picks its schema
+//
+// A committed schema carries the unversioned `$id` (the address the site serves
 // the latest release's schema at), so it does not change on a version bump. The
 // copy that ships in the npm packages and on the GitHub release is stamped: its
 // `$id` names the release, read from packages/cli/package.json.
 //
 // Deterministic: no network, no clock. Property order is declaration order,
 // `$defs` and enum values are sorted. `--stamp` needs nothing but Node, so the
-// release job can run it without installing dependencies; TypeScript is loaded
-// only to generate.
+// release job can run it without installing dependencies. Generating and
+// `--check` load TypeScript (for the report type) and packages/core/dist (for the
+// config and custom-rules schemas), so they need `pnpm build` first, like
+// scripts/detector-catalog.mjs.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -29,17 +36,34 @@ export const REPORT_SCHEMA_PATH = path.join(repoRoot, 'packages', 'core', 'schem
 export const REPORT_SCHEMA_ASSET_NAME = 'report.schema.json';
 export const SCHEMA_BASE_URL = 'https://promptci.seriousgeese.dev/schemas';
 
-/** `$id` of the schema: the named release, or the latest when no release is given. */
+const CLI_SCHEMA_DIR = path.join(repoRoot, 'packages', 'cli', 'schema');
+const CONFIG_SCHEMA_MODULE = path.join(repoRoot, 'packages', 'core', 'dist', 'config-schema.js');
+export const CONFIG_SCHEMA_ASSET_NAME = 'config.schema.json';
+export const CONFIG_SCHEMA_PATH = path.join(CLI_SCHEMA_DIR, CONFIG_SCHEMA_ASSET_NAME);
+export const CUSTOM_RULES_SCHEMA_ASSET_NAME = 'custom-rules.schema.json';
+export const CUSTOM_RULES_SCHEMA_PATH = path.join(CLI_SCHEMA_DIR, CUSTOM_RULES_SCHEMA_ASSET_NAME);
+
+/** `$id` of a schema: the named release, or the latest when no release is given. */
+export function schemaId(assetName, release) {
+  return release ? `${SCHEMA_BASE_URL}/${release}/${assetName}` : `${SCHEMA_BASE_URL}/${assetName}`;
+}
+
+/** `$id` of the report schema. */
 export function reportSchemaId(release) {
-  return release ? `${SCHEMA_BASE_URL}/${release}/${REPORT_SCHEMA_ASSET_NAME}` : `${SCHEMA_BASE_URL}/${REPORT_SCHEMA_ASSET_NAME}`;
+  return schemaId(REPORT_SCHEMA_ASSET_NAME, release);
 }
 
 /** The release copy of a schema: the same document with `$id` naming the release. */
-export function stampReportSchema(schema, release) {
+export function stampSchema(assetName, schema, release) {
   if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(release)) {
     throw new Error(`report-schema: "${release}" is not a release version`);
   }
-  return { ...schema, $id: reportSchemaId(release) };
+  return { ...schema, $id: schemaId(assetName, release) };
+}
+
+/** The release copy of the report schema. */
+export function stampReportSchema(schema, release) {
+  return stampSchema(REPORT_SCHEMA_ASSET_NAME, schema, release);
 }
 
 export function serializeSchema(schema) {
@@ -190,6 +214,40 @@ export async function buildReportSchema() {
   };
 }
 
+/** The compiled schema builders for config.json and custom-rules.json (packages/core/src/config-schema.ts). */
+async function configSchemaModule() {
+  if (!fs.existsSync(CONFIG_SCHEMA_MODULE)) {
+    throw new Error(`report-schema: ${path.relative(repoRoot, CONFIG_SCHEMA_MODULE)} is missing. Run \`pnpm build\` first.`);
+  }
+  return import(pathToFileURL(CONFIG_SCHEMA_MODULE).href);
+}
+
+export async function buildConfigSchema() {
+  return (await configSchemaModule()).buildConfigSchema(schemaId(CONFIG_SCHEMA_ASSET_NAME));
+}
+
+export async function buildCustomRulesSchema() {
+  return (await configSchemaModule()).buildCustomRulesSchema(schemaId(CUSTOM_RULES_SCHEMA_ASSET_NAME));
+}
+
+/**
+ * Every published schema. `asset` is its file name everywhere: in the repository,
+ * in the npm package's dist, and on the GitHub release. `source` is what a stale
+ * copy is out of date with. A new schema is one more entry here, a `--stamp` in
+ * the package build that ships it, and its name in the release job's asset list
+ * (.github/workflows/publish.yml).
+ */
+export const SCHEMAS = [
+  { asset: REPORT_SCHEMA_ASSET_NAME, path: REPORT_SCHEMA_PATH, source: REPORT_ROOT_TYPE, build: buildReportSchema },
+  { asset: CONFIG_SCHEMA_ASSET_NAME, path: CONFIG_SCHEMA_PATH, source: 'the rule registry and the config loader', build: buildConfigSchema },
+  {
+    asset: CUSTOM_RULES_SCHEMA_ASSET_NAME,
+    path: CUSTOM_RULES_SCHEMA_PATH,
+    source: 'the custom-rules validator',
+    build: buildCustomRulesSchema,
+  },
+];
+
 function cliRelease() {
   const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'packages', 'cli', 'package.json'), 'utf8'));
   return pkg.version;
@@ -197,29 +255,41 @@ function cliRelease() {
 
 async function main(argv) {
   if (argv[0] === '--stamp') {
-    const out = argv[1];
-    if (!out) throw new Error('report-schema: --stamp needs an output path');
-    const committed = JSON.parse(fs.readFileSync(REPORT_SCHEMA_PATH, 'utf8'));
-    const outPath = path.resolve(out);
-    fs.mkdirSync(path.dirname(outPath), { recursive: true });
-    fs.writeFileSync(outPath, serializeSchema(stampReportSchema(committed, cliRelease())));
-    return;
-  }
-
-  const generated = serializeSchema(await buildReportSchema());
-  const relative = path.relative(repoRoot, REPORT_SCHEMA_PATH);
-  if (argv[0] === '--check') {
-    const committed = fs.existsSync(REPORT_SCHEMA_PATH) ? fs.readFileSync(REPORT_SCHEMA_PATH, 'utf8') : '';
-    if (committed !== generated) {
-      console.error(`${relative} is out of date with ${REPORT_ROOT_TYPE}. Run \`pnpm report-schema\` and commit the result.`);
-      process.exitCode = 1;
+    const outs = argv.slice(1);
+    if (outs.length === 0) throw new Error('report-schema: --stamp needs an output path');
+    const release = cliRelease();
+    for (const out of outs) {
+      const outPath = path.resolve(out);
+      const entry = SCHEMAS.find((s) => s.asset === path.basename(outPath));
+      if (!entry) {
+        throw new Error(
+          `report-schema: --stamp ${out}: the file name must be one of ${SCHEMAS.map((s) => s.asset).join(', ')}`,
+        );
+      }
+      const committed = JSON.parse(fs.readFileSync(entry.path, 'utf8'));
+      fs.mkdirSync(path.dirname(outPath), { recursive: true });
+      fs.writeFileSync(outPath, serializeSchema(stampSchema(entry.asset, committed, release)));
     }
     return;
   }
-  if (argv.length > 0) throw new Error(`report-schema: unknown argument "${argv[0]}"`);
-  fs.mkdirSync(path.dirname(REPORT_SCHEMA_PATH), { recursive: true });
-  fs.writeFileSync(REPORT_SCHEMA_PATH, generated);
-  console.log(`Wrote ${relative}`);
+
+  const check = argv[0] === '--check';
+  if (!check && argv.length > 0) throw new Error(`report-schema: unknown argument "${argv[0]}"`);
+  for (const entry of SCHEMAS) {
+    const generated = serializeSchema(await entry.build());
+    const relative = path.relative(repoRoot, entry.path);
+    if (check) {
+      const committed = fs.existsSync(entry.path) ? fs.readFileSync(entry.path, 'utf8') : '';
+      if (committed !== generated) {
+        console.error(`${relative} is out of date with ${entry.source}. Run \`pnpm report-schema\` and commit the result.`);
+        process.exitCode = 1;
+      }
+      continue;
+    }
+    fs.mkdirSync(path.dirname(entry.path), { recursive: true });
+    fs.writeFileSync(entry.path, generated);
+    console.log(`Wrote ${relative}`);
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

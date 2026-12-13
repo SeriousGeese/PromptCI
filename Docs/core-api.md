@@ -119,6 +119,7 @@ The finding type and the types its fields and the report use.
 | `createBaseline` | value | Builds a baseline from findings. |
 | `filterNewIssues` | value | Splits findings into new and baselined against a baseline. |
 | `computeFingerprint` | value | A finding's fingerprint. |
+| `earlierFingerprints` | value | The fingerprints earlier releases gave the same finding, which a baseline entry may still carry. |
 | `assertValidBaseline` | value | Throws unless a parsed value is a valid baseline. |
 | `Baseline` | type | A baseline file's contents. |
 | `BaselineEntry` | type | One baseline entry. |
@@ -263,6 +264,29 @@ for (const entry of RULE_REGISTRY) {
 | `RuleEntry` | type | One registry entry. |
 | `RuleIdForm` | type | How a finding id is built from an entry's `id`: `exact`, `hashed` or `keyed`. |
 | `RuleScoring` | type | `scored`, `hint` or `varies`. |
+| `RuleEvidence` | type | `cross-reference`, the value of `RuleEntry.evidenceType`: the check reads a mention in the prose as a claim and compares it with something else, so the scan reports its findings as hints. See [The evidence policy](#the-evidence-policy). |
+
+### The evidence policy
+
+`scan` applies two rules to every detector's findings, before `checks`, suppression, the baseline
+and the score. They apply to every caller and have no option to turn them off.
+
+- **Cross-reference checks are hints.** A registry entry with `evidenceType: 'cross-reference'`
+  reads a mention in the prose as a claim (a path, a command, a version, a package, a tool) and
+  compares it with the repository's files, another instruction or a table of what is current. Its
+  findings carry the `unscored` tag and are reported at `warning` or below. A severity given in
+  `checks` still applies afterwards.
+- **Reference documents no agent loads.** A finding whose every `filePaths` entry is an
+  un-imported reference document (`README.md`, `CONTRIBUTING.md` and the like) is not reported.
+  Kept: findings in the `security` or `custom` category, `context-bloat-file`, and everything in
+  a repository with no instruction file an agent loads.
+
+`ScanInput.hideCrossReferenceHints` (default `false`) also moves the cross-reference hints out of
+`ScanReport.issues` into `ScanReport.hiddenHints`. They are then in none of `topFixes`,
+`newIssues` and `baselinedIssues`; the health score and `metrics.estimatedAddressableTokens` do
+not change. A check given a severity in `checks` is never moved. The CLI's `scan` and
+`review-diff` pass `true` unless `--cross-reference-hints` or the `crossReferenceHints` config key
+is set; `score`, `badge`, `fix` and the MCP server do not pass it.
 
 ### Check configuration
 
@@ -274,7 +298,11 @@ shape.
 **Input: `ScanInput.checks`**, a `CheckOverrides`:
 
 ```ts
-type CheckSetting = 'off' | { severity: 'info' | 'warning' | 'high' | 'critical' };
+type CheckDeferral = { until: string; reason: string }; // until: 'YYYY-MM-DD', UTC
+type CheckSetting =
+  | 'off'
+  | { severity: 'info' | 'warning' | 'high' | 'critical'; defer?: CheckDeferral }
+  | { defer: CheckDeferral };
 type CheckOverrides = Readonly<Record<string, CheckSetting>>; // key: RULE_REGISTRY[n].id
 ```
 
@@ -286,6 +314,56 @@ unchanged. A severity for `action-pin` also turns that opt-in check on, and `"of
 `actionPinning: true`. With `checks` unset or `{}` the findings, score and top fixes are exactly
 what they were without it.
 
+**Security checks (#491).** A registry entry whose `categories` include `security`
+(`isSecurityCheck`) cannot be `"off"`, and a severity below its fixed `defaultSeverity` is rejected;
+both errors name the key and point to `defer`. A severity that is accepted is a floor: a finding is
+reported at the higher of it and the severity the check computed, so it can raise a finding and
+never lower one. This is how an entry whose default is `varies` is handled.
+
+**Deferral and the scan date: `ScanInput.asOf` (#491).** `{ defer: { until, reason } }` sets a check
+aside, security or not, until a date. `reason` must not be blank and `until` must be a real
+`YYYY-MM-DD` date at most 90 days (`MAX_DEFERRAL_DAYS`) after the scan date. Core never reads the
+clock, so the scan date is an input:
+
+```ts
+const report = await scan({
+  repoPath,
+  asOf: '2027-01-15', // the scan date, UTC
+  checks: { 'inline-secret': { defer: { until: '2027-01-31', reason: 'Rotating the key, OPS-12' } } },
+});
+report.checks.deferred; // [{ id: 'inline-secret', until, reason, daysLeft: 16, findings: [...] }]
+```
+
+- `scan` rejects when `checks` defers a check and `asOf` is missing, and when `asOf` is not a real
+  `YYYY-MM-DD` date. `asOf` is not used when nothing is deferred.
+- While `asOf` is on or before `until`, the check's findings are taken out before inline
+  suppression, baseline matching, the score and top fixes, and listed under `checks.deferred`.
+- Once `asOf` is after `until` the deferral has lapsed. That is not an error: the findings are in
+  `issues` as usual and the check is listed under `checks.lapsed`.
+- The same files and the same `asOf` give the same report, apart from `generatedAt`.
+
+`deferralNotes(report.checks)` returns the sentences the Markdown report and the CLI summary print:
+one for each lapsed deferral ("deferral of `<id>` lapsed on `<date>`"), and one for each deferral
+within 14 days (`DEFERRAL_NOTICE_DAYS`) of its end, with the days left.
+
+**End dates on inline ignores (#493).** An inline `promptci-ignore` can carry `until=YYYY-MM-DD`,
+judged against the same `asOf` with the same 90-day limit. An annotation that hides a finding of a
+security check is expected to carry it.
+
+- `asOf` on or before `until`, and `until` at most 90 days after it: the annotation hides its
+  findings, and is listed under `report.ignores.dated` with `daysLeft`.
+- Lapsed, or more than 90 days ahead: it hides nothing, the findings are in `issues`, and it is
+  listed under `report.ignores.notApplied` with `why` (`lapsed` or `too-far`).
+- **No `asOf`: `scan` does not reject.** An annotation with `until` hides nothing and is listed
+  under `notApplied` with `why: 'no-scan-date'`. Pass `asOf` to have end dates judged.
+- A malformed `until` makes the annotation invalid: a `suppression-invalid` finding quotes it.
+- No `until`, hiding a security finding: still hidden until 0.6.0, and listed under
+  `report.ignores.undatedSecurity`.
+
+`report.ignores` (a `ReportIgnores`) is absent when no annotation has `until` and none hides a
+security finding without one. `ignoreNotes(report.ignores)` returns the sentences the Markdown
+report and the CLI summary print for it.
+
 **Output: `ScanReport.checks`**, a `ReportChecks`, set by every scan and written by
 `generateJsonReport` (as `checks`) and `generateSarifReport` (as `runs[0].properties.checks`):
 
@@ -295,6 +373,13 @@ what they were without it.
 | `applicable` | `number` | Registry entries that are not off and whose `agents` is `all`, includes a detected agent, or that reported a finding in this scan. `action-pin` counts only when turned on. |
 | `disabled` | `string[]` | Registry ids set to `"off"`, in registry order. Empty when none. |
 | `overridden` | `Array<{ id, severity, defaultSeverity }>` | Each severity in effect, in registry order. `defaultSeverity` is the registry's, `varies` included. `vagueGuidanceSeverity: "warning"` is listed here as `vague`. Empty when none. |
+| `asOf` | `string` | The scan date the deferrals were judged against. Present only when `checks` defers a check. |
+| `deferred` | `Array<{ id, until, reason, daysLeft, findings }>` | Each deferral that holds on `asOf`, in registry order, with the findings it set aside (`PromptCiIssue[]`, possibly empty). `daysLeft` is 0 on the last day. Absent when none. |
+| `lapsed` | `Array<{ id, until, reason }>` | Each deferral whose `until` is before `asOf`, in registry order. Absent when none. |
+
+In SARIF a deferred finding is a result with a `suppressions` entry whose justification gives the
+end date and the reason, and `runs[0].properties.checks.deferred[n]` carries `findingCount` in place
+of `findings`.
 
 The field is optional on the type only because a report built before it existed, or by hand, has
 none; the renderers accept such a report.
@@ -313,24 +398,62 @@ const resolved = resolveChecks({
 });
 ```
 
-The MCP server (`packages/mcp`) does not pass `checks` yet.
+The MCP server (`packages/mcp`) does not pass `checks` or `asOf` yet.
 
 | Export | Kind | What it is |
 | --- | --- | --- |
 | `CheckOverrides` | type | The `checks` object: registry id to `CheckSetting`. |
-| `CheckSetting` | type | `'off'` or `{ severity }`. |
+| `CheckSetting` | type | `'off'`, `{ severity }`, `{ defer }` or `{ severity, defer }`. |
+| `CheckDeferral` | type | `{ until, reason }`: a deferral's last day (`YYYY-MM-DD`, UTC) and why. |
 | `ReportChecks` | type | The `checks` block of a `ScanReport`. |
-| `parseCheckOverrides` | value | Validates an unknown value as `CheckOverrides`; throws an `Error` naming the bad key. The optional label starts the message. |
-| `applyCheckOverrides` | value | Applies overrides to a list of findings: drops those of a check that is off, sets the severity of those given one. Returns the input array when there is nothing to apply. |
+| `parseCheckOverrides` | value | Validates an unknown value as `CheckOverrides`; throws an `Error` naming the bad key. The optional label starts the message. With the optional scan date it also rejects an `until` more than 90 days after it. |
+| `suggestCheckId` | value | Resolves a finding id to its check id, or returns a close check id for a likely typo. |
+| `applyCheckOverrides` | value | Applies overrides to a list of findings: drops those of a check that is off, sets the severity of those given one (a floor for a security check). Returns the input array when there is nothing to apply. |
+| `splitDeferredFindings` | value | Takes the findings of every check whose deferral holds on a scan date out of a list. Returns `{ issues, deferred }`. |
+| `hasDeferral` | value | Whether a `CheckOverrides` defers any check, so that a scan of it needs `asOf`. |
+| `isSecurityCheck` | value | Whether a `RuleEntry` lists the `security` category. |
+| `isScanDate` | value | Whether a value is a real calendar date written `YYYY-MM-DD`. |
+| `deferralNotes` | value | The sentences to show for a report's lapsed deferrals and those about to end. |
+| `formatDaysLeft` | value | `3 days left`, `1 day left` or `ends today`, from a `daysLeft` count. |
+| `MAX_DEFERRAL_DAYS` | value | `90`: the longest a deferral may run after the scan date. |
+| `DEFERRAL_NOTICE_DAYS` | value | `14`: from this many days before a deferral ends, reports say how many days are left. |
+| `DeferralState` | type | A `CheckDeferral` judged against a scan date: adds `daysLeft` and `active`. |
+| `daysUntil` | value | The days from a scan date to an `until` date (0 on the same day, negative once past), or `undefined` when either is not a real date. |
+| `ReportIgnores` | type | The `ignores` block of a `ScanReport`: inline ignores whose end date holds (`dated`), does not (`notApplied`), or is missing on a security finding (`undatedSecurity`). |
+| `IgnoreAnnotationRef` | type | `{ file, line }`: where an inline ignore is written, in a `ReportIgnores` entry. |
+| `ignoreNotes` | value | The sentences to show for a report's `ignores`: end dates that do not hold, undated ignores on security findings, and ignores about to end. |
 | `resolveChecks` | value | Every registry entry with its state (`CheckState`) and any severity in effect, from the overrides, the older keys and the detected agents. |
 | `summarizeChecks` | value | The `ReportChecks` for the same input. What `scan` puts in the report. |
 | `isActionPinEnabled` | value | Whether the opt-in `action-pin` check runs, given `checks` and `actionPinning`. |
-| `ResolvedCheck` | type | One row of `resolveChecks`: the rule, its state, and the severity in effect with the key that set it. |
+| `ResolvedCheck` | type | One row of `resolveChecks`: the rule, its state, the severity in effect with the key that set it, and its deferral if it has one. |
 | `ResolveChecksInput` | type | What `resolveChecks` and `summarizeChecks` take. |
 | `CheckState` | type | `on`, `off`, `off-by-default` or `no-agent`. |
 | `AgentId` | type | An agent's id (`claude-code`, `codex`, `cursor`, ...), as in `ReportChecks.detectedAgents` and `RuleEntry.agents`. |
 | `AGENT_IDS` | value | Every `AgentId`, in report order. |
 | `AGENT_LABELS` | value | The display name of each `AgentId` (`Claude Code`, `Codex`, ...). |
+
+### Data-table entries
+
+Add entries to the built-in data tables for one scan (#464). The CLI reads this from the
+`dataTables` key of `.promptci/config.json`; a library caller passes it to `scan`.
+[cli-reference.md](cli-reference.md#datatables-config-key) describes the tables and the rules;
+this section is the shape.
+
+**Input: `ScanInput.dataTables`**, a `UserDataTables`: an object keyed by table name, each value
+an array of entries of that table's type (`DeprecatedPackageEntry`, `VaguePhraseEntry` and so on).
+
+`scan` validates it with `parseDataTableExtensions` and rejects with an `Error` naming the entry
+when a table is unknown or closed, an entry is malformed, a key is already used or a pattern is
+rejected. The entries are held in that scan's context only: nothing is registered globally, so
+two scans in one process with different entries do not see each other's. With `dataTables` unset
+or `{}` the report is exactly what it was without it.
+
+| Export | Kind | Meaning |
+| --- | --- | --- |
+| `UserDataTables` | type | The `dataTables` object: table name to the entries added to it. |
+| `parseDataTableExtensions` | value | Validates an unknown value as `UserDataTables`; throws an `Error` naming the bad entry. The optional label starts the message. |
+| `EXTENSIBLE_DATA_TABLES` | value | The names of the tables that take entries. |
+| `dataTablesConfigSchema` | value | Returns the JSON Schema of the `dataTables` key, built from the same table shapes the parser checks entries against. |
 
 ### Pull request gate
 
@@ -369,6 +492,8 @@ internally. The module column names the source file in `packages/core/src/`.
 | `emptyAiConfigFiles` | value | `ai-config.ts` |
 | `parseFrontmatter` | value | `ai-config.ts` |
 | `legacyFingerprint` | value | `baseline.ts` |
+| `lineStableFingerprints` | value | `baseline.ts` |
+| `measurementFingerprint` | value | `baseline.ts` |
 | `detectBuriedCriticalInstructions` | value | `buried-critical.ts` |
 | `CHECK_COMMAND_CHECKED` | value | `check-command.ts` |
 | `CHECK_COMMAND_MAX_LENGTH` | value | `check-command.ts` |
@@ -486,10 +611,13 @@ internally. The module column names the source file in `packages/core/src/`.
 | `detectSkills` | value | `skills-detector.ts` |
 | `detectSubagents` | value | `subagents-detector.ts` |
 | `SuppressionAnnotation` | type | `suppression.ts` |
+| `SuppressionOptions` | type | `suppression.ts` |
+| `UNDATED_SECURITY_IGNORE_CUTOVER` | value | `suppression.ts` |
 | `applySuppressions` | value | `suppression.ts` |
 | `buildValidationIssues` | value | `suppression.ts` |
 | `formatFileFindingSuppression` | value | `suppression.ts` |
 | `parseSuppressions` | value | `suppression.ts` |
+| `resolveSuppressions` | value | `suppression.ts` |
 | `ADDRESSABLE_CATEGORIES` | value | `token-estimates.ts` |
 | `annotateIssueTokens` | value | `token-estimates.ts` |
 | `computeAddressableTokens` | value | `token-estimates.ts` |
