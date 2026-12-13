@@ -182,15 +182,30 @@ export type AiConfigFiles = {
    * left out, and bundles too large to list.
    */
   skillBundleSkips?: SkillBundleSkip[];
-  /** Subagent definitions: `.claude/agents/**\/*.md`. */
+  /**
+   * Subagent definitions: `.claude/agents/**\/*.md`. No check reads this list since #520: the
+   * subagents check judges the scan's files of type `agent` (`RepoContext.onDemandFiles`). Kept
+   * for the same reason as `cursorRules`.
+   */
   agents: string[];
   /** Claude Code settings: `.claude/settings.json` and `.claude/settings.local.json`. */
   settings: string[];
   /** Project MCP servers: `.mcp.json`. */
   mcp: string[];
-  /** Cursor project rules: `.cursor/rules/**\/*.mdc`. */
+  /**
+   * Cursor project rules: `.cursor/rules/**\/*.mdc`. No check reads this list since #520: the
+   * Cursor rules check judges the rules the scan read (`RepoContext.files`, `onDemandFiles` and
+   * `aliasFiles`). Kept because this type and `discoverAiConfigFiles` are exported from
+   * `@promptci/core`, so a caller may read the field or build the type by hand, and because
+   * discovery.test.ts checks `selectScanPaths`'s `aiConfigFiles` against it. Removing it is a
+   * breaking change to the public type (#529).
+   */
   cursorRules: string[];
-  /** GitHub Copilot per-file instructions: `.github/instructions/**\/*.instructions.md`. */
+  /**
+   * GitHub Copilot per-file instructions: `.github/instructions/**\/*.instructions.md`. The
+   * Copilot check judges the scan's text and uses this list only to tell a file with its own
+   * text from one the scanner's patterns matched for another reason.
+   */
   copilotInstructions: string[];
   /** Plain `.md` files under `.github/instructions/` (not `*.instructions.md`), which Copilot does not load as path-specific instructions. */
   copilotPlainMd?: string[];

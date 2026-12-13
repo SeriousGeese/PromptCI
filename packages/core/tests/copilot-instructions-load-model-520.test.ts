@@ -18,9 +18,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { detectCopilotInstructions } from '../src/copilot-instructions-detector.js';
-import { buildRepoContext } from '../src/repo-context.js';
 import { MAX_FILE_SIZE } from '../src/scanner.js';
-import { canSymlink, makeTempRepo, trySymlink, writeFile } from './ai-config-helpers.js';
+import { canSymlink, makeTempRepo, trySymlink, writeFile, ctx } from './ai-config-helpers.js';
 
 const tempDirs: string[] = [];
 afterEach(() => {
@@ -53,7 +52,7 @@ const DEAD = ['---', 'applyTo: "src/**/*.py"', '---', 'Use type hints.'].join('\
 const LINK = '.github/instructions/py.instructions.md';
 
 async function findings(repo: string, policy: { exclude?: string[] } = {}) {
-  const issues = detectCopilotInstructions(await buildRepoContext({ repoPath: repo, ...policy }));
+  const issues = detectCopilotInstructions(await ctx(repo, policy));
   return issues.map((i) => ({
     title: i.title,
     files: i.filePaths.map((f) => path.relative(repo, f).split(path.sep).join('/')),
@@ -92,7 +91,7 @@ describe('Copilot instructions are judged from the scan (#520)', () => {
 
   it('does not judge a dangling link stub: its one line is a path, not instructions', async () => {
     const repo = repoWith({ 'docs/rules/other.md': DEAD }, { [LINK]: '../../docs/rules/missing.md' });
-    const context = await buildRepoContext({ repoPath: repo });
+    const context = await ctx(repo);
     // The scan keeps the stub as a file (the read layer leaves a link it cannot resolve as it was).
     expect(context.files.some((f) => f.relativePath === LINK && f.content === '../../docs/rules/missing.md')).toBe(true);
     expect(detectCopilotInstructions(context)).toEqual([]);

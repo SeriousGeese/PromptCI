@@ -12,8 +12,7 @@ import * as fs from 'node:fs';
 import { scanFiles } from '../src/scanner.js';
 import { parseSuppressions, applySuppressions } from '../src/suppression.js';
 import { detectSkills } from '../src/skills-detector.js';
-import { makeTempRepo, writeFile } from './ai-config-helpers.js';
-import { skillCtx } from './skills-context.js';
+import { makeTempRepo, writeFile, ctx } from './ai-config-helpers.js';
 
 const cleanups: string[] = [];
 afterEach(() => {
@@ -38,7 +37,7 @@ describe('ai_config suppression end-to-end', () => {
       'Run `scripts/missing.py` first.',
     ].join('\n'));
 
-    const issues = detectSkills(skillCtx(dir));
+    const issues = detectSkills(await ctx(dir));
     expect(issues.some((i) => i.title.includes('bundled file'))).toBe(true);
 
     // The scanner picks SKILL.md up via .claude/**/*.md, so its annotations

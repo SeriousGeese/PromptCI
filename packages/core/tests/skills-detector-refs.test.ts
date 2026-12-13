@@ -12,8 +12,7 @@ import { detectSkills, extractFileRefs } from '../src/skills-detector.js';
 import { createGitIgnoreChecker } from '../src/gitignore.js';
 import { RepoTree } from '../src/repo-tree.js';
 import { scan } from '../src/scan.js';
-import { makeTempRepo, writeFile } from './ai-config-helpers.js';
-import { skillCtx } from './skills-context.js';
+import { makeTempRepo, writeFile, ctx } from './ai-config-helpers.js';
 
 const FIXTURE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -36,8 +35,8 @@ function skill(dir: string, body: string[], rel = '.claude/skills/demo/SKILL.md'
   writeFile(dir, rel, [...FRONTMATTER, ...body].join('\n'));
 }
 
-function deadRefs(dir: string): string[] {
-  return detectSkills(skillCtx(dir))
+async function deadRefs(dir: string): Promise<string[]> {
+  return detectSkills(await ctx(dir))
     .filter((i) => i.title.includes('bundled file'))
     .flatMap((i) => i.evidence.filter((e) => e.startsWith('Reference: ')).map((e) => e.slice('Reference: '.length)))
     .sort();
@@ -46,80 +45,80 @@ function deadRefs(dir: string): string[] {
 describe('skill references resolve from the skill directory or the repo root', () => {
   it.each(['.claude/skills/demo/SKILL.md', '.agents/skills/demo/SKILL.md'])(
     'does not flag repo-root-relative paths (%s)',
-    (rel) => {
+    async (rel) => {
       const dir = repo();
       writeFile(dir, 'Docs/contract.md', '# contract');
       writeFile(dir, '.github/workflows/ci.yml', 'name: ci');
       writeFile(dir, 'src/app/page.tsx', 'export default function Page() { return null; }');
       skill(dir, ['See `Docs/contract.md`, `.github/workflows/ci.yml` and [page](src/app/page.tsx).'], rel);
-      expect(deadRefs(dir)).toEqual([]);
+      expect(await deadRefs(dir)).toEqual([]);
     },
   );
 
-  it('still resolves bundled files beside the skill', () => {
+  it('still resolves bundled files beside the skill', async () => {
     const dir = repo();
     writeFile(dir, '.claude/skills/demo/scripts/run.py', 'print(1)');
     skill(dir, ['Run `scripts/run.py` first.']);
-    expect(deadRefs(dir)).toEqual([]);
+    expect(await deadRefs(dir)).toEqual([]);
   });
 
-  it('flags a reference that resolves from neither place, and says so', () => {
+  it('flags a reference that resolves from neither place, and says so', async () => {
     const dir = repo();
     skill(dir, ['Read `Docs/gone.md`.']);
-    const finding = detectSkills(skillCtx(dir)).find((i) => i.title.includes('bundled file'));
+    const finding = detectSkills(await ctx(dir)).find((i) => i.title.includes('bundled file'));
     expect(finding).toBeDefined();
     expect(finding!.summary).toContain('skill directory or the repository root');
     expect(finding!.evidence.join(' ')).toContain('.claude/skills/demo/Docs/gone.md');
     expect(finding!.evidence.join(' ')).toContain('Docs/gone.md');
   });
 
-  it('does not treat .claude/ as a plugin root', () => {
+  it('does not treat .claude/ as a plugin root', async () => {
     const dir = repo();
     writeFile(dir, '.claude/scripts/deploy.sh', '#!/bin/sh');
     skill(dir, ['Run `scripts/deploy.sh`.']);
-    expect(deadRefs(dir)).toEqual(['scripts/deploy.sh']);
+    expect(await deadRefs(dir)).toEqual(['scripts/deploy.sh']);
   });
 
-  it('resolves a plugin skill against its plugin root too', () => {
+  it('resolves a plugin skill against its plugin root too', async () => {
     const dir = repo();
     writeFile(dir, 'plugins/p/scripts/tool.sh', '#!/bin/sh');
     skill(dir, ['Run `scripts/tool.sh`.'], 'plugins/p/skills/demo/SKILL.md');
-    expect(deadRefs(dir)).toEqual([]);
+    expect(await deadRefs(dir)).toEqual([]);
   });
 });
 
 describe('leading-slash references are repo-root-relative', () => {
-  it('does not flag an existing /Docs/x.md', () => {
+  it('does not flag an existing /Docs/x.md', async () => {
     const dir = repo();
     writeFile(dir, 'Docs/contract.md', '# contract');
     skill(dir, ['Read `/Docs/contract.md` and [ci](/Docs/contract.md).']);
-    expect(deadRefs(dir)).toEqual([]);
+    expect(await deadRefs(dir)).toEqual([]);
   });
 
-  it('flags /Docs/gone.md when Docs/ exists but the file does not', () => {
+  it('flags /Docs/gone.md when Docs/ exists but the file does not', async () => {
     const dir = repo();
     writeFile(dir, 'Docs/contract.md', '# contract');
     skill(dir, ['Read `/Docs/gone.md`.']);
-    const finding = detectSkills(skillCtx(dir)).find((i) => i.title.includes('bundled file'));
+    const finding = detectSkills(await ctx(dir)).find((i) => i.title.includes('bundled file'));
     expect(finding).toBeDefined();
     expect(finding!.summary).toContain('from the repository root');
-    expect(deadRefs(dir)).toEqual(['/Docs/gone.md']);
+    expect(await deadRefs(dir)).toEqual(['/Docs/gone.md']);
   });
 
-  it('ignores a leading-slash path under a well-known OS root (system path)', () => {
+  it('ignores a leading-slash path under a well-known OS root (system path)', async () => {
     const dir = repo();
     skill(dir, [
       'Logs go to `/var/log/app/output.log`; the binary is `/usr/local/bin/tool.sh`.',
       'Config: `/etc/app/app.conf.yaml`, `/Users/me/x.json`, `/home/me/y.json`, `/tmp/z.json`.',
     ]);
-    expect(deadRefs(dir)).toEqual([]);
+    expect(await deadRefs(dir)).toEqual([]);
   });
 
-  it('checks a leading-slash path even when its top directory no longer exists (renamed/deleted)', () => {
+  it('checks a leading-slash path even when its top directory no longer exists (renamed/deleted)', async () => {
     const dir = repo();
     writeFile(dir, 'Docs/contract.md', '# contract');
     skill(dir, ['See `/docs-old/guide.md`.']);
-    expect(deadRefs(dir)).toEqual(['/docs-old/guide.md']);
+    expect(await deadRefs(dir)).toEqual(['/docs-old/guide.md']);
   });
 
   it('extractFileRefs keeps leading-slash paths and still drops URLs and protocol-relative links', () => {
@@ -129,14 +128,14 @@ describe('leading-slash references are repo-root-relative', () => {
 });
 
 describe('paths that are not part of a checkout are not dead references', () => {
-  it('skips home-directory, .git and prohibition references', () => {
+  it('skips home-directory, .git and prohibition references', async () => {
     const dir = repo();
     skill(dir, [
       'Token in `~/.tool/token.json` or `$HOME/.tool/config.yaml`.',
       'Cache in `.git/tool/cache.json`.',
       'Never commit `state/local.json`; do not stage `out/report.html`.',
     ]);
-    expect(deadRefs(dir)).toEqual([]);
+    expect(await deadRefs(dir)).toEqual([]);
   });
 
   it.each([
@@ -146,10 +145,10 @@ describe('paths that are not part of a checkout are not dead references', () => 
     'Avoid the old flow; follow `Docs/new-flow.md`.',
     'You should not commit early; read `docs/policy.md` first.',
     'Run `scripts/regen.py`.',
-  ])('still checks a ref on a line that merely contains a prohibition: %s', (body) => {
+  ])('still checks a ref on a line that merely contains a prohibition: %s', async (body) => {
     const dir = repo();
     skill(dir, [body]);
-    expect(deadRefs(dir)).toHaveLength(1);
+    expect(await deadRefs(dir)).toHaveLength(1);
   });
 
   it.each([
@@ -158,16 +157,16 @@ describe('paths that are not part of a checkout are not dead references', () => 
     'You must not check in `out/report.html`.',
     'Never ever push `out/report.html`',
     'Do not accidentally add the local `out/report.html` file.',
-  ])('skips a file the line forbids committing: %s', (body) => {
+  ])('skips a file the line forbids committing: %s', async (body) => {
     const dir = repo();
     skill(dir, [body]);
-    expect(deadRefs(dir)).toEqual([]);
+    expect(await deadRefs(dir)).toEqual([]);
   });
 
-  it('skips a path under a shell variable, the issue repro (#345)', () => {
+  it('skips a path under a shell variable, the issue repro (#345)', async () => {
     const dir = repo();
     skill(dir, ['Set `RUN=$(mktemp -d)` first, then tail the log at `$RUN/session.log`.'], '.agents/skills/demo/SKILL.md');
-    expect(deadRefs(dir)).toEqual([]);
+    expect(await deadRefs(dir)).toEqual([]);
   });
 
   it.each([
@@ -179,33 +178,33 @@ describe('paths that are not part of a checkout are not dead references', () => 
     '`%TEMP%/run.log`',
     '`~alice/notes/todo.md`',
     '[the log]($RUN/session.md)',
-  ])('skips a path that starts with a run-time expansion: %s (#345)', (ref) => {
+  ])('skips a path that starts with a run-time expansion: %s (#345)', async (ref) => {
     const dir = repo();
     skill(dir, [`Then read ${ref}.`]);
-    expect(deadRefs(dir)).toEqual([]);
+    expect(await deadRefs(dir)).toEqual([]);
   });
 
-  it('still flags literal misses beside a run-time path, including a `$` that does not lead (#345)', () => {
+  it('still flags literal misses beside a run-time path, including a `$` that does not lead (#345)', async () => {
     const dir = repo();
     skill(dir, ['Tail `$RUN/session.log`, run `scripts/run.sh` and read `docs/$weird.md`.']);
-    expect(deadRefs(dir)).toEqual(['docs/$weird.md', 'scripts/run.sh']);
+    expect(await deadRefs(dir)).toEqual(['docs/$weird.md', 'scripts/run.sh']);
   });
 
-  it('skips files the repository ignores (root and nested .gitignore)', () => {
+  it('skips files the repository ignores (root and nested .gitignore)', async () => {
     const dir = repo();
     writeFile(dir, '.gitignore', '*.db\n/data/\n');
     writeFile(dir, '.beads/.gitignore', 'issues.jsonl\n');
     writeFile(dir, 'data/.keep', '');
     skill(dir, ['Reads `.beads/issues.jsonl`, `var/app.db` and `/data/app.sqlite`, plus `docs/gone.md`.']);
-    expect(deadRefs(dir)).toEqual(['docs/gone.md']);
+    expect(await deadRefs(dir)).toEqual(['docs/gone.md']);
   });
 });
 
 describe('a missing frontmatter block is a portability hint', () => {
-  it('is info severity and names Codex and the spec rather than claiming the skill will not load', () => {
+  it('is info severity and names Codex and the spec rather than claiming the skill will not load', async () => {
     const dir = repo();
     writeFile(dir, '.claude/skills/demo/SKILL.md', '# no frontmatter');
-    const finding = detectSkills(skillCtx(dir)).find((i) => i.title.includes('missing YAML frontmatter'));
+    const finding = detectSkills(await ctx(dir)).find((i) => i.title.includes('missing YAML frontmatter'));
     expect(finding).toBeDefined();
     expect(finding!.severity).toBe('info');
     expect(finding!.tags).toContain('unscored');
@@ -215,12 +214,12 @@ describe('a missing frontmatter block is a portability hint', () => {
 });
 
 describe('structural skill checks cover every skill location', () => {
-  it('audits .agents/skills and plugin skills, not just .claude/', () => {
+  it('audits .agents/skills and plugin skills, not just .claude/', async () => {
     const dir = repo();
     writeFile(dir, '.agents/skills/a/SKILL.md', '# no frontmatter');
     writeFile(dir, 'skills/b/SKILL.md', '---\nname: other\ndescription: Mismatched name and directory\n---\nbody');
     writeFile(dir, 'plugins/p/skills/c/SKILL.md', '---\nname: c\n---\nbody');
-    const titles = detectSkills(skillCtx(dir)).map((i) => i.title).sort();
+    const titles = detectSkills(await ctx(dir)).map((i) => i.title).sort();
     expect(titles).toEqual([
       'Skill `name` does not match its directory',
       'Skill frontmatter is missing `description`',
