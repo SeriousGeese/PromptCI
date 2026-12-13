@@ -10,6 +10,8 @@ import { describe, it, expect } from 'vitest';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scan } from '../src/scan.js';
+import { buildRepoContext } from '../src/repo-context.js';
+import { detectDeadReferences } from '../src/dead-references.js';
 import { detectAgentPractices } from '../src/agent-practices.js';
 import { RepoTree } from '../src/repo-tree.js';
 import { computeHealthScore } from '../src/health-score.js';
@@ -27,7 +29,10 @@ describe('dead-references: @ imports (#204)', () => {
   });
 
   it('fixture-at-ref-broken: reports the missing code-span target without the @, and a bare import that resolves nowhere', async () => {
-    const issues = await brokenRefs('fixture-at-ref-broken');
+    // The detector's own findings: the scan leaves out the one that sits only in the un-imported README (evidence-policy.ts).
+    const context = await buildRepoContext({ repoPath: fixture('fixture-at-ref-broken') });
+    const issues = detectDeadReferences(context.files, context.repoRoot, context.tree).filter((i) => i.title.startsWith('Broken file reference'));
+    expect((await brokenRefs('fixture-at-ref-broken')).map((i) => i.title)).toEqual(['Broken file reference: AGENTS.md']);
     expect(issues.map((i) => i.title).sort()).toEqual([
       'Broken file reference: AGENTS.md',
       'Broken file reference: MISSING.md',

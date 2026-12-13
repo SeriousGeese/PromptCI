@@ -43,6 +43,17 @@ export type RuleIdForm = 'exact' | 'hashed' | 'keyed';
 export type RuleScoring = 'scored' | 'hint' | 'varies';
 
 /**
+ * What a check has to infer to be right. Set where the scan acts on it (see
+ * `evidence-policy.ts`): a `cross-reference` check reads a mention in the prose
+ * as a claim (a path, a command, a version, a package, a tool) and compares it
+ * with the repository's files, another instruction or a table of what is
+ * current, so it is right only when the mention really is such a claim. The
+ * precision benchmark measures these far below the checks that compute a fact
+ * from the files alone, so their findings are hints. Unset means not classified.
+ */
+export type RuleEvidence = 'cross-reference';
+
+/**
  * The detector name used for the one check the scan pipeline runs itself, outside
  * `DETECTORS`: validating `promptci-ignore` annotations.
  */
@@ -71,8 +82,10 @@ export type RuleEntry = {
    * no default to state in that case, so none is invented.
    */
   readonly defaultSeverity: IssueSeverity | 'varies';
-  /** Under default configuration. */
+  /** Under default configuration. A `cross-reference` check is always `hint`. */
   readonly scoring: RuleScoring;
+  /** See {@link RuleEvidence}. */
+  readonly evidenceType?: RuleEvidence;
   /**
    * The agents whose own files or configuration the check reads, in `AGENT_IDS`
    * order, or `all` when it is not tied to one tool's files.
@@ -126,6 +139,11 @@ function packRule(id: string, category: IssueCategory, defaultSeverity: IssueSev
   return { id, idForm: 'exact', detectors: ['framework-packs'], categories: [category], defaultSeverity, scoring: 'scored', agents: 'all', title };
 }
 
+/** A framework-pack check that compares what the instructions say with the project's manifest or config: a hint (see {@link RuleEvidence}). */
+function packCrossReferenceRule(id: string, category: IssueCategory, defaultSeverity: IssueSeverity, title: string): RuleEntry {
+  return { ...packRule(id, category, defaultSeverity, title), scoring: 'hint', evidenceType: 'cross-reference' };
+}
+
 /** A hint the prompt-cache check reports per file. */
 function promptCacheRule(kind: string, title: string): RuleEntry {
   return {
@@ -164,11 +182,11 @@ const ENTRIES: readonly RuleEntry[] = [
   // within-section-dedup
   { id: 'within-section-dup', idForm: 'hashed', detectors: ['within-section-dedup'], categories: ['duplicate'], defaultSeverity: 'info', scoring: 'scored', agents: 'all', title: 'One section restates the same point in several paragraphs' },
   // conflicts
-  { id: 'conflict', idForm: 'hashed', detectors: ['conflicts'], categories: ['conflict'], defaultSeverity: 'varies', scoring: 'hint', agents: 'all', title: 'Possible contradictory directives' },
+  { id: 'conflict', idForm: 'hashed', detectors: ['conflicts'], categories: ['conflict'], defaultSeverity: 'varies', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Possible contradictory directives' },
   // version-conflicts
-  { id: 'version-conflict', idForm: 'hashed', detectors: ['version-conflicts'], categories: ['conflict'], defaultSeverity: 'varies', scoring: 'varies', agents: 'all', title: 'Instruction files name different versions of one framework or runtime' },
+  { id: 'version-conflict', idForm: 'hashed', detectors: ['version-conflicts'], categories: ['conflict'], defaultSeverity: 'varies', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Instruction files name different versions of one framework or runtime' },
   // competing-tech-conflicts
-  { id: 'competing-tech', idForm: 'hashed', detectors: ['competing-tech-conflicts'], categories: ['conflict'], defaultSeverity: 'varies', scoring: 'varies', agents: 'all', title: 'Instruction files recommend mutually exclusive technologies' },
+  { id: 'competing-tech', idForm: 'hashed', detectors: ['competing-tech-conflicts'], categories: ['conflict'], defaultSeverity: 'varies', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Instruction files recommend mutually exclusive technologies' },
   // effective-context
   { id: 'loader-claude-agents-md-not-read', idForm: 'hashed', detectors: ['effective-context'], categories: ['structure'], defaultSeverity: 'info', scoring: 'scored', agents: ['claude-code'], title: 'Claude Code does not read an AGENTS.md beside a CLAUDE.md' },
   { id: 'loader-cursor-md-rule-ignored', idForm: 'hashed', detectors: ['effective-context'], categories: ['ai_config'], defaultSeverity: 'warning', scoring: 'scored', agents: ['cursor'], title: 'Cursor ignores a `.md` file under `.cursor/rules`' },
@@ -180,9 +198,9 @@ const ENTRIES: readonly RuleEntry[] = [
   { id: 'context-bloat-file', idForm: 'hashed', detectors: ['context-bloat'], categories: ['context_bloat'], defaultSeverity: 'varies', scoring: 'varies', agents: 'all', title: 'One instruction file exceeds a size, line or per-tool limit' },
   { id: 'context-bloat-total', idForm: 'exact', detectors: ['context-bloat'], categories: ['context_bloat'], defaultSeverity: 'varies', scoring: 'scored', agents: 'all', title: 'The largest always-loaded context exceeds the total budget' },
   // stale-instructions
-  { id: 'stale', idForm: 'hashed', detectors: ['stale-instructions'], categories: ['stale_instruction'], defaultSeverity: 'warning', scoring: 'hint', agents: 'all', title: 'Possibly stale content: old years, dated TODOs, deprecated wording, outdated versions' },
+  { id: 'stale', idForm: 'hashed', detectors: ['stale-instructions'], categories: ['stale_instruction'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Possibly stale content: old years, dated TODOs, deprecated wording, outdated versions' },
   // command-validity
-  { id: 'cmd-validity', idForm: 'hashed', detectors: ['command-validity'], categories: ['command_validity'], defaultSeverity: 'varies', scoring: 'hint', agents: 'all', title: 'A documented command may not exist or may disagree with CI' },
+  { id: 'cmd-validity', idForm: 'hashed', detectors: ['command-validity'], categories: ['command_validity'], defaultSeverity: 'varies', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'A documented command may not exist or may disagree with CI' },
   // missing-context
   { id: 'missing-context', idForm: 'hashed', detectors: ['missing-context'], categories: ['missing_context'], defaultSeverity: 'varies', scoring: 'scored', agents: 'all', title: 'Setup, security, environment or project-type guidance not found',
     covers: [
@@ -195,30 +213,30 @@ const ENTRIES: readonly RuleEntry[] = [
       'No guidance specific to the detected project type',
     ] },
   // manifest-consistency
-  { id: 'manifest', idForm: 'hashed', detectors: ['manifest-consistency'], categories: ['stale_instruction', 'conflict'], defaultSeverity: 'high', scoring: 'scored', agents: 'all', title: 'A Python or library version, or pip versus Poetry, disagrees with the manifest' },
-  { id: 'manifest-package-manager-mismatch', idForm: 'exact', detectors: ['manifest-consistency'], categories: ['conflict'], defaultSeverity: 'warning', scoring: 'scored', agents: 'all', title: 'Instructions use a different package manager than the manifest declares' },
-  { id: 'manifest-missing-script', idForm: 'keyed', detectors: ['manifest-consistency'], categories: ['stale_instruction'], defaultSeverity: 'warning', scoring: 'scored', agents: 'all', title: 'Instructions name a package script the manifest does not define' },
-  { id: 'manifest-node-version-mismatch', idForm: 'keyed', detectors: ['manifest-consistency'], categories: ['stale_instruction'], defaultSeverity: 'warning', scoring: 'scored', agents: 'all', title: 'A stated Node.js version disagrees with `engines.node`' },
-  { id: 'manifest-js-tooling-mismatch', idForm: 'keyed', detectors: ['manifest-consistency'], categories: ['conflict'], defaultSeverity: 'warning', scoring: 'scored', agents: 'all', title: 'Instructions name a JavaScript tool the manifest does not install' },
+  { id: 'manifest', idForm: 'hashed', detectors: ['manifest-consistency'], categories: ['stale_instruction', 'conflict'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'A Python or library version, or pip versus Poetry, disagrees with the manifest' },
+  { id: 'manifest-package-manager-mismatch', idForm: 'exact', detectors: ['manifest-consistency'], categories: ['conflict'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Instructions use a different package manager than the manifest declares' },
+  { id: 'manifest-missing-script', idForm: 'keyed', detectors: ['manifest-consistency'], categories: ['stale_instruction'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Instructions name a package script the manifest does not define' },
+  { id: 'manifest-node-version-mismatch', idForm: 'keyed', detectors: ['manifest-consistency'], categories: ['stale_instruction'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'A stated Node.js version disagrees with `engines.node`' },
+  { id: 'manifest-js-tooling-mismatch', idForm: 'keyed', detectors: ['manifest-consistency'], categories: ['conflict'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Instructions name a JavaScript tool the manifest does not install' },
   // dependency-staleness
-  { id: 'dep-staleness-deprecated', idForm: 'hashed', detectors: ['dependency-staleness'], categories: ['stale_instruction'], defaultSeverity: 'varies', scoring: 'scored', agents: 'all', title: 'Instructions recommend an end-of-life package' },
-  { id: 'dep-staleness-missing-package', idForm: 'hashed', detectors: ['dependency-staleness'], categories: ['stale_instruction'], defaultSeverity: 'varies', scoring: 'scored', agents: 'all', title: 'Instructions name a package no `package.json` declares' },
-  { id: 'dep-staleness-react-dom-render', idForm: 'hashed', detectors: ['dependency-staleness'], categories: ['stale_instruction'], defaultSeverity: 'varies', scoring: 'scored', agents: 'all', title: '`ReactDOM.render` guidance on React 18 or later' },
-  { id: 'dep-staleness-get-initial-props', idForm: 'hashed', detectors: ['dependency-staleness'], categories: ['stale_instruction'], defaultSeverity: 'warning', scoring: 'scored', agents: 'all', title: '`getInitialProps` guidance in an app-router Next.js project' },
-  { id: 'dep-staleness-ngmodule', idForm: 'hashed', detectors: ['dependency-staleness'], categories: ['stale_instruction'], defaultSeverity: 'info', scoring: 'scored', agents: 'all', title: 'NgModule-centric guidance in an Angular project with no modules' },
+  { id: 'dep-staleness-deprecated', idForm: 'hashed', detectors: ['dependency-staleness'], categories: ['stale_instruction'], defaultSeverity: 'varies', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Instructions recommend an end-of-life package' },
+  { id: 'dep-staleness-missing-package', idForm: 'hashed', detectors: ['dependency-staleness'], categories: ['stale_instruction'], defaultSeverity: 'varies', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Instructions name a package no `package.json` declares' },
+  { id: 'dep-staleness-react-dom-render', idForm: 'hashed', detectors: ['dependency-staleness'], categories: ['stale_instruction'], defaultSeverity: 'varies', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: '`ReactDOM.render` guidance on React 18 or later' },
+  { id: 'dep-staleness-get-initial-props', idForm: 'hashed', detectors: ['dependency-staleness'], categories: ['stale_instruction'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: '`getInitialProps` guidance in an app-router Next.js project' },
+  { id: 'dep-staleness-ngmodule', idForm: 'hashed', detectors: ['dependency-staleness'], categories: ['stale_instruction'], defaultSeverity: 'info', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'NgModule-centric guidance in an Angular project with no modules' },
   // vague-guidance: `vagueGuidanceSeverity: "warning"` in the config makes it a scored warning.
   { id: 'vague', idForm: 'hashed', detectors: ['vague-guidance'], categories: ['vague_guidance'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'Guidance too generic to act on' },
   // dead-references
-  { id: 'dead-ref', idForm: 'hashed', detectors: ['dead-references'], categories: ['structure'], defaultSeverity: 'warning', scoring: 'hint', agents: 'all', title: 'A referenced local file or directory may not exist' },
+  { id: 'dead-ref', idForm: 'hashed', detectors: ['dead-references'], categories: ['structure'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'A referenced local file or directory may not exist' },
   // agent-practices
   { id: 'agent-practice', idForm: 'hashed', detectors: ['agent-practices'], categories: ['agent_practices'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'Common agent-practice guidance not found' },
   { id: 'per-file-behavior', idForm: 'hashed', detectors: ['agent-practices'], categories: ['agent_practices'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'One tool\'s instruction files hold no behavioural guidance' },
   { id: 'per-file-behavioral-gap', idForm: 'hashed', detectors: ['agent-practices'], categories: ['agent_practices'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'One tool-specific file lacks a practice the other files state' },
   { id: 'copilot-agent-behavior', idForm: 'hashed', detectors: ['agent-practices'], categories: ['structure'], defaultSeverity: 'warning', scoring: 'scored', agents: ['copilot'], title: 'General or agent-behaviour guidance placed only in Copilot instructions' },
-  { id: 'do-not-edit', idForm: 'hashed', detectors: ['agent-practices'], categories: ['agent_practices'], defaultSeverity: 'warning', scoring: 'scored', agents: 'all', title: 'A "do not edit" header on a human-maintained instruction file' },
+  { id: 'do-not-edit', idForm: 'hashed', detectors: ['agent-practices'], categories: ['agent_practices'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'A "do not edit" header on a human-maintained instruction file' },
   { id: 'auto-gen-header', idForm: 'hashed', detectors: ['agent-practices'], categories: ['agent_practices'], defaultSeverity: 'warning', scoring: 'scored', agents: 'all', title: 'A misleading auto-generated header on a human-maintained instruction file' },
   { id: 'claude-xml-tag', idForm: 'hashed', detectors: ['agent-practices'], categories: ['structure'], defaultSeverity: 'warning', scoring: 'scored', agents: 'all', title: 'A Claude-specific XML tag in a file that is not Claude\'s' },
-  { id: 'prose-pointer', idForm: 'hashed', detectors: ['agent-practices'], categories: ['agent_practices'], defaultSeverity: 'info', scoring: 'hint', agents: ['claude-code'], title: 'A CLAUDE.md points at AGENTS.md in words, not with an import' },
+  { id: 'prose-pointer', idForm: 'hashed', detectors: ['agent-practices'], categories: ['agent_practices'], defaultSeverity: 'info', scoring: 'hint', evidenceType: 'cross-reference', agents: ['claude-code'], title: 'A CLAUDE.md points at AGENTS.md in words, not with an import' },
   { id: 'unread-import', idForm: 'hashed', detectors: ['agent-practices'], categories: ['agent_practices'], defaultSeverity: 'info', scoring: 'hint', agents: ['claude-code'], title: 'An imported file the scan could not read, so its guidance was not checked' },
   // canonical-owner
   { id: 'canonical-ambiguous-authority', idForm: 'hashed', detectors: ['canonical-owner'], categories: ['structure'], defaultSeverity: 'varies', scoring: 'varies', agents: 'all', title: 'Several instruction files each claim to be the canonical source' },
@@ -226,7 +244,7 @@ const ENTRIES: readonly RuleEntry[] = [
   // cross-tool-parity
   { id: 'cross-tool-parity', idForm: 'hashed', detectors: ['cross-tool-parity'], categories: ['conflict'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'Instruction files for different tools have drifted apart' },
   // ci-alignment
-  { id: 'ci-align', idForm: 'hashed', detectors: ['ci-alignment'], categories: ['missing_context', 'conflict', 'stale_instruction'], defaultSeverity: 'varies', scoring: 'varies', agents: 'all', title: 'Instructions disagree with, or do not mention, what CI runs',
+  { id: 'ci-align', idForm: 'hashed', detectors: ['ci-alignment'], categories: ['missing_context', 'conflict', 'stale_instruction'], defaultSeverity: 'varies', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Instructions disagree with, or do not mention, what CI runs',
     covers: [
       'A task CI runs that no instruction file includes',
       'Instructions use a different package manager than CI',
@@ -250,25 +268,25 @@ const ENTRIES: readonly RuleEntry[] = [
   { id: 'action-pin', idForm: 'hashed', detectors: ['action-pinning'], categories: ['security'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'GitHub Actions in one workflow are not pinned to a commit SHA' },
   // framework-packs
   packRule('nextjs-missing-app-router-guidance', 'structure', 'warning', 'Next.js app router in use with no guidance for it'),
-  packRule('nextjs-stale-pages-router-guidance', 'stale_instruction', 'warning', 'Pages-router guidance in an app-router Next.js project'),
+  packCrossReferenceRule('nextjs-stale-pages-router-guidance', 'stale_instruction', 'warning', 'Pages-router guidance in an app-router Next.js project'),
   packRule('python-missing-pytest-guidance', 'structure', 'info', 'pytest is configured with no guidance on running it'),
   packRule('python-multiple-env-managers', 'conflict', 'warning', 'Instructions name more than one Python environment manager'),
   packRule('rust-missing-verification-commands', 'structure', 'warning', 'No cargo verification commands in a Rust project'),
-  packRule('rust-version-mismatch', 'stale_instruction', 'warning', 'A stated Rust version disagrees with the manifest'),
+  packCrossReferenceRule('rust-version-mismatch', 'stale_instruction', 'warning', 'A stated Rust version disagrees with the manifest'),
   packRule('go-missing-testing-commands', 'structure', 'warning', 'No `go test` guidance in a Go project'),
   packRule('dotnet-missing-validation-commands', 'structure', 'warning', 'No `dotnet` build or test commands in a .NET project'),
-  packRule('dotnet-obsolete-framework-reference', 'stale_instruction', 'warning', 'Instructions name an obsolete .NET framework'),
-  packRule('jvm-build-tool-mismatch', 'conflict', 'warning', 'Instructions use a different JVM build tool than the project'),
+  packCrossReferenceRule('dotnet-obsolete-framework-reference', 'stale_instruction', 'warning', 'Instructions name an obsolete .NET framework'),
+  packCrossReferenceRule('jvm-build-tool-mismatch', 'conflict', 'warning', 'Instructions use a different JVM build tool than the project'),
   packRule('jvm-missing-test-commands', 'structure', 'warning', 'No test commands in a JVM project'),
-  packRule('jvm-java-version-mismatch', 'stale_instruction', 'warning', 'A stated Java version disagrees with the build file'),
+  packCrossReferenceRule('jvm-java-version-mismatch', 'stale_instruction', 'warning', 'A stated Java version disagrees with the build file'),
   packRule('php-missing-test-commands', 'structure', 'warning', 'No test commands in a PHP project'),
-  packRule('php-version-mismatch', 'stale_instruction', 'warning', 'A stated PHP version disagrees with `composer.json`'),
+  packCrossReferenceRule('php-version-mismatch', 'stale_instruction', 'warning', 'A stated PHP version disagrees with `composer.json`'),
   packRule('ruby-missing-test-commands', 'structure', 'warning', 'No test commands in a Ruby project'),
-  packRule('ruby-version-mismatch', 'stale_instruction', 'warning', 'A stated Ruby version disagrees with the project'),
+  packCrossReferenceRule('ruby-version-mismatch', 'stale_instruction', 'warning', 'A stated Ruby version disagrees with the project'),
   packRule('typescript-missing-typecheck-guidance', 'missing_context', 'warning', 'No type-check command in a TypeScript project'),
-  packRule('typescript-strictness-mismatch', 'conflict', 'warning', 'Stated TypeScript strictness disagrees with `tsconfig.json`'),
-  packRule('typescript-module-system-mismatch', 'conflict', 'warning', 'Stated module system disagrees with the project'),
-  packRule('typescript-import-extension-mismatch', 'conflict', 'warning', 'Stated import-extension rule disagrees with the project'),
+  packCrossReferenceRule('typescript-strictness-mismatch', 'conflict', 'warning', 'Stated TypeScript strictness disagrees with `tsconfig.json`'),
+  packCrossReferenceRule('typescript-module-system-mismatch', 'conflict', 'warning', 'Stated module system disagrees with the project'),
+  packCrossReferenceRule('typescript-import-extension-mismatch', 'conflict', 'warning', 'Stated import-extension rule disagrees with the project'),
   packRule('unity-missing-monobehaviour-guidance', 'structure', 'warning', 'No MonoBehaviour guidance in a Unity project'),
   packRule('unity-missing-serialization-guidance', 'structure', 'warning', 'No serialization guidance in a Unity project'),
   packRule('unity-missing-test-guidance', 'structure', 'info', 'No test guidance in a Unity project'),
@@ -284,7 +302,7 @@ const ENTRIES: readonly RuleEntry[] = [
   { id: 'ai-config-skill-name-dir-mismatch', idForm: 'hashed', detectors: ['ai-config-skills'], categories: ['ai_config'], defaultSeverity: 'info', scoring: 'hint', agents: SKILL_AGENTS, title: 'Skill `name` does not match its directory' },
   { id: 'ai-config-skill-missing-description', idForm: 'hashed', detectors: ['ai-config-skills'], categories: ['ai_config'], defaultSeverity: 'info', scoring: 'hint', agents: SKILL_AGENTS, title: 'Skill frontmatter has no `description`' },
   { id: 'ai-config-skill-empty-description', idForm: 'hashed', detectors: ['ai-config-skills'], categories: ['ai_config'], defaultSeverity: 'info', scoring: 'hint', agents: SKILL_AGENTS, title: 'Skill `description` is too short to trigger reliably' },
-  { id: 'ai-config-skill-dead-ref', idForm: 'hashed', detectors: ['ai-config-skills'], categories: ['ai_config'], defaultSeverity: 'warning', scoring: 'hint', agents: SKILL_AGENTS, title: 'Skill references a bundled file that may not exist' },
+  { id: 'ai-config-skill-dead-ref', idForm: 'hashed', detectors: ['ai-config-skills'], categories: ['ai_config'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: SKILL_AGENTS, title: 'Skill references a bundled file that may not exist' },
   { id: 'ai-config-skill-overlap', idForm: 'hashed', detectors: ['ai-config-skills'], categories: ['ai_config'], defaultSeverity: 'info', scoring: 'hint', agents: SKILL_AGENTS, title: 'Several skills share the same trigger description' },
   // skill-supply-chain
   skillSupplyChainRule('remote-exec', 'Skill may download and execute remote code'),
@@ -301,7 +319,7 @@ const ENTRIES: readonly RuleEntry[] = [
   skillSupplyChainRule('hidden-html-element', 'Instruction-like text in a hidden HTML element in a skill'),
   skillSupplyChainRule('encoded-blob', 'A large encoded blob in a skill'),
   skillSupplyChainRule('unpinned-remote-dep', 'Skill depends on a remote resource with no pinned version'),
-  skillSupplyChainRule('missing-script', 'Skill runs a bundled script that may not exist', 'ai_config'),
+  { ...skillSupplyChainRule('missing-script', 'Skill runs a bundled script that may not exist', 'ai_config'), scoring: 'hint', evidenceType: 'cross-reference' },
   skillSupplyChainRule('unscanned-files', 'Part of a skill could not be scanned'),
   // ai-config-subagents
   ...frontmatterRules('agent', 'ai-config-subagents', 'Subagent', ['claude-code'], { defaultSeverity: 'high', scoring: 'scored' }),

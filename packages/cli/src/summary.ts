@@ -92,6 +92,11 @@ export function formatSummary(report: ScanReport, options: SummaryOptions = {}):
     );
   }
 
+  const hiddenCount = report.hiddenHints?.length ?? 0;
+  if (hiddenCount > 0) {
+    lines.push(`  Hidden: ${hiddenCount} cross-reference hint${hiddenCount === 1 ? '' : 's'} (--cross-reference-hints lists ${hiddenCount === 1 ? 'it' : 'them'})`);
+  }
+
   const suppressedCount = report.suppressedIssues?.length ?? 0;
   if (suppressedCount > 0) {
     lines.push(`  Suppressed: ${suppressedCount} (see report for details)`);

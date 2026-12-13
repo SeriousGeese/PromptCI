@@ -440,8 +440,11 @@ describe('promptci offline commands (compiled binary): no network, no writes', (
   it('prints the prefilled URL for a real finding and touches nothing', () => {
     const json = JSON.parse(fs.readFileSync(path.join(fixture, '.promptci', 'report.json'), 'utf8')) as {
       issues: Array<{ id: string; category: string; locations: Array<{ startLine?: number }> }>;
+      hiddenHints?: Array<{ id: string; category: string; locations: Array<{ startLine?: number }> }>;
     };
-    const target = json.issues.find((i) => i.category === 'conflict' && i.locations[0]?.startLine)!;
+    // A conflict is a cross-reference hint, which a default scan lists under `hiddenHints`: `report` finds it there.
+    expect(json.issues.some((i) => i.category === 'conflict')).toBe(false);
+    const target = (json.hiddenHints ?? []).find((i) => i.category === 'conflict' && i.locations[0]?.startLine)!;
     expect(target).toBeDefined();
     const reportBefore = fs.readFileSync(path.join(fixture, '.promptci', 'report.json'), 'utf8');
 

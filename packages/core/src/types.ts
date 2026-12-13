@@ -361,6 +361,14 @@ export type ScanReport = {
    */
   suppressedIssues?: PromptCiIssue[];
   /**
+   * Hints from cross-reference checks (a path, command, version or tool the
+   * instructions name, compared with the repository), set aside because the scan
+   * ran with `hideCrossReferenceHints`. They are unscored, and are in none of
+   * `issues`, `topFixes`, `newIssues` and `baselinedIssues`. Absent when the
+   * option is off or there are none.
+   */
+  hiddenHints?: PromptCiIssue[];
+  /**
    * #493: what the scan has to say about the end dates (`until=YYYY-MM-DD`) of
    * inline `promptci-ignore` annotations. Absent when no annotation carries an
    * end date and none hides a security finding without one.
@@ -625,6 +633,13 @@ export type ScanInput = {
    * instruction files an agent loads. Surfaced as the `actionPinning` config key.
    */
   actionPinning?: boolean;
+  /**
+   * Set aside the hints of cross-reference checks (rule-registry entries with
+   * `evidenceType: 'cross-reference'`): they move from `issues` to
+   * `ScanReport.hiddenHints`. Off by default, so a library caller gets every
+   * finding; the CLI's `scan` turns it on unless `crossReferenceHints` is set.
+   */
+  hideCrossReferenceHints?: boolean;
   /**
    * #460: per-check configuration, keyed by rule-registry id: `"off"`, or
    * `{ severity }` or `{ defer }` (#491, which needs `asOf`). Applied to the

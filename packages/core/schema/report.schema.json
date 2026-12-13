@@ -56,6 +56,13 @@
         "$ref": "#/$defs/PromptCiIssue"
       }
     },
+    "hiddenHints": {
+      "description": "Hints from cross-reference checks (a path, command, version or tool the instructions name, compared with the repository), set aside because the scan ran with `hideCrossReferenceHints`. They are unscored, and are in none of `issues`, `topFixes`, `newIssues` and `baselinedIssues`. Absent when the option is off or there are none.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PromptCiIssue"
+      }
+    },
     "ignores": {
       "description": "What the scan has to say about the end dates (`until=YYYY-MM-DD`) of inline `promptci-ignore` annotations. Absent when no annotation carries an end date and none hides a security finding without one.",
       "$ref": "#/$defs/ReportIgnores"

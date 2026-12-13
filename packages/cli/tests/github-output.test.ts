@@ -457,7 +457,7 @@ describe('commands with the GitHub flags', () => {
 
   it('scan: annotates the top findings, reports the rest, and uses workspace-relative paths', async () => {
     const sub = await subdirFixture(14);
-    await runScan({ scanPath: sub, githubAnnotations: true, githubSummary: true });
+    await runScan({ crossReferenceHints: true, scanPath: sub, githubAnnotations: true, githubSummary: true });
 
     const lines = commandLines(stdout);
     const warnings = lines.filter((l) => l.startsWith('::warning '));
@@ -486,7 +486,7 @@ describe('commands with the GitHub flags', () => {
       await fs.writeFile(path.join(dir, 'CLAUDE.md'), manyBrokenLinks(14), 'utf-8');
     }
 
-    await runScan({ scanPath: plainDir });
+    await runScan({ crossReferenceHints: true, scanPath: plainDir });
     const plain = stdout;
     expect(commandLines(stdout)).toEqual([]);
     expect(commandLines(stderr)).toEqual([]);
@@ -494,7 +494,7 @@ describe('commands with the GitHub flags', () => {
 
     // With the flags, the only additions are the command lines and the cap note.
     stdout = '';
-    await runScan({ scanPath: flagsDir, githubAnnotations: true, githubSummary: true });
+    await runScan({ crossReferenceHints: true, scanPath: flagsDir, githubAnnotations: true, githubSummary: true });
     const additions = stdout.split('\n').filter((l) => l.startsWith('::') || l.startsWith('PromptCI: '));
     expect(additions.length).toBeGreaterThan(ANNOTATIONS_PER_LEVEL_PER_STEP);
     const rest = stdout
@@ -506,7 +506,7 @@ describe('commands with the GitHub flags', () => {
 
   it('scan --json: stdout stays valid JSON and the commands go to stderr', async () => {
     const sub = await subdirFixture(14);
-    await runScan({ scanPath: sub, json: true, githubAnnotations: true, githubSummary: true });
+    await runScan({ crossReferenceHints: true, scanPath: sub, json: true, githubAnnotations: true, githubSummary: true });
     expect(() => JSON.parse(stdout)).not.toThrow();
     expect(commandLines(stdout)).toEqual([]);
     expect(commandLines(stderr).filter((l) => l.startsWith('::warning '))).toHaveLength(10);
@@ -515,18 +515,18 @@ describe('commands with the GitHub flags', () => {
 
   it('scan --format sarif: stdout stays valid SARIF', async () => {
     const sub = await subdirFixture(2);
-    await runScan({ scanPath: sub, format: 'sarif', githubAnnotations: true });
+    await runScan({ crossReferenceHints: true, scanPath: sub, format: 'sarif', githubAnnotations: true });
     expect((JSON.parse(stdout) as { version: string }).version).toBe('2.1.0');
     expect(commandLines(stderr).length).toBeGreaterThan(0);
   });
 
   it('scan: the exit code is the same with and without the flags', async () => {
     const sub = await subdirFixture(2);
-    await expect(runScan({ scanPath: sub, failOn: 'warning' })).rejects.toThrow('process.exit(1)');
+    await expect(runScan({ crossReferenceHints: true, scanPath: sub, failOn: 'warning' })).rejects.toThrow('process.exit(1)');
     expect(exitCode).toBe(1);
     exitCode = undefined;
     await expect(
-      runScan({ scanPath: sub, failOn: 'warning', githubAnnotations: true, githubSummary: true }),
+      runScan({ crossReferenceHints: true, scanPath: sub, failOn: 'warning', githubAnnotations: true, githubSummary: true }),
     ).rejects.toThrow('process.exit(1)');
     expect(exitCode).toBe(1);
     // The annotations are out before the gate exits.
@@ -542,15 +542,15 @@ describe('commands with the GitHub flags', () => {
       await fs.mkdir(dir);
       await fs.writeFile(path.join(dir, 'CLAUDE.md'), manyBrokenLinks(3), 'utf-8');
     }
-    await runScan({ scanPath: a });
-    await runScan({ scanPath: b, githubAnnotations: true, githubSummary: true });
+    await runScan({ crossReferenceHints: true, scanPath: a });
+    await runScan({ crossReferenceHints: true, scanPath: b, githubAnnotations: true, githubSummary: true });
     expect(await list(b)).toEqual(await list(a));
   });
 
   it('scan --github-summary: does nothing and does not fail when GITHUB_STEP_SUMMARY is unset', async () => {
     vi.stubEnv('GITHUB_STEP_SUMMARY', '');
     const sub = await subdirFixture(2);
-    await runScan({ scanPath: sub, githubSummary: true });
+    await runScan({ crossReferenceHints: true, scanPath: sub, githubSummary: true });
     expect(exitCode).toBeUndefined();
     expect(await exists(summaryFile)).toBe(false);
     expect(commandLines(stdout)).toEqual([]);
@@ -559,7 +559,7 @@ describe('commands with the GitHub flags', () => {
   it('scan --github-summary: appends, keeping what the file already holds', async () => {
     await fs.writeFile(summaryFile, 'earlier step\n', 'utf-8');
     const sub = await subdirFixture(2);
-    await runScan({ scanPath: sub, githubSummary: true });
+    await runScan({ crossReferenceHints: true, scanPath: sub, githubSummary: true });
     const md = await fs.readFile(summaryFile, 'utf-8');
     expect(md.startsWith('earlier step\n## PromptCI instruction health')).toBe(true);
   });
@@ -579,10 +579,10 @@ describe('commands with the GitHub flags', () => {
 
   it('scan with a baseline: annotates only the findings that are not in it', async () => {
     const sub = await subdirFixture(3);
-    await runScan({ scanPath: sub, baseline: 'baseline.json', updateBaseline: true });
+    await runScan({ crossReferenceHints: true, scanPath: sub, baseline: 'baseline.json', updateBaseline: true });
     await fs.appendFile(path.join(sub, 'CLAUDE.md'), '- See [new](docs/brand-new.md).\n', 'utf-8');
     stdout = '';
-    await runScan({ scanPath: sub, baseline: 'baseline.json', githubAnnotations: true, githubSummary: true });
+    await runScan({ crossReferenceHints: true, scanPath: sub, baseline: 'baseline.json', githubAnnotations: true, githubSummary: true });
     // (The second scan also reports the .promptci directory the first one created.)
     const lines = commandLines(stdout);
     expect(lines.filter((l) => l.includes('brand-new.md'))).toHaveLength(1);
@@ -620,8 +620,7 @@ describe('commands with the GitHub flags', () => {
 
     it('annotates new findings only, relative to the workspace, and writes the delta', async () => {
       const repo = await repoWithRegression();
-      await runReviewDiff({
-        baseBranch: 'main',
+      await runReviewDiff({ crossReferenceHints: true, baseBranch: 'main',
         scanPath: path.join(repo, 'sub'),
         json: false,
         failOnRegression: false,
@@ -644,8 +643,7 @@ describe('commands with the GitHub flags', () => {
     it('--json: stdout stays valid JSON, commands go to stderr, and the gate still exits 1', async () => {
       const repo = await repoWithRegression();
       await expect(
-        runReviewDiff({
-          baseBranch: 'main',
+        runReviewDiff({ crossReferenceHints: true, baseBranch: 'main',
           scanPath: path.join(repo, 'sub'),
           json: true,
           failOnRegression: true,
@@ -660,7 +658,7 @@ describe('commands with the GitHub flags', () => {
 
     it('without the flags prints no command and writes no summary', async () => {
       const repo = await repoWithRegression();
-      await runReviewDiff({ baseBranch: 'main', scanPath: path.join(repo, 'sub'), json: false, failOnRegression: false });
+      await runReviewDiff({ crossReferenceHints: true, baseBranch: 'main', scanPath: path.join(repo, 'sub'), json: false, failOnRegression: false });
       expect(commandLines(stdout)).toEqual([]);
       expect(commandLines(stderr)).toEqual([]);
       expect(await exists(summaryFile)).toBe(false);

@@ -123,7 +123,7 @@ const checkRows = RULE_REGISTRY.map((rule) => {
   const cats = CATEGORIES.filter((c) => rule.categories.includes(c)).map((c) => `\`${c}\``).join(', ');
   const agents = rule.agents === 'all' ? 'all' : rule.agents.map((a) => `\`${a}\``).join(', ');
   const detectors = rule.detectors.map((d) => `\`${d}\``).join(', ');
-  return `| \`${FINDING_ID[rule.idForm](rule.id)}\` | ${esc(rule.title)} | ${detectors} | ${cats} | ${rule.defaultSeverity} | ${rule.scoring} | ${agents} |`;
+  return `| \`${FINDING_ID[rule.idForm](rule.id)}\` | ${esc(rule.title)} | ${detectors} | ${cats} | ${rule.defaultSeverity} | ${rule.evidenceType === 'cross-reference' ? 'hint (cross-reference)' : rule.scoring} | ${agents} |`;
 });
 
 // The packs are the modules framework-packs.ts imports, not every file under frameworks/.
@@ -168,7 +168,7 @@ One row per entry of the rule registry, \`RULE_REGISTRY\` in [\`packages/core/sr
 
 - **Finding id**: the \`id\` a finding carries in the JSON report. \`<hash>\` is 12 hex digits that identify what the finding is about; \`<key>\` is readable text such as a custom rule's id. Where a detector hashes the specific check into the id, one row stands for every check that shares the shape.
 - **Default severity**: the severity every finding of the check has under default configuration, or \`varies\` when the check sets it per finding.
-- **Scoring**: \`scored\` findings cost health-score points; a \`hint\` is reported but costs none; \`varies\` when the check decides per finding.
+- **Scoring**: \`scored\` findings cost health-score points; a \`hint\` is reported but costs none; a \`hint (cross-reference)\` is one \`promptci scan\` sets aside unless asked (see [Cross-reference hints](cli-reference.md#cross-reference-hints)); \`varies\` when the check decides per finding.
 - **Agents**: the agents whose own files or configuration the check reads, or \`all\`.
 
 The \`${SUPPRESSION_DETECTOR_ID}\` detector is the scan's own check of \`promptci-ignore\` annotations; it is not in \`DETECTORS\`.

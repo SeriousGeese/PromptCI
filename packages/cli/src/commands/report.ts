@@ -223,7 +223,7 @@ export async function readQuotedLine(
   }
 }
 
-async function readReportIssues(reportPath: string): Promise<{ issues: unknown[]; suppressed: unknown[] }> {
+async function readReportIssues(reportPath: string): Promise<{ issues: unknown[]; suppressed: unknown[]; hidden: unknown[] }> {
   let raw: string;
   try {
     raw = await fs.readFile(reportPath, 'utf-8');
@@ -244,9 +244,13 @@ async function readReportIssues(reportPath: string): Promise<{ issues: unknown[]
       { cause: err },
     );
   }
-  const obj = (parsed ?? {}) as { issues?: unknown; suppressedIssues?: unknown };
+  const obj = (parsed ?? {}) as { issues?: unknown; suppressedIssues?: unknown; hiddenHints?: unknown };
   if (!Array.isArray(obj.issues)) throw new Error(`report file "${reportPath}" has no "issues" array.`);
-  return { issues: obj.issues, suppressed: Array.isArray(obj.suppressedIssues) ? obj.suppressedIssues : [] };
+  return {
+    issues: obj.issues,
+    suppressed: Array.isArray(obj.suppressedIssues) ? obj.suppressedIssues : [],
+    hidden: Array.isArray(obj.hiddenHints) ? obj.hiddenHints : [],
+  };
 }
 
 /**
@@ -279,12 +283,13 @@ export async function runReport(options: ReportOptions): Promise<ReportResult> {
   if (dirError !== null) throw new Error(dirError);
 
   const reportPath = path.resolve(scanRoot, options.report ?? DEFAULT_REPORT_PATH);
-  const { issues, suppressed } = await readReportIssues(reportPath);
+  const { issues, suppressed, hidden } = await readReportIssues(reportPath);
 
   // Several findings can share an id (one duplicate reported per heading and
   // per body); the first is the one reported. Suppressed findings count too:
-  // a suppression can itself be the symptom of a wrong finding.
-  const matching = [...issues, ...suppressed]
+  // a suppression can itself be the symptom of a wrong finding. So do the
+  // cross-reference hints a scan set aside (`hiddenHints`).
+  const matching = [...issues, ...suppressed, ...hidden]
     .map(toReportedFinding)
     .filter((f): f is ReportedFinding => f !== null && f.id === options.findingId);
   const finding = matching[0];

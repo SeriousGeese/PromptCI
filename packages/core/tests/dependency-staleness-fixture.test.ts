@@ -19,8 +19,8 @@ describe('examples/fixture-dependency-staleness', () => {
       .map((i) => `${i.severity}: ${i.title}`)
       .sort();
     expect(found).toEqual([
-      'high: Instructions use ReactDOM.render, which React 19 removed',
       'info: Instructions point at a deprecated package: moment',
+      'warning: Instructions use ReactDOM.render, which React 19 removed',
       'warning: Instructions use getInitialProps in a Next.js app-router project',
       'warning: Package named in instructions is not in any package.json: zustand',
     ]);

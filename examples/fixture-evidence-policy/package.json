@@ -1,0 +1,11 @@
+{
+  "name": "fixture-evidence-policy",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "test": "vitest run"
+  }
+}

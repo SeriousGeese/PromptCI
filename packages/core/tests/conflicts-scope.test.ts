@@ -170,8 +170,8 @@ describe('version conflicts (#371)', () => {
 describe('conflict scope fixtures (#371)', () => {
   it('fixture-conflict-scope: the near misses are reported, each once', async () => {
     expect((await conflictTitles('fixture-conflict-scope')).sort()).toEqual([
-      'high Version conflict: Python (2 vs 3)',
       'warning Possible conflicting instruction: Larkspur formatter',
+      'warning Version conflict: Python (2 vs 3)',
     ]);
   });
 
@@ -182,7 +182,7 @@ describe('conflict scope fixtures (#371)', () => {
   it('fixture-node-version-phrase: the Node.js near misses are reported (#380)', async () => {
     const issues = (await scan({ repoPath: fixture('fixture-node-version-phrase') })).issues;
     expect(issues.filter((i) => i.category === 'conflict').map((i) => `${i.severity} ${i.title}`)).toEqual([
-      'high Version conflict: Node.js (18 vs 16 vs 20)',
+      'warning Version conflict: Node.js (18 vs 16 vs 20)',
     ]);
     expect(issues.filter((i) => i.id.startsWith('manifest-node-version-mismatch')).map((i) => i.id).sort()).toEqual([
       'manifest-node-version-mismatch:AGENTS.md:16',
