@@ -1,0 +1,10 @@
+alias t := test
+
+[no-cd] [linux] package:
+    tar czf dist.tgz dist
+
+build:
+    cargo build
+
+test *args:
+    cargo test {{args}}

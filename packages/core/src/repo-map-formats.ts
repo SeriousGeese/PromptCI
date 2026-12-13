@@ -340,18 +340,27 @@ export type DeclaredNames = {
 /**
  * The recipes and aliases of a justfile. Recipe bodies (indented lines),
  * settings, assignments and attributes are skipped. `import` and `mod` bring
- * recipes from files this does not follow, and a multi-line string at the top
- * level can hold lines that look like recipes: either leaves the list
+ * recipes from files this does not follow, `set fallback` sends a missing
+ * recipe to a parent directory's justfile, and a multi-line string at the top
+ * level can hold lines that look like recipes: each leaves the list
  * not complete.
  */
 export function parseJustfile(text: string): DeclaredNames {
   const names = new Set<string>();
   let complete = true;
-  for (const line of text.split(/\r?\n/)) {
-    if (!line || line[0] === ' ' || line[0] === '\t' || line[0] === '#') continue;
+  for (const raw of text.split(/\r?\n/)) {
+    if (!raw || raw[0] === ' ' || raw[0] === '\t' || raw[0] === '#') continue;
     // A string or backtick block opened here and closed on a later line.
-    for (const fence of ['"""', "'''", '```']) if ((line.split(fence).length - 1) % 2 === 1) complete = false;
+    for (const fence of ['"""', "'''", '```']) if ((raw.split(fence).length - 1) % 2 === 1) complete = false;
+    // Attributes stand on their own line, or before the recipe on the same one (`[no-cd] [linux] build:`).
+    const line = raw[0] === '[' ? raw.replace(/^(?:\[[^\]]*\]\s*)+/, '') : raw;
+    if (!line) continue;
     if (/^(?:import|mod)\??(?:\s|$)/.test(line)) {
+      complete = false;
+      continue;
+    }
+    // `set fallback`: a recipe this file lacks is looked for in the justfile of a parent directory.
+    if (/^set\s+fallback\b(?!\s*:=\s*false\b)/.test(line)) {
       complete = false;
       continue;
     }

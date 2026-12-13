@@ -6,12 +6,13 @@ import { fencedBlocks, scanFencedLines } from './markdown-fences.js';
 import { fileIdPath } from './finding-id.js';
 import { lineStableFingerprints } from './baseline.js';
 import { anyWorkspaceHasScript, hasScript, isKnownBinary, selectWorkspaces } from './workspace-manifests.js';
-import { makefileDefines, readMakefile } from './makefile.js';
-import type { MakefileFacts } from './makefile.js';
 import { RepoTree, incompleteCheckIssue, treeFor } from './repo-tree.js';
 import { closestUniqueMatch, isMechanicalRename } from './close-match.js';
 import { htmlCommentLines } from './sample-text.js';
-import { PACKAGE_MANIFESTS, dirsWith, npmScripts, readNpmManifest, repoMapOf } from './repo-map.js';
+import {
+  PACKAGE_MANIFESTS, dirsWith, hasTarget, npmScripts, packageRootOf, readNpmManifest, repoMapOf, targetsIn, workspaceMembership,
+} from './repo-map.js';
+import type { RepoMap, TargetKind, TargetSet } from './repo-map.js';
 import { lineStructure } from './command-context.js';
 import type { CommandContext } from './command-context.js';
 import { directoryContext, resolveCwd, splitOnAmpersand, withinRoot } from './dir-context.js';
@@ -323,7 +324,8 @@ const singlePackageCache = new WeakMap<RepoTree, boolean>();
  * package: the inventory is complete and fully fetched (no unread manifest, no
  * unlisted directory, no partial caller inventory), the root package.json is the
  * only package.json, and nothing declares workspaces (`workspaces` field,
- * pnpm-workspace.yaml, lerna.json, nx.json, turbo.json). The unattended typo edit
+ * pnpm-workspace.yaml, lerna.json, nx.json, turbo.json, or, #438, a cargo, uv,
+ * poetry, go, gradle or maven workspace the map found, read or not). The unattended typo edit
  * is offered only then: in any other repository which manifest a command runs
  * against depends on prose, and prose heuristics do not converge.
  */
@@ -344,6 +346,8 @@ function singlePackageRepo(context: RepoContext, tree: RepoTree): boolean {
       if (tree.lookup(path.join(tree.root, file)).state !== 'missing') single = false;
     }
   }
+  // #438: asked last, so the map reads those manifests only when everything else says "one package".
+  if (single && repoMapOf(tree).workspaces.length > 0) single = false;
   singlePackageCache.set(tree, single);
   return single;
 }
@@ -496,6 +500,8 @@ function isPotentialCommand(text: string): boolean {
     'node', 'tsx', 'ts-node', 'bash', 'sh', 'python', 'python3',
     // #399: `just` is checked in a code span or a shell fence only, never in prose ("just run it").
     'dotnet', 'docker', 'make', 'just',
+    // #438: judged only for a misspelled Cargo alias or pyproject script, in a code span or a shell fence.
+    'cargo', 'uv', 'poetry',
     'git', 'ls', 'cd', 'mkdir', 'rm', 'cp', 'mv',
     './', '../',
   ];
@@ -601,9 +607,39 @@ export function extractCommands(content: string): ExtractedCommand[] {
   return commands.sort((a, b) => a.line - b.line);
 }
 
+/** A directory written deeper than this is not one the map walks: nothing is asked about it. */
+const MAX_COMMAND_DIR_DEPTH = 64;
+
 /**
- * #388: the output directories that this file's own `cargo build` lines run from the
- * repository root write to, keyed by that cwd (`.`). Cargo's documented layout puts a
+ * #438: the directories whose `target/` a `cargo build` run in `cwd` writes to, by
+ * where the crate stands among the repository's cargo workspaces: a workspace
+ * member builds into its workspace root's `target/`; a workspace root, a crate no
+ * workspace lists and an excluded crate build into their own. An unknown
+ * membership names every directory it could be, since the answer only ever
+ * excuses a file that a checkout is not meant to hold.
+ */
+function cargoTargetRoots(tree: RepoTree, cwd: string): string[] {
+  // From the root nothing encloses the build, and the map is not asked.
+  if (cwd === '.' || cwd === '') return ['.'];
+  if (cwd.split('/').length > MAX_COMMAND_DIR_DEPTH) return [];
+  const map = repoMapOf(tree);
+  // cargo builds the nearest crate at or above the directory it is run in.
+  const crate = packageRootOf(map, cwd, ['Cargo.toml']);
+  if (crate === '.') return ['.'];
+  const membership = workspaceMembership(map, crate, 'cargo');
+  if (membership.role === 'member') return [membership.workspace.root];
+  if (membership.role !== 'unknown') return [crate];
+  const roots = new Set([crate]);
+  for (const workspace of map.workspaces) {
+    if (workspace.kind === 'cargo' && (workspace.root === '.' || crate.startsWith(`${workspace.root}/`))) roots.add(workspace.root);
+  }
+  return [...roots].sort();
+}
+
+/**
+ * #388: the output directories that this file's own `cargo build` lines write to,
+ * keyed by the directory holding `target/` (#438: the workspace root for a build run
+ * in a member, see {@link cargoTargetRoots}). Cargo's documented layout puts a
  * build's binaries in `target/<profile-dir>/` (`--target <triple>` adds
  * `<triple>/`): `debug` for the default `dev` profile, `release` for `--release`,
  * and the profile's own name for `--profile <name>`. Only a fenced shell line counts
@@ -611,11 +647,11 @@ export function extractCommands(content: string): ExtractedCommand[] {
  * and a build that moves the target directory (`--target-dir`, `--out-dir`,
  * `--artifact-dir`) records nothing.
  */
-function cargoBuildOutputs(commands: readonly ExtractedCommand[]): Map<string, Set<string>> {
+function cargoBuildOutputs(commands: readonly ExtractedCommand[], tree: RepoTree): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
+  const rootsByCwd = new Map<string, string[]>();
   for (const cmd of commands) {
-    // From the repository root only: in a Cargo workspace member, target/ is the workspace root's.
-    if (cmd.fenced !== true || cmd.cwd !== '.') continue;
+    if (cmd.fenced !== true || typeof cmd.cwd !== 'string') continue;
     const parts = cmd.text.split(/\s+/);
     if (parts[0] !== 'cargo' || (parts[1] !== 'build' && parts[1] !== 'b')) continue;
     let profile = 'debug';
@@ -631,9 +667,13 @@ function cargoBuildOutputs(commands: readonly ExtractedCommand[]): Map<string, S
       else if (flag === '--target-dir' || flag === '--out-dir' || flag === '--artifact-dir') moved = true;
     }
     if (moved || (triple !== '' && !/^[\w.-]+\/$/.test(triple)) || !/^[\w-]+$/.test(profile)) continue;
-    let dirs = out.get(cmd.cwd);
-    if (!dirs) out.set(cmd.cwd, (dirs = new Set()));
-    dirs.add(`target/${triple}${profile}`);
+    let roots = rootsByCwd.get(cmd.cwd);
+    if (!roots) rootsByCwd.set(cmd.cwd, (roots = cargoTargetRoots(tree, cmd.cwd)));
+    for (const root of roots) {
+      let dirs = out.get(root);
+      if (!dirs) out.set(root, (dirs = new Set()));
+      dirs.add(`target/${triple}${profile}`);
+    }
   }
   return out;
 }
@@ -1144,10 +1184,12 @@ const MAKE_PROSE_WORDS: ReadonlySet<string> = new Set([
 const MAKE_FLAGS_WITH_OPTIONAL_NUMBER = new Set(['-j', '-l', '--jobs', '--load-average', '--max-load']);
 
 /**
- * pcic-2b6.10: `make <target>` against the Makefile make would read. Reports a
- * target only when a Makefile exists in the command's directory, this reader
- * could enumerate every target it defines (no `include`, no computed names),
- * and neither an explicit target, a `.PHONY` name nor a pattern rule covers it.
+ * pcic-2b6.10: `make <target>` against the Makefile make would read, as the
+ * repository map holds it (#438). Reports a target only when the map has a
+ * Makefile for the command's directory and says the target is `absent`: the file
+ * was read, every target it defines could be listed (no `include`, no computed
+ * names), and neither an explicit target, a `.PHONY` name nor a pattern rule
+ * covers it. `unknown` is never reported.
  * Variable assignments (`make X=1`), file-path goals (`make build/app.o`) and
  * names make could build from a same-stem source via its built-in implicit
  * rules (`make hello` next to `hello.c`) are never reported.
@@ -1156,7 +1198,6 @@ function validateMakeTargets(
   parts: string[],
   tree: RepoTree,
   cwd: string,
-  makefileFor: (dir: string) => MakefileFacts | undefined,
 ): string | null {
   let dir: string | null = cwd;
   const goals: string[] = [];
@@ -1186,14 +1227,18 @@ function validateMakeTargets(
   }
   if (dir === null || goals.length === 0) return null;
 
-  const facts = makefileFor(dir);
-  if (!facts || facts.unverifiable) return null;
+  const map = repoMapOf(tree);
+  // No Makefile the map saw there: nothing to hold the target against.
+  const makefile = targetsIn(map, dir, 'make')[0];
+  if (!makefile) return null;
 
   let entries: string[] | undefined;
   for (const goal of goals) {
     const target = goal.replace(/^['"]|['"]$/g, '');
     if (!target || isLikelyFilePath(target) || !/^[A-Za-z0-9_.+-]+$/.test(target)) continue;
-    if (makefileDefines(facts, target)) continue;
+    const defined = hasTarget(map, dir, 'make', target);
+    if (defined === 'defined') continue;
+    if (defined === 'unknown') return null;
     // make can build `target` from `target.c` etc. with its built-in rules.
     // Listed through the tree (pcic-x1vl), like the Makefile it found there;
     // a directory it cannot list leaves those rules unknowable, so stay silent.
@@ -1203,60 +1248,12 @@ function validateMakeTargets(
       entries = [...listing.keys()];
     }
     if (entries.some((e) => e === target || e.startsWith(`${target}.`))) continue;
-    return `make target "${target}" does not appear in ${facts.file}`;
+    return `make target "${target}" does not appear in ${makefile.file}`;
   }
   return null;
 }
 
 // ── just recipes (#399) ───────────────────────────────────────────────────────
-
-/** The recipes and aliases one justfile defines. `unverifiable` when it can take names from elsewhere. */
-type JustfileFacts = { file: string; recipes: ReadonlySet<string>; unverifiable: boolean };
-
-/** A justfile larger than this is not read. */
-const MAX_JUSTFILE_BYTES = 256 * 1024;
-
-/**
- * The justfile in `dir` (repo-relative POSIX): `justfile` or `.justfile` in any
- * case, as just looks for it. `undefined` when there is none; `unverifiable` when
- * there are several (just refuses to pick), the file cannot be read, or it pulls
- * recipes from elsewhere (`import`, `mod`, `set fallback`).
- */
-function readJustfile(tree: RepoTree, dir: string): JustfileFacts | undefined {
-  const abs = dir === '.' ? tree.root : path.join(tree.root, dir);
-  const listing = tree.entries(abs);
-  if (typeof listing === 'string') return undefined;
-  const names = [...listing.keys()].filter((n) => /^\.?justfile$/i.test(n) && !listing.get(n)!.isDirectory());
-  if (names.length === 0) return undefined;
-  const file = dir === '.' ? names[0]! : `${dir}/${names[0]!}`;
-  const recipes = new Set<string>();
-  if (names.length > 1) return { file, recipes, unverifiable: true };
-  const read = tree.readText(path.join(abs, names[0]!), { maxBytes: MAX_JUSTFILE_BYTES });
-  if (read.state !== 'found') return { file, recipes, unverifiable: true };
-  let unverifiable = false;
-  for (const raw of read.content.split(/\r?\n/)) {
-    // Recipe bodies are indented and comments name nothing. Attributes (`[private]`)
-    // may stand on their own line or before the recipe on the same one.
-    if (!raw || /^\s/.test(raw) || raw.startsWith('#')) continue;
-    const line = raw.replace(/^(?:\[[^\]]*\]\s*)+/, '');
-    if (!line) continue;
-    if (/^(?:import|mod)\??\s/.test(line) || /^set\s+fallback\b/.test(line)) {
-      unverifiable = true;
-      continue;
-    }
-    const alias = /^alias\s+([A-Za-z_][\w-]*)\s*:=/.exec(line);
-    if (alias) {
-      recipes.add(alias[1]!);
-      continue;
-    }
-    // `name := value` and `export name := value` are variables; `set x := y` a setting.
-    if (/^(?:export\s+)?[A-Za-z_][\w-]*\s*:=/.test(line) || /^(?:set|export)\s/.test(line)) continue;
-    // `name param *rest='x': deps`.
-    const recipe = /^@?([A-Za-z_][\w-]*)(?:\s[^:]*)?:(?!=)/.exec(line);
-    if (recipe) recipes.add(recipe[1]!);
-  }
-  return { file, recipes, unverifiable };
-}
 
 /** just options that take a value; one that ends the recipe list or changes which justfile is read returns `null`. */
 const JUST_FLAGS_WITH_VALUE = new Set([
@@ -1269,12 +1266,15 @@ const JUST_FLAGS_PLAIN = new Set([
 
 /**
  * #399: `just <recipe>` against the justfile just would read: the nearest one at
- * or above the command's directory, as just searches. `searchAll` (a root command
- * in a nested instruction file) accepts the recipe from any justfile between the
- * file's directory and the root, since either may be the one meant. Only the first
- * recipe is checked: words after it may be its arguments. A justfile that takes
- * recipes from elsewhere, any option this does not know, a module path
- * (`a::b`) or a recipe in another directory (`dir/recipe`) is not judged.
+ * or above the command's directory, as just searches, each as the repository map
+ * holds it (#438). `searchAll` (a root command in a nested instruction file)
+ * accepts the recipe from any justfile between the file's directory and the root,
+ * since either may be the one meant. Only the first recipe is checked: words after
+ * it may be its arguments. Reported only when the map says `absent` for every
+ * directory asked: a justfile that takes recipes from elsewhere (`import`, `mod`,
+ * `set fallback`) or was not read, a directory with several justfiles (just
+ * refuses to pick), any option this does not know, a module path (`a::b`) or a
+ * recipe in another directory (`dir/recipe`) is not judged.
  */
 function validateJustRecipe(parts: string[], tree: RepoTree, start: string, searchAll: boolean): string | null {
   let goal: string | undefined;
@@ -1295,21 +1295,193 @@ function validateJustRecipe(parts: string[], tree: RepoTree, start: string, sear
     break;
   }
   if (!goal || !/^[A-Za-z_][\w-]*$/.test(goal)) return null;
-  const chain: string[] = [];
-  for (let dir = start; ; dir = path.posix.dirname(dir)) {
-    chain.push(dir);
-    if (dir === '.' || dir === '' || dir === '/') break;
-  }
-  let nearest: JustfileFacts | undefined;
+  const chain = ancestry(start);
+  if (!chain) return null;
+  const map = repoMapOf(tree);
+  let nearest: TargetSet | undefined;
   for (const dir of chain) {
-    const facts = readJustfile(tree, dir);
-    if (!facts) continue;
-    if (facts.unverifiable) return null;
-    if (facts.recipes.has(goal)) return null;
-    nearest ??= facts;
+    const sets = targetsIn(map, dir, 'just');
+    if (sets.length > 1) return null;
+    if (hasTarget(map, dir, 'just', goal) !== 'absent') return null;
+    if (sets.length === 0) continue;
+    nearest ??= sets[0];
     if (!searchAll) break;
   }
   return nearest ? `just recipe "${goal}" does not appear in ${nearest.file}` : null;
+}
+
+/** `dir` (repo-relative POSIX) and every directory above it, nearest first, the root (`.`) last; `null` when it is too deep to ask about. */
+function ancestry(dir: string): string[] | null {
+  const segments = dir === '.' || dir === '' ? [] : dir.split('/');
+  if (segments.length > MAX_COMMAND_DIR_DEPTH) return null;
+  const chain: string[] = [];
+  for (let n = segments.length; n > 0; n--) chain.push(segments.slice(0, n).join('/'));
+  chain.push('.');
+  return chain;
+}
+
+// ── Cargo aliases and pyproject scripts (#438) ────────────────────────────────
+
+/**
+ * cargo's own commands. Any other `cargo <name>` is an alias or an installed
+ * `cargo-<name>` plugin, and which of the two the repository cannot say.
+ */
+const CARGO_BUILTINS: ReadonlySet<string> = new Set([
+  'add', 'b', 'bench', 'build', 'c', 'check', 'clean', 'clippy', 'config', 'd', 'doc', 'fetch', 'fix', 'fmt',
+  'generate-lockfile', 'git-checkout', 'help', 'info', 'init', 'install', 'locate-project', 'login', 'logout',
+  'metadata', 'miri', 'new', 'owner', 'package', 'pkgid', 'publish', 'r', 'read-manifest', 'remove', 'report',
+  'rm', 'run', 'rustc', 'rustdoc', 'search', 't', 'test', 'tree', 'uninstall', 'update', 'vendor',
+  'verify-project', 'version', 'yank',
+]);
+
+/** `uv run` options that take no value, and those whose value is the next token. Any other option: not judged. */
+const UV_RUN_FLAGS_PLAIN: ReadonlySet<string> = new Set([
+  '-q', '--quiet', '-v', '--verbose', '--frozen', '--locked', '--no-sync', '--isolated', '--exact', '--offline',
+  '--all-extras', '--all-groups', '--dev', '--no-dev', '--no-cache', '-n', '--no-progress', '--refresh', '-U', '--upgrade',
+]);
+const UV_RUN_FLAGS_WITH_VALUE: ReadonlySet<string> = new Set([
+  '--extra', '--group', '--no-group', '--only-group', '--with', '--with-editable', '--with-requirements',
+  '-p', '--python', '--env-file', '--color',
+]);
+
+/** A target name longer than this is not compared: no misspelling is that long. */
+const MAX_TYPO_NAME_LENGTH = 64;
+/** More names than this in the files that apply: no misspelling is looked for. */
+const MAX_TYPO_POOL = 1024;
+
+/** The name `cargo <name>` runs when it is not one of cargo's own commands. An option first (`cargo -Z ...`): not judged. */
+function cargoAliasName(parts: string[]): string | undefined {
+  const sub = parts[parts[1]?.startsWith('+') ? 2 : 1];
+  return sub !== undefined && /^[A-Za-z][\w-]*$/.test(sub) && !CARGO_BUILTINS.has(sub) ? sub : undefined;
+}
+
+/** The command `uv run <name>` or `poetry run <name>` runs, when it is a bare name and not a file. */
+function pythonRunName(tool: string, parts: string[]): string | undefined {
+  if (parts[1] !== 'run') return undefined;
+  let i = 2;
+  for (; i < parts.length; i++) {
+    const p = parts[i]!;
+    if (p === '--') {
+      i++;
+      break;
+    }
+    if (!p.startsWith('-')) break;
+    if (tool !== 'uv') return undefined;
+    const eq = p.indexOf('=');
+    if (eq !== -1 && UV_RUN_FLAGS_WITH_VALUE.has(p.slice(0, eq))) continue;
+    if (UV_RUN_FLAGS_WITH_VALUE.has(p)) i++;
+    else if (!UV_RUN_FLAGS_PLAIN.has(p)) return undefined; // --package, --directory, --module, ...: runs something else
+  }
+  const name = (parts[i] ?? '').replace(/^['"]|['"]$/g, '');
+  return /^[A-Za-z0-9][\w.-]*$/.test(name) && !isLikelyFilePath(name) ? name : undefined;
+}
+
+/** `name` with each single character left out, and `name` itself: two names one slip apart share one of these. */
+function deletionVariants(name: string): string[] {
+  const out = [name];
+  for (let i = 0; i < name.length; i++) out.push(name.slice(0, i) + name.slice(i + 1));
+  return out;
+}
+
+/** The names the target files of one chain of directories define, indexed so a misspelling is found without comparing every name. */
+type TypoIndex = {
+  /** By {@link deletionVariants} and by lowercased name without separators: the names that could be `name` misspelled. */
+  near: Map<string, Set<string>>;
+  /** The file that defines each name: the nearest one. */
+  fileOf: Map<string, string>;
+};
+
+type TargetFacts = {
+  /** Every name a set of the kind defines, anywhere in the repository. */
+  everywhere: Set<string>;
+  /** A set of the kind somewhere may define names the map could not list. */
+  unsure: boolean;
+  /** By the files of the sets a chain of directories holds; `null` when there are too many names. */
+  indexes: Map<string, TypoIndex | null>;
+};
+const targetFactsCache = new WeakMap<RepoMap, Map<TargetKind, TargetFacts>>();
+
+function targetFacts(map: RepoMap, kind: TargetKind): TargetFacts {
+  let byKind = targetFactsCache.get(map);
+  if (!byKind) targetFactsCache.set(map, (byKind = new Map()));
+  let facts = byKind.get(kind);
+  if (!facts) {
+    facts = { everywhere: new Set(), unsure: false, indexes: new Map() };
+    for (const sets of map.targets.values()) {
+      for (const set of sets) {
+        if (set.kind !== kind) continue;
+        if (!set.complete) facts.unsure = true;
+        for (const name of set.names) facts.everywhere.add(name);
+      }
+    }
+    byKind.set(kind, facts);
+  }
+  return facts;
+}
+
+const separatorless = (name: string): string => name.toLowerCase().replace(/[-_:]/g, '');
+
+function typoIndex(facts: TargetFacts, sets: readonly TargetSet[]): TypoIndex | null {
+  const key = sets.map((set) => set.file).join('\u0000');
+  let index = facts.indexes.get(key);
+  if (index !== undefined) return index;
+  index = { near: new Map(), fileOf: new Map() };
+  for (const set of sets) for (const name of set.names) if (!index.fileOf.has(name)) index.fileOf.set(name, set.file);
+  if (index.fileOf.size > MAX_TYPO_POOL) index = null;
+  else {
+    for (const name of index.fileOf.keys()) {
+      if (name.length > MAX_TYPO_NAME_LENGTH) continue;
+      for (const variant of [...deletionVariants(name), separatorless(name)]) {
+        let names = index.near.get(variant);
+        if (!names) index.near.set(variant, (names = new Set()));
+        names.add(name);
+      }
+    }
+  }
+  facts.indexes.set(key, index);
+  return index;
+}
+
+/**
+ * #438: a Cargo alias or pyproject script name that the repository does not
+ * define and that is one slip of the fingers from exactly one name it does
+ * define, in the files that apply to a command run in `start`: those of that
+ * directory and of every directory above it (cargo reads each `.cargo/config.toml`
+ * on the way up; uv and poetry take the project they find there).
+ *
+ * `cargo <name>` may be an installed plugin and `uv run <name>` any program of
+ * the environment, so a name the repository does not define is not a finding. A
+ * misspelling of a name it does define is: {@link isMechanicalRename}, the rule
+ * the package-script rename uses. Nothing is reported unless the map says the
+ * name is `absent` in every directory asked, no file of that kind anywhere in
+ * the repository defines it, and every such file was read in full.
+ */
+function misspelledTarget(
+  map: RepoMap,
+  kind: 'cargo-alias' | 'pyproject-script',
+  start: string,
+  name: string,
+): { candidate: string; file: string } | undefined {
+  if (name.length > MAX_TYPO_NAME_LENGTH) return undefined;
+  const chain = ancestry(start);
+  if (!chain) return undefined;
+  const sets: TargetSet[] = [];
+  for (const dir of chain) {
+    if (hasTarget(map, dir, kind, name) !== 'absent') return undefined;
+    sets.push(...targetsIn(map, dir, kind));
+  }
+  if (sets.length === 0) return undefined;
+  const facts = targetFacts(map, kind);
+  if (facts.unsure || facts.everywhere.has(name)) return undefined;
+  const index = typoIndex(facts, sets);
+  if (!index) return undefined;
+  const close = new Set<string>();
+  for (const variant of [...deletionVariants(name), separatorless(name)]) {
+    for (const candidate of index.near.get(variant) ?? []) if (isMechanicalRename(name, candidate)) close.add(candidate);
+  }
+  if (close.size !== 1) return undefined;
+  const candidate = [...close][0]!;
+  return { candidate, file: index.fileOf.get(candidate)! };
 }
 
 // ── Commands CI runs (#399) ───────────────────────────────────────────────────
@@ -1422,7 +1594,7 @@ function ciVerified(context: RepoContext, text: string, cwd: string | null): boo
 
 /** Tags that say which kind of command finding this is, so each can be measured on its own (#399). */
 export const COMMAND_TIER_TAGS = {
-  /** The manifest for the command's directory exists and does not define the script, target or recipe. */
+  /** The manifest for the command's directory exists and does not define the script, target, recipe or alias. */
   manifest: 'command-tier:manifest',
   /** CI performs the same task in the same directory with another package manager, which the lockfile agrees with. */
   ciContradiction: 'command-tier:ci-contradiction',
@@ -1432,7 +1604,7 @@ export const COMMAND_TIER_TAGS = {
 
 /** The tier of a finding by the verdict text {@link validateSegment} produced. */
 function tierOf(error: string): string {
-  return /^(?:(?:pnpm|npm|yarn|bun) script "|no workspace matches|make target "|just recipe ")/.test(error)
+  return /^(?:(?:pnpm|npm|yarn|bun) script "|no workspace matches|make target "|just recipe "|cargo alias "|pyproject script ")/.test(error)
     ? COMMAND_TIER_TAGS.manifest
     : COMMAND_TIER_TAGS.hint;
 }
@@ -1585,7 +1757,6 @@ function validateSegment(
   onScript?: (name: string) => void,
   opts: {
     fenced?: boolean;
-    makefileFor?: (dir: string) => MakefileFacts | undefined;
     /** Repo-relative POSIX directory of the instruction file ('.' = root). */
     fileDir?: string;
     /** The scan's view of the repository; one per analysis, so listings are shared. */
@@ -1649,22 +1820,35 @@ function validateSegment(
   }
 
   // ── make <target> ──────────────────────────────────────────────────────────
-  if (tool === 'make' && cwd !== null && opts.makefileFor) {
+  if (tool === 'make' && cwd !== null) {
     // An instruction file that sits next to its own Makefile (`tools/AGENTS.md`
     // beside `tools/Makefile`) documents that one, not the root's.
     const fileDir = opts.fileDir ?? '.';
-    const makeCwd = cwd === '.' && fileDir !== '.' && opts.makefileFor(fileDir) ? fileDir : cwd;
+    const makeCwd = cwd === '.' && fileDir !== '.' && targetsIn(repoMapOf(tree), fileDir, 'make').length > 0 ? fileDir : cwd;
     // A code span like `make sure` is English, not a make invocation.
     if (!opts.fenced && parts.length === 2 && MAKE_PROSE_WORDS.has(parts[1]!.toLowerCase())) return null;
-    return validateMakeTargets(parts, tree, makeCwd, opts.makefileFor);
+    return validateMakeTargets(parts, tree, makeCwd);
   }
+
+  // A root command in a nested instruction file may be meant for the file's own directory.
+  const nested = cwd === '.' && opts.fileDir !== undefined && opts.fileDir !== '.';
+  const startDir = nested ? opts.fileDir! : cwd;
 
   // ── just <recipe> (#399) ─────────────────────────────────────────────────────
   // Prose never reaches here: only code spans and shell fences yield a `just` command.
-  if (tool === 'just' && cwd !== null) {
-    const fileDir = opts.fileDir ?? '.';
-    const nested = cwd === '.' && fileDir !== '.';
-    return validateJustRecipe(parts, tree, nested ? fileDir : cwd, nested);
+  if (tool === 'just' && startDir !== null) return validateJustRecipe(parts, tree, startDir, nested);
+
+  // ── cargo <alias>, uv run <script>, poetry run <script> (#438) ────────────────
+  // A misspelling of a name the repository defines, and nothing else: see misspelledTarget.
+  if (tool === 'cargo' && startDir !== null) {
+    const name = cargoAliasName(parts);
+    const typo = name === undefined ? undefined : misspelledTarget(repoMapOf(tree), 'cargo-alias', startDir, name);
+    return typo ? `cargo alias "${name}" does not appear in ${typo.file}, which defines "${typo.candidate}"` : null;
+  }
+  if ((tool === 'uv' || tool === 'poetry') && startDir !== null) {
+    const name = pythonRunName(tool, parts);
+    const typo = name === undefined ? undefined : misspelledTarget(repoMapOf(tree), 'pyproject-script', startDir, name);
+    return typo ? `pyproject script "${name}" does not appear in ${typo.file}, which defines "${typo.candidate}"` : null;
   }
 
   // ── Direct script invocations: ./scripts/foo.sh ───────────────────────────
@@ -1792,15 +1976,6 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
   const tree = treeFor(context);
   // pcic-x1vl: commands left unchecked because part of the tree could not be listed.
   const unchecked = new Map<string, UncheckedRef>();
-  // Makefiles by repo-relative directory: the root one comes from the context,
-  // subdirectory ones (`make -C dir`, `cd dir && make`) are read once each.
-  const makefiles = new Map<string, MakefileFacts | undefined>();
-  const makefileFor = (dir: string): MakefileFacts | undefined => {
-    if (dir === '.' || dir === '') return context.makefile;
-    if (!makefiles.has(dir)) makefiles.set(dir, readMakefile(context.repoRoot, dir, tree));
-    return makefiles.get(dir);
-  };
-
   const workspaceDirs = new Set((context.workspaces ?? []).map((ws) => ws.dir).filter((dir) => dir !== '.'));
   // #399: one CI-contradiction finding per instruction file and package manager.
   const contradicted = new Set<string>();
@@ -1808,7 +1983,7 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
   for (const file of context.files) {
     const commands = extractCommands(file.content);
     // #388: the cargo profiles this file's own `cargo build` commands write to.
-    const cargoOutputs = cargoBuildOutputs(commands);
+    const cargoOutputs = cargoBuildOutputs(commands, tree);
     // pcic-oonz: the file's own lines, to confirm a rewrite's `find` text is
     // unambiguous there before the finding claims to be auto-applicable.
     const contentLines = file.content.split(/\r?\n/);
@@ -1837,7 +2012,6 @@ function computeCommandAnalysis(context: RepoContext): CommandAnalysis {
       const hintDirs = (): string[] => (cwd === '.' ? dc.candidates().map((c) => c.dir) : []);
       const error = validateSegment(cmd.text, context, cwd, (name) => evaluated.add(`${cmd.line}:${name}`), {
         fenced: cmd.fenced === true,
-        makefileFor,
         fileDir: nearDir,
         tree,
         ...(cwd !== null && cargoOutputs.has(cwd) ? { cargoOutputs: cargoOutputs.get(cwd)! } : {}),

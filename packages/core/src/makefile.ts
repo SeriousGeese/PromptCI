@@ -126,7 +126,10 @@ export function parseMakefileTargets(content: string, file = 'Makefile'): Makefi
 }
 
 /** True when `target` is defined explicitly or matched by a pattern rule. */
-export function makefileDefines(facts: MakefileFacts, target: string): boolean {
+export function makefileDefines(
+  facts: { readonly targets: readonly string[]; readonly patterns: readonly string[] },
+  target: string,
+): boolean {
   if (facts.targets.includes(target)) return true;
   return facts.patterns.some((pattern) => {
     const idx = pattern.indexOf('%');
