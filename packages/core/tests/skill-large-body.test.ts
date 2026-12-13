@@ -8,7 +8,8 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scan } from '../src/scan.js';
 import { detectSkills, SKILL_BODY_MAX_LINES, SKILL_BODY_MAX_TOKENS } from '../src/skills-detector.js';
-import { makeTempRepo, writeFile, ctx } from './ai-config-helpers.js';
+import { makeTempRepo, writeFile } from './ai-config-helpers.js';
+import { skillCtx } from './skills-context.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TRIGGER = path.resolve(HERE, '../../../examples/fixture-skill-large-body');
@@ -43,33 +44,33 @@ describe('fixture-skill-large-body and its clean twin', () => {
 describe('skill body size thresholds', () => {
   it('fires on tokens alone: few lines, long text', () => {
     const dir = skillRepo('x'.repeat((SKILL_BODY_MAX_TOKENS + 1) * 4 + 4));
-    expect(large(detectSkills(ctx(dir)))).toHaveLength(1);
+    expect(large(detectSkills(skillCtx(dir)))).toHaveLength(1);
   });
 
   it('fires on lines alone: many short lines', () => {
     const dir = skillRepo('- a\n'.repeat(SKILL_BODY_MAX_LINES + 1));
-    expect(large(detectSkills(ctx(dir)))).toHaveLength(1);
+    expect(large(detectSkills(skillCtx(dir)))).toHaveLength(1);
   });
 
   it('gives a CRLF checkout the same verdict as an LF one', () => {
     // 500 lines whose LF text sits at the token limit: the carriage returns must not tip it over.
     const line = 'x'.repeat((SKILL_BODY_MAX_TOKENS * 4) / SKILL_BODY_MAX_LINES - 1);
     const lf = `${line}\n`.repeat(SKILL_BODY_MAX_LINES);
-    expect(large(detectSkills(ctx(skillRepo(lf))))).toEqual([]);
+    expect(large(detectSkills(skillCtx(skillRepo(lf))))).toEqual([]);
     const crlf = makeTempRepo();
     cleanups.push(crlf);
     const head = '---\r\nname: demo\r\ndescription: Demo skill. Use when testing the size hint.\r\n---\r\n';
     writeFile(crlf, '.claude/skills/demo/SKILL.md', head + lf.replace(/\n/g, '\r\n'));
-    expect(large(detectSkills(ctx(crlf)))).toEqual([]);
+    expect(large(detectSkills(skillCtx(crlf)))).toEqual([]);
   });
 
   it('stays quiet at exactly the recommended line count, and does not count the frontmatter', () => {
     const dir = skillRepo('- a\n'.repeat(SKILL_BODY_MAX_LINES));
-    expect(large(detectSkills(ctx(dir)))).toEqual([]);
+    expect(large(detectSkills(skillCtx(dir)))).toEqual([]);
   });
 
   it('covers a skill in another tool directory', () => {
     const dir = skillRepo('- a\n'.repeat(SKILL_BODY_MAX_LINES + 1), '.gemini/skills/demo/SKILL.md');
-    expect(large(detectSkills(ctx(dir)))).toHaveLength(1);
+    expect(large(detectSkills(skillCtx(dir)))).toHaveLength(1);
   });
 });

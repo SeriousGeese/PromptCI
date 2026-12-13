@@ -119,6 +119,7 @@ into the GitHub release notes when you publish, then move them under that versio
   scanned files on the context (`onDemandFiles` and `files`, as `buildRepoContext` fills them). A
   hand-built context that lists skills in `aiConfig.skills` but carries no scanned files gets no
   skill findings.
+
 - **A file where a skills directory is expected no longer hides every skill.** When `.agents/skills`
   (or any other fixed skills directory) was a plain file, skill discovery failed as a whole and
   the scan reported no skills at all. That is the state of a repository that links
