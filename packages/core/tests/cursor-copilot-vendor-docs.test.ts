@@ -13,7 +13,7 @@ import { scan } from '../src/scan.js';
 import { detectMissingContext } from '../src/missing-context.js';
 import { UNSCORED_TAG } from '../src/health-score.js';
 import type { InstructionFile } from '../src/types.js';
-import { ctx, makeTempRepo, writeFile } from './ai-config-helpers.js';
+import { makeTempRepo, writeFile } from './ai-config-helpers.js';
 import * as fs from 'node:fs';
 
 const ex = (name: string): string =>
@@ -35,8 +35,8 @@ describe('cursor/copilot vendor-doc fixtures', () => {
     expect(manual[0]!.summary).toContain('@-mention');
   });
 
-  it('Copilot: *.py is current-directory only; no applyTo/description is info; plain .md is reported', () => {
-    const issues = detectCopilotInstructions(ctx(dir));
+  it('Copilot: *.py is current-directory only; no applyTo/description is info; plain .md is reported', async () => {
+    const issues = detectCopilotInstructions(await buildRepoContext({ repoPath: dir }));
     expect(issues.filter((i) => i.title.includes('matches no files'))).toHaveLength(1);
     const bare = issues.filter((i) => i.title.includes('no applyTo glob or description'));
     expect(bare).toHaveLength(1);
@@ -52,7 +52,7 @@ describe('cursor/copilot vendor-doc fixtures', () => {
   it('clean fixture stays clean', async () => {
     const clean = ex('fixture-cursor-copilot-docs-clean');
     expect(detectCursorRules(await buildRepoContext({ repoPath: clean }))).toEqual([]);
-    expect(detectCopilotInstructions(ctx(clean))).toEqual([]);
+    expect(detectCopilotInstructions(await buildRepoContext({ repoPath: clean }))).toEqual([]);
   });
 });
 
@@ -90,11 +90,11 @@ describe('a plain .md under .github/instructions/ is not a live Copilot instruct
     expect(issues.some((i) => i.title.toLowerCase().includes('copilot') && i.title.toLowerCase().includes('naming'))).toBe(true);
   });
 
-  it('skips README.md in that folder entirely', () => {
+  it('skips README.md in that folder entirely', async () => {
     const repo = makeTempRepo('promptci-198-');
     try {
       writeFile(repo, '.github/instructions/README.md', '# About these files');
-      expect(detectCopilotInstructions(ctx(repo))).toEqual([]);
+      expect(detectCopilotInstructions(await buildRepoContext({ repoPath: repo }))).toEqual([]);
     } finally {
       fs.rmSync(repo, { recursive: true, force: true });
     }

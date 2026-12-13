@@ -49,6 +49,25 @@ into the GitHub release notes when you publish, then move them under that versio
   Excluded and oversized agent files were skipped before and still are. No finding changes on the
   precision benchmark.
 
+- **The Copilot instructions check reads the files the scan read (#520).** The check for
+  `.github/instructions/**/*.instructions.md` (frontmatter, `applyTo` globs) used to read those
+  files from disk a second time, with its own rules for which ones. It now judges the scanned
+  files, like every other check. For almost every repository nothing changes; three cases do:
+  - A `.instructions.md` name that is a symlink to a file outside the scan patterns (say
+    `docs/rules/python.md`) was skipped. It is now judged as the text Copilot reads under that
+    name, so a dead `applyTo` glob or an unclosed frontmatter block in it is reported for the first
+    time. The same holds on a checkout without symlink support, where git writes the link as a
+    small file holding its target. A link to a file the scan already reads is still judged once,
+    under the real file. A link whose target is missing or outside the repository is not
+    judged, as before.
+  - A finding on such a linked name, and on a linked Copilot prompt, chat mode or agent file, now
+    ends its recommendation with where the text lives, since that is the file to edit.
+  - A file under `.github/instructions/` inside a directory named `bin`, `obj`, `Library` or `Temp`
+    is no longer judged. The scan ignores those directories everywhere, so no other check read it.
+
+  Finding ids and fingerprints are unchanged, and the precision benchmark reports the same findings
+  before and after.
+
 - **The load-model boundary test covers every detector (#441).** No change to scan results. For
   contributors: `load-model-boundary-410.test.ts` checked only the four detectors #410 moved onto
   the load model. It now reads the list of detectors from `detectors.ts`, framework packs included,

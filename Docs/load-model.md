@@ -250,7 +250,6 @@ until it is listed:
 
   | Module | What it reads itself | Follow-up |
   |---|---|---|
-  | `copilot-instructions-detector.ts` | `.github/instructions/*.instructions.md`, from disk by path; `aliasOf` | #520 |
   | `skills-detector.ts` | each `SKILL.md`, from disk by path | #520 |
   | `skill-supply-chain.ts` | every file in a skill bundle by byte range, `SKILL.md` too | #520 |
   | `dead-references.ts` | `realRelativePath`, for a link scanned under its own name | #411 |
