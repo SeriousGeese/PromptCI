@@ -20,6 +20,7 @@ import {
   BOILERPLATE_HEADINGS_TABLE,
   CI_SERVICE_SYNONYMS_TABLE,
   COMPETING_TECHNOLOGIES_TABLE,
+  CREDENTIAL_VENDOR_DOMAINS_TABLE,
   DATA_TABLES,
   DESTRUCTIVE_COMMANDS_TABLE,
   GENERIC_BARE_FILENAMES_TABLE,
@@ -142,6 +143,14 @@ describe('built-in data tables: shape', () => {
       const built = entry.tool === 'bun' ? BUN_BUILTINS : BUILTINS_BY_TOOL[entry.tool];
       expect([...built], entry.tool).toEqual(entry.commands);
     }
+  });
+
+  it('credential-vendor-domains holds upper-case `NAME_` prefixes, used once, and lower-case domains', () => {
+    const prefixes = CREDENTIAL_VENDOR_DOMAINS_TABLE.entries.flatMap((entry) => entry.prefixes);
+    expect(prefixes.filter((prefix) => !/^[A-Z][A-Z0-9_]*_$/.test(prefix))).toEqual([]);
+    expect(new Set(prefixes).size).toBe(prefixes.length);
+    const domains = CREDENTIAL_VENDOR_DOMAINS_TABLE.entries.flatMap((entry) => entry.domains);
+    expect(domains.filter((domain) => !/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(domain))).toEqual([]);
   });
 });
 
