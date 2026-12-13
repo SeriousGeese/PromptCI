@@ -76,6 +76,16 @@ into the GitHub release notes when you publish, then move them under that versio
   instruction files, and a `SKILL.md` the scan leaves out because it is over 500 KB or holds a NUL
   byte. That file is still scanned and reported, so padding a skill does not hide it.
 
+- **The skill checks judge the text the scan read (#520).** No change to scan results. The
+  structural skill checks (frontmatter, `name` and `description` hints, bundled-file references)
+  read each `SKILL.md` from disk a second time; they now use the text the scan already holds, so
+  they see the same text as every other check. Which skills are judged is unchanged: the scan's
+  `exclude`, the size cap and the rule that a linked `SKILL.md` is left out applied before and
+  still do. For `@promptci/core` callers: `detectSkills` (an internal export) now needs the
+  scanned files on the context (`onDemandFiles` and `files`, as `buildRepoContext` fills them). A
+  hand-built context that lists skills in `aiConfig.skills` but carries no scanned files gets no
+  skill findings.
+
 - **The load-model boundary test covers every detector (#441).** No change to scan results. For
   contributors: `load-model-boundary-410.test.ts` checked only the four detectors #410 moved onto
   the load model. It now reads the list of detectors from `detectors.ts`, framework packs included,

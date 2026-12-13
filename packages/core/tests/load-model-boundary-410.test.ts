@@ -47,6 +47,7 @@ const MIGRATED = [
   'prompt-cache.ts',
   'rule-activation-detector.ts',
   'security-pack.ts',
+  'skills-detector.ts',
   'stale-instructions.ts',
   'subagents-detector.ts',
   'vague-guidance.ts',
@@ -102,11 +103,6 @@ const KNOWN_GAPS: Record<string, Exception> = {
   'dead-references.ts': {
     allows: ['reads .realRelativePath'],
     reason: 'resolves references from the real directory of a link scanned under its own name (#411).',
-  },
-  // TODO(#520): judge the scanned SKILL.md files (context.onDemandFiles).
-  'skills-detector.ts': {
-    allows: ['uses readTextWithinRoot'],
-    reason: 'reads each SKILL.md from disk by path instead of the scanned skill files.',
   },
 };
 
