@@ -1,7 +1,8 @@
 /**
  * #520: the skills detector judges the SKILL.md text the scan read, not a second read from disk.
- * Which files it judges is unchanged (`aiConfig.skills`: every skill location, the scan's
- * `exclude`, the size cap, no link stubs), so these cases pin that the move changes no finding.
+ * Which files it judges came through unchanged (`aiConfig.skills`: every skill location, the
+ * scan's `exclude`, the size cap), so these cases pin that the move changed no finding. Since
+ * #529 a linked SKILL.md the scan read is judged too: skills-linked-529.test.ts.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -94,7 +95,7 @@ describe('which skills are judged is unchanged (#520)', () => {
     expect(detectSkills(context)).toEqual([]);
   });
 
-  it('a link stub named SKILL.md is not judged, as stub text or as its target', async () => {
+  it('a link stub named SKILL.md is judged as its target, never as stub text (#529)', async () => {
     const dir = repo();
     const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
     git('init', '-q');
@@ -108,16 +109,20 @@ describe('which skills are judged is unchanged (#520)', () => {
     const context = await ctx(dir);
     // Discovery leaves a stub out of the skill list, as it leaves out a link.
     expect(context.aiConfig.skills).toEqual([]);
-    expect(detectSkills(context)).toEqual([]);
+    const issues = detectSkills(context);
+    expect(judged(dir, issues)).toEqual([SKILL]);
+    expect(issues.map((i) => `${i.title} | ${i.evidence[0]}`)).toEqual(['Skill is missing YAML frontmatter | First line: # PDF']);
   });
 
-  it.skipIf(!canSymlink)('a symlinked SKILL.md is not judged either', async () => {
+  it.skipIf(!canSymlink)('a symlinked SKILL.md is judged under its own name (#529)', async () => {
     const dir = repo();
     writeFile(dir, 'docs/pdf-skill.md', NO_FRONTMATTER);
     expect(trySymlink('../../../docs/pdf-skill.md', path.join(dir, SKILL))).toBe(true);
     const context = await ctx(dir);
     expect(context.aiConfig.skills).toEqual([]);
-    expect(detectSkills(context)).toEqual([]);
+    const issues = detectSkills(context);
+    expect(judged(dir, issues)).toEqual([SKILL]);
+    expect(issues.map((i) => i.title)).toEqual(['Skill is missing YAML frontmatter']);
   });
 
   it('a full scan reports the same skill findings as the detector on its context', async () => {
