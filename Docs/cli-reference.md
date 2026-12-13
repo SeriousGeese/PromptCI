@@ -520,8 +520,10 @@ releases. The same files are attached to each GitHub release
   works in the repository; it adds to the built-in list:
 
   ```json
-  "json.schemaDownload.trustedDomains": ["https://promptci.seriousgeese.dev"]
+  "json.schemaDownload.trustedDomains": { "https://promptci.seriousgeese.dev/": true }
   ```
+
+  The value is an object, as shown. VS Code does not trust the address when it is written as a list.
 
 - `promptci init` writes the versioned `$schema` line into the config it creates. `promptci doctor`
   suggests the line for a config that has none.
