@@ -150,19 +150,56 @@ const LINE_CD_RE = /(?:^|[\s`(])(?:cd|pushd)\s+([^\s`;&|()]+)\s*$/;
 const DIR_FLAG_RE = /(?:^|\s)(?:--prefix|--cwd|--dir|-C)(?:\s+|=)([^\s`;&|()]+)/;
 
 /**
+ * A line split at `&&`, `||` and `;`, once per line: where each segment starts, and the target of
+ * the nearest `cd` in segments 0..k. Splitting the text before each mention afresh was quadratic
+ * on a long line of chained commands, the shape a hostile instruction file takes.
+ */
+interface LineSegments {
+  starts: number[];
+  cdThrough: (string | undefined)[];
+}
+
+function lineSegments(line: string): LineSegments {
+  const starts = [0];
+  const cdThrough: (string | undefined)[] = [];
+  const sep = /&&|\|\||;/g;
+  let nearest: string | undefined;
+  for (let m = sep.exec(line); m !== null; m = sep.exec(line)) {
+    nearest = LINE_CD_RE.exec(line.slice(starts[starts.length - 1], m.index))?.[1] ?? nearest;
+    cdThrough.push(nearest);
+    starts.push(m.index + m[0].length);
+  }
+  return { starts, cdThrough };
+}
+
+/**
  * The directory the command at [start, end) of `line` is placed in by its own line: a `cd <dir>`
  * chained before it, or a directory flag after it. `undefined` when the line places it nowhere;
  * `null` when it places it somewhere that cannot be known (`cd $DIR`, `cd ..` at the root).
  */
-function lineDirectory(line: string, start: number, end: number, fileDir: string, tree: RepoTree): string | null | undefined {
+function lineDirectory(
+  line: string,
+  segments: LineSegments,
+  start: number,
+  end: number,
+  fileDir: string,
+  tree: RepoTree,
+): string | null | undefined {
   const rest = /^[^\n`;|&]*/.exec(line.slice(end))![0];
   const flag = DIR_FLAG_RE.exec(rest);
   let target = flag?.[1];
   if (target === undefined) {
-    const segments = line.slice(0, start).split(/&&|\|\||;/);
-    // The command's own segment is the last, and starts with it; the nearest `cd` chained before it places it.
-    if (segments.length < 2 || segments[segments.length - 1]!.replace(/^[`$(\s]+/, '') !== '') return undefined;
-    for (let k = segments.length - 2; k >= 0 && target === undefined; k--) target = LINE_CD_RE.exec(segments[k]!)?.[1];
+    // The segment holding the command: the last one that starts at or before it.
+    let lo = 0;
+    let hi = segments.starts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (segments.starts[mid]! <= start) lo = mid;
+      else hi = mid - 1;
+    }
+    // The command starts its own segment; the nearest `cd` chained before it places it.
+    if (lo === 0 || !/^[`$(\s]*$/.test(line.slice(segments.starts[lo], start))) return undefined;
+    target = segments.cdThrough[lo - 1];
   }
   if (target === undefined) return undefined;
   const existing = resolveHintDirs([target], fileDir, tree);
@@ -210,6 +247,7 @@ export function placedPackageManagerHits(
     let lineOf: ((offset: number) => number) | undefined;
     let startOf: ((offset: number) => number) | undefined;
     const contexts = new Map<number, ReturnType<typeof directoryContext>>();
+    const segmentsByLine = new Map<number, LineSegments>();
     return hits.filter((hit) => {
       structure ??= lineStructure(content);
       lineOf ??= lineNumberIndex(content);
@@ -217,7 +255,9 @@ export function placedPackageManagerHits(
       const lineNo = lineOf(hit.index);
       const lineText = structure.lines[lineNo - 1] ?? '';
       const start = hit.index - startOf(hit.index);
-      const onLine = lineDirectory(lineText, start, start + hit.text.length, fileDir, tree);
+      let segments = segmentsByLine.get(lineNo);
+      if (!segments) segmentsByLine.set(lineNo, (segments = lineSegments(lineText)));
+      const onLine = lineDirectory(lineText, segments, start, start + hit.text.length, fileDir, tree);
       if (onLine === null) return false;
       let dc = contexts.get(lineNo);
       if (!dc) contexts.set(lineNo, (dc = directoryContext(structure, lineNo, hit.text, tree, fileDir)));
