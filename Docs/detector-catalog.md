@@ -67,7 +67,7 @@ Provenance for each detector's claims lives in [check-provenance.md](check-prove
 
 ## Checks
 
-One row per entry of the rule registry, `RULE_REGISTRY` in [`packages/core/src/rule-registry.ts`](../packages/core/src/rule-registry.ts) (157 checks), in registry order. It is the one source for these facts; this table is generated from it.
+One row per entry of the rule registry, `RULE_REGISTRY` in [`packages/core/src/rule-registry.ts`](../packages/core/src/rule-registry.ts) (158 checks), in registry order. It is the one source for these facts; this table is generated from it.
 
 - **Finding id**: the `id` a finding carries in the JSON report. `<hash>` is 12 hex digits that identify what the finding is about; `<key>` is readable text such as a custom rule's id. Where a detector hashes the specific check into the id, one row stands for every check that shares the shape.
 - **Default severity**: the severity every finding of the check has under default configuration, or `varies` when the check sets it per finding.
@@ -162,6 +162,7 @@ The `suppression` detector is the scan's own check of `promptci-ignore` annotati
 | `ai-config-skill-missing-description-<hash>` | Skill frontmatter has no `description` | `ai-config-skills` | `ai_config` | info | hint | `claude-code`, `codex` |
 | `ai-config-skill-empty-description-<hash>` | Skill `description` is too short to trigger reliably | `ai-config-skills` | `ai_config` | info | hint | `claude-code`, `codex` |
 | `ai-config-skill-dead-ref-<hash>` | Skill references a bundled file that may not exist | `ai-config-skills` | `ai_config` | warning | hint (cross-reference) | `claude-code`, `codex` |
+| `ai-config-skill-large-body-<hash>` | Skill body is larger than the Agent Skills specification recommends | `ai-config-skills` | `ai_config` | info | hint | `claude-code`, `codex` |
 | `ai-config-skill-overlap-<hash>` | Several skills share the same trigger description | `ai-config-skills` | `ai_config` | info | hint | `claude-code`, `codex` |
 | `skill-supply-chain-remote-exec-<hash>` | Skill may download and execute remote code | `skill-supply-chain` | `security` | varies | scored | `claude-code`, `codex` |
 | `skill-supply-chain-encoded-exec-<hash>` | Skill may decode and execute an encoded payload | `skill-supply-chain` | `security` | varies | scored | `claude-code`, `codex` |
