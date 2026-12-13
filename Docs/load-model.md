@@ -244,14 +244,18 @@ until it is listed:
 - `LEGITIMATE`: reads repository data that is not instruction text, with the lookups it is
   allowed and a one-line reason. These are custom-rules (its config file), dependency-staleness
   (manifests, tsconfig, Deno and pnpm workspace files), the hooks-settings and MCP checks (JSON
-  configuration) and the .NET, JVM, PHP, Ruby and Rust framework packs (their build manifests).
+  configuration), the .NET, JVM, PHP, Ruby and Rust framework packs (their build manifests) and
+  skill-supply-chain (the scripts, manifests and binaries bundled with a skill, by byte range
+  under its per-scan budget). Since #520 skill-supply-chain takes each `SKILL.md`'s text from the
+  scan. One case stays a direct read: a `SKILL.md` the scan refused, because it is over the size
+  cap or has a NUL byte. The check must still judge and report that file, since padding a skill
+  past the cap would otherwise hide it.
 - `KNOWN_GAPS`: reads instruction text, or a link field, outside the model. Each has a TODO
   naming its follow-up:
 
   | Module | What it reads itself | Follow-up |
   |---|---|---|
   | `skills-detector.ts` | each `SKILL.md`, from disk by path | #520 |
-  | `skill-supply-chain.ts` | every file in a skill bundle by byte range, `SKILL.md` too | #520 |
   | `dead-references.ts` | `realRelativePath`, for a link scanned under its own name | #411 |
 
   A scanned file is size-capped, filtered by `exclude` and read through link stubs, and a direct

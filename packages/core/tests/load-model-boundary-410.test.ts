@@ -84,6 +84,12 @@ const LEGITIMATE: Record<string, Exception> = {
     allows: ['uses readTextWithinRoot'],
     reason: 'reads MCP server JSON (`.mcp.json`): configuration, not instruction text.',
   },
+  'skill-supply-chain.ts': {
+    allows: ['imports node:fs'],
+    reason:
+      'reads the files bundled with a skill (scripts, manifests, binaries) by byte range under a per-scan budget; SKILL.md text is the scan\'s (#520), ' +
+      'except a SKILL.md the scan refused (over the size cap, or with a NUL byte), which is still read so it is judged and reported.',
+  },
 };
 
 /**
@@ -96,11 +102,6 @@ const KNOWN_GAPS: Record<string, Exception> = {
   'dead-references.ts': {
     allows: ['reads .realRelativePath'],
     reason: 'resolves references from the real directory of a link scanned under its own name (#411).',
-  },
-  // TODO(#520): take SKILL.md from the scan; the bundle walk itself can stay.
-  'skill-supply-chain.ts': {
-    allows: ['imports node:fs'],
-    reason: 'reads every file in a skill bundle by byte range under a per-scan budget (scripts and binaries, but SKILL.md too).',
   },
   // TODO(#520): judge the scanned SKILL.md files (context.onDemandFiles).
   'skills-detector.ts': {
