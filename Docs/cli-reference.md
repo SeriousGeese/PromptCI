@@ -919,7 +919,9 @@ health-score points, and is reported at `warning` or below. The
 They are the conflict, version-conflict and competing-technology checks, outdated content,
 command validity, dead references (in instruction files and in skills), a skill script that may
 not exist, the manifest checks (package manager, script, Node.js version, tooling), dependency
-staleness, generated-file headers, prose pointers, CI alignment, and the framework-pack checks
+staleness, a "do not edit" header on a human-maintained instruction file (`do-not-edit`; the
+generated-file header check `auto-gen-header` stays scored), prose pointers, CI alignment, and
+the framework-pack checks
 that compare a stated version or setting with the project's own. This holds for every command
 and for library callers.
 
