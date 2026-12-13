@@ -14,6 +14,22 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **The Cursor rule checks judge the rule files the scan read (#520).** The checks on
+  `.cursor/rules/**/*.mdc` (frontmatter, globs that match no files, manual-only rules) used to read
+  each rule from disk themselves. They now take the text the scan already holds, so they follow
+  the scan in two places where they did not before:
+  - A rule that is a symlink, or the small stub file a checkout without link support writes for
+    one, is judged on the rule it links to, under its own name. It was skipped before. If the link
+    points at another `.cursor/rules` rule, the text is judged once, on the real file.
+  - A rule below a directory the scan ignores but agent-configuration discovery did not
+    (`bin`, `obj`, `Library`, `Temp` under `.cursor/rules/`) is no longer judged, as it never was
+    by any other check.
+
+  `exclude`, `include`, the size cap and the binary check applied before and apply the same way.
+  Finding ids, wording and severities are unchanged, and no finding changes on the precision
+  benchmark. For contributors: `cursor-rules-detector.ts` moves from the known gaps to the migrated
+  list in `load-model-boundary-410.test.ts`.
+
 - **The load-model boundary test covers every detector (#441).** No change to scan results. For
   contributors: `load-model-boundary-410.test.ts` checked only the four detectors #410 moved onto
   the load model. It now reads the list of detectors from `detectors.ts`, framework packs included,

@@ -29,6 +29,7 @@ const MIGRATED = [
   'conflicts.ts',
   'context-bloat.ts',
   'cross-tool-parity.ts',
+  'cursor-rules-detector.ts',
   'duplicates.ts',
   'effective-context.ts',
   'framework-packs.ts',
@@ -93,11 +94,6 @@ const KNOWN_GAPS: Record<string, Exception> = {
   'copilot-instructions-detector.ts': {
     allows: ['reads .aliasOf', 'uses readTextWithinRoot'],
     reason: 'reads `.github/instructions/*.instructions.md` from disk by path, and skips aliases by reading `aliasOf`.',
-  },
-  // TODO(#520): judge the scanned `.mdc` rule files.
-  'cursor-rules-detector.ts': {
-    allows: ['uses readTextWithinRoot'],
-    reason: 'reads `.cursor/rules/*.mdc` from disk by path instead of the scanned rule files.',
   },
   // TODO(#411): owned by the repository-map epic; ask textSource for the directory the text was written from.
   'dead-references.ts': {

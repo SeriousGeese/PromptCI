@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { detectCursorRules } from '../src/cursor-rules-detector.js';
 import { detectCopilotInstructions } from '../src/copilot-instructions-detector.js';
+import { buildRepoContext } from '../src/repo-context.js';
 import { scan } from '../src/scan.js';
 import { detectMissingContext } from '../src/missing-context.js';
 import { UNSCORED_TAG } from '../src/health-score.js';
@@ -21,8 +22,9 @@ const ex = (name: string): string =>
 describe('cursor/copilot vendor-doc fixtures', () => {
   const dir = ex('fixture-cursor-copilot-docs');
 
-  it('Cursor: slashless glob is root-only, so it is reported; manual rule is info', () => {
-    const issues = detectCursorRules(ctx(dir));
+  it('Cursor: slashless glob is root-only, so it is reported; manual rule is info', async () => {
+    // The Cursor check judges the scanned rule files (#520), so it takes a scan's context.
+    const issues = detectCursorRules(await buildRepoContext({ repoPath: dir }));
     const dead = issues.filter((i) => i.title === 'Cursor rule glob matches no files');
     expect(dead).toHaveLength(1);
     expect(dead[0]!.summary).toContain('root-level only');
@@ -47,9 +49,9 @@ describe('cursor/copilot vendor-doc fixtures', () => {
     expect(issues.filter((i) => /plain.md$/.test(i.filePaths[0] ?? ''))).toHaveLength(1);
   });
 
-  it('clean fixture stays clean', () => {
+  it('clean fixture stays clean', async () => {
     const clean = ex('fixture-cursor-copilot-docs-clean');
-    expect(detectCursorRules(ctx(clean))).toEqual([]);
+    expect(detectCursorRules(await buildRepoContext({ repoPath: clean }))).toEqual([]);
     expect(detectCopilotInstructions(ctx(clean))).toEqual([]);
   });
 });

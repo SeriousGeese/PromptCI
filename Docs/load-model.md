@@ -250,7 +250,6 @@ until it is listed:
 
   | Module | What it reads itself | Follow-up |
   |---|---|---|
-  | `cursor-rules-detector.ts` | `.cursor/rules/*.mdc`, from disk by path | #520 |
   | `copilot-instructions-detector.ts` | `.github/instructions/*.instructions.md`, from disk by path; `aliasOf` | #520 |
   | `skills-detector.ts` | each `SKILL.md`, from disk by path | #520 |
   | `subagents-detector.ts` | `.claude/agents/*.md`, from disk by path | #520 |
