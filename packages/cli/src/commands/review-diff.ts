@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { scan, filterNewIssues, createBaseline, commitHookFilesPattern } from '@promptci/core';
 import type { IssueSeverity, PromptCiIssue } from '@promptci/core';
 import { loadConfig, type CliConfig } from '../config.js';
+import { resolveAsOf } from '../lib/as-of.js';
 import { meetsThreshold } from '../summary.js';
 import { checkBrokenReferences, brokenReferencesFailed } from './review-diff-gate.js';
 import type { BrokenReferenceCheck } from './review-diff-gate.js';
@@ -51,6 +52,8 @@ export type ReviewDiffOptions = {
   githubAnnotations?: boolean;
   /** #468: append a Markdown job summary to the file named by GITHUB_STEP_SUMMARY. */
   githubSummary?: boolean;
+  /** List cross-reference hints instead of setting them aside (overrides the `crossReferenceHints` config key). */
+  crossReferenceHints?: boolean;
 };
 
 /**
@@ -303,8 +306,9 @@ export async function runReviewDiff(options: ReviewDiffOptions): Promise<void> {
       targetModel: config.targetModel,
       vagueGuidanceSeverity: config.vagueGuidanceSeverity,
       actionPinning: config.actionPinning,
+      hideCrossReferenceHints: !(options.crossReferenceHints ?? config.crossReferenceHints ?? false),
       checks: config.checks,
-      asOf: config.asOf,
+      asOf: config.asOf ?? resolveAsOf(),
       dataTables: config.dataTables,
     };
 
@@ -428,6 +432,10 @@ export async function runReviewDiff(options: ReviewDiffOptions): Promise<void> {
       console.log(`Health Score:  ${baseScore} -> ${currentScore} (${scoreColor}${scoreDelta >= 0 ? '+' : ''}${scoreDelta}\x1b[0m points)`);
       console.log(`New Issues:    ${newIssues.length}`);
       console.log(`Resolved:      ${resolvedIssues.length}`);
+      const hiddenCount = currentReport.hiddenHints?.length ?? 0;
+      if (hiddenCount > 0) {
+        console.log(`Hidden:        ${hiddenCount} cross-reference hint${hiddenCount === 1 ? '' : 's'}, not compared (--cross-reference-hints compares ${hiddenCount === 1 ? 'it' : 'them'})`);
+      }
 
       if (newIssues.length > 0) {
         console.log('\n[+] New Issues:');

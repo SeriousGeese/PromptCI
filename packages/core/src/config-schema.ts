@@ -245,6 +245,12 @@ function configProperties(): Record<string, JsonSchema> {
       description: 'The older key for the opt-in `action-pin` check: true runs it.',
       type: 'boolean',
     },
+    crossReferenceHints: {
+      description:
+        'true lists the hints that compare a path, command, version or tool named in the instructions with the repository. ' +
+        'By default `promptci scan` and `promptci review-diff` set them aside and report only their count.',
+      type: 'boolean',
+    },
     checks: checksSchema(),
     // #464: built from the table shapes `parseDataTableExtensions` checks entries against.
     dataTables: dataTablesConfigSchema(),

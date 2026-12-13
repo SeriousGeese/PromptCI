@@ -3,6 +3,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { scan } from '@promptci/core';
 import { loadConfig } from '../config.js';
+import { resolveAsOf } from '../lib/as-of.js';
 import { checkDirectory, errorDetail, isMissingPathError } from '../lib/directory.js';
 import { BADGE_LABEL, badgeMarkdown, buildBadge, gitignoreException } from '../badge.js';
 import type { ShieldsBadge } from '../badge.js';
@@ -112,7 +113,7 @@ async function scoreFromScan(resolvedPath: string): Promise<BadgeReport> {
     vagueGuidanceSeverity: config.vagueGuidanceSeverity,
     actionPinning: config.actionPinning,
     checks: config.checks,
-    asOf: config.asOf,
+    asOf: config.asOf ?? resolveAsOf(),
     dataTables: config.dataTables,
   });
   return {

@@ -8,11 +8,12 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { detectCursorRules } from '../src/cursor-rules-detector.js';
 import { detectCopilotInstructions } from '../src/copilot-instructions-detector.js';
+import { buildRepoContext } from '../src/repo-context.js';
 import { scan } from '../src/scan.js';
 import { detectMissingContext } from '../src/missing-context.js';
 import { UNSCORED_TAG } from '../src/health-score.js';
 import type { InstructionFile } from '../src/types.js';
-import { ctx, makeTempRepo, writeFile } from './ai-config-helpers.js';
+import { makeTempRepo, writeFile } from './ai-config-helpers.js';
 import * as fs from 'node:fs';
 
 const ex = (name: string): string =>
@@ -21,8 +22,9 @@ const ex = (name: string): string =>
 describe('cursor/copilot vendor-doc fixtures', () => {
   const dir = ex('fixture-cursor-copilot-docs');
 
-  it('Cursor: slashless glob is root-only, so it is reported; manual rule is info', () => {
-    const issues = detectCursorRules(ctx(dir));
+  it('Cursor: slashless glob is root-only, so it is reported; manual rule is info', async () => {
+    // The Cursor check judges the scanned rule files (#520), so it takes a scan's context.
+    const issues = detectCursorRules(await buildRepoContext({ repoPath: dir }));
     const dead = issues.filter((i) => i.title === 'Cursor rule glob matches no files');
     expect(dead).toHaveLength(1);
     expect(dead[0]!.summary).toContain('root-level only');
@@ -33,8 +35,8 @@ describe('cursor/copilot vendor-doc fixtures', () => {
     expect(manual[0]!.summary).toContain('@-mention');
   });
 
-  it('Copilot: *.py is current-directory only; no applyTo/description is info; plain .md is reported', () => {
-    const issues = detectCopilotInstructions(ctx(dir));
+  it('Copilot: *.py is current-directory only; no applyTo/description is info; plain .md is reported', async () => {
+    const issues = detectCopilotInstructions(await buildRepoContext({ repoPath: dir }));
     expect(issues.filter((i) => i.title.includes('matches no files'))).toHaveLength(1);
     const bare = issues.filter((i) => i.title.includes('no applyTo glob or description'));
     expect(bare).toHaveLength(1);
@@ -47,10 +49,10 @@ describe('cursor/copilot vendor-doc fixtures', () => {
     expect(issues.filter((i) => /plain.md$/.test(i.filePaths[0] ?? ''))).toHaveLength(1);
   });
 
-  it('clean fixture stays clean', () => {
+  it('clean fixture stays clean', async () => {
     const clean = ex('fixture-cursor-copilot-docs-clean');
-    expect(detectCursorRules(ctx(clean))).toEqual([]);
-    expect(detectCopilotInstructions(ctx(clean))).toEqual([]);
+    expect(detectCursorRules(await buildRepoContext({ repoPath: clean }))).toEqual([]);
+    expect(detectCopilotInstructions(await buildRepoContext({ repoPath: clean }))).toEqual([]);
   });
 });
 
@@ -88,11 +90,11 @@ describe('a plain .md under .github/instructions/ is not a live Copilot instruct
     expect(issues.some((i) => i.title.toLowerCase().includes('copilot') && i.title.toLowerCase().includes('naming'))).toBe(true);
   });
 
-  it('skips README.md in that folder entirely', () => {
+  it('skips README.md in that folder entirely', async () => {
     const repo = makeTempRepo('promptci-198-');
     try {
       writeFile(repo, '.github/instructions/README.md', '# About these files');
-      expect(detectCopilotInstructions(ctx(repo))).toEqual([]);
+      expect(detectCopilotInstructions(await buildRepoContext({ repoPath: repo }))).toEqual([]);
     } finally {
       fs.rmSync(repo, { recursive: true, force: true });
     }

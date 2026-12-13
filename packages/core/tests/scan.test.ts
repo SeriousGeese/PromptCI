@@ -33,7 +33,7 @@ describe('scan pipeline', () => {
     vi.mocked(detectors.runDetectors).mockReturnValue(mockIssues as unknown as PromptCiIssue[]);
     vi.mocked(suppression.parseSuppressions).mockReturnValue(mockAnnotations as unknown as suppression.SuppressionAnnotation[]);
     vi.mocked(suppression.buildValidationIssues).mockReturnValue(mockValidationIssues as unknown as PromptCiIssue[]);
-    vi.mocked(suppression.applySuppressions).mockReturnValue({
+    vi.mocked(suppression.resolveSuppressions).mockReturnValue({
       active: mockActiveIssues,
       suppressed: mockSuppressedIssues,
     } as unknown as suppression.SuppressionsApplied);
@@ -64,7 +64,7 @@ describe('scan pipeline', () => {
     vi.mocked(detectors.runDetectors).mockReturnValue([]);
     vi.mocked(suppression.parseSuppressions).mockReturnValue([]);
     vi.mocked(suppression.buildValidationIssues).mockReturnValue([]);
-    vi.mocked(suppression.applySuppressions).mockReturnValue({ active: [], suppressed: [] } as unknown as suppression.SuppressionsApplied);
+    vi.mocked(suppression.resolveSuppressions).mockReturnValue({ active: [], suppressed: [] } as unknown as suppression.SuppressionsApplied);
     vi.mocked(healthScore.computeHealthScore).mockReturnValue(100);
     vi.mocked(healthScore.selectTopFixes).mockReturnValue([]);
 

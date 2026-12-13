@@ -10,6 +10,9 @@ export { detectAgentPractices, MISSING_PRACTICES_ISSUE_ID } from './agent-practi
 export { detectCrossToolParity } from './cross-tool-parity.js';
 export { parseSuppressions, buildValidationIssues, applySuppressions, formatFileFindingSuppression } from './suppression.js';
 export type { SuppressionAnnotation } from './suppression.js';
+// #493: end dates on inline ignores, judged against the scan date the caller passes.
+export { resolveSuppressions, ignoreNotes, UNDATED_SECURITY_IGNORE_CUTOVER } from './suppression.js';
+export type { SuppressionOptions } from './suppression.js';
 export { computeHealthScore, selectTopFixes, isScored, UNSCORED_TAG, NO_CHANGE_TAG } from './health-score.js';
 export { generateMarkdownReport, generateJsonReport, writeReport, readHistoryIndex, archiveExistingReport, historyIndexPath, scoreLabel } from './report.js';
 export type { WriteReportOptions, HistoryEntry } from './report.js';
@@ -53,7 +56,7 @@ export { analyzeContext } from './context-analysis.js';
 export type { ContextAnalysis } from './context-analysis.js';
 export { scan } from './scan.js';
 export { ADDRESSABLE_CATEGORIES, estimateTokens, annotateIssueTokens, computeAddressableTokens } from './token-estimates.js';
-export { computeFingerprint, earlierFingerprints, measurementFingerprint, createBaseline, filterNewIssues, assertValidBaseline, legacyFingerprint } from './baseline.js';
+export { computeFingerprint, earlierFingerprints, measurementFingerprint, lineStableFingerprints, createBaseline, filterNewIssues, assertValidBaseline, legacyFingerprint } from './baseline.js';
 export { applyFixRecipe, resolveSafePath, isRepairable, isOptInRecipe, isScriptRenameRecipe, isOptInMigration, isKnownFileMigration, requiresOptIn, planMirrorImport } from './fix-engine.js';
 export type { MirrorImportPlan } from './fix-engine.js';
 export { subsetImportCaveat } from './mirror-import.js';
@@ -140,7 +143,7 @@ export * from './provenance/index.js';
 // #459: the rule registry, the one source for each check's id, detector, categories,
 // default severity, scoring and agents.
 export { RULE_REGISTRY, SUPPRESSION_DETECTOR_ID, findRule, matchingRules, rulesForDetector } from './rule-registry.js';
-export type { RuleEntry, RuleIdForm, RuleScoring } from './rule-registry.js';
+export type { RuleEntry, RuleEvidence, RuleIdForm, RuleScoring } from './rule-registry.js';
 export { parseCheckOverrides, suggestCheckId, applyCheckOverrides, resolveChecks, summarizeChecks, isActionPinEnabled } from './check-overrides.js';
 export type { CheckState, ResolvedCheck, ResolveChecksInput } from './check-overrides.js';
 // #491: time-boxed deferral of a check, judged against a scan date the caller passes.
@@ -153,6 +156,7 @@ export {
   splitDeferredFindings,
   deferralNotes,
   formatDaysLeft,
+  daysUntil,
 } from './check-overrides.js';
 export type { DeferralState } from './check-overrides.js';
 // #464: add-only user entries for the built-in data tables. The table shapes stay internal to the module.

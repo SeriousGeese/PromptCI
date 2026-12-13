@@ -9,7 +9,7 @@ import { buildLoadModel, largestContext } from './load-model.js';
 import { buildEffectiveContext } from './effective-context.js';
 import type { RepoContext } from './repo-context.js';
 import { runDetectors } from './detectors.js';
-import { parseSuppressions, buildValidationIssues, applySuppressions, blankFileFindingSuppressions } from './suppression.js';
+import { parseSuppressions, buildValidationIssues, resolveSuppressions, blankFileFindingSuppressions } from './suppression.js';
 import { parseSections } from './scanner.js';
 import type { SuppressionAnnotation } from './suppression.js';
 import { computeHealthScore, selectTopFixes } from './health-score.js';
@@ -26,6 +26,8 @@ import {
   splitDeferredFindings,
   summarizeChecks,
 } from './check-overrides.js';
+import { applyEvidencePolicy, isCrossReferenceHint } from './evidence-policy.js';
+import { findRule } from './rule-registry.js';
 import { parseDataTableExtensions } from './data-table-extensions.js';
 import type { InstructionFile, PromptCiIssue, ScanInput, ScanReport } from './types.js';
 
@@ -56,22 +58,20 @@ function applyScanSuppressions(
   issues: PromptCiIssue[],
   annotations: SuppressionAnnotation[],
   context: RepoContext,
-): { active: PromptCiIssue[]; suppressed: PromptCiIssue[] } {
+  asOf: string | undefined,
+): ReturnType<typeof resolveSuppressions> {
   // Tolerates hand-built contexts (older shapes, test doubles) without these lists.
   const skillDirs = (context.aiConfig?.allSkills ?? context.aiConfig?.skills ?? [])
     .map((skillMd) => path.dirname(path.resolve(context.repoRoot, skillMd)) + path.sep);
-  const outsideSkills = annotations.filter(
-    (ann) => !skillDirs.some((dir) => path.resolve(ann.filePath).startsWith(dir)),
+  const outsideSkills = new Set(
+    annotations.filter((ann) => !skillDirs.some((dir) => path.resolve(ann.filePath).startsWith(dir))),
   );
   const isSupplyChain = (issue: PromptCiIssue) => issue.tags?.[0] === SKILL_SUPPLY_CHAIN_TAG;
-  const regular = applySuppressions(issues.filter((i) => !isSupplyChain(i)), annotations);
-  const supplyChain = applySuppressions(issues.filter(isSupplyChain), outsideSkills);
-  const suppressedSet = new Set([...regular.suppressed, ...supplyChain.suppressed]);
-  // Keep detector order in both lists.
-  return {
-    active: issues.filter((i) => !suppressedSet.has(i)),
-    suppressed: issues.filter((i) => suppressedSet.has(i)),
-  };
+  // #493: one pass, so the end-date report (`ignores`) sees the carve-out too. Detector order is kept.
+  return resolveSuppressions(issues, annotations, {
+    asOf,
+    allows: (issue, ann) => !isSupplyChain(issue) || outsideSkills.has(ann),
+  });
 }
 
 /** The agents the load model found, or none for a hand-built context with no model. */
@@ -110,7 +110,9 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
   // demoted to drift) and read a suppression reason as guidance.
   const masked = files.some((f, i) => f !== context.files[i]) || (aliasFiles ?? []).some((f, i) => f !== context.aliasFiles![i]);
   const loadModel = masked && context.loadModel ? buildLoadModel(files, aliasFiles ?? [], context.loadExtras ?? {}) : context.loadModel;
-  const issues = runDetectors({ ...context, files, aliasFiles, loadModel }, context);
+  // Cross-reference checks are hints, and a finding only in documents no agent loads is not reported
+  // (evidence-policy.ts). Before per-check config, suppression, the baseline and the score, so all see the same findings.
+  const issues = applyEvidencePolicy(runDetectors({ ...context, files, aliasFiles, loadModel }, context), context);
 
   // On-demand skill/agent bodies are held out of context.files so the prose
   // detectors skip them, but they still appear in the report inventory and can
@@ -129,8 +131,17 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
   // them under `checks.deferred`.
   const { issues: reportable, deferred: deferredRaw } = splitDeferredFindings(allIssues, checks, input.asOf);
   const deferred = annotateIssueTokens(deferredRaw, allScannedFiles, context.aliasFiles);
-  const { active: activeRaw, suppressed: suppressedRaw } = applyScanSuppressions(reportable, annotations, context);
-  const active = annotateIssueTokens(activeRaw, allScannedFiles, context.aliasFiles);
+  const { active: activeRaw, suppressed: suppressedRaw, ignores } = applyScanSuppressions(reportable, annotations, context, input.asOf);
+  const activeAll = annotateIssueTokens(activeRaw, allScannedFiles, context.aliasFiles);
+  // Cross-reference hints are set aside on request: out of the findings, the top fixes and the baseline split.
+  // One whose check `checks` gives a severity stays: the repository asked for it.
+  const isHidden = (issue: PromptCiIssue): boolean => {
+    if (!input.hideCrossReferenceHints || !isCrossReferenceHint(issue)) return false;
+    const setting = checks?.[findRule(issue.id)!.id];
+    return setting === undefined || setting === 'off' || setting.severity === undefined;
+  };
+  const hiddenHints = activeAll.filter(isHidden);
+  const active = hiddenHints.length > 0 ? activeAll.filter((issue) => !isHidden(issue)) : activeAll;
   const suppressed = annotateIssueTokens(suppressedRaw, allScannedFiles, context.aliasFiles);
 
   const healthScore = computeHealthScore(active);
@@ -151,7 +162,8 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
     // headline: Codex may load only the start of the file that crosses its
     // 32 KiB limit, while a flagged section is counted whole.
     estimatedAddressableTokens: Math.min(
-      computeAddressableTokens(active, headlineFiles(context), context.aliasFiles),
+      // Over every active finding, hidden hints included: a display option does not change a metric.
+      computeAddressableTokens(activeAll, headlineFiles(context), context.aliasFiles),
       context.metrics.estimatedInstructionTokens,
     ),
   };
@@ -200,5 +212,8 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
     newIssues,
     baselinedIssues,
     suppressedIssues: suppressed.length > 0 ? suppressed : undefined,
+    ...(hiddenHints.length > 0 ? { hiddenHints } : {}),
+    // #493: what the end dates of inline ignores did. Absent when there is nothing to say.
+    ...(ignores ? { ignores } : {}),
   };
 }

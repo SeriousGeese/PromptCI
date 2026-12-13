@@ -24,6 +24,7 @@ import { hasExactCase } from './exact-case.js';
 import { createGitSymlinkOracle, readLinkStub } from './git-symlinks.js';
 import type { GitSymlinkOracle } from './git-symlinks.js';
 import type { PromptCiIssue, ScanInput } from './types.js';
+import { lineStableFingerprints } from './baseline.js';
 import {
   SKILL_GLOBS,
   DISCOVERY_IGNORE_DIRS,
@@ -104,6 +105,12 @@ export function listFiles(repoRoot: string, patterns: string[], ignore: string[]
       dot: true,
       onlyFiles: true,
       followSymbolicLinks: false,
+      // A FILE where a pattern's fixed prefix expects a directory makes fast-glob
+      // throw ENOTDIR for the whole call, and the catch below would then drop
+      // every pattern's matches. `.agents/skills` is such a file on a checkout
+      // without symlink support, when the repository links it to a shared
+      // `skills/` folder: one stub hid every skill in the repository.
+      suppressErrors: true,
       ignore,
     });
   } catch {
@@ -147,6 +154,7 @@ export type AiConfigFiles = {
   /**
    * Agent Skills audited structurally by the skills detector, in every
    * supported skill location: `.claude/**\/SKILL.md`, `.agents/skills/**`,
+   * each tool's own skills directory (discovery.ts `SKILL_GLOBS`),
    * plugin `skills/*` and marketplace `plugins/*\/skills/*`. Subject to the
    * size/binary guards.
    */
@@ -861,6 +869,12 @@ export function parseFrontmatter(content: string): Frontmatter {
     if (Object.prototype.hasOwnProperty.call(result.data, key)) {
       result.errors.push(`Duplicate frontmatter key "${key}" (line ${i + 1})`);
     } else {
+      // #507: assigning to `__proto__` would set the object's prototype instead of a key.
+      if (key === '__proto__') {
+        for (const table of [result.data, result.keyLines]) {
+          Object.defineProperty(table, key, { value: undefined, writable: true, enumerable: true, configurable: true });
+        }
+      }
       result.keyLines[key] = i + 1; // first occurrence
     }
 
@@ -980,6 +994,9 @@ export function frontmatterStructureIssues(
       filePaths: [filePath],
       locations: [{ filePath, startLine: 1, endLine: 1 }],
       evidence: [`First line: ${content.split(/\r?\n/)[0]?.slice(0, 60) ?? '(empty)'}`],
+      // #504: the evidence quotes line 1, so a line added above it changed the fingerprint.
+      // Identity is the surface and the file: a file has no frontmatter block once.
+      ...lineStableFingerprints()(`ai-config-${surface.idPrefix}-no-frontmatter`, [filePath.replace(/\\/g, '/')], []),
       recommendation: surface.recommendation,
       confidence: surface.noFrontmatterConfidence ?? 0.85,
     })];
@@ -1001,6 +1018,10 @@ export function frontmatterStructureIssues(
     }));
   }
 
+  // #504: each parse error states its frontmatter line ("line 4", "on line 5"). Identity is the
+  // surface, the file and the error without those numbers; two errors that then read the same
+  // (the same bad line twice) are numbered apart.
+  const stableKey = lineStableFingerprints();
   for (const err of fm.errors) {
     // BUG-007: surface a clear, user-facing finding that names the offending
     // key and points at the offending line, rather than a generic "structural
@@ -1022,6 +1043,7 @@ export function frontmatterStructureIssues(
       filePaths: [filePath],
       locations: [{ filePath, startLine: anchorLine, endLine: anchorLine }],
       evidence: [err],
+      ...stableKey(`ai-config-${surface.idPrefix}-fm-error`, [filePath.replace(/\\/g, '/')], [err.replace(/\bline \d+\b/g, 'line')]),
       recommendation:
         'Fix the frontmatter so it is valid YAML with flat, unique keys. ' +
         'Nested maps are not supported — flatten the offending key or move it into the body.',

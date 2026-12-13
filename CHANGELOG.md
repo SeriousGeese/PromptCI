@@ -24,6 +24,226 @@ into the GitHub release notes when you publish, then move them under that versio
   variable or built URL, a loopback or private host, and `.env.example`, `.env.sample` and
   `.env.template` stay quiet.
 
+- **Cross-reference checks are hints, and `scan` sets them aside by default.** A cross-reference
+  check reads the instructions as a claim about the repository (a path, a command, a version, a
+  package, a tool) and compares it with the files. On the 24 repositories the precision benchmark
+  holds out, the scored findings of these checks were right 13% of the time or less; checks that
+  measure the files themselves were right 82% or more. Three changes follow. Health scores can
+  rise, and a `--fail-on` gate can stop failing.
+  - **Hints, not scored findings.** The manifest checks (package manager, script, Node.js version,
+    tooling), `version-conflict`, `competing-tech`, `ci-align`, `do-not-edit`, the dependency
+    staleness checks, a skill script that may not exist, and ten framework-pack checks that compare
+    a stated version or setting with the project's own now carry the `unscored` tag and are
+    reported at `warning` or below, like dead references and command validity since #395. The rule
+    registry marks each such check with `evidenceType: 'cross-reference'`, and
+    [the catalog](Docs/detector-catalog.md) shows them as `hint (cross-reference)`. This applies
+    to every command and to `@promptci/core` callers.
+  - **Set aside by default in the CLI.** `promptci scan` and `promptci review-diff` no longer list
+    cross-reference hints. That includes the checks that were hints already: conflicts, dead
+    references, command validity, outdated content and prose pointers. `scan` gives their count
+    in its summary and Markdown report and lists them in the JSON report under the new
+    `hiddenHints` key; `review-diff` prints the count and does not compare them. They are out of
+    `issues`, the top fixes, SARIF, the GitHub annotations and the `--fail-on` gates.
+    `--update-baseline` still records them. Pass `--cross-reference-hints`, or set
+    `"crossReferenceHints": true` in `.promptci/config.json`, to list them as before. A check
+    given a severity in `checks` is never set aside. `score`, `badge`, `fix` and the MCP server
+    set nothing aside. For `@promptci/core` callers nothing is hidden unless `scan()` is passed
+    the new `hideCrossReferenceHints: true`.
+  - **Reference documents no agent loads.** A finding that sits only in a `README.md`,
+    `CONTRIBUTING.md` or similar file that no instruction file imports is no longer reported.
+    Security findings, findings of custom rules, the note on a large reference document, and
+    repositories with no agent-loaded instruction file are unaffected. This applies to every
+    command and to `@promptci/core` callers.
+
+  New in `@promptci/core`: the `RuleEvidence` type, `RuleEntry.evidenceType`,
+  `ScanInput.hideCrossReferenceHints` and `ScanReport.hiddenHints`. See
+  [Cross-reference hints](Docs/cli-reference.md#cross-reference-hints).
+- **The Cursor rule checks judge the rule files the scan read (#520).** The checks on
+  `.cursor/rules/**/*.mdc` (frontmatter, globs that match no files, manual-only rules) used to read
+  each rule from disk themselves. They now take the text the scan already holds, so they follow
+  the scan in two places where they did not before:
+  - A rule that is a symlink, or the small stub file a checkout without link support writes for
+    one, is judged on the rule it links to, under its own name. It was skipped before. If the link
+    points at another `.cursor/rules` rule, the text is judged once, on the real file.
+  - A rule below a directory the scan ignores but agent-configuration discovery did not
+    (`bin`, `obj`, `Library`, `Temp` under `.cursor/rules/`) is no longer judged, as it never was
+    by any other check.
+
+  `exclude`, `include`, the size cap and the binary check applied before and apply the same way.
+  Finding ids, wording and severities are unchanged, and no finding changes on the precision
+  benchmark. For contributors: `cursor-rules-detector.ts` moves from the known gaps to the migrated
+  list in `load-model-boundary-410.test.ts`.
+
+- **The subagent check judges the agent files the scan read (#520).** The checks on
+  `.claude/agents/*.md` (frontmatter, `model`, `tools`, near-identical prompts) used to list and
+  read those files themselves. They now judge the scanned files, so they see the same text as
+  every other check. For a repository whose agent files are plain files under the root
+  `.claude/agents/`, nothing changes: same findings, same ids. What changes:
+  - A symlinked agent file (`.claude/agents/reviewer.md -> ../../shared/agents/reviewer.md`) was
+    skipped. It is now judged as the file it points at, and findings name the link. The same holds
+    on a checkout without link support, where the link is a small file holding its target.
+  - A second name for an agent file already scanned is judged once, under the real file's name,
+    and is never reported as a copy of itself.
+  - An agent file under a directory the scan ignores but agent discovery did not (`bin`, `obj`,
+    `Library`, `Temp`, for example `.claude/agents/bin/x.md`) is no longer judged, as it was
+    already absent from the report's file list.
+  - With an `include` that reaches them, a package's own agents (`packages/api/.claude/agents/*.md`)
+    are judged too; the report already listed them as agent files.
+
+  Excluded and oversized agent files were skipped before and still are. No finding changes on the
+  precision benchmark.
+
+- **The Copilot instructions check reads the files the scan read (#520).** The check for
+  `.github/instructions/**/*.instructions.md` (frontmatter, `applyTo` globs) used to read those
+  files from disk a second time, with its own rules for which ones. It now judges the scanned
+  files, like every other check. For almost every repository nothing changes; three cases do:
+  - A `.instructions.md` name that is a symlink to a file outside the scan patterns (say
+    `docs/rules/python.md`) was skipped. It is now judged as the text Copilot reads under that
+    name, so a dead `applyTo` glob or an unclosed frontmatter block in it is reported for the first
+    time. The same holds on a checkout without symlink support, where git writes the link as a
+    small file holding its target. A link to a file the scan already reads is still judged once,
+    under the real file. A link whose target is missing or outside the repository is not
+    judged, as before.
+  - A finding on such a linked name, and on a linked Copilot prompt, chat mode or agent file, now
+    ends its recommendation with where the text lives, since that is the file to edit.
+  - A file under `.github/instructions/` inside a directory named `bin`, `obj`, `Library` or `Temp`
+    is no longer judged. The scan ignores those directories everywhere, so no other check read it.
+
+  Finding ids and fingerprints are unchanged, and the precision benchmark reports the same findings
+  before and after.
+
+- **The skill supply-chain check reads `SKILL.md` text from the scan (#520).** No change to scan
+  results: the findings and their ids are the same on the labelled benchmark sets and on the
+  fixtures. The check used to open each `SKILL.md` itself. It now judges the text the scan already
+  holds for it, as the other checks do, and charges it to the same per-scan budget. Two things it
+  still reads itself: the scripts, manifests and other files bundled with a skill, which are not
+  instruction files, and a `SKILL.md` the scan leaves out because it is over 500 KB or holds a NUL
+  byte. That file is still scanned and reported, so padding a skill does not hide it.
+
+- **The skill checks judge the text the scan read (#520).** No change to scan results. The
+  structural skill checks (frontmatter, `name` and `description` hints, bundled-file references)
+  read each `SKILL.md` from disk a second time; they now use the text the scan already holds, so
+  they see the same text as every other check. Which skills are judged is unchanged: the scan's
+  `exclude`, the size cap and the rule that a linked `SKILL.md` is left out applied before and
+  still do. For `@promptci/core` callers: `detectSkills` (an internal export) now needs the
+  scanned files on the context (`onDemandFiles` and `files`, as `buildRepoContext` fills them). A
+  hand-built context that lists skills in `aiConfig.skills` but carries no scanned files gets no
+  skill findings.
+
+- **A file where a skills directory is expected no longer hides every skill.** When `.agents/skills`
+  (or any other fixed skills directory) was a plain file, skill discovery failed as a whole and
+  the scan reported no skills at all. That is the state of a repository that links
+  `.agents/skills` to a shared `skills/` folder, on a checkout without symlink support (git's
+  default on Windows). The other skills are now found; the link file itself is still not read.
+
+- **Skills in each tool's own directory are read.** Skill discovery now also covers
+  `.gemini/skills/`, `.cline/skills/`, `.cursor/skills/`, `.codex/skills/` and `.opencode/skills/`
+  at the repository root, the project skill locations the Gemini CLI, Cline, Cursor and OpenCode
+  documentation names. Skills there get the frontmatter, description, bundled-file and
+  supply-chain checks, so a repository that uses them may report new findings. Descriptions of
+  `.gemini/skills` skills now count toward Gemini CLI's always-loaded listing, as the load model
+  already described, so a Gemini CLI context total may rise; descriptions in the other four
+  directories are not yet counted toward any agent's listing. The commit-hook `files:` pattern in
+  `.pre-commit-hooks.yaml` now includes all five.
+
+- **New hint: a skill body over the recommended size (`ai-config-skill-large-body`).** A SKILL.md
+  whose body is over about 5,000 tokens or 500 lines, the two sizes the Agent Skills specification
+  recommends staying under, is reported as an unscored info hint that suggests moving reference
+  material into linked files. Fixtures: `examples/fixture-skill-large-body` and its clean twin.
+
+- **The load-model boundary test covers every detector (#441).** No change to scan results. For
+  contributors: `load-model-boundary-410.test.ts` checked only the four detectors #410 moved onto
+  the load model. It now reads the list of detectors from `detectors.ts`, framework packs included,
+  and a detector that reads files or link fields itself must be listed with the reason. Six checks
+  still read instruction text or a link field themselves (Cursor rules, Copilot instructions,
+  skills, subagents, skill supply-chain and dead references); [Docs/load-model.md](Docs/load-model.md#keeping-checks-on-the-model)
+  lists them with their follow-ups. A new detector module fails the test until it is listed.
+
+- **Working rules said in other words are recognised (#403).** The agent-practice checks now read
+  two more families of wording:
+  - Scope control that names the scope: "Keep scope small", "keep the scope of each PR narrow",
+    "stay within the scope of the task", "don't expand the scope", "avoid scope creep".
+  - A verification loop said without "run": a result checked before a hand-off ("Verify that the
+    tests pass before committing", "make sure lint is clean before you open a pull request") or a
+    check that has to pass before one ("All tests must pass before pushing"). The line, or the list
+    under it, must name a check (lint, tests, format, typecheck, build).
+
+  A tool file such as `CLAUDE.md` whose rules are in these or the earlier plain-language forms
+  (#389) no longer gets the "No behavioral guidance" hint. Plain-language wording only removes
+  findings: such a file gets no per-rule "Missing critical guidance" hint in its place, and it is
+  still never named as the file another one should copy from. On the precision benchmark this
+  removes 4 hints on the fresh4 holdout set, none of them labelled right, and changes nothing on
+  the other sets. The stub half of #403 (an `@` import target that is a link stub was sized as its
+  9-byte path text) was fixed with the read layer in 0.5.2; this release adds tests for a chain and
+  a loop of such stubs.
+
+- **The repository map now knows about workspaces, targets and CI directories beyond npm (#438).**
+  Nothing a scan reports changes yet: this is groundwork for judging `make`, `just` and `cargo`
+  commands and for the package-manager check. The map (`packages/core/src/repo-map.ts`, internal to
+  `@promptci/core`) reads, when a check first asks for them:
+  cargo, uv, go.work, Gradle and Maven workspace members and exclusions, and poetry path
+  dependencies, so a nested independent workspace can be told apart from a member;
+  Makefile and justfile targets, pyproject scripts and Cargo aliases per directory;
+  and the working directory of every job and `run:` step of each GitHub Actions workflow, which
+  ci-alignment now takes from the map instead of reading it itself. A file that cannot be read or
+  parsed, or that can declare more than its text lists (a Makefile `include`, a computed Gradle
+  include), is recorded as unknown, never as declaring nothing. See
+  [Docs/architecture.md](Docs/architecture.md#the-repository-map).
+
+- **Running the test suite no longer leaves reports inside the example fixtures (#508).** The CLI
+  end-to-end tests scanned `examples/fixture-basic`, `fixture-conflict-scope` and `fixture-conflicts`
+  in place and left `.promptci/` reports there. Git ignores those files, so they went unnoticed, and a
+  later scan of the same fixture could report something different from a clean checkout. The reports
+  now go to a temp dir, and the suite fails if a run adds or changes anything under `examples/`. If
+  you have run the tests in a checkout before, delete the leftovers once:
+  `git clean -fdX examples`.
+
+- A scan no longer crashes on an instruction file that names a command or package after a built-in
+  JavaScript object property: ``npm install constructor`` ended the scan with `s.some is not a
+  function`. Such names (`constructor`, `__proto__`, `toString`, `hasOwnProperty` and the like) now
+  read as any other unknown name does, wherever a scanned file supplies them: commands, packages,
+  scripts, file extensions, pnpm catalog names, frontmatter keys, agent settings keys, a baseline
+  entry's severity, and the project type. A pnpm catalog named `__proto__` could also write its
+  entries onto every object in the process; it is now an ordinary catalog (#507).
+
+- **An inline `promptci-ignore` on a security finding needs an end date.** Write
+  `until=YYYY-MM-DD` in the annotation, at most 90 days after the scan date, for example
+  `<!-- promptci-ignore: security until=2027-01-31 reason: Rotating the key. -->`. After that day
+  the ignore lapses and the finding is reported and gated on again. A date more than 90 days ahead
+  hides nothing, and a malformed date makes the annotation invalid; the report says which.
+  **Existing ignores with no `until` keep hiding security findings for now, and every scan warns
+  about each one. From 0.6.0 they will stop hiding them**, so add a date before upgrading to 0.6.0.
+  A security finding is one from a check in the `security` category, whatever category the
+  annotation names. Ignores on other findings are unchanged; `until=` is optional there and is
+  honoured the same way. See
+  [Inline ignores and end dates](Docs/cli-reference.md#inline-ignores-and-end-dates). (#493)
+- The scan summary and the Markdown report print a note for each ignore that has lapsed, is dated
+  too far ahead, has no date on a security finding, or ends within 14 days. `report.json` gains an
+  optional `ignores` object with the same information.
+- `promptci explain` shows `until=YYYY-MM-DD` in the inline ignore of a security check.
+- The CLI now passes the scan date (today in UTC, or `PROMPTCI_AS_OF`) to every scan, not only when
+  `checks` defers a check. A report changes with the date only when a check is deferred or an
+  ignore has `until=`. A malformed `PROMPTCI_AS_OF` is now an error on every scan.
+- `@promptci/core`: `ScanReport.ignores` (`ReportIgnores`), `ignoreNotes` and `daysUntil` are new
+  supported exports. `scan()` does not reject when an annotation has `until=` and no `asOf` is
+  passed: the annotation hides nothing and `report.ignores.notApplied` says so. `applySuppressions`
+  takes the scan date as an optional third argument.
+
+- **Findings keep their fingerprint when their line moves (#504).** About twenty-five checks put a line
+  number into the evidence their fingerprint hashed ("(line 7)", "AGENTS.md:14:", "found at lines:
+  3, 10"), so an edit above a baselined finding made it read as new. They now carry a
+  `fingerprintKey` built from the check, the files and the matched text: negative-instruction and
+  buried-critical hints, duplicate and overlapping headings, within-section repetition, cross-tool
+  disagreements, deprecated or missing packages and stale framework APIs, the TypeScript
+  mismatches, hidden-text and prompt-injection findings, CI alignment, "Command may not match CI",
+  `forbiddenPattern` custom rules, the Codex no-approval/no-sandbox config, and frontmatter errors.
+  Security findings follow the same rule: a moved line is the same finding, and a changed match or
+  one more match is a new one. Two identical matches in one file stay two findings. A baseline or
+  previous report written by 0.5.3 or earlier still matches, with no refresh, until the line next
+  moves; run `--update-baseline` once to write the stable fingerprints. SARIF `partialFingerprints`
+  for these findings change once. No finding is added, removed or reworded. See
+  [Docs/cli-reference.md](Docs/cli-reference.md#findings-keep-their-fingerprint-when-their-line-moves).
+
 ## 0.5.3
 
 Restores findings 0.5.2 lost: rules such as "Always indent with tabs" and "Write idiomatic Go code"
@@ -32,8 +252,11 @@ written by 0.5.1 and earlier match vague-guidance findings again. Scored precisi
 sets is the same as 0.5.2.
 
 Also new: per-check configuration with time-boxed deferrals, JSON Schemas for the report and both
-config files, pre-commit support, and size findings that keep their fingerprint when a file grows.
-Node.js 22.12 or later is required. No supported export of `@promptci/core` was removed.
+config files, `promptci explain`, a badge that counts ignored checks, user entries for six built-in
+data tables, pre-commit support, and size findings that keep their fingerprint when a file grows.
+Read these before upgrading: Node.js 22.12 or later is required, and a config that turns a security
+check off or lowers its severity now fails to load (switch that entry to `defer`). No supported
+export of `@promptci/core` was removed.
 
 - **Rules 0.5.2 read as descriptions are rules again (#412).** 0.5.2 counts a sentence only when it
   gives a rule, and it missed rules whose verb it did not know or whose object looked like a verb:

@@ -193,6 +193,9 @@ meaning changes, because labels and users' baselines match on ids.
    - A source of guidance in a human-facing doc still counts: on the training labels, a file
      with no rules while CONTRIBUTING.md has some is a right finding.
    - A file outside every load set (no agent reads it) is judged alone, as before.
+   - A plain-language form of a rule ("Keep scope small", #389 and #403) counts in the judged
+     file and in the files of its set, and only removes findings: a file whose rules are all in
+     that form gets neither finding, and is never the file a finding says to copy from.
 2. **Duplicates**. Not migrated. Measured against the labels:
    - Reporting cross-file pairs only at `same-context` dropped 3 right findings on the training
      sets (the elysia and browser-use `AGENTS.md`/`CLAUDE.md` mirrors, airflow's sibling
@@ -217,21 +220,63 @@ meaning changes, because labels and users' baselines match on ids.
    stub read as its target (no `aliasOf`, a `realRelativePath`) is a link too, so a format
    migration offers no move of it.
 
+5. **Skills** (structural: frontmatter, description, bundled-file references). Done (#520): the
+   check judges the `SKILL.md` text the scan read instead of reading each file from disk again.
+   The text is in `onDemandFiles` for a skill under `.claude/skills/` and for one the scanner's
+   patterns do not cover (`.agents/skills/`, plugin `skills/`), and in `files` for a `SKILL.md`
+   elsewhere under `.claude/`. Which skills are judged still comes from `aiConfig.skills`, which
+   already applied `exclude`, the size cap and the link-stub rule, so no finding id changed. A
+   skill the scan did not read is not judged. A `SKILL.md` that is a link, or a link stub, is
+   still left out by discovery and so is not judged under the link's name.
+
 ## Keeping checks on the model
 
-A test (`load-model-boundary-410.test.ts`) enforces the boundary. It lists the detector modules
-that #410 migrated, then fails if any of them, outside comments:
+A test (`load-model-boundary-410.test.ts`) enforces the boundary. It covers every module that
+`detectors.ts` registers, the framework packs included (#441), and fails if one of them, outside
+comments:
 
 - imports `fs`;
-- calls `readLinkStub`, `linkStubTarget` or `gitSymlinks` (the read layer's job); or
+- calls `readLinkStub`, `linkStubTarget` or `gitSymlinks` (the read layer's job);
+- calls `readTextWithinRoot`, which reads a file from disk by path; or
 - reads `aliasOf` or `realRelativePath` itself instead of `isLinkedName`, `textSource` or
   `resolveLoaded`.
 
 A lint-style scan of the source is enough, because detectors are pure functions of their
 inputs. It does not try to prove that every `content` read is of a file the model handed over;
-the migrated modules take their files from the model or from the scan's file list. The list
-grows as more checks migrate (agent-practices, context-bloat, duplicates and effective-context so far); #411 and #412 can add
-their detectors when they move.
+the listed modules take their files from the model or from the scan's file list. Reading other
+repository files through `RepoTree` is inside the boundary.
+
+Each registered module is in one list in the test, and a new detector module fails the test
+until it is listed:
+
+- `MIGRATED`: no lookups of its own.
+- `LEGITIMATE`: reads repository data that is not instruction text, with the lookups it is
+  allowed and a one-line reason. These are custom-rules (its config file), dependency-staleness
+  (manifests, tsconfig, Deno and pnpm workspace files), the hooks-settings and MCP checks (JSON
+  configuration), the .NET, JVM, PHP, Ruby and Rust framework packs (their build manifests) and
+  skill-supply-chain (the scripts, manifests and binaries bundled with a skill, by byte range
+  under its per-scan budget). Since #520 skill-supply-chain takes each `SKILL.md`'s text from the
+  scan. One case stays a direct read: a `SKILL.md` the scan refused, because it is over the size
+  cap or has a NUL byte. The check must still judge and report that file, since padding a skill
+  past the cap would otherwise hide it.
+- `KNOWN_GAPS`: reads instruction text, or a link field, outside the model. Each has a TODO
+  naming its follow-up:
+
+  | Module | What it reads itself | Follow-up |
+  |---|---|---|
+  | `dead-references.ts` | `realRelativePath`, for a link scanned under its own name | #411 |
+
+  A scanned file is size-capped, filtered by `exclude` and read through link stubs, and a direct
+  read is none of these, so each move can change finding ids and is its own PR, measured with
+  `pnpm bench:precision`.
+
+  `subagents-detector.ts` left this table in #520: it judges the scan's files of type `agent`
+  (`context.onDemandFiles`). A linked agent file is now judged as the file it points at, under
+  the link's name, and a second name for a scanned file is an alias, judged once.
+
+An exception allows the lookups it names and no others, and the test fails when a listed
+exception no longer has them, so the module moves to `MIGRATED`. #412 can add its detectors when
+they move.
 
 ## Measuring
 

@@ -11,6 +11,7 @@ import { writeTargetWithinRoot } from './path-containment.js';
 import { snippet, visibleText } from './evidence.js';
 import { roundSig2 } from './model-pricing.js';
 import { deferralNotes, formatDaysLeft, isSecurityCheck } from './check-overrides.js';
+import { ignoreNotes } from './suppression.js';
 import { RULE_REGISTRY } from './rule-registry.js';
 import type { AgentCostEstimate, CostEstimate } from './model-pricing.js';
 
@@ -663,6 +664,22 @@ export function generateMarkdownReport(report: ScanReport): string {
     }
   }
 
+  // Cross-reference hints the scan set aside (ScanInput.hideCrossReferenceHints).
+  const hidden = report.hiddenHints?.length ?? 0;
+  if (hidden > 0) {
+    const one = hidden === 1;
+    lines.push(`## Hidden hints (${hidden})`);
+    lines.push('');
+    lines.push(
+      `${hidden} ${one ? 'hint is' : 'hints are'} not shown. ${one ? 'It compares' : 'They compare'} a path, command, version or tool ` +
+      `named in the instructions with the repository, and may misread an example or a mention. ` +
+      `${one ? 'It does' : 'They do'} not affect the health score. ` +
+      'Run `promptci scan --cross-reference-hints` to list ' + `${one ? 'it' : 'them'}; ` +
+      'the JSON report has ' + `${one ? 'it' : 'them'}` + ' under `hiddenHints`.',
+    );
+    lines.push('');
+  }
+
   // Suppressed issues
   const suppressed = report.suppressedIssues;
   if (suppressed && suppressed.length > 0) {
@@ -681,6 +698,35 @@ export function generateMarkdownReport(report: ScanReport): string {
         : '';
       lines.push(`- **${s.category}** in \`${primaryFile}\`${lineRef}`);
     }
+    lines.push('');
+  }
+
+  // #493: the end dates of inline ignores: which hold, which do not and why, and
+  // which security findings are hidden with no end date. Nothing is printed when
+  // no annotation has `until` and none hides a security finding without one.
+  const ignores = report.ignores;
+  if (ignores) {
+    lines.push('## Ignore end dates');
+    lines.push('');
+    lines.push(
+      'An inline `promptci-ignore` can carry `until=YYYY-MM-DD`, the last day it hides anything, at most 90 days after the scan date' +
+        `${ignores.asOf ? ` (${ignores.asOf} for this scan)` : ''}. One that hides a finding of a security check needs it.`,
+    );
+    lines.push('');
+    const notes = ignoreNotes(ignores);
+    if (notes.length > 0) {
+      for (const note of notes) lines.push(`> **Note:** ${visibleText(note)}.`);
+      lines.push('');
+    }
+    const ids = (findings: string[]) => (findings.length > 0 ? findings.map((id) => `\`${id}\``).join(', ') : 'no finding in this scan');
+    for (const entry of ignores.dated ?? [])
+      lines.push(`- \`${entry.file}\` L${entry.line}: until ${entry.until} (${formatDaysLeft(entry.daysLeft)}), hides ${ids(entry.findings)}`);
+    for (const entry of ignores.notApplied ?? []) {
+      const why = entry.why === 'lapsed' ? 'lapsed' : entry.why === 'too-far' ? 'more than 90 days ahead' : 'no scan date';
+      lines.push(`- \`${entry.file}\` L${entry.line}: until ${entry.until}, not applied (${why}); would hide ${ids(entry.findings)}`);
+    }
+    for (const entry of ignores.undatedSecurity ?? [])
+      lines.push(`- \`${entry.file}\` L${entry.line}: no end date, hides ${ids(entry.findings)}`);
     lines.push('');
   }
 
@@ -795,6 +841,8 @@ export function generateJsonReport(report: ScanReport, pretty = true): string {
     ...(report.trend ? { trend: report.trend } : {}),
     ...(report.effectiveContext ? { effectiveContext: report.effectiveContext } : {}),
     ...(report.estimatedCost ? { estimatedCost: report.estimatedCost } : {}),
+    // #493: annotation paths are repo-relative already.
+    ...(report.ignores ? { ignores: report.ignores } : {}),
     ...(report.checks
       ? {
           checks: {
@@ -832,6 +880,15 @@ export function generateJsonReport(report: ScanReport, pretty = true): string {
       estimatedTokens: f.estimatedTokens,
       ...(f.aliasOf !== undefined ? { aliasOf: f.aliasOf } : {}),
     })),
+    ...(report.hiddenHints && report.hiddenHints.length > 0
+      ? {
+          hiddenHints: report.hiddenHints.map((issue) => ({
+            ...issue,
+            filePaths: issue.filePaths.map(rel),
+            locations: issue.locations.map((loc) => ({ ...loc, filePath: rel(loc.filePath) })),
+          })),
+        }
+      : {}),
     ...(report.suppressedIssues && report.suppressedIssues.length > 0
       ? {
           suppressedIssues: report.suppressedIssues.map((issue) => ({

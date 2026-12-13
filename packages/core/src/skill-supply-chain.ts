@@ -131,8 +131,10 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { RepoContext } from './repo-context.js';
-import type { FixEdit, IssueCategory, IssueSeverity, PromptCiIssue } from './types.js';
+import type { FixEdit, InstructionFile, IssueCategory, IssueSeverity, PromptCiIssue } from './types.js';
+import { fileIdPath } from './finding-id.js';
 import { applyLineEditsToText } from './line-edits.js';
+import { lineStableFingerprints } from './baseline.js';
 import type { SkillBundleSkip } from './ai-config.js';
 import {
   isFileWithinRoot,
@@ -191,7 +193,8 @@ type SkillDoc = {
   tail: boolean;
 };
 
-type Unscanned = { path: string; reason: string; severity: IssueSeverity };
+/** `stableReason` (#504): `reason` without the line number it states, when it states one. */
+type Unscanned = { path: string; reason: string; severity: IssueSeverity; stableReason?: string };
 
 export type SkillSupplyChainRule =
   | 'remote-exec'
@@ -214,6 +217,8 @@ export type SkillSupplyChainRule =
 type Hit = {
   line?: number;
   excerpt: string;
+  /** #504: `excerpt` without the line number it states, when it states one; the finding's identity uses this. */
+  stable?: string;
   severity: IssueSeverity;
   confidence: number;
 };
@@ -419,7 +424,7 @@ function classifyByName(relPath: string): Classification {
   const ext = /\.([a-z0-9]{1,12})$/i.exec(base)?.[1]?.toLowerCase();
   if (ext === undefined || base.lastIndexOf('.') <= 0) return 'probe';
   if (INSTRUCTION_EXT.has(ext)) return { kind: 'instructions', lang: 'other' };
-  if (SCRIPT_EXT[ext]) return { kind: 'script', lang: SCRIPT_EXT[ext]! };
+  if (Object.hasOwn(SCRIPT_EXT, ext)) return { kind: 'script', lang: SCRIPT_EXT[ext]! };
   if (ext === 'mk' || ext === 'dockerfile') return { kind: 'text', lang: 'sh' };
   if (TEXT_EXT.has(ext)) return { kind: 'text', lang: 'other' };
   if (SOURCE_EXT.has(ext)) {
@@ -2263,6 +2268,17 @@ function buildIssue(
       ? { filePath: file }
       : { filePath: file, startLine: h.line, endLine: h.line })),
     evidence,
+    // #504: a shown excerpt that states a line number (a chain "fetched/decoded at line N", a
+    // continuation chain "at line N"). Identity is then the rule, the files, every shown excerpt
+    // without that number, and the match count: the line moving is the same finding, a changed
+    // or added match is not. Other skill findings state no line and keep their fingerprint.
+    ...(shown.some((h) => h.stable !== undefined)
+      ? lineStableFingerprints()(
+          `skill-supply-chain-${rule}`,
+          file === skillMd ? [skillMd] : [file, skillMd],
+          [...shown.map((h) => h.stable ?? h.excerpt), String(total)],
+        )
+      : {}),
     recommendation: spec.recommendation,
     // pcic-k1t3.13: only a finding with no high-severity hit carries edits (see hiddenUnicodeEdits).
     ...(fixEdits !== undefined && top.severity !== 'high' ? { autoApplySafe: true, fixEdits } : {}),
@@ -2274,7 +2290,11 @@ function buildIssue(
 // ── Rule checks ───────────────────────────────────────────────────────────────
 
 /** `excerptText` may be a thunk: it is only rendered when the collector keeps the hit. */
-type Add = (rule: SkillSupplyChainRule, line: number, excerptText: string | (() => string), severity: IssueSeverity, confidence: number) => void;
+type Add = (
+  rule: SkillSupplyChainRule, line: number, excerptText: string | (() => string), severity: IssueSeverity, confidence: number,
+  /** #504: the excerpt without the line number it states; only for an excerpt that states one. */
+  stableText?: () => string,
+) => void;
 const render = (t: string | (() => string)): string => (typeof t === 'function' ? t() : t);
 
 /** Confidence given to a match that looks like documentation but names a concrete target. */
@@ -2283,11 +2303,13 @@ const DOCUMENTED_CONFIDENCE = 0.4;
 /** Record a hit under a documentation verdict: skipped, kept at low confidence (same severity), or as-is. */
 function addJudged(
   add: Add, verdict: DocVerdict, rule: SkillSupplyChainRule, line: number, text: string | (() => string),
-  severity: IssueSeverity, confidence: number,
+  severity: IssueSeverity, confidence: number, stableText?: () => string,
 ): void {
   if (verdict === 'skip') return;
-  if (verdict === 'lowconf') add(rule, line, () => `(looks like documentation, but names a target) ${render(text)}`, severity, DOCUMENTED_CONFIDENCE);
-  else add(rule, line, text, severity, confidence);
+  if (verdict === 'lowconf') {
+    add(rule, line, () => `(looks like documentation, but names a target) ${render(text)}`, severity, DOCUMENTED_CONFIDENCE,
+      stableText && (() => `(looks like documentation, but names a target) ${stableText()}`));
+  } else add(rule, line, text, severity, confidence, stableText);
 }
 
 /** remote-exec + encoded-exec (+ one-line remote-eval in instruction code). Returns consumed lines. */
@@ -2357,7 +2379,8 @@ function checkExec(doc: SkillDoc, logical: Logical[], commands: Logical[], add: 
     for (const { rule, found, note } of hits) {
       const len = found.match[0].length;
       const verdict = documentationVerdict(doc, i, text, found.index, len);
-      addJudged(add, verdict, rule, line, () => `${note ?? ''}${excerpt(text, found.index, len)}`, 'high', 0.85);
+      addJudged(add, verdict, rule, line, () => `${note ?? ''}${excerpt(text, found.index, len)}`, 'high', 0.85,
+        note === undefined ? undefined : () => excerpt(text, found.index, len));
       if (verdict !== 'skip') consumed.add(line);
     }
   }
@@ -3702,6 +3725,11 @@ function countLines(buf: Buffer): number {
  * so padding a payload past the head does not hide it; the middle is reported.
  * A priority file (SKILL.md, script, executable) the budget cannot cover is
  * reported at HIGH — the scan fails closed rather than passing it silently.
+ *
+ * `scannedText` (#520) is the text the scan already holds for a SKILL.md. It is
+ * used instead of reading the file by path, and is charged to the budget the
+ * same way. A SKILL.md the scan refused (over its size cap, or with a NUL byte)
+ * has none and is read here, so it is still judged and reported.
  */
 function loadDocs(
   repoRoot: string,
@@ -3709,6 +3737,7 @@ function loadDocs(
   isSkillMd: boolean,
   priority: boolean,
   budget: Budget,
+  scannedText?: string,
 ): { docs: SkillDoc[]; unscanned: Unscanned[] } {
   const budgetSeverity: IssueSeverity = priority ? 'high' : 'warning';
   let cls = isSkillMd ? ({ kind: 'instructions', lang: 'other' } as Classification) : classifyByName(relPath);
@@ -3716,22 +3745,30 @@ function loadDocs(
   if (typeof cls === 'object' && 'report' in cls) {
     return { docs: [], unscanned: [{ path: relPath, reason: cls.report, severity: cls.severity }] };
   }
-  const abs = resolveWithinRoot(repoRoot, relPath);
-  if (!abs) return { docs: [], unscanned: [] };
-  if (!realPathWithinRoot(repoRoot, abs)) {
+  const held = scannedText !== undefined ? Buffer.from(scannedText, 'utf8') : undefined;
+  const abs = held ? undefined : resolveWithinRoot(repoRoot, relPath);
+  if (!held && !abs) return { docs: [], unscanned: [] };
+  if (abs && !realPathWithinRoot(repoRoot, abs)) {
     return { docs: [], unscanned: [{ path: relPath, reason: 'symlink to a location outside the repository — not read', severity: 'warning' }] };
   }
   let fd: number | undefined;
   try {
-    const stat = fs.statSync(abs);
-    if (!stat.isFile()) return { docs: [], unscanned: [] };
-    const size = stat.size;
+    let size: number;
+    if (held) {
+      size = held.length;
+    } else {
+      const stat = fs.statSync(abs!);
+      if (!stat.isFile()) return { docs: [], unscanned: [] };
+      size = stat.size;
+    }
     if (budget.files <= 0 || budget.bytes <= 0 || budget.lines <= 0) {
       return { docs: [], unscanned: [{ path: relPath, reason: 'per-scan budget exhausted — not scanned', severity: budgetSeverity }] };
     }
-    fd = fs.openSync(abs, 'r');
+    if (!held) fd = fs.openSync(abs!, 'r');
+    const range = (position: number, length: number): Buffer =>
+      held ? held.subarray(position, position + length) : readRange(fd!, position, length);
     if (cls === 'probe') {
-      const head = readRange(fd, 0, Math.min(size, BINARY_CHECK_BYTES));
+      const head = range(0, Math.min(size, BINARY_CHECK_BYTES));
       if (isBinary(head)) {
         return { docs: [], unscanned: [{ path: relPath, reason: `${binaryKind(head)} — cannot be reviewed as text`, severity: 'warning' }] };
       }
@@ -3742,7 +3779,7 @@ function loadDocs(
     const unscanned: Unscanned[] = classified.note ? [{ path: relPath, reason: classified.note.reason, severity: classified.note.severity }] : [];
     budget.files--;
     const take = (position: number, length: number, tail: boolean): SkillDoc => {
-      const buf = readRange(fd!, position, length);
+      const buf = range(position, length);
       budget.bytes -= buf.length;
       budget.lines -= countLines(buf);
       return makeDoc(relPath, classified, buf.toString('utf8'), isSkillMd && !tail, tail);
@@ -3782,13 +3819,16 @@ function scanDoc(
   collector: HitCollector,
   unscanned: Unscanned[],
 ): string[] {
-  const add: Add = (rule, line, excerptText, severity, confidence) => {
+  const add: Add = (rule, line, excerptText, severity, confidence, stableText) => {
     if (!collector.accepts(rule, doc.path, severity, confidence)) {
       collector.count(rule, doc.path);
       return;
     }
     const where = doc.tail ? '(end of file) ' : doc.frontmatterEnd > 0 && line <= doc.frontmatterEnd ? '(frontmatter) ' : '';
-    collector.add(rule, doc.path, { line: doc.tail ? undefined : line, excerpt: `${where}${render(excerptText)}`, severity, confidence });
+    collector.add(rule, doc.path, {
+      line: doc.tail ? undefined : line, excerpt: `${where}${render(excerptText)}`, severity, confidence,
+      ...(stableText ? { stable: `${where}${stableText()}` } : {}),
+    });
   };
 
   checkHiddenUnicode(doc, add);
@@ -3800,6 +3840,7 @@ function scanDoc(
       path: doc.path,
       reason: `continuation chain longer than ${MAX_JOINED_LINES} lines / ${MAX_JOINED_CHARS} characters at line ${capped[0]} — split for scanning ` +
         `(a download-fed loop body is followed up to ${MAX_LOOP_JOINED_LINES} lines / ${MAX_LOOP_JOINED_CHARS} characters)`,
+      stableReason: 'continuation chain over the joined-line limit',
       severity: 'warning',
     });
   }
@@ -4064,11 +4105,15 @@ export function detectSkillSupplyChain(context: RepoContext, limits: SkillScanLi
     if (doc.kind !== 'instructions' && doc.kind !== 'script' && !(doc.kind === 'text' && doc.lang === 'sh')) return;
     for (const name of DEPENDENCY_DIR_NAMES) if (DEPENDENCY_REF_RE[name]!.test(doc.content)) state.referenced.add(name);
   };
+  // #520: a SKILL.md's text is the scan's (size-capped and read through the scan's read layer).
+  // Bundle files are not instruction files and the scan does not hold them.
+  const scanned = new Map<string, InstructionFile>();
+  for (const file of [...context.files, ...(context.onDemandFiles ?? [])]) scanned.set(fileIdPath(file), file);
   const visited = new Set<string>();
   const scanFile = (state: SkillState, file: string, isSkillMd: boolean, priority: boolean): ReturnType<typeof loadDocs> => {
     if (visited.has(file)) return { docs: [], unscanned: [] };
     visited.add(file);
-    const loaded = loadDocs(context.repoRoot, file, isSkillMd, priority, budget);
+    const loaded = loadDocs(context.repoRoot, file, isSkillMd, priority, budget, isSkillMd ? scanned.get(file)?.content : undefined);
     state.unscanned.push(...loaded.unscanned);
     const extra: string[] = [];
     if (isSkillMd) state.headContent = loaded.docs[0]?.content;
@@ -4124,7 +4169,10 @@ export function detectSkillSupplyChain(context: RepoContext, limits: SkillScanLi
     }
     // Name what could not be scanned — never drop it silently.
     for (const u of state.unscanned) {
-      state.collector.add('unscanned-files', state.skillMd, { excerpt: `${visible(u.path)}: ${u.reason}`, severity: u.severity, confidence: 0.8 });
+      state.collector.add('unscanned-files', state.skillMd, {
+        excerpt: `${visible(u.path)}: ${u.reason}`, severity: u.severity, confidence: 0.8,
+        ...(u.stableReason !== undefined ? { stable: `${visible(u.path)}: ${u.stableReason}` } : {}),
+      });
     }
     issues.push(...state.collector.toIssues(state.skillMd));
   }

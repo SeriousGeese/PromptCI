@@ -1,0 +1,7 @@
+{
+  "name": "fixture-ignore-until-clean",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}

@@ -125,6 +125,9 @@ Detector changes shift results for every user, so they carry extra requirements.
 2. **Add fixtures.** Repos under `examples/` are the scanner's test corpus
    (`fixture-basic`, `fixture-clean`, `fixture-conflicts`, `fixture-suppression`, and others).
    A new rule needs both a fixture that triggers it and a case that must stay clean.
+   Tests must not write into a fixture: a CLI scan writes its reports to the scanned directory's
+   `.promptci/` unless you pass `--output` with a temp path, so do that or scan a temp copy. The
+   suite fails if a run adds or changes anything under `examples/`.
 3. **Word findings cautiously.** Findings are heuristic. "Possible conflict", "These sections
    appear similar", "Consider reviewing" — never assert certainty.
 4. **Check for noise.** Run `pnpm bench:precision`

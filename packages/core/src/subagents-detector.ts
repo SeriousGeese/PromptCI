@@ -15,16 +15,19 @@
  *  - Duplicated system prompts: two agents whose bodies are near-identical,
  *    which usually means a copy-paste that should be one agent.
  *
+ * The definitions judged are the ones the scan read (`context.onDemandFiles`, #520); this
+ * module reads no file itself.
+ *
  * Deterministic and offline; findings are cautiously worded.
  */
 
 import * as path from 'node:path';
 import type { RepoContext } from './repo-context.js';
-import type { PromptCiIssue } from './types.js';
+import type { InstructionFile, PromptCiIssue } from './types.js';
 import { measurementFingerprint } from './baseline.js';
+import { fileIdPath } from './finding-id.js';
 import {
   parseFrontmatter,
-  readTextWithinRoot,
   shortHash,
   asStringList,
   toPosix,
@@ -121,13 +124,28 @@ function jaccard(a: Set<string>, b: Set<string>): number {
   return union === 0 ? 0 : intersection / union;
 }
 
+/**
+ * #520: the subagent definitions the scan read, as (repo-relative path, text) in path order.
+ * They are the scan's files of type `agent` (a Markdown file under a `.claude/agents/`
+ * directory), so this check judges the text every other check sees: size-capped, filtered by
+ * `exclude`, and a linked name read as the file it points at. A second name for a file already
+ * scanned is an alias, which the scan keeps apart, so one definition is never judged twice or
+ * reported as a copy of itself.
+ */
+function scannedAgents(context: RepoContext): Array<{ filePath: string; content: string }> {
+  const agents = (context.onDemandFiles ?? []).filter(
+    (file: InstructionFile) => file.fileType === 'agent' && /\.md$/i.test(fileIdPath(file)),
+  );
+  return agents
+    .map((file) => ({ filePath: fileIdPath(file), content: file.content }))
+    .sort((a, b) => (a.filePath < b.filePath ? -1 : a.filePath > b.filePath ? 1 : 0));
+}
+
 export function detectSubagents(context: RepoContext): PromptCiIssue[] {
   const issues: PromptCiIssue[] = [];
   const parsed: ParsedAgent[] = [];
 
-  for (const filePath of context.aiConfig.agents) {
-    const content = readTextWithinRoot(context.repoRoot, filePath);
-    if (content === undefined) continue;
+  for (const { filePath, content } of scannedAgents(context)) {
 
     const parsedFm = parseFrontmatter(content);
     // `hooks`, `mcpServers` and `experimental` are documented nested maps in subagent

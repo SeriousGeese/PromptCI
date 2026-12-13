@@ -94,6 +94,10 @@
       "description": "The older key for the opt-in `action-pin` check: true runs it.",
       "type": "boolean"
     },
+    "crossReferenceHints": {
+      "description": "true lists the hints that compare a path, command, version or tool named in the instructions with the repository. By default `promptci scan` and `promptci review-diff` set them aside and report only their count.",
+      "type": "boolean"
+    },
     "checks": {
       "description": "Per-check settings, keyed by check id (the \"Finding id\" column of the detector catalog, without its hash or key). A check not named keeps its defaults.",
       "type": "object",
@@ -275,7 +279,7 @@
           ]
         },
         "manifest": {
-          "description": "A Python or library version, or pip versus Poetry, disagrees with the manifest. Default severity: high.",
+          "description": "A Python or library version, or pip versus Poetry, disagrees with the manifest. Default severity: warning.",
           "anyOf": [
             {
               "$ref": "#/$defs/checkOff"
@@ -1001,6 +1005,17 @@
         },
         "ai-config-skill-dead-ref": {
           "description": "Skill references a bundled file that may not exist. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-skill-large-body": {
+          "description": "Skill body is larger than the Agent Skills specification recommends. Default severity: info.",
           "anyOf": [
             {
               "$ref": "#/$defs/checkOff"

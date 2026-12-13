@@ -15,7 +15,9 @@ import type { IssueSeverity, PromptCiIssue, BaselineEntry, Baseline, Fingerprint
  *  - Based on category + title + sorted file paths + sorted evidence, or on
  *    category + `fingerprintKey` for a finding that carries one (grouped
  *    findings, and findings whose evidence states a measurement).
- *  - Line numbers are excluded so minor file edits do not break the baseline.
+ *  - Line numbers are excluded so minor file edits do not break the baseline:
+ *    `locations` never count, and a finding whose evidence states a line number
+ *    carries a `fingerprintKey` built from the matched text (#504).
  *  - Severity is stored separately and checked for worsening.
  */
 
@@ -29,7 +31,7 @@ const SEVERITY_ORDER: Record<IssueSeverity, number> = {
 };
 
 function severityValue(s: string): number {
-  return SEVERITY_ORDER[s as IssueSeverity] ?? -1;
+  return Object.hasOwn(SEVERITY_ORDER, s) ? SEVERITY_ORDER[s as IssueSeverity] : -1;
 }
 
 function normalizeSlashes(value: string): string {
@@ -121,6 +123,34 @@ export function measurementFingerprint(key: string): { fingerprintKey: string; f
 }
 
 /**
+ * The fingerprint fields for findings whose evidence states a line number (#504): the key
+ * names the check, the files and the text the finding matched, never where the text sits,
+ * so an edit that moves the line keeps the fingerprint. Call once per detector run and use
+ * the returned function for every finding: a second finding with the same check, files and
+ * text (two identical lines in one file) gets `#2` appended, a third `#3`, so they stay
+ * separate findings. The fingerprint releases up to 0.5.3 wrote, which hashed the line
+ * number, stays accepted (`earlierFingerprints`) until the line next moves.
+ *
+ * `files` are repo-relative (`fileIdPath`); `matched` is source text, not the worded
+ * evidence, so rewording a finding later does not change its key.
+ */
+export function lineStableFingerprints(): (
+  check: string,
+  files: readonly string[],
+  matched: readonly string[],
+) => { fingerprintKey: string; fingerprintKeySupersedesContent: true } {
+  const seen = new Map<string, number>();
+  return (check, files, matched) => {
+    // JSON keeps the two lists apart whatever characters a path or a matched line holds.
+    const hash = crypto.createHash('sha256').update(JSON.stringify([files, matched])).digest('hex').slice(0, 32);
+    const base = `${check}:${hash}`;
+    const count = (seen.get(base) ?? 0) + 1;
+    seen.set(base, count);
+    return { fingerprintKey: count === 1 ? base : `${base}#${count}`, fingerprintKeySupersedesContent: true };
+  };
+}
+
+/**
  * Computes a stable fingerprint for an issue.
  *
  * This is the ONE answer to "are these two findings the same issue?" — the
@@ -154,6 +184,11 @@ export function measurementFingerprint(key: string): { fingerprintKey: string; f
  * 0.5.2 hashed the measurement, so such a finding also sets
  * `fingerprintKeySupersedesContent`, and `earlierFingerprints` gives the
  * fingerprint those releases wrote.
+ *
+ * A finding whose evidence states a line number (#504) carries one too, built
+ * by `lineStableFingerprints` from the check, the files and the matched text:
+ * the line moving is the same finding. Releases up to 0.5.3 hashed the line
+ * number; the same flag keeps their fingerprint accepted.
  */
 export function computeFingerprint(issue: FingerprintableIssue, repoRoot?: string): string {
   if (issue.fingerprintKey !== undefined) {
@@ -172,9 +207,10 @@ export function computeFingerprint(issue: FingerprintableIssue, repoRoot?: strin
  * `computeFingerprint`'s: a baseline entry or a previous report carrying one of
  * them is this finding (#492). Only a finding that sets
  * `fingerprintKeySupersedesContent` has one: the title, files and evidence
- * fingerprint that releases up to 0.5.2 wrote for it. That hashes the
- * measurement as it is now, so it matches an entry written while the
- * measurement was the same; `--update-baseline` writes the stable fingerprint.
+ * fingerprint that earlier releases wrote for it (up to 0.5.2 for a measurement,
+ * up to 0.5.3 for a line number, #504). That hashes the measurement or line
+ * number as it is now, so it matches an entry written while that was the same;
+ * `--update-baseline` writes the stable fingerprint.
  */
 export function earlierFingerprints(issue: FingerprintableIssue, repoRoot?: string): string[] {
   if (issue.fingerprintKey === undefined || issue.fingerprintKeySupersedesContent !== true) return [];

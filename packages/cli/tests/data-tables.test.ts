@@ -105,14 +105,14 @@ describe('promptci scan with dataTables', () => {
   it('fails with the error naming a malformed entry, before scanning', async () => {
     const repo = await copyFixture('fixture-data-tables-clean');
     await writeConfig(repo, { dataTables: { 'vague-phrases': [{ phrase: 'keep it tidy' }] } });
-    await expect(runScan({ scanPath: repo })).rejects.toThrow('process.exit(1)');
+    await expect(runScan({ crossReferenceHints: true, scanPath: repo })).rejects.toThrow('process.exit(1)');
     expect(stderr).toContain('Error: .promptci/config.json: dataTables["vague-phrases"][0]: missing signal');
     await expect(fs.access(path.join(repo, '.promptci', 'report.json'))).rejects.toThrow();
   });
 
   it('fixture-data-tables: the added entries produce findings that name the config key', async () => {
     const repo = await copyFixture('fixture-data-tables');
-    await runScan({ scanPath: repo });
+    await runScan({ crossReferenceHints: true, scanPath: repo });
     const report = await readReport(repo);
     expect(userEvidence(report).map((line) => line.slice(line.indexOf(SOURCE) + SOURCE.length)).sort()).toEqual([...EXTENSIBLE_DATA_TABLES]);
     const markdown = await fs.readFile(path.join(repo, '.promptci', 'latest.md'), 'utf-8');
@@ -120,25 +120,25 @@ describe('promptci scan with dataTables', () => {
 
     // The same repository without the key reports none of them.
     await writeConfig(repo, {});
-    await runScan({ scanPath: repo });
+    await runScan({ crossReferenceHints: true, scanPath: repo });
     expect(userEvidence(await readReport(repo))).toEqual([]);
   });
 
   it('--fail-on sees a finding from an added entry', async () => {
     const repo = await copyFixture('fixture-data-tables');
-    await expect(runScan({ scanPath: repo, failOn: 'high' })).rejects.toThrow('process.exit(1)');
+    await expect(runScan({ crossReferenceHints: true, scanPath: repo, failOn: 'high' })).rejects.toThrow('process.exit(1)');
     expect(stderr).toContain('1 issue(s) at or above the "high" threshold');
     await writeConfig(repo, {});
-    await expect(runScan({ scanPath: repo, failOn: 'high' })).resolves.toBeUndefined();
+    await expect(runScan({ crossReferenceHints: true, scanPath: repo, failOn: 'high' })).resolves.toBeUndefined();
   });
 
   it('fixture-data-tables-clean: the same entries report nothing', async () => {
     const repo = await copyFixture('fixture-data-tables-clean');
-    await runScan({ scanPath: repo });
+    await runScan({ crossReferenceHints: true, scanPath: repo });
     const withEntries = await readReport(repo);
     expect(userEvidence(withEntries)).toEqual([]);
     await writeConfig(repo, {});
-    await runScan({ scanPath: repo });
+    await runScan({ crossReferenceHints: true, scanPath: repo });
     expect((await readReport(repo)).issues).toEqual(withEntries.issues);
   });
 });

@@ -25,6 +25,7 @@ import { INSTRUCTION_FILE_TYPES } from './types.js';
 import { shortHash } from './ai-config.js';
 import { fileIdPath } from './finding-id.js';
 import { visibleText } from './evidence.js';
+import { lineStableFingerprints } from './baseline.js';
 import { scanInstructionHiddenText } from './skill-supply-chain.js';
 import { withTypeAliases } from './alias-files.js';
 import type { HiddenTextRule } from './skill-supply-chain.js';
@@ -96,6 +97,14 @@ export function detectInstructionHiddenText(context: RepoContext): PromptCiIssue
         filePaths: [file.path],
         locations: result.shown.map((h) => ({ filePath: file.path, startLine: h.line, endLine: h.line })),
         evidence,
+        // #504: one finding per rule and file, whose evidence states each match's line. Identity
+        // is the rule, the file, the excerpts shown and how many matches there are: a moved line
+        // is the same finding; a changed excerpt, or one more match, is new content.
+        ...lineStableFingerprints()(
+          `${INSTRUCTION_HIDDEN_TEXT_TAG}-${result.rule}`,
+          [rel],
+          [...result.shown.map((h) => h.excerpt), String(result.total)],
+        ),
         recommendation: wording.recommendation,
         confidence: result.confidence,
         ...(result.fixEdits ? { autoApplySafe: true, fixEdits: result.fixEdits } : {}),

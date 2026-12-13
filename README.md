@@ -203,6 +203,9 @@ New findings: 1 warning · Resolved: 0
 1. **Broken file reference: setup.md**: Verify the path is correct, or remove the reference.
 ```
 
+A broken file reference is a cross-reference hint, so this example is from a run with
+`crossReferenceHints: true`; by default such hints are counted and not compared.
+
 GitHub keeps about 10 annotations of each level per step; the highest severities come
 first and the summary says how many were left out. Turn either part off with
 `annotations: 'false'` or `job_summary: 'false'`. A `cli_version` older than the flags runs
@@ -286,7 +289,9 @@ path-based ids once (baselines match on fingerprints, not ids, and are unaffecte
 
 Findings tagged `unscored` (agent-practice gaps, unpinned actions, and for now broken file
 references, command validity and outdated-content hints) are reported but cost no health-score
-points; see [Docs/cli-reference.md](Docs/cli-reference.md#unscored-findings).
+points; see [Docs/cli-reference.md](Docs/cli-reference.md#unscored-findings). Hints that compare
+the instructions with the repository are counted, not listed, unless you pass
+`--cross-reference-hints`; see [Cross-reference hints](Docs/cli-reference.md#cross-reference-hints).
 
 ## Configuration
 
@@ -393,8 +398,9 @@ and no `.env` file to create:
 - `NO_UPDATE_NOTIFIER` — set to any value to disable the once-a-day npm version check.
 - `PROMPTCI_NO_UPDATE_NOTIFIER` — PromptCI-specific alias for the same opt-out.
 - `CI` — when set (as CI providers do automatically), the version check is skipped too.
-- `PROMPTCI_AS_OF` — a `YYYY-MM-DD` UTC date to use as the scan date in place of today's. Read only
-  when `checks` defers a check, to reproduce a scan or preview the day a deferral ends.
+- `PROMPTCI_AS_OF` — a `YYYY-MM-DD` UTC date to use as the scan date in place of today's. It only
+  affects a scan when `checks` defers a check or an inline `promptci-ignore` has `until=`; set it
+  to reproduce a scan or preview the day a deferral or an ignore ends.
 
 Nothing else in the package inspects the environment. (Release automation in this repo
 publishes to npm via OIDC trusted publishing — no npm token exists anywhere, and the CLI

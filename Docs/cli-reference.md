@@ -38,6 +38,7 @@ promptci scan --model <model>               # price the estimated-cost section a
 promptci scan --sessions-per-month <n>      # add a monthly figure to the estimated-cost section
 promptci scan --github-annotations          # print findings as GitHub Actions annotations (see "GitHub Actions output")
 promptci scan --github-summary              # append a Markdown job summary to the file named by GITHUB_STEP_SUMMARY
+promptci scan --cross-reference-hints       # list the hints set aside by default (see "Cross-reference hints")
 
 # Context Analysis
 promptci context analyze                    # print context analysis without writing scan reports
@@ -116,7 +117,9 @@ For non-security checks, add the shown `checks` entry to `.promptci/config.json`
 check off. Security checks cannot be switched off: the shown config defers the check until the
 date you choose, for at most 90 days, with a reason. To suppress one finding instead, put the
 shown `promptci-ignore: finding/<finding-id>` annotation in the instruction file containing it;
-the reason is required. `explain` is offline and writes no files.
+the reason is required. For a security check the shown annotation carries `until=YYYY-MM-DD`: see
+[Inline ignores and end dates](#inline-ignores-and-end-dates). `explain` is offline and writes no
+files.
 
 ## Where `scan` writes its reports
 
@@ -663,12 +666,63 @@ many days are left. Remove the `defer` once the finding is fixed.
 **The scan date.** A deferral is judged against the scan date: today's date in UTC, or
 `PROMPTCI_AS_OF=YYYY-MM-DD` when that is set. Set it to reproduce an earlier scan or to see what a
 scan will report after a deferral ends. The same files and the same date give the same report. The
-date is read only when a check is deferred, and the report records the one it used.
+date is used only when a check is deferred or an inline ignore has an end date (below), and the
+report records it in those cases: a repository with neither gets the same report whatever the day.
 `review-diff` uses one date for both sides of the comparison.
 
 ```bash
 PROMPTCI_AS_OF=2027-02-01 promptci scan --fail-on high
 ```
+
+### Inline ignores and end dates
+
+An inline `promptci-ignore` annotation can carry an end date, `until=YYYY-MM-DD`, in any of its
+three forms (section, `promptci-ignore-start` range, or `finding/<finding-id>`). Write it in the
+comment as its own word, before `reason:` or on a line of its own:
+
+```markdown
+<!-- promptci-ignore: security until=2027-01-31
+     reason: Rotating the key, see OPS-12. -->
+
+<!-- promptci-ignore: finding/inline-secret-0123456789ab until=2027-01-31 reason: Rotating the key, see OPS-12. -->
+```
+
+`until` is the last day the annotation hides anything. It follows the rules of a `defer`: an
+absolute UTC date, at most **90 days after the scan date**, judged against the same scan date
+(today in UTC, or `PROMPTCI_AS_OF`).
+
+**An annotation that hides a finding of a security check needs `until`.** A security check is one
+whose category in the [detector catalog](detector-catalog.md#checks) is `security`, whatever
+category the annotation names (`security`, `all` or `finding/<id>`).
+
+| The annotation | What the scan does |
+| --- | --- |
+| `until` on or after the scan date, at most 90 days ahead | Hides the finding. In the last 14 days the summary and the Markdown report say how many days are left. |
+| `until` before the scan date | **Lapsed**: hides nothing. The finding is reported, scored and gated on, with the note `promptci-ignore at AGENTS.md:14 lapsed on 2027-01-31`. |
+| `until` more than 90 days after the scan date | Hides nothing, with a note giving the number of days and the 90-day limit. Use a nearer date and renew it by editing the date. |
+| `until` that is not a real `YYYY-MM-DD` date (`2027-02-30`, `2027-2-3`, `soon`) | The annotation is invalid, like one with no reason: it hides nothing and is reported as an "Invalid promptci-ignore annotation" warning that quotes the value. |
+| No `until`, on a security finding | **Still hides the finding until 0.6.0**, and every scan warns: `promptci-ignore at AGENTS.md:21 hides 1 security finding and has no end date: add until=YYYY-MM-DD, at most 90 days ahead.` From 0.6.0 an ignore with no `until` will not hide a security finding. |
+| No `until`, on any other finding | Hides the finding, as before. Nothing is reported. |
+
+`until` works the same way on an annotation that hides findings of other checks: it is honoured,
+with the same lapse and the same 90-day limit. It is optional there.
+
+A lapsed or too-distant ignore is not a config error and does not stop the scan. When a security
+finding is covered both by an annotation with a date that holds and by one with no date (a
+file-wide `all`, say), there is no warning.
+
+The report records what the end dates did. In `report.json` an `ignores` object, left out when no
+annotation has `until` and none hides a security finding without one, holds `asOf` (the scan
+date), `dated` (`{ file, line, until, daysLeft, findings }` for each annotation whose date
+holds), `notApplied` (`{ file, line, until, why, findings }` for each whose date does not, with
+`why` one of `lapsed`, `too-far` or `no-scan-date`, and `daysAhead` for `too-far`) and
+`undatedSecurity` (`{ file, line, findings }`). `findings` are finding ids, and each list is left
+out when empty. The Markdown report has an "Ignore end dates" section with the same entries and
+notes, and the scan summary prints each note. SARIF is unchanged: a hidden finding is a result
+with a `suppressions` entry, and one that is no longer hidden is an ordinary result.
+
+The MCP server does not pass a scan date, so there an annotation with `until` hides nothing
+(`why` is `no-scan-date`); an annotation with no `until` works as it does in the CLI.
 
 ### Where the setup is recorded
 
@@ -849,6 +903,55 @@ to `scan()`.
 ```json
 { "actionPinning": true }
 ```
+
+## Cross-reference hints
+
+A cross-reference check reads a mention in the instructions as a claim (a path, a command, a
+version, a package or a tool) and compares it with something else: the repository's files, another
+instruction, or a table of what is current. It is right only when the mention really is such a
+claim, and not an example, a quotation or a note about another project. On the repositories the
+precision benchmark holds out, the scored findings of these checks were right 13% of the time or
+less, against 82% or more for the checks that measure the files themselves.
+
+So every finding of a cross-reference check is a hint: it carries the `unscored` tag, costs no
+health-score points, and is reported at `warning` or below. The
+[detector catalog](detector-catalog.md) shows each of these checks as `hint (cross-reference)`.
+They are the conflict, version-conflict and competing-technology checks, outdated content,
+command validity, dead references (in instruction files and in skills), a skill script that may
+not exist, the manifest checks (package manager, script, Node.js version, tooling), dependency
+staleness, a "do not edit" header on a human-maintained instruction file (`do-not-edit`; the
+generated-file header check `auto-gen-header` stays scored), prose pointers, CI alignment, and
+the framework-pack checks
+that compare a stated version or setting with the project's own. This holds for every command
+and for library callers.
+
+`promptci scan` and `promptci review-diff` also set these hints aside. That includes the ones
+that were hints before (conflicts, dead references, command validity, outdated content), and
+findings that come from your own [`dataTables`](#datatables-config-key) entries for those checks.
+`scan` gives their count in its summary and in the Markdown report and lists them in the JSON
+report under `hiddenHints`; `review-diff` prints the count in its text output and does not
+compare them. They are not in `issues`, the top fixes, SARIF, the GitHub annotations and job
+summary, or the `--fail-on` gates. `--update-baseline` does record them, so listing them later
+reports none as new. `promptci report <id>` finds a hidden hint by its id. To list them with the
+other findings, pass `--cross-reference-hints` or set the config key:
+
+```json
+{ "crossReferenceHints": true }
+```
+
+A check given a severity in [`checks`](#checks-config-key) is never set aside: with
+`"dead-ref": { "severity": "high" }` the dead references are listed, at `high`, and
+`--fail-on high` fails on them. The `score`, `badge` and `fix` commands and the MCP server do
+not set hints aside (a hint never changes the score, and `fix` needs the dead-reference hints
+to repair links). Library callers get every finding unless they pass
+`hideCrossReferenceHints: true` to `scan()`.
+
+Separately, and for every command, a finding that sits only in a reference document no agent
+loads (a `README.md` or `CONTRIBUTING.md` that no instruction file imports with `@path`) is not
+reported, since it says nothing about what an agent is told. Security findings are still reported
+wherever they are, and so are the findings of your own custom rules. The note on a large
+reference document stays, and a repository with no instruction file an agent loads keeps every
+finding.
 
 ## `targetModel` config key
 
@@ -1104,6 +1207,8 @@ prints what it printed before. The [composite action](../action.yml) passes both
   ```
 
   `critical` and `high` become `error`, `warning` stays `warning`, and `info` becomes `notice`.
+  (A broken file reference is a [cross-reference hint](#cross-reference-hints): this example is
+  from a run with `--cross-reference-hints`.)
   `scan` annotates every finding, or only the ones outside the baseline when `--baseline` is
   given. `review-diff` annotates the findings the change introduces and the references it
   breaks, never what the base already had.
@@ -1186,6 +1291,9 @@ may reference outdated content"). On repositories they were not tuned on, they w
 repositories it was not tuned on. Their findings stay at `warning` or below, so `--fail-on high`
 does not fail on them; `--fail-on warning` and `--fail-on-new warning` still do.
 
+Checks that compare what the instructions say with the repository are hints too, and `scan` sets
+them aside by default: see [Cross-reference hints](#cross-reference-hints).
+
 One CI hint is unscored because it fires rarely and its precision is not yet measured (#472): "CI
 tests may need ... which no instruction file mentions". It is one `info` finding per repository at
 most, reported when a gating workflow job runs a test command an instruction file documents and
@@ -1239,6 +1347,48 @@ fingerprint depends on the measurement, as it always did: a baseline written by 
 matches until the size next changes. Run `--update-baseline` once after upgrading to write the
 stable fingerprints; from then on a size change needs no refresh. SARIF
 `partialFingerprints["promptci/v1"]` for these findings changes once with the upgrade.
+
+### Findings keep their fingerprint when their line moves
+
+A finding whose evidence states a line number ("(line 7)", "AGENTS.md:14:", "found at lines: 3,
+10") also carries a `fingerprintKey`, and its fingerprint hashes the category and that key, never
+the line number (#504). The key names the check, the files and the text the finding matched, so an
+edit above the finding that moves it down the file leaves it baselined. Changing the matched text
+makes a new finding, and so does one more match where the finding lists its matches. This holds for
+security findings too: hidden-text and prompt-injection findings on a moved line stay baselined,
+and a reworded or added match reads as new.
+
+| Finding | What the key is built from |
+|---|---|
+| "High proportion of negative instructions", "Critical instructions near the bottom of a long file" | the file (one per file; the lines shown are examples) |
+| "Duplicate section heading in one file", "Overlapping section headings in one file" | the file, the heading text, and for a duplicate how many sections carry it |
+| "Possible repetition within section" | the file, the section heading and the two paragraphs |
+| Cross-tool disagreements with AGENTS.md (package manager, test runner, forbidden path) | what disagrees and the lines shown |
+| Deprecated or missing packages, `ReactDOM.render`, `getInitialProps`, NgModule guidance | the package or API, the files, the lines shown |
+| TypeScript strictness, module-system and import-extension mismatches | the files, the setting and the claims shown |
+| Hidden Unicode, prompt-injection override and conceal-from-user text in instruction files | the rule, the file, the excerpts shown and the number of matches |
+| A skill finding whose evidence says "fetched/decoded at line N", or an overlong continuation chain "at line N" | the rule, the files, the excerpts shown and the number of matches |
+| "CI runs `<task>` but no instruction file appears to include it" | the task and the CI commands that run it |
+| "Possible reference to missing script" | the file and the script name |
+| "CI tests may need … which no instruction file mentions" | the documented commands and the CI services, containers and steps shown |
+| "Command may not match CI" | the file, the tool, the command and the CI command |
+| A custom rule of type `forbiddenPattern` | the rule id, the file and the matched text |
+| "Project Codex config runs commands without approval or sandbox" | the config file and the two settings |
+| Frontmatter parse errors (skills, subagents, Cursor rules, Copilot instruction files) | the file and the error without its line number |
+| "… is missing YAML frontmatter" | the file |
+
+When two findings of one check in one file match the same text (the same unparseable frontmatter
+line twice, two sections with the same heading and the same repeated paragraphs), the second key
+ends in `#2`, the third in `#3`, so they stay separate findings.
+
+Releases up to 0.5.3 hashed the line number. As with size findings, these findings carry
+`fingerprintKeySupersedesContent: true`, and a baseline entry or previous `report.json` holding the
+fingerprint those releases wrote still matches, so upgrading shows nothing as new. That earlier
+fingerprint depends on the line number: a baseline written by an earlier release matches until the
+line next moves. Run `--update-baseline` once after upgrading to write the stable fingerprints.
+SARIF `partialFingerprints["promptci/v1"]` for these findings changes once with the upgrade. Finding
+ids are not part of the fingerprint and are unchanged; a few (duplicate headings, within-section
+repetition) still hash a line number.
 
 ### Grouped findings and fingerprints
 
@@ -1323,7 +1473,7 @@ change.
 
 Each finding's `partialFingerprints["promptci/v1"]` is PromptCI's own stable identity key (the
 same category+title+filePaths+evidence fingerprint `--baseline` already uses, or category plus
-`fingerprintKey` for the grouped and size findings described under Baselines) — it is a hint for
+`fingerprintKey` for the grouped, size and line-numbered findings described under Baselines) — it is a hint for
 GitHub's own cross-run matching, not the `primaryLocationLineHash` GitHub computes and uses
 itself. Within a single run, multiple findings can legitimately share the same `promptci/v1`
 value (the fingerprint excludes line numbers, so e.g. two instances of the same duplicate check

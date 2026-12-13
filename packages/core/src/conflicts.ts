@@ -1816,7 +1816,8 @@ const COMPETING_TERM_ALIASES: Record<string, string[]> = {
 };
 
 function competingTermRegex(term: string): RegExp {
-  const aliases = COMPETING_TERM_ALIASES[term.toLowerCase()] ?? [term];
+  const key = term.toLowerCase();
+  const aliases = Object.hasOwn(COMPETING_TERM_ALIASES, key) ? COMPETING_TERM_ALIASES[key]! : [term];
   return new RegExp(`\\b(?:${aliases.map(escapeRegex).join('|')})\\b`, 'i');
 }
 
