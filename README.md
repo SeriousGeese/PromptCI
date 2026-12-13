@@ -203,6 +203,9 @@ New findings: 1 warning · Resolved: 0
 1. **Broken file reference: setup.md**: Verify the path is correct, or remove the reference.
 ```
 
+A broken file reference is a cross-reference hint, so this example is from a run with
+`crossReferenceHints: true`; by default such hints are counted and not compared.
+
 GitHub keeps about 10 annotations of each level per step; the highest severities come
 first and the summary says how many were left out. Turn either part off with
 `annotations: 'false'` or `job_summary: 'false'`. A `cli_version` older than the flags runs
@@ -286,7 +289,9 @@ path-based ids once (baselines match on fingerprints, not ids, and are unaffecte
 
 Findings tagged `unscored` (agent-practice gaps, unpinned actions, and for now broken file
 references, command validity and outdated-content hints) are reported but cost no health-score
-points; see [Docs/cli-reference.md](Docs/cli-reference.md#unscored-findings).
+points; see [Docs/cli-reference.md](Docs/cli-reference.md#unscored-findings). Hints that compare
+the instructions with the repository are counted, not listed, unless you pass
+`--cross-reference-hints`; see [Cross-reference hints](Docs/cli-reference.md#cross-reference-hints).
 
 ## Configuration
 

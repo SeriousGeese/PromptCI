@@ -53,6 +53,8 @@ export type ScanOptions = {
   githubAnnotations?: boolean;
   /** #468: append a Markdown job summary to the file named by GITHUB_STEP_SUMMARY. */
   githubSummary?: boolean;
+  /** List cross-reference hints instead of setting them aside (overrides the `crossReferenceHints` config key). */
+  crossReferenceHints?: boolean;
 };
 
 // The values --fail-on, --fail-on-new and --format accept. cli.ts declares them
@@ -183,6 +185,7 @@ export async function runScan(options: ScanOptions): Promise<void> {
     targetModel: effectiveTargetModel,
     vagueGuidanceSeverity: config.vagueGuidanceSeverity,
     actionPinning: config.actionPinning,
+    hideCrossReferenceHints: !(options.crossReferenceHints ?? config.crossReferenceHints ?? false),
     checks: config.checks,
     asOf: config.asOf ?? resolveAsOf(),
     dataTables: config.dataTables,
@@ -237,7 +240,8 @@ export async function runScan(options: ScanOptions): Promise<void> {
 
   // Update baseline if requested
   if (options.updateBaseline) {
-    const newBaseline = createBaseline(report.issues, resolvedPath);
+    // Hidden hints are baselined too, so listing them later (--cross-reference-hints) reports none as new.
+    const newBaseline = createBaseline([...report.issues, ...(report.hiddenHints ?? [])], resolvedPath);
     const baselinePath = options.baseline
       ? path.resolve(resolvedPath, options.baseline)
       : path.join(resolvedPath, '.promptci', 'baseline.json');

@@ -38,6 +38,7 @@ promptci scan --model <model>               # price the estimated-cost section a
 promptci scan --sessions-per-month <n>      # add a monthly figure to the estimated-cost section
 promptci scan --github-annotations          # print findings as GitHub Actions annotations (see "GitHub Actions output")
 promptci scan --github-summary              # append a Markdown job summary to the file named by GITHUB_STEP_SUMMARY
+promptci scan --cross-reference-hints       # list the hints set aside by default (see "Cross-reference hints")
 
 # Context Analysis
 promptci context analyze                    # print context analysis without writing scan reports
@@ -903,6 +904,55 @@ to `scan()`.
 { "actionPinning": true }
 ```
 
+## Cross-reference hints
+
+A cross-reference check reads a mention in the instructions as a claim (a path, a command, a
+version, a package or a tool) and compares it with something else: the repository's files, another
+instruction, or a table of what is current. It is right only when the mention really is such a
+claim, and not an example, a quotation or a note about another project. On the repositories the
+precision benchmark holds out, the scored findings of these checks were right 13% of the time or
+less, against 82% or more for the checks that measure the files themselves.
+
+So every finding of a cross-reference check is a hint: it carries the `unscored` tag, costs no
+health-score points, and is reported at `warning` or below. The
+[detector catalog](detector-catalog.md) shows each of these checks as `hint (cross-reference)`.
+They are the conflict, version-conflict and competing-technology checks, outdated content,
+command validity, dead references (in instruction files and in skills), a skill script that may
+not exist, the manifest checks (package manager, script, Node.js version, tooling), dependency
+staleness, a "do not edit" header on a human-maintained instruction file (`do-not-edit`; the
+generated-file header check `auto-gen-header` stays scored), prose pointers, CI alignment, and
+the framework-pack checks
+that compare a stated version or setting with the project's own. This holds for every command
+and for library callers.
+
+`promptci scan` and `promptci review-diff` also set these hints aside. That includes the ones
+that were hints before (conflicts, dead references, command validity, outdated content), and
+findings that come from your own [`dataTables`](#datatables-config-key) entries for those checks.
+`scan` gives their count in its summary and in the Markdown report and lists them in the JSON
+report under `hiddenHints`; `review-diff` prints the count in its text output and does not
+compare them. They are not in `issues`, the top fixes, SARIF, the GitHub annotations and job
+summary, or the `--fail-on` gates. `--update-baseline` does record them, so listing them later
+reports none as new. `promptci report <id>` finds a hidden hint by its id. To list them with the
+other findings, pass `--cross-reference-hints` or set the config key:
+
+```json
+{ "crossReferenceHints": true }
+```
+
+A check given a severity in [`checks`](#checks-config-key) is never set aside: with
+`"dead-ref": { "severity": "high" }` the dead references are listed, at `high`, and
+`--fail-on high` fails on them. The `score`, `badge` and `fix` commands and the MCP server do
+not set hints aside (a hint never changes the score, and `fix` needs the dead-reference hints
+to repair links). Library callers get every finding unless they pass
+`hideCrossReferenceHints: true` to `scan()`.
+
+Separately, and for every command, a finding that sits only in a reference document no agent
+loads (a `README.md` or `CONTRIBUTING.md` that no instruction file imports with `@path`) is not
+reported, since it says nothing about what an agent is told. Security findings are still reported
+wherever they are, and so are the findings of your own custom rules. The note on a large
+reference document stays, and a repository with no instruction file an agent loads keeps every
+finding.
+
 ## `targetModel` config key
 
 `.promptci/config.json` may set `targetModel` to scale the **context-bloat** thresholds to the
@@ -1157,6 +1207,8 @@ prints what it printed before. The [composite action](../action.yml) passes both
   ```
 
   `critical` and `high` become `error`, `warning` stays `warning`, and `info` becomes `notice`.
+  (A broken file reference is a [cross-reference hint](#cross-reference-hints): this example is
+  from a run with `--cross-reference-hints`.)
   `scan` annotates every finding, or only the ones outside the baseline when `--baseline` is
   given. `review-diff` annotates the findings the change introduces and the references it
   breaks, never what the base already had.
@@ -1238,6 +1290,9 @@ may reference outdated content"). On repositories they were not tuned on, they w
 3%, 22% and 0% of their findings. A check counts toward the score once it is about 80% right on
 repositories it was not tuned on. Their findings stay at `warning` or below, so `--fail-on high`
 does not fail on them; `--fail-on warning` and `--fail-on-new warning` still do.
+
+Checks that compare what the instructions say with the repository are hints too, and `scan` sets
+them aside by default: see [Cross-reference hints](#cross-reference-hints).
 
 One CI hint is unscored because it fires rarely and its precision is not yet measured (#472): "CI
 tests may need ... which no instruction file mentions". It is one `info` finding per repository at

@@ -24,6 +24,8 @@ export type CliConfig = {
   targetModel?: string;
   vagueGuidanceSeverity?: 'info' | 'warning';
   actionPinning?: boolean;
+  /** true lists cross-reference hints; by default `scan` and `review-diff` set them aside. */
+  crossReferenceHints?: boolean;
   /** #460: per-check settings keyed by rule-registry id: `"off"`, `{ "severity": ... }` or `{ "defer": ... }` (#491). */
   checks?: CheckOverrides;
   /**
@@ -208,6 +210,10 @@ export async function loadConfig(scanPath: string): Promise<CliConfig> {
   if ('actionPinning' in obj) {
     if (typeof obj.actionPinning !== 'boolean') throw new Error(`config.actionPinning must be true or false`);
     config.actionPinning = obj.actionPinning;
+  }
+  if ('crossReferenceHints' in obj) {
+    if (typeof obj.crossReferenceHints !== 'boolean') throw new Error(`config.crossReferenceHints must be true or false`);
+    config.crossReferenceHints = obj.crossReferenceHints;
   }
   // #460: strict like `pricing`: an id that is not a check is an error naming it.
   if ('checks' in obj) {

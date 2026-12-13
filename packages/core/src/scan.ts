@@ -26,6 +26,8 @@ import {
   splitDeferredFindings,
   summarizeChecks,
 } from './check-overrides.js';
+import { applyEvidencePolicy, isCrossReferenceHint } from './evidence-policy.js';
+import { findRule } from './rule-registry.js';
 import { parseDataTableExtensions } from './data-table-extensions.js';
 import type { InstructionFile, PromptCiIssue, ScanInput, ScanReport } from './types.js';
 
@@ -108,7 +110,9 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
   // demoted to drift) and read a suppression reason as guidance.
   const masked = files.some((f, i) => f !== context.files[i]) || (aliasFiles ?? []).some((f, i) => f !== context.aliasFiles![i]);
   const loadModel = masked && context.loadModel ? buildLoadModel(files, aliasFiles ?? [], context.loadExtras ?? {}) : context.loadModel;
-  const issues = runDetectors({ ...context, files, aliasFiles, loadModel }, context);
+  // Cross-reference checks are hints, and a finding only in documents no agent loads is not reported
+  // (evidence-policy.ts). Before per-check config, suppression, the baseline and the score, so all see the same findings.
+  const issues = applyEvidencePolicy(runDetectors({ ...context, files, aliasFiles, loadModel }, context), context);
 
   // On-demand skill/agent bodies are held out of context.files so the prose
   // detectors skip them, but they still appear in the report inventory and can
@@ -128,7 +132,16 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
   const { issues: reportable, deferred: deferredRaw } = splitDeferredFindings(allIssues, checks, input.asOf);
   const deferred = annotateIssueTokens(deferredRaw, allScannedFiles, context.aliasFiles);
   const { active: activeRaw, suppressed: suppressedRaw, ignores } = applyScanSuppressions(reportable, annotations, context, input.asOf);
-  const active = annotateIssueTokens(activeRaw, allScannedFiles, context.aliasFiles);
+  const activeAll = annotateIssueTokens(activeRaw, allScannedFiles, context.aliasFiles);
+  // Cross-reference hints are set aside on request: out of the findings, the top fixes and the baseline split.
+  // One whose check `checks` gives a severity stays: the repository asked for it.
+  const isHidden = (issue: PromptCiIssue): boolean => {
+    if (!input.hideCrossReferenceHints || !isCrossReferenceHint(issue)) return false;
+    const setting = checks?.[findRule(issue.id)!.id];
+    return setting === undefined || setting === 'off' || setting.severity === undefined;
+  };
+  const hiddenHints = activeAll.filter(isHidden);
+  const active = hiddenHints.length > 0 ? activeAll.filter((issue) => !isHidden(issue)) : activeAll;
   const suppressed = annotateIssueTokens(suppressedRaw, allScannedFiles, context.aliasFiles);
 
   const healthScore = computeHealthScore(active);
@@ -149,7 +162,8 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
     // headline: Codex may load only the start of the file that crosses its
     // 32 KiB limit, while a flagged section is counted whole.
     estimatedAddressableTokens: Math.min(
-      computeAddressableTokens(active, headlineFiles(context), context.aliasFiles),
+      // Over every active finding, hidden hints included: a display option does not change a metric.
+      computeAddressableTokens(activeAll, headlineFiles(context), context.aliasFiles),
       context.metrics.estimatedInstructionTokens,
     ),
   };
@@ -198,6 +212,7 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
     newIssues,
     baselinedIssues,
     suppressedIssues: suppressed.length > 0 ? suppressed : undefined,
+    ...(hiddenHints.length > 0 ? { hiddenHints } : {}),
     // #493: what the end dates of inline ignores did. Absent when there is nothing to say.
     ...(ignores ? { ignores } : {}),
   };

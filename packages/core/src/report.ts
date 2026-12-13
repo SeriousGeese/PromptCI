@@ -664,6 +664,22 @@ export function generateMarkdownReport(report: ScanReport): string {
     }
   }
 
+  // Cross-reference hints the scan set aside (ScanInput.hideCrossReferenceHints).
+  const hidden = report.hiddenHints?.length ?? 0;
+  if (hidden > 0) {
+    const one = hidden === 1;
+    lines.push(`## Hidden hints (${hidden})`);
+    lines.push('');
+    lines.push(
+      `${hidden} ${one ? 'hint is' : 'hints are'} not shown. ${one ? 'It compares' : 'They compare'} a path, command, version or tool ` +
+      `named in the instructions with the repository, and may misread an example or a mention. ` +
+      `${one ? 'It does' : 'They do'} not affect the health score. ` +
+      'Run `promptci scan --cross-reference-hints` to list ' + `${one ? 'it' : 'them'}; ` +
+      'the JSON report has ' + `${one ? 'it' : 'them'}` + ' under `hiddenHints`.',
+    );
+    lines.push('');
+  }
+
   // Suppressed issues
   const suppressed = report.suppressedIssues;
   if (suppressed && suppressed.length > 0) {
@@ -864,6 +880,15 @@ export function generateJsonReport(report: ScanReport, pretty = true): string {
       estimatedTokens: f.estimatedTokens,
       ...(f.aliasOf !== undefined ? { aliasOf: f.aliasOf } : {}),
     })),
+    ...(report.hiddenHints && report.hiddenHints.length > 0
+      ? {
+          hiddenHints: report.hiddenHints.map((issue) => ({
+            ...issue,
+            filePaths: issue.filePaths.map(rel),
+            locations: issue.locations.map((loc) => ({ ...loc, filePath: rel(loc.filePath) })),
+          })),
+        }
+      : {}),
     ...(report.suppressedIssues && report.suppressedIssues.length > 0
       ? {
           suppressedIssues: report.suppressedIssues.map((issue) => ({

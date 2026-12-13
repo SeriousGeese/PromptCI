@@ -21,7 +21,7 @@ const CLI_PATH = path.resolve(__dirname, '../dist/cli.cjs');
 const FIXTURES = path.resolve(__dirname, '../../../examples');
 const CONFLICTS_FIXTURE = path.join(FIXTURES, 'fixture-conflicts');
 const BASIC_FIXTURE = path.join(FIXTURES, 'fixture-basic');
-const VERSION_CONFLICT_FIXTURE = path.join(FIXTURES, 'fixture-conflict-scope');
+const HIGH_FIXTURE = path.join(FIXTURES, 'fixture-mirrored-instructions');
 const PROJECT_ROOT = path.resolve(__dirname, '../../..');
 
 beforeAll(() => {
@@ -153,9 +153,9 @@ describe('CLI meta commands', () => {
 
 describe('scan --fail-on (CLI layer)', () => {
   it('exits 1 when --fail-on high and a high issue is present', () => {
-    // fixture-conflict-scope holds a Python 2 vs 3 version conflict, reported at high. (Directive
-    // conflicts are warning hints at most since #412.)
-    const { status, stderr } = scanFixture(VERSION_CONFLICT_FIXTURE, ['--fail-on', 'high']);
+    // fixture-mirrored-instructions holds two instruction files with the same text, reported at high.
+    // (Conflicts and the other cross-reference checks are hints at warning or below.)
+    const { status, stderr } = scanFixture(HIGH_FIXTURE, ['--fail-on', 'high']);
     expect(status).toBe(1);
     expect(stderr).toContain('Failed:');
     expect(stderr).toContain('"high"');

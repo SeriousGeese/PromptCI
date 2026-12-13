@@ -14,6 +14,40 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Cross-reference checks are hints, and `scan` sets them aside by default.** A cross-reference
+  check reads the instructions as a claim about the repository (a path, a command, a version, a
+  package, a tool) and compares it with the files. On the 24 repositories the precision benchmark
+  holds out, the scored findings of these checks were right 13% of the time or less; checks that
+  measure the files themselves were right 82% or more. Three changes follow. Health scores can
+  rise, and a `--fail-on` gate can stop failing.
+  - **Hints, not scored findings.** The manifest checks (package manager, script, Node.js version,
+    tooling), `version-conflict`, `competing-tech`, `ci-align`, `do-not-edit`, the dependency
+    staleness checks, a skill script that may not exist, and ten framework-pack checks that compare
+    a stated version or setting with the project's own now carry the `unscored` tag and are
+    reported at `warning` or below, like dead references and command validity since #395. The rule
+    registry marks each such check with `evidenceType: 'cross-reference'`, and
+    [the catalog](Docs/detector-catalog.md) shows them as `hint (cross-reference)`. This applies
+    to every command and to `@promptci/core` callers.
+  - **Set aside by default in the CLI.** `promptci scan` and `promptci review-diff` no longer list
+    cross-reference hints. That includes the checks that were hints already: conflicts, dead
+    references, command validity, outdated content and prose pointers. `scan` gives their count
+    in its summary and Markdown report and lists them in the JSON report under the new
+    `hiddenHints` key; `review-diff` prints the count and does not compare them. They are out of
+    `issues`, the top fixes, SARIF, the GitHub annotations and the `--fail-on` gates.
+    `--update-baseline` still records them. Pass `--cross-reference-hints`, or set
+    `"crossReferenceHints": true` in `.promptci/config.json`, to list them as before. A check
+    given a severity in `checks` is never set aside. `score`, `badge`, `fix` and the MCP server
+    set nothing aside. For `@promptci/core` callers nothing is hidden unless `scan()` is passed
+    the new `hideCrossReferenceHints: true`.
+  - **Reference documents no agent loads.** A finding that sits only in a `README.md`,
+    `CONTRIBUTING.md` or similar file that no instruction file imports is no longer reported.
+    Security findings, findings of custom rules, the note on a large reference document, and
+    repositories with no agent-loaded instruction file are unaffected. This applies to every
+    command and to `@promptci/core` callers.
+
+  New in `@promptci/core`: the `RuleEvidence` type, `RuleEntry.evidenceType`,
+  `ScanInput.hideCrossReferenceHints` and `ScanReport.hiddenHints`. See
+  [Cross-reference hints](Docs/cli-reference.md#cross-reference-hints).
 - **The Cursor rule checks judge the rule files the scan read (#520).** The checks on
   `.cursor/rules/**/*.mdc` (frontmatter, globs that match no files, manual-only rules) used to read
   each rule from disk themselves. They now take the text the scan already holds, so they follow

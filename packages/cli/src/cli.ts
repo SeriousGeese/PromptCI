@@ -90,6 +90,10 @@ program
   )
   .option('--github-annotations', 'print findings as GitHub Actions annotations (workflow commands)')
   .option('--github-summary', 'append a Markdown job summary to the file named by GITHUB_STEP_SUMMARY')
+  .option(
+    '--cross-reference-hints',
+    'list the hints that compare a path, command, version or tool named in the instructions with the repository (set aside by default)',
+  )
   .action(async (opts: {
     path?: string;
     json?: boolean;
@@ -108,6 +112,7 @@ program
     sessionsPerMonth?: string;
     githubAnnotations?: boolean;
     githubSummary?: boolean;
+    crossReferenceHints?: boolean;
   }) => {
     await runScan({
       scanPath: opts.path,
@@ -128,6 +133,7 @@ program
       sessionsPerMonth: opts.sessionsPerMonth !== undefined ? Number(opts.sessionsPerMonth) : undefined,
       githubAnnotations: opts.githubAnnotations,
       githubSummary: opts.githubSummary,
+      crossReferenceHints: opts.crossReferenceHints,
     });
   });
 
@@ -181,6 +187,10 @@ program
   )
   .option('--github-annotations', 'print new findings as GitHub Actions annotations (workflow commands)')
   .option('--github-summary', 'append a Markdown job summary to the file named by GITHUB_STEP_SUMMARY')
+  .option(
+    '--cross-reference-hints',
+    'compare the hints that check a path, command, version or tool named in the instructions against the repository (set aside by default)',
+  )
   .action(async (opts: {
     onlyIfStaged?: boolean;
     base?: string;
@@ -191,6 +201,7 @@ program
     workingTree?: boolean;
     githubAnnotations?: boolean;
     githubSummary?: boolean;
+    crossReferenceHints?: boolean;
   }) => {
     await runReviewDiff({
       baseBranch: opts.base || 'main',
@@ -202,6 +213,7 @@ program
       onlyIfStaged: opts.onlyIfStaged,
       githubAnnotations: opts.githubAnnotations,
       githubSummary: opts.githubSummary,
+      crossReferenceHints: opts.crossReferenceHints,
     });
   });
 

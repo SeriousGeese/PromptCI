@@ -264,6 +264,29 @@ for (const entry of RULE_REGISTRY) {
 | `RuleEntry` | type | One registry entry. |
 | `RuleIdForm` | type | How a finding id is built from an entry's `id`: `exact`, `hashed` or `keyed`. |
 | `RuleScoring` | type | `scored`, `hint` or `varies`. |
+| `RuleEvidence` | type | `cross-reference`, the value of `RuleEntry.evidenceType`: the check reads a mention in the prose as a claim and compares it with something else, so the scan reports its findings as hints. See [The evidence policy](#the-evidence-policy). |
+
+### The evidence policy
+
+`scan` applies two rules to every detector's findings, before `checks`, suppression, the baseline
+and the score. They apply to every caller and have no option to turn them off.
+
+- **Cross-reference checks are hints.** A registry entry with `evidenceType: 'cross-reference'`
+  reads a mention in the prose as a claim (a path, a command, a version, a package, a tool) and
+  compares it with the repository's files, another instruction or a table of what is current. Its
+  findings carry the `unscored` tag and are reported at `warning` or below. A severity given in
+  `checks` still applies afterwards.
+- **Reference documents no agent loads.** A finding whose every `filePaths` entry is an
+  un-imported reference document (`README.md`, `CONTRIBUTING.md` and the like) is not reported.
+  Kept: findings in the `security` or `custom` category, `context-bloat-file`, and everything in
+  a repository with no instruction file an agent loads.
+
+`ScanInput.hideCrossReferenceHints` (default `false`) also moves the cross-reference hints out of
+`ScanReport.issues` into `ScanReport.hiddenHints`. They are then in none of `topFixes`,
+`newIssues` and `baselinedIssues`; the health score and `metrics.estimatedAddressableTokens` do
+not change. A check given a severity in `checks` is never moved. The CLI's `scan` and
+`review-diff` pass `true` unless `--cross-reference-hints` or the `crossReferenceHints` config key
+is set; `score`, `badge`, `fix` and the MCP server do not pass it.
 
 ### Check configuration
 
