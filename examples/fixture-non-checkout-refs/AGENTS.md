@@ -12,3 +12,7 @@ Read `docs/overview.md` before changing anything.
 - Do not create new modules without a row in `docs/module-index.md`.
 - Check that `docs/checklist.md` exists before releasing.
 - The bundle is described in `docs/bundling.md`, compiled from several sources.
+- The linter scans `src/legacy/rules.ts` on every run.
+- Settings come from `config/local.yaml`, falling back to `config/default.yaml`.
+- Renamed in v2: `docs/setup.md` → `docs/setup-guide.md`.
+- In this repo, the platform table is `guides/platforms.md`.
