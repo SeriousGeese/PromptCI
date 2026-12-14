@@ -14,6 +14,21 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **A skill script's own literals and its own `fetch` function are read as written (#559).** Two
+  skill supply-chain readings were added, each of which only removes findings. A shell function
+  that evaluates one of its own arguments (`check() { if eval "$2"; … }`) is not reported as
+  `skill-supply-chain-dynamic-eval` when every call in the script passes a literal in that
+  position: single-quoted text, double-quoted text with nothing expanded, or a plain word. What
+  runs can then be read from the script. The finding stays when any call passes an expanded
+  argument, when the function is never called, is called from inside a substitution, is handed
+  by name to another command or is defined twice, when the parameters are shifted first, when a
+  literal would itself run a variable's text, and whenever the file also makes a network call.
+  And a file that declares its own function named `fetch` (`def fetch(…)`, `function fetch(…)`,
+  `fetch() {`) no longer counts a call of that function as a network call: the
+  `skill-supply-chain-credential-exfil` and `remote-eval` pairings need another network sink in
+  the file, which a wrapper that does reach the network has to use, or the platform fetch by its
+  qualified name (`globalThis.fetch`). A `fetch` that is imported, or bound to an HTTP client,
+  counts as before.
 - **Skills in a package's own skill directory are judged (#553).** A skill at a nested skill
   location (`packages/api/.claude/skills/release/SKILL.md`, or under
   `packages/api/.agents/skills/`) was counted in the context of a session started inside the
