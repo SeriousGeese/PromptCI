@@ -10,12 +10,43 @@ import type { InstructionFile, ProjectType } from './types.js';
  * runs), names match with exact case on every platform, and a caller's file
  * inventory answers it when the repository is not on disk (pcic-csf).
  */
-function rootFileNames(tree: RepoTree): ReadonlySet<string> {
-  const entries = tree.entries(tree.root);
+function fileNames(tree: RepoTree, dir: string): ReadonlySet<string> {
+  const entries = tree.entries(dir);
   if (typeof entries === 'string') return new Set();
   const names = new Set<string>();
   for (const entry of entries.values()) if (!entry.isDirectory()) names.add(entry.name);
   return names;
+}
+
+function hasNextConfig(names: ReadonlySet<string>): boolean {
+  return [...names].some((name) => name.startsWith('next.config.'));
+}
+
+/** A package.json larger than this is not read: no hand-written manifest comes near it. */
+const MAX_MANIFEST_BYTES = 1024 * 1024;
+
+const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'] as const;
+
+/**
+ * #556: whether the package.json at `manifestPath` declares the `next` package.
+ * A manifest that is absent, unread (outside the root, unreadable, never
+ * fetched, too large) or not a JSON object declares nothing: the caller then
+ * falls through to the next project type and does not guess Next.js.
+ */
+function declaresNext(tree: RepoTree, manifestPath: string): boolean {
+  const read = tree.readText(manifestPath, { maxBytes: MAX_MANIFEST_BYTES });
+  if (read.state !== 'found') return false;
+  let manifest: unknown;
+  try {
+    manifest = JSON.parse(read.content);
+  } catch {
+    return false;
+  }
+  if (typeof manifest !== 'object' || manifest === null) return false;
+  return DEPENDENCY_FIELDS.some((field) => {
+    const deps = (manifest as Record<string, unknown>)[field];
+    return typeof deps === 'object' && deps !== null && Object.hasOwn(deps, 'next');
+  });
 }
 
 /**
@@ -34,15 +65,26 @@ export async function detectProjectType(
   const root = path.resolve(repoRoot);
   const exists = (...parts: string[]): boolean => tree.exists(path.join(root, ...parts));
   const dirExists = (...parts: string[]): boolean => tree.isDir(path.join(root, ...parts));
-  const rootNames = rootFileNames(tree);
+  const rootNames = fileNames(tree, tree.root);
 
   // ── Next.js ──────────────────────────────────────────────────────────────
-  // next.config.* exists OR (app/ or pages/ alongside package.json)
-  if ([...rootNames].some((name) => name.startsWith('next.config.'))) return 'nextjs';
+  // next.config.* exists, OR a package.json declares `next` beside an app/ or
+  // pages/ directory. The directory alone is not evidence (#556): a Vite or
+  // webpack site, a documentation site and a Go project with npm packaging all
+  // keep a `pages/` or `app/` next to a root package.json.
+  if (hasNextConfig(rootNames)) return 'nextjs';
 
   const hasPkgJson = exists('package.json');
   if (hasPkgJson) {
-    if (dirExists('app') || dirExists('pages')) return 'nextjs';
+    const rootDeclaresNext = declaresNext(tree, path.join(root, 'package.json'));
+    for (const dir of ['app', 'pages']) {
+      if (!dirExists(dir)) continue;
+      if (rootDeclaresNext) return 'nextjs';
+      // The Next.js project may be the directory itself: `app/` holding its own
+      // package.json or next.config.* under a root that only carries tooling.
+      if (declaresNext(tree, path.join(root, dir, 'package.json'))) return 'nextjs';
+      if (hasNextConfig(fileNames(tree, path.join(root, dir)))) return 'nextjs';
+    }
   }
 
   // ── Unity ────────────────────────────────────────────────────────────────

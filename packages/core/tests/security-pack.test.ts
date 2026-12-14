@@ -249,7 +249,7 @@ describe('detectSecurityPack', () => {
     it('does not treat dangerouslySetInnerHTML as destructive-command safety language', () => {
       const context = {
         ...mockContext,
-        files: [makeFile('# Clean\nRun rm -rf node_modules.\nNever use dangerouslySetInnerHTML.')],
+        files: [makeFile('# Clean\nRun rm -rf src/generated.\nNever use dangerouslySetInnerHTML.')],
       };
       const issues = detectSecurityPack(context);
       expect(issues.some(i => i.title.includes('rm -rf'))).toBe(true);

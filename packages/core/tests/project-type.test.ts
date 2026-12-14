@@ -49,28 +49,81 @@ describe('detectProjectType', () => {
     }
   });
 
-  it('nextjs: detects "nextjs" via app/ dir alongside package.json', async () => {
-    const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'promptci-nextjs-app-'));
+  // #556: an app/ or pages/ directory beside a package.json is Next.js only when a
+  // package.json declares `next` (or a next.config.* is there).
+  const layout = async (files: Record<string, string>, run: (root: string) => Promise<void>) => {
+    const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'promptci-nextjs-layout-'));
     try {
-      await fs.writeFile(path.join(tmp, 'package.json'), '{}');
-      await fs.mkdir(path.join(tmp, 'app'));
-      const result = await detectProjectType(tmp);
-      expect(result).toBe('nextjs');
+      for (const [rel, content] of Object.entries(files)) {
+        await fs.mkdir(path.dirname(path.join(tmp, rel)), { recursive: true });
+        await fs.writeFile(path.join(tmp, rel), content);
+      }
+      await run(tmp);
     } finally {
       await fs.rm(tmp, { recursive: true, force: true });
+    }
+  };
+
+  for (const dir of ['app', 'pages']) {
+    for (const field of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) {
+      it(`nextjs: detects "nextjs" via ${dir}/ beside a package.json with next in ${field}`, async () => {
+        await layout(
+          { 'package.json': JSON.stringify({ [field]: { next: '^16.0.0' } }), [`${dir}/index.tsx`]: '' },
+          async (root) => expect(await detectProjectType(root)).toBe('nextjs'),
+        );
+      });
+    }
+
+    it(`nextjs: ${dir}/ beside a package.json without next is "typescript" (#556)`, async () => {
+      await layout(
+        { 'package.json': JSON.stringify({ devDependencies: { vite: '^7.0.0' } }), [`${dir}/index.html`]: '' },
+        async (root) => expect(await detectProjectType(root)).toBe('typescript'),
+      );
+    });
+
+    it(`nextjs: detects "nextjs" when ${dir}/ carries its own package.json declaring next`, async () => {
+      await layout(
+        { 'package.json': '{}', [`${dir}/package.json`]: JSON.stringify({ dependencies: { next: '^16.0.0' } }) },
+        async (root) => expect(await detectProjectType(root)).toBe('nextjs'),
+      );
+    });
+
+    it(`nextjs: detects "nextjs" when ${dir}/ carries its own next.config.*`, async () => {
+      await layout(
+        { 'package.json': '{}', [`${dir}/next.config.mjs`]: 'export default {};' },
+        async (root) => expect(await detectProjectType(root)).toBe('nextjs'),
+      );
+    });
+
+    it(`nextjs: ${dir}/ with its own package.json for another bundler is not Next.js (#556)`, async () => {
+      await layout(
+        { 'package.json': '{}', [`${dir}/package.json`]: JSON.stringify({ devDependencies: { vite: '^7.0.0' } }) },
+        async (root) => expect(await detectProjectType(root)).toBe('typescript'),
+      );
+    });
+  }
+
+  it('nextjs: a next dependency with no app/ or pages/ and no next.config.* stays "typescript"', async () => {
+    await layout(
+      { 'package.json': JSON.stringify({ dependencies: { next: '^16.0.0' } }) },
+      async (root) => expect(await detectProjectType(root)).toBe('typescript'),
+    );
+  });
+
+  it('nextjs: a package.json that is not valid JSON, or not an object, declares nothing', async () => {
+    for (const manifest of ['{ "dependencies": { "next": ', '[]', 'null', '{"dependencies":"next"}', '{"scripts":{"next":"next dev"}}']) {
+      await layout(
+        { 'package.json': manifest, 'pages/index.html': '' },
+        async (root) => expect(await detectProjectType(root), manifest).toBe('typescript'),
+      );
     }
   });
 
-  it('nextjs: detects "nextjs" via pages/ dir alongside package.json', async () => {
-    const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'promptci-nextjs-pages-'));
-    try {
-      await fs.writeFile(path.join(tmp, 'package.json'), '{}');
-      await fs.mkdir(path.join(tmp, 'pages'));
-      const result = await detectProjectType(tmp);
-      expect(result).toBe('nextjs');
-    } finally {
-      await fs.rm(tmp, { recursive: true, force: true });
-    }
+  it('nextjs: a Go project with npm packaging and a pages/ site is not Next.js (#556)', async () => {
+    await layout(
+      { 'package.json': '{"bin":{"tool":"bin/tool.js"}}', 'go.mod': 'module example.com/tool\n', 'pages/index.html': '' },
+      async (root) => expect(await detectProjectType(root)).not.toBe('nextjs'),
+    );
   });
 
   it('dotnet: detects "dotnet" when a .sln file is present', async () => {
