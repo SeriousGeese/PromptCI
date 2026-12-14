@@ -14,6 +14,18 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Three security-pack readings that only remove findings (#560).** `destructive-command` no
+  longer reports an `rm -rf` whose every argument is a relative path at or under a build-output
+  directory (`dist`, `build`, `target`, `node_modules`), as in `npm run clean  # rm -rf dist`:
+  that is a clean step. Any other argument, a variable, an absolute or home path, `..`, an
+  option, or a sentence that runs on after the command keeps the finding, and so does a file
+  with one `rm -rf` that does not qualify. `security-pack-unignored-dirs` no longer reports a
+  directory in which every file is compiled-language source (a `build/` of Rust modules beside
+  `build.rs`); JavaScript, TypeScript and Python do not count, since builds emit them, and one
+  other file keeps the directory reported. `security-pack-inspect-reports-first` reads "read"
+  as the verb only: "Every read reports what it revealed" (a determiner before "read") is
+  design prose, and "source", "docs" or "code" must start a word, so "subresources" is not the
+  source.
 - **Skills in a package's own skill directory are judged (#553).** A skill at a nested skill
   location (`packages/api/.claude/skills/release/SKILL.md`, or under
   `packages/api/.agents/skills/`) was counted in the context of a session started inside the

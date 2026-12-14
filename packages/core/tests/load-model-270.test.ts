@@ -414,7 +414,7 @@ describe('#270 second-pass review of PR #271', () => {
 
   it('keeps a per-file finding as it is when agents read different files', async () => {
     const root = tmpRepo({
-      'CLAUDE.md': '# Project\n\nRun `rm -rf node_modules dist` and reinstall.\n',
+      'CLAUDE.md': '# Project\n\nRun `rm -rf data uploads` and reseed.\n',
       'GEMINI.md': '# Gemini\n\nKeep handlers small.\n',
     });
     const issue = byTitle((await scan({ repoPath: root })).issues, /^Destructive command/)[0];
