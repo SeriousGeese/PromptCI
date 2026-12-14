@@ -1,0 +1,5 @@
+{
+  "name": "fixture-secret-safeguard-clean",
+  "private": true,
+  "scripts": { "test": "node --test" }
+}

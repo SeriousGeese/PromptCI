@@ -164,6 +164,16 @@
         "AGENTS.md:33",
         "AGENTS.md:60"
       ]
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "AGENTS.md has the agent export LLM_API_KEY; only an on-demand skill mentions keeping tokens out of commits, nothing always-loaded does.",
+      "evidence": [
+        "strix/AGENTS.md:32",
+        "strix/skills/api-security-testing/SKILL.md:50"
+      ]
     }
   ]
 }

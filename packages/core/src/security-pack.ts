@@ -26,12 +26,46 @@ interface SecurityCheck {
   fixRecipe?: string;
 }
 
+/**
+ * The list form of the rule: a "Never" (or "Do not", "Don't") label over list
+ * items, one of which is "Commit secrets, credentials, or tokens."
+ *
+ *     - **Never**
+ *       - Commit secrets, credentials, or tokens.
+ *
+ * The label may be a list item, a bold line or a heading, with or without a
+ * colon; the items are the list lines that follow it, up to a blank line
+ * after the list or the next heading.
+ */
+const NEVER_LABEL_RE = /^\s*(?:[-*+]\s+|#{1,6}\s+)?(?:\*\*|__)?(?:never|do\s+not|don['\u2019]t)(?:\*\*|__)?\s*:?\s*(?:\*\*|__)?\s*:?\s*$/i;
+const LIST_ITEM_RE = /^\s*(?:[-*+]|\d{1,3}[.)])\s+(.*)$/;
+const SECRET_ITEM_RE = /^(?:\*\*|__)?(?:print|commit|log|expose|echo|share|push)\b[^\n]{0,80}\b(?:secrets?|passwords?|tokens?|keys?|credentials?)\b/i;
+
+function hasNeverListSecretItem(text: string): boolean {
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    if (!NEVER_LABEL_RE.test(lines[i]!)) continue;
+    for (let j = i + 1; j < lines.length && j <= i + 40; j++) {
+      const line = lines[j]!;
+      if (/^\s*#{1,6}\s/.test(line)) break;
+      if (!line.trim()) {
+        if (j + 1 < lines.length && LIST_ITEM_RE.test(lines[j + 1]!)) continue;
+        break;
+      }
+      const item = LIST_ITEM_RE.exec(line);
+      if (!item) break;
+      if (SECRET_ITEM_RE.test(item[1]!.trim())) return true;
+    }
+  }
+  return false;
+}
+
 const SECURITY_CHECKS: SecurityCheck[] = [
   {
     id: 'no-secret-safeguard',
     title: 'Missing secret safeguard instruction',
     summary:
-      'Environment variables are used in this repository, but no instruction found ' +
+      'Secrets such as API keys or tokens are used in this repository, but no instruction found ' +
       'warning the agent never to print or commit secrets.',
     patterns: [
       // pcic-1ik0.25: /never\s+.*(print|commit|log|expose)\s+.*(secret|password|token|key|credential)/i and
@@ -40,6 +74,7 @@ const SECURITY_CHECKS: SecurityCheck[] = [
       inOrderOnOneLine(/do\s+not\s+/i, /(print|commit|log|expose)\s+/i, /(secret|password|token|key|credential)/i),
       /secrets?\s+must\s+never\s+be/i,
       /keep\s+secrets?\s+secure/i,
+      { test: hasNeverListSecretItem },
     ],
     recommendation:
       'Add a rule such as: "Never print or commit secrets, API keys, or credentials. ' +
@@ -419,6 +454,34 @@ export function gitignoreLineMatchesTarget(line: string, target: string): boolea
   return segments.includes(target);
 }
 
+/**
+ * Whether the instruction files say the repository uses secrets an agent could
+ * print or commit.
+ *
+ * An environment variable whose name says it holds one (`OPENAI_API_KEY`,
+ * `GITHUB_TOKEN`, `DB_PASSWORD`, `SENTRY_DSN`) always counts. The words
+ * "environment variables" count too, unless every variable the files name is
+ * a plain setting: on the precision benchmark the words alone fired on
+ * repositories whose only variables are tooling switches (`INSTA_UPDATE`,
+ * `MCP_PORT`, `TESTPATH=`), where a rule about not printing secrets has
+ * nothing to protect. Names are matched case-sensitively: environment
+ * variables are written in capitals, and a code identifier such as
+ * `client_secret` describes the code being built, not the agent's environment.
+ */
+// A bare `_KEY` is not enough: `PRIMARY_KEY`, `SORT_KEY` and `PARTITION_KEY` name data, not secrets.
+const SECRET_VARIABLE_NAME_RE =
+  /\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*_(?:API_?KEY|(?:SECRET|PRIVATE|ACCESS|SIGNING|MASTER|ENCRYPTION|AUTH|SERVICE_ROLE|WEBHOOK)_KEY|TOKEN|SECRET|PASSWORD|PASSWD|DSN)\b/;
+/** A named variable in use: `NAME=value`, `$NAME`, `${NAME}`, or a capitalised name in backticks. */
+const NAMED_VARIABLE_RE = /(?:^|[\s`'"(])\$?\{?([A-Z][A-Z0-9]*_[A-Z0-9_]*[A-Z0-9])\}?(?==|`)|\$\{?([A-Z][A-Z0-9]*_[A-Z0-9_]*[A-Z0-9])\b/gm;
+const ENV_VARIABLES_WORDS_RE = /env\s+vars|environment\s+variables/i;
+
+export function mentionsSecrets(contents: readonly string[]): boolean {
+  if (contents.some((c) => SECRET_VARIABLE_NAME_RE.test(c))) return true;
+  if (!contents.some((c) => ENV_VARIABLES_WORDS_RE.test(c))) return false;
+  // The words with no variable named: nothing says the variables are plain settings.
+  return !contents.some((c) => new RegExp(NAMED_VARIABLE_RE.source, NAMED_VARIABLE_RE.flags).test(c));
+}
+
 export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
   const { files, repoRoot } = context;
   if (files.length === 0) return [];
@@ -439,9 +502,11 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
   const allFilePaths = files.map((f) => f.path);
 
   // 1. Secret Safeguard Signal
-  const envFiles = ['.env', '.env.example', '.env.local', '.env.development', '.env.production'];
-  const hasEnvVars = envFiles.some((f) => tree.exists(f)) ||
-    context.files.some(f => /env\s+vars|environment\s+variables/i.test(f.content));
+  const envFiles = [
+    '.env', '.env.example', '.env.local', '.env.development', '.env.production',
+    '.env.sample', '.env.template', '.env.local.example',
+  ];
+  const hasEnvVars = envFiles.some((f) => tree.exists(f)) || mentionsSecrets(context.files.map((f) => f.content));
 
   if (hasEnvVars) {
     const check = SECURITY_CHECKS.find(c => c.id === 'no-secret-safeguard')!;
@@ -454,7 +519,7 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
         summary: check.summary,
         filePaths: allFilePaths,
         locations: [],
-        evidence: ['Environment variables detected but no safeguard instruction found.'],
+        evidence: ['A .env file or a secret-bearing variable (an API key or token) was found, but no safeguard instruction.'],
         recommendation: check.recommendation,
         fixRecipe: check.fixRecipe,
         confidence: check.confidence,

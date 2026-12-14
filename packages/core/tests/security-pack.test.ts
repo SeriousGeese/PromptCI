@@ -83,6 +83,57 @@ describe('detectSecurityPack', () => {
       expect(issues.some(i => i.title.includes('secret safeguard'))).toBe(true);
     });
 
+    it('flags a named secret-bearing variable with no .env file', () => {
+      for (const text of [
+        'Set `OPENAI_API_KEY` before running the examples.',
+        'Export GITHUB_TOKEN=... for the release script.',
+        'The dashboard reads `DB_PASSWORD` and `SENTRY_DSN`.',
+        'Set `AWS_SECRET_ACCESS_KEY` and `STRIPE_SECRET_KEY` in CI.',
+      ]) {
+        const context = { ...mockContext, tree: repo({}), files: [makeFile(`# Setup\n${text}`)] };
+        expect(detectSecurityPack(context).some(i => i.title.includes('secret safeguard')), text).toBe(true);
+      }
+    });
+
+    it('does NOT flag tooling environment variables that hold no secret', () => {
+      const text = [
+        '# Testing',
+        'Run the tests with the same environment variables: `INSTA_UPDATE=always`, `MCP_PORT=8080`.',
+        'Env vars: `MCP_TRANSPORT`, `MCP_HOST`. Clients authenticate with `client_secret_post`.',
+        'Features: API key authentication, OAuth sign-in.',
+        'Tables use `PRIMARY_KEY`, `SORT_KEY` and `PARTITION_KEY` columns; `MAX_TOKENS=4096`.',
+      ].join('\n');
+      const context = { ...mockContext, tree: repo({}), files: [makeFile(text)] };
+      expect(detectSecurityPack(context).some(i => i.title.includes('secret safeguard'))).toBe(false);
+    });
+
+    it('flags a .env template file', () => {
+      const context = { ...mockContext, tree: repo({ '.env.local.example': '' }), files: [makeFile('# Rules\nUse TypeScript.')] };
+      expect(detectSecurityPack(context).some(i => i.title.includes('secret safeguard'))).toBe(true);
+    });
+
+    it('reads a "Never" list as the safeguard', () => {
+      for (const text of [
+        '## Boundaries\n\n- **Never**\n  - Edit generated files by hand.\n  - Commit secrets, credentials, or tokens.',
+        '### Never\n\n- Use force pushes.\n- Print API keys or tokens in logs.',
+        "Don't:\n1. Log credentials.",
+      ]) {
+        const context = { ...mockContext, tree: repo({ '.env': '' }), files: [makeFile(text)] };
+        expect(detectSecurityPack(context).some(i => i.title.includes('secret safeguard')), text).toBe(false);
+      }
+    });
+
+    it('does not read a list outside a "Never" label as the safeguard', () => {
+      for (const text of [
+        '## Release\n\n- Commit the token file before tagging.',
+        '- **Never**\n  - Edit generated files.\n\nCommit secrets to the vault through the CLI.',
+        '- **Always**\n  - Commit secrets to the vault.',
+      ]) {
+        const context = { ...mockContext, tree: repo({ '.env': '' }), files: [makeFile(text)] };
+        expect(detectSecurityPack(context).some(i => i.title.includes('secret safeguard')), text).toBe(true);
+      }
+    });
+
     it('does NOT flag when secret safeguard is present', () => {
       const context = {
         ...mockContext,

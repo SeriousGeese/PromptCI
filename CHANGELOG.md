@@ -14,6 +14,16 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **The secret-safeguard check speaks when the repository holds a secret, not whenever it says
+  "environment variables".** The finding (`security-pack`, "Missing secret safeguard instruction")
+  needs a `.env` file (now also `.env.sample`, `.env.template` and `.env.local.example`), or an
+  instruction file that names a variable whose name says it holds a secret (`OPENAI_API_KEY`,
+  `GITHUB_TOKEN`, `DB_PASSWORD`, `SENTRY_DSN`), or the words "environment variables" with no
+  variable named. Files that name only plain settings (`INSTA_UPDATE`, `MCP_PORT`) no longer
+  report it. A "Never" list with an item such as "Commit secrets, credentials, or tokens." now
+  counts as the safeguard. On the precision benchmark's train sets this removes 3 wrong findings
+  and no right one.
+
 - **`promptci init` and `promptci doctor` print the VS Code setting the config's schema needs (#465).**
   VS Code does not load the `$schema` address, and warns on that line, until the address is in its
   `json.schemaDownload.trustedDomains` setting. `init` prints the setting when it creates a config.

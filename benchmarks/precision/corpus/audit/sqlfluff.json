@@ -390,6 +390,15 @@
       "evidence": [
         ".github/workflows/publish-sqlmesh-templater-release-to-pypi.yaml"
       ]
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md has the agent set SQLFLUFF_GITHUB_TOKEN; no instruction file says never to print or commit secrets.",
+      "evidence": [
+        "sqlfluff/CONTRIBUTING.md:393"
+      ]
     }
   ]
 }
