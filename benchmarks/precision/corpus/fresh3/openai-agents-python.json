@@ -23,6 +23,16 @@
       "id": "per-file-behavioral-gap-42fb8cd995f3",
       "bucket": "wrong",
       "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-f05b0dc87135",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-0d5dd9d2b797",
+      "bucket": "right",
+      "severityFit": "ok"
     }
   ]
 }

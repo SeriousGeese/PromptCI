@@ -48,6 +48,23 @@
  *  - `output` also covers build verbs with a destination ("bundled into one
  *    minified `extension.js`").
  *
+ * A third pass added four shapes:
+ *
+ *  - `probed`: a path a tool tests for ("the loader looks for `conf/local.toml`",
+ *    "if `conf/site.toml` exists"): the text makes its existence the open question.
+ *    Also an explicit `./mcp.json` in a list of places a tool scans ("Scans Claude
+ *    Desktop, Cursor, and `./mcp.json`"): the working directory at run time.
+ *  - `fallback-chain`: files of a lookup order under a hidden directory the checkout
+ *    does not have ("`.pax/settings.json` (with `.clai/settings.json` fallback)"):
+ *    each is read if the user has it, and that holds for every mention of the
+ *    same path in the file.
+ *  - `illustrative` also covers the derived side of a naming convention shown with
+ *    an arrow ("Test location mirrors source: `pkg/cli/parser.py` →
+ *    `tests/cli/test_parser.py`").
+ *  - `other-repository` also covers a sentence that names the repository the path
+ *    is in ("in the sentry-docs repo, add a row to `platforms/python/index.md`"),
+ *    for a first directory this checkout does not have.
+ *
  * Judging skills at nested skill locations (#553) showed one more:
  *
  *  - `external-directory`: a relative path in a table right under a line that ends in a colon
@@ -80,6 +97,8 @@ export type NotInCheckoutReason =
   | 'to-be-created'
   | 'stated-absent'
   | 'illustrative'
+  | 'probed'
+  | 'fallback-chain'
   | 'external-directory';
 
 export type NotInCheckout = {
@@ -191,6 +210,49 @@ const SELF_OWNERS: ReadonlySet<string> = new Set([
   'sibling', 'parent', 'child', 'other', 'neighbour', 'neighbor', 'host',
 ]);
 
+/**
+ * "looks for `x`", "checks for a file named `x`": a tool tests whether the path is there.
+ * Third person only: "Check for `docs/x.md`" asks the reader to open a file of this checkout.
+ */
+const PROBE_FOR_RE =
+  /\b(?:looks|checks|searches|scans|probes|tests)\s+for\s+(?:(?:the|a|an|its|any|each)\s+)?(?:(?:files?|directory|directories|folders?)\s+(?:(?:named|called)\s+)?)?$/i;
+
+/** "if `x` exists", "when `x` is present": the sentence is about the case where the path is there. */
+const CONDITION_BEFORE_RE = /\b(?:if|whether|when|unless|where)\s+(?:(?:the|a|an)\s+)?$/i;
+const CONDITION_AFTER_RE = /^\s+(?:exists?|is\s+(?:present|found|available|there))\b/i;
+
+/**
+ * "Scans Claude Desktop, Cursor, and `./mcp.json`": a list of places a tool searches. Read only
+ * for an explicit `./name`, the working directory at run time.
+ */
+const SCAN_LIST_RE = /\b(?:scans|searches|discovers)\s[^.;:!?`]{0,120}$/i;
+const CWD_FILE_RE = /^\.\/[^/\s]+$/;
+
+/** "(with `y` fallback)", "or `y` as a fallback", "falls back to `y`": a lookup order. */
+const FALLBACK_AFTER_RE = /^\s+(?:as\s+(?:a|the)\s+)?fall-?back\b/i;
+const FALLBACK_WITH_RE = /(?:\bwith|\bor|\bthen|,)\s+(?:(?:the|a|an)\s+)?$/i;
+const FALLBACK_BEFORE_RE =
+  /\b(?:fall(?:s|ing)?\s+back\s+(?:to|on)|fall-?back\s+(?:to|is))\s+(?:(?:the|a|an)\s+)?$/i;
+
+/** The longest text between two members of one lookup order. */
+const FALLBACK_GAP = 60;
+
+/** "mirrors source: `a` → `b`": the words that make an arrow a naming convention, and the arrow. */
+const CONVENTION_RE = /\b(?:mirrors?|mirroring|conventions?|naming|pattern|maps?\s+to|corresponds?\s+to)\b/i;
+const ARROW_GAP_RE = /^\s*(?:→|⇒|-{1,2}>|=>)\s*$/;
+
+/**
+ * "in the sentry-docs repo", "from the `acme/other` repository": the sentence names the
+ * repository a path is in. `upstream` counts as a name: it is never this checkout.
+ */
+const NAMED_REPO_RE =
+  /\b(?:in|from|of|into|to|under)\s+(?:the\s+)?(`?)((?:[\w.-]{1,60}\/)?[\w.-]{1,60})\1\s+(?:repo|repository)\b/gi;
+const GENERIC_REPO_WORDS: ReadonlySet<string> = new Set([
+  'the', 'a', 'an', 'this', 'that', 'same', 'current', 'main', 'our', 'your', 'their', 'my', 'mono', 'git',
+  'github', 'source', 'code', 'root', 'another', 'other', 'new', 'whole', 'entire', 'target', 'remote', 'local',
+  'each', 'every', 'any', 'private', 'public', 'own', 'single', 'one',
+]);
+
 /** Spans of one list: "`a`, `b`, and `c`", "`a` and\n`b`", "`a` + `b`". */
 const LIST_GLUE_RE = /^\s*(?:,\s*(?:(?:and|or)\s+)?|(?:and|or|\+|&)\s+)$/i;
 
@@ -252,6 +314,11 @@ function firstSegment(ref: string): string | undefined {
   return slash > 0 ? n.slice(0, slash) : undefined;
 }
 
+function baseName(ref: string): string {
+  const n = norm(ref);
+  return n.slice(n.lastIndexOf('/') + 1);
+}
+
 /** Letters and digits only, lower case: `agent-workspace` and `BH_AGENT_WORKSPACE` compare by this. */
 function squash(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -290,6 +357,8 @@ function buildReader(content: string, repo: string): NotInCheckoutReader {
     const k = `${line}\u0000${norm(ref)}`;
     if (!readings.has(k)) readings.set(k, reading);
   };
+
+  const lookupFiles = new Map<string, NotInCheckout>();
 
   const lineStarts = [0];
   for (let i = content.indexOf('\n'); i !== -1; i = content.indexOf('\n', i + 1)) lineStarts.push(i + 1);
@@ -341,6 +410,39 @@ function buildReader(content: string, repo: string): NotInCheckoutReader {
     }
     const block = layer.blocks[sentence.block]!;
     const flags = flagsOf(sentence.block, block);
+    const namedRepo = namesOtherRepository(text, repo);
+    // A lookup order under a hidden directory: "`.pax/settings.json` (with `.clai/settings.json`
+    // fallback)". The member the wording marks and the one right before it.
+    for (let i = 0; i < spans.length; i++) {
+      const s = spans[i]!;
+      if (!isPathLike(s.text)) continue;
+      const lead = text.slice(Math.max(0, s.start - 60), s.start);
+      const tail = text.slice(s.end, s.end + 40);
+      if (!(FALLBACK_BEFORE_RE.test(lead) || (FALLBACK_AFTER_RE.test(tail) && FALLBACK_WITH_RE.test(lead)))) continue;
+      const prev = spans[i - 1];
+      const chain = prev !== undefined && isPathLike(prev.text) && s.start - prev.end <= FALLBACK_GAP ? [prev, s] : [s];
+      for (const member of chain) {
+        const dir = firstSegment(member.text);
+        if (dir === undefined || !dir.startsWith('.') || dir === '..') continue;
+        const reading: NotInCheckout = { reason: 'fallback-chain', unlessDirExists: dir };
+        record(member.line, member.text, reading);
+        // What the lookup order says about the file holds wherever the text names it again.
+        if (lookupFiles.size < MAX_RECORDED) lookupFiles.set(norm(member.text), reading);
+      }
+    }
+    // A naming convention shown with an arrow: "mirrors source: `pkg/cli/parser.py` →
+    // `tests/cli/test_parser.py`". Only the derived side, and only when its name is built from
+    // the other's: "Renamed `a.md` → `b.md`" and a convention between unrelated names stay references.
+    for (let i = 1; i < spans.length; i++) {
+      const from = spans[i - 1]!;
+      const to = spans[i]!;
+      if (!isPathLike(from.text) || !isPathLike(to.text)) continue;
+      if (!ARROW_GAP_RE.test(text.slice(from.end, to.start))) continue;
+      if (!CONVENTION_RE.test(text.slice(Math.max(0, from.start - 200), from.start))) continue;
+      const stem = baseName(from.text).replace(/\.[^.]*$/, '').toLowerCase();
+      if (stem.length < 3 || !baseName(to.text).toLowerCase().includes(stem)) continue;
+      record(to.line, to.text, { reason: 'illustrative' });
+    }
     // "**Examples**: `references/finance.md` for schemas, `references/mnda.md` for the NDA":
     // every path in a sentence labelled as an example, unless another of them is a real file.
     if (sentence.label !== undefined && EXAMPLE_LABEL_RE.test(sentence.label)) {
@@ -391,6 +493,16 @@ function buildReader(content: string, repo: string): NotInCheckoutReader {
         for (const s of paths) record(s.line, s.text, { reason: 'illustrative' });
         continue;
       }
+      // A path a tool tests for: "looks for `x`", "if `x` exists".
+      if ((describes && PROBE_FOR_RE.test(before)) || (CONDITION_BEFORE_RE.test(before) && CONDITION_AFTER_RE.test(after))) {
+        for (const s of paths) record(s.line, s.text, { reason: 'probed' });
+        continue;
+      }
+      // "Scans Claude Desktop, Cursor, and `./mcp.json`": the working directory at run time.
+      if (describes && SCAN_LIST_RE.test(before) && paths.some((s) => CWD_FILE_RE.test(s.text.trim()))) {
+        for (const s of paths) if (CWD_FILE_RE.test(s.text.trim())) record(s.line, s.text, { reason: 'probed' });
+        continue;
+      }
       // Output verbs: holds only when no other path in the list is a file of this checkout.
       if (describes && isOutputObject(before)) {
         for (const s of paths) {
@@ -399,14 +511,14 @@ function buildReader(content: string, repo: string): NotInCheckoutReader {
         }
         continue;
       }
-      // Another repository linked from the paragraph, or an installed copy: only a
-      // path whose first directory this checkout does not have.
-      if (flags.otherRepo || flags.installed) {
+      // Another repository linked from the paragraph or named in the sentence, or an
+      // installed copy: only a path whose first directory this checkout does not have.
+      if (flags.otherRepo || namedRepo || flags.installed) {
         for (const s of paths) {
           const dir = firstSegment(s.text);
           if (dir === undefined || dir.startsWith('.') || dir.startsWith('~') || dir.startsWith('$')) continue;
           record(s.line, s.text, {
-            reason: flags.otherRepo ? 'other-repository' : 'installed-package',
+            reason: flags.otherRepo || namedRepo ? 'other-repository' : 'installed-package',
             unlessDirExists: dir,
           });
         }
@@ -423,6 +535,8 @@ function buildReader(content: string, repo: string): NotInCheckoutReader {
     const n = norm(ref);
     const found = readings.get(`${line}\u0000${n}`);
     if (found) return found;
+    const lookedUp = lookupFiles.get(n);
+    if (lookedUp) return lookedUp;
     // `src/app.ts` in a table under "Read the documentation directly from `/tmp/mcp-ext-apps/src/`:".
     if (externalRows.has(line) && /^[A-Za-z0-9_@]/.test(n)) return { reason: 'external-directory' };
     const dir = firstSegment(n);
@@ -469,6 +583,19 @@ function linksOtherRepository(source: string, repo: string): boolean {
     const rest = m[3] ?? '';
     // An issue, pull request or other page of a repository is not a file of it.
     if (rest !== '' && rest !== '/' && !/^\/(?:tree|blob)$/i.test(rest)) continue;
+    if (name !== '' && name !== repo) return true;
+  }
+  return false;
+}
+
+/** The sentence names a repository other than this one: "in the sentry-docs repo". */
+function namesOtherRepository(text: string, repo: string): boolean {
+  if (repo === '') return false;
+  for (const m of text.matchAll(NAMED_REPO_RE)) {
+    const raw = m[2]!.slice(m[2]!.lastIndexOf('/') + 1).replace(/\.git$/i, '');
+    const word = raw.toLowerCase();
+    if (GENERIC_REPO_WORDS.has(word) || SELF_OWNERS.has(word)) continue;
+    const name = squash(raw);
     if (name !== '' && name !== repo) return true;
   }
   return false;

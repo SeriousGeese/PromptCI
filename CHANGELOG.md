@@ -56,6 +56,49 @@ into the GitHub release notes when you publish, then move them under that versio
   `.agents/skills/`. Not changed: a nested `.gemini/skills` or another tool's nested skill
   directory is not looked for.
 
+- **A rule whose object is a plural noun that is also a verb form reads as a rule in more shapes
+  (#446).** The sentence-role layer read "Use Redis queues everywhere." as a description: "queues"
+  is also a verb, so "Use Redis" looked like its subject, and only a preposition, a conjunction or
+  the end of the clause after the noun showed otherwise. A word no verb's object starts with now
+  shows it too: an adverb of place ("everywhere", "here"), an adverb of manner in -ly ("Add debug
+  prints liberally"), "such as", "like", "so", "not" and "yourself", and an adjective after a verb
+  that takes a complement ("Keep UI labels concise"). Noun subjects are read as before ("Type
+  metadata records a label", "Redis queues use streams."). Every wording check on the layer
+  inherits this. On the precision corpus no finding changed, train or holdout; over all Markdown
+  of the train repositories 32 sentences changed from description to rule, 31 of them rules
+  ([Docs/sentence-roles.md](Docs/sentence-roles.md)). A scan can report a hint it did not before
+  where such a rule meets its opposite: `examples/fixture-plural-object-roles` now reports one
+  possible conflict (unscored).
+- **Tests: a wrapped paragraph with no punctuation is covered by the hostile-input suite
+  (#446).** Thousands of lines with no terminal punctuation join into one logical line, and the
+  conflict check looks up the sentence of every directive word on it. #444 made that lookup a
+  binary search; no test would have caught it going quadratic again. One now does (25,000 lines,
+  about 450 KB: under a second, against 24 seconds with the per-anchor walk), and the sentence
+  and role layers are timed on the same shape. No scanner behaviour changes.
+- **Dead references skip paths a tool tests for, lookup orders and convention examples (#436).**
+  "Broken file reference" and "Skill references a bundled file that does not exist" now also skip:
+  - a path a tool tests for: "the loader looks for `conf/local.toml`", "if `notes/local-setup.md`
+    exists". Third person or a condition only, so "Check for `docs/checklist.md` before releasing"
+    is still checked. Also an explicit `./servers.json` in a list of places a tool scans ("scans
+    the editor configs and `./servers.json`"); without the `./` it is still checked;
+  - the files of a lookup order under a hidden directory the checkout does not have:
+    "`.tool/settings.json` (with `.legacy-tool/settings.json` fallback)", "falling back to
+    `.tool/default.toml`", and later mentions of the same paths in that file. A default under an
+    ordinary directory ("falling back to `config/default.yaml`") is still checked;
+  - the derived side of a naming convention shown with an arrow: "Test location mirrors source:
+    `pkg/cli/cli_parser.py` → `tests/cli/test_cli_parser.py`". The sentence has to name a
+    convention and the second name has to contain the first, so "Renamed: `docs/setup.md` →
+    `docs/setup-guide.md`" is still checked;
+  - a path in a sentence that names the repository it is in ("In the other-docs repo, add the
+    platform to `sidebar/python/nav.md`"), when this checkout has no such first directory.
+
+  For skills only: link syntax inside a fenced code block is sample text, as it already was for
+  "Broken file reference" (`![Before](/abs/path/before.mp4)` in a pull-request template).
+
+  The change only removes findings. On the benchmark's train sets it removes 3 dead references
+  labelled wrong, 1 skill reference labelled wrong and 2 skill references not yet labelled, and no
+  finding labelled right. Both checks stay unscored.
+
 - **Context size counts a skill in a package's own skill directory (#551).** An ordinary
   `SKILL.md` in a nested skill location (`packages/api/.claude/skills/release/SKILL.md`, or under
   `packages/api/.agents/skills/`) was not read by a default scan: the skill patterns are

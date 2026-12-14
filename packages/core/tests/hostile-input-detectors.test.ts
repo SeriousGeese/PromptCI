@@ -22,6 +22,7 @@ import { annotateIssueTokens } from '../src/token-estimates.js';
 import { inOrderOnOneLine, lineNumberIndex, lineStartIndex } from '../src/linear-text.js';
 import { creationTarget, linkReferenceDefinitions, markdownLinks, nestedMarkdownLinks } from '../src/dead-references.js';
 import { htmlCommentDatedTodos } from '../src/stale-instructions.js';
+import { extractFileRefs } from '../src/skills-detector.js';
 import { scopedInvocationTester } from '../src/manifest-consistency.js';
 import { headingChain, lineStructure, nearestHeading } from '../src/command-context.js';
 import { htmlCommentLines, htmlCommentRanges, inRanges } from '../src/sample-text.js';
@@ -108,6 +109,11 @@ const HOSTILE_FILES: Array<[label: string, content: string]> = [
   ['one line of "<!-- promptci-ignore: dup "', oneLine('<!-- promptci-ignore: dup ')],
   ['lines of distinct commands in code spans', manyLines((i) => BT + 'npm run s' + i + BT)],
   ['lines of commands with no punctuation', manyLines((i) => 'Run pnpm run build' + (i % 7))],
+  // #446: no line ends a sentence, so the whole file is one wrapped logical line of thousands of
+  // physical lines. The larger file that pins the sentence lookup #444 made linear is in
+  // "directive anchors on one wrapped logical line" below.
+  ['wrapped lines of "always use toolN" with no punctuation', manyLines((i) => 'always use tool' + i + ' and never use yarn' + i)],
+  ['one wrapped paragraph of plain words', manyLines((i) => 'word' + i + ' and some more words that wrap on')],
   ['lines of "Never use toolN."', manyLines((i) => 'Never use tool' + i + '.')],
   ['lines of "Never use toolN. Always use toolN."', manyLines((i) => 'Never use tool' + i + '. Always use tool' + i + '.')],
   ['lines of "As of YYYY use Node N"', manyLines((i) => 'As of ' + (1990 + (i % 40)) + ' use Node ' + (i % 30))],
@@ -178,6 +184,32 @@ describe('every detector on hostile instruction files', () => {
   }, 120_000);
 });
 
+describe('directive anchors on one wrapped logical line (#446)', () => {
+  const roots: string[] = [];
+  afterAll(() => {
+    for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  // 25,000 lines with no terminal punctuation: one logical line of about 450 KB (under the 500 KB
+  // a scan reads) with a directive anchor on every physical line. With each lookup a binary search
+  // the detector answers in well under a second. The walk over the physical lines that #444
+  // replaced needs 25,000 x 25,000 steps and took 24 seconds on the machine this was written on,
+  // so the budget fails on that regression and leaves a loaded runner several times the usual time.
+  it('finds the sentence of 25,000 anchors on 25,000 wrapped lines inside the budget', async () => {
+    const root = makeTempRepo('promptci-hostile-wrapped-');
+    roots.push(root);
+    const body = Array.from({ length: 25_000 }, (_, i) => 'always use t' + i).join('\n');
+    writeFile(root, 'CLAUDE.md', '# Rules\n\n' + body + '\n');
+    const context = await buildRepoContext({ repoPath: root });
+    // A file over the size limit is not read at all, which would pass in no time.
+    expect(context.files.find((f) => path.basename(f.path) === 'CLAUDE.md')?.content.length).toBeGreaterThan(400_000);
+    const conflicts = DETECTORS.find((d) => d.id === 'conflicts')!;
+    const start = performance.now();
+    conflicts.run(context);
+    expect(performance.now() - start).toBeLessThan(DETECTOR_BUDGET_MS * 2);
+  }, 120_000);
+});
+
 describe('the linear readers give what the regexes they replace gave', () => {
   const RUNS = 4000;
 
@@ -223,6 +255,46 @@ describe('the linear readers give what the regexes they replace gave', () => {
       const text = randomText(LINK_POOL, 14, next);
       const expected = [...text.matchAll(/\[(?:[^\]]*)\]\(([^)]+)\)/g)].map((m) => ({ index: m.index, text: m[0], target: m[1] }));
       expect(markdownLinks(text), JSON.stringify(text)).toEqual(expected);
+    }
+  });
+
+  it('skill file references: link targets and code spans, fenced link syntax left out', () => {
+    // What extractFileRefs gave when it read links with the regex (#436 review): the same
+    // refs on the same lines, first mention of a path wins.
+    const viaRegex = (content: string): Array<{ ref: string; line: number }> => {
+      const refs: Array<{ ref: string; line: number }> = [];
+      const seen = new Set<string>();
+      const lines = content.split(/\r?\n/);
+      let fence = false;
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i]!;
+        const marker = line.startsWith(FENCE);
+        if (marker) fence = !fence;
+        if (fence || marker) continue;
+        for (const m of line.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
+          const target = m[1]!.split(/\s+/)[0]!.replace(/^<|>$/g, '');
+          if (!/^[\w./-]+\/[\w.-]+\.[a-z]{1,6}$/.test(target) || target.includes('..') || target.startsWith('//')) continue;
+          if (seen.has(target)) continue;
+          seen.add(target);
+          refs.push({ ref: target, line: i + 1 });
+        }
+      }
+      return refs;
+    };
+    const pool = ['[', ']', '(', ')', '](', '[a]', '(docs/a.md)', '(scripts/b.py)', 'docs/c.md', ' ', '\n', '!', '<', '>', 'x', FENCE + '\n'];
+    const next = generator(0x33c6);
+    for (let n = 0; n < RUNS; n++) {
+      const text = randomText(pool, 14, next);
+      expect(extractFileRefs(text), JSON.stringify(text)).toEqual(viaRegex(text));
+    }
+  });
+
+  it('skill file references on one long line of "[" and of "[](("', () => {
+    for (const unit of ['[', '[]((', '[a](', '[](( ' + BT]) {
+      const text = oneLine(unit);
+      const started = performance.now();
+      expect(extractFileRefs(text)).toEqual([]);
+      expect(performance.now() - started, JSON.stringify(unit)).toBeLessThan(DETECTOR_BUDGET_MS);
     }
   });
 

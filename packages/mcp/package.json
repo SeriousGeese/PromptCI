@@ -38,7 +38,7 @@
   },
   "devDependencies": {
     "@promptci/core": "workspace:*",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
     "typescript": "*",
     "vitest": "^5.1.2"

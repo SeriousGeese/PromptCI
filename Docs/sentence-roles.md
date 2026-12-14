@@ -55,10 +55,14 @@ sentence counted.
   as "always", "only", "first"), unless the words after it show it is a noun subject ("Test files
   live in tests/", "List recovery stops"). Verbs that take a clause ("Ensure X uses Y") keep the
   imperative reading, and the word after "always" or "please" is never a noun subject. A word that
-  is both a plural noun and a verb ("tests", "requests", "changes") is the object when a
+  is both a plural noun and a verb ("tests", "requests", "changes", "queues") is the object when a
   preposition, a conjunction or the end of the clause follows ("Merge pull requests with a merge
-  commit"), and the verb when an object follows ("Test location mirrors source"). A verb in base
-  form needs a plural subject, so "Write idiomatic Go code" is a rule.
+  commit"), and the verb when an object follows ("Test location mirrors source"). It is also the
+  object before a word no verb's object starts with: an adverb of place ("Use Redis queues
+  everywhere"), an adverb of manner in -ly ("Add debug prints liberally"), "such as", "like", "so",
+  "not" and "yourself", and before an adjective after a verb that takes a complement ("Keep UI
+  labels concise"). A verb in base form needs a plural subject, so "Write idiomatic Go code" is a
+  rule.
 - "Never" followed by a third-person verb ("never aborts") describes; "Never push" is a rule.
 - A directive after a dash, semicolon or colon counts ("Size labels are automatic — don't set
   them").
@@ -89,6 +93,21 @@ The blind run's misses were mostly verbs missing from the lexicon ("triage", "ex
 and commas inside a condition; both were fixed as general rules, not per sentence. Precision is
 what the checks depend on (a description read as a rule is a false finding), and it held on the
 blind run.
+
+### What the grammar still cannot tell (#446)
+
+A plural noun that is also a verb form, followed by an ordinary noun or adjective, reads the same
+either way to a rule grammar: "Model pickers show proper names" describes, "Use Redis queues
+everywhere" asks. The layer reads the verb unless the next word is one of the object-side signals
+above. Measured over every Markdown file of the train repositories (7,858 files, 585,262
+sentences), the #446 signals changed 32 distinct sentences from description to rule: 31 are rules
+("Resolve review threads yourself.", "Ignore pre-release tags such as ...") and one is not ("Plan
+Mode integrates seamlessly into your workflow": an intransitive verb before an adverb in -ly). No
+finding in the precision corpus changed, on train or holdout, and the gold and validation figures
+above are unchanged. About a hundred further sentences of this shape stay descriptions, of which
+roughly a dozen are rules ("Add regression tests using paired predicates", "Name test files
+`test-<feature>.spec.ts`"): telling those from "Name lookup preserves an assignment" needs more
+than the next word.
 
 ## Part-of-speech tagger: evaluated, not adopted
 
