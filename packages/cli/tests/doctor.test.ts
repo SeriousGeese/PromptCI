@@ -149,6 +149,12 @@ describe('promptci doctor CLI command', () => {
       expect(output).not.toContain('VS Code');
     });
 
+    it('still prints when the only entry is commented out, and not when a live one follows it', async () => {
+      expect(await doctorOutput({ $schema: OURS }, `{\n  // ${SETTING}\n}\n`)).toContain(SETTING);
+      stdoutOutput = '';
+      expect(await doctorOutput({ $schema: OURS }, `{\n  // ${SETTING}\n  ${SETTING}\n}\n`)).not.toContain('VS Code');
+    });
+
     it.each([
       ['a list, which VS Code ignores', '["https://promptci.seriousgeese.dev/"]'],
       ['false', '{ "https://promptci.seriousgeese.dev/": false }'],

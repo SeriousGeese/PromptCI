@@ -11,6 +11,12 @@ const TRUSTED_ADDRESS = `${new URL(SCHEMA_BASE_URL).origin}/`;
  */
 export const VSCODE_TRUST_SETTING = `"json.schemaDownload.trustedDomains": { "${TRUSTED_ADDRESS}": true }`;
 
+/** The address set to `true`, on a line that is not commented out. */
+const TRUSTED_ENTRY = new RegExp(
+  `^(?!\\s*//).*"${TRUSTED_ADDRESS.replaceAll('.', '\\.')}"\\s*:\\s*true\\b`,
+  'm',
+);
+
 /**
  * Whether the repository's own `.vscode/settings.json` already trusts the address.
  * The file is JSON with comments, so it is searched rather than parsed. A user's
@@ -19,8 +25,7 @@ export const VSCODE_TRUST_SETTING = `"json.schemaDownload.trustedDomains": { "${
 export async function workspaceTrustsSchemas(dir: string): Promise<boolean> {
   try {
     const settings = await fs.readFile(path.join(dir, '.vscode', 'settings.json'), 'utf-8');
-    const [, afterAddress] = settings.split(`"${TRUSTED_ADDRESS}"`);
-    return afterAddress !== undefined && /^\s*:\s*true\b/.test(afterAddress);
+    return TRUSTED_ENTRY.test(settings);
   } catch {
     return false;
   }

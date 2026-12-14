@@ -202,7 +202,7 @@ export async function runDoctor(options: DoctorOptions): Promise<void> {
     }
     if (needsVsCodeTrust) {
       console.log(
-        `\x1b[36m[i]\x1b[0m VS Code: it loads the config's schema only after you add this to its settings: ` +
+        `\x1b[36m[i]\x1b[0m VS Code: to load the config's schema, add this to .vscode/settings.json or your user settings: ` +
           VSCODE_TRUST_SETTING,
       );
     }

@@ -282,7 +282,7 @@ async function fileExists(p: string): Promise<boolean> {
 /** VS Code warns on the `$schema` line of a new config until its address is trusted. */
 async function printVsCodeHint(targetPath: string): Promise<void> {
   if (await workspaceTrustsSchemas(targetPath)) return;
-  console.log('Using VS Code? Add this to its settings for completion and typo checks in the config:');
+  console.log('Using VS Code? For completion and typo checks in the config, add this to .vscode/settings.json or your user settings:');
   console.log(`  ${VSCODE_TRUST_SETTING}`);
 }
 
