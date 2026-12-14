@@ -185,7 +185,7 @@ describe('#270 task prompts are not standing rules', () => {
   it('treats a destructive command in a command file as unscored info', async () => {
     const root = tmpRepo({
       'CLAUDE.md': '# Project\n\nRun `pnpm test` before you say a change is done.\n',
-      '.claude/commands/reset.md': '# Reset\n\nRun `rm -rf node_modules dist` and reinstall.\n',
+      '.claude/commands/reset.md': '# Reset\n\nRun `rm -rf data uploads` and reseed.\n',
     });
     const issue = (await scan({ repoPath: root })).issues.find((i) => i.title.startsWith('Destructive command'));
     expect(issue).toBeDefined();
@@ -194,7 +194,7 @@ describe('#270 task prompts are not standing rules', () => {
   });
 
   it('keeps the destructive-command warning in an always-loaded file', async () => {
-    const root = tmpRepo({ 'CLAUDE.md': '# Project\n\nRun `rm -rf node_modules dist` and reinstall.\n' });
+    const root = tmpRepo({ 'CLAUDE.md': '# Project\n\nRun `rm -rf data uploads` and reseed.\n' });
     const issue = (await scan({ repoPath: root })).issues.find((i) => i.title.startsWith('Destructive command'));
     expect(issue?.severity).toBe('warning');
   });

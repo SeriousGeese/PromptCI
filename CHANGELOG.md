@@ -28,6 +28,48 @@ into the GitHub release notes when you publish, then move them under that versio
   `package.json` that is the only marker still means TypeScript, and a JavaScript project that
   keeps a `requirements.txt` or another of these markers is now typed by that marker: set
   `projectType` in `.promptci/config.json` to override.
+
+- **A skill script's own literals and its own `fetch` function are read as written (#559).** Two
+  skill supply-chain readings were added, each of which only removes findings. A shell function
+  that evaluates one of its own arguments (`check() { if eval "$2"; … }`) is not reported as
+  `skill-supply-chain-dynamic-eval` when every call in the script passes a literal in that
+  position: single-quoted text, double-quoted text with nothing expanded, or a plain word. What
+  runs can then be read from the script. The finding stays when any call passes an expanded
+  argument, when the function is never called, is called from inside a substitution, is handed
+  by name to another command or is defined twice, when the parameters are shifted first, when a
+  literal would itself run a variable's text, and whenever the file also makes a network call.
+  And a file that declares its own function named `fetch` (`def fetch(…)`, `function fetch(…)`,
+  `fetch() {`) no longer counts a call of that function as a network call: the
+  `skill-supply-chain-credential-exfil` and `remote-eval` pairings need another network sink in
+  the file, which a wrapper that does reach the network has to use, or the platform fetch by its
+  qualified name (`globalThis.fetch`). A `fetch` that is imported, or bound to an HTTP client,
+  counts as before.
+
+- **The missing secret safeguard check no longer counts CI-only secrets, and reads more
+  safeguard wording (#557).** "Missing secret safeguard instruction" fired where the only secret
+  the instruction files name is one a CI workflow holds and the agent never does. A
+  secret-bearing variable name no longer counts when the paragraph or list item naming it
+  presents it as a CI secret: `secrets.NPM_TOKEN`, "the `NPM_TOKEN` repo secret", a workflow,
+  release, publish or deploy job, or a `.github/workflows/` path. A later bare
+  mention of the same name is read as the same secret; a shell use of it outside such a
+  paragraph (`NPM_TOKEN=...`, `$NPM_TOKEN`, `export NPM_TOKEN`) still counts, and so does a
+  `.env` file. The check also now accepts a rule that forbids publishing, leaking, disclosing
+  or revealing secrets ("Never publish credentials", "do not leak API keys") as the safeguard,
+  where the secret is the verb's object. Both changes only remove findings.
+
+- **Three security-pack readings that only remove findings (#560).** `destructive-command` no
+  longer reports an `rm -rf` whose every argument is a relative path at or under a build-output
+  directory (`dist`, `build`, `target`, `node_modules`), as in `npm run clean  # rm -rf dist`:
+  that is a clean step. Any other argument, a variable, an absolute or home path, `..`, an
+  option, or a sentence that runs on after the command keeps the finding, and so does a file
+  with one `rm -rf` that does not qualify. `security-pack-unignored-dirs` no longer reports a
+  directory in which every file is compiled-language source (a `build/` of Rust modules beside
+  `build.rs`); JavaScript, TypeScript and Python do not count, since builds emit them, and one
+  other file keeps the directory reported. `security-pack-inspect-reports-first` reads "read"
+  as the verb only: "Every read reports what it revealed" (a determiner before "read") is
+  design prose, and "source", "docs" or "code" must start a word, so "subresources" is not the
+  source.
+
 - **Scaffolding templates are kept off the repository's load chain (#558).** A memory file
   under a directory named `templates/` or `template/` (`src/cli/templates/AGENTS.md`, with
   `CLAUDE.md` and `GEMINI.md` shims beside it) is copied into the projects a tool generates and
