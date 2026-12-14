@@ -53,6 +53,7 @@ import { buildManifestDirs, creationTarget, inNonCandidateTree, isRuntimeRooted,
 import { UNSCORED_TAG } from './health-score.js';
 import { estimateTokens } from './token-estimates.js';
 import { createGitIgnoreChecker } from './gitignore.js';
+import { scanFencedLines } from './markdown-fences.js';
 import type { IgnoreVerdict } from './gitignore.js';
 import { isAbsoluteAnywhere, treeFor } from './repo-tree.js';
 import { repoMapOf } from './repo-map.js';
@@ -182,11 +183,17 @@ export function extractFileRefs(content: string): Array<{ ref: string; line: num
     refs.push({ ref, line });
   };
   const lines = content.split(/\r?\n/);
+  // #436: link syntax inside a fenced block is sample text, not a link (the dead-reference
+  // check reads it the same way): "![Before](/abs/path/before.mp4)" in a ```md template.
+  // A code span on a fenced line is still read.
+  const fenceLines = scanFencedLines(content);
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
     // Markdown links: [text](path)
-    for (const m of line.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
-      record(m[1]!.split(/\s+/)[0]!.replace(/^<|>$/g, ''), i + 1);
+    if (fenceLines[i]?.inFence !== true) {
+      for (const m of line.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
+        record(m[1]!.split(/\s+/)[0]!.replace(/^<|>$/g, ''), i + 1);
+      }
     }
     // Inline code paths: `scripts/foo.py`
     const labels = linkLabels(line);
