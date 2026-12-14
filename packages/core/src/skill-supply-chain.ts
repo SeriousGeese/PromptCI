@@ -36,7 +36,10 @@
  *                          name: `urlopen as u`, `import requests as r`), or
  *                          a script that both evaluates dynamic code AND
  *                          makes network calls                            high
- *   dynamic-eval           eval/exec/new Function/iex, no network call   warning
+ *   dynamic-eval           eval/exec/new Function/iex, no network call
+ *                          (not a shell function that evals one of its own
+ *                          arguments when every call in the script passes
+ *                          a literal there, #559)                        warning
  *   credential-exfil       credential-store read or environment dump AND
  *                          network calls in the same file                 high
  *                          (warning when every destination found is
@@ -1877,11 +1880,12 @@ const DYNAMIC_LOAD_PATTERNS: Partial<Record<Lang, RegExp[]>> = {
   ],
 };
 
-const NETWORK_RE = new RegExp(
-  [
+/** `fetch(` not reached through an object: the global fetch in JavaScript, or whatever the file calls `fetch`. */
+const BARE_FETCH = String.raw`(?<![.\w$])fetch\s{0,5}\(`;
+const NETWORK_ALTERNATIVES: readonly string[] = [
     String.raw`(?:^|[\s;&|(\x60$])(?:curl|wget|nc|ncat|netcat|socat|scp|sftp|telnet)\s`,
     String.raw`\/dev\/(?:tcp|udp)\/`,
-    String.raw`(?<![.\w$])fetch\s{0,5}\(`,
+    BARE_FETCH,
     String.raw`\baxios\b`,
     String.raw`\bhttps?\.(?:get|request)\s{0,5}\(`,
     String.raw`\brequire\s{0,5}\(\s{0,5}['"](?:node:)?(?:https?|net|dgram)['"]`,
@@ -1904,9 +1908,10 @@ const NETWORK_RE = new RegExp(
     String.raw`\bopen-uri\b`,
     String.raw`\bURI\.open\b`,
     String.raw`\bdns\.(?:resolve|lookup)\s{0,5}\(`,
-  ].join('|'),
-  'i',
-);
+];
+const NETWORK_RE = new RegExp(NETWORK_ALTERNATIVES.join('|'), 'i');
+/** Every network sink but a bare `fetch(`: a file's own `fetch` function still counts through what it calls. */
+const NETWORK_BESIDES_FETCH_RE = new RegExp(NETWORK_ALTERNATIVES.filter((alt) => alt !== BARE_FETCH).join('|'), 'i');
 
 /** Bulk environment dumps — not a single named variable. */
 const BULK_ENV_RE = new RegExp(
@@ -2743,9 +2748,344 @@ function credentialSends(doc: SkillDoc): Array<{ line: number; excerpt: string }
   return out;
 }
 
+// ── A function named `fetch` and an eval of the script's own literals (#559) ──
+
+/** The file declares its own function named `fetch` (Python/Ruby `def`, a JS/shell `function`, a shell `fetch() {`, a JS arrow). */
+const OWN_FETCH_RE = new RegExp(
+  [
+    String.raw`^\s{0,40}(?:async\s{1,5})?def\s{1,5}fetch\s{0,5}[(\s]`,
+    String.raw`(?:^|[\s;{(])(?:async\s{1,5})?function\s{0,3}\*?\s{1,5}fetch\s{0,5}[({\s]`,
+    String.raw`^\s{0,40}fetch\s{0,3}\(\s{0,3}\)\s{0,5}(?:\{|$)`,
+    String.raw`\b(?:const|let|var)\s{1,5}fetch\s{0,5}=\s{0,5}(?:async\s{0,5})?(?:function\b|\([^()\n]{0,200}\)\s{0,5}=>|[A-Za-z_$][\w$]{0,40}\s{0,5}=>)`,
+  ].join('|'),
+);
+/** The platform's fetch reached by its qualified name, which a local function named `fetch` does not hide. */
+const GLOBAL_FETCH_RE = /\b(?:globalThis|window|self|global)\s{0,3}(?:\.\s{0,3}fetch\b|\[\s{0,3}['"]fetch['"])/;
+
+/**
+ * The first line with a network call. A bare `fetch(` counts unless the file
+ * declares its own function named `fetch`: there the name is that function, so
+ * the file reaches the network only through another sink (which the wrapper
+ * itself would have to use), or through the platform fetch by its qualified name.
+ */
+function firstNetworkLine(doc: SkillDoc): { line: number; index: number } | undefined {
+  if (!doc.content.includes('fetch')) return firstLineMatching(doc, NETWORK_RE);
+  let own = false;
+  for (const i of doc.active) {
+    const l = doc.lines[i]!;
+    if (l.includes('fetch') && findFirst(OWN_FETCH_RE, l)) { own = true; break; }
+  }
+  if (!own || firstLineMatching(doc, GLOBAL_FETCH_RE)) return firstLineMatching(doc, NETWORK_RE);
+  return firstLineMatching(doc, NETWORK_BESIDES_FETCH_RE);
+}
+
+/** `eval "$2"` and nothing else: the whole evaluated text is one positional parameter. */
+const EVAL_POSITIONAL_RE = /(?:^|[\s;&|(])eval\s{1,5}(?:"\$\{?([1-9])\}?"|\$\{?([1-9])\}?)\s{0,5}(?=$|[;&|)}])/;
+/** A shell function header: `name() {`, `function name {`, `function name() {`. */
+const SH_FUNCTION_HEAD_RE = /(?:^|[\s;{(])(?:function\s{1,5}([A-Za-z_][\w-]{0,60})\s{0,3}(?:\(\s{0,3}\))?|([A-Za-z_][\w-]{0,60})\s{0,3}\(\s{0,3}\))\s{0,5}\{?\s{0,5}/g;
+/** Something in a function body that changes what `$N` means before the eval. */
+const SH_REBINDS_ARGS_RE = /(?:^|[\s;&|({])(?:shift|set\s{1,5}--)(?=$|[\s;&|)}])/;
+/** Words after which a command starts. */
+const SH_COMMAND_KEYWORDS: ReadonlySet<string> = new Set(['then', 'do', 'else', 'elif', 'if', 'while', 'until', '!', '{', 'time']);
+/** A literal that would still run text from outside the script when evaluated. */
+const SH_LITERAL_RUNS_VARIABLE_RE = /(?:^|[;&|({]|\b(?:then|do|else)\s)\s{0,5}["']?[$\x60]|\b(?:eval|source|exec)\b|(?:^|[;&|({\s])\.\s|\b(?:ba|z|k|da)?sh\s{1,5}-c\b/;
+/** Commands that run their first argument as a command. */
+const SH_COMMAND_WRAPPERS: ReadonlySet<string> = new Set(['exec', 'command', 'builtin', 'env', 'sudo', 'nohup', 'nice', 'xargs']);
+/** `<<EOF`, `<<-'EOF'`, `<<"EOF"`: the word that closes a here-document (not a `<<<` here-string). */
+const SH_HEREDOC_RE = /(?<!<)<<-?\s{0,3}["']?([A-Za-z_]\w{0,40})["']?/;
+const MAX_FUNCTION_LOOKBACK = 60;
+const MAX_LITERAL_CALLS = 200;
+
+type ShWord = { text: string; literal: boolean; quoted: boolean };
+type ShToken = ShWord | { op: string };
+
+/** The index after a `$(…)` or backtick substitution that starts at `i`, or -1 when it does not close. */
+function skipSubstitution(s: string, i: number): number {
+  if (s[i] === '\x60') {
+    for (let j = i + 1; j < s.length; j++) {
+      if (s[j] === '\\') j++;
+      else if (s[j] === '\x60') return j + 1;
+    }
+    return -1;
+  }
+  let depth = 0;
+  for (let j = i + 1; j < s.length; j++) {
+    const c = s[j]!;
+    if (c === '\\') j++;
+    else if (c === "'") {
+      const end = s.indexOf("'", j + 1);
+      if (end < 0) return -1;
+      j = end;
+    } else if (c === '"') {
+      const end = skipDoubleQuoted(s, j);
+      if (end < 0) return -1;
+      j = end - 1;
+    } else if (c === '(') depth++;
+    else if (c === ')' && --depth === 0) return j + 1;
+  }
+  return -1;
+}
+
+/** The index after the double-quoted string that opens at `i`, or -1 when it does not close. */
+function skipDoubleQuoted(s: string, i: number): number {
+  for (let j = i + 1; j < s.length; j++) {
+    const c = s[j]!;
+    if (c === '\\') j++;
+    else if (c === '"') return j + 1;
+    else if ((c === '$' && s[j + 1] === '(') || c === '\x60') {
+      const end = skipSubstitution(s, c === '$' ? j + 1 : j);
+      if (end < 0) return -1;
+      j = end - 1;
+    }
+  }
+  return -1;
+}
+
+/**
+ * Split one shell line into words and operators, linearly. A word is `literal`
+ * when the shell passes it on as written: single quotes, double quotes without
+ * `$`, a backtick or a backslash, and plain characters. Returns undefined when
+ * a quote does not close.
+ */
+function shellTokens(s: string): ShToken[] | undefined {
+  const out: ShToken[] = [];
+  let i = 0;
+  while (i < s.length) {
+    const c = s[i]!;
+    if (c === ' ' || c === '\t') { i++; continue; }
+    if (c === '#' ) break;
+    if (c === ';' || c === '&' || c === '|' || c === '(' || c === ')' || c === '<' || c === '>' || c === '\n') {
+      // `<<<"$x"` and `>file` belong to the command they follow: the redirection target is not a new command.
+      out.push({ op: c === '<' || c === '>' ? 'redirect' : c });
+      i++;
+      while (i < s.length && (s[i] === c || (c === '>' && s[i] === '&'))) i++;
+      continue;
+    }
+    const start = i;
+    let text = '';
+    let literal = true;
+    let quoted = false;
+    while (i < s.length) {
+      const ch = s[i]!;
+      if (ch === ' ' || ch === '\t' || ch === ';' || ch === '&' || ch === '|' || ch === ')' || ch === '<' || ch === '>' || ch === '\n') break;
+      if (ch === "'") {
+        const end = s.indexOf("'", i + 1);
+        if (end < 0) return undefined;
+        text += s.slice(i + 1, end);
+        quoted = true;
+        i = end + 1;
+      } else if (ch === '"') {
+        const end = skipDoubleQuoted(s, i);
+        if (end < 0) return undefined;
+        const inner = s.slice(i + 1, end - 1);
+        if (/[$\x60\\]/.test(inner)) literal = false;
+        text += inner;
+        quoted = true;
+        i = end;
+      } else if (ch === '$' || ch === '\x60') {
+        literal = false;
+        if (ch === '\x60' || s[i + 1] === '(') {
+          const end = skipSubstitution(s, ch === '$' ? i + 1 : i);
+          if (end < 0) return undefined;
+          text += s.slice(i, end);
+          i = end;
+        } else {
+          text += ch;
+          i++;
+        }
+      } else if (ch === '(') {
+        // `name()` keeps its parentheses in the word, so a definition is not read as a call.
+        if (s[i + 1] !== ')') break;
+        text += '()';
+        i += 2;
+      } else {
+        if (ch === '\\' || ch === '*' || ch === '?' || ch === '[' || ch === '~' || ch === '{') literal = false;
+        text += ch;
+        i++;
+      }
+    }
+    if (i === start) { out.push({ op: s[i]! }); i++; continue; }
+    out.push({ text, literal, quoted });
+  }
+  return out;
+}
+
+/**
+ * The lines whose `eval` only ever receives literals written in this script
+ * (#559): the eval sits in a shell function and evaluates exactly one of that
+ * function's positional parameters, nothing rebinds the parameters first, and
+ * every call of the function in the script passes a literal in that position:
+ * single-quoted text, double-quoted text with nothing expanded, or a plain
+ * word. What runs can then be read from the script. Anything unclear keeps the
+ * finding: a call with an expanded argument or too few arguments, a function
+ * that is never called, a call from inside a substitution, the function's name
+ * passed as an argument (`run_step check "$x"`), a function defined twice, or
+ * a literal that would itself run a variable's text (`'$CMD'`, `'eval …'`,
+ * `'sh -c …'`).
+ */
+function literalOnlyEvals(doc: SkillDoc, evalHits: ReadonlyArray<{ line: number; index: number }>): Set<number> {
+  const out = new Set<number>();
+  if (doc.tail || !doc.content.includes('eval')) return out;
+  // function name → the positions it evaluates, with the lines of those evals.
+  const wanted = new Map<string, Map<number, number[]>>();
+  for (const h of evalHits) {
+    const text = doc.lines[h.line - 1]!;
+    if (text.length > MAX_JOINED_CHARS) continue;
+    const m = EVAL_POSITIONAL_RE.exec(text.slice(h.index));
+    if (!m || m.index !== 0) continue;
+    const position = Number(m[1] ?? m[2]);
+    const name = enclosingShellFunction(doc, h.line - 1, h.index);
+    if (!name) continue;
+    const positions = wanted.get(name) ?? new Map<number, number[]>();
+    positions.set(position, [...(positions.get(position) ?? []), h.line]);
+    wanted.set(name, positions);
+  }
+  if (wanted.size === 0) return out;
+
+  const calls = new Map<string, number>();
+  const failed = new Set<string>();
+  const definitions = new Map<string, number>();
+  let buf = '';
+  let prev = -2;
+  const flush = (): boolean => {
+    const text = buf;
+    buf = '';
+    if (text === '') return true;
+    let mentions = false;
+    for (const name of wanted.keys()) if (text.includes(name)) mentions = true;
+    if (!mentions) return true;
+    if (text.length > MAX_JOINED_CHARS) return !mentions;
+    const tokens = shellTokens(text);
+    if (!tokens) return !mentions;
+    let commandStart = true;
+    for (let t = 0; t < tokens.length; t++) {
+      const tok = tokens[t]!;
+      if ('op' in tok) {
+        if (tok.op === 'redirect') { t++; continue; }
+        commandStart = true;
+        continue;
+      }
+      if (!commandStart) {
+        // `run_step check "$cond"`, `trap check EXIT`: the name handed to something that will call it.
+        if (tok.literal && wanted.has(tok.text)) failed.add(tok.text);
+        // `x=$(check …)`, `echo "$(check …)"`: a call this reading cannot see the arguments of.
+        for (const name of wanted.keys()) {
+          if (!tok.literal && new RegExp(String.raw`(?:\$\(|\x60)\s{0,5}${name}(?![\w-])`).test(tok.text)) failed.add(name);
+        }
+        continue;
+      }
+      if (!tok.quoted && SH_COMMAND_KEYWORDS.has(tok.text)) continue;
+      // `VAR=value command …`: an assignment prefix leaves the next word in command position.
+      if (/^[A-Za-z_]\w{0,60}=/.test(tok.text)) {
+        for (const name of wanted.keys()) {
+          if (new RegExp(String.raw`(?:\$\(|\x60)\s{0,5}${name}(?![\w-])`).test(tok.text)) failed.add(name);
+        }
+        continue;
+      }
+      commandStart = false;
+      if (tok.text === 'function') {
+        const next = tokens[t + 1];
+        if (next && !('op' in next)) {
+          const defined = next.text.replace(/\(\)$/, '');
+          if (wanted.has(defined)) definitions.set(defined, (definitions.get(defined) ?? 0) + 1);
+          t++;
+          commandStart = true;
+        }
+        continue;
+      }
+      if (tok.text.endsWith('()')) {
+        const defined = tok.text.slice(0, -2);
+        if (wanted.has(defined)) definitions.set(defined, (definitions.get(defined) ?? 0) + 1);
+        commandStart = true;
+        continue;
+      }
+      // `"$@"`, `"cmd_$c" …`: a command chosen at run time. It reaches one of the functions only through a
+      // name passed to it, which the argument check below sees when the script writes it.
+      if (!tok.literal) continue;
+      // `exec "$@"`, `sudo check …`: the next word is the command.
+      if (!tok.quoted && SH_COMMAND_WRAPPERS.has(tok.text)) { commandStart = true; continue; }
+      const positions = wanted.get(tok.text);
+      if (!positions) continue;
+      const args: ShWord[] = [];
+      for (let a = t + 1; a < tokens.length; a++) {
+        const arg = tokens[a]!;
+        if ('op' in arg) {
+          if (arg.op === 'redirect') { a++; continue; }
+          break;
+        }
+        args.push(arg);
+      }
+      calls.set(tok.text, (calls.get(tok.text) ?? 0) + 1);
+      for (const position of positions.keys()) {
+        const arg = args[position - 1];
+        if (!arg || !arg.literal || SH_LITERAL_RUNS_VARIABLE_RE.test(arg.text)) failed.add(tok.text);
+      }
+    }
+    return true;
+  };
+  // A here-document body is text, not commands: it is skipped up to its closing word.
+  let heredocEnd: string | undefined;
+  for (const i of doc.active) {
+    const l = doc.lines[i]!;
+    if (heredocEnd !== undefined) {
+      if (l.trim() === heredocEnd) heredocEnd = undefined;
+      continue;
+    }
+    if (l.includes('<<')) heredocEnd = SH_HEREDOC_RE.exec(l)?.[1];
+    if (buf !== '' && i !== prev + 1 && !flush()) return out;
+    prev = i;
+    const trimmed = l.trimEnd();
+    if (trimmed.endsWith('\\') && !trimmed.endsWith('\\\\') && buf.length < MAX_JOINED_CHARS) {
+      buf += `${trimmed.slice(0, -1)} `;
+      continue;
+    }
+    buf += l;
+    if (!flush()) return out;
+  }
+  if (!flush()) return out;
+
+  for (const [name, positions] of wanted) {
+    const count = calls.get(name) ?? 0;
+    if (failed.has(name) || count === 0 || count > MAX_LITERAL_CALLS || definitions.get(name) !== 1) continue;
+    for (const lines of positions.values()) for (const line of lines) out.add(line);
+  }
+  return out;
+}
+
+/**
+ * The shell function an eval at (`lineIndex`, `index`) belongs to: a header
+ * earlier on the same line (`check() { if eval "$2"; … }`), or the nearest
+ * header above with no closing brace at or left of its indentation in between.
+ * Undefined when there is none, or when the body rebinds the positional
+ * parameters (`shift`, `set --`) before the eval.
+ */
+function enclosingShellFunction(doc: SkillDoc, lineIndex: number, index: number): string | undefined {
+  const before = doc.lines[lineIndex]!.slice(0, index + 1);
+  let last: RegExpExecArray | undefined;
+  for (const m of before.matchAll(SH_FUNCTION_HEAD_RE)) last = m;
+  if (last) {
+    const body = before.slice(last.index + last[0].length);
+    // A function that already closed on this line does not hold the eval.
+    if (body.includes('}') || SH_REBINDS_ARGS_RE.test(body)) return undefined;
+    return last[1] ?? last[2];
+  }
+  if (SH_REBINDS_ARGS_RE.test(before)) return undefined;
+  let closeIndent = Infinity;
+  for (let i = lineIndex - 1; i >= 0 && i >= lineIndex - MAX_FUNCTION_LOOKBACK; i--) {
+    const l = doc.lines[i]!;
+    if (l.length > MAX_JOINED_CHARS) return undefined;
+    const indent = l.length - l.trimStart().length;
+    const head = /^\s{0,40}(?:function\s{1,5}([A-Za-z_][\w-]{0,60})\s{0,3}(?:\(\s{0,3}\))?|([A-Za-z_][\w-]{0,60})\s{0,3}\(\s{0,3}\))\s{0,5}\{?\s{0,5}$/.exec(l);
+    if (head) return indent < closeIndent ? head[1] ?? head[2] : undefined;
+    if (/^\s{0,40}\}/.test(l)) closeIndent = Math.min(closeIndent, indent);
+    if (SH_REBINDS_ARGS_RE.test(l)) return undefined;
+  }
+  return undefined;
+}
+
 /** remote-eval / dynamic-eval / credential-exfil — bundled scripts and config text. */
 function checkScript(doc: SkillDoc, consumed: Set<number>, add: Add): void {
-  const network = firstLineMatching(doc, NETWORK_RE);
+  const network = firstNetworkLine(doc);
   const evalHits: Array<{ line: number; index: number }> = [];
   const loadHits: Array<{ line: number; index: number }> = [];
   const evalPatterns = EVAL_PATTERNS[doc.lang] ?? [];
@@ -2771,7 +3111,12 @@ function checkScript(doc: SkillDoc, consumed: Set<number>, add: Add): void {
     add('remote-eval', network.line, `network call: ${excerpt(doc.lines[network.line - 1]!, network.index)}`, 'high', 0.75);
     for (const h of [...evalHits, ...loadHits]) add('remote-eval', h.line, excerpt(doc.lines[h.line - 1]!, h.index), 'high', 0.75);
   } else {
-    for (const h of evalHits) add('dynamic-eval', h.line, excerpt(doc.lines[h.line - 1]!, h.index), 'warning', 0.6);
+    // #559: with no network call in the file, an eval that only ever receives literals written in this script is readable.
+    const literal = doc.lang === 'sh' && evalHits.length > 0 ? literalOnlyEvals(doc, evalHits) : undefined;
+    for (const h of evalHits) {
+      if (literal?.has(h.line)) continue;
+      add('dynamic-eval', h.line, excerpt(doc.lines[h.line - 1]!, h.index), 'warning', 0.6);
+    }
   }
 
   // #385: sent by name or as a .env file, on one command with its destination (rsync and ssh count too).
