@@ -217,18 +217,20 @@ export const AI_CONFIG_EXACT_FILES: readonly string[] = [
 /**
  * Subagent, Cursor-rule and Copilot per-file instruction surfaces. These ARE
  * markdown, and scanner.ts's own `DEFAULT_INSTRUCTION_PATTERNS` glob-matches
- * the same locations — but the detectors that structurally audit them
- * (subagents-detector.ts, cursor-rules-detector.ts, copilot-instructions-
- * detector.ts) read them independently through `context.aiConfig`, which
- * ai-config.ts discovers under `DISCOVERY_IGNORE_DIRS` (no `bin`/`obj`/
- * `Library`/`Temp`), not scanner.ts's longer `SCAN_IGNORE_DIRS`. A file under
- * one of those four extra ignored names is matched here but not by
- * `instructionFiles`'s glob — put in `aiConfigFiles` rather than invented as
- * a sixth result field, since that is genuinely how core reads it: never as
- * always-loaded instruction prose there, always through the ai_config path.
- * A copy outside those four directories legitimately appears in BOTH
- * buckets, the same way a SKILL.md appears in both `instructionFiles` and
- * `skillFiles` — two real pipelines reading the same file for two purposes.
+ * the same locations. ai-config.ts also lists them (`AiConfigFiles.agents`,
+ * `cursorRules`, `copilotInstructions`, `copilotPlainMd`) under
+ * `DISCOVERY_IGNORE_DIRS` (no `bin`/`obj`/`Library`/`Temp`), not scanner.ts's
+ * longer `SCAN_IGNORE_DIRS`, and `aiConfigFiles` mirrors that listing.
+ *
+ * Since #520 the detectors that audit them (subagents-detector.ts,
+ * cursor-rules-detector.ts, copilot-instructions-detector.ts) judge the text
+ * the scan read, not a read of their own through `context.aiConfig`. So a
+ * file outside those four directories appears in BOTH buckets and is read
+ * once, as a scanned file. A file under one of the four names is matched
+ * here but not by `instructionFiles`'s glob: the scan does not read its text,
+ * and only the plain-`.md` Copilot note still names it, by path. It stays in
+ * `aiConfigFiles` so this result keeps matching ai-config.ts's listing; a
+ * caller that fetches it fetches a file no check judges.
  */
 export const AI_CONFIG_MARKDOWN_GLOBS: readonly string[] = [
   '.claude/agents/**/*.md',
@@ -354,14 +356,14 @@ export type SelectScanPathsResult = {
   /** `SKILL.md` files plus the files bundled alongside them. */
   skillFiles: string[];
   /**
-   * AI config a detector reads and reports on through `context.aiConfig`,
-   * never through the always-loaded instruction-prose pipeline: Claude
-   * settings, `.mcp.json`, subagents, Cursor rules, Copilot per-file
-   * instructions. The last three are markdown and may ALSO appear in
-   * `instructionFiles` (two real pipelines read the same file) — but under
-   * `bin/`, `obj/`, `Library/` or `Temp/` they appear only here, since
-   * ai-config.ts's own discovery ignores a shorter list of directories than
-   * scanner.ts's does.
+   * AI config that ai-config.ts lists (`context.aiConfig`): Claude settings,
+   * `.mcp.json`, subagents, Cursor rules, Copilot per-file instructions. The
+   * settings and MCP checks read their JSON through those paths. The last
+   * three are markdown and usually ALSO appear in `instructionFiles`, which
+   * is where their checks take the text from since #520. Under `bin/`,
+   * `obj/`, `Library/` or `Temp/` they appear only here, since ai-config.ts's
+   * own discovery ignores a shorter list of directories than scanner.ts's
+   * does, and there no check reads their text (see `AI_CONFIG_MARKDOWN_GLOBS`).
    */
   aiConfigFiles: string[];
   /** GitHub Actions workflow files and composite `action.yml`/`action.yaml` files. */

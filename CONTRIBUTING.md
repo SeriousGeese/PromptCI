@@ -115,6 +115,26 @@ versions together — they must release in lockstep.
 Publishing authenticates via npm [trusted publishing](https://docs.npmjs.com/trusted-publishers)
 (OIDC): both packages trust the workflow plus the `release` environment, so no npm token exists.
 
+### The schema asset names are a contract
+
+`promptci.seriousgeese.dev` keeps no copy of the schemas. It answers each address below by reading
+that asset from the GitHub release, so the site and the CLI release independently and the asset
+names are all they share:
+
+| Asset | One release | Latest release |
+| --- | --- | --- |
+| `config.schema.json` | `/schemas/<version>/config.schema.json` | `/schemas/config.schema.json` |
+| `custom-rules.schema.json` | `/schemas/<version>/custom-rules.schema.json` | `/schemas/custom-rules.schema.json` |
+| `report.schema.json` | `/schemas/<version>/report.schema.json` | `/schemas/report.schema.json` |
+
+- **Do not rename or drop an asset.** Configs written by `promptci init` name these addresses, so it
+  breaks them. A new schema needs its name in `SCHEMAS` (`scripts/report-schema.mjs`) and
+  `SCHEMA_ASSETS` (`publish.yml`), which a test keeps equal, and then in the site.
+- **Do not replace an asset after the release is published.** The site tells clients to keep a
+  version's schema for a year. Publish a new version instead.
+- `<version>` has no `v`, and the release tag is `v<version>`. "Latest" is the release GitHub marks as
+  latest, so a draft serves nothing.
+
 ## Changing a detector
 
 Detector changes shift results for every user, so they carry extra requirements.

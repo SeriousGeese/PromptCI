@@ -306,7 +306,8 @@ the instructions with the repository are counted, not listed, unless you pass
 ```
 
 The `$schema` line names the config's [JSON Schema](Docs/cli-reference.md#schemas-for-configjson-and-custom-rulesjson)
-for the CLI version that wrote it, so an editor completes keys and check ids and marks typos.
+for the CLI version that wrote it, so an editor completes keys and check ids and marks typos
+(in VS Code, [trust the address](Docs/cli-reference.md#schemas-for-configjson-and-custom-rulesjson) first).
 `https://promptci.seriousgeese.dev/schemas/config.schema.json` is the latest release's; PromptCI
 itself ignores the line.
 

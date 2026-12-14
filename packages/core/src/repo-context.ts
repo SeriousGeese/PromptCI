@@ -107,7 +107,10 @@ export type RepoContext = {
   /**
    * Config files for the ai_config detectors, discovered here so they share
    * the scan's include/exclude and size/binary policy instead of re-walking
-   * the repo with a policy of their own.
+   * the repo with a policy of their own. The settings and MCP checks read
+   * their JSON through these paths. The Cursor, Copilot, skills and subagents
+   * checks judge the scan's text (`files`, `onDemandFiles`, `aliasFiles`)
+   * since #520 and use these lists, if at all, only to pick which files.
    */
   aiConfig: AiConfigFiles;
   /** The scan's `exclude` patterns, for detectors that walk the repo themselves. */
@@ -131,11 +134,14 @@ export type RepoContext = {
   /** #398: dead-reference findings may consult git history (see ScanInput.gitHistory). */
   gitHistory?: boolean;
   /**
-   * Load-on-demand skill/agent bodies (`.claude/skills/**`, `.claude/agents/**`).
-   * Kept out of `files` so the always-loaded prose/bloat detectors never see
-   * them, but retained here so the report can still list them and parse their
-   * inline suppression annotations. The ai_config detectors audit them via
-   * `aiConfig`, independent of this array.
+   * Load-on-demand skill/agent bodies (`.claude/skills/**`, `.claude/agents/**`,
+   * and a SKILL.md outside the scanner's patterns: `.agents/skills/`, plugin
+   * `skills/`). Kept out of `files` so the always-loaded prose/bloat detectors
+   * never see them, but retained here so the report can still list them and
+   * parse their inline suppression annotations. Since #520 this is also the
+   * text the skills, skill supply-chain and subagents checks judge: they take
+   * each file's content from here and do not read it from disk again.
+   * `aiConfig.skills` still says which SKILL.md files the skills check judges.
    */
   onDemandFiles: InstructionFile[];
   /**

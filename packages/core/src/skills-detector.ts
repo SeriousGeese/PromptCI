@@ -22,11 +22,17 @@
  * #520: a skill's text is the text the scan read (`context.onDemandFiles`, or
  * `context.files` for a SKILL.md the scanner typed as something else), never a
  * second read from disk, so this check judges what every other check judges.
+ *
+ * #529: a SKILL.md that is a link (or a link stub on a checkout without link
+ * support) and that the scan read is judged too, under the link's name, as an
+ * agent reads it. One text is judged once: a link to a skill that is itself
+ * judged adds nothing.
  */
 
 import * as path from 'node:path';
+import micromatch from 'micromatch';
 import type { RepoContext } from './repo-context.js';
-import type { PromptCiIssue } from './types.js';
+import type { InstructionFile, PromptCiIssue } from './types.js';
 import {
   parseFrontmatter,
   isFileWithinRoot,
@@ -38,6 +44,8 @@ import {
 } from './ai-config.js';
 import type { FrontmatterSurface } from './ai-config.js';
 import { fileIdPath } from './finding-id.js';
+import { SKILL_GLOBS } from './discovery.js';
+import { isLinkedName, textSource } from './load-model.js';
 import { buildManifestDirs, creationTarget, inNonCandidateTree, isRuntimeRooted, walk } from './dead-references.js';
 import { UNSCORED_TAG } from './health-score.js';
 import { estimateTokens } from './token-estimates.js';
@@ -376,6 +384,37 @@ function scannedText(context: RepoContext): Map<string, string> {
   return text;
 }
 
+/**
+ * #529: the SKILL.md paths to judge, in path order: the ones discovery lists (`aiConfig.skills`),
+ * then each linked SKILL.md the scan read. Discovery leaves a link out of its listing, but the
+ * scanner reads one its patterns cover (`.claude/**`): as the file it points at, under the link's
+ * name, or as an alias when the target is scanned too. An agent opens the skill by that name.
+ *
+ * One text is judged once, as for Cursor rule aliases (#524): a link is skipped when its target is
+ * a skill already judged, or when an earlier link carries the same file's text. The scanner has
+ * already applied `exclude` and the size cap to what it read.
+ */
+function judgedSkills(context: RepoContext): { paths: string[]; sourceOf: Map<string, string> } {
+  const paths = context.aiConfig.skills.map(toPosix);
+  const judged = new Set(paths);
+  const sourceOf = new Map<string, string>();
+  const isLinkedSkill = (file: InstructionFile): boolean =>
+    isLinkedName(file) && micromatch.isMatch(fileIdPath(file), SKILL_GLOBS, { dot: true });
+  const linked = [...context.files, ...(context.onDemandFiles ?? []), ...(context.aliasFiles ?? [])]
+    .filter(isLinkedSkill)
+    .sort((a, b) => (fileIdPath(a) < fileIdPath(b) ? -1 : fileIdPath(a) > fileIdPath(b) ? 1 : 0));
+  for (const file of linked) {
+    const filePath = fileIdPath(file);
+    const source = toPosix(textSource(file));
+    if (judged.has(filePath) || judged.has(source)) continue;
+    judged.add(filePath);
+    judged.add(source);
+    sourceOf.set(filePath, source);
+    paths.push(filePath);
+  }
+  return { paths: paths.sort(), sourceOf };
+}
+
 export function detectSkills(context: RepoContext): PromptCiIssue[] {
   const issues: PromptCiIssue[] = [];
   const parsed: ParsedSkill[] = [];
@@ -392,14 +431,15 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
   const packageDirsOf = (): string[] =>
     (packageDirs ??= [...buildManifestDirs(tree)].filter((dir) => dir !== '' && !inNonCandidateTree(dir)).sort());
   // Leading `/` on both sides so `a/b.js` never matches `xa/b.js`.
-  const skillDirs = context.aiConfig.skills.map((f) => `/${toPosix(path.dirname(f))}`);
+  const { paths: skillPaths, sourceOf } = judgedSkills(context);
+  const skillDirs = skillPaths.map((f) => `/${toPosix(path.dirname(f))}`);
   // One walk, and only when some reference does not resolve directly.
   let fileList: { paths: string[]; complete: boolean } | undefined;
   const files = () => (fileList ??= repoFiles(tree));
 
   const scanned = scannedText(context);
 
-  for (const filePath of context.aiConfig.skills) {
+  for (const filePath of skillPaths) {
     // A skill the scan did not read (unreadable, or over the scanner's size cap) is not judged.
     const content = scanned.get(toPosix(filePath));
     if (content === undefined) continue;
@@ -523,6 +563,8 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
     // is only dead when it resolves from NEITHER the skill directory NOR the
     // repo root. A leading slash (`/Docs/contract.md`) means repo root.
     const skillDir = toPosix(path.dirname(filePath));
+    const source = sourceOf.get(filePath);
+    const linkedFrom = source !== undefined ? path.posix.dirname(source) : undefined;
     const bodyLines = content.split(/\r?\n/);
     // Paths the skill's own text writes under a shell variable, read only when a
     // reference would otherwise be reported.
@@ -540,6 +582,8 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
       const candidates = resolutionCandidates(skillDir, ref);
       if (!candidates) continue; // e.g. `/usr/bin/tool.sh` — a system path, not a repo file
       if (candidates.some((candidate) => isFileWithinRoot(tree, candidate))) continue;
+      // #529: a linked SKILL.md may write its paths from the directory of the file it points at.
+      if (linkedFrom !== undefined && isFileWithinRoot(tree, path.posix.join(linkedFrom, ref))) continue;
       // Local/generated state the repo's own ignore rules say is never checked in.
       isIgnored ??= createGitIgnoreChecker(tree);
       // pcic-csf: `'unknown'` means an applicable `.gitignore` exists whose text

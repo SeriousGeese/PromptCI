@@ -3,14 +3,9 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { detectSubagents } from '../src/subagents-detector.js';
-import { buildRepoContext } from '../src/repo-context.js';
-import type { RepoContext } from '../src/repo-context.js';
-import { makeTempRepo, trySymlink, writeFile } from './ai-config-helpers.js';
+import { makeTempRepo, trySymlink, writeFile, ctx } from './ai-config-helpers.js';
 
 /** The context a scan builds: the detector judges the scanned agent files (#520). */
-function ctx(repoPath: string, policy: { include?: string[]; exclude?: string[] } = {}): Promise<RepoContext> {
-  return buildRepoContext({ repoPath, ...policy });
-}
 
 const cleanups: string[] = [];
 afterEach(() => {

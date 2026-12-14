@@ -1,13 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'node:fs';
 import { detectCopilotInstructions } from '../src/copilot-instructions-detector.js';
-import { buildRepoContext } from '../src/repo-context.js';
-import type { RepoContext } from '../src/repo-context.js';
-import { makeTempRepo, writeFile } from './ai-config-helpers.js';
+import { makeTempRepo, writeFile, ctx } from './ai-config-helpers.js';
 
 /** The context a scan builds: the detector judges the scanned files (#520). */
-const ctx = (dir: string, policy: { include?: string[]; exclude?: string[] } = {}): Promise<RepoContext> =>
-  buildRepoContext({ repoPath: dir, ...policy });
 
 const cleanups: string[] = [];
 afterEach(() => {

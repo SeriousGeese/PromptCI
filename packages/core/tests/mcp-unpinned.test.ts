@@ -160,7 +160,7 @@ describe('config readers', () => {
 });
 
 describe('detectMcpConfig: unpinned launches (#280)', () => {
-  it('reports a security warning for .mcp.json, with the server line', () => {
+  it('reports a security warning for .mcp.json, with the server line', async () => {
     const dir = repo({
       '.mcp.json': [
         '{',
@@ -171,7 +171,7 @@ describe('detectMcpConfig: unpinned launches (#280)', () => {
         '}',
       ].join('\n'),
     });
-    const [issue, ...rest] = unpinned(detectMcpConfig(ctx(dir)));
+    const [issue, ...rest] = unpinned(detectMcpConfig(await ctx(dir)));
     expect(rest).toEqual([]);
     expect(issue).toMatchObject({ severity: 'warning', category: 'security' });
     expect(issue!.summary).toContain('"bad"');
@@ -180,20 +180,20 @@ describe('detectMcpConfig: unpinned launches (#280)', () => {
     expect(path.isAbsolute(issue!.filePaths[0]!)).toBe(true);
   });
 
-  it('reads the Cursor, VS Code, Gemini and Codex configs too', () => {
+  it('reads the Cursor, VS Code, Gemini and Codex configs too', async () => {
     const dir = repo({
       '.cursor/mcp.json': mcp({ c: { command: 'npx', args: ['c'] } }),
       '.vscode/mcp.json': JSON.stringify({ servers: { v: { type: 'stdio', command: 'uvx', args: ['v'] } } }),
       '.gemini/settings.json': mcp({ g: { command: 'docker', args: ['run', 'g'] } }),
       '.codex/config.toml': '[mcp_servers.x]\ncommand = "npx"\nargs = ["x@latest"]\n',
     });
-    const files = unpinned(detectMcpConfig(ctx(dir))).map((i) => path.relative(dir, i.filePaths[0]!)).sort();
+    const files = unpinned(detectMcpConfig(await ctx(dir))).map((i) => path.relative(dir, i.filePaths[0]!)).sort();
     expect(files).toEqual(['.codex/config.toml', '.cursor/mcp.json', '.gemini/settings.json', '.vscode/mcp.json'].map((p) => p.split('/').join(path.sep)));
   });
 
-  it('says when a non-.mcp.json config does not parse (unscored info), instead of skipping it silently', () => {
+  it('says when a non-.mcp.json config does not parse (unscored info), instead of skipping it silently', async () => {
     const dir = repo({ '.cursor/mcp.json': '{ "mcpServers": ', '.mcp.json': '{ "mcpServers": ' });
-    const issues = detectMcpConfig(ctx(dir));
+    const issues = detectMcpConfig(await ctx(dir));
     const unparsed = issues.filter((i) => i.title.startsWith('MCP config could not be parsed'));
     expect(unparsed.map((i) => path.relative(dir, i.filePaths[0]!))).toEqual([path.join('.cursor', 'mcp.json')]);
     expect(unparsed[0]).toMatchObject({ severity: 'info', tags: ['unscored'] });
@@ -201,19 +201,19 @@ describe('detectMcpConfig: unpinned launches (#280)', () => {
     expect(issues.some((i) => i.title === 'MCP config is not valid JSON')).toBe(true);
   });
 
-  it('honours exclude for .mcp.json and the other configs', () => {
+  it('honours exclude for .mcp.json and the other configs', async () => {
     const dir = repo({
       '.mcp.json': mcp({ a: { command: 'npx', args: ['a'] } }),
       '.cursor/mcp.json': mcp({ c: { command: 'npx', args: ['c'] } }),
     });
-    const context = { ...ctx(dir, { exclude: ['.mcp.json', '.cursor'] }), exclude: ['.mcp.json', '.cursor'] };
+    const context = await ctx(dir, { exclude: ['.mcp.json', '.cursor'] });
     expect(unpinned(detectMcpConfig(context))).toEqual([]);
   });
 
-  it('gives stable ids per file and server', () => {
+  it('gives stable ids per file and server', async () => {
     const dir = repo({ '.mcp.json': mcp({ a: { command: 'npx', args: ['a'] } }) });
-    const first = unpinned(detectMcpConfig(ctx(dir)))[0]!.id;
-    expect(unpinned(detectMcpConfig(ctx(dir)))[0]!.id).toBe(first);
+    const first = unpinned(detectMcpConfig(await ctx(dir)))[0]!.id;
+    expect(unpinned(detectMcpConfig(await ctx(dir)))[0]!.id).toBe(first);
   });
 
   it('fixture-mcp-unpinned reports every server; the clean twin reports none', async () => {

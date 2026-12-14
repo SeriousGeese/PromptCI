@@ -14,26 +14,26 @@ function repo(): string {
 }
 
 describe('detectMcpConfig', () => {
-  it('is silent with no .mcp.json', () => {
-    expect(detectMcpConfig(ctx(repo()))).toEqual([]);
+  it('is silent with no .mcp.json', async () => {
+    expect(detectMcpConfig(await ctx(repo()))).toEqual([]);
   });
 
-  it('accepts a well-formed server using a bare binary (npx not verified)', () => {
+  it('accepts a well-formed server using a bare binary (npx not verified)', async () => {
     const dir = repo();
     writeFile(dir, '.mcp.json', JSON.stringify({
       mcpServers: { fs: { command: 'npx', args: ['-y', '@modelcontextprotocol/server-filesystem@2025.8.21', '.'] } },
     }));
-    expect(detectMcpConfig(ctx(dir))).toEqual([]);
+    expect(detectMcpConfig(await ctx(dir))).toEqual([]);
   });
 
-  it('flags invalid JSON', () => {
+  it('flags invalid JSON', async () => {
     const dir = repo();
     writeFile(dir, '.mcp.json', '{ "mcpServers": { }');
-    const issues = detectMcpConfig(ctx(dir));
+    const issues = detectMcpConfig(await ctx(dir));
     expect(issues.some((i) => i.title.includes('not valid JSON'))).toBe(true);
   });
 
-  it('flags duplicate server names', () => {
+  it('flags duplicate server names', async () => {
     const dir = repo();
     writeFile(dir, '.mcp.json', [
       '{',
@@ -43,13 +43,13 @@ describe('detectMcpConfig', () => {
       '  }',
       '}',
     ].join('\n'));
-    const issues = detectMcpConfig(ctx(dir));
+    const issues = detectMcpConfig(await ctx(dir));
     const dup = issues.find((i) => i.title.includes('Duplicate MCP server name'));
     expect(dup).toBeDefined();
     expect(dup!.evidence.join(' ')).toContain('db');
   });
 
-  it('flags placeholder env values but not passthrough refs', () => {
+  it('flags placeholder env values but not passthrough refs', async () => {
     const dir = repo();
     writeFile(dir, '.mcp.json', JSON.stringify({
       mcpServers: {
@@ -60,20 +60,20 @@ describe('detectMcpConfig', () => {
         },
       },
     }));
-    const issues = detectMcpConfig(ctx(dir));
+    const issues = detectMcpConfig(await ctx(dir));
     const placeholders = issues.filter((i) => i.title.includes('unfilled placeholder'));
     expect(placeholders.length).toBe(1);
     expect(placeholders[0]!.evidence.join(' ')).toContain('API_KEY');
   });
 
-  it('flags a server with neither command nor url', () => {
+  it('flags a server with neither command nor url', async () => {
     const dir = repo();
     writeFile(dir, '.mcp.json', JSON.stringify({ mcpServers: { broken: { args: ['x'] } } }));
-    const issues = detectMcpConfig(ctx(dir));
+    const issues = detectMcpConfig(await ctx(dir));
     expect(issues.some((i) => i.title.includes('neither a command nor a url'))).toBe(true);
   });
 
-  it('flags a missing local command path but not when it exists', () => {
+  it('flags a missing local command path but not when it exists', async () => {
     const dir = repo();
     writeFile(dir, '.mcp.json', JSON.stringify({
       mcpServers: {
@@ -82,26 +82,26 @@ describe('detectMcpConfig', () => {
       },
     }));
     writeFile(dir, 'servers/here.js', 'console.log("ok")');
-    const issues = detectMcpConfig(ctx(dir));
+    const issues = detectMcpConfig(await ctx(dir));
     const missing = issues.filter((i) => i.title.includes('command path does not exist'));
     expect(missing.length).toBe(1);
     expect(missing[0]!.evidence.join(' ')).toContain('./servers/gone.js');
   });
 
-  it('accepts a remote (url) server', () => {
+  it('accepts a remote (url) server', async () => {
     const dir = repo();
     writeFile(dir, '.mcp.json', JSON.stringify({
       mcpServers: { remote: { type: 'http', url: 'https://mcp.example.com' } },
     }));
-    expect(detectMcpConfig(ctx(dir))).toEqual([]);
+    expect(detectMcpConfig(await ctx(dir))).toEqual([]);
   });
 
-  it('reports a url entry with no type as an unscored info hint (Claude Code reads it as stdio and skips it)', () => {
+  it('reports a url entry with no type as an unscored info hint (Claude Code reads it as stdio and skips it)', async () => {
     const dir = repo();
     writeFile(dir, '.mcp.json', JSON.stringify({
       mcpServers: { remote: { url: 'https://mcp.example.com/mcp' }, typed: { type: 'http', url: 'https://mcp.example.com/mcp' } },
     }));
-    const issues = detectMcpConfig(ctx(dir));
+    const issues = detectMcpConfig(await ctx(dir));
     expect(issues.length).toBe(1);
     expect(issues[0]!.title).toBe('MCP server has a url but no type');
     expect(issues[0]!.severity).toBe('info');
