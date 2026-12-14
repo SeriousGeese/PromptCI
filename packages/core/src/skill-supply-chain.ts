@@ -42,7 +42,9 @@
  *                          a literal there, #559)                        warning
  *   credential-exfil       credential-store read or environment dump AND
  *                          network calls in the same file                 high
- *                          (warning when every destination found is
+ *                          (not a variable named `env` used as an operand
+ *                          in a Python/JavaScript/Ruby expression, #573;
+ *                          warning when every destination found is
  *                          loopback: kept, to be confirmed, #381); or one
  *                          command sending a listed service's key by name
  *                          to a literal remote host outside that service's
@@ -1933,6 +1935,44 @@ const BULK_ENV_RE = new RegExp(
   'i',
 );
 
+const BULK_ENV_ALL_RE = new RegExp(BULK_ENV_RE.source, 'gi');
+/** The shell alternative of BULK_ENV_RE on its own: `env |`, `env >`, `printenv |`. */
+const SHELL_ENV_PIPE_RE = /^[\s;&(]?(?:printenv|env)\s{0,5}[|>]$/i;
+/** Languages where `env` is an ordinary variable name and `|` / `>` are operators (#573). */
+const EXPRESSION_LANGS: ReadonlySet<Lang> = new Set<Lang>(['py', 'js', 'rb']);
+/**
+ * What comes right before a name that is an operand, and never before a
+ * command a shell would run: `return`/`yield`, a spaced assignment (`x = `,
+ * `x |= `; not `X= env`, which runs env), a comma, an opening bracket, or the
+ * parenthesis of a call (`merge(env | extra)`; not `$(`, `%x(` or a subshell).
+ * `if`/`while` are left out: `if env | grep -q X` runs env.
+ */
+const OPERAND_LEAD_RE = /(?:\b(?:return|yield)\s{1,5}|\s[-+|&^]?=\s{0,5}|,\s{0,5}|\[\s{0,5}|(?<!%)\b[A-Za-z_][\w.]{0,80}\(\s{0,5})$/;
+
+/**
+ * #573: in a Python, JavaScript or Ruby script, `env | other` or `env > limit`
+ * written as an expression is a variable named `env` with an operator, not the
+ * shell's environment dump. It is read as an expression only on positive
+ * evidence: outside any quotes on its line, and in an operand position.
+ * Inside a string (`subprocess.run("env | curl …", shell=True)`, backticks,
+ * `%x(…)`), at the start of a line (a line of a multi-line string or heredoc)
+ * or after anything a shell would accept before a command, it stays a dump.
+ */
+function isEnvOperand(text: string, found: Found): boolean {
+  if (!SHELL_ENV_PIPE_RE.test(found.match[0])) return false;
+  const nameAt = found.index + found.match[0].search(/[a-z]/i);
+  const before = text.slice(Math.max(0, nameAt - MAX_SCAN_WINDOW), nameAt);
+  for (const q of ['"', "'", '`']) if ((before.split(q).length - 1) % 2 === 1) return false;
+  return OPERAND_LEAD_RE.test(before);
+}
+
+/** First bulk environment dump on the line, past any `env` that is only an expression operand (#573). */
+function bulkEnvRead(doc: SkillDoc, text: string): Found | undefined {
+  const first = findFirst(BULK_ENV_RE, text);
+  if (!first || !EXPRESSION_LANGS.has(doc.lang) || !isEnvOperand(text, first)) return first;
+  return findAll(BULK_ENV_ALL_RE, text).find((f) => !isEnvOperand(text, f));
+}
+
 /**
  * Credential stores whose only reason to be read next to a network call is to
  * send them somewhere: SSH private keys, AWS/GPG stores, netrc/git-credentials,
@@ -3126,7 +3166,7 @@ function checkScript(doc: SkillDoc, consumed: Set<number>, add: Add): void {
   for (const i of doc.active) {
     if (sources.length >= MAX_HITS_PER_RULE_FILE) break;
     const text = doc.lines[i]!;
-    const m = findFirst(BULK_ENV_RE, text) ?? findFirst(CREDENTIAL_SOURCE_RE, text);
+    const m = bulkEnvRead(doc, text) ?? findFirst(CREDENTIAL_SOURCE_RE, text);
     if (!m) continue;
     // `ssh -i ~/.ssh/id_rsa host` / `IdentityFile` uses the key to authenticate — it is not read out.
     if (/(?:\s-i\s{0,5}|IdentityFile\s{1,5}|identity_file\s{0,5}=\s{0,5})\S{0,300}$/.test(text.slice(Math.max(0, m.index - 300), m.index + 1))) continue;
