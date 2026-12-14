@@ -46,7 +46,8 @@
  * the agent lists every turn: Claude Code lists `.claude/skills` and
  * `.claude/commands` of the working directory and its ancestors (code.claude.com
  * skills docs: commands were merged into skills, `disable-model-invocation`
- * stops Claude invoking one); Gemini CLI injects workspace skills' names and
+ * stops Claude invoking one), within a budget for the whole listing (#548);
+ * Gemini CLI injects workspace skills' names and
  * descriptions (`.gemini/skills`, `.agents/skills`) at session start; Codex
  * starts with each `.agents/skills` skill's name and description, from the
  * working directory up to the repository root, within a listing budget
@@ -171,6 +172,23 @@ export type LoadExtras = {
 export const SKILL_LISTING_MAX_CHARS = 1536;
 /** Codex's skill-list budget when the model's context window is unknown (#319); it shortens descriptions past it. */
 export const CODEX_SKILL_LISTING_MAX_CHARS = 8000;
+/**
+ * Claude Code's budget for its whole skill listing when the model's context window is unknown
+ * (#548). Its environment-variable reference (code.claude.com/docs/en/env-vars,
+ * `SLASH_COMMAND_TOOL_CHAR_BUDGET`): "The budget scales dynamically at 1% of the context window,
+ * with a fallback of 8,000 characters." A scan does not know the model, so the documented
+ * fallback is the default here: a session on a model with a larger window (1% of a 1M-token
+ * window is more than 8,000 characters), or one that raises `skillListingBudgetFraction`, keeps
+ * more, so the count may be low, never high.
+ *
+ * What goes first, from the skills page ("Skill descriptions are cut short"): "The listing always
+ * contains every skill name, but if you have many skills, Claude Code drops some descriptions to
+ * fit the listing's character budget", and "When the listing overflows, Claude Code drops
+ * descriptions starting with the skills you invoke least". Which skills a user invokes least is
+ * not in the repository, so the model keeps no order: it caps the sum of the descriptions at the
+ * budget, the most any order can keep. Names are not counted, here or under the budget.
+ */
+export const CLAUDE_SKILL_LISTING_MAX_CHARS = 8000;
 
 /**
  * Agents whose documentation says they follow a linked skill folder (#545): Claude Code's skills
@@ -181,8 +199,9 @@ const FOLLOWS_SKILL_LINKS: ReadonlySet<AgentId> = new Set<AgentId>(['claude-code
 /**
  * Characters of a skill's or command's description in `agent`'s listing: the
  * frontmatter `description`, plus `when_to_use` for Claude Code (the field is
- * Claude Code's own, #319), capped per entry for Claude Code only (Codex
- * documents a budget for the whole list, applied by its context). Zero when the
+ * Claude Code's own, #319), capped per entry for Claude Code only (the budget
+ * each of Claude Code and Codex documents for the whole list is applied by its
+ * context). Zero when the
  * file opts out of model invocation (`disable-model-invocation` set to `true`,
  * `yes`, `on` or `1` in any letter case, quoted or not: the boolean values
  * Claude Code's skills docs list), states no description (the default Claude Code then derives is not
@@ -584,7 +603,10 @@ export function buildLoadModel(
       const into = externalSet.has(f) ? external : unique;
       if (!into.includes(f)) into.push(f);
     }
-    const listed = agent ? listedFor(agent, cwd) : 0;
+    // Claude Code drops descriptions once its whole listing passes its budget (#548); the other
+    // agents built here document no budget for the whole list.
+    const listedAll = agent ? listedFor(agent, cwd) : 0;
+    const listed = agent === 'claude-code' ? Math.min(listedAll, CLAUDE_SKILL_LISTING_MAX_CHARS) : listedAll;
     const loaded = [...unique, ...external];
     const chars = loaded.reduce((sum, f) => sum + f.charCount, 0) + listed;
     const tokens = loaded.reduce((sum, f) => sum + f.estimatedTokens, 0) + Math.round(listed / 4);

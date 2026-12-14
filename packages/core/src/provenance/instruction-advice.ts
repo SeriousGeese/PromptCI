@@ -73,6 +73,10 @@ const PAGES = {
   anthContext: { url: 'https://www.anthropic.com/research/effective-context-engineering-for-ai-agents', title: 'Anthropic engineering: Effective context engineering for AI agents', readOn: '2026-11-14' },
   codex: { url: 'https://learn.chatgpt.com/docs/agent-configuration/agents-md', title: 'Codex docs: AGENTS.md (redirect target of developers.openai.com/codex/guides/agents-md)', readOn: '2026-11-13' },
   codexSkills: { url: 'https://learn.chatgpt.com/docs/build-skills', title: 'Codex docs: Build skills (redirect target of developers.openai.com/codex/skills)', readOn: '2026-12-07' },
+  // Read on 2026-12-14 for Claude Code's budget for its whole skill listing (issue #548).
+  ccSkillsBudget: { url: 'https://code.claude.com/docs/en/skills', title: 'Claude Code docs: Extend Claude with skills (Skill descriptions are cut short)', readOn: '2026-12-14' },
+  ccEnvVars: { url: 'https://code.claude.com/docs/en/env-vars', title: 'Claude Code docs: Environment variables (SLASH_COMMAND_TOOL_CHAR_BUDGET)', readOn: '2026-12-14' },
+  ccSettingsRef: { url: 'https://code.claude.com/docs/en/settings-reference', title: 'Claude Code docs: Settings reference (skillListingBudgetFraction)', readOn: '2026-12-14' },
   agentsMd: { url: 'https://agents.md/', title: 'agents.md: the AGENTS.md format', readOn: '2026-11-13' },
   cursor: { url: 'https://cursor.com/docs/rules', title: 'Cursor docs: Rules', readOn: '2026-11-13' },
   windsurf: { url: 'https://docs.devin.ai/desktop/devin-local/customizations', title: 'Devin Local docs: Customizations (docs.windsurf.com redirects here; Windsurf has no docs of its own to read, so this is another product\'s documentation)', readOn: '2026-11-13' },
@@ -202,6 +206,31 @@ export const INSTRUCTION_ADVICE_PROVENANCE: readonly CheckProvenance[] = [
     caveat:
       'The model counts only the description, not the name or the file path Codex also lists, and caps at the 8,000-character default; a known context window or skills.max_context_tokens allows a larger list, so the count may be low (#319).',
     lastVerified: { date: '2026-12-07', by: 'agent run 2026-12-07 (issue #319), pending human review' },
+  },
+  {
+    id: 'context-bloat/claude-skill-listing',
+    detector: 'context-bloat',
+    title: "Claude Code's skill listing counts toward its per-turn context, within a budget",
+    kind: 'tool-fact',
+    claim:
+      'Claude Code loads a listing of skill names and descriptions into context, and drops descriptions once the listing passes a character budget of 1% of the context window, 8,000 characters when the window is unknown, so the descriptions it holds count toward its context up to that budget.',
+    appliesTo: ['claude-code'],
+    sources: [
+      src('ccSkillsBudget', 'supports', 'Says the listing always contains every skill name, that with many skills Claude Code drops some descriptions to fit the listing\'s character budget, that the budget scales at 1% of the model\'s context window, and that it drops descriptions starting with the skills invoked least.'),
+      src('ccSettingsRef', 'supports', 'Says skillListingBudgetFraction defaults to 0.01, which reserves 1% of the context window, and that over the cap Claude Code keeps every skill\'s name but drops the descriptions of the least-used skills.'),
+    ],
+    thresholds: [
+      {
+        name: 'CLAUDE_SKILL_LISTING_MAX_CHARS',
+        value: 8000,
+        unit: 'characters of skill and command descriptions in one Claude Code context',
+        where: 'load-model.ts:CLAUDE_SKILL_LISTING_MAX_CHARS',
+        source: src('ccEnvVars', 'supports', 'Says the budget for skill metadata scales dynamically at 1% of the context window, with a fallback of 8,000 characters.'),
+      },
+    ],
+    caveat:
+      'The scan does not know the model, so it uses the documented 8,000-character fallback: a session on a model with a larger context window, or one that sets skillListingBudgetFraction or SLASH_COMMAND_TOOL_CHAR_BUDGET, keeps more, so the count may be low. Which descriptions are dropped depends on how often each skill is invoked, which a scan cannot see; the model caps the sum and names no skill as dropped. Skill names, which are always listed, are not counted (#548).',
+    lastVerified: { date: '2026-12-14', by: 'agent run 2026-12-14 (issue #548), pending human review' },
   },
   {
     id: 'context-bloat/copilot-line-limit',
