@@ -1,0 +1,5 @@
+{
+  "name": "fixture-ci-secret-clean",
+  "private": true,
+  "scripts": { "test": "node --test" }
+}

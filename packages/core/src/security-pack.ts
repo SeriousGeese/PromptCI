@@ -60,6 +60,15 @@ function hasNeverListSecretItem(text: string): boolean {
   return false;
 }
 
+/**
+ * #557: the same rule said with another verb: "Never publish credentials",
+ * "do not leak API keys", "must not disclose the user's tokens". The secret is
+ * the verb's object, at most three words on, so "never publish a release
+ * before the changelog names the token change" is not read as the rule.
+ */
+const SECRET_DISCLOSURE_RULE_RE =
+  /\b(?:never|do\s+not|don['\u2019]t|must\s+not)\s+(?:publish|leak|disclose|reveal)\s+(?:[\w'\u2019-]+,?\s+){0,3}(?:secrets?|passwords?|tokens?|keys?|credentials?)\b/i;
+
 const SECURITY_CHECKS: SecurityCheck[] = [
   {
     id: 'no-secret-safeguard',
@@ -74,6 +83,7 @@ const SECURITY_CHECKS: SecurityCheck[] = [
       inOrderOnOneLine(/do\s+not\s+/i, /(print|commit|log|expose)\s+/i, /(secret|password|token|key|credential)/i),
       /secrets?\s+must\s+never\s+be/i,
       /keep\s+secrets?\s+secure/i,
+      SECRET_DISCLOSURE_RULE_RE,
       { test: hasNeverListSecretItem },
     ],
     recommendation:
@@ -557,11 +567,94 @@ const SECRET_VARIABLE_NAME_RE =
 const NAMED_VARIABLE_RE = /(?:^|[\s`'"(])\$?\{?([A-Z][A-Z0-9]*_[A-Z0-9_]*[A-Z0-9])\}?(?==|`)|\$\{?([A-Z][A-Z0-9]*_[A-Z0-9_]*[A-Z0-9])\b/gm;
 const ENV_VARIABLES_WORDS_RE = /env\s+vars|environment\s+variables/i;
 
+/**
+ * #557: a secret that only a CI workflow holds. The paragraph or list item
+ * naming the variable says so: `secrets.NPM_TOKEN`, "the `NPM_TOKEN` repo
+ * secret", "a workflow job", "the release job", a `.github/workflows/` path.
+ * "GitHub Actions" alone is not enough: a paragraph can name the Action that
+ * opens a release branch and then have the agent set a token to rerun it locally.
+ * The agent never has such a secret in its environment, so a rule about not
+ * printing it has nothing to protect.
+ */
+const CI_SECRETS_REFERENCE_RE = /\bsecrets\.[A-Z_][A-Z0-9_]*\b/;
+const CI_SECRET_CONTEXT_RE = new RegExp(
+  [
+    String.raw`\b(?:repo(?:sitory)?|org(?:ani[sz]ation)?|actions|ci|workflow|pipeline)[\s-]+secrets?\b`,
+    String.raw`\bworkflow[\s-]+(?:jobs?|runs?|files?|steps?)\b`,
+    String.raw`\b(?:release|publish|deploy|ci)[\s-]+(?:jobs?|workflows?|pipelines?)\b`,
+    String.raw`\.github\/workflows\/`,
+  ].join('|'),
+  'i',
+);
+const BLOCK_START_RE = /^\s*(?:[-*+]|\d{1,3}[.)])\s+|^\s*#{1,6}\s/;
+
+/** Paragraphs and list items: a blank line, a list marker or a heading starts a new one. */
+function textBlocks(content: string): string[] {
+  const blocks: string[] = [];
+  let current: string[] = [];
+  const flush = (): void => {
+    if (current.length > 0) blocks.push(current.join(' '));
+    current = [];
+  };
+  for (const line of content.split(/\r?\n/)) {
+    if (!line.trim()) {
+      flush();
+      continue;
+    }
+    if (BLOCK_START_RE.test(line)) flush();
+    current.push(line.trim());
+  }
+  flush();
+  return blocks;
+}
+
+function isCiSecretBlock(block: string): boolean {
+  return CI_SECRETS_REFERENCE_RE.test(block) || CI_SECRET_CONTEXT_RE.test(block);
+}
+
+interface SecretNameUse {
+  name: string;
+  /** Written as something a shell holds: `NAME=value`, `$NAME`, `${NAME}`, `export NAME`. */
+  inShell: boolean;
+}
+
+function secretNameUses(block: string): SecretNameUse[] {
+  const uses: SecretNameUse[] = [];
+  const re = new RegExp(SECRET_VARIABLE_NAME_RE.source, 'g');
+  for (const m of block.matchAll(re)) {
+    const before = block.slice(Math.max(0, m.index - 8), m.index);
+    const after = block.slice(m.index + m[0].length, m.index + m[0].length + 1);
+    uses.push({ name: m[0], inShell: after === '=' || /\$\{?$/.test(before) || /\bexport\s+$/.test(before) });
+  }
+  return uses;
+}
+
 export function mentionsSecrets(contents: readonly string[]): boolean {
-  if (contents.some((c) => SECRET_VARIABLE_NAME_RE.test(c))) return true;
+  if (namesSecretTheAgentHolds(contents)) return true;
   if (!contents.some((c) => ENV_VARIABLES_WORDS_RE.test(c))) return false;
   // The words with no variable named: nothing says the variables are plain settings.
   return !contents.some((c) => new RegExp(NAMED_VARIABLE_RE.source, NAMED_VARIABLE_RE.flags).test(c));
+}
+
+/**
+ * A secret-bearing variable name counts unless the files present it as a CI
+ * secret. Once a paragraph has introduced `NPM_TOKEN` as a workflow secret, a
+ * later bare mention of the name is the same secret; a shell use of it
+ * (`NPM_TOKEN=...`, `$NPM_TOKEN`) outside such a paragraph still counts.
+ */
+function namesSecretTheAgentHolds(contents: readonly string[]): boolean {
+  if (!contents.some((c) => SECRET_VARIABLE_NAME_RE.test(c))) return false;
+  const ciNames = new Set<string>();
+  const elsewhere: SecretNameUse[] = [];
+  for (const content of contents) {
+    for (const block of textBlocks(content)) {
+      const uses = secretNameUses(block);
+      if (uses.length === 0) continue;
+      if (isCiSecretBlock(block)) for (const use of uses) ciNames.add(use.name);
+      else elsewhere.push(...uses);
+    }
+  }
+  return elsewhere.some((use) => use.inShell || !ciNames.has(use.name));
 }
 
 /**
