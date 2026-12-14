@@ -3,7 +3,8 @@ import * as path from 'node:path';
 import { execSync } from 'node:child_process';
 import { loadConfig } from '../config.js';
 import { errorDetail, isMissingPathError, requireDirectoryOrExit } from '../lib/directory.js';
-import { SCHEMA_KEY, configSchemaUrl } from '../lib/schema-url.js';
+import { SCHEMA_BASE_URL, SCHEMA_KEY, configSchemaUrl } from '../lib/schema-url.js';
+import { VSCODE_TRUST_SETTING, workspaceTrustsSchemas } from '../lib/vscode-schema-trust.js';
 
 export type DoctorOptions = {
   scanPath?: string;
@@ -87,13 +88,20 @@ export async function runDoctor(options: DoctorOptions): Promise<void> {
   }
   // #461: a valid config with no `$schema` line gets a suggestion, never a failure.
   let configLacksSchema = false;
+  // VS Code loads that schema only once its address is trusted, so say how.
+  let needsVsCodeTrust = false;
   if (configAccessError === null) {
     try {
       await loadConfig(resolvedPath);
       configMsg = 'Valid configuration file found';
       try {
         const parsed: unknown = JSON.parse(await fs.readFile(configPath, 'utf-8'));
-        configLacksSchema = typeof parsed === 'object' && parsed !== null && !(SCHEMA_KEY in parsed);
+        if (typeof parsed === 'object' && parsed !== null) {
+          const schema = (parsed as Record<string, unknown>)[SCHEMA_KEY];
+          configLacksSchema = !(SCHEMA_KEY in parsed);
+          const usesOurSchema = typeof schema === 'string' && schema.startsWith(`${SCHEMA_BASE_URL}/`);
+          needsVsCodeTrust = (configLacksSchema || usesOurSchema) && !(await workspaceTrustsSchemas(resolvedPath));
+        }
       } catch {
         // loadConfig did not read this file (it resolves outside the scan path): nothing to suggest.
       }
@@ -190,6 +198,12 @@ export async function runDoctor(options: DoctorOptions): Promise<void> {
       console.log(
         `\x1b[36m[i]\x1b[0m Editor support: add "${SCHEMA_KEY}": "${configSchemaUrl(runningVersion)}" ` +
           `to .promptci/config.json for completion and typo checks`,
+      );
+    }
+    if (needsVsCodeTrust) {
+      console.log(
+        `\x1b[36m[i]\x1b[0m VS Code: it loads the config's schema only after you add this to its settings: ` +
+          VSCODE_TRUST_SETTING,
       );
     }
   } else {

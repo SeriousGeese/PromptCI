@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import * as readline from 'node:readline';
 import { detectProjectType, renderPromptCiGitignore, isWithinRoot, PROJECT_TYPES as CORE_PROJECT_TYPES, type ProjectType } from '@promptci/core';
 import { SCHEMA_KEY, configSchemaUrl } from '../lib/schema-url.js';
+import { VSCODE_TRUST_SETTING, workspaceTrustsSchemas } from '../lib/vscode-schema-trust.js';
 
 // Every core project type except 'auto', which is offered implicitly by
 // accepting the detected type rather than as a menu entry.
@@ -278,6 +279,13 @@ async function fileExists(p: string): Promise<boolean> {
   }
 }
 
+/** VS Code warns on the `$schema` line of a new config until its address is trusted. */
+async function printVsCodeHint(targetPath: string): Promise<void> {
+  if (await workspaceTrustsSchemas(targetPath)) return;
+  console.log('Using VS Code? Add this to its settings for completion and typo checks in the config:');
+  console.log(`  ${VSCODE_TRUST_SETTING}`);
+}
+
 export async function runInit(targetPath: string, options?: InitOptions): Promise<void> {
   const dir = resolveSafePath(targetPath, '.promptci');
   const configPath = path.join(dir, 'config.json');
@@ -370,6 +378,7 @@ export async function runInit(targetPath: string, options?: InitOptions): Promis
       };
       await fs.writeFile(configPath, JSON.stringify(configObj, null, 2) + '\n', 'utf-8');
       console.log(`Created ${configPath}`);
+      await printVsCodeHint(targetPath);
     }
 
     // 4. Check for Instruction Files
@@ -439,6 +448,7 @@ export async function runInit(targetPath: string, options?: InitOptions): Promis
     await fs.writeFile(configPath, JSON.stringify(DEFAULT_CONFIG, null, 2) + '\n', 'utf-8');
     console.log(`Created ${configPath}`);
     console.log('Edit it to set include/exclude patterns, severityThreshold, and projectType.');
+    await printVsCodeHint(targetPath);
   }
 
   // 5. Gitignore Check
