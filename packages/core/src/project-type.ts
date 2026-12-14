@@ -28,30 +28,49 @@ const MAX_MANIFEST_BYTES = 1024 * 1024;
 const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'] as const;
 
 /**
- * #556: whether the package.json at `manifestPath` declares the `next` package.
- * A manifest that is absent, unread (outside the root, unreadable, never
- * fetched, too large) or not a JSON object declares nothing: the caller then
- * falls through to the next project type and does not guess Next.js.
+ * The dependency tables of the package.json at `manifestPath`. A manifest that
+ * is absent, unread (outside the root, unreadable, never fetched, too large)
+ * or not a JSON object declares nothing.
  */
-function declaresNext(tree: RepoTree, manifestPath: string): boolean {
+function declaredDependencies(tree: RepoTree, manifestPath: string): ReadonlySet<string> {
+  const names = new Set<string>();
   const read = tree.readText(manifestPath, { maxBytes: MAX_MANIFEST_BYTES });
-  if (read.state !== 'found') return false;
+  if (read.state !== 'found') return names;
   let manifest: unknown;
   try {
     manifest = JSON.parse(read.content);
   } catch {
-    return false;
+    return names;
   }
-  if (typeof manifest !== 'object' || manifest === null) return false;
-  return DEPENDENCY_FIELDS.some((field) => {
+  if (typeof manifest !== 'object' || manifest === null) return names;
+  for (const field of DEPENDENCY_FIELDS) {
     const deps = (manifest as Record<string, unknown>)[field];
-    return typeof deps === 'object' && deps !== null && Object.hasOwn(deps, 'next');
-  });
+    if (typeof deps !== 'object' || deps === null) continue;
+    for (const name of Object.keys(deps)) names.add(name);
+  }
+  return names;
 }
 
 /**
+ * #556: whether the package.json at `manifestPath` declares the `next` package.
+ * A manifest that declares nothing makes the caller fall through to the next
+ * project type and not guess Next.js.
+ */
+function declaresNext(tree: RepoTree, manifestPath: string): boolean {
+  return declaredDependencies(tree, manifestPath).has('next');
+}
+
+/** `tsconfig.json`, and the split forms kept beside or instead of it (`tsconfig.base.json`, `tsconfig.build.json`). */
+const TSCONFIG_RE = /^tsconfig(?:\.[A-Za-z0-9_-]+)*\.json$/;
+
+/** A TypeScript source file name: `.ts`, `.tsx`, `.mts`, `.cts`. */
+const TS_SOURCE_RE = /\.(?:ts|tsx|mts|cts)$/;
+
+/**
  * Detect the primary project type for a repo at repoRoot.
- * Detection order: nextjs → unity → dotnet → typescript → python → go → rust → unknown
+ * Detection order: nextjs → unity → dotnet → typescript → python → go → rust → unknown,
+ * where a package.json with no TypeScript evidence beside it yields to a Python, Go
+ * or Rust root marker (#567).
  *
  * Unity/.NET probes run before the package.json→typescript branch: Unity and .NET
  * repos commonly carry a root package.json for JS tooling (husky, prettier), so the
@@ -75,8 +94,9 @@ export async function detectProjectType(
   if (hasNextConfig(rootNames)) return 'nextjs';
 
   const hasPkgJson = exists('package.json');
+  const rootDeps = hasPkgJson ? declaredDependencies(tree, path.join(root, 'package.json')) : new Set<string>();
   if (hasPkgJson) {
-    const rootDeclaresNext = declaresNext(tree, path.join(root, 'package.json'));
+    const rootDeclaresNext = rootDeps.has('next');
     for (const dir of ['app', 'pages']) {
       if (!dirExists(dir)) continue;
       if (rootDeclaresNext) return 'nextjs';
@@ -100,26 +120,38 @@ export async function detectProjectType(
   // typescript branch for the same reason (JS tooling drops a package.json).
   if ([...rootNames].some((name) => name.endsWith('.sln') || name.endsWith('.csproj'))) return 'dotnet';
 
+  // ── Other languages' root markers ────────────────────────────────────────
+  const isPython =
+    exists('pyproject.toml') ||
+    exists('requirements.txt') ||
+    exists('Pipfile') ||
+    exists('environment.yml') ||
+    exists('setup.py');
+  const otherLanguage: ProjectType | undefined = isPython
+    ? 'python'
+    : exists('go.mod')
+      ? 'go'
+      : exists('Cargo.toml')
+        ? 'rust'
+        : undefined;
+
   // ── TypeScript ───────────────────────────────────────────────────────────
-  // package.json or tsconfig.json present
+  // package.json or tsconfig.json present. A package.json alone does not
+  // outrank another language's root marker (#567): a Go, Rust or Python
+  // project keeps one to publish its binary on npm or to run JS tooling. Beside
+  // such a marker it needs evidence of TypeScript: a root tsconfig, a
+  // `typescript` dependency, or TypeScript sources at the root or directly in
+  // src/.
   const hasTsConfig = exists('tsconfig.json');
-  if (hasPkgJson || hasTsConfig) return 'typescript';
-
-  // ── Python ───────────────────────────────────────────────────────────────
-  const hasPyProject = exists('pyproject.toml');
-  const hasRequirements = exists('requirements.txt');
-  const hasPipfile = exists('Pipfile');
-  const hasConda = exists('environment.yml');
-  const hasSetupPy = exists('setup.py');
-  if (hasPyProject || hasRequirements || hasPipfile || hasConda || hasSetupPy) return 'python';
-
-  // ── Go ───────────────────────────────────────────────────────────────────
-  const hasGoMod = exists('go.mod');
-  if (hasGoMod) return 'go';
-
-  // ── Rust ─────────────────────────────────────────────────────────────────
-  const hasCargoToml = exists('Cargo.toml');
-  if (hasCargoToml) return 'rust';
+  if (hasPkgJson || hasTsConfig) {
+    const hasTypeScriptEvidence = (): boolean =>
+      hasTsConfig ||
+      rootDeps.has('typescript') ||
+      [...rootNames].some((name) => TSCONFIG_RE.test(name) || TS_SOURCE_RE.test(name)) ||
+      [...fileNames(tree, path.join(root, 'src'))].some((name) => TS_SOURCE_RE.test(name));
+    if (!otherLanguage || hasTypeScriptEvidence()) return 'typescript';
+  }
+  if (otherLanguage) return otherLanguage;
 
   return 'unknown';
 }

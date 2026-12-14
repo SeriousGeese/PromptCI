@@ -122,7 +122,114 @@ describe('detectProjectType', () => {
   it('nextjs: a Go project with npm packaging and a pages/ site is not Next.js (#556)', async () => {
     await layout(
       { 'package.json': '{"bin":{"tool":"bin/tool.js"}}', 'go.mod': 'module example.com/tool\n', 'pages/index.html': '' },
-      async (root) => expect(await detectProjectType(root)).not.toBe('nextjs'),
+      async (root) => expect(await detectProjectType(root)).toBe('go'),
+    );
+  });
+
+  // #567: a package.json with no TypeScript evidence does not outrank another
+  // language's root marker; with evidence it still does.
+  const PACKAGING = JSON.stringify({
+    bin: { tool: 'bin/tool.js' },
+    scripts: { postinstall: 'node scripts/install.js' },
+    optionalDependencies: { 'tool-linux-x64': '1.0.0' },
+  });
+  const OTHER_MARKERS: Array<[string, string]> = [
+    ['go.mod', 'go'],
+    ['Cargo.toml', 'rust'],
+    ['pyproject.toml', 'python'],
+    ['requirements.txt', 'python'],
+    ['Pipfile', 'python'],
+    ['environment.yml', 'python'],
+    ['setup.py', 'python'],
+  ];
+
+  for (const [marker, type] of OTHER_MARKERS) {
+    it(`${type}: a packaging-only package.json beside ${marker} is "${type}" (#567)`, async () => {
+      await layout(
+        { 'package.json': PACKAGING, [marker]: '' },
+        async (root) => expect(await detectProjectType(root)).toBe(type),
+      );
+    });
+
+    it(`typescript: a package.json declaring typescript beside ${marker} stays "typescript"`, async () => {
+      await layout(
+        { 'package.json': JSON.stringify({ devDependencies: { typescript: '^5.6.0' } }), [marker]: '' },
+        async (root) => expect(await detectProjectType(root)).toBe('typescript'),
+      );
+    });
+  }
+
+  for (const evidence of [
+    'tsconfig.json',
+    'tsconfig.base.json',
+    'tsconfig.build.json',
+    'vite.config.ts',
+    'index.mts',
+    'index.cts',
+    'src/index.ts',
+    'src/App.tsx',
+  ]) {
+    it(`typescript: ${evidence} beside a package.json and a go.mod stays "typescript" (#567)`, async () => {
+      await layout(
+        { 'package.json': PACKAGING, 'go.mod': 'module example.com/tool\n', [evidence]: '' },
+        async (root) => expect(await detectProjectType(root)).toBe('typescript'),
+      );
+    });
+  }
+
+  for (const field of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) {
+    it(`typescript: typescript in ${field} beside a go.mod stays "typescript" (#567)`, async () => {
+      await layout(
+        { 'package.json': JSON.stringify({ [field]: { typescript: '^5.6.0' } }), 'go.mod': '' },
+        async (root) => expect(await detectProjectType(root)).toBe('typescript'),
+      );
+    });
+  }
+
+  it('go: what is not TypeScript evidence leaves a go.mod project "go" (#567)', async () => {
+    const notEvidence: Array<Record<string, string>> = [
+      { 'package.json': JSON.stringify({ devDependencies: { prettier: '^3.0.0', husky: '^9.0.0' } }) },
+      { 'package.json': JSON.stringify({ scripts: { typescript: 'tsc' } }) },
+      { 'package.json': '{ "devDependencies": { "typescript": ' },
+      { 'package.json': '[]' },
+      { 'package.json': PACKAGING, 'index.js': '', 'src/index.js': '' },
+      { 'package.json': PACKAGING, 'jsconfig.json': '{}', 'tsconfig.json.bak': '' },
+      { 'package.json': PACKAGING, 'web/tsconfig.json': '{}', 'web/src/index.ts': '' },
+      { 'package.json': PACKAGING, 'src/lib/index.ts': '' },
+    ];
+    for (const files of notEvidence) {
+      await layout(
+        { ...files, 'go.mod': 'module example.com/tool\n' },
+        async (root) => expect(await detectProjectType(root), JSON.stringify(Object.keys(files))).toBe('go'),
+      );
+    }
+  });
+
+  it('typescript: tsconfig.json beside a go.mod, with no package.json, stays "typescript"', async () => {
+    await layout(
+      { 'tsconfig.json': '{}', 'go.mod': '' },
+      async (root) => expect(await detectProjectType(root)).toBe('typescript'),
+    );
+  });
+
+  it('go: TypeScript files with no package.json and no tsconfig.json do not outrank a go.mod', async () => {
+    await layout(
+      { 'tsconfig.base.json': '{}', 'gen.ts': '', 'go.mod': '' },
+      async (root) => expect(await detectProjectType(root)).toBe('go'),
+    );
+  });
+
+  it('typescript: a package.json alone, with no TypeScript evidence, is still "typescript"', async () => {
+    await layout(
+      { 'package.json': PACKAGING, 'index.js': '' },
+      async (root) => expect(await detectProjectType(root)).toBe('typescript'),
+    );
+  });
+
+  it('unity and dotnet markers still come before another language\'s marker', async () => {
+    await layout(
+      { 'package.json': PACKAGING, 'go.mod': '', 'App.sln': '' },
+      async (root) => expect(await detectProjectType(root)).toBe('dotnet'),
     );
   });
 
