@@ -14,6 +14,26 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **A skill reached only through a link is read and judged (#533).** Two shapes were never read:
+  a linked skill directory (`.claude/skills/release -> ../../team-skills/release`), and a linked
+  `SKILL.md` outside the scanner's own patterns (`.agents/skills/`, a plugin's `skills/`). The
+  scan now follows such a link at every skill location, as a real link or as the small file git
+  writes for one on a checkout without link support, and never out of the repository or into a
+  dependency or build directory. The skill is judged under the link's name, the name an agent
+  opens it by, by the structural skills check and by the skill supply-chain check; a linked
+  `SKILL.md` under `.claude/`, judged by the skills check since #529, is now judged by the
+  supply-chain check too. Bundled files are read from the real directory and reported at their
+  real paths. One text is judged once: a link to a skill that is itself judged adds no finding
+  (`.claude/skills/x -> ../../.agents/skills/x`, the common case), and two links to one skill are
+  one skill, reported under the first name in path order. A `SKILL.md` that was listed a second
+  time through a linked skills folder (`.agents/skills -> ../skills`, on a checkout with link
+  support only) now follows the same rule, so both kinds of checkout report the same skills. No
+  finding id changed. A repository whose link leads to a skill outside the skill locations can
+  gain `ai-config-skill-*` findings (mostly unscored hints) and `skill-supply-chain-*` findings
+  (scored, up to `high`) under the link's name. `AiConfigFiles` has a new optional field,
+  `linkedSkills`. On the precision benchmark every set is unchanged: each skill link in the
+  corpus points at a skill that is already judged.
+
 - **`promptci init` and `promptci doctor` print the VS Code setting the config's schema needs (#465).**
   VS Code does not load the `$schema` address, and warns on that line, until the address is in its
   `json.schemaDownload.trustedDomains` setting. `init` prints the setting when it creates a config.
