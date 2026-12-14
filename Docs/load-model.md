@@ -121,6 +121,40 @@ text.
 | Gemini CLI | `GEMINI.md` in the cwd and its ancestors; `@` imports, 5 hops | subdirectory `GEMINI.md` | n/a | [GEMINI.md](https://geminicli.com/docs/cli/gemini-md/) |
 | Cursor, Windsurf, Cline, Kiro, Roo, Amazon Q, Junie, persona agents | their own always-on rules plus the `AGENTS.md` chain | glob or model-decision rules | n/a | loader table rows; [Cursor rules](https://docs.grok.com/build/agents-window/rules), [Windsurf](https://docs.devin.ai/desktop/cascade/memories), [Junie](https://junie.jetbrains.com/docs/guidelines-and-memory.html) |
 
+### Skill listings and links (#545)
+
+An agent holds the description of each skill it can invoke on every turn, so a context's size
+includes that listing (`listingChars`). A skill counts for the agents whose skill directory its
+name is in: `.claude/skills` for Claude Code, `.agents/skills` for Codex and Gemini CLI,
+`.gemini/skills` for Gemini CLI.
+
+A name that is a link counts for the agent that reaches the skill by it, also when the link
+adds no finding because its target is already a judged skill. `.claude/skills/x ->
+../../.agents/skills/x` puts `x` in Claude Code's listing: Claude Code does not read
+`.agents/skills`, and its [skills page](https://code.claude.com/docs/en/skills) says a
+`<skill-name>` entry "can be a symlink to a directory elsewhere on disk". Codex's
+[skills page](https://learn.chatgpt.com/docs/build-skills) says it "supports symlinked skill
+folders and follows the symlink target", so a link under `.agents/skills` counts for Codex.
+
+Two rules bound the count:
+
+- **One text counts once per agent.** Claude Code "loads the skill once even if several
+  locations point at the same target", so two names of one `SKILL.md` in one agent's listing
+  are one entry. The same file still counts once for each agent that lists it.
+- **Gemini CLI counts no link name.** Its documentation does not say it follows a linked skill
+  folder. This is an undercount, kept on purpose so a number is never larger than a documented
+  rule supports; it is the one place this model does not assume the answer that keeps a finding.
+
+`discoverSkillLinks` (linked-skills.ts) lists every link name in `aiConfig.skillLinks`. The scan
+gives the load model each name it did not read as a file, with the text it already holds for the
+link's target, and `buildLoadModel` counts by the file that holds the text (`realRelativePath`).
+The link walk starts at the repository root's skill locations, so a link in a nested
+`pkg/.claude/skills` is not counted. A linked `SKILL.md` file inside a real directory is counted
+like a linked directory, as #533 judges it under the link's name, though only the directory
+shape is documented. Claude Code's budget for the whole listing (1% of the context window, past
+which it drops descriptions) is not modelled, for links or for real skills: only the 1,536
+characters per entry are.
+
 Where the documentation is silent, the model assumes the answer that keeps a finding, and says
 so in a comment. Whether the rule-file agents read `AGENTS.md` is one such assumption.
 
