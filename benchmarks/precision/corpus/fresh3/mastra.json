@@ -168,6 +168,56 @@
       "id": "negative-overload-7640989bbc06",
       "bucket": "wrong",
       "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-da85fc72c3fc",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-e46a8060a41d",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-2d5561cf9844",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-139e7062999d",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-5f401a4f4dba",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-e489360e6dac",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-ae940aa02c45",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-eeb930548ba9",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "context-bloat-total",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-large-body-96584d9995d1",
+      "bucket": "right",
+      "severityFit": "ok"
     }
   ]
 }
