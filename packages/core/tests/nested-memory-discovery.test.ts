@@ -88,6 +88,8 @@ describe('nested memory discovery — what stays out (#277)', () => {
     write('__fixtures__/a/CLAUDE.md');
     write('testdata/b/GEMINI.md');
     write('third_party/c/AGENTS.md');
+    write('src/cli/templates/AGENTS.md');
+    write('template/CLAUDE.md');
     write('node_modules/pkg/CLAUDE.md');
   });
 
@@ -110,6 +112,8 @@ describe('nested memory discovery — what stays out (#277)', () => {
       '__fixtures__/a/CLAUDE.md',
       'testdata/b/GEMINI.md',
       'third_party/c/AGENTS.md',
+      'src/cli/templates/AGENTS.md',
+      'template/CLAUDE.md',
       'node_modules/pkg/CLAUDE.md',
     ];
     const selected = selectScanPaths(all.map((p) => ({ path: p, size: 8 }))).instructionFiles;

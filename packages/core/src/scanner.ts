@@ -583,7 +583,7 @@ export async function scanFilesWithAliases(input: ScanInput, tree?: RepoTree): P
   }
 
   // #277: memory files below the root, in a second walk with its own extra
-  // ignores (fixtures, vendored trees, skill bundles, dot-directories) so those
+  // ignores (fixtures, vendored trees, templates, skill bundles, dot-directories) so those
   // ignores never drop a file the default patterns above discover.
   if (!(input.include && input.include.length > 0)) {
     let nested: GlobEntry[];

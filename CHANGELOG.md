@@ -14,6 +14,18 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Scaffolding templates are kept off the repository's load chain (#558).** A memory file
+  under a directory named `templates/` or `template/` (`src/cli/templates/AGENTS.md`, with
+  `CLAUDE.md` and `GEMINI.md` shims beside it) is copied into the projects a tool generates and
+  is written for them. The scan read it as one of the repository's own nested memory files, so
+  the Codex `AGENTS.md` chain and the total instruction context stacked it under the root
+  `AGENTS.md`, and the shims were reported as a possible duplicate. The walk for nested memory
+  files now skips those two directory names, as it skips `examples/`, `fixtures/` and
+  `vendor/`, and so does the walk for nested skill locations, which shares the list. The match
+  is the whole directory name: `packages/template-engine/AGENTS.md` and
+  `email-templates/AGENTS.md` are read as before. This only removes findings; name the files
+  in `include` to scan a template's memory files anyway.
+
 - **A `pages/` or `app/` directory alone no longer makes a project Next.js (#556).** A root
   `package.json` beside a `pages/` or `app/` directory was enough to classify a repository as
   Next.js, so a Go project with npm packaging and a Vite documentation site in `pages/` was told
