@@ -19,7 +19,7 @@ into the GitHub release notes when you publish, then move them under that versio
   the instruction files name is one a CI workflow holds and the agent never does. A
   secret-bearing variable name no longer counts when the paragraph or list item naming it
   presents it as a CI secret: `secrets.NPM_TOKEN`, "the `NPM_TOKEN` repo secret", a workflow,
-  release, publish or deploy job, GitHub Actions, or a `.github/workflows/` path. A later bare
+  release, publish or deploy job, or a `.github/workflows/` path. A later bare
   mention of the same name is read as the same secret; a shell use of it outside such a
   paragraph (`NPM_TOKEN=...`, `$NPM_TOKEN`, `export NPM_TOKEN`) still counts, and so does a
   `.env` file. The check also now accepts a rule that forbids publishing, leaking, disclosing

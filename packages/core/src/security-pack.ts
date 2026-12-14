@@ -489,6 +489,8 @@ const ENV_VARIABLES_WORDS_RE = /env\s+vars|environment\s+variables/i;
  * #557: a secret that only a CI workflow holds. The paragraph or list item
  * naming the variable says so: `secrets.NPM_TOKEN`, "the `NPM_TOKEN` repo
  * secret", "a workflow job", "the release job", a `.github/workflows/` path.
+ * "GitHub Actions" alone is not enough: a paragraph can name the Action that
+ * opens a release branch and then have the agent set a token to rerun it locally.
  * The agent never has such a secret in its environment, so a rule about not
  * printing it has nothing to protect.
  */
@@ -498,7 +500,6 @@ const CI_SECRET_CONTEXT_RE = new RegExp(
     String.raw`\b(?:repo(?:sitory)?|org(?:ani[sz]ation)?|actions|ci|workflow|pipeline)[\s-]+secrets?\b`,
     String.raw`\bworkflow[\s-]+(?:jobs?|runs?|files?|steps?)\b`,
     String.raw`\b(?:release|publish|deploy|ci)[\s-]+(?:jobs?|workflows?|pipelines?)\b`,
-    String.raw`\bgithub\s+actions?\b`,
     String.raw`\.github\/workflows\/`,
   ].join('|'),
   'i',

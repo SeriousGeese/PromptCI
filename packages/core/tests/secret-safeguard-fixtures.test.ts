@@ -9,6 +9,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
+import { mentionsSecrets } from '../src/security-pack.js';
 
 const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples');
 const TITLE = 'Missing secret safeguard instruction';
@@ -54,5 +55,30 @@ describe('examples/fixture-secret-disclosure-rule-clean', () => {
   it('stays quiet when a rule forbids publishing credentials', async () => {
     const report = await scan({ repoPath: path.join(EXAMPLES, 'fixture-secret-disclosure-rule-clean') });
     expect(report.issues.map((i) => i.title)).not.toContain(TITLE);
+  });
+});
+
+describe('mentionsSecrets and CI-only secrets (#557)', () => {
+  const CI = 'The release job publishes the package. It requires the `NPM_TOKEN` repo secret.';
+
+  it.each([
+    ['a repo secret', CI],
+    ['a secrets.X reference', 'The workflow passes `${{ secrets.DEPLOY_TOKEN }}` as `DEPLOY_TOKEN`.'],
+    ['a workflow job', 'A workflow job is credentialed when it is handed `ANTHROPIC_API_KEY`.'],
+    ['a workflows path', '`.github/workflows/release.yml` reads `PYPI_TOKEN` when it uploads.'],
+    ['a later bare mention of a CI secret', `${CI}\n\n- Ask a maintainer before changing the scope of \`NPM_TOKEN\`.`],
+  ])('does not count %s', (_name, text) => {
+    expect(mentionsSecrets([text])).toBe(false);
+  });
+
+  it.each([
+    ['a secret named with no CI context', 'Set `OPENAI_API_KEY` in your shell before running the examples.'],
+    ['another secret beside a CI one', `${CI}\n\nThe examples read \`OPENAI_API_KEY\`.`],
+    ['a shell use of the CI secret elsewhere', `${CI}\n\nTo publish by hand, run \`NPM_TOKEN=<token> npm publish\`.`],
+    ['an exported CI secret elsewhere', `${CI}\n\nRun \`export NPM_TOKEN\` first.`],
+    ['a paragraph that only names a GitHub Action', 'The GitHub Action opens the branch. Set `RELEASE_GITHUB_TOKEN` in the environment to rerun it locally.'],
+    ['a CI paragraph in one list item and a secret in the next', '- The release job needs the `NPM_TOKEN` repo secret.\n- The tests read `STRIPE_SECRET_KEY`.'],
+  ])('still counts %s', (_name, text) => {
+    expect(mentionsSecrets([text])).toBe(true);
   });
 });

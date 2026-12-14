@@ -4,7 +4,8 @@
 
 Run `npm install`, then `npm test` before every commit.
 
-The integration tests call the registry. Run them with `REGISTRY_TOKEN=<your token> npm run test:integration`.
+A GitHub Action opens the release branch. To rerun the release script locally, set the token as
+`REGISTRY_TOKEN` in the environment first.
 
 ## Releases
 
