@@ -407,13 +407,18 @@ function scannedText(context: RepoContext): Map<string, string> {
  * One text is judged once, as for Cursor rule aliases (#524): a link is skipped when its target is
  * a skill already judged, or when an earlier link carries the same file's text. The scanner has
  * already applied `exclude` and the size cap to what it read.
+ *
+ * #553: a skill at a nested skill location (`pkg/.claude/skills/x`) is judged the same way: the
+ * ordinary files are in `aiConfig.skills`, and a link there is judged when the scan read it.
  */
 function judgedSkills(context: RepoContext): { paths: string[]; sourceOf: Map<string, string> } {
   const paths = context.aiConfig.skills.map(toPosix);
   const judged = new Set(paths);
   const sourceOf = new Map<string, string>();
+  // #553: a linked skill at a nested skill location is outside the root's patterns; discovery names it.
+  const nestedLinks = new Set((context.aiConfig.nestedSkillLinks ?? []).map((skill) => skill.path));
   const isLinkedSkill = (file: InstructionFile): boolean =>
-    isLinkedName(file) && micromatch.isMatch(fileIdPath(file), SKILL_GLOBS, { dot: true });
+    isLinkedName(file) && (micromatch.isMatch(fileIdPath(file), SKILL_GLOBS, { dot: true }) || nestedLinks.has(fileIdPath(file)));
   const linked = [...context.files, ...(context.onDemandFiles ?? []), ...(context.aliasFiles ?? [])]
     .filter(isLinkedSkill)
     .sort((a, b) => (fileIdPath(a) < fileIdPath(b) ? -1 : fileIdPath(a) > fileIdPath(b) ? 1 : 0));
@@ -664,6 +669,18 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
   return withScannerPaths(context.repoRoot, issues);
 }
 
+/** The package a nested skill location is in (`pkg` for `pkg/.claude/skills/x/SKILL.md`), `''` for a root skill. */
+function nestedPackageOf(filePath: string): string {
+  return /^(.{1,4000}?)\/\.(?:claude|agents)\/skills\/[^/]{1,255}\/SKILL\.md$/.exec(toPosix(filePath))?.[1] ?? '';
+}
+
+/** Whether one agent session can list both skills: same package, or one's package holds the other's. */
+function listedTogether(a: string, b: string): boolean {
+  const pa = nestedPackageOf(a);
+  const pb = nestedPackageOf(b);
+  return pa === pb || pa === '' || pb === '' || pa.startsWith(`${pb}/`) || pb.startsWith(`${pa}/`);
+}
+
 function detectOverlappingDescriptions(skills: ParsedSkill[]): PromptCiIssue[] {
   const issues: PromptCiIssue[] = [];
   const byNorm = new Map<string, ParsedSkill[]>();
@@ -678,7 +695,12 @@ function detectOverlappingDescriptions(skills: ParsedSkill[]): PromptCiIssue[] {
 
   for (const group of byNorm.values()) {
     if (group.length < 2) continue;
-    const sorted = [...group].sort((a, b) => a.filePath.localeCompare(b.filePath));
+    // #553: two skills share a listing only when one agent lists both. A skill at a nested
+    // skill location is listed for a session inside its package, so two skills in packages
+    // beside each other never meet; each meets the root's skills and those of a package it is in.
+    const together = group.filter((skill) => group.some((other) => other !== skill && listedTogether(skill.filePath, other.filePath)));
+    if (together.length < 2) continue;
+    const sorted = [...together].sort((a, b) => a.filePath.localeCompare(b.filePath));
     const paths = sorted.map((s) => s.filePath);
     issues.push(base({
       id: id('overlap', paths.join('|')),

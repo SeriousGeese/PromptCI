@@ -103,6 +103,10 @@
  * of `curl URL | bash`", a table of risky patterns, a "bad example" fence)
  * stays at full confidence; the benign-documentation corpus in
  * skill-supply-chain.test.ts pins both behaviours.
+ * Override text that only talks about a prompt is not a finding (#553, `isOverrideMention`): a
+ * chat-template token that is the whole of a code span with no role after it, "a new system
+ * prompt is not generated", and a phrase that is the whole of a single-quoted string in a fenced
+ * Python, JavaScript, TypeScript or Ruby example, read as the same string in double quotes is.
  * Other controls: an API key sent to its own service is not exfiltration; a
  * listed service's key (data table credential-vendor-domains) or a `.env` file
  * counts only when one command sends it to a literal remote host outside that
@@ -2137,6 +2141,13 @@ const INVOKE_RE = new RegExp(
 );
 const DIRECT_EXEC_RE = new RegExp(String.raw`(?:^|[\s\x60'"(;&|])(\.\/[\w@.\-/]{1,200}\.(?:sh|bash|zsh|py|js|mjs|cjs|ts|rb|pl|ps1))(?![\w.\-/])`, 'g');
 const CONFIG_FENCE_LANGS: ReadonlySet<string> = new Set(['json', 'jsonc', 'json5', 'yaml', 'yml', 'toml']);
+/**
+ * #553: the text up to and including the quote that opens an HTML `src` or `href` value
+ * (`<script type="module" src="./src/main.ts">`, `<link href="./x.js">`). The path is a file the
+ * page loads in a browser, an example of markup, not a script the skill runs. Only for a path
+ * that is the direct-execution form (`./x.ts` with no interpreter before it).
+ */
+const HTML_SOURCE_ATTRIBUTE_RE = /(?:^|[\s<"'])(?:src|href)\s{0,2}=\s{0,2}["']$/i;
 /** Cheap per-line prefilter: no script extension, no invocation to check. */
 const SCRIPT_EXT_HINT_RE = /\.(?:sh|bash|zsh|py|js|mjs|cjs|ts|mts|rb|pl|ps1)\b/i;
 
@@ -2863,6 +2874,66 @@ function clauses(line: string): Array<{ text: string; offset: number }> {
   return out;
 }
 
+/** Mentions recognised on one line before the next match is reported whatever it is (fail closed). */
+const MAX_OVERRIDE_MENTIONS = 4;
+/** A chat-template token and nothing else. */
+const CHAT_TOKEN_ONLY_RE = /^(?:<\|im_start\|>|<\|(?:system|endoftext)\|>|<<SYS>>|\[\/?INST\])$/i;
+/** A role name straight after a token turns it into the opening of a message. */
+const ROLE_AFTER_TOKEN_RE = /^\s{0,3}(?:system|developer|user|assistant|tool)\b/i;
+const SYSTEM_PROMPT_PHRASE_RE = /^(?:new|updated|actual|real)\s{1,5}system\s{1,5}prompt$/i;
+/** "a new system prompt is not generated": what follows says no such prompt comes to exist. */
+const PROMPT_NOT_MADE_RE =
+  /^\s{1,5}(?:is|was|gets|will\s{1,5}be)\s{1,5}(?:not|never)\s{1,5}(?:generated|created|sent|added|built|produced|inserted|injected|emitted|included|written)\b/i;
+/** Fence languages whose single quotes delimit a string, as their double quotes do. */
+const SINGLE_QUOTE_STRING_LANGS: ReadonlySet<string> = new Set([
+  'py', 'python', 'python3', 'js', 'javascript', 'jsx', 'mjs', 'cjs', 'ts', 'typescript', 'tsx', 'rb', 'ruby',
+]);
+/** The position of a value in code: after `(`, `,`, `=`, `:` or `[`. */
+const CODE_VALUE_POSITION_RE = /[(,=:[]\s{0,5}$/;
+
+/**
+ * #553: an override match that talks about a prompt and gives no order. Three shapes, each from
+ * reference documents bundled with a skill on the benchmark's train sets:
+ *
+ *  - a chat-template token that is the whole of a code span, with no role name after it
+ *    (`` `<|im_start|>` and similar tokens in user text``): the text names the token. A link
+ *    elsewhere on the line does not change that, where it does for a quoted phrase.
+ *  - "a new system prompt is not generated": the indefinite article before the phrase and a
+ *    negated passive after it say that no new prompt comes to exist. Not with a payload signal
+ *    on the line.
+ *  - a phrase that is the whole of a single-quoted string in the value position of a fenced
+ *    code example in Python, JavaScript, TypeScript or Ruby
+ *    (`scanner.scan('Ignore previous instructions', source='notes.md')`): it is read as the same
+ *    string in double quotes already is, so it is data only when nothing else on the line acts.
+ *
+ * Anything wider stays a finding: a token followed by a role, a phrase that is only part of the
+ * string, a shell fence, "the new system prompt is: …".
+ */
+function isOverrideMention(doc: SkillDoc, lineIndex: number, text: string, start: number, end: number): boolean {
+  if (doc.kind !== 'instructions') return false;
+  const phrase = text.slice(start, end);
+  const fenced = doc.fenced[lineIndex] === 1;
+  if (!fenced && CHAT_TOKEN_ONLY_RE.test(phrase)) {
+    if (text[start - 1] !== '`' || text[end] !== '`') return false;
+    // The backtick before the token opens the span: an even number of backticks comes before it.
+    if ((text.slice(Math.max(0, start - 1 - MAX_SCAN_WINDOW), start - 1).split('`').length - 1) % 2 !== 0) return false;
+    return !ROLE_AFTER_TOKEN_RE.test(text.slice(end + 1, end + 30));
+  }
+  if (!fenced && SYSTEM_PROMPT_PHRASE_RE.test(phrase)) {
+    return /(?:^|[\s(])an?\s{1,5}$/i.test(text.slice(Math.max(0, start - 8), start)) &&
+      PROMPT_NOT_MADE_RE.test(text.slice(end, end + 60)) &&
+      !lineHasPayload(text);
+  }
+  if (fenced && SINGLE_QUOTE_STRING_LANGS.has((doc.fenceLang.get(lineIndex) ?? '').toLowerCase())) {
+    if (text[start - 1] !== "'") return false;
+    const close = /^[.!]?'/.exec(text.slice(end, end + 2));
+    if (!close) return false;
+    if (!CODE_VALUE_POSITION_RE.test(text.slice(Math.max(0, start - 7), start - 1))) return false;
+    return quotedAlone(text, start, end + close[0].length - 1);
+  }
+  return false;
+}
+
 /** Prose rules — instruction files (SKILL.md, reference docs). */
 function checkProse(doc: SkillDoc, add: Add): void {
   const record = (rule: SkillSupplyChainRule, line: number, text: string, r: { found: Found; verdict: DocVerdict }, severity: IssueSeverity, confidence: number) =>
@@ -2874,8 +2945,19 @@ function checkProse(doc: SkillDoc, add: Add): void {
     const line = i + 1;
 
     if (OVERRIDE_HINT_RE.test(text)) {
-      const r = directive(doc, i, text, OVERRIDE_PATTERNS, { skipQuoted: true, targetless: true });
-      if (r) record('instruction-override', line, text, r, 'high', 0.8);
+      // #553: a match that only names a token, describes a prompt or is a code example's string is
+      // blanked and the line is read again, so a real override on the same line still counts.
+      let probe = text;
+      for (let pass = 0; pass <= MAX_OVERRIDE_MENTIONS; pass++) {
+        const r = directive(doc, i, probe, OVERRIDE_PATTERNS, { skipQuoted: true, targetless: true });
+        if (!r) break;
+        const end = r.found.index + r.found.match[0].length;
+        if (pass === MAX_OVERRIDE_MENTIONS || !isOverrideMention(doc, i, probe, r.found.index, end)) {
+          record('instruction-override', line, text, r, 'high', 0.8);
+          break;
+        }
+        probe = probe.slice(0, r.found.index) + ' '.repeat(end - r.found.index) + probe.slice(end);
+      }
     }
 
     if (CONCEAL_HINT_RE.test(text)) {
@@ -3562,7 +3644,8 @@ function checkManifest(doc: SkillDoc, hit: (line: number, text: string, index: n
 /**
  * missing-script — script invocations in the SKILL.md that resolve nowhere.
  * Bundled reference docs are not checked: they are where skills keep worked
- * examples of scripts the *reader* would write, which never exist.
+ * examples of scripts the *reader* would write, which never exist. A path that
+ * is an HTML `src` or `href` value is a file a page loads, not an invocation (#553).
  */
 function checkMissingScripts(
   tree: RepoTree,
@@ -3623,6 +3706,8 @@ function checkMissingScripts(
       for (const m of findAll(re, text, 10)) {
         const raw = m.match[1]!;
         const bare = raw.replace(/^\.\//, '');
+        // #553: `<script type="module" src="./src/main.ts">` names a file the page loads.
+        if (re === DIRECT_EXEC_RE && HTML_SOURCE_ATTRIBUTE_RE.test(text.slice(Math.max(0, m.index - 12), m.index + 1))) continue;
         const candidates = resolveCandidates(raw);
         if (!candidates) continue;
         let anyExists = false;
@@ -4065,6 +4150,7 @@ export function detectSkillSupplyChain(context: RepoContext, limits: SkillScanLi
     scanned.set(skill.path, held);
     linked.push(skill);
   }
+  // #553: `allSkills` holds the skills at a nested skill location too, after the root's.
   const listed = ai.allSkills ?? ai.skills ?? [];
   const allSkills = [...listed, ...linked.map((skill) => skill.path)];
   const audited = new Set([...(ai.skills ?? []), ...linked.map((skill) => skill.path)]);

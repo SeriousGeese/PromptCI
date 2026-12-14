@@ -15,9 +15,10 @@
  * lists adds nothing, and of several links to one file the first in path order stands for it.
  *
  * Nested skill locations (#550, #551): `pkg/.claude/skills/` and `pkg/.agents/skills/` are
- * walked too ({@link discoverNestedSkills}), for the load model only. A nested skill, a link or
- * an ordinary file, is counted in the listing of an agent working inside `pkg`; no check judges
- * it.
+ * walked too ({@link discoverNestedSkills}). A nested skill, a link or an ordinary file, is
+ * counted in the listing of an agent working inside `pkg`. Since #553 it is judged as well, under
+ * the same judge-once rule: discovery lists the ordinary files with the root's skills and gives
+ * the nested links to {@link discoverLinkedSkills} after the root's.
  *
  * Deterministic and bounded: no clock, no network, a fixed visit budget and depth.
  */
@@ -198,9 +199,9 @@ export type NestedSkills = {
 
 /**
  * Every skill at a skill location below the root (`pkg/.claude/skills/x`,
- * `pkg/.agents/skills/x`), in path order: the links (#550) and the ordinary files (#551). For
- * the load model only: these are never judged, so none is among {@link discoverSkillLinks}'s
- * or in `AiConfigFiles.allSkills`.
+ * `pkg/.agents/skills/x`), in path order: the links (#550) and the ordinary files (#551). None
+ * is among {@link discoverSkillLinks}'s, which are the root's. The load model counts each, and
+ * discovery (ai-config.ts) has each judged once (#553).
  *
  * The directories are walked level by level from the root, in name order, so the locations
  * nearest the root are found first when a very large tree reaches {@link MAX_NESTED_DIRS}. The

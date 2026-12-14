@@ -157,7 +157,8 @@ export type AiConfigFiles = {
    * Agent Skills audited structurally by the skills detector, in every
    * supported skill location: `.claude/**\/SKILL.md`, `.agents/skills/**`,
    * each tool's own skills directory (discovery.ts `SKILL_GLOBS`),
-   * plugin `skills/*` and marketplace `plugins/*\/skills/*`. Subject to the
+   * plugin `skills/*` and marketplace `plugins/*\/skills/*`, and since #553 the
+   * ordinary files at a nested skill location (`nestedSkills`). Subject to the
    * size/binary guards.
    */
   skills: string[];
@@ -188,28 +189,31 @@ export type AiConfigFiles = {
    * #533: skills an agent reaches only through a committed link (a linked skill directory, or a
    * linked SKILL.md), under the link's name. Not in `skills`/`allSkills`, which list what a walk
    * without links finds. A link to a skill those already list is left out, so one text is judged
-   * once. Their bundled files are in `skillFiles`, under the real directory. Optional (see
-   * `allSkills`).
+   * once. Their bundled files are in `skillFiles`, under the real directory. Since #553 a link at
+   * a nested skill location (`nestedSkillLinks`) is among them under the same rule, after the
+   * root's links. Optional (see `allSkills`).
    */
   linkedSkills?: LinkedSkill[];
   /**
-   * #545: every skill link, whether or not its skill is judged under that name: `linkedSkills`
-   * plus the links to a skill already judged. The load model reads it to count a skill in the
-   * listing of each agent that reaches it by a link. Optional (see `allSkills`).
+   * #545: every skill link at the root's skill locations, whether or not its skill is judged
+   * under that name: the root's `linkedSkills` plus the links to a skill already judged. The load
+   * model reads it to count a skill in the listing of each agent that reaches it by a link.
+   * Optional (see `allSkills`).
    */
   skillLinks?: LinkedSkill[];
   /**
    * #550: every skill link at a skill location below the root (`pkg/.claude/skills/x`,
-   * `pkg/.agents/skills/x`). For the load model only, which counts each in the listing of an
-   * agent working inside `pkg`: none is judged, and none is in `linkedSkills` or `skillLinks`.
-   * Optional (see `allSkills`).
+   * `pkg/.agents/skills/x`), whether or not its skill is judged under that name. The load model
+   * counts each in the listing of an agent working inside `pkg`. None is in `skillLinks`; the
+   * ones judged (#553) are also in `linkedSkills`. Optional (see `allSkills`).
    */
   nestedSkillLinks?: LinkedSkill[];
   /**
    * #551: every SKILL.md that is an ordinary file at a skill location below the root
-   * (`pkg/.claude/skills/x/SKILL.md`, `pkg/.agents/skills/x/SKILL.md`). For the load model only,
-   * which counts each in the listing of an agent working inside `pkg`: none is judged, and none
-   * is in `skills` or `allSkills`. Optional (see `allSkills`).
+   * (`pkg/.claude/skills/x/SKILL.md`, `pkg/.agents/skills/x/SKILL.md`), under the size/binary
+   * guards. The load model counts each in the listing of an agent working inside `pkg`. Since
+   * #553 each is judged too, so each is also in `skills` and `allSkills`. Optional (see
+   * `allSkills`).
    */
   nestedSkills?: string[];
   /**
@@ -435,23 +439,34 @@ export function discoverAiConfigFiles(
     const real = tree.lookup(file);
     return real.state !== 'found' || tree.relative(real.path) === file;
   };
-  const allSkills = list(AI_CONFIG_GLOBS.allSkills).filter(direct);
-  const listedSkills = new Set(allSkills);
   const linkPolicy = { include, exclude: policy.exclude ?? [] };
-  const skillLinks = discoverSkillLinks(tree, linkPolicy);
-  const linkedSkills = discoverLinkedSkills(tree, allSkills, linkPolicy, skillLinks);
-  // #550: counted by the load model, never judged, so not among the links above.
+  // #550, #551: the skills at a nested skill location (`pkg/.claude/skills/x`). The load model
+  // counts each in the listing of an agent working inside `pkg`.
   const nested = discoverNestedSkills(tree, linkPolicy);
   const nestedSkillLinks = nested.links;
-  // #551: an ordinary SKILL.md at a nested skill location, under the scan's size and binary guards.
+  // An ordinary SKILL.md there, under the scan's size and binary guards.
   const nestedSkills = nested.skills.filter((file) => passesScanGuards(repoRoot, file));
+  // #553: a nested skill is judged as a root one is, so it is listed with them. The supply-chain
+  // list takes it without the guards, as it takes a root skill.
+  // The root's skills keep their order and their place at the head of the scan budget.
+  const rootSkills = list(AI_CONFIG_GLOBS.allSkills).filter(direct);
+  const atRoot = new Set(rootSkills);
+  const allSkills = [...rootSkills, ...nested.skills.filter((file) => !atRoot.has(file))];
+  const listedSkills = new Set(rootSkills);
+  const skillLinks = discoverSkillLinks(tree, linkPolicy);
+  // One text is judged once: the root links come first, so a nested link adds a skill only when
+  // no listed skill, root link or earlier nested link carries its text.
+  const linkedSkills = discoverLinkedSkills(tree, allSkills, linkPolicy, [...skillLinks, ...nestedSkillLinks]);
   const bundled = discoverSkillFiles(
     repoRoot,
     [...allSkills, ...linkedSkills.map((skill) => `${skill.bundleDir || '.'}/SKILL.md`)],
     { include, exclude: policy.exclude ?? [] },
   );
   return {
-    skills: discover(AI_CONFIG_GLOBS.skills).filter((file) => listedSkills.has(file)),
+    skills: [
+      ...discover(AI_CONFIG_GLOBS.skills).filter((file) => listedSkills.has(file)),
+      ...nestedSkills.filter((file) => !atRoot.has(file)),
+    ],
     allSkills,
     ...(linkedSkills.length > 0 ? { linkedSkills } : {}),
     ...(skillLinks.length > 0 ? { skillLinks } : {}),

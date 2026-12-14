@@ -1,8 +1,8 @@
 /**
  * #551: an ordinary SKILL.md inside a nested skill location (`pkg/.claude/skills/x/SKILL.md`,
  * `pkg/.agents/skills/x/SKILL.md`) is found by the bounded walk of #550 and counted in the skill
- * listing of an agent working inside `pkg`. It is counted only: no check judges it. One text
- * still counts once per agent.
+ * listing of an agent working inside `pkg`. One text still counts once per agent. Since #553 it
+ * is judged too (skill-nested-judged-553.test.ts); these tests pin the counting.
  */
 
 import * as fs from 'node:fs';
@@ -68,16 +68,17 @@ describe('fixture-skill-nested and its clean twin (#551)', () => {
 });
 
 describe('nested skills in the listing (#551)', () => {
-  it('a nested skill is counted, not judged, and is not among the judged skills', async () => {
+  it('a nested skill is counted, and since #553 judged as a root skill is', async () => {
     const root = repo({ 'CLAUDE.md': MEMORY, 'pkg/CLAUDE.md': PKG_MEMORY, 'pkg/.claude/skills/release/SKILL.md': RISKY });
-    expect(await skillFindings(root)).toEqual([]);
+    const report = await scan({ repoPath: root });
+    const supply = report.issues.filter((i) => i.id.startsWith('skill-supply-chain-'));
+    expect(supply.map((i) => i.id.replace(/-[0-9a-f]{12}$/, ''))).toEqual(['skill-supply-chain-remote-exec']);
     const { aiConfig, onDemandFiles } = await ctx(root);
     expect(aiConfig.nestedSkills).toEqual(['pkg/.claude/skills/release/SKILL.md']);
-    expect(aiConfig.skills).toEqual([]);
-    expect(aiConfig.allSkills).toEqual([]);
-    expect(aiConfig.skillFiles).toEqual([]);
+    expect(aiConfig.skills).toEqual(['pkg/.claude/skills/release/SKILL.md']);
+    expect(aiConfig.allSkills).toEqual(['pkg/.claude/skills/release/SKILL.md']);
     expect(aiConfig.nestedSkillLinks).toBeUndefined();
-    expect(onDemandFiles ?? []).toEqual([]);
+    expect((onDemandFiles ?? []).map((f) => f.relativePath)).toEqual(['pkg/.claude/skills/release/SKILL.md']);
     expect(await listings(root)).toEqual({ 'claude-code pkg': ENTRY });
   });
 

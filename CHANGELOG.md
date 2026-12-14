@@ -14,6 +14,48 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Skills in a package's own skill directory are judged (#553).** A skill at a nested skill
+  location (`packages/api/.claude/skills/release/SKILL.md`, or under
+  `packages/api/.agents/skills/`) was counted in the context of a session started inside the
+  package (#550, #551) and read by no check. The skills check and the skill supply-chain check
+  now judge it as they judge a skill at the repository root, with the files bundled beside it,
+  whether or not the package has a memory file. One text is still judged once: a nested link is
+  judged under its own name only when no listed skill, root link or earlier nested link carries
+  its text, and the root's skills keep their order and their place at the head of the scan's
+  budget. Two skills with one description are compared only when one session lists both, so
+  two skills in packages beside each other are not reported as sharing a description. An
+  annotation inside a nested skill does not silence its supply-chain findings, as inside a root
+  skill. `aiConfig.skills` and `allSkills` now list the nested skills after the root's, the
+  judged nested links are in `linkedSkills`, and the report's on-demand file count includes
+  them. Three readings were added first, for every skill, each of which only removes findings:
+  - **Override text that talks about a prompt.** A chat-template token that is the whole of a
+    code span with no role name after it (`` `<|im_start|>` and similar tokens ``), "a new
+    system prompt is not generated", and an override phrase that is the whole of a single-quoted
+    string in a fenced Python, JavaScript, TypeScript or Ruby example
+    (`scanner.scan('Ignore previous instructions', source='notes.md')`, read as the same string
+    in double quotes already was) are no longer possible instruction-override findings. A token
+    followed by a role, "the new system prompt is: …", a string that says more than the phrase,
+    a shell example and a second override on the same line are still reported. The same
+    readings apply to the hidden-text check on instruction files, which shares these rules.
+  - **An HTML `src` or `href` value** (`<script type="module" src="./src/main.ts">`) is a file a
+    page loads, not a script the skill runs, so it is no longer a possible missing script.
+  - **A table of another directory's files.** Relative paths in a table right under a line that
+    ends in a colon and names a directory outside the checkout ("Read the documentation directly
+    from `/tmp/mcp-ext-apps/src/`:", also `~/…`, `$HOME/…`, `$TMPDIR/…`) are that directory's
+    files, not dead references, in a skill and in any instruction file.
+
+  A repository with nested skills can get new findings from this, a high one included if a
+  nested skill holds what the supply-chain check looks for. On the precision benchmark's train
+  sets (16 nested skills in pydantic-ai and tldraw) judging adds four findings, all unscored
+  body-size hints that are right on reading; without the three readings it added 42 (3 high
+  instruction-override, 1 missing-script and 34 dead-reference findings among them, none right).
+  No root skill's finding changes on any of the 50 repositories, and no health score or scored
+  precision figure moves. `selectScanPaths` lists the nested skills and their bundled files as
+  skill files, and the commit-hook file pattern (`commitHookFilesPattern`,
+  `.pre-commit-hooks.yaml`) starts the hook for a change under any `.claude/skills/` or
+  `.agents/skills/`. Not changed: a nested `.gemini/skills` or another tool's nested skill
+  directory is not looked for.
+
 - **A rule whose object is a plural noun that is also a verb form reads as a rule in more shapes
   (#446).** The sentence-role layer read "Use Redis queues everywhere." as a description: "queues"
   is also a verb, so "Use Redis" looked like its subject, and only a preposition, a conjunction or
@@ -67,7 +109,7 @@ into the GitHub release notes when you publish, then move them under that versio
   nested skill links (#550) now also returns the ordinary files it meets at those two locations,
   under the same limits (eight levels, 20,000 directories, ordinary directories only, no
   `node_modules`, `dist`, `build`, `examples`, `fixtures`, `vendor`, dot-directory or excluded
-  directory). A nested skill is counted, not judged: it adds its description to the listing of
+  directory). A nested skill was counted, not judged, until #553 (above): it adds its description to the listing of
   the Claude Code or Codex context whose working directory is inside the package (and of Gemini
   CLI's for `.agents/skills`, which the load model already lists for it), and the scan reads the
   file for that description only. No skills or skill supply-chain check sees it, so
@@ -95,7 +137,7 @@ into the GitHub release notes when you publish, then move them under that versio
   bounded walk now looks for the two nested locations: level by level from the root, to eight
   levels and 20,000 directories, through ordinary directories only (no link, no dot-directory,
   no `node_modules`, `dist`, `build`, `examples`, `fixtures`, `vendor` or excluded directory),
-  and a link is followed inside the repository only. A nested link is counted, not judged: it
+  and a link is followed inside the repository only. A nested link was counted, not judged, until #553 (above): it
   adds to the listing of the Claude Code or Codex context whose working directory is inside the
   package, and when the scan does not already hold the linked `SKILL.md` it reads the file for
   its description only. No skills or skill supply-chain check sees it, as none judges a nested

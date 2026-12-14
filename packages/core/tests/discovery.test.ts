@@ -164,6 +164,35 @@ describe('selectScanPaths vs. a real scan: synthetic repos', () => {
     expect(result.workflowFiles).toEqual(['.github/actions/real/action.yml']);
   });
 
+  it('lists the skills at a nested skill location and their bundled files, as the scan judges them (#553)', async () => {
+    const skill = '---\nname: release\ndescription: Cut a release when the maintainer asks for one.\n---\n\n# Release\n';
+    const deep = 'a/b/c/d/e/f/g/h';
+    const root = repo({
+      'AGENTS.md': '# a',
+      'pkg/.claude/skills/release/SKILL.md': skill,
+      'pkg/.claude/skills/release/scripts/tag.sh': 'echo tag',
+      'pkg/.agents/skills/notes/SKILL.md': skill,
+      [`${deep}/.claude/skills/release/SKILL.md`]: skill,
+      [`${deep}/i/.claude/skills/release/SKILL.md`]: skill,
+      'pkg/.cursor/skills/release/SKILL.md': skill,
+      'pkg/.claude/skills/node_modules/SKILL.md': skill,
+      'pkg/.claude/skills/release/nested/SKILL.md': skill,
+      'examples/demo/.claude/skills/release/SKILL.md': skill,
+      'pkg/.hidden/.claude/skills/release/SKILL.md': skill,
+      'other/.claude/skills/release/SKILL.md': skill,
+    });
+    await assertMatches(root);
+    await assertMatches(root, { exclude: ['other/**'] });
+    await assertMatches(root, { exclude: ['pkg'] });
+    await assertMatches(root, { include: ['pkg/**'] });
+    expect(selectScanPaths(listRepoFiles(root), { exclude: ['other/**'] }).skillFiles).toEqual([
+      `${deep}/.claude/skills/release/SKILL.md`,
+      'pkg/.agents/skills/notes/SKILL.md',
+      'pkg/.claude/skills/release/SKILL.md',
+      'pkg/.claude/skills/release/scripts/tag.sh',
+    ]);
+  });
+
   it('honours a negated include pattern regardless of its position in the array', async () => {
     const root = repo({ 'docs/drafts/a.md': '# a', 'docs/b.md': '# b' });
     await assertMatches(root, { include: ['!docs/drafts/**', 'docs/**/*.md'] });

@@ -46,6 +46,9 @@ function agentConfigGlobs(): string[] {
     ...AI_CONFIG_EXACT_FILES,
     ...AI_CONFIG_MARKDOWN_GLOBS,
     ...skillLocations,
+    // #553: a package's own skill directory is judged too.
+    '**/.claude/skills/**',
+    '**/.agents/skills/**',
     '.promptci/config.json',
     '.promptci/custom-rules.json',
   ];

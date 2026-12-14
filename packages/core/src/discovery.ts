@@ -517,6 +517,27 @@ function matchesInclude(path: string, include: readonly string[] | undefined): b
   return !include || include.length === 0 || micromatch.isMatch(path, [...include], { dot: true });
 }
 
+/** Levels below the root the walk for nested skill locations goes (linked-skills.ts `MAX_DEPTH`). */
+const NESTED_SKILL_MAX_DEPTH = 8;
+const NESTED_SKILL_SKIP_DIRS: ReadonlySet<string> = new Set([...DISCOVERY_IGNORE_DIRS, ...SCAN_IGNORE_DIRS, ...NESTED_MEMORY_IGNORE_DIRS]);
+const DISCOVERY_IGNORE_DIR_SET: ReadonlySet<string> = new Set(DISCOVERY_IGNORE_DIRS);
+
+/**
+ * #553: `pkg/.claude/skills/x/SKILL.md` or `pkg/.agents/skills/x/SKILL.md`, as the walk for
+ * nested skill locations finds it (linked-skills.ts `discoverNestedSkills`): a package directory
+ * at most {@link NESTED_SKILL_MAX_DEPTH} levels deep with no dot-directory and no skipped name
+ * on the way, and a skill directory that is no dependency or build directory. A path list
+ * carries no directory count, so that walk's budget of 20,000 directories is not mirrored.
+ */
+function isNestedSkillPath(filePath: string): boolean {
+  const parts = filePath.split('/');
+  const n = parts.length;
+  if (n < 5 || n - 4 > NESTED_SKILL_MAX_DEPTH || parts[n - 1] !== 'SKILL.md' || parts[n - 3] !== 'skills') return false;
+  if (parts[n - 4] !== '.claude' && parts[n - 4] !== '.agents') return false;
+  if (DISCOVERY_IGNORE_DIR_SET.has(parts[n - 2]!)) return false;
+  return parts.slice(0, n - 4).every((dir) => !dir.startsWith('.') && !NESTED_SKILL_SKIP_DIRS.has(dir));
+}
+
 const instructionIgnoreGlobs = SCAN_IGNORE_DIRS.map((d) => `**/${d}/**`);
 const discoveryIgnoreGlobs = DISCOVERY_IGNORE_DIRS.map((d) => `**/${d}/**`);
 
@@ -538,7 +559,10 @@ function selectSkillFiles(
   const real = entries.filter((e) => !e.symlink);
   const allPaths = real.map((e) => e.path);
 
-  const skillCandidates = globMatch(allPaths, SKILL_GLOBS, [...discoveryIgnoreGlobs, ...exclude]);
+  const rootCandidates = globMatch(allPaths, SKILL_GLOBS, [...discoveryIgnoreGlobs, ...exclude]);
+  // #553: the skills at a nested skill location are judged too.
+  const nestedCandidates = allPaths.filter((p) => isNestedSkillPath(p) && !isAncestorExcluded(p, exclude));
+  const skillCandidates = [...new Set([...rootCandidates, ...nestedCandidates])];
   const skillMatches = narrowByInclude(skillCandidates, include).sort();
   if (skillMatches.length === 0) return [];
   const skillSet = new Set(skillMatches);

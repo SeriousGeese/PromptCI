@@ -6,5 +6,5 @@ working directory and of its ancestors, so a session started in `packages/api` l
 and its description counts toward what Claude Code holds there on every turn (#551). A session
 started at the repository root does not list it.
 
-The skill is counted only. No check judges a skill in a nested skill location, so it adds no
-skill finding.
+The skill is judged too, as a skill at the repository root is (#553). Nothing in it is a
+problem, so it adds no skill finding; `fixture-skill-nested-judged` holds one that does.
