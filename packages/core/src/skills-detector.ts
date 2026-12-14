@@ -49,7 +49,7 @@ import type { FrontmatterSurface } from './ai-config.js';
 import { fileIdPath } from './finding-id.js';
 import { SKILL_GLOBS } from './discovery.js';
 import { isLinkedName, textSource } from './load-model.js';
-import { buildManifestDirs, creationTarget, inNonCandidateTree, isRuntimeRooted, walk } from './dead-references.js';
+import { buildManifestDirs, creationTarget, inNonCandidateTree, isRuntimeRooted, markdownLinks, walk } from './dead-references.js';
 import { UNSCORED_TAG } from './health-score.js';
 import { estimateTokens } from './token-estimates.js';
 import { createGitIgnoreChecker } from './gitignore.js';
@@ -191,8 +191,10 @@ export function extractFileRefs(content: string): Array<{ ref: string; line: num
     const line = lines[i]!;
     // Markdown links: [text](path)
     if (fenceLines[i]?.inFence !== true) {
-      for (const m of line.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
-        record(m[1]!.split(/\s+/)[0]!.replace(/^<|>$/g, ''), i + 1);
+      // The linear reader, not /\[[^\]]*\]\(([^)]+)\)/g: that regex is quadratic on a long line of
+      // "[" or of "[]((" (pcic-1ik0.25). Same matches, in the same order.
+      for (const link of markdownLinks(line)) {
+        record(link.target.split(/\s+/)[0]!.replace(/^<|>$/g, ''), i + 1);
       }
     }
     // Inline code paths: `scripts/foo.py`
