@@ -14,6 +14,14 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **missing-context: two sub-checks become hints, and more security wording counts.** "Environment
+  variables referenced but no comprehensive list documented" and "Security-sensitive project missing
+  secret rotation / incident response guidance" are now reported as unscored hints: neither had a
+  right finding on any precision-benchmark train set (0 of 3). "No security or secret-handling
+  rules found" now reads "unsanitized inputs", "input sanitization" and supply-chain rules as
+  security guidance. On the train sets scored missing-context precision goes from 5/11 to 5/7 with
+  no right finding lost; on the holdout sets from 9/19 to 8/13.
+
 - **The secret-safeguard check speaks when the repository holds a secret, not whenever it says
   "environment variables".** The finding (`security-pack`, "Missing secret safeguard instruction")
   needs a `.env` file (now also `.env.sample`, `.env.template` and `.env.local.example`), or an
