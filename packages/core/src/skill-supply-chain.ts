@@ -4050,9 +4050,25 @@ export function detectSkillSupplyChain(context: RepoContext, limits: SkillScanLi
   const tree = treeFor(context);
   // `allSkills`/`skillFiles` are optional for hand-built contexts from older releases.
   const ai: Partial<RepoContext['aiConfig']> = context.aiConfig ?? {};
-  const allSkills = ai.allSkills ?? ai.skills ?? [];
-  const audited = new Set(ai.skills ?? []);
-  const dirs = allSkills.map((s) => path.posix.dirname(s));
+  // #520: a SKILL.md's text is the scan's (size-capped and read through the scan's read layer).
+  // Bundle files are not instruction files and the scan does not hold them.
+  const scanned = new Map<string, InstructionFile>();
+  for (const file of [...context.files, ...(context.onDemandFiles ?? [])]) scanned.set(fileIdPath(file), file);
+  // #533: a skill reached only through a link is judged under the link's name, with the bundle of
+  // the real directory. Only when the scan holds its text (as a file, or as a second name of a
+  // scanned one): reading the link's own path would give a link stub's text on a checkout
+  // without link support.
+  const linked: NonNullable<typeof ai.linkedSkills> = [];
+  for (const skill of ai.linkedSkills ?? []) {
+    const held = scanned.get(skill.path) ?? (context.aliasFiles ?? []).find((file) => fileIdPath(file) === skill.path);
+    if (held === undefined) continue;
+    scanned.set(skill.path, held);
+    linked.push(skill);
+  }
+  const listed = ai.allSkills ?? ai.skills ?? [];
+  const allSkills = [...listed, ...linked.map((skill) => skill.path)];
+  const audited = new Set([...(ai.skills ?? []), ...linked.map((skill) => skill.path)]);
+  const dirs = [...listed.map((s) => path.posix.dirname(s)), ...linked.map((skill) => skill.bundleDir || '.')];
   const owner = (p: string): number => {
     let best = -1;
     dirs.forEach((dir, idx) => {
@@ -4105,10 +4121,6 @@ export function detectSkillSupplyChain(context: RepoContext, limits: SkillScanLi
     if (doc.kind !== 'instructions' && doc.kind !== 'script' && !(doc.kind === 'text' && doc.lang === 'sh')) return;
     for (const name of DEPENDENCY_DIR_NAMES) if (DEPENDENCY_REF_RE[name]!.test(doc.content)) state.referenced.add(name);
   };
-  // #520: a SKILL.md's text is the scan's (size-capped and read through the scan's read layer).
-  // Bundle files are not instruction files and the scan does not hold them.
-  const scanned = new Map<string, InstructionFile>();
-  for (const file of [...context.files, ...(context.onDemandFiles ?? [])]) scanned.set(fileIdPath(file), file);
   const visited = new Set<string>();
   const scanFile = (state: SkillState, file: string, isSkillMd: boolean, priority: boolean): ReturnType<typeof loadDocs> => {
     if (visited.has(file)) return { docs: [], unscanned: [] };

@@ -60,10 +60,18 @@ async function realInstructionFiles(
   return new Set([...files, ...aliases].map((f) => f.relativePath!));
 }
 
-/** Ground truth for the skill-file class: ai-config.ts's own discovery. */
+/**
+ * Ground truth for the skill-file class: ai-config.ts's own discovery.
+ *
+ * #533: without the bundles of linked skills (`aiConfig.linkedSkills`). A path list carries no
+ * link targets, so `selectScanPaths` cannot follow a link, and a scan built from such a list
+ * (no git index, no links on disk) finds no linked skill either.
+ */
 function realSkillFiles(root: string, policy: { include?: string[]; exclude?: string[] } = {}): Set<string> {
   const aiConfig = discoverAiConfigFiles(root, policy);
-  return new Set([...(aiConfig.allSkills ?? []), ...(aiConfig.skillFiles ?? [])]);
+  const linkedDirs = (aiConfig.linkedSkills ?? []).map((skill) => `${skill.bundleDir}/`);
+  const bundled = (aiConfig.skillFiles ?? []).filter((file) => !linkedDirs.some((dir) => file.startsWith(dir)));
+  return new Set([...(aiConfig.allSkills ?? []), ...bundled]);
 }
 
 /**

@@ -202,7 +202,7 @@ const ENTRIES: readonly RuleEntry[] = [
   // command-validity
   { id: 'cmd-validity', idForm: 'hashed', detectors: ['command-validity'], categories: ['command_validity'], defaultSeverity: 'varies', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'A documented command may not exist or may disagree with CI' },
   // missing-context
-  { id: 'missing-context', idForm: 'hashed', detectors: ['missing-context'], categories: ['missing_context'], defaultSeverity: 'varies', scoring: 'scored', agents: 'all', title: 'Setup, security, environment or project-type guidance not found',
+  { id: 'missing-context', idForm: 'hashed', detectors: ['missing-context'], categories: ['missing_context'], defaultSeverity: 'varies', scoring: 'varies', agents: 'all', title: 'Setup, security, environment or project-type guidance not found',
     covers: [
       'No setup or validation commands',
       'A credential section with no scope, validation or expiry guidance',

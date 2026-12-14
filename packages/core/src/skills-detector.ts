@@ -27,6 +27,9 @@
  * support) and that the scan read is judged too, under the link's name, as an
  * agent reads it. One text is judged once: a link to a skill that is itself
  * judged adds nothing.
+ *
+ * #533: so is a skill reached through a linked directory, and a linked SKILL.md
+ * outside the scanner's patterns (`aiConfig.linkedSkills`, linked-skills.ts).
  */
 
 import * as path from 'node:path';
@@ -389,6 +392,8 @@ function scannedText(context: RepoContext): Map<string, string> {
  * then each linked SKILL.md the scan read. Discovery leaves a link out of its listing, but the
  * scanner reads one its patterns cover (`.claude/**`): as the file it points at, under the link's
  * name, or as an alias when the target is scanned too. An agent opens the skill by that name.
+ * #533: the scan also reads the skills behind a linked directory and a linked SKILL.md outside
+ * those patterns (`aiConfig.linkedSkills`), under the link's name too.
  *
  * One text is judged once, as for Cursor rule aliases (#524): a link is skipped when its target is
  * a skill already judged, or when an earlier link carries the same file's text. The scanner has
@@ -432,7 +437,14 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
     (packageDirs ??= [...buildManifestDirs(tree)].filter((dir) => dir !== '' && !inNonCandidateTree(dir)).sort());
   // Leading `/` on both sides so `a/b.js` never matches `xa/b.js`.
   const { paths: skillPaths, sourceOf } = judgedSkills(context);
-  const skillDirs = skillPaths.map((f) => `/${toPosix(path.dirname(f))}`);
+  // #533: a linked skill's files live in the directory its link leads to. That directory is read
+  // for the layout (a link stub at the end of a path is not a directory to list), and a copy in
+  // it is the skill's own file, as one beside any other SKILL.md is.
+  const realDirOf = new Map((context.aiConfig.linkedSkills ?? []).map((skill) => [skill.path, skill.bundleDir] as const));
+  const skillDirs = [
+    ...skillPaths.map((f) => `/${toPosix(path.dirname(f))}`),
+    ...[...realDirOf.values()].filter((dir) => dir !== '').map((dir) => `/${dir}`),
+  ];
   // One walk, and only when some reference does not resolve directly.
   let fileList: { paths: string[]; complete: boolean } | undefined;
   const files = () => (fileList ??= repoFiles(tree));
@@ -613,8 +625,9 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
       // shortened path to a file this repository has, not a missing one.
       const suffix = resolvesAsRepoSuffix(files, ref, skillDirs);
       if (suffix !== false) continue;
-      layout ??= skillLayout(tree, skillDir, content, packageDirsOf);
-      if (resolvesInLayout(tree, skillDir, ref, layout)) continue;
+      const layoutDir = realDirOf.get(filePath) ?? skillDir;
+      layout ??= skillLayout(tree, layoutDir, content, packageDirsOf);
+      if (resolvesInLayout(tree, layoutDir, ref, layout)) continue;
       const leadingSlash = ref.startsWith('/');
       issues.push(base({
         id: id('dead-ref', filePath, ref),

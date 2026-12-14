@@ -34,8 +34,9 @@ describe('examples/fixture-heuristic-hints', () => {
     // A workaround marked temporary is a cleanup marker.
     expect(found('Instruction may reference outdated content')?.evidence.join(' ')).toMatch(/Temporary workaround/i);
     // Three real variable names, and a named JWT secret.
-    expect(found('Environment variables referenced but no comprehensive list documented')).toBeDefined();
-    expect(found('Security-sensitive project missing secret rotation / incident response guidance')).toBeDefined();
+    // Both are unscored hints: no right finding on any precision-benchmark train set.
+    expect(found('Environment variables referenced but no comprehensive list documented')?.tags).toContain('unscored');
+    expect(found('Security-sensitive project missing secret rotation / incident response guidance')?.tags).toContain('unscored');
     // A pull-request workflow step, and a root script nothing defines.
     expect(found('CI runs `format` but no instruction file appears to include it')).toBeDefined();
     expect(found('Possible reference to missing script: `docs:preview` (not in CI or package.json)')).toBeDefined();
