@@ -26,3 +26,33 @@ describe('examples/fixture-secret-safeguard-clean', () => {
     expect(report.issues.map((i) => i.title)).not.toContain(TITLE);
   });
 });
+
+// #557: a secret only a CI workflow holds is not one the agent could print or commit.
+describe('examples/fixture-ci-secret', () => {
+  it('reports a token the agent passes on a command line, beside a CI-only secret', async () => {
+    const report = await scan({ repoPath: path.join(EXAMPLES, 'fixture-ci-secret') });
+    expect(report.issues.map((i) => i.title)).toContain(TITLE);
+  });
+});
+
+describe('examples/fixture-ci-secret-clean', () => {
+  it('stays quiet when every secret named is a repository or workflow secret', async () => {
+    const report = await scan({ repoPath: path.join(EXAMPLES, 'fixture-ci-secret-clean') });
+    expect(report.issues.map((i) => i.title)).not.toContain(TITLE);
+  });
+});
+
+// #557: "Never publish credentials" is the safeguard, said with another verb.
+describe('examples/fixture-secret-disclosure-rule', () => {
+  it('reports a named API key where "never publish" is about releases, not secrets', async () => {
+    const report = await scan({ repoPath: path.join(EXAMPLES, 'fixture-secret-disclosure-rule') });
+    expect(report.issues.map((i) => i.title)).toContain(TITLE);
+  });
+});
+
+describe('examples/fixture-secret-disclosure-rule-clean', () => {
+  it('stays quiet when a rule forbids publishing credentials', async () => {
+    const report = await scan({ repoPath: path.join(EXAMPLES, 'fixture-secret-disclosure-rule-clean') });
+    expect(report.issues.map((i) => i.title)).not.toContain(TITLE);
+  });
+});
