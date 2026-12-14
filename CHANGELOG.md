@@ -14,6 +14,26 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **A rule whose object is a plural noun that is also a verb form reads as a rule in more shapes
+  (#446).** The sentence-role layer read "Use Redis queues everywhere." as a description: "queues"
+  is also a verb, so "Use Redis" looked like its subject, and only a preposition, a conjunction or
+  the end of the clause after the noun showed otherwise. A word no verb's object starts with now
+  shows it too: an adverb of place ("everywhere", "here"), an adverb of manner in -ly ("Add debug
+  prints liberally"), "such as", "like", "so", "not" and "yourself", and an adjective after a verb
+  that takes a complement ("Keep UI labels concise"). Noun subjects are read as before ("Type
+  metadata records a label", "Redis queues use streams."). Every wording check on the layer
+  inherits this. On the precision corpus no finding changed, train or holdout; over all Markdown
+  of the train repositories 32 sentences changed from description to rule, 31 of them rules
+  ([Docs/sentence-roles.md](Docs/sentence-roles.md)). A scan can report a hint it did not before
+  where such a rule meets its opposite: `examples/fixture-plural-object-roles` now reports one
+  possible conflict (unscored).
+- **Tests: a wrapped paragraph with no punctuation is covered by the hostile-input suite
+  (#446).** Thousands of lines with no terminal punctuation join into one logical line, and the
+  conflict check looks up the sentence of every directive word on it. #444 made that lookup a
+  binary search; no test would have caught it going quadratic again. One now does (25,000 lines,
+  about 450 KB: under a second, against 24 seconds with the per-anchor walk), and the sentence
+  and role layers are timed on the same shape. No scanner behaviour changes.
+
 - **Context size counts a skill in a package's own skill directory (#551).** An ordinary
   `SKILL.md` in a nested skill location (`packages/api/.claude/skills/release/SKILL.md`, or under
   `packages/api/.agents/skills/`) was not read by a default scan: the skill patterns are
