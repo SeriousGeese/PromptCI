@@ -98,10 +98,10 @@ export type RepoContext = {
    */
   workspacesTruncated?: boolean;
   /**
-   * Targets of the repo-root Makefile (GNUmakefile / makefile / Makefile), for
-   * validating documented `make <target>` commands. Undefined when the root has
-   * no Makefile. Makefiles in subdirectories (`make -C dir`, `cd dir && make`)
-   * are read on demand by the check itself.
+   * Targets of the repo-root Makefile (GNUmakefile / makefile / Makefile).
+   * Undefined when the root has no Makefile. #438: command-validity no longer
+   * reads this; it asks the repository map (`hasTarget`), for the root and for
+   * every other directory alike.
    */
   makefile?: MakefileFacts;
   /**

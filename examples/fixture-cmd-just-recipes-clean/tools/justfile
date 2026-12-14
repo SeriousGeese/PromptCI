@@ -1,0 +1,4 @@
+set fallback
+
+gen:
+    ./gen.sh

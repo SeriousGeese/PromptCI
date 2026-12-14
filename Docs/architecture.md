@@ -43,7 +43,9 @@ Path and command checks ask "does this exist, and where?". They answer it from o
   package manifest: the package a file belongs to, which its own documentation writes paths from.
 - **Completeness.** The walk is bounded (50,000 directories, 32 levels). When it stops early, or
   cannot list a directory, the map is `incomplete`, and checks treat "not in the map" as "not seen",
-  never as "absent".
+  never as "absent". `unlisted` is the narrower fact that a directory was never listed (a bound, or a
+  listing that failed): a `package.json` that does not parse makes the map `incomplete` but hides no
+  file, so a check that asks where a Makefile is reads `unlisted`.
 
 The same walk notes where three more kinds of file are (#438). They are read the first time a check
 asks, once per map, so a scan that needs none of them reads none of them:
@@ -57,7 +59,11 @@ asks, once per map, so a scan that needs none of them reads none of them:
   workspace lists), `excluded`, `independent`, or `unknown`.
 - **Targets that are not npm scripts** (`map.targets`, `targetsIn`, `hasTarget`). Makefile and
   justfile targets, `[project.scripts]` and `[tool.poetry.scripts]` of a pyproject.toml, and the
-  `[alias]` table of `.cargo/config.toml`, each under the directory it applies to.
+  `[alias]` table of `.cargo/config.toml`, each under the directory it applies to. A justfile is
+  taken under any casing of `justfile` or `.justfile`, as just takes it; a directory holding several
+  has a set for each. `hasTarget(map, dir, kind, name)` is `defined`, `absent` or `unknown`:
+  `absent` only when every set there was read in full, or there is none and the walk listed every
+  directory and enters that one.
 - **Where CI runs** (`map.ci`). For each workflow in `.github/workflows`: the working directory of
   every job and every `run:` step (the step's `working-directory`, else its job's
   `defaults.run.working-directory`, else the workflow's, else the root), or "unknown" when it is an
@@ -68,12 +74,26 @@ These are small hand-written readers of the subset each format needs
 that unknown is never absent. Every entry has a `state` (`read`, `unreadable`, `unfetched`, `corrupt`,
 or `bounded` for a file over 512 KB or past the 5,000 files one section reads) and a `complete` flag,
 false when the file can declare more than the reader lists: a Makefile `include`, a justfile `import`,
-a computed Gradle include, a `${property}` module, a glob expanded over a walk that stopped early, or
+`mod` or `set fallback`, a computed Gradle include, a `${property}` module, a glob expanded over a walk that stopped early, or
 a list cut at 5,000 names. Cargo also takes path dependencies as workspace members; those are not
 read, so a crate under a cargo workspace that neither lists nor excludes it is `unknown`. These
 entries never change the map's own `incomplete`, which keeps its meaning for the checks that read it.
-ci-alignment takes each step's starting directory from `map.ci`; no check reads workspaces or targets
-yet.
+ci-alignment takes each step's starting directory from `map.ci`. command-validity reads the other two:
+
+- `make <target>` and `just <recipe>` are judged with `hasTarget`, in the directory the command runs
+  in (for `just`, that directory and each one above it, as just searches). Only `absent` is reported.
+- `cargo <name>`, `uv run <name>` and `poetry run <name>` are reported only as a misspelling: the name
+  is `absent` in every directory from the command up to the root, no file of that kind anywhere in the
+  repository defines it or was left unread, and exactly one name those directories define is one slip
+  of the fingers away (the rule the package-script rename uses). `cargo <name>` may be an installed
+  plugin and `uv run <name>` any program of the environment, so a name that is merely undefined is not
+  a finding.
+- A `cargo build` line tells the check where `target/` is: `workspaceMembership` puts a member's
+  build in its workspace root, and a workspace root's, an excluded crate's or a lone crate's in its
+  own directory. An `unknown` membership counts for both places, since the answer only excuses a
+  `./target/...` path a checkout is not meant to hold.
+- Any workspace declaration the map found, read or not, means the repository is not certainly one
+  package, which withholds the opt-in script rename.
 
 The map does not decide what instruction text means: which directory a command runs in, or which
 package a path is written relative to. The text proposes a directory; the map confirms what is in it.

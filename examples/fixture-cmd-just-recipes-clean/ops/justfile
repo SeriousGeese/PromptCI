@@ -1,0 +1,4 @@
+import 'shared.just'
+
+plan:
+    terraform plan

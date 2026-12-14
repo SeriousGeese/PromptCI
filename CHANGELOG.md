@@ -14,6 +14,29 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Command validity asks the repository map about `make`, `just`, Cargo and Python targets (#438).**
+  The check no longer reads or parses Makefiles and justfiles itself: it asks the map (`hasTarget`)
+  and reports a target only when the map says `absent`. Three things change in what is reported:
+  - **A misspelled Cargo alias or pyproject script.** `cargo xtsak`, `uv run acme-sevre` and
+    `poetry run acme-migarte` are reported when no `.cargo/config.toml` `[alias]` table or
+    `[project.scripts]` / `[tool.poetry.scripts]` table of the repository defines the name, every
+    such file was read in full, and exactly one name defined for the command's directory is one slip
+    of the fingers away. A name that is merely undefined (`cargo nextest`, `uv run pytest`) is never
+    reported: it may be an installed plugin or program. `cargo`, `uv` and `poetry` commands are now
+    read in code spans as well as shell fences.
+  - **`./target/...` after a `cargo build` in a workspace member.** The build-output rule of #388
+    applied to a build run from the repository root. It now follows cargo workspace membership:
+    `cd crates/cli && cargo build` excuses `./target/debug/cli` at the workspace root, and a build in
+    an excluded or stand-alone crate excuses it in that crate's directory. A membership the map
+    cannot settle excuses both.
+  - **justfiles.** A justfile is found under any casing of its name. A recipe is not judged when a
+    directory on the way holds a justfile the map could not list in full, lies in a tree the map does
+    not walk (`node_modules`, `.venv`), or was never listed.
+  The opt-in script rename (`promptci fix --issue <id>`) is withheld when the repository declares a
+  cargo, uv, poetry, go, gradle or maven workspace: it is then not certainly one package.
+  `RepoMap` gains `unlisted` (a directory was never listed), which `hasTarget` reads in place of
+  `incomplete`; `RepoContext.makefile` is still filled in and no check reads it.
+
 - **A linked `SKILL.md` is judged by the skills check (#529).** A `SKILL.md` that is a committed
   link, or the small file git writes for one on a checkout without link support, was read by the
   scan but skipped by the structural skills check (frontmatter, `name`, `description`, body size,

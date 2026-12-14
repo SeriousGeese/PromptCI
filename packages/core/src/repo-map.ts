@@ -129,7 +129,8 @@ const DEFAULT_BOUNDS: MapBounds = { maxDirs: MAX_MAP_DIRS, maxDepth: MAX_MAP_DEP
 
 /** GNU make's lookup order when no `-f` is given, and just's. The first present is the one the tool reads. */
 const MAKEFILE_NAMES = ['GNUmakefile', 'makefile', 'Makefile'];
-const JUSTFILE_NAMES = ['justfile', 'Justfile', '.justfile'];
+/** just takes `justfile` or `.justfile` in any case, and refuses to pick when a directory holds several. */
+const JUSTFILE_NAME_RE = /^\.?justfile$/i;
 const GRADLE_SETTINGS_NAMES = ['settings.gradle', 'settings.gradle.kts'];
 const CARGO_CONFIG_NAMES = ['config.toml', 'config'];
 const WORKFLOW_DIR = '.github/workflows';
@@ -266,6 +267,12 @@ export type RepoMap = {
    */
   incomplete: boolean;
   /**
+   * #438: a directory was not listed (a bound was reached, or the listing
+   * failed), so a file may sit where the walk never looked. Narrower than
+   * `incomplete`: a package.json that does not parse hides no Makefile.
+   */
+  unlisted: boolean;
+  /**
    * A layout the map cannot read as npm packages: another JS manifest format,
    * a deno.json with tasks, or a link that leaves the repository.
    */
@@ -282,7 +289,9 @@ export type RepoMap = {
   /**
    * #438: targets other than npm scripts, by the directory they apply to
    * (`.` = root; Cargo aliases belong to the directory holding `.cargo`).
-   * Each directory's sets are ordered by kind, then file. Read on first use.
+   * Each directory's sets are ordered by kind, then file; a directory with
+   * several justfiles (just refuses to pick one) has a set for each. Read on
+   * first use.
    */
   readonly targets: ReadonlyMap<string, readonly TargetSet[]>;
   /**
@@ -367,17 +376,22 @@ export function buildRepoMap(tree: RepoTree, limits: Partial<MapBounds> = {}): R
   const located: Located = { workspaces: [], targets: [], workflows: [] };
   const unfetched: string[] = [];
   let incomplete = false;
+  let unlisted = false;
   let foreign = false;
   const queue: Array<{ dir: string; depth: number }> = [{ dir: '', depth: 0 }];
   for (let next = 0; next < queue.length; next++) {
     if (next >= bounds.maxDirs) {
       incomplete = true;
+      unlisted = true;
       break;
     }
     const { dir, depth } = queue[next]!;
     const abs = dir ? path.join(tree.root, dir) : tree.root;
     const listing = tree.entries(abs);
-    if (listing === 'unreadable') incomplete = true;
+    if (listing === 'unreadable') {
+      incomplete = true;
+      unlisted = true;
+    }
     if (typeof listing === 'string') continue;
     const names = [...listing.keys()].sort();
     const files = names.filter((n) => isMapFile(n) && listing.get(n)!.isFile());
@@ -414,6 +428,7 @@ export function buildRepoMap(tree: RepoTree, limits: Partial<MapBounds> = {}): R
       // A directory below the depth bound could hold a manifest nobody read.
       if (depth >= bounds.maxDepth) {
         incomplete = true;
+        unlisted = true;
         continue;
       }
       queue.push({ dir: dir ? `${dir}/${name}` : name, depth: depth + 1 });
@@ -430,6 +445,7 @@ export function buildRepoMap(tree: RepoTree, limits: Partial<MapBounds> = {}): R
   return {
     dirs,
     incomplete,
+    unlisted,
     foreign,
     unfetched,
     get workspaces() {
@@ -466,8 +482,9 @@ function locate(located: Located, dir: string, listing: ReadonlyMap<string, Tree
 
   const makefile = MAKEFILE_NAMES.find(has);
   if (makefile) located.targets.push({ dir, file: at(makefile), kind: 'make' });
-  const justfile = JUSTFILE_NAMES.find(has);
-  if (justfile) located.targets.push({ dir, file: at(justfile), kind: 'just' });
+  for (const name of [...listing.keys()].filter((n) => JUSTFILE_NAME_RE.test(n) && has(n)).sort()) {
+    located.targets.push({ dir, file: at(name), kind: 'just' });
+  }
   if (has('pyproject.toml')) {
     located.targets.push({ dir, file: at('pyproject.toml'), kind: 'pyproject-script' });
     located.workspaces.push({ dir, file: at('pyproject.toml'), source: 'pyproject.toml' });
@@ -859,19 +876,27 @@ export function targetsIn(map: RepoMap, dir: string, kind?: TargetKind): readonl
   return kind ? sets.filter((s) => s.kind === kind) : sets;
 }
 
+/** The names of a target set as a set, built once: a check may ask about one file for every command of a scan. */
+const targetNameSets = new WeakMap<TargetSet, ReadonlySet<string>>();
+function namesOf(set: TargetSet): ReadonlySet<string> {
+  let names = targetNameSets.get(set);
+  if (!names) targetNameSets.set(set, (names = new Set(set.names)));
+  return names;
+}
+
 /**
  * #438: whether `dir` defines the target `name` of `kind`: `defined` when a
  * set lists it (or a Makefile pattern rule matches it); `absent` only when
- * every set of that kind there is complete, or there is none and the walk saw
- * the whole tree; otherwise `unknown`. Asks about `dir` alone: a caller that
+ * every set of that kind there is complete, or there is none and the walk
+ * listed every directory and enters `dir`; otherwise `unknown`. Asks about `dir` alone: a caller that
  * wants cargo's parent-directory configs asks for each ancestor.
  */
 export function hasTarget(map: RepoMap, dir: string, kind: TargetKind, name: string): 'defined' | 'absent' | 'unknown' {
   const sets = targetsIn(map, dir, kind);
-  let unsure = sets.length === 0 && map.incomplete;
+  // No set, and a directory the walk never listed or does not enter: the file may be where nobody looked.
+  let unsure = sets.length === 0 && (map.unlisted || dir.split('/').some((segment) => SKIPPED_DIRS.has(segment)));
   for (const set of sets) {
-    const facts = { file: set.file, targets: [...set.names], patterns: [...set.patterns], unverifiable: false };
-    if (makefileDefines(facts, name)) return 'defined';
+    if (namesOf(set).has(name) || makefileDefines({ targets: [], patterns: set.patterns }, name)) return 'defined';
     if (!set.complete) unsure = true;
   }
   return unsure ? 'unknown' : 'absent';
