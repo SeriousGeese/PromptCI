@@ -148,10 +148,31 @@ Two rules bound the count:
 `discoverSkillLinks` (linked-skills.ts) lists every link name in `aiConfig.skillLinks`. The scan
 gives the load model each name it did not read as a file, with the text it already holds for the
 link's target, and `buildLoadModel` counts by the file that holds the text (`realRelativePath`).
-The link walk starts at the repository root's skill locations, so a link in a nested
-`pkg/.claude/skills` is not counted. A linked `SKILL.md` file inside a real directory is counted
-like a linked directory, as #533 judges it under the link's name, though only the directory
-shape is documented.
+A linked `SKILL.md` file inside a real directory is counted like a linked directory, as #533
+judges it under the link's name, though only the directory shape is documented.
+
+That walk starts at the repository root's skill locations. A link in a nested skill location
+(`pkg/.claude/skills/x`, `pkg/.agents/skills/x`) is found by a second walk,
+`discoverNestedSkillLinks` (#550), and listed in `aiConfig.nestedSkillLinks`. It counts in the
+listing of a Claude Code or Codex context whose working directory is inside `pkg`, as those
+agents read the skill directories of the working directory and of its ancestors, under the same
+two rules: a nested second name of a skill the agent already lists adds nothing. The second
+walk:
+
+- goes down the tree level by level, in name order, to eight levels and 20,000 directories, so
+  the locations nearest the root are found first in a very large tree;
+- enters ordinary directories only: not a link, not a dot-directory, and none of the names the
+  walk for nested memory files skips (`node_modules`, `dist`, `build`, `examples`, `fixtures`,
+  `vendor` and the others in discovery.ts), nor an excluded one;
+- follows a link as the root walk does: inside the repository only, never into a dependency or
+  build directory.
+
+A nested link is counted, not judged. When the scan does not already hold the text the link
+leads to, it reads that `SKILL.md` for its description and gives it to the load model only; no
+check sees it, so a nested link adds no skills or skill supply-chain finding. That matches a
+nested skill that is an ordinary file (`pkg/.claude/skills/x/SKILL.md`), which a default scan
+does not judge either. Such an ordinary nested skill is also not counted in a listing unless an
+`include` pattern makes the scan read it: an undercount that is still open.
 
 ### Claude Code's budget for the whole listing (#548)
 

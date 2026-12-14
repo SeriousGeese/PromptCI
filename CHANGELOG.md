@@ -14,6 +14,29 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Context size counts a skill link inside a nested skill location (#550).** The walk that
+  finds skill links started at the repository root, so a link in a package's own skill
+  directory (`packages/api/.claude/skills/release -> ../../../../team-skills/release`, or under
+  `packages/api/.agents/skills/`) was not found. Claude Code and Codex list the skill
+  directories of the working directory and of its ancestors, and both follow a linked skill
+  folder, so the context of a session started inside that package was too small. A second,
+  bounded walk now looks for the two nested locations: level by level from the root, to eight
+  levels and 20,000 directories, through ordinary directories only (no link, no dot-directory,
+  no `node_modules`, `dist`, `build`, `examples`, `fixtures`, `vendor` or excluded directory),
+  and a link is followed inside the repository only. A nested link is counted, not judged: it
+  adds to the listing of the Claude Code or Codex context whose working directory is inside the
+  package, and when the scan does not already hold the linked `SKILL.md` it reads the file for
+  its description only. No skills or skill supply-chain check sees it, as none judges a nested
+  skill that is an ordinary file, and the linked skills that are judged (#533) are the same as
+  before. One text still counts once per agent: a nested second name of a skill the agent
+  already lists adds nothing. No finding id changed; the figures that can move, only upward,
+  are `effectiveContext` (`listingTokens`, `estimatedTokens`, `tokensPerTurn`) and the sizes
+  the context-size check compares with its budgets, for a context inside a package that has
+  such a link. `AiConfigFiles` has a new optional field, `nestedSkillLinks`. On the precision
+  benchmark nothing changes, findings and context sizes included: none of its 50 repositories
+  has a nested skill link. Not changed: a nested skill that is an ordinary file
+  (`packages/api/.claude/skills/release/SKILL.md`) is still neither judged nor counted by a
+  default scan.
 - **Claude Code's skill listing counts up to its documented budget (#548).** Claude Code caps
   its whole skill listing, not only each entry. Its skills page: "The listing always contains
   every skill name, but if you have many skills, Claude Code drops some descriptions to fit the

@@ -14,11 +14,16 @@
  * One text is judged once (#524, #529): a link whose target is a SKILL.md discovery already
  * lists adds nothing, and of several links to one file the first in path order stands for it.
  *
+ * Nested skill locations (#550): `pkg/.claude/skills/` and `pkg/.agents/skills/` are walked too
+ * ({@link discoverNestedSkillLinks}), for the load model only. A nested linked skill is counted
+ * in the listing of an agent working inside `pkg`; no check judges it, as no check judges a
+ * nested skill that is an ordinary file.
+ *
  * Deterministic and bounded: no clock, no network, a fixed visit budget and depth.
  */
 
 import micromatch from 'micromatch';
-import { DISCOVERY_IGNORE_DIRS, SKILL_GLOBS } from './discovery.js';
+import { DISCOVERY_IGNORE_DIRS, NESTED_MEMORY_IGNORE_DIRS, SCAN_IGNORE_DIRS, SKILL_GLOBS } from './discovery.js';
 import type { RepoTree, TreeEntry } from './repo-tree.js';
 
 /** A skill reached through a link, under the name an agent opens it by. */
@@ -41,7 +46,24 @@ const MAX_DEPTH = 8;
 /** Links crossed on one path: a chain longer than this is a cycle or a maze, not a skill. */
 const MAX_LINKS_PER_PATH = 4;
 
+/** Directories below the root looked into for a nested skill location before that walk stops. */
+const MAX_NESTED_DIRS = 20_000;
+
 const IGNORED_DIRS: ReadonlySet<string> = new Set(DISCOVERY_IGNORE_DIRS);
+
+/**
+ * The skill locations looked for below the root (#550): the two the load model lists for a
+ * working directory inside a package (load-model.ts `listingOwners`) and whose agents follow a
+ * linked skill folder, Claude Code and Codex.
+ */
+export const NESTED_SKILL_LINK_GLOBS: readonly string[] = ['.claude/skills/*/SKILL.md', '.agents/skills/*/SKILL.md'];
+
+/**
+ * Directory names the walk for nested skill locations does not enter: the ones the scan's walk
+ * for nested memory files skips (dependency and build trees, fixtures, examples, vendored code),
+ * so a location is looked for only where a working directory of the load model can be.
+ */
+const NESTED_SKIP_DIRS: ReadonlySet<string> = new Set([...DISCOVERY_IGNORE_DIRS, ...SCAN_IGNORE_DIRS, ...NESTED_MEMORY_IGNORE_DIRS]);
 
 function join(dir: string, name: string): string {
   return dir === '' ? name : `${dir}/${name}`;
@@ -59,17 +81,11 @@ function isExcluded(rel: string, exclude: readonly string[]): boolean {
   return candidates.some((c) => micromatch.isMatch(c, [...exclude], { dot: true }));
 }
 
-/**
- * Every skill link of a repository, in path order: each name an agent may open a skill by that
- * is a link or is reached through one, with the file that holds the text. Nothing is left out
- * for being a second name of a skill, so the load model can count the names an agent lists
- * (#545). `exclude` drops a link whose name or source it matches; `include`, when set, bounds
- * the link names.
- */
-export function discoverSkillLinks(
-  tree: RepoTree,
-  policy: { include?: readonly string[]; exclude?: readonly string[] } = {},
-): LinkedSkill[] {
+/** The walk that follows links from a skill location's pattern, and what it has found. */
+function linkWalk(tree: RepoTree): {
+  found: Map<string, LinkedSkill>;
+  visit: (nameDir: string, realDir: string, segments: readonly string[], links: number, depth: number) => void;
+} {
   const found = new Map<string, LinkedSkill>();
   let visits = 0;
 
@@ -130,8 +146,14 @@ export function discoverSkillLinks(
     }
   };
 
-  for (const glob of SKILL_GLOBS) visit('', '', glob.split('/'), 0, 0);
+  return { found, visit };
+}
 
+/** The links found that the scan policy keeps, in path order. */
+function keptLinks(
+  found: ReadonlyMap<string, LinkedSkill>,
+  policy: { include?: readonly string[]; exclude?: readonly string[] },
+): LinkedSkill[] {
   const exclude = policy.exclude ?? [];
   const include = policy.include && policy.include.length > 0 ? [...policy.include] : undefined;
   const out: LinkedSkill[] = [];
@@ -143,6 +165,65 @@ export function discoverSkillLinks(
     out.push(skill);
   }
   return out;
+}
+
+/**
+ * Every skill link at the repository root's skill locations, in path order: each name an agent
+ * may open a skill by that is a link or is reached through one, with the file that holds the
+ * text. Nothing is left out for being a second name of a skill, so the load model can count the
+ * names an agent lists (#545). `exclude` drops a link whose name or source it matches;
+ * `include`, when set, bounds the link names.
+ */
+export function discoverSkillLinks(
+  tree: RepoTree,
+  policy: { include?: readonly string[]; exclude?: readonly string[] } = {},
+): LinkedSkill[] {
+  const walk = linkWalk(tree);
+  for (const glob of SKILL_GLOBS) walk.visit('', '', glob.split('/'), 0, 0);
+  return keptLinks(walk.found, policy);
+}
+
+/**
+ * Every skill link at a skill location below the root (`pkg/.claude/skills/x`,
+ * `pkg/.agents/skills/x`), in path order (#550). For the load model only: these are never
+ * judged, so they are not among {@link discoverSkillLinks}'s.
+ *
+ * The directories are walked level by level from the root, in name order, so the locations
+ * nearest the root are found first when a very large tree reaches {@link MAX_NESTED_DIRS}. The
+ * walk enters ordinary directories only: never a link, a dot-directory or a
+ * {@link NESTED_SKIP_DIRS} name, and never an excluded one. At each directory the same link
+ * walk as the root's runs from {@link NESTED_SKILL_LINK_GLOBS}, under its own visit budget, so
+ * a link is followed inside the repository only and not into a dependency or build tree.
+ */
+export function discoverNestedSkillLinks(
+  tree: RepoTree,
+  policy: { include?: readonly string[]; exclude?: readonly string[] } = {},
+): LinkedSkill[] {
+  const walk = linkWalk(tree);
+  const exclude = policy.exclude ?? [];
+  const globs = NESTED_SKILL_LINK_GLOBS.map((glob) => glob.split('/'));
+  let dirs = 0;
+  let frontier: string[] = [''];
+  for (let depth = 1; depth <= MAX_DEPTH && frontier.length > 0 && dirs < MAX_NESTED_DIRS; depth++) {
+    const next: string[] = [];
+    for (const dir of frontier) {
+      const listing = tree.entries(dir === '' ? '.' : dir);
+      if (typeof listing === 'string') continue;
+      for (const name of [...listing.keys()].sort()) {
+        const entry = listing.get(name)!;
+        if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
+        if (name.startsWith('.') || NESTED_SKIP_DIRS.has(name)) continue;
+        if (dirs >= MAX_NESTED_DIRS) break;
+        dirs++;
+        const rel = join(dir, name);
+        if (isExcluded(rel, exclude)) continue;
+        for (const segments of globs) walk.visit(rel, rel, segments, 0, 0);
+        next.push(rel);
+      }
+    }
+    frontier = next;
+  }
+  return keptLinks(walk.found, policy);
 }
 
 /**
