@@ -143,6 +143,52 @@ const DESTRUCTIVE_COMMANDS: ReadonlyArray<{ pattern: RegExp; name: string; sourc
   name: entry.name,
 }));
 
+/**
+ * #560: directories a build writes and the next build writes again. An `rm -rf`
+ * that names only these (`npm run clean  # rm -rf dist`) describes a clean
+ * step, and asking for confirmation before it protects nothing.
+ */
+const BUILD_OUTPUT_DIR_NAMES = new Set(['dist', 'build', 'target', 'node_modules']);
+/** Where the arguments of a command written in a line of text end: the line, a comment, the next command, a code span, a table cell. */
+const COMMAND_END_RE = /[\n\r#;&|`<>()]/;
+/** A relative path of plain segments, globs allowed: no variable, home directory, option or leading slash. */
+const PLAIN_RELATIVE_PATH_RE = /^(?:\.\/)*[\w@.*-]+(?:\/[\w@.*-]+)*\/?$/;
+/** How far past the command its arguments are read; a longer command is not judged. */
+const RM_ARGUMENTS_MAX_CHARS = 400;
+
+/** True when `target` is a relative path at or under a build-output directory, with no `..` to climb out of it. */
+function isBuildOutputPath(target: string): boolean {
+  if (!PLAIN_RELATIVE_PATH_RE.test(target)) return false;
+  const segments = target.split('/').filter((segment) => segment !== '' && segment !== '.');
+  return !segments.includes('..') && segments.some((segment) => BUILD_OUTPUT_DIR_NAMES.has(segment));
+}
+
+/**
+ * #560: true when every `rm -rf` in `content` deletes build output only. The
+ * arguments are what follows the command up to {@link COMMAND_END_RE}, quotes
+ * and closing punctuation aside, and each one must be a build-output path
+ * ({@link isBuildOutputPath}). An `rm -rf` with no argument ("never run
+ * rm -rf"), one with any other argument (`rm -rf dist src`, `rm -rf $OUT/dist`,
+ * `rm -rf /build`), and one in a sentence that runs on ("rm -rf dist to clean")
+ * do not qualify, so the file is reported as before.
+ */
+function everyRmDeletesBuildOutput(content: string, pattern: RegExp): boolean {
+  const flags = pattern.flags.replace(/[gy]/g, '') + 'g';
+  let seen = false;
+  for (const match of content.matchAll(new RegExp(pattern.source, flags))) {
+    seen = true;
+    const rest = content.slice(match.index + match[0].length, match.index + match[0].length + RM_ARGUMENTS_MAX_CHARS + 1);
+    const end = rest.search(COMMAND_END_RE);
+    if (end === -1 && rest.length > RM_ARGUMENTS_MAX_CHARS) return false;
+    const targets = (end === -1 ? rest : rest.slice(0, end))
+      .split(/\s+/)
+      .map((token) => token.replace(/^["']+/, '').replace(/["',.:]+$/, ''))
+      .filter((token) => token !== '');
+    if (targets.length === 0 || !targets.every(isBuildOutputPath)) return false;
+  }
+  return seen;
+}
+
 /** Names of the files (not directories) at the scan root. */
 function rootFileNames(tree: ReturnType<typeof treeFor>): string[] {
   const entries = tree.entries(tree.root);
@@ -295,6 +341,42 @@ function contentsOf(tree: Tree, dir: string): { files: number; dotfiles: number;
   };
   walk(dir, 1);
   return out;
+}
+
+/**
+ * #560: source a compiler reads and no build writes into `build/` or `dist/`
+ * by itself. JavaScript, TypeScript and Python are left out on purpose: a
+ * bundler emits `.js` and `.d.ts`, and setuptools copies `.py` into `build/lib`.
+ */
+const COMPILED_SOURCE_RE = /\.(?:rs|go|c|h|cc|cpp|cxx|hpp|hh|java|kt|kts|scala|swift|zig|cs|fs|m|mm)$/i;
+
+/**
+ * #560: true when the directory holds files and every one of them, at any
+ * depth, is compiled-language source ({@link COMPILED_SOURCE_RE}): a `build/`
+ * of Rust modules beside `build.rs`, not generated output. Build output that
+ * carries generated source carries other files too (objects, classes,
+ * manifests, caches), and one such file keeps the directory reported.
+ * Placeholders (`.gitkeep`) are not counted. A directory that cannot be listed,
+ * a walk past its bounds and a scan whose caller declared its file inventory
+ * incomplete all answer false: what was not seen may be output.
+ */
+function holdsOnlyCompiledSource(tree: Tree, dir: string): boolean {
+  if (tree.inventory?.complete === false) return false;
+  let seen = 0;
+  const walk = (rel: string, depth: number): boolean => {
+    const entries = tree.entries(rel);
+    if (typeof entries === 'string') return false;
+    for (const entry of entries.values()) {
+      if (entry.isDirectory()) {
+        if (depth >= BIN_WALK_MAX_DEPTH || !walk(`${rel}/${entry.name}`, depth + 1)) return false;
+        continue;
+      }
+      if (PLACEHOLDER_NAMES.has(entry.name)) continue;
+      if (++seen > BIN_WALK_MAX_FILES || !COMPILED_SOURCE_RE.test(entry.name)) return false;
+    }
+    return true;
+  };
+  return walk(dir, 1) && seen > 0;
 }
 
 /** `p` as a repo-relative POSIX path without `./`, a leading slash or glob tail; the first segment names the directory. */
@@ -482,6 +564,25 @@ export function mentionsSecrets(contents: readonly string[]): boolean {
   return !contents.some((c) => new RegExp(NAMED_VARIABLE_RE.source, NAMED_VARIABLE_RE.flags).test(c));
 }
 
+/**
+ * The "read the reports before the source" instruction, as a regex (to quote
+ * the match) and as the parts its linear matcher walks. #560: the verb only.
+ * "Every read reports what it revealed" has "read" as a noun after a
+ * determiner and "reports" as its verb, which is design prose; and the thing
+ * read first must be a word that starts with source, docs or code, not
+ * "subresources". Exported for the test that holds each regex to its parts.
+ */
+export const READ_REPORTS_FIRST_RE =
+  /(?<!\b(?:a|an|the|each|every|any|this|that|per|no)[ \t])\bread\s+.*report.*\s+before\s+.*\b(source|docs|code)/i;
+export const READ_REPORTS_FIRST_PARTS = [
+  /(?<!\b(?:a|an|the|each|every|any|this|that|per|no)[ \t])\bread\s+/i,
+  /report/i,
+  { afterSpace: /before\s+/i },
+  /\b(source|docs|code)/i,
+] as const;
+export const INSPECT_REPORTS_FIRST_RE = /inspect\s+.*report.*\s+before\s+.*\b(source|docs|code)/i;
+export const INSPECT_REPORTS_FIRST_PARTS = [/inspect\s+/i, /report/i, { afterSpace: /before\s+/i }, /\b(source|docs|code)/i] as const;
+
 export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
   const { files, repoRoot } = context;
   if (files.length === 0) return [];
@@ -621,6 +722,8 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
   for (const file of files) {
     for (const cmd of destructiveCommands) {
       if (cmd.pattern.test(file.content)) {
+        // #560: a built-in `rm -rf` whose every use deletes build output only is a clean step.
+        if (!cmd.source && cmd.name === 'rm -rf' && everyRmDeletesBuildOutput(file.content, cmd.pattern)) continue;
         // Check if there is safety language nearby or in the same file
         const safetyPatterns = [
           /ask\s+(before|for\s+approval)/i,
@@ -770,6 +873,8 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
     // #212: a directory holding only placeholder dotfiles (`logs/.gitkeep`) is committed on purpose.
     const contents = contentsOf(tree, d);
     if (contents.files === 0 && contents.dotfiles > 0 && !contents.partial) return false;
+    // #560: a directory of compiled-language source only (`build/registry_url.rs`) is hand-written, not output.
+    if (holdsOnlyCompiledSource(tree, d)) return false;
     // #212: an Action's entry point and a tool a build file names under bin/ are deliberate wherever the scan runs.
     actionDirs ??= manifestTargetDirs(tree, false);
     if (actionDirs.has(d)) return false;
@@ -896,14 +1001,16 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
       { re: /read\s+.*\.promptci\s+before/i, find: inOrderOnOneLine(/read\s+/i, /\.promptci\s+before/i), label: 'Instruction to read .promptci reports first' },
       { re: /inspect\s+.*\.promptci\s+before/i, find: inOrderOnOneLine(/inspect\s+/i, /\.promptci\s+before/i), label: 'Instruction to inspect .promptci reports first' },
       { re: /check\s+.*\.promptci\s+before/i, find: inOrderOnOneLine(/check\s+/i, /\.promptci\s+before/i), label: 'Instruction to check .promptci reports first' },
+      // #560: "read" after a determiner is a noun ("Every read reports what it revealed"), and
+      // "source" inside a longer word ("subresources") is not the source.
       {
-        re: /read\s+.*report.*\s+before\s+.*(source|docs|code)/i,
-        find: inOrderOnOneLine(/read\s+/i, /report/i, { afterSpace: /before\s+/i }, /(source|docs|code)/i),
+        re: READ_REPORTS_FIRST_RE,
+        find: inOrderOnOneLine(...READ_REPORTS_FIRST_PARTS),
         label: 'Instruction to read generated reports before source',
       },
       {
-        re: /inspect\s+.*report.*\s+before\s+.*(source|docs|code)/i,
-        find: inOrderOnOneLine(/inspect\s+/i, /report/i, { afterSpace: /before\s+/i }, /(source|docs|code)/i),
+        re: INSPECT_REPORTS_FIRST_RE,
+        find: inOrderOnOneLine(...INSPECT_REPORTS_FIRST_PARTS),
         label: 'Instruction to inspect generated reports before source',
       },
     ];
