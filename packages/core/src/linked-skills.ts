@@ -60,15 +60,14 @@ function isExcluded(rel: string, exclude: readonly string[]): boolean {
 }
 
 /**
- * The linked skills of a repository, in path order.
- *
- * `listed` is every SKILL.md discovery already lists (`AiConfigFiles.allSkills`): a link to one
- * of them is left out. `exclude` drops a skill whose link name or source it matches; `include`,
- * when set, bounds the link names.
+ * Every skill link of a repository, in path order: each name an agent may open a skill by that
+ * is a link or is reached through one, with the file that holds the text. Nothing is left out
+ * for being a second name of a skill, so the load model can count the names an agent lists
+ * (#545). `exclude` drops a link whose name or source it matches; `include`, when set, bounds
+ * the link names.
  */
-export function discoverLinkedSkills(
+export function discoverSkillLinks(
   tree: RepoTree,
-  listed: readonly string[],
   policy: { include?: readonly string[]; exclude?: readonly string[] } = {},
 ): LinkedSkill[] {
   const found = new Map<string, LinkedSkill>();
@@ -135,15 +134,35 @@ export function discoverLinkedSkills(
 
   const exclude = policy.exclude ?? [];
   const include = policy.include && policy.include.length > 0 ? [...policy.include] : undefined;
-  const judged = new Set(listed);
   const out: LinkedSkill[] = [];
   for (const namePath of [...found.keys()].sort()) {
     const skill = found.get(namePath)!;
-    // One text is judged once: a listed skill, or an earlier link to the same file, stands for it.
-    if (judged.has(skill.path) || judged.has(skill.source)) continue;
     if (isExcluded(skill.path, exclude) || isExcluded(skill.source, exclude)) continue;
     if (include && !micromatch.isMatch(skill.path, include, { dot: true })) continue;
     if (skill.source.split('/').some((part) => IGNORED_DIRS.has(part))) continue;
+    out.push(skill);
+  }
+  return out;
+}
+
+/**
+ * The linked skills of a repository that are judged, in path order.
+ *
+ * `listed` is every SKILL.md discovery already lists (`AiConfigFiles.allSkills`): a link to one
+ * of them is left out, and so is a second link to one file. `links` is the result of
+ * {@link discoverSkillLinks}, passed in when the caller already has it.
+ */
+export function discoverLinkedSkills(
+  tree: RepoTree,
+  listed: readonly string[],
+  policy: { include?: readonly string[]; exclude?: readonly string[] } = {},
+  links: readonly LinkedSkill[] = discoverSkillLinks(tree, policy),
+): LinkedSkill[] {
+  const judged = new Set(listed);
+  const out: LinkedSkill[] = [];
+  for (const skill of links) {
+    // One text is judged once: a listed skill, or an earlier link to the same file, stands for it.
+    if (judged.has(skill.path) || judged.has(skill.source)) continue;
     judged.add(skill.path);
     judged.add(skill.source);
     out.push(skill);

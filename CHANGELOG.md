@@ -14,6 +14,24 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Context size counts a skill an agent lists through a link (#545).** A link to a skill that
+  is already judged (`.claude/skills/release -> ../../.agents/skills/release`, the common case)
+  adds no finding, and until now it added nothing to the size of the skill listing either. An
+  agent does list the skill under the link's name, so the per-turn size of that agent's context
+  was too small. The load model now counts it for Claude Code (`.claude/skills`) and for Codex
+  (`.agents/skills`), the two agents whose documentation says they follow a linked skill folder.
+  One text counts once per agent: two names of one `SKILL.md` in one agent's listing are one
+  entry, as Claude Code "loads the skill once even if several locations point at the same
+  target". Gemini CLI's documentation does not say it follows such a link, so a link name adds
+  nothing to its listing, which also holds for a skill reached only through a link (#533). No
+  finding id changed and no check judges anything new; the figures that can move are
+  `effectiveContext` (`listingTokens`, `estimatedTokens`, `tokensPerTurn`) and the sizes the
+  context-size check compares with its budgets, so a repository that keeps many skills behind
+  links may see a context-size finding it did not have. `AiConfigFiles` has a new optional
+  field, `skillLinks`. On the precision benchmark every set is unchanged, findings included. Of
+  its 50 repositories, 11 have a larger Claude Code or Codex context: ten by 69 to 1,899 tokens
+  per turn, and one, with many linked skills, by 18,107 tokens.
+
 - **A skill reached only through a link is read and judged (#533).** Two shapes were never read:
   a linked skill directory (`.claude/skills/release -> ../../team-skills/release`), and a linked
   `SKILL.md` outside the scanner's own patterns (`.agents/skills/`, a plugin's `skills/`). The

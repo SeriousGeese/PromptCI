@@ -158,6 +158,9 @@ const GEMINI_IMPORT_HOPS = 5;
  * (read by repo-context.ts, inside the repository root); `listed` are skills and
  * commands, whose descriptions the agent holds every turn so it knows what it can
  * invoke. Both add to a context's size only; detectors never read them as rules.
+ * A `listed` entry whose `realRelativePath` is another file is a link's name for
+ * that file's text (#545): it counts for the agents that follow skill links, and
+ * one text counts once per agent.
  */
 export type LoadExtras = {
   external?: readonly InstructionFile[];
@@ -168,6 +171,12 @@ export type LoadExtras = {
 export const SKILL_LISTING_MAX_CHARS = 1536;
 /** Codex's skill-list budget when the model's context window is unknown (#319); it shortens descriptions past it. */
 export const CODEX_SKILL_LISTING_MAX_CHARS = 8000;
+
+/**
+ * Agents whose documentation says they follow a linked skill folder (#545): Claude Code's skills
+ * page and Codex's. Only these list a skill under a link's name in the load model.
+ */
+const FOLLOWS_SKILL_LINKS: ReadonlySet<AgentId> = new Set<AgentId>(['claude-code', 'codex']);
 
 /**
  * Characters of a skill's or command's description in `agent`'s listing: the
@@ -485,15 +494,33 @@ export function buildLoadModel(
     aliasTargets.set(rel, f);
     externalSet.add(f);
   }
-  const listings: Array<{ agent: AgentId; dir: string; chars: number }> = [];
+  // #545: `text` is the file that holds an entry's text. A skill reached through a link is listed
+  // under the link's name by the agents documented to follow one: Claude Code ("a `<skill-name>`
+  // entry ... can be a symlink to a directory elsewhere on disk") and Codex ("supports symlinked
+  // skill folders and follows the symlink target"). Gemini CLI's documentation does not say, so a
+  // link name adds nothing to its listing: an undercount, never an overcount.
+  const listings: Array<{ agent: AgentId; dir: string; chars: number; text: string }> = [];
   for (const f of extras.listed ?? []) {
-    for (const owner of listingOwners(fileIdPath(f), f.fileType)) {
+    const rel = fileIdPath(f);
+    const text = f.realRelativePath ?? rel;
+    for (const owner of listingOwners(rel, f.fileType)) {
+      if (text !== rel && !FOLLOWS_SKILL_LINKS.has(owner.agent)) continue;
       const chars = listingChars(f, owner.agent);
-      if (chars > 0) listings.push({ ...owner, chars });
+      if (chars > 0) listings.push({ ...owner, chars, text });
     }
   }
-  const listedFor = (agent: AgentId, cwd: string) =>
-    listings.filter((l) => l.agent === agent && inChain(l.dir, cwd)).reduce((sum, l) => sum + l.chars, 0);
+  // One text counts once per agent, however many of the agent's names reach it: Claude Code
+  // "loads the skill once even if several locations point at the same target".
+  const listedFor = (agent: AgentId, cwd: string) => {
+    const counted = new Set<string>();
+    let sum = 0;
+    for (const l of listings) {
+      if (l.agent !== agent || !inChain(l.dir, cwd) || counted.has(l.text)) continue;
+      counted.add(l.text);
+      sum += l.chars;
+    }
+    return sum;
+  };
 
   /** How an `@` import reached a file: its importer and, through a symlinked name, that name. */
   type ImportEdge = { from: InstructionFile; as?: string };

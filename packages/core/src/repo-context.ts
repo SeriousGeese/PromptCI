@@ -660,7 +660,22 @@ export async function buildRepoContext(input: ScanInput): Promise<RepoContext> {
   const referenceSplit = splitReferenceDocs(files, aliasFiles);
   // #272: import targets discovery did not find, and the skills and commands an agent lists every turn.
   const known = new Map([...scanned, ...aliasFiles, ...onDemandFiles].map((f) => [fileIdPath(f), f] as const));
-  const listed = [...files, ...onDemandFiles].filter((f) => f.fileType === 'command' || f.fileType === 'skill');
+  const held = [...files, ...onDemandFiles].filter((f) => f.fileType === 'command' || f.fileType === 'skill');
+  // #545: a link to a skill that is already judged is not read a second time, but an agent that
+  // reaches the skill only by that link lists it under the link's name. The load model takes
+  // the name with the text the scan already holds, and counts one text once per agent.
+  const heldNames = new Set(held.map((f) => fileIdPath(f)));
+  const textOf = new Map<string, InstructionFile>();
+  for (const f of held) {
+    const real = f.realRelativePath ?? fileIdPath(f);
+    if (f.fileType === 'skill' && !textOf.has(real)) textOf.set(real, f);
+  }
+  const linkNames: InstructionFile[] = [];
+  for (const link of aiConfig.skillLinks ?? []) {
+    const text = heldNames.has(link.path) ? undefined : textOf.get(link.source);
+    if (text) linkNames.push({ ...text, path: path.resolve(repoRoot, link.path), relativePath: link.path, realRelativePath: link.source });
+  }
+  const listed = [...held, ...linkNames];
   // Which files each agent holds in context (#270): built once, shared by every detector. Imports are
   // followed only from files some agent loads on every turn (#319): a README or another tool's rule file
   // nothing loads would spend the read cap on targets no context counts.
