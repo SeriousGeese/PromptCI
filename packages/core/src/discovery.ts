@@ -132,7 +132,7 @@ export const NESTED_MEMORY_PATTERNS: readonly string[] = [
 /**
  * Directory names the nested memory walk ignores at any depth (see
  * {@link NESTED_MEMORY_IGNORE_GLOBS}, which adds every dot-directory). The walk for nested
- * skill links (linked-skills.ts, #550) skips the same names.
+ * skill locations (linked-skills.ts, #550, #551) skips the same names.
  */
 export const NESTED_MEMORY_IGNORE_DIRS: readonly string[] = [
   'examples', 'fixtures', '__fixtures__', 'testdata', 'test-fixtures', 'vendor', 'third_party', 'skills',

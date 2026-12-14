@@ -169,10 +169,26 @@ walk:
 
 A nested link is counted, not judged. When the scan does not already hold the text the link
 leads to, it reads that `SKILL.md` for its description and gives it to the load model only; no
-check sees it, so a nested link adds no skills or skill supply-chain finding. That matches a
-nested skill that is an ordinary file (`pkg/.claude/skills/x/SKILL.md`), which a default scan
-does not judge either. Such an ordinary nested skill is also not counted in a listing unless an
-`include` pattern makes the scan read it: an undercount that is still open.
+check sees it, so a nested link adds no skills or skill supply-chain finding.
+
+The same walk returns the ordinary files it meets at those two locations
+(`pkg/.claude/skills/x/SKILL.md`, `pkg/.agents/skills/x/SKILL.md`), in `aiConfig.nestedSkills`
+(#551; `discoverNestedSkills` returns both lists). The root skill patterns do not match them:
+they are anchored at the root so that a vendored copy or a test fixture is not taken for an
+installed skill. A nested skill is handled like a nested link: the scan reads it for its
+description and gives it to the load model only, it counts in the listing of a Claude Code or
+Codex context whose working directory is inside `pkg` (and of a Gemini CLI context for
+`.agents/skills`, a directory this model already lists for it), and no check judges it. A nested link to
+a nested skill counts that text once. Three limits remain:
+
+- a nested skill counts only where the load model has a context inside its package, which
+  takes a memory or rule file there (`pkg/CLAUDE.md`, `pkg/AGENTS.md`): the scan does not invent
+  a working directory for a package that has only skills;
+- a nested skill directory of another tool (`pkg/.gemini/skills`, `pkg/.cursor/skills`) is not
+  looked for;
+- the checks do not judge a nested skill. On the precision benchmark's train sets, judging
+  added five findings on 16 nested skills and none looked right on reading, so it waits for
+  those shapes to be fixed.
 
 ### Claude Code's budget for the whole listing (#548)
 
