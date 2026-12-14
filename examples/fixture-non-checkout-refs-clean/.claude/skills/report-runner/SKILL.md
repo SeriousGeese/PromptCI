@@ -20,3 +20,15 @@ Paths use forward slashes only (`scripts/foo.py`).
 - A `scripts/rotate_report.py` script would be helpful to store in the skill.
 
 Project-level servers go in `./tool.json`; the user-level file is `~/.config/tool/tool.json`.
+
+`report discover` scans the editor configs and `./servers.json`.
+
+Attach recordings in the pull request body:
+
+```md
+### Before
+
+![Before](/abs/path/before.mp4)
+
+[notes](references/notes-template.md)
+```

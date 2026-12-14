@@ -23,3 +23,12 @@ Read `docs/overview.md` before changing anything.
 
 - **Global location**: `~/.tool/hooks/TaskStart`
 - **Workspace location**: `.tool/hooks/TaskStart`
+
+## Lookups and conventions
+
+- The loader looks for `conf/local.toml` and then checks for a file named `conf/site.toml`.
+- If `notes/local-setup.md` exists, read it first.
+- `.tool/settings.json` (with `.legacy-tool/settings.json` fallback) may declare plugins.
+- Keys in `.legacy-tool/settings.json` apply only after approval.
+- Test location mirrors source: `pkg/cli/cli_parser.py` → `tests/cli/test_cli_parser.py`.
+- In the other-docs repo, add the platform to `sidebar/python/nav.md`.

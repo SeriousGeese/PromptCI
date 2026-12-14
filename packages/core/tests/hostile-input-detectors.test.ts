@@ -22,6 +22,7 @@ import { annotateIssueTokens } from '../src/token-estimates.js';
 import { inOrderOnOneLine, lineNumberIndex, lineStartIndex } from '../src/linear-text.js';
 import { creationTarget, linkReferenceDefinitions, markdownLinks, nestedMarkdownLinks } from '../src/dead-references.js';
 import { htmlCommentDatedTodos } from '../src/stale-instructions.js';
+import { extractFileRefs } from '../src/skills-detector.js';
 import { scopedInvocationTester } from '../src/manifest-consistency.js';
 import { headingChain, lineStructure, nearestHeading } from '../src/command-context.js';
 import { htmlCommentLines, htmlCommentRanges, inRanges } from '../src/sample-text.js';
@@ -254,6 +255,46 @@ describe('the linear readers give what the regexes they replace gave', () => {
       const text = randomText(LINK_POOL, 14, next);
       const expected = [...text.matchAll(/\[(?:[^\]]*)\]\(([^)]+)\)/g)].map((m) => ({ index: m.index, text: m[0], target: m[1] }));
       expect(markdownLinks(text), JSON.stringify(text)).toEqual(expected);
+    }
+  });
+
+  it('skill file references: link targets and code spans, fenced link syntax left out', () => {
+    // What extractFileRefs gave when it read links with the regex (#436 review): the same
+    // refs on the same lines, first mention of a path wins.
+    const viaRegex = (content: string): Array<{ ref: string; line: number }> => {
+      const refs: Array<{ ref: string; line: number }> = [];
+      const seen = new Set<string>();
+      const lines = content.split(/\r?\n/);
+      let fence = false;
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i]!;
+        const marker = line.startsWith(FENCE);
+        if (marker) fence = !fence;
+        if (fence || marker) continue;
+        for (const m of line.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
+          const target = m[1]!.split(/\s+/)[0]!.replace(/^<|>$/g, '');
+          if (!/^[\w./-]+\/[\w.-]+\.[a-z]{1,6}$/.test(target) || target.includes('..') || target.startsWith('//')) continue;
+          if (seen.has(target)) continue;
+          seen.add(target);
+          refs.push({ ref: target, line: i + 1 });
+        }
+      }
+      return refs;
+    };
+    const pool = ['[', ']', '(', ')', '](', '[a]', '(docs/a.md)', '(scripts/b.py)', 'docs/c.md', ' ', '\n', '!', '<', '>', 'x', FENCE + '\n'];
+    const next = generator(0x33c6);
+    for (let n = 0; n < RUNS; n++) {
+      const text = randomText(pool, 14, next);
+      expect(extractFileRefs(text), JSON.stringify(text)).toEqual(viaRegex(text));
+    }
+  });
+
+  it('skill file references on one long line of "[" and of "[](("', () => {
+    for (const unit of ['[', '[]((', '[a](', '[](( ' + BT]) {
+      const text = oneLine(unit);
+      const started = performance.now();
+      expect(extractFileRefs(text)).toEqual([]);
+      expect(performance.now() - started, JSON.stringify(unit)).toBeLessThan(DETECTOR_BUDGET_MS);
     }
   });
 

@@ -2,7 +2,8 @@
  * #436: paths the text says are not part of this checkout (output, another
  * repository's or an installed package's files, paths inside an archive or a
  * run-time folder, config locations a tool reads, files to be created, paths
- * said to be missing, examples of the form) are not broken references.
+ * said to be missing, examples of the form, paths a tool tests for, lookup
+ * orders under a hidden directory) are not broken references.
  * Each shape is paired with a near miss that must still be reported.
  */
 
@@ -181,6 +182,86 @@ describe('notInCheckoutReader (#436)', () => {
     expect(read(4, 'opencode.json')).toBeUndefined();
     expect(read(5, './settings.json')).toBeUndefined();
   });
+
+  it('reads a path a tool tests for, and an explicit ./ file in a list of places it scans', () => {
+    const text = [
+      'The loader looks for `conf/local.toml` and then checks for a file named `conf/site.toml`.',
+      'If `docs/local-notes.md` exists, read it first.',
+      'Scans Claude Desktop, Cursor, and `./mcp.json`.',
+      'The linter scans `src/legacy/rules.ts` on every run.',
+      'Check for `docs/checklist.md` before releasing.',
+      'Look at `docs/a.md` if `docs/b.md` is unclear.',
+      'The indexer scans the workspace and `tools.json`.',
+    ].join('\n');
+    const read = notInCheckoutReader(text);
+    expect(read(1, 'conf/local.toml')?.reason).toBe('probed');
+    expect(read(1, 'conf/site.toml')?.reason).toBe('probed');
+    expect(read(2, 'docs/local-notes.md')?.reason).toBe('probed');
+    expect(read(3, './mcp.json')?.reason).toBe('probed');
+    // A path a tool reads, a rule to check a file, and a condition about content, not existence.
+    expect(read(4, 'src/legacy/rules.ts')).toBeUndefined();
+    expect(read(5, 'docs/checklist.md')).toBeUndefined();
+    expect(read(6, 'docs/b.md')).toBeUndefined();
+    // Without `./` a name in a scan list is an ordinary reference.
+    expect(read(7, 'tools.json')).toBeUndefined();
+  });
+
+  it('reads a lookup order under a hidden directory the checkout lacks', () => {
+    const text = [
+      '`.pax/settings.json` (with `.clai/settings.json` fallback; `project_settings.py`) may declare plugins.',
+      'It reads `.tool/local.toml`, falling back to `.tool/default.toml`.',
+      'It reads `config/local.yaml`, falling back to `config/default.yaml`.',
+      'See `.tool/guide.md` and `.tool/reference.md`.',
+      'Keys in `.pax/settings.json` apply at once.',
+    ].join('\n');
+    const read = notInCheckoutReader(text);
+    expect(notInCheckoutReason(read, 1, '.pax/settings.json', nothingExists)).toBe('fallback-chain');
+    expect(notInCheckoutReason(read, 1, '.clai/settings.json', nothingExists)).toBe('fallback-chain');
+    expect(read(1, 'project_settings.py')).toBeUndefined();
+    expect(notInCheckoutReason(read, 2, '.tool/local.toml', nothingExists)).toBe('fallback-chain');
+    expect(notInCheckoutReason(read, 2, '.tool/default.toml', nothingExists)).toBe('fallback-chain');
+    // The hidden directory is committed: its files are references.
+    expect(notInCheckoutReason(read, 2, '.tool/default.toml', (p, asDir) => asDir && p === '.tool')).toBeUndefined();
+    // A default under an ordinary directory is expected in the checkout.
+    expect(read(3, 'config/local.yaml')).toBeUndefined();
+    expect(read(3, 'config/default.yaml')).toBeUndefined();
+    expect(read(4, '.tool/reference.md')).toBeUndefined();
+    // A later mention of a file the lookup order named is the same file.
+    expect(notInCheckoutReason(read, 5, '.pax/settings.json', nothingExists)).toBe('fallback-chain');
+  });
+
+  it('reads the derived side of a naming convention shown with an arrow', () => {
+    const text = [
+      'Test location mirrors source: `pkg/cli/cli_parser.py` → `tests/cli/test_cli_parser.py`.',
+      'Naming convention: `src/models/user.ts` -> `src/models/user.test.ts`.',
+      'Renamed in v2: `docs/setup.md` → `docs/setup-guide.md`.',
+      'The pattern maps each source to a doc: `src/billing.ts` → `docs/invoices.md`.',
+    ].join('\n');
+    const read = notInCheckoutReader(text);
+    expect(read(1, 'tests/cli/test_cli_parser.py')?.reason).toBe('illustrative');
+    expect(read(1, 'pkg/cli/cli_parser.py')).toBeUndefined();
+    expect(read(2, 'src/models/user.test.ts')?.reason).toBe('illustrative');
+    // A rename is a claim about a file, and unrelated names are not a naming convention.
+    expect(read(3, 'docs/setup-guide.md')).toBeUndefined();
+    expect(read(4, 'docs/invoices.md')).toBeUndefined();
+  });
+
+  it('reads a repository named in the sentence as the owner of a path, but not this one or a generic word', () => {
+    const text = [
+      'In the other-docs repo, add a row to `platforms/python/index.md`.',
+      'Mirror the change from the `acme/widgets` repository under `widgets/core/api.md`.',
+      'In this repo, update `platforms/go/index.md`.',
+      'In the self repo, update `platforms/rust/index.md`.',
+      'Update `platforms/java/index.md` as well.',
+    ].join('\n');
+    const read = notInCheckoutReader(text, 'self');
+    expect(notInCheckoutReason(read, 1, 'platforms/python/index.md', nothingExists)).toBe('other-repository');
+    expect(notInCheckoutReason(read, 1, 'platforms/python/index.md', (p, asDir) => asDir && p === 'platforms')).toBeUndefined();
+    expect(notInCheckoutReason(read, 2, 'widgets/core/api.md', nothingExists)).toBe('other-repository');
+    expect(read(3, 'platforms/go/index.md')).toBeUndefined();
+    expect(read(4, 'platforms/rust/index.md')).toBeUndefined();
+    expect(read(5, 'platforms/java/index.md')).toBeUndefined();
+  });
 });
 
 describe('fixture-non-checkout-refs and its clean twin (#436)', () => {
@@ -201,11 +282,17 @@ describe('fixture-non-checkout-refs and its clean twin (#436)', () => {
         'scripts/second.py',
         'scripts/summary.py',
         './report-settings.json',
+        'src/legacy/rules.ts',
+        'config/default.yaml',
+        'docs/setup-guide.md',
+        'guides/platforms.md',
+        'references/template.md',
+        'data/tools.json',
       ]),
     );
   });
 
-  it('reports nothing for output, other-repository, installed, archive, run-time, config-location, to-be-created, stated-absent and illustrative paths', async () => {
+  it('reports nothing for output, other-repository, installed, archive, run-time, config-location, to-be-created, stated-absent, illustrative, probed and fallback-chain paths', async () => {
     expect(deadRefs((await scan({ repoPath: CLEAN })).issues as Issue[])).toEqual([]);
   });
 });

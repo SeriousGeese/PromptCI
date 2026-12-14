@@ -12,3 +12,7 @@ Helpers follow the `scripts/foo.py` pattern.
 A `scripts/summary.py` script is required for the last step.
 
 Settings are read from `./report-settings.json`.
+
+The indexer scans the workspace and `data/tools.json`.
+
+Start from [the template](references/template.md).
