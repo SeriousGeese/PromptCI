@@ -15,7 +15,6 @@ import { buildRepoContext } from '../src/repo-context.js';
 import { detectSkills } from '../src/skills-detector.js';
 import { detectMcpConfig } from '../src/mcp-config-detector.js';
 import { makeTempRepo, writeFile, ctx } from './ai-config-helpers.js';
-import { skillCtx } from './skills-context.js';
 
 const cleanups: string[] = [];
 afterEach(() => {
@@ -108,18 +107,18 @@ describe('discoverAiConfigFiles', () => {
 });
 
 describe('detectors honor the discovery policy', () => {
-  it('an excluded skill file produces no ai_config findings', () => {
+  it('an excluded skill file produces no ai_config findings', async () => {
     const dir = repo();
     writeBrokenSkill(dir, '.claude/templates/pdf/SKILL.md');
-    expect(detectSkills(skillCtx(dir)).length).toBeGreaterThan(0);
-    expect(detectSkills(skillCtx(dir, { exclude: ['.claude/templates/**'] }))).toEqual([]);
+    expect(detectSkills(await ctx(dir)).length).toBeGreaterThan(0);
+    expect(detectSkills(await ctx(dir, { exclude: ['.claude/templates/**'] }))).toEqual([]);
   });
 
-  it('an excluded .mcp.json produces no ai_config findings', () => {
+  it('an excluded .mcp.json produces no ai_config findings', async () => {
     const dir = repo();
     writeFile(dir, '.mcp.json', 'not json');
-    expect(detectMcpConfig(ctx(dir)).length).toBeGreaterThan(0);
-    expect(detectMcpConfig(ctx(dir, { exclude: ['.mcp.json'] }))).toEqual([]);
+    expect(detectMcpConfig(await ctx(dir)).length).toBeGreaterThan(0);
+    expect(detectMcpConfig(await ctx(dir, { exclude: ['.mcp.json'] }))).toEqual([]);
   });
 });
 

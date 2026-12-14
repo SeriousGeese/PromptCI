@@ -226,8 +226,14 @@ meaning changes, because labels and users' baselines match on ids.
    patterns do not cover (`.agents/skills/`, plugin `skills/`), and in `files` for a `SKILL.md`
    elsewhere under `.claude/`. Which skills are judged still comes from `aiConfig.skills`, which
    already applied `exclude`, the size cap and the link-stub rule, so no finding id changed. A
-   skill the scan did not read is not judged. A `SKILL.md` that is a link, or a link stub, is
-   still left out by discovery and so is not judged under the link's name.
+   skill the scan did not read is not judged. Since #529 a `SKILL.md` that is a link, or a link
+   stub, is judged too when the scan read it (the scanner's patterns cover `.claude/**`):
+   discovery still leaves it out of `aiConfig.skills`, so the check takes it from the scanned
+   files, under the link's name. One text is judged once, as for Cursor rule aliases: a link to
+   a skill that is itself judged, or a second link to the same file, adds nothing. A path in the
+   body may resolve from the link's directory or from the directory of the file it points at.
+   A linked `SKILL.md` outside the scanner's patterns (`.agents/skills/`, plugin `skills/`) is
+   not read by the scan and is still not judged.
 
 ## Keeping checks on the model
 

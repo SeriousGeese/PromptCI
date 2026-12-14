@@ -3,16 +3,11 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { detectCursorRules } from '../src/cursor-rules-detector.js';
-import { buildRepoContext } from '../src/repo-context.js';
 import { scan } from '../src/scan.js';
 import { MAX_FILE_SIZE } from '../src/scanner.js';
-import type { RepoContext } from '../src/repo-context.js';
-import { makeTempRepo, writeFile, trySymlink, canSymlink } from './ai-config-helpers.js';
+import { makeTempRepo, writeFile, trySymlink, canSymlink, ctx } from './ai-config-helpers.js';
 
 /** The context a scan builds: the detector judges the rule files the scan read (#520). */
-function ctx(repoRoot: string, policy: { include?: string[]; exclude?: string[] } = {}): Promise<RepoContext> {
-  return buildRepoContext({ repoPath: repoRoot, ...policy });
-}
 
 const cleanups: string[] = [];
 afterEach(() => {
