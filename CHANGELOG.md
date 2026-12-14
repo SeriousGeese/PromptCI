@@ -32,6 +32,24 @@ into the GitHub release notes when you publish, then move them under that versio
   its 50 repositories, 11 have a larger Claude Code or Codex context: ten by 69 to 1,899 tokens
   per turn, and one, with many linked skills, by 18,107 tokens.
 
+## 0.5.4
+
+Scored findings are more often right. Cross-reference checks, which compare what the instructions
+say with the repository's files and were right 13% of the time or less on the held-out precision
+sets, are now unscored hints, and `scan` and `review-diff` set them aside by default (pass
+`--cross-reference-hints` to list them). Two missing-context sub-checks become hints, the secret
+safeguard check needs a secret to protect, and working rules said in other words are recognised.
+Health scores can rise, and a `--fail-on` gate can stop failing.
+
+Also new: skills reached through a link or kept in each tool's own directory are read and judged, a
+hint for oversized skill bodies, a `high` finding for a named credential or `.env` file sent to
+someone else's host, command validity that asks the repository map about `make`, `just`, Cargo and
+Python targets, dead references that skip files a rule says to create, and findings that keep their
+fingerprint when their line moves. Read these before upgrading: an inline `promptci-ignore` on a
+security finding needs `until=YYYY-MM-DD` (ignores with no date still work in 0.5.x but warn, and
+stop hiding security findings in 0.6.0), and running `--update-baseline` once writes the stable
+fingerprints. No supported export of `@promptci/core` was removed.
+
 - **Dead references skip more paths the text says are not here (#436).** "Broken file reference"
   and "Skill references a bundled file that does not exist" already skipped a path the text
   describes as output, as another repository's file or as a config location. They now also skip:
