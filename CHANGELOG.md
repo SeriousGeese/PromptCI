@@ -24,6 +24,12 @@ into the GitHub release notes when you publish, then move them under that versio
   counts as the safeguard. On the precision benchmark's train sets this removes 3 wrong findings
   and no right one.
 
+- **`promptci init` and `promptci doctor` print the VS Code setting the config's schema needs (#465).**
+  VS Code does not load the `$schema` address, and warns on that line, until the address is in its
+  `json.schemaDownload.trustedDomains` setting. `init` prints the setting when it creates a config.
+  `doctor` prints it for a valid config that uses the address or has no `$schema`. Neither does when
+  the repository's `.vscode/settings.json` already trusts it, and the exit codes do not change.
+
 - **Command validity asks the repository map about `make`, `just`, Cargo and Python targets (#438).**
   The check no longer reads or parses Makefiles and justfiles itself: it asks the map (`hasTarget`)
   and reports a target only when the map says `absent`. Three things change in what is reported:

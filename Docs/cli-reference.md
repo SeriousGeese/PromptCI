@@ -526,7 +526,8 @@ releases. The same files are attached to each GitHub release
   The value is an object, as shown. VS Code does not trust the address when it is written as a list.
 
 - `promptci init` writes the versioned `$schema` line into the config it creates. `promptci doctor`
-  suggests the line for a config that has none.
+  suggests the line for a config that has none. Both print the VS Code setting above, unless the
+  repository's `.vscode/settings.json` already has it.
 - PromptCI ignores `$schema`: it makes no network request for it and a scan is the same with or
   without it. In `custom-rules.json` it goes beside `rules`, so use the `{ "rules": [...] }` form.
 - The schemas are generated from the rule registry and from the lists the loaders check against,
