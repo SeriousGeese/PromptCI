@@ -123,6 +123,7 @@ const HOSTILE_FILES: Array<[label: string, content: string]> = [
   ['deep blockquotes', manyLines((i) => '>'.repeat(i % 500) + ' quote')],
   ['runs of backticks', manyLines((i) => BT.repeat(1 + (i % 20)) + 'x')],
   ['an unclosed fence of commands', FENCE + 'bash\n' + manyLines((i) => 'pnpm run s' + i)],
+  ['one fence of chained "cd a/b && pnpm run sN"', FENCE + 'bash\n' + manyLines((i) => 'cd a/b && pnpm run s' + i) + FENCE + '\n'],
   ['table rows of commands', manyLines((i) => '| ' + BT + 'npm run x' + i + BT + ' | y |')],
   ['<details> blocks of commands', manyLines((i) => (i % 3 === 0 ? '<details>' : BT + 'pnpm run s' + i + BT))],
 ];

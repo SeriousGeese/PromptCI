@@ -115,25 +115,37 @@ function unwrapSubshell(segment: string): string {
  */
 export function earlierCd(s: LineStructure, line: number): { any: boolean; dir: string | null } {
   const open = s.opener.get(line);
-  let dir: string | null = '.';
-  let any = false;
-  if (open === undefined) return { any, dir };
-  for (let n = open + 1; n < line; n++) {
-    const text = (s.lines[n - 1] ?? '').trim().replace(/^\$\s*/, '');
+  if (open === undefined) return { any: false, dir: '.' };
+  let blocks = BLOCK_CD.get(s);
+  if (!blocks) BLOCK_CD.set(s, (blocks = new Map()));
+  let at = blocks.get(open);
+  // A line above the one last asked about: read the block again from its opening fence.
+  if (!at || at.before > line) blocks.set(open, (at = { before: open + 1, any: false, dir: '.' }));
+  for (; at.before < line; at.before++) {
+    const text = (s.lines[at.before - 1] ?? '').trim().replace(/^\$\s*/, '');
     if (!text || text.startsWith('#')) continue;
     for (const segment of splitOnAmpersand(text)) {
       const change = /^(?:cd|pushd)\s+(.+)$/.exec(segment);
       if (change) {
-        any = true;
-        dir = resolveCwd(dir, change[1]!.trim());
+        at.any = true;
+        at.dir = resolveCwd(at.dir, change[1]!.trim());
       } else if (/^(?:cd|pushd|popd)$/.test(segment) || segment.startsWith('popd ')) {
-        any = true;
-        dir = null;
+        at.any = true;
+        at.dir = null;
       }
     }
   }
-  return { any, dir };
+  return { any: at.any, dir: at.dir };
 }
+
+/**
+ * #535: how far `earlierCd` has read each fenced block of a document, keyed by the line
+ * of its opening fence: `any` and `dir` are what the lines above line `before` leave.
+ * The callers ask line after line down a block, so each line is read once per document
+ * and not once for every line below it; a fence of thousands of `cd` lines took time
+ * quadratic in its length. The answer for a line is the same either way.
+ */
+const BLOCK_CD = new WeakMap<LineStructure, Map<number, { before: number; any: boolean; dir: string | null }>>();
 
 /**
  * The existing directories among the tokens the text around a command names,
