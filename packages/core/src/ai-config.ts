@@ -23,7 +23,7 @@ import { RepoTree } from './repo-tree.js';
 import { hasExactCase } from './exact-case.js';
 import { createGitSymlinkOracle, readLinkStub } from './git-symlinks.js';
 import type { GitSymlinkOracle } from './git-symlinks.js';
-import { discoverLinkedSkills, discoverNestedSkillLinks, discoverSkillLinks } from './linked-skills.js';
+import { discoverLinkedSkills, discoverNestedSkills, discoverSkillLinks } from './linked-skills.js';
 import type { LinkedSkill } from './linked-skills.js';
 import type { PromptCiIssue, ScanInput } from './types.js';
 import { lineStableFingerprints } from './baseline.js';
@@ -205,6 +205,13 @@ export type AiConfigFiles = {
    * Optional (see `allSkills`).
    */
   nestedSkillLinks?: LinkedSkill[];
+  /**
+   * #551: every SKILL.md that is an ordinary file at a skill location below the root
+   * (`pkg/.claude/skills/x/SKILL.md`, `pkg/.agents/skills/x/SKILL.md`). For the load model only,
+   * which counts each in the listing of an agent working inside `pkg`: none is judged, and none
+   * is in `skills` or `allSkills`. Optional (see `allSkills`).
+   */
+  nestedSkills?: string[];
   /**
    * Subagent definitions: `.claude/agents/**\/*.md`. No check reads this list since #520: the
    * subagents check judges the scan's files of type `agent` (`RepoContext.onDemandFiles`). Kept
@@ -434,7 +441,10 @@ export function discoverAiConfigFiles(
   const skillLinks = discoverSkillLinks(tree, linkPolicy);
   const linkedSkills = discoverLinkedSkills(tree, allSkills, linkPolicy, skillLinks);
   // #550: counted by the load model, never judged, so not among the links above.
-  const nestedSkillLinks = discoverNestedSkillLinks(tree, linkPolicy);
+  const nested = discoverNestedSkills(tree, linkPolicy);
+  const nestedSkillLinks = nested.links;
+  // #551: an ordinary SKILL.md at a nested skill location, under the scan's size and binary guards.
+  const nestedSkills = nested.skills.filter((file) => passesScanGuards(repoRoot, file));
   const bundled = discoverSkillFiles(
     repoRoot,
     [...allSkills, ...linkedSkills.map((skill) => `${skill.bundleDir || '.'}/SKILL.md`)],
@@ -446,6 +456,7 @@ export function discoverAiConfigFiles(
     ...(linkedSkills.length > 0 ? { linkedSkills } : {}),
     ...(skillLinks.length > 0 ? { skillLinks } : {}),
     ...(nestedSkillLinks.length > 0 ? { nestedSkillLinks } : {}),
+    ...(nestedSkills.length > 0 ? { nestedSkills } : {}),
     skillFiles: bundled.files,
     skillFilesOverCap: bundled.overCap,
     skillBundleSkips: bundled.skips,

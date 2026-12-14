@@ -675,10 +675,21 @@ export async function buildRepoContext(input: ScanInput): Promise<RepoContext> {
     const text = heldNames.has(link.path) ? undefined : textOf.get(link.source);
     if (text) linkNames.push({ ...text, path: path.resolve(repoRoot, link.path), relativePath: link.path, realRelativePath: link.source });
   }
-  // #550: a link at a nested skill location (`pkg/.claude/skills/x`) is counted the same way,
-  // in the listing of an agent working inside `pkg`. When the scan does not hold its text (the
-  // link leads to a file no check reads), the text is read here for its description only: it
-  // goes to the load model's listing and to no detector, so a nested linked skill is never judged.
+  // #551: an ordinary SKILL.md at a nested skill location (`pkg/.claude/skills/x/SKILL.md`) is
+  // counted in the listing of an agent working inside `pkg`. It is read here for its description
+  // only: it goes to the load model's listing and to no detector, so a nested skill is never
+  // judged. One the scan already holds (an `include` pattern named it) is not read twice.
+  for (const rel of aiConfig.nestedSkills ?? []) {
+    if (heldNames.has(rel)) continue;
+    const text = readSkillFile(tree, rel, path.resolve(repoRoot, rel));
+    if (!text) continue;
+    if (!textOf.has(rel)) textOf.set(rel, text);
+    linkNames.push(text);
+  }
+  // #550: a link at a nested skill location (`pkg/.claude/skills/x`) is counted the same way.
+  // When the scan does not hold its text (the link leads to a file no check reads), the text is
+  // read here for its description only, and like the nested files above it is never judged. A
+  // link to one of those files reuses its text, so the load model counts it once per agent.
   for (const link of aiConfig.nestedSkillLinks ?? []) {
     if (heldNames.has(link.path)) continue;
     let text = textOf.get(link.source);

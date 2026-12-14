@@ -14,6 +14,35 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Context size counts a skill in a package's own skill directory (#551).** An ordinary
+  `SKILL.md` in a nested skill location (`packages/api/.claude/skills/release/SKILL.md`, or under
+  `packages/api/.agents/skills/`) was not read by a default scan: the skill patterns are
+  anchored at the repository root, so that a vendored copy or a test fixture is not taken for an
+  installed skill, and the walk for nested memory files skips every dot-directory. Claude Code
+  and Codex list the skill directories of the working directory and of its ancestors, so the
+  context of a session started inside that package was too small. The bounded walk that finds
+  nested skill links (#550) now also returns the ordinary files it meets at those two locations,
+  under the same limits (eight levels, 20,000 directories, ordinary directories only, no
+  `node_modules`, `dist`, `build`, `examples`, `fixtures`, `vendor`, dot-directory or excluded
+  directory). A nested skill is counted, not judged: it adds its description to the listing of
+  the Claude Code or Codex context whose working directory is inside the package (and of Gemini
+  CLI's for `.agents/skills`, which the load model already lists for it), and the scan reads the
+  file for that description only. No skills or skill supply-chain check sees it, so
+  no finding is added. Judging was measured and left out: on the benchmark's train sets it added
+  five findings on 16 nested skills, three of them scored and of high severity, and none looked
+  right on reading (reference files that describe prompts, an HTML example). One text still
+  counts once per agent, a nested link to a nested skill included, and a root context is
+  unchanged. No finding id changed; the figures that can move, only upward, are
+  `effectiveContext` (`listingTokens`, `estimatedTokens`, `tokensPerTurn`) and the sizes the
+  context-size check compares with its budgets, for a context inside a package that has such a
+  skill. `AiConfigFiles` has a new optional field, `nestedSkills`. On the precision benchmark no
+  finding changes on any of the 50 repositories; context sizes move on three: react (Claude
+  Code in `compiler`, listing 196 to 474 tokens), pydantic-ai (Codex in the 13 contexts under
+  `pydantic_ai_slim/pydantic_ai`, 1,224 to 2,000, Codex's budget) and deepseek-harness (one
+  Codex context, 1,899 to 1,909). Not changed: a nested `.gemini/skills` or another tool's
+  nested skill directory is still not counted, a nested skill counts only where the scan has a
+  context inside its package (a memory or rule file there), and `selectScanPaths` does not list
+  nested skills.
 - **Context size counts a skill link inside a nested skill location (#550).** The walk that
   finds skill links started at the repository root, so a link in a package's own skill
   directory (`packages/api/.claude/skills/release -> ../../../../team-skills/release`, or under
@@ -34,9 +63,8 @@ into the GitHub release notes when you publish, then move them under that versio
   the context-size check compares with its budgets, for a context inside a package that has
   such a link. `AiConfigFiles` has a new optional field, `nestedSkillLinks`. On the precision
   benchmark nothing changes, findings and context sizes included: none of its 50 repositories
-  has a nested skill link. Not changed: a nested skill that is an ordinary file
-  (`packages/api/.claude/skills/release/SKILL.md`) is still neither judged nor counted by a
-  default scan.
+  has a nested skill link. A nested skill that is an ordinary file
+  (`packages/api/.claude/skills/release/SKILL.md`) is counted by the entry above (#551).
 - **Claude Code's skill listing counts up to its documented budget (#548).** Claude Code caps
   its whole skill listing, not only each entry. Its skills page: "The listing always contains
   every skill name, but if you have many skills, Claude Code drops some descriptions to fit the

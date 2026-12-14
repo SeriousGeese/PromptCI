@@ -14,10 +14,10 @@
  * One text is judged once (#524, #529): a link whose target is a SKILL.md discovery already
  * lists adds nothing, and of several links to one file the first in path order stands for it.
  *
- * Nested skill locations (#550): `pkg/.claude/skills/` and `pkg/.agents/skills/` are walked too
- * ({@link discoverNestedSkillLinks}), for the load model only. A nested linked skill is counted
- * in the listing of an agent working inside `pkg`; no check judges it, as no check judges a
- * nested skill that is an ordinary file.
+ * Nested skill locations (#550, #551): `pkg/.claude/skills/` and `pkg/.agents/skills/` are
+ * walked too ({@link discoverNestedSkills}), for the load model only. A nested skill, a link or
+ * an ordinary file, is counted in the listing of an agent working inside `pkg`; no check judges
+ * it.
  *
  * Deterministic and bounded: no clock, no network, a fixed visit budget and depth.
  */
@@ -84,9 +84,12 @@ function isExcluded(rel: string, exclude: readonly string[]): boolean {
 /** The walk that follows links from a skill location's pattern, and what it has found. */
 function linkWalk(tree: RepoTree): {
   found: Map<string, LinkedSkill>;
+  /** Each SKILL.md the walk reached that is an ordinary file, crossing no link (#551). */
+  plain: Set<string>;
   visit: (nameDir: string, realDir: string, segments: readonly string[], links: number, depth: number) => void;
 } {
   const found = new Map<string, LinkedSkill>();
+  const plain = new Set<string>();
   let visits = 0;
 
   /** Where the entry `name` of the real directory `realDir` leads when it is a link, else undefined. */
@@ -117,6 +120,8 @@ function linkWalk(tree: RepoTree): {
         if (!landing.isDir) found.set(namePath, { path: namePath, source: landing.rel, bundleDir: realDir });
       } else if (links > 0 && !entry.isDirectory()) {
         found.set(namePath, { path: namePath, source: join(realDir, segment), bundleDir: realDir });
+      } else if (!entry.isDirectory()) {
+        plain.add(namePath);
       }
       return;
     }
@@ -146,7 +151,7 @@ function linkWalk(tree: RepoTree): {
     }
   };
 
-  return { found, visit };
+  return { found, plain, visit };
 }
 
 /** The links found that the scan policy keeps, in path order. */
@@ -183,10 +188,19 @@ export function discoverSkillLinks(
   return keptLinks(walk.found, policy);
 }
 
+/** What the walk for skill locations below the root finds (#550, #551). */
+export type NestedSkills = {
+  /** Each skill that is a link or is reached through one, in path order (#550). */
+  links: LinkedSkill[];
+  /** Each SKILL.md that is an ordinary file, in path order (#551). */
+  skills: string[];
+};
+
 /**
- * Every skill link at a skill location below the root (`pkg/.claude/skills/x`,
- * `pkg/.agents/skills/x`), in path order (#550). For the load model only: these are never
- * judged, so they are not among {@link discoverSkillLinks}'s.
+ * Every skill at a skill location below the root (`pkg/.claude/skills/x`,
+ * `pkg/.agents/skills/x`), in path order: the links (#550) and the ordinary files (#551). For
+ * the load model only: these are never judged, so none is among {@link discoverSkillLinks}'s
+ * or in `AiConfigFiles.allSkills`.
  *
  * The directories are walked level by level from the root, in name order, so the locations
  * nearest the root are found first when a very large tree reaches {@link MAX_NESTED_DIRS}. The
@@ -195,10 +209,10 @@ export function discoverSkillLinks(
  * walk as the root's runs from {@link NESTED_SKILL_LINK_GLOBS}, under its own visit budget, so
  * a link is followed inside the repository only and not into a dependency or build tree.
  */
-export function discoverNestedSkillLinks(
+export function discoverNestedSkills(
   tree: RepoTree,
   policy: { include?: readonly string[]; exclude?: readonly string[] } = {},
-): LinkedSkill[] {
+): NestedSkills {
   const walk = linkWalk(tree);
   const exclude = policy.exclude ?? [];
   const globs = NESTED_SKILL_LINK_GLOBS.map((glob) => glob.split('/'));
@@ -223,7 +237,19 @@ export function discoverNestedSkillLinks(
     }
     frontier = next;
   }
-  return keptLinks(walk.found, policy);
+  const include = policy.include && policy.include.length > 0 ? [...policy.include] : undefined;
+  const skills = [...walk.plain]
+    .filter((rel) => !isExcluded(rel, exclude) && (!include || micromatch.isMatch(rel, include, { dot: true })))
+    .sort();
+  return { links: keptLinks(walk.found, policy), skills };
+}
+
+/** The skill links of {@link discoverNestedSkills} (#550). */
+export function discoverNestedSkillLinks(
+  tree: RepoTree,
+  policy: { include?: readonly string[]; exclude?: readonly string[] } = {},
+): LinkedSkill[] {
+  return discoverNestedSkills(tree, policy).links;
 }
 
 /**
