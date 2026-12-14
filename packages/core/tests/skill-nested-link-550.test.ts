@@ -1,8 +1,9 @@
 /**
  * #550: a skill link inside a nested skill location (`pkg/.claude/skills/x`,
  * `pkg/.agents/skills/x`) is found by a bounded walk of the tree and counted in the skill
- * listing of an agent working inside `pkg`. It is counted only: no check judges it, as no check
- * judges a nested skill that is an ordinary file. One text still counts once per agent.
+ * listing of an agent working inside `pkg`. One text still counts once per agent. Since #553 a
+ * nested link whose text no other judged skill carries is judged too
+ * (skill-nested-judged-553.test.ts); these tests pin the counting.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -109,19 +110,21 @@ describe.each(CHECKOUTS)('nested skill links in the listing, %s (#550)', (_name,
     expect(await listings(root)).toEqual({ 'claude-code pkg': ENTRY });
   });
 
-  it.skipIf(!runs)('a nested linked skill is not judged, and is no judged or root link', async () => {
+  it.skipIf(!runs)('a nested linked skill is no root link, and since #553 is judged once under its name', async () => {
     const root = make(
       { 'CLAUDE.md': MEMORY, 'pkg/CLAUDE.md': PKG_MEMORY, 'team/release/SKILL.md': RISKY },
       { 'pkg/.claude/skills/release': '../../../team/release' },
     );
-    expect(await skillFindings(root)).toEqual([]);
+    const link = { path: 'pkg/.claude/skills/release/SKILL.md', source: 'team/release/SKILL.md', bundleDir: 'team/release' };
+    const report = await scan({ repoPath: root });
+    const supply = report.issues.filter((i) => i.id.startsWith('skill-supply-chain-'));
+    expect(supply.map((i) => i.id.replace(/-[0-9a-f]{12}$/, ''))).toEqual(['skill-supply-chain-remote-exec']);
+    expect(supply[0]!.filePaths?.map((p) => path.relative(root, p).split(path.sep).join('/'))).toEqual([link.path]);
     const { aiConfig, onDemandFiles } = await ctx(root);
-    expect(aiConfig.linkedSkills).toBeUndefined();
+    expect(aiConfig.linkedSkills).toEqual([link]);
     expect(aiConfig.skillLinks).toBeUndefined();
-    expect(aiConfig.nestedSkillLinks).toEqual([
-      { path: 'pkg/.claude/skills/release/SKILL.md', source: 'team/release/SKILL.md', bundleDir: 'team/release' },
-    ]);
-    expect(onDemandFiles ?? []).toEqual([]);
+    expect(aiConfig.nestedSkillLinks).toEqual([link]);
+    expect((onDemandFiles ?? []).map((f) => f.relativePath)).toEqual([link.path]);
     expect(await listings(root)).toEqual({ 'claude-code pkg': ENTRY });
   });
 

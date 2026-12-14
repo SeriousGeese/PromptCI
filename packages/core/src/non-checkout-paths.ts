@@ -48,6 +48,13 @@
  *  - `output` also covers build verbs with a destination ("bundled into one
  *    minified `extension.js`").
  *
+ * Judging skills at nested skill locations (#553) showed one more:
+ *
+ *  - `external-directory`: a relative path in a table right under a line that ends in a colon
+ *    and names an absolute directory outside the checkout ("Read the documentation directly
+ *    from `/tmp/mcp-ext-apps/src/`:", then rows of `src/app.ts`, `src/styles.ts`): the rows
+ *    list that directory's files, as of a repository the text clones there.
+ *
  * Every reading is narrow and some carry a condition the caller checks against
  * the repository: an output list holds only when none of the other paths in it
  * exists (a list of committed files a release tool rewrites is still read as
@@ -72,7 +79,8 @@ export type NotInCheckoutReason =
   | 'config-location'
   | 'to-be-created'
   | 'stated-absent'
-  | 'illustrative';
+  | 'illustrative'
+  | 'external-directory';
 
 export type NotInCheckout = {
   reason: NotInCheckoutReason;
@@ -207,6 +215,16 @@ const VARIABLE_ROOT_RE = /\$\{?([A-Za-z_]\w{0,60})\}?\/([\w./-]{1,200})/g;
 
 /** A home-directory path in a code span: `~/...`, `$HOME/...`, `%USERPROFILE%\...`. */
 const HOME_SPAN_RE = /`(?:~|\$HOME|\$\{HOME\}|%USERPROFILE%)[\\/]([^`\s]{1,300})`/g;
+
+/**
+ * A code span that opens with a directory outside any checkout: the system's temporary folders
+ * or the reader's home (`/tmp/mcp-ext-apps/src/`, `~/src/sdk/`, `$HOME/x/`, `$TMPDIR/x/`).
+ */
+const EXTERNAL_DIR_SPAN_RE = /`(?:\/tmp|\/var\/tmp|\/private\/tmp|~|\$HOME|\$\{HOME\}|\$TMPDIR|\$\{TMPDIR\})\/[^`\s]{1,300}`/;
+/** Blank lines allowed between the line that names the directory and its table. */
+const EXTERNAL_TABLE_GAP = 2;
+/** Rows of one table read as that directory's files. */
+const MAX_EXTERNAL_TABLE_ROWS = 200;
 
 /** Lines either side of a project config path searched for its home twin. */
 const CONFIG_TWIN_WINDOW = 3;
@@ -399,11 +417,14 @@ function buildReader(content: string, repo: string): NotInCheckoutReader {
   const runDirs = runDirectories(content);
   const variableTails = variableRootedTails(content);
   const homeTwins = homeTwinLines(content);
+  const externalRows = externalDirectoryRows(content);
 
   return (line, ref) => {
     const n = norm(ref);
     const found = readings.get(`${line}\u0000${n}`);
     if (found) return found;
+    // `src/app.ts` in a table under "Read the documentation directly from `/tmp/mcp-ext-apps/src/`:".
+    if (externalRows.has(line) && /^[A-Za-z0-9_@]/.test(n)) return { reason: 'external-directory' };
     const dir = firstSegment(n);
     if (dir !== undefined) {
       // `judge/blind-map.json` where the text writes `<runDir>/judge/...`.
@@ -464,6 +485,36 @@ function runDirectories(content: string): Set<string> {
     if (segment === '.' || segment === '..') continue;
     out.add(segment);
     if (out.size >= MAX_RECORDED) break;
+  }
+  return out;
+}
+
+/**
+ * The lines (1-based) of each table that sits right under a line naming an external directory.
+ * That line is prose that ends in a colon and holds a code span of {@link EXTERNAL_DIR_SPAN_RE};
+ * at most {@link EXTERNAL_TABLE_GAP} blank lines separate it from the table. A fenced block is
+ * not read, and a table under any other line is not either.
+ */
+function externalDirectoryRows(content: string): Set<number> {
+  const out = new Set<number>();
+  // Cheap gate: no table, or no such directory, anywhere in the text.
+  if (!content.includes('|') || !EXTERNAL_DIR_SPAN_RE.test(content)) return out;
+  const lines = content.split('\n');
+  const isRow = (text: string): boolean => text.trimStart().startsWith('|');
+  let fence: string | undefined;
+  for (let i = 0; i < lines.length && out.size < MAX_RECORDED; i++) {
+    const text = lines[i]!.trim();
+    const marker = /^(`{3,}|~{3,})/.exec(text)?.[1];
+    if (marker !== undefined) {
+      if (fence === undefined) fence = marker[0]!;
+      else if (marker[0] === fence) fence = undefined;
+      continue;
+    }
+    if (fence !== undefined || text === '' || isRow(text) || !text.endsWith(':')) continue;
+    if (text.length > 2000 || !EXTERNAL_DIR_SPAN_RE.test(text)) continue;
+    let row = i + 1;
+    while (row < lines.length && row <= i + EXTERNAL_TABLE_GAP && lines[row]!.trim() === '') row++;
+    for (let n = 0; row < lines.length && n < MAX_EXTERNAL_TABLE_ROWS && isRow(lines[row]!); row++, n++) out.add(row + 1);
   }
   return out;
 }
