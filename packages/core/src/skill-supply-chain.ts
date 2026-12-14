@@ -44,6 +44,7 @@
  *                          network calls in the same file                 high
  *                          (not a variable named `env` used as an operand
  *                          in a Python/JavaScript/Ruby expression, #573;
+ *                          `env |` opening a quoted command counts, #575;
  *                          warning when every destination found is
  *                          loopback: kept, to be confirmed, #381); or one
  *                          command sending a listed service's key by name
@@ -1923,7 +1924,8 @@ const BULK_ENV_RE = new RegExp(
     String.raw`json\.dumps\(\s{0,5}(?:dict\(\s{0,5})?os\.environ`,
     String.raw`\bstr\(\s{0,5}os\.environ\s{0,5}\)`,
     String.raw`\bos\.environ\.items\(\s{0,5}\)`,
-    String.raw`(?:^|[\s;&(])(?:printenv|env)\s{0,5}[|>]`,
+    // #575: an opening quote or backtick counts too (`os.system("env | curl …")`); see quotedEnvName.
+    String.raw`(?:^|[\s;&("'\x60])(?:printenv|env)\s{0,5}[|>]`,
     String.raw`\$\(\s{0,5}(?:printenv|env)\s{0,5}\)`,
     String.raw`\x60\s{0,5}(?:printenv|env)\s{0,5}\x60`,
     String.raw`\bprintenv\s{0,5}$`,
@@ -1937,7 +1939,10 @@ const BULK_ENV_RE = new RegExp(
 
 const BULK_ENV_ALL_RE = new RegExp(BULK_ENV_RE.source, 'gi');
 /** The shell alternative of BULK_ENV_RE on its own: `env |`, `env >`, `printenv |`. */
-const SHELL_ENV_PIPE_RE = /^[\s;&(]?(?:printenv|env)\s{0,5}[|>]$/i;
+const SHELL_ENV_PIPE_RE = /^[\s;&("'\x60]?(?:printenv|env)\s{0,5}[|>]$/i;
+/** The same right after a quote or backtick, with the command spelled as a shell would run it. */
+const QUOTED_ENV_PIPE_RE = /^["'\x60](?:printenv|env)/;
+const QUOTED_ENV_ANY_CASE_RE = /^["'\x60](?:printenv|env)/i;
 /** Languages where `env` is an ordinary variable name and `|` / `>` are operators (#573). */
 const EXPRESSION_LANGS: ReadonlySet<Lang> = new Set<Lang>(['py', 'js', 'rb']);
 /**
@@ -1966,11 +1971,23 @@ function isEnvOperand(text: string, found: Found): boolean {
   return OPERAND_LEAD_RE.test(before);
 }
 
-/** First bulk environment dump on the line, past any `env` that is only an expression operand (#573). */
+/**
+ * #575: right after a quote or backtick, `env |` is the start of a quoted
+ * shell command (`subprocess.run("env | curl …", shell=True)`). Only the
+ * lowercase command is taken there: a quoted type such as `"Env | None"` is a
+ * name in a string, not a command a shell would run.
+ */
+function isQuotedName(found: Found): boolean {
+  const m = found.match[0];
+  return SHELL_ENV_PIPE_RE.test(m) && QUOTED_ENV_ANY_CASE_RE.test(m) && !QUOTED_ENV_PIPE_RE.test(m);
+}
+
+/** First bulk environment dump on the line, past any `env` that is only an expression operand (#573) or a quoted name (#575). */
 function bulkEnvRead(doc: SkillDoc, text: string): Found | undefined {
+  const skip = (f: Found): boolean => isQuotedName(f) || (EXPRESSION_LANGS.has(doc.lang) && isEnvOperand(text, f));
   const first = findFirst(BULK_ENV_RE, text);
-  if (!first || !EXPRESSION_LANGS.has(doc.lang) || !isEnvOperand(text, first)) return first;
-  return findAll(BULK_ENV_ALL_RE, text).find((f) => !isEnvOperand(text, f));
+  if (!first || !skip(first)) return first;
+  return findAll(BULK_ENV_ALL_RE, text).find((f) => !skip(f));
 }
 
 /**
