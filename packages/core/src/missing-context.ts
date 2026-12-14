@@ -15,6 +15,7 @@ import * as crypto from 'node:crypto';
 import type { InstructionFile, ProjectType, PromptCiIssue } from './types.js';
 import { fencedBlockContents, stripCodeBlocks } from './markdown-fences.js';
 import { measurementFingerprint } from './baseline.js';
+import { UNSCORED_TAG } from './health-score.js';
 
 const PROJECT_TYPE_RULES: Record<
   Exclude<ProjectType, 'auto' | 'unknown'>,
@@ -155,6 +156,10 @@ const SECURITY_PATTERNS = [
   /\bapi.?keys?\b/i,
   /\btokens?\b/i,
   /\b(sanitize|sanitises?|injection)\b/i,
+  // "unsanitized inputs", "input sanitization", "sanitizing paths".
+  /\b(?:un)?saniti[sz](?:ed|ing|ation)\b/i,
+  // A supply-chain rule ("install scripts are off, which closes the supply-chain path") is security guidance.
+  /\bsupply[- ]chain\b/i,
   /\bvalidate\b.{0,50}\b(input|param)s?\b/i,
   /\b(never\s+commit|do\s+not\s+commit|don.?t\s+commit).{0,50}\b(secret|key|credential)s?\b/i,
   /\b(env(ironment)?\s+var|\.env)\b/i,
@@ -368,7 +373,11 @@ function checkSecretRotation(files: InstructionFile[]): PromptCiIssue | null {
 
   return {
     id: issueId('missing-secret-rotation'),
+    // A hint: on the precision benchmark it had no right finding on any train set; the key
+    // names it reads ("JWT secret", "signing key") often describe the product being built,
+    // not keys the agent handles.
     severity: 'warning',
+    tags: [UNSCORED_TAG],
     category: 'missing_context',
     title: 'Security-sensitive project missing secret rotation / incident response guidance',
     summary:
@@ -442,6 +451,10 @@ function checkEnvVarList(files: InstructionFile[]): PromptCiIssue | null {
   return {
     id: issueId('missing-env-var-list'),
     severity: 'info',
+    // A hint: on the precision benchmark it had no right finding on any train set; the
+    // capitalised names it counts are often documented where they are used, or are not
+    // environment variables at all (test-output markers such as `UNORDERED_START`).
+    tags: [UNSCORED_TAG],
     category: 'missing_context',
     title: 'Environment variables referenced but no comprehensive list documented',
     summary:

@@ -441,3 +441,52 @@ describe('detectMissingContext — #372', () => {
     );
   });
 });
+
+// ── Precision benchmark: security vocabulary, and two sub-checks as hints ───────
+
+describe('detectMissingContext — precision benchmark', () => {
+  const issues = (content: string) => detectMissingContext([makeFile(content)], 'unknown');
+  const titles = (content: string) => issues(content).map((i) => i.title);
+
+  it('counts sanitization and supply-chain rules as security guidance', () => {
+    for (const content of [
+      '## Review\nFlag unsanitized inputs at system boundaries. Run `pnpm test`.',
+      '## Review\nCheck input sanitization in new handlers. Run `pnpm test`.',
+      '## Dependencies\nInstall scripts are off, which closes the main supply-chain code-execution path. Run `pnpm test`.',
+    ]) {
+      expect(titles(content), content).not.toContain('No security or secret-handling rules found');
+    }
+  });
+
+  it('still reports security guidance missing for words that only look close', () => {
+    for (const content of [
+      '## Data\nThe chain of supply orders is modelled in `orders/`. Run `pnpm test`.',
+      '## Style\nKeep the code sane and readable. Run `pnpm test`.',
+    ]) {
+      expect(titles(content), content).toContain('No security or secret-handling rules found');
+    }
+  });
+
+  it('reports the environment-variable list as an unscored hint', () => {
+    const found = issues('Set DATABASE_URL, REDIS_URL and SESSION_SECRET_KEY before `pnpm test`.').find(
+      (i) => i.title === 'Environment variables referenced but no comprehensive list documented',
+    );
+    expect(found?.tags).toContain('unscored');
+  });
+
+  it('reports the secret-rotation check as an unscored hint', () => {
+    const found = issues('## Auth\nThe JWT secret lives in the deploy environment. Run `pnpm test`.').find(
+      (i) => i.title === 'Security-sensitive project missing secret rotation / incident response guidance',
+    );
+    expect(found?.tags).toContain('unscored');
+    expect(found?.severity).toBe('warning');
+  });
+
+  it('keeps the security-rules finding scored', () => {
+    const found = issues('## Style\nKeep functions small. Run `pnpm test`.').find(
+      (i) => i.title === 'No security or secret-handling rules found',
+    );
+    expect(found).toBeDefined();
+    expect(found?.tags ?? []).not.toContain('unscored');
+  });
+});
