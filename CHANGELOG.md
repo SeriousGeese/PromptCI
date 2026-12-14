@@ -14,6 +14,24 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+## 0.5.4
+
+Scored findings are more often right. Cross-reference checks, which compare what the instructions
+say with the repository's files and were right 13% of the time or less on the held-out precision
+sets, are now unscored hints, and `scan` and `review-diff` set them aside by default (pass
+`--cross-reference-hints` to list them). Two missing-context sub-checks become hints, the secret
+safeguard check needs a secret to protect, and working rules said in other words are recognised.
+Health scores can rise, and a `--fail-on` gate can stop failing.
+
+Also new: skills reached through a link or kept in each tool's own directory are read and judged, a
+hint for oversized skill bodies, a `high` finding for a named credential or `.env` file sent to
+someone else's host, command validity that asks the repository map about `make`, `just`, Cargo and
+Python targets, and findings that keep their fingerprint when their line moves. Read these before
+upgrading: an inline `promptci-ignore` on a security finding needs `until=YYYY-MM-DD` (ignores with
+no date still work in 0.5.x but warn, and stop hiding security findings in 0.6.0), and running
+`--update-baseline` once writes the stable fingerprints. No supported export of `@promptci/core` was
+removed.
+
 - **A skill reached only through a link is read and judged (#533).** Two shapes were never read:
   a linked skill directory (`.claude/skills/release -> ../../team-skills/release`), and a linked
   `SKILL.md` outside the scanner's own patterns (`.agents/skills/`, a plugin's `skills/`). The
