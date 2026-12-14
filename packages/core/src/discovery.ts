@@ -130,6 +130,15 @@ export const NESTED_MEMORY_PATTERNS: readonly string[] = [
 ];
 
 /**
+ * Directory names the nested memory walk ignores at any depth (see
+ * {@link NESTED_MEMORY_IGNORE_GLOBS}, which adds every dot-directory). The walk for nested
+ * skill links (linked-skills.ts, #550) skips the same names.
+ */
+export const NESTED_MEMORY_IGNORE_DIRS: readonly string[] = [
+  'examples', 'fixtures', '__fixtures__', 'testdata', 'test-fixtures', 'vendor', 'third_party', 'skills',
+];
+
+/**
  * Extra ignores for the nested memory walk only, on top of SCAN_IGNORE_DIRS:
  *  - fixture, example and vendored trees, whose memory files are test data or
  *    someone else's project, not this repository's rules (PromptCI's own
@@ -140,9 +149,7 @@ export const NESTED_MEMORY_PATTERNS: readonly string[] = [
  * Applied to this walk only, so nothing an earlier release discovered drops out.
  */
 export const NESTED_MEMORY_IGNORE_GLOBS: readonly string[] = [
-  ...['examples', 'fixtures', '__fixtures__', 'testdata', 'test-fixtures', 'vendor', 'third_party', 'skills'].map(
-    (d) => `**/${d}/**`,
-  ),
+  ...NESTED_MEMORY_IGNORE_DIRS.map((d) => `**/${d}/**`),
   '**/.*/**',
 ];
 

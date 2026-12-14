@@ -675,6 +675,20 @@ export async function buildRepoContext(input: ScanInput): Promise<RepoContext> {
     const text = heldNames.has(link.path) ? undefined : textOf.get(link.source);
     if (text) linkNames.push({ ...text, path: path.resolve(repoRoot, link.path), relativePath: link.path, realRelativePath: link.source });
   }
+  // #550: a link at a nested skill location (`pkg/.claude/skills/x`) is counted the same way,
+  // in the listing of an agent working inside `pkg`. When the scan does not hold its text (the
+  // link leads to a file no check reads), the text is read here for its description only: it
+  // goes to the load model's listing and to no detector, so a nested linked skill is never judged.
+  for (const link of aiConfig.nestedSkillLinks ?? []) {
+    if (heldNames.has(link.path)) continue;
+    let text = textOf.get(link.source);
+    if (!text) {
+      text = readSkillFile(tree, link.path, path.resolve(repoRoot, link.path));
+      if (!text) continue;
+      textOf.set(link.source, text);
+    }
+    linkNames.push({ ...text, path: path.resolve(repoRoot, link.path), relativePath: link.path, realRelativePath: link.source });
+  }
   const listed = [...held, ...linkNames];
   // Which files each agent holds in context (#270): built once, shared by every detector. Imports are
   // followed only from files some agent loads on every turn (#319): a README or another tool's rule file

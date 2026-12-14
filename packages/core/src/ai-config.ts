@@ -23,7 +23,7 @@ import { RepoTree } from './repo-tree.js';
 import { hasExactCase } from './exact-case.js';
 import { createGitSymlinkOracle, readLinkStub } from './git-symlinks.js';
 import type { GitSymlinkOracle } from './git-symlinks.js';
-import { discoverLinkedSkills, discoverSkillLinks } from './linked-skills.js';
+import { discoverLinkedSkills, discoverNestedSkillLinks, discoverSkillLinks } from './linked-skills.js';
 import type { LinkedSkill } from './linked-skills.js';
 import type { PromptCiIssue, ScanInput } from './types.js';
 import { lineStableFingerprints } from './baseline.js';
@@ -198,6 +198,13 @@ export type AiConfigFiles = {
    * listing of each agent that reaches it by a link. Optional (see `allSkills`).
    */
   skillLinks?: LinkedSkill[];
+  /**
+   * #550: every skill link at a skill location below the root (`pkg/.claude/skills/x`,
+   * `pkg/.agents/skills/x`). For the load model only, which counts each in the listing of an
+   * agent working inside `pkg`: none is judged, and none is in `linkedSkills` or `skillLinks`.
+   * Optional (see `allSkills`).
+   */
+  nestedSkillLinks?: LinkedSkill[];
   /**
    * Subagent definitions: `.claude/agents/**\/*.md`. No check reads this list since #520: the
    * subagents check judges the scan's files of type `agent` (`RepoContext.onDemandFiles`). Kept
@@ -426,6 +433,8 @@ export function discoverAiConfigFiles(
   const linkPolicy = { include, exclude: policy.exclude ?? [] };
   const skillLinks = discoverSkillLinks(tree, linkPolicy);
   const linkedSkills = discoverLinkedSkills(tree, allSkills, linkPolicy, skillLinks);
+  // #550: counted by the load model, never judged, so not among the links above.
+  const nestedSkillLinks = discoverNestedSkillLinks(tree, linkPolicy);
   const bundled = discoverSkillFiles(
     repoRoot,
     [...allSkills, ...linkedSkills.map((skill) => `${skill.bundleDir || '.'}/SKILL.md`)],
@@ -436,6 +445,7 @@ export function discoverAiConfigFiles(
     allSkills,
     ...(linkedSkills.length > 0 ? { linkedSkills } : {}),
     ...(skillLinks.length > 0 ? { skillLinks } : {}),
+    ...(nestedSkillLinks.length > 0 ? { nestedSkillLinks } : {}),
     skillFiles: bundled.files,
     skillFilesOverCap: bundled.overCap,
     skillBundleSkips: bundled.skips,
