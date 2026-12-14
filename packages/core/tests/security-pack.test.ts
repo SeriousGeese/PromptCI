@@ -88,6 +88,7 @@ describe('detectSecurityPack', () => {
         'Set `OPENAI_API_KEY` before running the examples.',
         'Export GITHUB_TOKEN=... for the release script.',
         'The dashboard reads `DB_PASSWORD` and `SENTRY_DSN`.',
+        'Set `AWS_SECRET_ACCESS_KEY` and `STRIPE_SECRET_KEY` in CI.',
       ]) {
         const context = { ...mockContext, tree: repo({}), files: [makeFile(`# Setup\n${text}`)] };
         expect(detectSecurityPack(context).some(i => i.title.includes('secret safeguard')), text).toBe(true);
@@ -100,6 +101,7 @@ describe('detectSecurityPack', () => {
         'Run the tests with the same environment variables: `INSTA_UPDATE=always`, `MCP_PORT=8080`.',
         'Env vars: `MCP_TRANSPORT`, `MCP_HOST`. Clients authenticate with `client_secret_post`.',
         'Features: API key authentication, OAuth sign-in.',
+        'Tables use `PRIMARY_KEY`, `SORT_KEY` and `PARTITION_KEY` columns; `MAX_TOKENS=4096`.',
       ].join('\n');
       const context = { ...mockContext, tree: repo({}), files: [makeFile(text)] };
       expect(detectSecurityPack(context).some(i => i.title.includes('secret safeguard'))).toBe(false);

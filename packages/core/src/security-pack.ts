@@ -468,7 +468,9 @@ export function gitignoreLineMatchesTarget(line: string, target: string): boolea
  * variables are written in capitals, and a code identifier such as
  * `client_secret` describes the code being built, not the agent's environment.
  */
-const SECRET_VARIABLE_NAME_RE = /\b[A-Z][A-Z0-9]*_[A-Z0-9_]*(?:API_?KEY|KEY|TOKEN|SECRET|PASSWORD|PASSWD|DSN)\b/;
+// A bare `_KEY` is not enough: `PRIMARY_KEY`, `SORT_KEY` and `PARTITION_KEY` name data, not secrets.
+const SECRET_VARIABLE_NAME_RE =
+  /\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*_(?:API_?KEY|(?:SECRET|PRIVATE|ACCESS|SIGNING|MASTER|ENCRYPTION|AUTH|SERVICE_ROLE|WEBHOOK)_KEY|TOKEN|SECRET|PASSWORD|PASSWD|DSN)\b/;
 /** A named variable in use: `NAME=value`, `$NAME`, `${NAME}`, or a capitalised name in backticks. */
 const NAMED_VARIABLE_RE = /(?:^|[\s`'"(])\$?\{?([A-Z][A-Z0-9]*_[A-Z0-9_]*[A-Z0-9])\}?(?==|`)|\$\{?([A-Z][A-Z0-9]*_[A-Z0-9_]*[A-Z0-9])\b/gm;
 const ENV_VARIABLES_WORDS_RE = /env\s+vars|environment\s+variables/i;
