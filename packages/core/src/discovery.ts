@@ -133,9 +133,16 @@ export const NESTED_MEMORY_PATTERNS: readonly string[] = [
  * Directory names the nested memory walk ignores at any depth (see
  * {@link NESTED_MEMORY_IGNORE_GLOBS}, which adds every dot-directory). The walk for nested
  * skill locations (linked-skills.ts, #550, #551) skips the same names.
+ *
+ * #558: `templates` and `template` are scaffolding. A memory file there
+ * (`src/cli/templates/AGENTS.md`) is copied into a project the tool generates and written
+ * for that project, so it is not on the load chain of this repository's own sessions. The
+ * match is the whole directory name, as for the others: `email-templates/` or
+ * `template-engine/` is walked as before.
  */
 export const NESTED_MEMORY_IGNORE_DIRS: readonly string[] = [
   'examples', 'fixtures', '__fixtures__', 'testdata', 'test-fixtures', 'vendor', 'third_party', 'skills',
+  'templates', 'template',
 ];
 
 /**
@@ -143,6 +150,8 @@ export const NESTED_MEMORY_IGNORE_DIRS: readonly string[] = [
  *  - fixture, example and vendored trees, whose memory files are test data or
  *    someone else's project, not this repository's rules (PromptCI's own
  *    `examples/` holds over a hundred fixture CLAUDE.md/AGENTS.md files);
+ *  - scaffolding templates, whose memory files are shipped to generated projects
+ *    and never loaded with this repository's own (#558);
  *  - skill bundles, which ai_config discovery owns as on-demand files;
  *  - dot-directories, whose files the anchored default patterns already cover
  *    with their own types (`.claude/CLAUDE.md`, `.junie/AGENTS.md`).
