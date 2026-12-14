@@ -109,6 +109,62 @@ describe('promptci doctor CLI command', () => {
     expect(stdoutOutput).not.toContain('Editor support');
   });
 
+  describe('VS Code schema trust hint (#465)', () => {
+    const SETTING = '"json.schemaDownload.trustedDomains": { "https://promptci.seriousgeese.dev/": true }';
+    const OURS = 'https://promptci.seriousgeese.dev/schemas/0.5.3/config.schema.json';
+
+    async function doctorOutput(config: object | null, vscodeSettings?: string): Promise<string> {
+      Object.defineProperty(process, 'versions', { value: { node: '22.12.0' }, configurable: true });
+      await fs.writeFile(path.join(tmpDir, '.gitignore'), '.promptci/\n', 'utf-8');
+      if (config) {
+        await fs.mkdir(path.join(tmpDir, '.promptci'), { recursive: true });
+        await fs.writeFile(path.join(tmpDir, '.promptci', 'config.json'), JSON.stringify(config), 'utf-8');
+      }
+      if (vscodeSettings !== undefined) {
+        await fs.mkdir(path.join(tmpDir, '.vscode'), { recursive: true });
+        await fs.writeFile(path.join(tmpDir, '.vscode', 'settings.json'), vscodeSettings, 'utf-8');
+      }
+      await runDoctor({ scanPath: tmpDir });
+      expect(stdoutOutput).toContain('Diagnostics passed: Local setup is healthy!');
+      return stdoutOutput;
+    }
+
+    it('prints the setting for a config that uses our schema address', async () => {
+      expect(await doctorOutput({ $schema: OURS })).toContain(SETTING);
+    });
+
+    it('prints the setting beside the suggestion to add $schema', async () => {
+      const output = await doctorOutput({ projectType: 'typescript' });
+      expect(output).toContain('Editor support');
+      expect(output).toContain(SETTING);
+    });
+
+    it('is silent with no config, and for a schema from somewhere else', async () => {
+      expect(await doctorOutput(null)).not.toContain('VS Code');
+      expect(await doctorOutput({ $schema: './config.schema.json' })).not.toContain('VS Code');
+    });
+
+    it('is silent when .vscode/settings.json, comments included, trusts the address', async () => {
+      const output = await doctorOutput({ $schema: OURS }, `{\n  // schemas\n  ${SETTING},\n}\n`);
+      expect(output).not.toContain('VS Code');
+    });
+
+    it('still prints when the only entry is commented out, and not when a live one follows it', async () => {
+      expect(await doctorOutput({ $schema: OURS }, `{\n  // ${SETTING}\n}\n`)).toContain(SETTING);
+      stdoutOutput = '';
+      expect(await doctorOutput({ $schema: OURS }, `{\n  // ${SETTING}\n  ${SETTING}\n}\n`)).not.toContain('VS Code');
+    });
+
+    it.each([
+      ['a list, which VS Code ignores', '["https://promptci.seriousgeese.dev/"]'],
+      ['false', '{ "https://promptci.seriousgeese.dev/": false }'],
+      ['another address', '{ "https://example.com/": true }'],
+    ])('still prints when the setting is %s', async (_label, value) => {
+      const output = await doctorOutput({ $schema: OURS }, `{ "json.schemaDownload.trustedDomains": ${value} }`);
+      expect(output).toContain(SETTING);
+    });
+  });
+
   it('doctor performs no network requests', async () => {
     Object.defineProperty(process, 'versions', {
       value: { node: '22.12.0' },

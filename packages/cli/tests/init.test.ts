@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -47,6 +47,36 @@ describe('runInit', () => {
     const raw = await fs.readFile(configPath, 'utf-8');
     const config = JSON.parse(raw) as Record<string, unknown>;
     expect(config.severityThreshold).toBe('critical');
+  });
+
+  describe('VS Code schema trust hint (#465)', () => {
+    const SETTING = '"json.schemaDownload.trustedDomains": { "https://promptci.seriousgeese.dev/": true }';
+
+    async function initOutput(options: Parameters<typeof runInit>[1]): Promise<string> {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+      try {
+        await runInit(tmpDir, options);
+        return log.mock.calls.map((call) => call.join(' ')).join('\n');
+      } finally {
+        log.mockRestore();
+      }
+    }
+
+    it.each([
+      ['non-interactive', { interactive: false }],
+      ['interactive', { interactive: true, answers: ['y', 'n'] }],
+    ])('prints the setting once when it creates a config (%s), and not on a second run', async (_mode, options) => {
+      expect((await initOutput(options)).split(SETTING)).toHaveLength(2);
+      expect(await initOutput(options)).not.toContain('VS Code');
+    });
+
+    it('is silent when .vscode/settings.json already trusts the address', async () => {
+      await fs.mkdir(path.join(tmpDir, '.vscode'));
+      await fs.writeFile(path.join(tmpDir, '.vscode', 'settings.json'), `{ ${SETTING} }`, 'utf-8');
+      const output = await initOutput({ interactive: false });
+      expect(output).toContain('Created');
+      expect(output).not.toContain('VS Code');
+    });
   });
 
   it('detects Rust project and confirms in interactive mode', async () => {
