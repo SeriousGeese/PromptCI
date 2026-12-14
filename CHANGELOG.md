@@ -26,11 +26,30 @@ Health scores can rise, and a `--fail-on` gate can stop failing.
 Also new: skills reached through a link or kept in each tool's own directory are read and judged, a
 hint for oversized skill bodies, a `high` finding for a named credential or `.env` file sent to
 someone else's host, command validity that asks the repository map about `make`, `just`, Cargo and
-Python targets, and findings that keep their fingerprint when their line moves. Read these before
-upgrading: an inline `promptci-ignore` on a security finding needs `until=YYYY-MM-DD` (ignores with
-no date still work in 0.5.x but warn, and stop hiding security findings in 0.6.0), and running
-`--update-baseline` once writes the stable fingerprints. No supported export of `@promptci/core` was
-removed.
+Python targets, dead references that skip files a rule says to create, and findings that keep their
+fingerprint when their line moves. Read these before upgrading: an inline `promptci-ignore` on a
+security finding needs `until=YYYY-MM-DD` (ignores with no date still work in 0.5.x but warn, and
+stop hiding security findings in 0.6.0), and running `--update-baseline` once writes the stable
+fingerprints. No supported export of `@promptci/core` was removed.
+
+- **Dead references skip more paths the text says are not here (#436).** "Broken file reference"
+  and "Skill references a bundled file that does not exist" already skipped a path the text
+  describes as output, as another repository's file or as a config location. They now also skip:
+  - a file a rule tells the reader to create, or not to create: "Create
+    `docs/releases/next.md` following the style guide", "Do not create flat provider files such as
+    `src/stream/openai.ts`". The sentence has to be a rule whose verb is create, scaffold or
+    generate, with the path as what is made, so "Create a branch, then update `docs/steps.md`" is
+    still checked;
+  - a path the text says is missing: "not `docs/CHANGELOG.md` (doesn't exist)", "`../cli.md` would
+    point at nothing";
+  - a path in a sentence labelled "Example:" or "Examples:", unless another path in that sentence
+    exists, and a file the text imagines ("A `scripts/rotate_report.py` script would be helpful");
+  - build output with a destination: "bundled into one minified `extension.js`";
+  - an explicit `./tool.json` within three lines of a home-directory path of the same name
+    (`~/.config/tool/tool.json`).
+
+  The change only removes findings. On the benchmark's train sets it removes 17 (2 dead references
+  labelled wrong and 15 skill references not yet labelled) and no finding labelled right.
 
 - **A skill reached only through a link is read and judged (#533).** Two shapes were never read:
   a linked skill directory (`.claude/skills/release -> ../../team-skills/release`), and a linked
