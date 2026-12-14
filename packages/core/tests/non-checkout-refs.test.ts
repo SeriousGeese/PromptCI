@@ -1,7 +1,8 @@
 /**
  * #436: paths the text says are not part of this checkout (output, another
  * repository's or an installed package's files, paths inside an archive or a
- * run-time folder, config locations a tool reads) are not broken references.
+ * run-time folder, config locations a tool reads, files to be created, paths
+ * said to be missing, examples of the form) are not broken references.
  * Each shape is paired with a near miss that must still be reported.
  */
 
@@ -109,6 +110,77 @@ describe('notInCheckoutReader (#436)', () => {
     // `<package>` is not a run-time placeholder.
     expect(read(7, 'src/x.ts')).toBeUndefined();
   });
+
+  it('reads a file a rule says to create, or not to create, but not a path the rule only mentions', () => {
+    const text = [
+      'Create `docs/releases/vX.Y.0.mdx` following the style guide.',
+      'Do not create flat provider files such as `src/stream-text/openai.ts`.',
+      'Create a branch, then update `docs/release-steps.md`.',
+      'Do not create new files in `src/legacy/`.',
+      'Read `docs/a.md` and create a summary such as `docs/b.md`.',
+      'The tool can create `docs/c.md`.',
+    ].join('\n');
+    const read = notInCheckoutReader(text);
+    expect(read(1, 'docs/releases/vX.Y.0.mdx')?.reason).toBe('to-be-created');
+    expect(read(2, 'src/stream-text/openai.ts')?.reason).toBe('to-be-created');
+    expect(read(3, 'docs/release-steps.md')).toBeUndefined();
+    expect(read(4, 'src/legacy/')).toBeUndefined();
+    // "such as" names an instance only for a rule against creating.
+    expect(read(5, 'docs/a.md')).toBeUndefined();
+    expect(read(5, 'docs/b.md')).toBeUndefined();
+    // A description of what a tool can do is not a rule to create.
+    expect(read(6, 'docs/c.md')).toBeUndefined();
+  });
+
+  it('reads a path the text says is missing', () => {
+    const text = [
+      "The changelog is at the root, not `apps/vscode/CHANGELOG.md` (doesn't exist).",
+      'A relative link resolves elsewhere, so `../cli.md` would point at nothing on GitHub.',
+      'Check that `docs/checklist.md` exists before releasing.',
+      '`docs/guide.md` would help here.',
+      'The older guide at `docs/old-guide.md` no longer exists.',
+    ].join('\n');
+    const read = notInCheckoutReader(text);
+    expect(read(1, 'apps/vscode/CHANGELOG.md')?.reason).toBe('stated-absent');
+    expect(read(2, '../cli.md')?.reason).toBe('stated-absent');
+    expect(read(3, 'docs/checklist.md')).toBeUndefined();
+    expect(read(4, 'docs/guide.md')).toBeUndefined();
+    // A file that went away: the mention is the stale reference.
+    expect(read(5, 'docs/old-guide.md')).toBeUndefined();
+  });
+
+  it('reads labelled examples and imagined files as illustrations, but keeps a list with a real file', () => {
+    const text = [
+      '- **Examples**: `references/finance.md` for schemas, `references/mnda.md` for the NDA',
+      '- A `scripts/rotate_pdf.py` script would be helpful to store in the skill.',
+      '- A `scripts/summary.py` script is required for the last step.',
+      '- Note: see `references/real.md` for details.',
+    ].join('\n');
+    const read = notInCheckoutReader(text);
+    expect(notInCheckoutReason(read, 1, 'references/finance.md', nothingExists)).toBe('illustrative');
+    const mndaExists = (p: string): boolean => p === 'references/mnda.md';
+    expect(notInCheckoutReason(read, 1, 'references/finance.md', mndaExists)).toBeUndefined();
+    expect(read(2, 'scripts/rotate_pdf.py')?.reason).toBe('illustrative');
+    expect(read(3, 'scripts/summary.py')).toBeUndefined();
+    expect(read(4, 'references/real.md')).toBeUndefined();
+  });
+
+  it('reads build output with a destination and an explicit ./ config path beside its home twin', () => {
+    const text = [
+      '| `dist/` | Entire extension bundled into one minified `extension.js` |',
+      'The bundle is described in `docs/bundling.md`, compiled from several sources.',
+      '| user | `~/.config/opencode/opencode.json` |',
+      '| project | `./opencode.json` |',
+      'Settings are read from `./settings.json`.',
+    ].join('\n');
+    const read = notInCheckoutReader(text);
+    expect(notInCheckoutReason(read, 1, 'extension.js', nothingExists)).toBe('output');
+    expect(read(2, 'docs/bundling.md')).toBeUndefined();
+    expect(read(4, './opencode.json')?.reason).toBe('config-location');
+    // Without `./` the name is an ordinary reference; without a home twin so is `./settings.json`.
+    expect(read(4, 'opencode.json')).toBeUndefined();
+    expect(read(5, './settings.json')).toBeUndefined();
+  });
 });
 
 describe('fixture-non-checkout-refs and its clean twin (#436)', () => {
@@ -122,11 +194,18 @@ describe('fixture-non-checkout-refs and its clean twin (#436)', () => {
         '.tool/hooks.json',
         'scripts/run_report.py',
         'scripts/foo.py',
+        'docs/release-steps.md',
+        'docs/module-index.md',
+        'docs/checklist.md',
+        'docs/bundling.md',
+        'scripts/second.py',
+        'scripts/summary.py',
+        './report-settings.json',
       ]),
     );
   });
 
-  it('reports nothing for output, other-repository, installed, archive, run-time and config-location paths', async () => {
+  it('reports nothing for output, other-repository, installed, archive, run-time, config-location, to-be-created, stated-absent and illustrative paths', async () => {
     expect(deadRefs((await scan({ repoPath: CLEAN })).issues as Issue[])).toEqual([]);
   });
 });

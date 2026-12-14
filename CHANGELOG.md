@@ -14,6 +14,25 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Dead references skip more paths the text says are not here (#436).** "Broken file reference"
+  and "Skill references a bundled file that does not exist" already skipped a path the text
+  describes as output, as another repository's file or as a config location. They now also skip:
+  - a file a rule tells the reader to create, or not to create: "Create
+    `docs/releases/next.md` following the style guide", "Do not create flat provider files such as
+    `src/stream/openai.ts`". The sentence has to be a rule whose verb is create, scaffold or
+    generate, with the path as what is made, so "Create a branch, then update `docs/steps.md`" is
+    still checked;
+  - a path the text says is missing: "not `docs/CHANGELOG.md` (doesn't exist)", "`../cli.md` would
+    point at nothing";
+  - a path in a sentence labelled "Example:" or "Examples:", unless another path in that sentence
+    exists, and a file the text imagines ("A `scripts/rotate_report.py` script would be helpful");
+  - build output with a destination: "bundled into one minified `extension.js`";
+  - an explicit `./tool.json` within three lines of a home-directory path of the same name
+    (`~/.config/tool/tool.json`).
+
+  The change only removes findings. On the benchmark's train sets it removes 17 (2 dead references
+  labelled wrong and 15 skill references not yet labelled) and no finding labelled right.
+
 - **A skill reached only through a link is read and judged (#533).** Two shapes were never read:
   a linked skill directory (`.claude/skills/release -> ../../team-skills/release`), and a linked
   `SKILL.md` outside the scanner's own patterns (`.agents/skills/`, a plugin's `skills/`). The
