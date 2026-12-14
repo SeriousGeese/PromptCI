@@ -29,6 +29,20 @@ into the GitHub release notes when you publish, then move them under that versio
   keeps a `requirements.txt` or another of these markers is now typed by that marker: set
   `projectType` in `.promptci/config.json` to override.
 
+- **A variable named `env` used with `|` or `>` is not read as the shell's environment dump
+  (#573).** `skill-supply-chain-credential-exfil` read `env |`, `env >` and their `printenv`
+  forms as the shell commands in every bundled script, so a Python line such as
+  `return env | dict.fromkeys(("TEMP", "TMP"), work)` (a dict union on a variable named `env`)
+  counted as a possible bulk environment read when the file also made a network call. In a
+  Python, JavaScript or Ruby script that reading is now dropped where `env` is an operand of an
+  expression: outside any quotes on its line and right after `return` or `yield`, a spaced
+  assignment, a comma, an opening square bracket or the parenthesis of a call. This only removes
+  findings. The finding stays inside a string or backticks, at the start of a line (a line of a
+  multi-line string or heredoc), after anything a shell accepts before a command (`&&`, `;`,
+  `if`, `$(`, `VAR= `), in shell scripts and in every other language. `os.environ.items()`,
+  `json.dumps(dict(os.environ))`, `JSON.stringify(process.env)` and `ENV.to_h` are read as
+  before.
+
 - **A skill script's own literals and its own `fetch` function are read as written (#559).** Two
   skill supply-chain readings were added, each of which only removes findings. A shell function
   that evaluates one of its own arguments (`check() { if eval "$2"; … }`) is not reported as
