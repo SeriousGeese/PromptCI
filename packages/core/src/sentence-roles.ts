@@ -242,17 +242,46 @@ const AFTER_OBJECT = new Set([
   'through', 'via', 'per', 'across', 'behind', 'inside', 'outside', 'between', 'against', 'near', 'above',
   'below', 'without', 'within', 'alongside', 'together', 'when', 'whenever', 'if', 'unless', 'until', 'before',
   'after', 'while', 'where', 'that', 'instead', 'rather', 'first', 'only', 'next', 'beside',
+  // #446: more words no finite verb's object starts with. "Ignore pre-release tags such as ...",
+  // "Replace example names like ...", "Push follow-up commits so reviews stay valid", "Fix models not
+  // respecting ...", "Resolve review threads yourself", "Use Redis queues everywhere".
+  'such', 'like', 'around', 'so', 'not', 'yourself', 'yourselves',
+  'here', 'there', 'everywhere', 'anywhere', 'elsewhere', 'wherever',
 ]);
+
+/**
+ * An adverb of manner by its shape: an adjective of four letters or more plus -ly ("carefully",
+ * "sparingly", "exactly"). "Apply", "reply" and "supply" are verbs, and "daily" or "early" are too
+ * short a stem; an adjective in -ly on a longer stem ("weekly", "friendly") is still read as one.
+ */
+function mannerAdverb(word: string): boolean {
+  return /^[a-z]{4,}ly$/.test(word) && !IMPERATIVE_VERBS.has(word);
+}
+
+/**
+ * Whether `following`, the word after a plural noun that is also a verb form ("queues", "tests",
+ * "checks"), shows the noun is the object of the imperative `verb` (#446): a word of
+ * {@link AFTER_OBJECT}, an adverb of manner ("Add debug prints liberally", against "Type metadata
+ * records a label"), or the complement of a verb that takes one ("Keep UI labels concise").
+ */
+function followsObject(verb: string, following: string): boolean {
+  return (
+    AFTER_OBJECT.has(following) ||
+    mannerAdverb(following) ||
+    (OBJECT_COMPLEMENT_VERBS.has(verb) && OBJECT_ADJECTIVES.has(following))
+  );
+}
 
 /**
  * Whether `word`, the word after `next`, is the finite verb of a noun subject ("Test files live in
  * tests/", "Quote stripping uses the helper"), not the noun the imperative acts on ("Merge pull
- * requests with ...", "Include code comments."). `following` is the word after it, or ''.
+ * requests with ...", "Include code comments."). `verb` is the sentence's first verb and `following`
+ * the word after `word`, or ''.
  */
-function isSubjectsVerb(next: string, word: string, following: string): boolean {
+function isSubjectsVerb(verb: string, next: string, word: string, following: string): boolean {
   if (BASE_FINITE.has(word)) return /[^s]s$/.test(next) || IRREGULAR_PLURALS.has(next);
   if (FINITE_PLURAL_NOUNS.has(word) || (!FINITE_AFTER_SUBJECT.has(word) && !SELDOM_NOUNS.has(word) && thirdPerson(word, true))) {
-    return following !== '' && /^[\p{L}\p{N}`"]/u.test(following) && !AFTER_OBJECT.has(following);
+    return following !== '' && /^[\p{L}\p{N}`"]/u.test(following) && !followsObject(verb, following);
   }
   return FINITE_AFTER_SUBJECT.has(word) || SELDOM_NOUNS.has(word);
 }
@@ -587,7 +616,7 @@ function readClause(text: string, s: Sentence, offset: number, later = false): C
       // default imports".
       (next && !causative && !OBJECT_ADJECTIVES.has(next) && !OBJECT_STARTERS.has(next) && !nextRaw.startsWith('`') &&
         !/[^e]ed$/.test(next) && !NOUN_MODIFIERS.has(next) &&
-        isSubjectsVerb(next, afterNext, lower[i + 3] ?? '')) ||
+        isSubjectsVerb(verb, next, afterNext, lower[i + 3] ?? '')) ||
       // "Lint does not enforce it", "Stop remains resumable": next itself is a finite verb. One in
       // base form is not, after a singular noun: "Search live GitHub".
       (FINITE_AFTER_SUBJECT.has(next) && !BASE_FINITE.has(next)) ||

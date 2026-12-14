@@ -205,6 +205,25 @@ describe('sentence roles: review regressions', () => {
     expect(role('[Install guide](docs/install.md)')).toBe('reference');
   });
 
+  // #446: a paragraph wrapped over thousands of lines with no terminal punctuation is one sentence.
+  it('stays fast on a long wrapped paragraph without punctuation', () => {
+    const lines = Array.from({ length: 20_000 }, (_, i) => `always use tool${i} and never use yarn${i}`);
+    const text = lines.join('\n') + '\n';
+    const t = performance.now();
+    const { sentences } = sentenceRoles(text);
+    expect(performance.now() - t).toBeLessThan(3000);
+    expect(sentences).toHaveLength(1);
+    expect(sentences[0]!.endLine - sentences[0]!.startLine).toBe(lines.length - 1);
+  });
+
+  it('stays fast on thousands of wrapped paragraphs without punctuation', () => {
+    const paragraph = Array.from({ length: 20 }, (_, i) => `use tool${i} for the queues everywhere and`).join('\n');
+    const text = Array.from({ length: 2_000 }, () => paragraph).join('\n\n') + '\n';
+    const t = performance.now();
+    expect(sentenceRoles(text).sentences).toHaveLength(2_000);
+    expect(performance.now() - t).toBeLessThan(3000);
+  });
+
   it('stays fast on a long sentence of clause breaks', () => {
     const text = 'The thing is here; '.repeat(20_000) + '\n';
     const t = performance.now();
@@ -224,5 +243,55 @@ describe('sentence roles: a modifier before a plural object (#412 competing-tech
     for (const t of ['Test files live in tests/.', 'Build scripts generate the bundle.', 'Use cases include parsing.']) {
       expect(role(t), t).toBe('description');
     }
+  });
+});
+
+describe('sentence roles: a plural object that is also a verb form (#446)', () => {
+  it.each([
+    'Use Redis.',
+    'Use Redis queues.',
+    'Always use Redis queues.',
+    'Use Redis queues everywhere.',
+    'Use Redis queues here, not Kafka topics.',
+    'Use Redis queues exclusively.',
+    'Use snapshot tests sparingly.',
+    'Add debug prints liberally.',
+    'Document schema changes thoroughly.',
+    'Review confirmation prompts carefully before allowing a tool to run.',
+    'Ignore pre-release tags such as `v2.0.0b7`.',
+    'Replace example names like `Example` with real ones.',
+    'Push follow-up commits so earlier reviews stay valid.',
+    'Resolve review threads yourself.',
+    'Keep UI labels concise and consistent.',
+    'Keep data-table queries narrow.',
+  ])('reads "%s" as a positive directive', (text) => {
+    expect(role(text)).toBe('directive');
+    expect(polarity(text)).toBe('do');
+  });
+
+  it('keeps the verb and the object', () => {
+    const d = first('Use Redis queues everywhere.').directive!;
+    expect(d.verb).toBe('use');
+    expect(d.object).toBe('redis queues everywhere');
+  });
+
+  it.each([
+    // The subject does not open with a verb at all.
+    'Redis queues use streams.',
+    'Redis queues use streams everywhere.',
+    // A noun subject that opens with a word that is also a verb, then its finite verb and an object.
+    'Type metadata records a label for each queue.',
+    'Test location mirrors source.',
+    'Model catalog requests return one fake model for each provider.',
+    'Name lookup preserves the narrowed value.',
+    'Add mode prints a summary of every job.',
+    'Plan mode enforces strict safety policies.',
+    'Default dispatch delivers the event at its stream position.',
+    // An adjective complement is read only after a verb that takes one.
+    'Plan mode provides clear errors.',
+    // "Apply" and "supply" are verbs, not adverbs in -ly.
+    'Build cache updates apply the new manifest.',
+  ])('still reads "%s" as a description', (text) => {
+    expect(role(text)).toBe('description');
   });
 });
