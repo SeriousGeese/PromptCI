@@ -12,6 +12,8 @@ import { describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
 import { earlierStepDirectives, lineStructure } from '../src/command-context.js';
 import type { StepDirective } from '../src/command-context.js';
+import { earlierCd, resolveCwd, splitOnAmpersand } from '../src/dir-context.js';
+import type { LineStructure } from '../src/command-context.js';
 import { makeTempRepo, writeFile } from './ai-config-helpers.js';
 
 const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples');
@@ -163,6 +165,66 @@ describe('earlier steps against a repository (#411)', () => {
       expect(after?.id).toBe(before?.id);
     } finally {
       fs.rmSync(repo, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('the cd of the earlier lines of a block, carried forward (#535)', () => {
+  /** What `earlierCd` did before #535: read every earlier line of the block for each line asked about. */
+  function reread(s: LineStructure, line: number): { any: boolean; dir: string | null } {
+    const open = s.opener.get(line);
+    let dir: string | null = '.';
+    let any = false;
+    if (open === undefined) return { any, dir };
+    for (let n = open + 1; n < line; n++) {
+      const text = (s.lines[n - 1] ?? '').trim().replace(/^\$\s*/, '');
+      if (!text || text.startsWith('#')) continue;
+      for (const segment of splitOnAmpersand(text)) {
+        const change = /^(?:cd|pushd)\s+(.+)$/.exec(segment);
+        if (change) {
+          any = true;
+          dir = resolveCwd(dir, change[1]!.trim());
+        } else if (/^(?:cd|pushd|popd)$/.test(segment) || segment.startsWith('popd ')) {
+          any = true;
+          dir = null;
+        }
+      }
+    }
+    return { any, dir };
+  }
+
+  const FENCE = '\u0060'.repeat(3);
+  const POOL = [
+    'cd a/b && pnpm test',
+    '$ cd ..',
+    'cd ../..',
+    'pushd docs; npm run build',
+    'popd',
+    'cd',
+    'cd $HOME',
+    '(cd site && npm run dev)',
+    '# cd nowhere',
+    '',
+    'pnpm lint',
+    'cd "pkg"',
+    'cd - || true',
+    'Prose between the blocks.',
+    FENCE,
+    FENCE + 'bash',
+  ];
+
+  it('answers every line as rereading the block does, asked in any order and more than once', () => {
+    let seed = 0x535;
+    const next = (): number => (seed = (seed * 1103515245 + 12345) & 0x7fffffff);
+    for (let run = 0; run < 200; run++) {
+      const lines = Array.from({ length: 1 + (next() % 40) }, () => POOL[next() % POOL.length]!);
+      const s = lineStructure(lines.join(next() % 2 ? '\n' : '\r\n'));
+      const asked = [
+        ...s.lines.map((_, i) => i + 1),
+        ...Array.from({ length: 60 }, () => 1 + (next() % (s.lines.length + 2))),
+        ...s.lines.map((_, i) => s.lines.length - i),
+      ];
+      for (const line of asked) expect(earlierCd(s, line), JSON.stringify([lines, line])).toEqual(reread(s, line));
     }
   });
 });
