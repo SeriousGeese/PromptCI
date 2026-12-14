@@ -1002,7 +1002,9 @@ not treat as instruction files:
   it reaches, so a `README.md` imported only by such a file has its own imports counted too.
 - **Skill and command descriptions the agent lists** so it knows what it can invoke:
   - Claude Code lists `.claude/skills` and `.claude/commands`, each entry capped at 1,536
-    characters.
+    characters. The whole Claude Code listing is capped at 8,000 characters, its documented
+    budget when the model's context window is unknown (otherwise 1% of the window), past which
+    it drops descriptions.
   - Gemini CLI lists `.gemini/skills` and `.agents/skills`, each description counted in full.
   - Codex lists `.agents/skills`. The whole Codex listing is capped at 8,000 characters, its
     default budget when the model's context window is unknown. Codex documents no cap per entry,

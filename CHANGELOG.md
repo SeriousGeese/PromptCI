@@ -14,6 +14,21 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Claude Code's skill listing counts up to its documented budget (#548).** Claude Code caps
+  its whole skill listing, not only each entry. Its skills page: "The listing always contains
+  every skill name, but if you have many skills, Claude Code drops some descriptions to fit the
+  listing's character budget", and its environment variables page: "The budget scales
+  dynamically at 1% of the context window, with a fallback of 8,000 characters." The load model
+  applied only the 1,536-character cap per entry, so a repository with many skills had a Claude
+  Code context that was too large. A Claude Code context now counts at most 8,000 characters
+  (2,000 tokens) of skill and command descriptions, as Codex's already did. A scan does not know
+  the model, so 8,000 is the documented fallback: a session with a larger context window keeps
+  more, and the figure may be low, never high. Which descriptions are dropped depends on which
+  skills are invoked least, which a scan cannot see, so the sum is capped and no skill is named.
+  Names are still not counted. No finding id changed and no check judges anything new; the
+  figures that can move, only downward, are `effectiveContext` (`listingTokens`,
+  `estimatedTokens`, `tokensPerTurn`) and the sizes the context-size check compares with its
+  budgets. New internal export `CLAUDE_SKILL_LISTING_MAX_CHARS` (load-model.ts).
 - **Context size counts a skill an agent lists through a link (#545).** A link to a skill that
   is already judged (`.claude/skills/release -> ../../.agents/skills/release`, the common case)
   adds no finding, and until now it added nothing to the size of the skill listing either. An

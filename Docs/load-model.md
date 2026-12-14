@@ -115,7 +115,7 @@ text.
 
 | Agent | Loads every turn | Lazily | Limits | Source |
 | --- | --- | --- | --- | --- |
-| Claude Code | `CLAUDE.md`, `.claude/CLAUDE.md` and `CLAUDE.local.md` in the cwd and its ancestors; `.claude/rules/*.md` without `paths:`; `@` imports, 4 hops. `AGENTS.md` only with no CLAUDE.md in the chain, or when imported | subdirectory memory files, `paths:` rules | skill listing 1,536 chars per entry | [memory](https://code.claude.com/docs/en/memory) |
+| Claude Code | `CLAUDE.md`, `.claude/CLAUDE.md` and `CLAUDE.local.md` in the cwd and its ancestors; `.claude/rules/*.md` without `paths:`; `@` imports, 4 hops. `AGENTS.md` only with no CLAUDE.md in the chain, or when imported | subdirectory memory files, `paths:` rules | skill listing 1,536 chars per entry, 8,000 chars in all | [memory](https://code.claude.com/docs/en/memory) |
 | Codex | root-to-cwd chain, one file per directory, `AGENTS.override.md` before `AGENTS.md` | none | `project_doc_max_bytes` 32 KiB | [AGENTS.md guide](https://learn.chatgpt.com/docs/agent-configuration/agents-md) |
 | Copilot cloud agent | `.github/copilot-instructions.md`, nearest `AGENTS.md`, else root `CLAUDE.md` or `GEMINI.md` | `.instructions.md` with `applyTo` | n/a | [repository instructions](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/add-custom-instructions/add-repository-instructions) |
 | Gemini CLI | `GEMINI.md` in the cwd and its ancestors; `@` imports, 5 hops | subdirectory `GEMINI.md` | n/a | [GEMINI.md](https://geminicli.com/docs/cli/gemini-md/) |
@@ -151,9 +151,33 @@ link's target, and `buildLoadModel` counts by the file that holds the text (`rea
 The link walk starts at the repository root's skill locations, so a link in a nested
 `pkg/.claude/skills` is not counted. A linked `SKILL.md` file inside a real directory is counted
 like a linked directory, as #533 judges it under the link's name, though only the directory
-shape is documented. Claude Code's budget for the whole listing (1% of the context window, past
-which it drops descriptions) is not modelled, for links or for real skills: only the 1,536
-characters per entry are.
+shape is documented.
+
+### Claude Code's budget for the whole listing (#548)
+
+Claude Code caps each entry at 1,536 characters and the whole listing at a budget. Its
+[skills page](https://code.claude.com/docs/en/skills#skill-descriptions-are-cut-short) says:
+"The listing always contains every skill name, but if you have many skills, Claude Code drops
+some descriptions to fit the listing's character budget", "The budget scales at 1% of the
+model's context window", and "When the listing overflows, Claude Code drops descriptions
+starting with the skills you invoke least". Its
+[environment variables page](https://code.claude.com/docs/en/env-vars) gives the size when the
+window is not known: "The budget scales dynamically at 1% of the context window, with a fallback
+of 8,000 characters."
+
+The model caps a Claude Code context's listing at `CLAUDE_SKILL_LISTING_MAX_CHARS`, 8,000
+characters (2,000 tokens), for real and linked skills and for commands alike:
+
+- **The window is not known to a scan**, so the documented fallback is the default. A session on
+  a model with a larger window, or one that sets `skillListingBudgetFraction` or
+  `SLASH_COMMAND_TOOL_CHAR_BUDGET`, keeps more descriptions. The count may be low; it is not high.
+- **No skill is named as dropped.** Which descriptions go depends on how often each skill is
+  invoked, which is not in the repository. The sum is capped at the budget, the most any order
+  can keep.
+- **Names are not counted**, as before, although Claude Code always lists them.
+
+Codex's listing is capped the same way (`CODEX_SKILL_LISTING_MAX_CHARS`, #319). Gemini CLI
+documents no budget, so its listing counts in full.
 
 Where the documentation is silent, the model assumes the answer that keeps a finding, and says
 so in a comment. Whether the rule-file agents read `AGENTS.md` is one such assumption.
