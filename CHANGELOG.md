@@ -25,6 +25,17 @@ into the GitHub release notes when you publish, then move them under that versio
   is the whole directory name: `packages/template-engine/AGENTS.md` and
   `email-templates/AGENTS.md` are read as before. This only removes findings; name the files
   in `include` to scan a template's memory files anyway.
+
+- **A `pages/` or `app/` directory alone no longer makes a project Next.js (#556).** A root
+  `package.json` beside a `pages/` or `app/` directory was enough to classify a repository as
+  Next.js, so a Go project with npm packaging and a Vite documentation site in `pages/` was told
+  its instructions lack Next.js guidance. The project type is now Next.js only when a
+  `next.config.*` is at the root, or when `app/` or `pages/` exists and `next` is declared in the
+  root `package.json` (`dependencies`, `devDependencies`, `peerDependencies` or
+  `optionalDependencies`), or that directory carries its own `package.json` declaring `next` or
+  its own `next.config.*`. A `package.json` that cannot be read or parsed declares nothing. Such
+  a repository is now typed by the next marker in the detection order (usually TypeScript, from
+  the root `package.json`), and `promptci init` proposes that type.
 - **Skills in a package's own skill directory are judged (#553).** A skill at a nested skill
   location (`packages/api/.claude/skills/release/SKILL.md`, or under
   `packages/api/.agents/skills/`) was counted in the context of a session started inside the
