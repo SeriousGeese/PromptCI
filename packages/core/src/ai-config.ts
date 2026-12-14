@@ -23,6 +23,8 @@ import { RepoTree } from './repo-tree.js';
 import { hasExactCase } from './exact-case.js';
 import { createGitSymlinkOracle, readLinkStub } from './git-symlinks.js';
 import type { GitSymlinkOracle } from './git-symlinks.js';
+import { discoverLinkedSkills } from './linked-skills.js';
+import type { LinkedSkill } from './linked-skills.js';
 import type { PromptCiIssue, ScanInput } from './types.js';
 import { lineStableFingerprints } from './baseline.js';
 import {
@@ -182,6 +184,14 @@ export type AiConfigFiles = {
    * left out, and bundles too large to list.
    */
   skillBundleSkips?: SkillBundleSkip[];
+  /**
+   * #533: skills an agent reaches only through a committed link (a linked skill directory, or a
+   * linked SKILL.md), under the link's name. Not in `skills`/`allSkills`, which list what a walk
+   * without links finds. A link to a skill those already list is left out, so one text is judged
+   * once. Their bundled files are in `skillFiles`, under the real directory. Optional (see
+   * `allSkills`).
+   */
+  linkedSkills?: LinkedSkill[];
   /**
    * Subagent definitions: `.claude/agents/**\/*.md`. No check reads this list since #520: the
    * subagents check judges the scan's files of type `agent` (`RepoContext.onDemandFiles`). Kept
@@ -379,6 +389,8 @@ export function discoverAiConfigFiles(
   policy: Pick<ScanInput, 'include' | 'exclude'> = {},
   /** The scan's view of git's index (`RepoTree.gitSymlinks`), so it is read once per scan. */
   symlinks: GitSymlinkOracle = createGitSymlinkOracle(repoRoot),
+  /** The scan's tree, so links are followed as every other check follows them (#533). */
+  tree: RepoTree = new RepoTree(repoRoot),
 ): AiConfigFiles {
   const ignore = [...DISCOVERY_IGNORE, ...(policy.exclude ?? [])];
   const include = policy.include && policy.include.length > 0 ? policy.include : undefined;
@@ -395,11 +407,26 @@ export function discoverAiConfigFiles(
   };
   const discover = (patterns: readonly string[]): string[] =>
     list(patterns).filter((file) => passesScanGuards(repoRoot, file));
-  const allSkills = list(AI_CONFIG_GLOBS.allSkills);
-  const bundled = discoverSkillFiles(repoRoot, allSkills, { include, exclude: policy.exclude ?? [] });
+  // #533: a SKILL.md listed through a linked directory (fast-glob starts at a pattern's base
+  // directory even when that is a link, `.agents/skills -> ../skills`) is a linked skill, not a
+  // second file: it goes through the same judge-once rule as every other link, and a checkout
+  // without link support, where the base is a stub, lists the same skills.
+  const direct = (file: string): boolean => {
+    const real = tree.lookup(file);
+    return real.state !== 'found' || tree.relative(real.path) === file;
+  };
+  const allSkills = list(AI_CONFIG_GLOBS.allSkills).filter(direct);
+  const listedSkills = new Set(allSkills);
+  const linkedSkills = discoverLinkedSkills(tree, allSkills, { include, exclude: policy.exclude ?? [] });
+  const bundled = discoverSkillFiles(
+    repoRoot,
+    [...allSkills, ...linkedSkills.map((skill) => `${skill.bundleDir || '.'}/SKILL.md`)],
+    { include, exclude: policy.exclude ?? [] },
+  );
   return {
-    skills: discover(AI_CONFIG_GLOBS.skills),
+    skills: discover(AI_CONFIG_GLOBS.skills).filter((file) => listedSkills.has(file)),
     allSkills,
+    ...(linkedSkills.length > 0 ? { linkedSkills } : {}),
     skillFiles: bundled.files,
     skillFilesOverCap: bundled.overCap,
     skillBundleSkips: bundled.skips,

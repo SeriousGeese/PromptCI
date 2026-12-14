@@ -135,8 +135,9 @@ export type RepoContext = {
   gitHistory?: boolean;
   /**
    * Load-on-demand skill/agent bodies (`.claude/skills/**`, `.claude/agents/**`,
-   * and a SKILL.md outside the scanner's patterns: `.agents/skills/`, plugin
-   * `skills/`). Kept out of `files` so the always-loaded prose/bloat detectors
+   * a SKILL.md outside the scanner's patterns: `.agents/skills/`, plugin
+   * `skills/`, and a skill reached only through a link, under the link's name,
+   * #533). Kept out of `files` so the always-loaded prose/bloat detectors
    * never see them, but retained here so the report can still list them and
    * parse their inline suppression annotations. Since #520 this is also the
    * text the skills, skill supply-chain and subagents checks judge: they take
@@ -597,13 +598,23 @@ export async function buildRepoContext(input: ScanInput): Promise<RepoContext> {
   // `skills/<name>/`) still belong in the report inventory. Load-on-demand, so
   // never in `files`. (Inline annotations inside a skill directory do NOT
   // suppress skill-supply-chain findings — see scan.ts.)
-  const aiConfig = discoverAiConfigFiles(repoRoot, input, tree.gitSymlinks());
+  const aiConfig = discoverAiConfigFiles(repoRoot, input, tree.gitSymlinks(), tree);
   const scannedPaths = new Set(scanned.map((file) => file.path));
   for (const rel of aiConfig.allSkills ?? []) {
     const abs = path.resolve(repoRoot, rel);
     if (scannedPaths.has(abs)) continue;
     const skillFile = readSkillFile(tree, rel, abs);
     if (skillFile) onDemandFiles.push(skillFile);
+  }
+  // #533: a skill reached only through a link is read under the link's name, the name an agent
+  // opens it by, and keeps where its text lives. One the scanner's own patterns already read
+  // (a linked SKILL.md under `.claude/`) is not read twice.
+  const heldPaths = new Set([...scanned, ...aliasFiles].map((file) => file.path));
+  for (const linked of aiConfig.linkedSkills ?? []) {
+    const abs = path.resolve(repoRoot, linked.path);
+    if (heldPaths.has(abs)) continue;
+    const skillFile = readSkillFile(tree, linked.path, abs);
+    if (skillFile) onDemandFiles.push({ ...skillFile, realRelativePath: linked.source });
   }
   onDemandFiles.sort((a, b) => a.path.localeCompare(b.path));
 

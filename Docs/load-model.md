@@ -151,6 +151,10 @@ checkout with link support does:
   (`exists`, `isFile`) give the same answer either way, because a stub is a file too.
 - **Agent configuration discovery.** `discoverAiConfigFiles` leaves a stub out of its listing,
   just as fast-glob leaves out a link. It uses the same shape check and the same index oracle.
+  A `SKILL.md` listed through a linked directory is left out too (fast-glob starts a walk at a
+  pattern's base directory even when that directory is a link, so `.agents/skills -> ../skills`
+  listed each skill a second time on a checkout with link support only). Linked skills are found
+  by one walk that reads a link and its stub alike (#533, `aiConfig.linkedSkills`).
 
 Regression tests (`tests/read-layer-410.test.ts`, `tests/symlink-stubs.test.ts`) cover each stub
 case found so far, using mode-120000 index entries:
@@ -232,8 +236,18 @@ meaning changes, because labels and users' baselines match on ids.
    files, under the link's name. One text is judged once, as for Cursor rule aliases: a link to
    a skill that is itself judged, or a second link to the same file, adds nothing. A path in the
    body may resolve from the link's directory or from the directory of the file it points at.
-   A linked `SKILL.md` outside the scanner's patterns (`.agents/skills/`, plugin `skills/`) is
-   not read by the scan and is still not judged.
+   Since #533 the scan also reads a skill an agent reaches only through a link, wherever the
+   link is among the skill locations: a linked skill directory
+   (`.claude/skills/x -> ../../shared/x`) and a linked `SKILL.md` outside the scanner's patterns
+   (`.agents/skills/`, plugin `skills/`). `discoverLinkedSkills` (linked-skills.ts) finds them
+   through the scan's `RepoTree`, lists them in `aiConfig.linkedSkills`, and the scan reads each
+   under the link's name with `realRelativePath` naming the file. The skills check and the skill
+   supply-chain check both judge them; bundled files are read from the real directory and
+   reported at their real paths. The judge-once rule is the same: a link to a skill discovery
+   already lists is left out, so `.claude/skills/x -> ../../.agents/skills/x` adds nothing. A
+   link that leaves the repository, or leads into a dependency or build directory, is not
+   followed. A hosted scan built from a file inventory has no link targets, so it has no linked
+   skills.
 
 ## Keeping checks on the model
 

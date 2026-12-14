@@ -1,0 +1,152 @@
+/**
+ * Linked skills (#533): a SKILL.md an agent reaches only through a committed link.
+ *
+ * Discovery lists files without following links, so two shapes were never read:
+ *
+ *  - a linked skill DIRECTORY (`.claude/skills/x -> ../../shared/x`);
+ *  - a linked SKILL.md outside the scanner's own patterns
+ *    (`.agents/skills/x/SKILL.md -> ../../../docs/x.md`, a plugin's `skills/`).
+ *
+ * This walk follows such links at the skill locations ({@link SKILL_GLOBS}) through the scan's
+ * {@link RepoTree}, so a real link and the stub a checkout without link support writes for it
+ * read alike, and a link whose target leaves the repository is never followed.
+ *
+ * One text is judged once (#524, #529): a link whose target is a SKILL.md discovery already
+ * lists adds nothing, and of several links to one file the first in path order stands for it.
+ *
+ * Deterministic and bounded: no clock, no network, a fixed visit budget and depth.
+ */
+
+import micromatch from 'micromatch';
+import { DISCOVERY_IGNORE_DIRS, SKILL_GLOBS } from './discovery.js';
+import type { RepoTree, TreeEntry } from './repo-tree.js';
+
+/** A skill reached through a link, under the name an agent opens it by. */
+export type LinkedSkill = {
+  /** The SKILL.md path as the agent sees it, through the link (repo-relative, forward slashes). */
+  path: string;
+  /** The file that holds the text. */
+  source: string;
+  /**
+   * The real directory the skill's bundled files are in: the link's target for a linked
+   * directory, the link's own directory for a linked SKILL.md.
+   */
+  bundleDir: string;
+};
+
+/** Directory entries looked at before the walk stops. */
+const MAX_VISITS = 20_000;
+/** Directory levels a `**` segment descends. */
+const MAX_DEPTH = 8;
+/** Links crossed on one path: a chain longer than this is a cycle or a maze, not a skill. */
+const MAX_LINKS_PER_PATH = 4;
+
+const IGNORED_DIRS: ReadonlySet<string> = new Set(DISCOVERY_IGNORE_DIRS);
+
+function join(dir: string, name: string): string {
+  return dir === '' ? name : `${dir}/${name}`;
+}
+
+/** True when `rel` or any ancestor directory matches an `exclude` pattern (glob-ignore semantics). */
+function isExcluded(rel: string, exclude: readonly string[]): boolean {
+  if (exclude.length === 0) return false;
+  const parts = rel.split('/');
+  const candidates = [rel];
+  for (let i = 1; i < parts.length; i++) {
+    const dir = parts.slice(0, i).join('/');
+    candidates.push(dir, `${dir}/`);
+  }
+  return candidates.some((c) => micromatch.isMatch(c, [...exclude], { dot: true }));
+}
+
+/**
+ * The linked skills of a repository, in path order.
+ *
+ * `listed` is every SKILL.md discovery already lists (`AiConfigFiles.allSkills`): a link to one
+ * of them is left out. `exclude` drops a skill whose link name or source it matches; `include`,
+ * when set, bounds the link names.
+ */
+export function discoverLinkedSkills(
+  tree: RepoTree,
+  listed: readonly string[],
+  policy: { include?: readonly string[]; exclude?: readonly string[] } = {},
+): LinkedSkill[] {
+  const found = new Map<string, LinkedSkill>();
+  let visits = 0;
+
+  /** Where the entry `name` of the real directory `realDir` leads when it is a link, else undefined. */
+  const linkLanding = (realDir: string, name: string, entry: TreeEntry): { rel: string; isDir: boolean } | undefined => {
+    if (entry.isDirectory() && !entry.isSymbolicLink()) return undefined;
+    const own = join(realDir, name);
+    const landing = tree.lookup(own, { followLinkedFile: true });
+    if (landing.state !== 'found') return undefined;
+    const rel = tree.relative(landing.path);
+    if (rel === own) return undefined; // an ordinary file
+    return { rel: rel === '.' ? '' : rel, isDir: landing.isDir };
+  };
+
+  const visit = (nameDir: string, realDir: string, segments: readonly string[], links: number, depth: number): void => {
+    if (visits > MAX_VISITS) return;
+    const listing = tree.entries(realDir === '' ? '.' : realDir);
+    if (typeof listing === 'string') return;
+    const [segment, ...rest] = segments as [string, ...string[]];
+
+    if (rest.length === 0) {
+      // The file itself: `SKILL.md`, a link or reached through one.
+      const entry = listing.get(segment);
+      if (!entry) return;
+      visits++;
+      const namePath = join(nameDir, segment);
+      const landing = linkLanding(realDir, segment, entry);
+      if (landing !== undefined) {
+        if (!landing.isDir) found.set(namePath, { path: namePath, source: landing.rel, bundleDir: realDir });
+      } else if (links > 0 && !entry.isDirectory()) {
+        found.set(namePath, { path: namePath, source: join(realDir, segment), bundleDir: realDir });
+      }
+      return;
+    }
+
+    const step = (name: string, entry: TreeEntry, next: readonly string[], nextDepth: number): void => {
+      if (++visits > MAX_VISITS || IGNORED_DIRS.has(name)) return;
+      const landing = linkLanding(realDir, name, entry);
+      if (landing === undefined) {
+        if (entry.isDirectory()) visit(join(nameDir, name), join(realDir, name), next, links, nextDepth);
+        return;
+      }
+      if (!landing.isDir || links >= MAX_LINKS_PER_PATH) return;
+      // A link into a dependency or build tree is a vendored copy, as for a listed skill.
+      if (landing.rel.split('/').some((part) => IGNORED_DIRS.has(part))) return;
+      visit(join(nameDir, name), landing.rel, next, links + 1, nextDepth);
+    };
+
+    if (segment === '**') {
+      visit(nameDir, realDir, rest, links, depth); // `**` matching no directory
+      if (depth >= MAX_DEPTH) return;
+      for (const name of [...listing.keys()].sort()) step(name, listing.get(name)!, segments, depth + 1);
+    } else if (segment === '*') {
+      for (const name of [...listing.keys()].sort()) step(name, listing.get(name)!, rest, depth);
+    } else {
+      const entry = listing.get(segment);
+      if (entry) step(segment, entry, rest, depth);
+    }
+  };
+
+  for (const glob of SKILL_GLOBS) visit('', '', glob.split('/'), 0, 0);
+
+  const exclude = policy.exclude ?? [];
+  const include = policy.include && policy.include.length > 0 ? [...policy.include] : undefined;
+  const judged = new Set(listed);
+  const out: LinkedSkill[] = [];
+  for (const namePath of [...found.keys()].sort()) {
+    const skill = found.get(namePath)!;
+    // One text is judged once: a listed skill, or an earlier link to the same file, stands for it.
+    if (judged.has(skill.path) || judged.has(skill.source)) continue;
+    if (isExcluded(skill.path, exclude) || isExcluded(skill.source, exclude)) continue;
+    if (include && !micromatch.isMatch(skill.path, include, { dot: true })) continue;
+    if (skill.source.split('/').some((part) => IGNORED_DIRS.has(part))) continue;
+    judged.add(skill.path);
+    judged.add(skill.source);
+    out.push(skill);
+  }
+  return out;
+}
