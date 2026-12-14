@@ -27,6 +27,7 @@ import { scopedInvocationTester } from '../src/manifest-consistency.js';
 import { headingChain, lineStructure, nearestHeading } from '../src/command-context.js';
 import { htmlCommentLines, htmlCommentRanges, inRanges } from '../src/sample-text.js';
 import { firstMatch, matchEvidence } from '../src/evidence.js';
+import { INSPECT_REPORTS_FIRST_PARTS, INSPECT_REPORTS_FIRST_RE, READ_REPORTS_FIRST_PARTS, READ_REPORTS_FIRST_RE } from '../src/security-pack.js';
 import { normalizeSection } from '../src/duplicates.js';
 import { normalizeParagraph } from '../src/within-section-dedup.js';
 import { makeTempRepo, writeFile } from './ai-config-helpers.js';
@@ -227,8 +228,8 @@ describe('the linear readers give what the regexes they replace gave', () => {
     ],
     [/supabase\s+service\s+role\s+key.*server-side/i, [/supabase\s+service\s+role\s+key/i, /server-side/i]],
     [/read\s+.*\.promptci\s+before/i, [/read\s+/i, /\.promptci\s+before/i]],
-    [/read\s+.*report.*\s+before\s+.*(source|docs|code)/i, [/read\s+/i, /report/i, { afterSpace: /before\s+/i }, /(source|docs|code)/i]],
-    [/inspect\s+.*report.*\s+before\s+.*(source|docs|code)/i, [/inspect\s+/i, /report/i, { afterSpace: /before\s+/i }, /(source|docs|code)/i]],
+    [READ_REPORTS_FIRST_RE, READ_REPORTS_FIRST_PARTS],
+    [INSPECT_REPORTS_FIRST_RE, INSPECT_REPORTS_FIRST_PARTS],
     [/check\s+.*\.promptci\s+before/i, [/check\s+/i, /\.promptci\s+before/i]],
     [/\bunity\b.*\b(lts|editor|hub|engine)\b/i, [/\bunity\b/i, /\b(lts|editor|hub|engine)\b/i]],
     [/instantiate\b.*monobehaviour/i, [/instantiate\b/i, /monobehaviour/i]],
@@ -480,8 +481,8 @@ describe('the linear readers give what the regexes they replace gave', () => {
 
   it('evidence quotes the same text as the plain regex', () => {
     const text = 'Intro.\nPlease read the latest report before you look at the source code.\n';
-    const regex = /read\s+.*report.*\s+before\s+.*(source|docs|code)/i;
-    const matcher = inOrderOnOneLine(/read\s+/i, /report/i, { afterSpace: /before\s+/i }, /(source|docs|code)/i);
+    const regex = READ_REPORTS_FIRST_RE;
+    const matcher = inOrderOnOneLine(...READ_REPORTS_FIRST_PARTS);
     expect(matchEvidence(text, regex, 'Reports first', 120, matcher)).toBe(matchEvidence(text, regex, 'Reports first'));
     expect(firstMatch(text, regex)).toBe('read the latest report before you look at the source code');
   });

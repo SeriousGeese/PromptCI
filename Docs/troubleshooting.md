@@ -15,8 +15,9 @@ with `AGENTS.md`.
 Agent memory files are also found in subdirectories, because the agents load them there:
 `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `AGENTS.override.md` and `GEMINI.md` anywhere in the
 tree (`apps/web/CLAUDE.md` in a monorepo). That walk skips `examples/`, `fixtures/`,
-`__fixtures__/`, `testdata/`, `test-fixtures/`, `vendor/`, `third_party/`, `skills/` and
-dot-directories, since memory files there are test data, vendored projects or skill bundles; use
+`__fixtures__/`, `testdata/`, `test-fixtures/`, `vendor/`, `third_party/`, `skills/`, `templates/`,
+`template/` and dot-directories, since memory files there are test data, vendored projects, skill
+bundles or scaffolding copied into generated projects; use
 `include` to scan them anyway, or `exclude` to drop more. A subdirectory memory file is read
 together with the ones above it, so it is not asked to repeat the root's behavioral rules.
 

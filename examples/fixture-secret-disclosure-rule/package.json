@@ -1,0 +1,5 @@
+{
+  "name": "fixture-secret-disclosure-rule",
+  "private": true,
+  "scripts": { "test": "node --test" }
+}

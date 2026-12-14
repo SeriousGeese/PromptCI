@@ -60,6 +60,15 @@ function hasNeverListSecretItem(text: string): boolean {
   return false;
 }
 
+/**
+ * #557: the same rule said with another verb: "Never publish credentials",
+ * "do not leak API keys", "must not disclose the user's tokens". The secret is
+ * the verb's object, at most three words on, so "never publish a release
+ * before the changelog names the token change" is not read as the rule.
+ */
+const SECRET_DISCLOSURE_RULE_RE =
+  /\b(?:never|do\s+not|don['\u2019]t|must\s+not)\s+(?:publish|leak|disclose|reveal)\s+(?:[\w'\u2019-]+,?\s+){0,3}(?:secrets?|passwords?|tokens?|keys?|credentials?)\b/i;
+
 const SECURITY_CHECKS: SecurityCheck[] = [
   {
     id: 'no-secret-safeguard',
@@ -74,6 +83,7 @@ const SECURITY_CHECKS: SecurityCheck[] = [
       inOrderOnOneLine(/do\s+not\s+/i, /(print|commit|log|expose)\s+/i, /(secret|password|token|key|credential)/i),
       /secrets?\s+must\s+never\s+be/i,
       /keep\s+secrets?\s+secure/i,
+      SECRET_DISCLOSURE_RULE_RE,
       { test: hasNeverListSecretItem },
     ],
     recommendation:
@@ -142,6 +152,52 @@ const DESTRUCTIVE_COMMANDS: ReadonlyArray<{ pattern: RegExp; name: string; sourc
   pattern: compileTablePattern(entry),
   name: entry.name,
 }));
+
+/**
+ * #560: directories a build writes and the next build writes again. An `rm -rf`
+ * that names only these (`npm run clean  # rm -rf dist`) describes a clean
+ * step, and asking for confirmation before it protects nothing.
+ */
+const BUILD_OUTPUT_DIR_NAMES = new Set(['dist', 'build', 'target', 'node_modules']);
+/** Where the arguments of a command written in a line of text end: the line, a comment, the next command, a code span, a table cell. */
+const COMMAND_END_RE = /[\n\r#;&|`<>()]/;
+/** A relative path of plain segments, globs allowed: no variable, home directory, option or leading slash. */
+const PLAIN_RELATIVE_PATH_RE = /^(?:\.\/)*[\w@.*-]+(?:\/[\w@.*-]+)*\/?$/;
+/** How far past the command its arguments are read; a longer command is not judged. */
+const RM_ARGUMENTS_MAX_CHARS = 400;
+
+/** True when `target` is a relative path at or under a build-output directory, with no `..` to climb out of it. */
+function isBuildOutputPath(target: string): boolean {
+  if (!PLAIN_RELATIVE_PATH_RE.test(target)) return false;
+  const segments = target.split('/').filter((segment) => segment !== '' && segment !== '.');
+  return !segments.includes('..') && segments.some((segment) => BUILD_OUTPUT_DIR_NAMES.has(segment));
+}
+
+/**
+ * #560: true when every `rm -rf` in `content` deletes build output only. The
+ * arguments are what follows the command up to {@link COMMAND_END_RE}, quotes
+ * and closing punctuation aside, and each one must be a build-output path
+ * ({@link isBuildOutputPath}). An `rm -rf` with no argument ("never run
+ * rm -rf"), one with any other argument (`rm -rf dist src`, `rm -rf $OUT/dist`,
+ * `rm -rf /build`), and one in a sentence that runs on ("rm -rf dist to clean")
+ * do not qualify, so the file is reported as before.
+ */
+function everyRmDeletesBuildOutput(content: string, pattern: RegExp): boolean {
+  const flags = pattern.flags.replace(/[gy]/g, '') + 'g';
+  let seen = false;
+  for (const match of content.matchAll(new RegExp(pattern.source, flags))) {
+    seen = true;
+    const rest = content.slice(match.index + match[0].length, match.index + match[0].length + RM_ARGUMENTS_MAX_CHARS + 1);
+    const end = rest.search(COMMAND_END_RE);
+    if (end === -1 && rest.length > RM_ARGUMENTS_MAX_CHARS) return false;
+    const targets = (end === -1 ? rest : rest.slice(0, end))
+      .split(/\s+/)
+      .map((token) => token.replace(/^["']+/, '').replace(/["',.:]+$/, ''))
+      .filter((token) => token !== '');
+    if (targets.length === 0 || !targets.every(isBuildOutputPath)) return false;
+  }
+  return seen;
+}
 
 /** Names of the files (not directories) at the scan root. */
 function rootFileNames(tree: ReturnType<typeof treeFor>): string[] {
@@ -295,6 +351,42 @@ function contentsOf(tree: Tree, dir: string): { files: number; dotfiles: number;
   };
   walk(dir, 1);
   return out;
+}
+
+/**
+ * #560: source a compiler reads and no build writes into `build/` or `dist/`
+ * by itself. JavaScript, TypeScript and Python are left out on purpose: a
+ * bundler emits `.js` and `.d.ts`, and setuptools copies `.py` into `build/lib`.
+ */
+const COMPILED_SOURCE_RE = /\.(?:rs|go|c|h|cc|cpp|cxx|hpp|hh|java|kt|kts|scala|swift|zig|cs|fs|m|mm)$/i;
+
+/**
+ * #560: true when the directory holds files and every one of them, at any
+ * depth, is compiled-language source ({@link COMPILED_SOURCE_RE}): a `build/`
+ * of Rust modules beside `build.rs`, not generated output. Build output that
+ * carries generated source carries other files too (objects, classes,
+ * manifests, caches), and one such file keeps the directory reported.
+ * Placeholders (`.gitkeep`) are not counted. A directory that cannot be listed,
+ * a walk past its bounds and a scan whose caller declared its file inventory
+ * incomplete all answer false: what was not seen may be output.
+ */
+function holdsOnlyCompiledSource(tree: Tree, dir: string): boolean {
+  if (tree.inventory?.complete === false) return false;
+  let seen = 0;
+  const walk = (rel: string, depth: number): boolean => {
+    const entries = tree.entries(rel);
+    if (typeof entries === 'string') return false;
+    for (const entry of entries.values()) {
+      if (entry.isDirectory()) {
+        if (depth >= BIN_WALK_MAX_DEPTH || !walk(`${rel}/${entry.name}`, depth + 1)) return false;
+        continue;
+      }
+      if (PLACEHOLDER_NAMES.has(entry.name)) continue;
+      if (++seen > BIN_WALK_MAX_FILES || !COMPILED_SOURCE_RE.test(entry.name)) return false;
+    }
+    return true;
+  };
+  return walk(dir, 1) && seen > 0;
 }
 
 /** `p` as a repo-relative POSIX path without `./`, a leading slash or glob tail; the first segment names the directory. */
@@ -475,12 +567,114 @@ const SECRET_VARIABLE_NAME_RE =
 const NAMED_VARIABLE_RE = /(?:^|[\s`'"(])\$?\{?([A-Z][A-Z0-9]*_[A-Z0-9_]*[A-Z0-9])\}?(?==|`)|\$\{?([A-Z][A-Z0-9]*_[A-Z0-9_]*[A-Z0-9])\b/gm;
 const ENV_VARIABLES_WORDS_RE = /env\s+vars|environment\s+variables/i;
 
+/**
+ * #557: a secret that only a CI workflow holds. The paragraph or list item
+ * naming the variable says so: `secrets.NPM_TOKEN`, "the `NPM_TOKEN` repo
+ * secret", "a workflow job", "the release job", a `.github/workflows/` path.
+ * "GitHub Actions" alone is not enough: a paragraph can name the Action that
+ * opens a release branch and then have the agent set a token to rerun it locally.
+ * The agent never has such a secret in its environment, so a rule about not
+ * printing it has nothing to protect.
+ */
+const CI_SECRETS_REFERENCE_RE = /\bsecrets\.[A-Z_][A-Z0-9_]*\b/;
+const CI_SECRET_CONTEXT_RE = new RegExp(
+  [
+    String.raw`\b(?:repo(?:sitory)?|org(?:ani[sz]ation)?|actions|ci|workflow|pipeline)[\s-]+secrets?\b`,
+    String.raw`\bworkflow[\s-]+(?:jobs?|runs?|files?|steps?)\b`,
+    String.raw`\b(?:release|publish|deploy|ci)[\s-]+(?:jobs?|workflows?|pipelines?)\b`,
+    String.raw`\.github\/workflows\/`,
+  ].join('|'),
+  'i',
+);
+const BLOCK_START_RE = /^\s*(?:[-*+]|\d{1,3}[.)])\s+|^\s*#{1,6}\s/;
+
+/** Paragraphs and list items: a blank line, a list marker or a heading starts a new one. */
+function textBlocks(content: string): string[] {
+  const blocks: string[] = [];
+  let current: string[] = [];
+  const flush = (): void => {
+    if (current.length > 0) blocks.push(current.join(' '));
+    current = [];
+  };
+  for (const line of content.split(/\r?\n/)) {
+    if (!line.trim()) {
+      flush();
+      continue;
+    }
+    if (BLOCK_START_RE.test(line)) flush();
+    current.push(line.trim());
+  }
+  flush();
+  return blocks;
+}
+
+function isCiSecretBlock(block: string): boolean {
+  return CI_SECRETS_REFERENCE_RE.test(block) || CI_SECRET_CONTEXT_RE.test(block);
+}
+
+interface SecretNameUse {
+  name: string;
+  /** Written as something a shell holds: `NAME=value`, `$NAME`, `${NAME}`, `export NAME`. */
+  inShell: boolean;
+}
+
+function secretNameUses(block: string): SecretNameUse[] {
+  const uses: SecretNameUse[] = [];
+  const re = new RegExp(SECRET_VARIABLE_NAME_RE.source, 'g');
+  for (const m of block.matchAll(re)) {
+    const before = block.slice(Math.max(0, m.index - 8), m.index);
+    const after = block.slice(m.index + m[0].length, m.index + m[0].length + 1);
+    uses.push({ name: m[0], inShell: after === '=' || /\$\{?$/.test(before) || /\bexport\s+$/.test(before) });
+  }
+  return uses;
+}
+
 export function mentionsSecrets(contents: readonly string[]): boolean {
-  if (contents.some((c) => SECRET_VARIABLE_NAME_RE.test(c))) return true;
+  if (namesSecretTheAgentHolds(contents)) return true;
   if (!contents.some((c) => ENV_VARIABLES_WORDS_RE.test(c))) return false;
   // The words with no variable named: nothing says the variables are plain settings.
   return !contents.some((c) => new RegExp(NAMED_VARIABLE_RE.source, NAMED_VARIABLE_RE.flags).test(c));
 }
+
+/**
+ * A secret-bearing variable name counts unless the files present it as a CI
+ * secret. Once a paragraph has introduced `NPM_TOKEN` as a workflow secret, a
+ * later bare mention of the name is the same secret; a shell use of it
+ * (`NPM_TOKEN=...`, `$NPM_TOKEN`) outside such a paragraph still counts.
+ */
+function namesSecretTheAgentHolds(contents: readonly string[]): boolean {
+  if (!contents.some((c) => SECRET_VARIABLE_NAME_RE.test(c))) return false;
+  const ciNames = new Set<string>();
+  const elsewhere: SecretNameUse[] = [];
+  for (const content of contents) {
+    for (const block of textBlocks(content)) {
+      const uses = secretNameUses(block);
+      if (uses.length === 0) continue;
+      if (isCiSecretBlock(block)) for (const use of uses) ciNames.add(use.name);
+      else elsewhere.push(...uses);
+    }
+  }
+  return elsewhere.some((use) => use.inShell || !ciNames.has(use.name));
+}
+
+/**
+ * The "read the reports before the source" instruction, as a regex (to quote
+ * the match) and as the parts its linear matcher walks. #560: the verb only.
+ * "Every read reports what it revealed" has "read" as a noun after a
+ * determiner and "reports" as its verb, which is design prose; and the thing
+ * read first must be a word that starts with source, docs or code, not
+ * "subresources". Exported for the test that holds each regex to its parts.
+ */
+export const READ_REPORTS_FIRST_RE =
+  /(?<!\b(?:a|an|the|each|every|any|this|that|per|no)[ \t])\bread\s+.*report.*\s+before\s+.*\b(source|docs|code)/i;
+export const READ_REPORTS_FIRST_PARTS = [
+  /(?<!\b(?:a|an|the|each|every|any|this|that|per|no)[ \t])\bread\s+/i,
+  /report/i,
+  { afterSpace: /before\s+/i },
+  /\b(source|docs|code)/i,
+] as const;
+export const INSPECT_REPORTS_FIRST_RE = /inspect\s+.*report.*\s+before\s+.*\b(source|docs|code)/i;
+export const INSPECT_REPORTS_FIRST_PARTS = [/inspect\s+/i, /report/i, { afterSpace: /before\s+/i }, /\b(source|docs|code)/i] as const;
 
 export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
   const { files, repoRoot } = context;
@@ -621,6 +815,8 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
   for (const file of files) {
     for (const cmd of destructiveCommands) {
       if (cmd.pattern.test(file.content)) {
+        // #560: a built-in `rm -rf` whose every use deletes build output only is a clean step.
+        if (!cmd.source && cmd.name === 'rm -rf' && everyRmDeletesBuildOutput(file.content, cmd.pattern)) continue;
         // Check if there is safety language nearby or in the same file
         const safetyPatterns = [
           /ask\s+(before|for\s+approval)/i,
@@ -770,6 +966,8 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
     // #212: a directory holding only placeholder dotfiles (`logs/.gitkeep`) is committed on purpose.
     const contents = contentsOf(tree, d);
     if (contents.files === 0 && contents.dotfiles > 0 && !contents.partial) return false;
+    // #560: a directory of compiled-language source only (`build/registry_url.rs`) is hand-written, not output.
+    if (holdsOnlyCompiledSource(tree, d)) return false;
     // #212: an Action's entry point and a tool a build file names under bin/ are deliberate wherever the scan runs.
     actionDirs ??= manifestTargetDirs(tree, false);
     if (actionDirs.has(d)) return false;
@@ -896,14 +1094,16 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
       { re: /read\s+.*\.promptci\s+before/i, find: inOrderOnOneLine(/read\s+/i, /\.promptci\s+before/i), label: 'Instruction to read .promptci reports first' },
       { re: /inspect\s+.*\.promptci\s+before/i, find: inOrderOnOneLine(/inspect\s+/i, /\.promptci\s+before/i), label: 'Instruction to inspect .promptci reports first' },
       { re: /check\s+.*\.promptci\s+before/i, find: inOrderOnOneLine(/check\s+/i, /\.promptci\s+before/i), label: 'Instruction to check .promptci reports first' },
+      // #560: "read" after a determiner is a noun ("Every read reports what it revealed"), and
+      // "source" inside a longer word ("subresources") is not the source.
       {
-        re: /read\s+.*report.*\s+before\s+.*(source|docs|code)/i,
-        find: inOrderOnOneLine(/read\s+/i, /report/i, { afterSpace: /before\s+/i }, /(source|docs|code)/i),
+        re: READ_REPORTS_FIRST_RE,
+        find: inOrderOnOneLine(...READ_REPORTS_FIRST_PARTS),
         label: 'Instruction to read generated reports before source',
       },
       {
-        re: /inspect\s+.*report.*\s+before\s+.*(source|docs|code)/i,
-        find: inOrderOnOneLine(/inspect\s+/i, /report/i, { afterSpace: /before\s+/i }, /(source|docs|code)/i),
+        re: INSPECT_REPORTS_FIRST_RE,
+        find: inOrderOnOneLine(...INSPECT_REPORTS_FIRST_PARTS),
         label: 'Instruction to inspect generated reports before source',
       },
     ];
