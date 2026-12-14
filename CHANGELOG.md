@@ -14,6 +14,21 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **A `package.json` with no sign of TypeScript no longer outranks another language's root
+  marker (#567).** Any root `package.json` typed a repository as TypeScript before `go.mod`,
+  `Cargo.toml` or the Python markers were looked at, so a Go project whose `package.json` only
+  publishes its binary on npm was told its instructions lack TypeScript guidance. Beside a
+  Python marker (`pyproject.toml`, `requirements.txt`, `Pipfile`, `environment.yml`, `setup.py`),
+  a `go.mod` or a `Cargo.toml`, a `package.json` now makes the project TypeScript only with
+  evidence of TypeScript: a root `tsconfig.json` or `tsconfig.*.json`, `typescript` declared in
+  the root `package.json` (`dependencies`, `devDependencies`, `peerDependencies` or
+  `optionalDependencies`), or a `.ts`, `.tsx`, `.mts` or `.cts` file at the root or directly in
+  `src/`. Without it the other language's marker decides, so such a repository may now be
+  checked for that language's guidance, and `promptci init` proposes that type. A
+  `package.json` that is the only marker still means TypeScript, and a JavaScript project that
+  keeps a `requirements.txt` or another of these markers is now typed by that marker: set
+  `projectType` in `.promptci/config.json` to override.
+
 - **A skill script's own literals and its own `fetch` function are read as written (#559).** Two
   skill supply-chain readings were added, each of which only removes findings. A shell function
   that evaluates one of its own arguments (`check() { if eval "$2"; … }`) is not reported as

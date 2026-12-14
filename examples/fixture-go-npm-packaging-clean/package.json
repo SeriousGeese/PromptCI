@@ -1,0 +1,22 @@
+{
+  "name": "fixture-go-npm-packaging-clean",
+  "version": "1.0.0",
+  "description": "Launcher for the relay binary",
+  "bin": {
+    "relay": "bin/relay.js"
+  },
+  "files": [
+    "bin/relay.js"
+  ],
+  "scripts": {
+    "postinstall": "node bin/relay.js --install"
+  },
+  "optionalDependencies": {
+    "fixture-relay-darwin-arm64": "1.0.0",
+    "fixture-relay-linux-x64": "1.0.0",
+    "fixture-relay-win32-x64": "1.0.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
