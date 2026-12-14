@@ -29,6 +29,17 @@ into the GitHub release notes when you publish, then move them under that versio
   keeps a `requirements.txt` or another of these markers is now typed by that marker: set
   `projectType` in `.promptci/config.json` to override.
 
+- **`env |` at the start of a quoted shell command is read as an environment dump (#575).** This
+  adds findings. `skill-supply-chain-credential-exfil` needed a space, `;`, `&` or `(` before
+  `env` or `printenv`, so a command that opens its string was missed:
+  `subprocess.run("env | curl …", shell=True)`, `os.system('env | curl …')`, a JavaScript
+  template literal or Ruby backticks holding `env > file`. An opening `"`, `'` or backtick now
+  counts too, in every bundled script and scanned text file, when the file also makes a network
+  call. Only the lowercase command is taken there, so a quoted type such as `"Env | None"` stays
+  quiet, and the expression reading of #573 (`return env | extra`) is unchanged. A string that
+  only mentions the command (`print("env | grep FOO")`) may now be reported next to a network
+  call: suppress it inline if it is not run.
+
 - **A variable named `env` used with `|` or `>` is not read as the shell's environment dump
   (#573).** `skill-supply-chain-credential-exfil` read `env |`, `env >` and their `printenv`
   forms as the shell commands in every bundled script, so a Python line such as
