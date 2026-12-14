@@ -1,0 +1,7 @@
+---
+description: Migrations
+globs: db/migrations/**
+alwaysApply: false
+---
+
+- Never run migrations through the deploy pipeline.
