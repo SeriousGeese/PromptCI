@@ -28,7 +28,25 @@
  *  - `config-location`: a project-level tool config path listed beside its
  *    home-directory twin ("Global: `~/Documents/Cline/Hooks/TaskStart`",
  *    "Workspace: `.clinerules/hooks/TaskStart`"): a place a tool reads from when
- *    the user creates it.
+ *    the user creates it. Also an explicit `./opencode.json` beside
+ *    `~/.config/opencode/opencode.json`.
+ *
+ * A second pass over the train sets found four more shapes, all of them text
+ * that says the file is not here:
+ *
+ *  - `to-be-created`: a file a rule tells the reader to create, or not to create
+ *    ("Create `releases/vX.Y.0.mdx` following the style guide", "Do not create
+ *    flat provider files such as `src/stream-text/openai.ts`"). Read from the
+ *    sentence-role layer: the sentence is a directive whose verb is the creation
+ *    verb, and its polarity says which of the two it is.
+ *  - `stated-absent`: a path the text says does not exist ("not
+ *    `apps/vscode/CHANGELOG.md` (doesn't exist)", "so `../cli.md` would point at
+ *    nothing").
+ *  - `illustrative`: a path given as an example of the form ("**Examples**:
+ *    `references/finance.md` for financial schemas", "A `scripts/rotate_pdf.py`
+ *    script would be helpful").
+ *  - `output` also covers build verbs with a destination ("bundled into one
+ *    minified `extension.js`").
  *
  * Every reading is narrow and some carry a condition the caller checks against
  * the repository: an output list holds only when none of the other paths in it
@@ -51,7 +69,10 @@ export type NotInCheckoutReason =
   | 'installed-package'
   | 'archive-internal'
   | 'run-directory'
-  | 'config-location';
+  | 'config-location'
+  | 'to-be-created'
+  | 'stated-absent'
+  | 'illustrative';
 
 export type NotInCheckout = {
   reason: NotInCheckoutReason;
@@ -102,8 +123,37 @@ const OUTPUT_VERB_RE = /\b(?:writes|creates|produces|generates|emits|outputs|sav
  */
 const DESTINATION_GAP_RE = /^[^.;:!?`]{0,80}\s(?:to|into)\s+(?:(?:the|a|an|its|their|each)\s+)?$/i;
 
-/** "saved to `x`", "written into `x`", "output to `x`". */
-const OUTPUT_PARTICIPLE_RE = /\b(?:written|saved|dumped|emitted|output)\s+(?:to|into|as)\s+(?:(?:the|a|an)\s+)?$/i;
+/**
+ * "saved to `x`", "written into `x`", "output to `x`", and what a build makes:
+ * "bundled into one minified `x`", "compiled to a single `x`".
+ */
+const OUTPUT_PARTICIPLE_RE =
+  /\b(?:written|saved|dumped|emitted|output|bundled|compiled|transpiled|packaged)\s+(?:to|into|as)\s+(?:(?:the|a|an|one)\s+)?(?:(?:single|minified|bundled|compiled|generated)\s+)?$/i;
+
+/** Verbs that ask the reader to make a file. "Add" and "write" also take an existing file, so they are not here. */
+const CREATION_VERBS: ReadonlySet<string> = new Set(['create', 'scaffold', 'generate']);
+
+/** "Create `x`", "create a new `x`", "create a file named `x`": the span is what the verb makes. */
+const CREATION_OBJECT_RE =
+  /\b(create|scaffold|generate)\s+(?:(?:a|an|the|new|your)\s+){0,2}(?:(?:file|directory|folder)\s+(?:named|called|at)\s+)?$/i;
+
+/** "Do not create flat provider files such as `x`": the span names what not to make. */
+const CREATION_INSTANCE_RE = /\b(create|scaffold|generate)\s[^.;:!?`]{0,80}\s(?:such\s+as|like|named|called)\s+$/i;
+
+/**
+ * After a span list: "(doesn't exist)", "does not exist", "would point at nothing", "would not
+ * resolve". The text says the path is missing. Not "no longer exists": that names a file that
+ * went away, and the mention of it is the stale reference to report.
+ */
+const STATED_ABSENT_RE =
+  /^\s*(?:\(\s*)?(?:(?:which|that|it)\s+)?(?:(?:does\s+not|doesn['’]t|do\s+not|don['’]t)\s+exist\b|would\s+(?:point\s+(?:at|to)\s+nothing|not\s+(?:exist|resolve))\b)/i;
+
+/** A leading "Example:" / "Examples:" label: the sentence shows the form of a path. */
+const EXAMPLE_LABEL_RE = /^examples?$/i;
+
+/** "A `scripts/rotate_pdf.py` script would be helpful to store": an indefinite article before, a hypothetical after. */
+const INDEFINITE_RE = /(?:^|[\s(])an?\s+$/i;
+const HYPOTHETICAL_RE = /^\s+(?:[\w-]+\s+){0,8}?would\s+be\s+(?:helpful|useful|handy|worth)\b/i;
 
 /** "a generated `x` file", "the auto-generated `x`". */
 const GENERATED_ADJECTIVE_RE = /\b(?:a|an|the)\s+(?:auto-?)?generated\s+$/i;
@@ -273,6 +323,17 @@ function buildReader(content: string, repo: string): NotInCheckoutReader {
     }
     const block = layer.blocks[sentence.block]!;
     const flags = flagsOf(sentence.block, block);
+    // "**Examples**: `references/finance.md` for schemas, `references/mnda.md` for the NDA":
+    // every path in a sentence labelled as an example, unless another of them is a real file.
+    if (sentence.label !== undefined && EXAMPLE_LABEL_RE.test(sentence.label)) {
+      const paths = spans.filter((s) => isPathLike(s.text));
+      for (const s of paths) {
+        const others = paths.filter((o) => o !== s).map((o) => norm(o.text));
+        record(s.line, s.text, { reason: 'illustrative', ...(others.length > 0 ? { unlessAnyExists: others } : {}) });
+      }
+      continue;
+    }
+    const rule = sentence.directive;
     for (const run of runs) {
       const paths = run.filter((s) => isPathLike(s.text));
       if (paths.length === 0) continue;
@@ -292,6 +353,24 @@ function buildReader(content: string, repo: string): NotInCheckoutReader {
       }
       if (ARCHIVE_INTERNAL_RE.test(after)) {
         for (const s of paths) record(s.line, s.text, { reason: 'archive-internal' });
+        continue;
+      }
+      // Said to be missing: "(doesn't exist)", "would point at nothing".
+      if (STATED_ABSENT_RE.test(after)) {
+        for (const s of paths) record(s.line, s.text, { reason: 'stated-absent' });
+        continue;
+      }
+      // A rule to create the file, or not to: the directive's own verb, right before the list.
+      if (rule !== undefined && CREATION_VERBS.has(rule.verb)) {
+        const made = CREATION_OBJECT_RE.exec(before) ?? (rule.polarity === 'dont' ? CREATION_INSTANCE_RE.exec(before) : null);
+        if (made !== null && made[1]!.toLowerCase() === rule.verb) {
+          for (const s of paths) record(s.line, s.text, { reason: 'to-be-created' });
+          continue;
+        }
+      }
+      // "A `scripts/x.py` script would be helpful": a file the text imagines.
+      if (INDEFINITE_RE.test(before) && HYPOTHETICAL_RE.test(after)) {
+        for (const s of paths) record(s.line, s.text, { reason: 'illustrative' });
         continue;
       }
       // Output verbs: holds only when no other path in the list is a file of this checkout.
@@ -341,6 +420,9 @@ function buildReader(content: string, repo: string): NotInCheckoutReader {
         const twinLines = homeTwins.get(base);
         if (twinLines?.some((l) => Math.abs(l - line) <= CONFIG_TWIN_WINDOW)) return { reason: 'config-location' };
       }
+    } else if (/^\.\/[^/\s]+$/.test(ref.trim())) {
+      // An explicit `./opencode.json` beside `~/.config/opencode/opencode.json`: the project-level twin.
+      if (homeTwins.get(n)?.some((l) => Math.abs(l - line) <= CONFIG_TWIN_WINDOW)) return { reason: 'config-location' };
     }
     return undefined;
   };
