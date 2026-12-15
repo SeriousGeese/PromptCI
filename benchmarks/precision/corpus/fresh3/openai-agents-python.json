@@ -7,32 +7,66 @@
     {
       "id": "context-bloat-file-37dd68363fc1",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "AGENTS.md is 16,627 chars of dense always-loaded rules (and CLAUDE.md is a git symlink to it), so it is loaded every turn by Codex and Claude Code.",
+      "evidence": [
+        "AGENTS.md:1",
+        "AGENTS.md:106",
+        "CLAUDE.md:1"
+      ]
     },
     {
       "id": "context-bloat-file-3f454a98e586",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md is 12,445 chars and is only linked (AGENTS.md:47 tells the agent to read its security checklist), not imported, so the info-level note that it costs nothing per turn is accurate.",
+      "evidence": [
+        "CONTRIBUTING.md:1",
+        "AGENTS.md:47"
+      ]
     },
     {
       "id": "agent-practice-4ee6c50ec915",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "Plan-first (PLANS.md, implementation-strategy skill) and a verification loop (code-change-verification final gate) are both present; honest reporting is partly covered.",
+      "evidence": [
+        "AGENTS.md:7",
+        "AGENTS.md:16",
+        "AGENTS.md:19",
+        "AGENTS.md:93",
+        "AGENTS.md:8",
+        "AGENTS.md:47"
+      ]
     },
     {
       "id": "per-file-behavioral-gap-42fb8cd995f3",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "CLAUDE.md is a git symlink (mode 120000) to AGENTS.md.",
+      "evidence": [
+        "CLAUDE.md:1",
+        "AGENTS.md:29",
+        "AGENTS.md:30"
+      ]
     },
     {
       "id": "ai-config-skill-large-body-f05b0dc87135",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "The skill body is ~5,408 tokens, 283 lines, well over the Agent Skills specification's recommended size.",
+      "evidence": [
+        ".agents/skills/final-release-review/SKILL.md:5"
+      ]
     },
     {
       "id": "ai-config-skill-large-body-0d5dd9d2b797",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "The skill body is ~8,860 tokens, 256 lines, well over the Agent Skills specification's recommended size.",
+      "evidence": [
+        ".agents/skills/maintainer-review/SKILL.md:5"
+      ]
     }
   ]
 }

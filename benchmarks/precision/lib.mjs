@@ -282,7 +282,8 @@ export function compareSummaries(base, cur) {
     if (c.role !== 'holdout') {
       for (const [repo, cr] of Object.entries(c.repos)) {
         const br = b.repos?.[repo];
-        if (!br?.findings || !cr.findings) continue;
+        // A set promoted from holdout keeps a finding count, not a list, in an older baseline.
+        if (!Array.isArray(br?.findings) || !Array.isArray(cr.findings)) continue;
         // Pair occurrences of the same id in order. A paired finding is still
         // reported; if its label or scoring changed it is listed as changed,
         // never as gone (a relabel is not a regression).

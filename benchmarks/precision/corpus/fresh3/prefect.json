@@ -7,267 +7,503 @@
     {
       "id": "conflict-a8974822db84",
       "bucket": "wrong",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "Both lines say the same thing: do not use prefect_client in server tests; line 26 says client-side tests use it. That is a consistent rule stated twice, not a use/do-not-use conflict.",
+      "evidence": [
+        "tests/AGENTS.md:7",
+        "tests/AGENTS.md:26"
+      ]
     },
     {
       "id": "context-bloat-file-37dd68363fc1",
       "bucket": "right",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "Root AGENTS.md is 9,750 bytes (~9.6k chars), over the 8k threshold.",
+      "evidence": [
+        "AGENTS.md:1",
+        ".claude/settings.json:9",
+        ".claude/hooks/symlink-agents-to-claude.sh:6"
+      ]
     },
     {
       "id": "context-bloat-file-1b607d04b19c",
       "bucket": "right",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "docs/AGENTS.md is 8,729 bytes, just over threshold; true but marginal.",
+      "evidence": [
+        "docs/AGENTS.md:1"
+      ]
     },
     {
       "id": "context-bloat-file-d3944adb18db",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "src/prefect/AGENTS.md is 15,008 bytes, nearly double the threshold, loaded with the root file for any work under src/prefect.",
+      "evidence": [
+        "src/prefect/AGENTS.md:1"
+      ]
     },
     {
       "id": "context-bloat-file-65b362ceaea2",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "src/prefect/runner/AGENTS.md is 17,452 bytes, the largest instruction file.",
+      "evidence": [
+        "src/prefect/runner/AGENTS.md:1"
+      ]
     },
     {
       "id": "context-bloat-file-de92705c3735",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "src/prefect/server/AGENTS.md is 16,896 bytes.",
+      "evidence": [
+        "src/prefect/server/AGENTS.md:1"
+      ]
     },
     {
       "id": "context-bloat-file-874d61702042",
       "bucket": "right",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "ui-v2/AGENTS.md is 8,692 bytes, just over threshold.",
+      "evidence": [
+        "ui-v2/AGENTS.md:1"
+      ]
     },
     {
       "id": "context-bloat-file-e863866700d4",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "ui-v2/e2e/AGENTS.md is 13,578 bytes.",
+      "evidence": [
+        "ui-v2/e2e/AGENTS.md:1"
+      ]
     },
     {
       "id": "context-bloat-file-cc64d0f8f534",
       "bucket": "right",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "ui-v2/src/components/AGENTS.md is 8,636 bytes, just over threshold.",
+      "evidence": [
+        "ui-v2/src/components/AGENTS.md:1"
+      ]
     },
     {
       "id": "context-bloat-file-90aef6034ae4",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "9,750 + 15,008 + 17,452 = 42,210 bytes, over Codex's 32 KiB default project_doc_max_bytes, so the tail of runner/AGENTS.md would be dropped for a Codex session there.",
+      "evidence": [
+        "AGENTS.md:1",
+        "src/prefect/AGENTS.md:1",
+        "src/prefect/runner/AGENTS.md:1"
+      ]
     },
     {
       "id": "context-bloat-file-102e2d4a53fd",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "9,750 + 15,008 + 16,896 = 41,654 bytes, over Codex's 32 KiB default; tail of server/AGENTS.md (which holds migration rules) would be cut.",
+      "evidence": [
+        "AGENTS.md:1",
+        "src/prefect/AGENTS.md:1",
+        "src/prefect/server/AGENTS.md:1"
+      ]
     },
     {
       "id": "context-bloat-total",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "The SessionStart hook symlinks each AGENTS.md to CLAUDE.md, so a Claude Code session in src/prefect/runner loads root + src/prefect + runner, ~43k chars.",
+      "evidence": [
+        ".claude/hooks/symlink-agents-to-claude.sh:6",
+        "src/prefect/runner/AGENTS.md:1"
+      ]
     },
     {
       "id": "stale-7b3fdc7ec16d",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "\"deprecated in 0.11\" refers to the whenever library's API (assume_system_tz/to_system_tz) and is a current, accurate rule to avoid those calls; nothing outdated.",
+      "evidence": [
+        "src/prefect/AGENTS.md:34"
+      ]
     },
     {
       "id": "stale-8c52287cc215",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "\"2020 legacy anchor\" is a technical description of rrule DTSTART behavior, not an outdated year reference.",
+      "evidence": [
+        "src/prefect/server/AGENTS.md:15"
+      ]
     },
     {
       "id": "manifest-de4714bd14e6",
       "bucket": "wrong",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "The file describes pydantic.py as 'Pydantic v1/v2 compatibility shims'.",
+      "evidence": [
+        "src/prefect/utilities/AGENTS.md:36",
+        "pyproject.toml:67",
+        "src/prefect/utilities/callables/__init__.py:483"
+      ]
     },
     {
       "id": "vague-4352ff14f984",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "\"Best Practices\" is only a heading; the section gives a concrete, ordered selector priority list with code.",
+      "evidence": [
+        "ui-v2/e2e/AGENTS.md:43"
+      ]
     },
     {
       "id": "vague-ab72801506f6",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "Heading only; section contents are concrete (named decorators, use MSW not prefetchedQueries, specific imports).",
+      "evidence": [
+        "ui-v2/src/components/AGENTS.md:105"
+      ]
     },
     {
       "id": "vague-05e69ce2efdd",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "Heading only; bullets are concrete (void operator, ensureQueryData vs prefetchQuery).",
+      "evidence": [
+        "ui-v2/src/routes/AGENTS.md:77"
+      ]
     },
     {
       "id": "dead-ref-b9edc669657d",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "`1234.py` is an example filename (\"named by issue number (ie. 1234.py)\") in a gitignored repros/ dir created at run time.",
+      "evidence": [
+        ".claude/commands/repro.md:15"
+      ]
     },
     {
       "id": "dead-ref-e1350bfd9d58",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "The root table maps Settings tests to tests/settings/, but no such directory is tracked; settings tests live in tests/test_settings.py.",
+      "evidence": [
+        "AGENTS.md:86",
+        "tests/test_settings.py:1"
+      ]
     },
     {
       "id": "dead-ref-16d51b2f812b",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "client/AGENTS.md means server/schemas/schedules.py under the prefect package; src/prefect/server/schemas/schedules.py exists.",
+      "evidence": [
+        "client/AGENTS.md:9",
+        "src/prefect/server/schemas/schedules.py:1"
+      ]
     },
     {
       "id": "dead-ref-175c98728d78",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "types/_datetime.py is package-relative; src/prefect/types/_datetime.py exists (the finding itself names it).",
+      "evidence": [
+        "client/AGENTS.md:9",
+        "src/prefect/types/_datetime.py:1"
+      ]
     },
     {
       "id": "dead-ref-042715a5e052",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "Text explicitly scopes it to prefect-snowflake's experimental/workers/spcs.py, which exists at src/integrations/prefect-snowflake/prefect_snowflake/experimental/workers/spcs.py.",
+      "evidence": [
+        "src/integrations/AGENTS.md:56"
+      ]
     },
     {
       "id": "dead-ref-9db5692f22f9",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "`foo/__init__.py` is a placeholder in an illustrative pattern (foo.py -> foo/__init__.py + foo/AGENTS.md).",
+      "evidence": [
+        "src/prefect/utilities/AGENTS.md:30"
+      ]
     },
     {
       "id": "dead-ref-faeef24febbf",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "`foo/AGENTS.md` is the same placeholder pattern.",
+      "evidence": [
+        "src/prefect/utilities/AGENTS.md:30"
+      ]
     },
     {
       "id": "agent-practice-4ee6c50ec915",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "No plan-before-implementing / ask-when-unsure / scope-control guidance found in the AGENTS.md files or .claude skills/commands; info-level suggestion is accurate.",
+      "evidence": [
+        "AGENTS.md:110",
+        ".claude/skills/agents-md-sync/SKILL.md:108"
+      ]
     },
     {
       "id": "do-not-edit-6df3d2a18dc9",
       "bucket": "wrong",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "Line 7 says the generated CloudFormation JSON templates are build artifacts not to be edited; it is not a 'do not edit' header on the AGENTS.md itself.",
+      "evidence": [
+        "src/integrations/prefect-aws/AGENTS.md:7"
+      ]
     },
     {
       "id": "auto-gen-header-42612e0114af",
       "bucket": "wrong",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "\"DO NOT MODIFY\" refers to prefect.ts (generated by npm run service-sync), described in a bullet list, not a header on the AGENTS.md.",
+      "evidence": [
+        "ui-v2/src/api/AGENTS.md:7"
+      ]
     },
     {
       "id": "ci-align-825329870167",
       "bucket": "wrong",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "`dev` is a script in ui-v2/package.json; the detector apparently checked the wrong package.json.",
+      "evidence": [
+        "ui-v2/AGENTS.md:49",
+        "ui-v2/package.json:1"
+      ]
     },
     {
       "id": "ci-align-208f4b1d6f54",
       "bucket": "wrong",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "`check` exists in ui-v2/package.json scripts.",
+      "evidence": [
+        "ui-v2/AGENTS.md:60",
+        "ui-v2/package.json:1"
+      ]
     },
     {
       "id": "ci-align-a20739a4d87b",
       "bucket": "wrong",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "`storybook` exists in ui-v2/package.json scripts.",
+      "evidence": [
+        "ui-v2/AGENTS.md:84",
+        "ui-v2/package.json:1"
+      ]
     },
     {
       "id": "ci-align-d15e658500ed",
       "bucket": "wrong",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "`service-sync` exists in ui-v2/package.json scripts.",
+      "evidence": [
+        "ui-v2/AGENTS.md:85",
+        "ui-v2/package.json:1"
+      ]
     },
     {
       "id": "ci-align-0028e69432e4",
       "bucket": "wrong",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "`test:e2e` exists in ui-v2/package.json (e2e AGENTS.md lives under ui-v2).",
+      "evidence": [
+        "ui-v2/e2e/AGENTS.md:8",
+        "ui-v2/package.json:1"
+      ]
     },
     {
       "id": "ci-align-fbd6a6e42d28",
       "bucket": "wrong",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "`test:e2e:ui` exists in ui-v2/package.json.",
+      "evidence": [
+        "ui-v2/e2e/AGENTS.md:9",
+        "ui-v2/package.json:1"
+      ]
     },
     {
       "id": "ci-align-7d9d4621e8a8",
       "bucket": "wrong",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "`test:e2e:debug` exists in ui-v2/package.json.",
+      "evidence": [
+        "ui-v2/e2e/AGENTS.md:10",
+        "ui-v2/package.json:1"
+      ]
     },
     {
       "id": "ci-align-1eb371912296",
       "bucket": "wrong",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "`service-sync` exists in ui-v2/package.json; same misfire as above from ui-v2/src/api.",
+      "evidence": [
+        "ui-v2/src/api/AGENTS.md:7",
+        "ui-v2/package.json:1"
+      ]
     },
     {
       "id": "security-pack-aa30439c4463",
       "bucket": "right",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "No instruction tells the agent not to print or commit secrets; existing mentions are product rules (blocks for credentials, credential redaction in GitRepository). True but generic, info-level.",
+      "evidence": [
+        "src/integrations/AGENTS.md:11",
+        "src/prefect/runner/AGENTS.md:127"
+      ]
     },
     {
       "id": "prompt-cache-large-table-79eb11d8f17b",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "runner/AGENTS.md has an 18-row class/file table at lines 9-27; true, info hint.",
+      "evidence": [
+        "src/prefect/runner/AGENTS.md:9"
+      ]
     },
     {
       "id": "prompt-cache-large-table-c30f8aacd81c",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "settings/AGENTS.md has a 19-row settings-group table at lines 9-28; true, info hint.",
+      "evidence": [
+        "src/prefect/settings/AGENTS.md:9"
+      ]
     },
     {
       "id": "ai-config-skill-dead-ref-2eb71acec900",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "`/v3/img/ui/screenshot.png` is an example in an mdx snippet showing the image-path convention; real images live in docs/v3/img/ui/.",
+      "evidence": [
+        ".claude/skills/write-docs/SKILL.md:287"
+      ]
     },
     {
       "id": "ai-config-hook-unquoted-project-dir-ddb6e8ed46e6",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "settings.json SessionStart command is `$CLAUDE_PROJECT_DIR/.claude/hooks/symlink-agents-to-claude.sh`, unquoted; breaks on paths with spaces. Info is fair.",
+      "evidence": [
+        ".claude/settings.json:9"
+      ]
     },
     {
       "id": "negative-overload-15c36c9f985b",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "Cited evidence lines in docs/AGENTS.md are real prohibitions; info-only hint is accurate.",
+      "evidence": [
+        "docs/AGENTS.md:1"
+      ]
     },
     {
       "id": "negative-overload-55d56c4f1ce7",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "Two of the three cited 'negative directives' are descriptive statements, not prohibitions, so the ratio is inflated by misclassification.",
+      "evidence": [
+        "integration-tests/AGENTS.md:1"
+      ]
     },
     {
       "id": "negative-overload-894a1314e368",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "Cited lines \"Hook failures never fail the build\" and \"Hooks cannot propagate errors\" describe behavior, not prohibitions; ratio is inflated.",
+      "evidence": [
+        "src/integrations/prefect-dbt/prefect_dbt/core/AGENTS.md:1"
+      ]
     },
     {
       "id": "negative-overload-b05c1724eea8",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "Mostly real prohibitions (Never call DateTime.now(), Avoid no-arg datetime.now()); one cited sentence is descriptive but the claim roughly holds.",
+      "evidence": [
+        "src/prefect/AGENTS.md:34"
+      ]
     },
     {
       "id": "negative-overload-c37d872fa07c",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "Real prohibitions present (Do not reintroduce a second execution path; health check must not count...), though one cited item is a table row; claim roughly holds.",
+      "evidence": [
+        "src/prefect/runner/AGENTS.md:15"
+      ]
     },
     {
       "id": "negative-overload-0be8ab5be1b4",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "All three cited lines are genuine Don't directives.",
+      "evidence": [
+        "src/prefect/utilities/schema_tools/AGENTS.md:1"
+      ]
     },
     {
       "id": "negative-overload-1ad6f764d6bf",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "Cited lines are genuine Do-not directives.",
+      "evidence": [
+        "src/prefect/workers/AGENTS.md:1"
+      ]
     },
     {
       "id": "buried-critical-8612715b603d",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "The six Never rules (Anti-patterns) sit at lines 112-117 of the 175-line root AGENTS.md; true, labelled as a style hint.",
+      "evidence": [
+        "AGENTS.md:112",
+        "AGENTS.md:117"
+      ]
     },
     {
       "id": "buried-critical-a94e88e09352",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "docs/AGENTS.md (122 lines) keyword lines 79/81 are in the bottom half; true style hint.",
+      "evidence": [
+        "docs/AGENTS.md:79"
+      ]
     },
     {
       "id": "buried-critical-5f797b163b0b",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "server/AGENTS.md (101 lines) has 5 of 7 critical lines in the bottom half (e.g. line 52 CREATE INDEX CONCURRENTLY); true style hint.",
+      "evidence": [
+        "src/prefect/server/AGENTS.md:52"
+      ]
     },
     {
       "id": "buried-critical-912a30ccbe0a",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "tests/AGENTS.md line 96 is in the bottom half of a 102-line file; true but trivial (1 of 1).",
+      "evidence": [
+        "tests/AGENTS.md:96"
+      ]
     },
     {
       "id": "buried-critical-b49e97c453bc",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "ui-v2/AGENTS.md lines 132/175/188 in bottom half of 190 lines; true style hint.",
+      "evidence": [
+        "ui-v2/AGENTS.md:132"
+      ]
     }
   ]
 }

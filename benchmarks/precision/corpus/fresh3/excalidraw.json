@@ -7,42 +7,94 @@
     {
       "id": "duplicate-e544ce8d33b4",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "'Excalidraw+' (hosted product pitch) and 'Excalidraw CLI' (terminal tool) are different topics that merely share the brand prefix.",
+      "evidence": [
+        "README.md:97",
+        "README.md:113"
+      ]
     },
     {
       "id": "loader-claude-agents-md-not-read-37dd68363fc1",
       "bucket": "right",
-      "severityFit": "too_low"
+      "severityFit": "too_low",
+      "reason": "CLAUDE.md exists at the root and does not import AGENTS.md, so Claude Code with default settings will not load AGENTS.md.",
+      "evidence": [
+        "CLAUDE.md:1",
+        "AGENTS.md:3",
+        "AGENTS.md:4",
+        "AGENTS.md:8"
+      ]
     },
     {
       "id": "missing-context-fb9da861bdb8",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "Per-agent claim holds: AGENTS.md (what Codex loads) has no build, test or type-check commands; only CLAUDE.md and copilot-instructions.md mention pnpm test:typecheck / test:update / test:app.",
+      "evidence": [
+        "AGENTS.md:1",
+        "CLAUDE.md:22",
+        "CLAUDE.md:23",
+        ".github/copilot-instructions.md:41"
+      ]
     },
     {
       "id": "manifest-package-manager-mismatch",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "The npm/yarn commands are README install steps for consumers of the published package (README.md:68), not repo dev commands; the agent files consistently use pnpm.",
+      "evidence": [
+        "README.md:68",
+        "README.md:70",
+        "README.md:73",
+        "README.md:118",
+        "CLAUDE.md:31"
+      ]
     },
     {
       "id": "agent-practice-4ee6c50ec915",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "Accurate for Codex/AGENTS.md: none of the listed practices are present there.",
+      "evidence": [
+        "CLAUDE.md:16",
+        ".github/copilot-instructions.md:41",
+        "AGENTS.md:1"
+      ]
     },
     {
       "id": "ci-align-b12cf14b5fc6",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "The only cited CI 'build' is pnpm build:app in sentry-production.yml, which runs on pushes to the release branch to upload Sentry sourcemaps.",
+      "evidence": [
+        ".github/workflows/sentry-production.yml:4",
+        ".github/workflows/sentry-production.yml:23",
+        "CLAUDE.md:22"
+      ]
     },
     {
       "id": "security-pack-aa30439c4463",
       "bucket": "right",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "True that no instruction file mentions secrets, but the env vars are public VITE_APP_* URLs/config committed in .env.development.",
+      "evidence": [
+        ".env.development:1",
+        "AGENTS.md:1",
+        "CLAUDE.md:1"
+      ]
     },
     {
       "id": "typescript-missing-typecheck-guidance",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "Codex half is correct: AGENTS.md never mentions tsc or pnpm test:typecheck.",
+      "evidence": [
+        "AGENTS.md:1",
+        "CLAUDE.md:17",
+        "CLAUDE.md:22",
+        "package.json:87"
+      ]
     }
   ]
 }

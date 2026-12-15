@@ -7,57 +7,125 @@
     {
       "id": "duplicate-a9393858c141",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "The three 'Install' headings are subsections under different parents (Playwright Test, Playwright CLI, Playwright Library) with different commands.",
+      "evidence": [
+        "README.md:23",
+        "README.md:27",
+        "README.md:111",
+        "README.md:115",
+        "README.md:212",
+        "README.md:216"
+      ]
     },
     {
       "id": "context-bloat-file-37dd68363fc1",
       "bucket": "right",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "AGENTS.md is 10,999 chars (about 2,750 tokens) and is always loaded, so the claim is true, but it is only modestly over the threshold and well-structured; info would fit better than warning.",
+      "evidence": [
+        "AGENTS.md:1",
+        "AGENTS.md:195"
+      ]
     },
     {
       "id": "context-bloat-file-3f454a98e586",
       "bucket": "off_topic",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md is 8,347 chars, true, but no agent file links or imports it (AGENTS.md never mentions it); it is a human contributor doc and the finding itself says it has no agent cost.",
+      "evidence": [
+        "CONTRIBUTING.md:1",
+        "AGENTS.md:188"
+      ]
     },
     {
       "id": "agent-practice-4ee6c50ec915",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "Largely true: AGENTS.md has a verification loop (build then flint before PR) but none of read-before-edit, plan, honesty, code preservation.",
+      "evidence": [
+        "AGENTS.md:58",
+        "AGENTS.md:107",
+        "AGENTS.md:127"
+      ]
     },
     {
       "id": "per-file-behavior-7692e25b5329",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "copilot-instructions.md is Copilot code-review guidance, where these rules do not apply; it has a scope rule, and Copilot's coding agent also reads AGENTS.md.",
+      "evidence": [
+        ".github/copilot-instructions.md:1",
+        ".github/copilot-instructions.md:9"
+      ]
     },
     {
       "id": "dotnet-missing-validation-commands",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "A Node/TypeScript repo: the only .NET files are a doc-snippet linter run inside npm run flint and a Windows helper .sln, so dotnet build/test are not its validation commands.",
+      "evidence": [
+        "utils/doclint/linting-code-snippets/csharp/linting-code-snippets.csproj:1",
+        "browser_patches/winldd/PrintDeps.sln:1",
+        "AGENTS.md:53"
+      ]
     },
     {
       "id": "ai-config-skill-dead-ref-5fa176e50192",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "`playwright/sync_api/_generated.py` is a file in the separate playwright-python port repo, given as an example of what to grep in a port's source ('for example ...",
+      "evidence": [
+        ".claude/skills/api-review/SKILL.md:236",
+        ".claude/skills/api-review/SKILL.md:237"
+      ]
     },
     {
       "id": "ai-config-skill-dead-ref-a8c57ef44bde",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "`./test-parallel.md` is an example of the docs link syntax to write inside release notes ('[test locks](./test-parallel.md#test-locks)').",
+      "evidence": [
+        ".claude/skills/playwright-release-notes/SKILL.md:28",
+        "docs/src/release-notes-js.md:187"
+      ]
     },
     {
       "id": "skill-supply-chain-missing-script-bf0a9fcbd093",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "The pwsh playwright.ps1 line is a row of a Node-to-.NET translation table for release notes (netX is a placeholder); the skill does not tell the agent to run it.",
+      "evidence": [
+        ".claude/skills/playwright-release-notes/SKILL.md:80",
+        ".claude/skills/playwright-release-notes/SKILL.md:95"
+      ]
     },
     {
       "id": "negative-overload-f5b5be78928d",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "The cited directives are real instruction text in AGENTS.md and the file does lean on prohibitions (never/do not/no). The finding is explicitly informational and makes no defect claim.",
+      "evidence": [
+        "AGENTS.md:58",
+        "AGENTS.md:94",
+        "AGENTS.md:105",
+        "AGENTS.md:166",
+        "AGENTS.md:176",
+        "AGENTS.md:178"
+      ]
     },
     {
       "id": "buried-critical-8612715b603d",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "AGENTS.md is 195 lines and the cited critical lines (DEPS key rule, no test plan, no attribution, never amend, never push) are at 113, 156, 166, 176, 178.",
+      "evidence": [
+        "AGENTS.md:113",
+        "AGENTS.md:156",
+        "AGENTS.md:166",
+        "AGENTS.md:176",
+        "AGENTS.md:178"
+      ]
     }
   ]
 }

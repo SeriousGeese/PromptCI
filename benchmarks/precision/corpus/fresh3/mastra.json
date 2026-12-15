@@ -7,217 +7,455 @@
     {
       "id": "duplicate-04a565b17359",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "The changeset message guidelines in pr.prompt.md (lines 39-52) are a verbatim copy of changeset.prompt.md's Message Guidelines; both are invocable Copilot prompts that can drift.",
+      "evidence": [
+        ".github/prompts/changeset.prompt.md:39",
+        ".github/prompts/pr.prompt.md:39"
+      ]
     },
     {
       "id": "duplicate-0762313e617b",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "gh-new-pr.prompt.md body is copied almost word for word into pr.prompt.md's 'Open a PR' section; true on-demand-prompt duplication, info is the right level.",
+      "evidence": [
+        ".github/prompts/gh-new-pr.prompt.md:8",
+        ".github/prompts/pr.prompt.md:56"
+      ]
     },
     {
       "id": "duplicate-d037545b717f",
       "bucket": "wrong",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "Three per-package AGENTS.md files share a template but each names its own filter path and class (ClaudeSDKAgent/CursorSDKAgent/OpenAISDKAgent).",
+      "evidence": [
+        "agent-sdks/claude/AGENTS.md:1",
+        "agent-sdks/cursor/AGENTS.md:4",
+        "agent-sdks/openai/AGENTS.md:4"
+      ]
     },
     {
       "id": "duplicate-17367b018dbf",
       "bucket": "right",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "playground and playground-ui CLAUDE.md both carry the same 'MUST DO EVERY SINGLE TIME' skill list.",
+      "evidence": [
+        "packages/playground-ui/CLAUDE.md:5",
+        "packages/playground/CLAUDE.md:5"
+      ]
     },
     {
       "id": "duplicate-55b7cc4d8c2d",
       "bucket": "right",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "Identical two-line 'Root Commands' block in both package CLAUDE.md files (~60 tokens); true duplicate but rating it high is far out of proportion.",
+      "evidence": [
+        "packages/playground-ui/CLAUDE.md:35",
+        "packages/playground/CLAUDE.md:46"
+      ]
     },
     {
       "id": "duplicate-e67b2d7d4aec",
       "bucket": "wrong",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "Each template is a standalone scaffold (own package.json) copied out as a separate project, so each must ship its own AGENTS.md; the shared header is by design and no agent loads two of them.",
+      "evidence": [
+        "templates/template-factory/AGENTS.md:3",
+        "templates/template-starter-agent/AGENTS.md:3",
+        "templates/template-factory-self-hosted/AGENTS.md:3"
+      ]
     },
     {
       "id": "duplicate-76ca16592909",
       "bucket": "wrong",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "Same as the template header: per-template Rules sections that must live in each standalone template (starter-agent even adds its own DATABASE_URL rule); not a consolidatable duplicate.",
+      "evidence": [
+        "templates/template-starter-agent/AGENTS.md:11",
+        "templates/template-factory/AGENTS.md:7"
+      ]
     },
     {
       "id": "duplicate-23427e785b9c",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "'Testing local changes' (build + try in examples/agent) and 'Testing' (Vitest suites, env vars) are different topics; also DEVELOPMENT.md is a human contributor doc no agent file references.",
+      "evidence": [
+        "DEVELOPMENT.md:77",
+        "DEVELOPMENT.md:128",
+        "AGENTS.md:1"
+      ]
     },
     {
       "id": "cmd-validity-d7ce60c8c8ab",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "The command is preceded a few lines earlier by `cd examples/agent` and 'navigate to examples/agent', so the directory is named; and DEVELOPMENT.md is not an agent-loaded file.",
+      "evidence": [
+        "DEVELOPMENT.md:111",
+        "DEVELOPMENT.md:114",
+        "DEVELOPMENT.md:123"
+      ]
     },
     {
       "id": "cmd-validity-01f45b9731cc",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "Neither `test:core:zod` nor `typecheck:zod-compat` exists in the root or packages/core package.json scripts (or any package.json), so the agent-facing instruction runs two missing scripts.",
+      "evidence": [
+        "packages/core/AGENTS.md:4",
+        "package.json:76",
+        "packages/core/package.json:928"
+      ]
     },
     {
       "id": "missing-context-c1fbb98b2eea",
       "bucket": "wrong",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "The 'security-sensitive' hits are library-development mentions (e.g.",
+      "evidence": [
+        "packages/auth/AGENTS.md:7"
+      ]
     },
     {
       "id": "manifest-package-manager-mismatch",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "README's `npm create mastra@latest` is end-user install guidance, and template-mongodb-bedrock-agent is a standalone npm project with its own package-lock.json, so `npm run build` there is correct.",
+      "evidence": [
+        "README.md:42",
+        "templates/template-mongodb-bedrock-agent/AGENTS.md:23",
+        "templates/template-mongodb-bedrock-agent/package-lock.json:1"
+      ]
     },
     {
       "id": "vague-79a2c53d7352",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "'Be careful when changing JWT parsing, signing, or JWKS behavior' gives no concrete check or test to run; minor and info is fine.",
+      "evidence": [
+        "packages/auth/AGENTS.md:7"
+      ]
     },
     {
       "id": "vague-f123bbb8b550",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "'Be careful with chunking and query changes' is unactionable as written, though the preceding line already says to use targeted tests, so impact is small.",
+      "evidence": [
+        "packages/rag/AGENTS.md:6",
+        "packages/rag/AGENTS.md:8"
+      ]
     },
     {
       "id": "dead-ref-7596696c99a8",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "EXPORT_NOTES.md is an artifact produced by the AgentCore harness export ('After harness export, read and complete EXPORT_NOTES.md'), not a file expected in the repo.",
+      "evidence": [
+        "templates/template-mongodb-bedrock-agent/AGENTS.md:19"
+      ]
     },
     {
       "id": "agent-practice-4ee6c50ec915",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "Scope control and plan-first guidance exist: 'Keep changes here surgical', 'aim for the smallest diff', and root AGENTS.md says not to modify examples unless asked.",
+      "evidence": [
+        "packages/core/AGENTS.md:9",
+        "packages/core/AGENTS.md:11",
+        "AGENTS.md:3",
+        ".claude/skills/mastra-docs/references/AUTHORING_WORKFLOW.md:109"
+      ]
     },
     {
       "id": "do-not-edit-9765d347fdbc",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "The 'do not edit' at line 8 is about the generated src/content/en/models content family, not a header on docs/AGENTS.md itself.",
+      "evidence": [
+        "docs/AGENTS.md:8"
+      ]
     },
     {
       "id": "security-pack-aa30439c4463",
       "bucket": "right",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "No secret-handling instruction in root AGENTS.md (which CLAUDE.md imports).",
+      "evidence": [
+        "AGENTS.md:1",
+        "CLAUDE.md:1",
+        "templates/template-mongodb-bedrock-agent/AGENTS.md:12"
+      ]
     },
     {
       "id": "ai-config-skill-dead-ref-93eb1240ad73",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "`/docs/index.mdx` is a site-route pattern in a page classification list (next to `/docs/**/overview.mdx`), not a file reference.",
+      "evidence": [
+        ".claude/skills/docs-audit/SKILL.md:47"
+      ]
     },
     {
       "id": "ai-config-skill-dead-ref-35e90c474f49",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "`@packages/playground/src/App.tsx` is an @-style file mention; packages/playground/src/App.tsx exists at the repo root.",
+      "evidence": [
+        ".claude/skills/e2e-tests-studio/SKILL.md:441",
+        "packages/playground/src/App.tsx:1"
+      ]
     },
     {
       "id": "ai-config-skill-dead-ref-c6e2ee19ae9b",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "mastracode/factory-ui/src/ui/domains/chat/services/ exists but has no runtime.ts (files: agentControllerClient.ts, turns.ts, ...), so the cited web-mirror instrumentation point is stale.",
+      "evidence": [
+        ".claude/skills/live-mastracode-instrumentation/SKILL.md:33",
+        "mastracode/factory-ui/src/ui/domains/chat/services/turns.ts:1"
+      ]
     },
     {
       "id": "ai-config-skill-dead-ref-9cd5e6b59d1c",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "`.notes/pr-split.md` is an uncommitted scratchpad the skill tells the agent to create ('Write split notes to an uncommitted local file').",
+      "evidence": [
+        ".claude/skills/pr-splitter/SKILL.md:22",
+        ".claude/skills/pr-splitter/SKILL.md:23"
+      ]
     },
     {
       "id": "ai-config-skill-dead-ref-f813e672986a",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "The skill cds into mastracode and imports ./src/tui/components/user-message.js, but mastracode has no src/.",
+      "evidence": [
+        ".claude/skills/testing-mastracode-tui/SKILL.md:99",
+        ".claude/skills/testing-mastracode-tui/SKILL.md:105",
+        "mastracode/tui/src/tui/components/user-message.ts:1"
+      ]
     },
     {
       "id": "ai-config-skill-overlap-df5a8e985b97",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": ".agents/skills/label-core-bugs and .claude/skills/label-core-bugs are byte-identical (same blob e596ef6) mirrors of one skill for different harnesses; there is no choice to confuse.",
+      "evidence": [
+        ".agents/skills/label-core-bugs/SKILL.md:1",
+        ".claude/skills/label-core-bugs/SKILL.md:1"
+      ]
     },
     {
       "id": "ai-config-skill-overlap-ff8cfbe41f41",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "Byte-identical mirror (same blob 4bc6ad3) of testing-core-processors in .agents/skills and .claude/skills; one skill, two harness locations, not two competing skills.",
+      "evidence": [
+        ".agents/skills/testing-core-processors/SKILL.md:1",
+        ".claude/skills/testing-core-processors/SKILL.md:1"
+      ]
     },
     {
       "id": "skill-supply-chain-unpinned-remote-dep-934ed0ea3337",
       "bucket": "right",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "The skill tells the agent to have the user add `npx @playwright/mcp@latest`; genuinely unpinned, though this is the vendor's standard install line and a user-run setup step.",
+      "evidence": [
+        ".claude/skills/e2e-tests-studio/SKILL.md:83"
+      ]
     },
     {
       "id": "skill-supply-chain-unpinned-remote-dep-f6dfff74392b",
       "bucket": "wrong",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "REFERENCE.md is docs-writing guidance that says to use @latest only in bootstrap commands shown to readers; it is page content the agent writes, not a dependency the skill installs.",
+      "evidence": [
+        ".claude/skills/mastra-docs/references/REFERENCE.md:97"
+      ]
     },
     {
       "id": "skill-supply-chain-unpinned-remote-dep-7a35afbc0f9b",
       "bucket": "wrong",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "how-to.md is a docs page template with $PACKAGE placeholders; `npm install @mastra/$PACKAGE@latest` is reader-facing doc text, not something the skill runs.",
+      "evidence": [
+        ".claude/skills/mastra-docs/templates/how-to.md:63"
+      ]
     },
     {
       "id": "skill-supply-chain-unpinned-remote-dep-f6107b7a4ad2",
       "bucket": "wrong",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "integration.md is a docs page template ($ADAPTER placeholder); the install line is published documentation content, not a skill dependency.",
+      "evidence": [
+        ".claude/skills/mastra-docs/templates/integration.md:58"
+      ]
     },
     {
       "id": "skill-supply-chain-unpinned-remote-dep-83713fd55eda",
       "bucket": "wrong",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "quickstart.md is a docs page template ($PACKAGE placeholder); the @latest install is intended reader-facing content.",
+      "evidence": [
+        ".claude/skills/mastra-docs/templates/quickstart.md:50"
+      ]
     },
     {
       "id": "skill-supply-chain-unpinned-remote-dep-4e47f943687b",
       "bucket": "wrong",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "This is a release smoke test whose purpose is to install the just-published @mastra/pg on the alpha or latest channel; pinning would defeat the test.",
+      "evidence": [
+        ".claude/skills/mastra-smoke-test/references/storage-provider-migration-smoke.md:20",
+        ".claude/skills/mastra-smoke-test/references/storage-provider-migration-smoke.md:22"
+      ]
     },
     {
       "id": "ai-config-mcp-unpinned-launch-0b88ed5cb23e",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "`pnpx` is `pnpm dlx`, which fetches tsx from the registry instead of the workspace's catalog-pinned devDependency, so every Cursor session can launch an unreviewed tsx; `pnpm exec tsx` would pin it.",
+      "evidence": [
+        ".cursor/mcp.json:4",
+        "package.json:26"
+      ]
     },
     {
       "id": "negative-overload-7640989bbc06",
       "bucket": "wrong",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "The cited 'negative directives' are mostly conditionals ('if they don't make sense', 'If you don't agree'), not prohibitions.",
+      "evidence": [
+        ".github/prompts/gh-pr-comments.prompt.md:14",
+        ".github/prompts/gh-pr-comments.prompt.md:16"
+      ]
     },
     {
       "id": "duplicate-da85fc72c3fc",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "The changeset message guidelines are repeated in the Claude commands and the Copilot prompts, which are copies of the same .mastracode commands.",
+      "evidence": [
+        ".claude/commands/changeset.md:34",
+        ".claude/commands/pr.md:5",
+        ".github/prompts/changeset.prompt.md:39"
+      ]
     },
     {
       "id": "duplicate-e46a8060a41d",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "The Commit command is the same text in .claude/commands (via .mastracode) and .github/prompts, two copies to keep in step.",
+      "evidence": [
+        ".claude/commands/commit.md:1",
+        ".github/prompts/commit.prompt.md:6"
+      ]
     },
     {
       "id": "duplicate-2d5561cf9844",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "The Fix GitHub Actions CI Failures command is the same text for Claude and Copilot, kept as two copies.",
+      "evidence": [
+        ".claude/commands/gh-fix-ci.md:1",
+        ".github/prompts/gh-fix-ci.prompt.md:6"
+      ]
     },
     {
       "id": "duplicate-139e7062999d",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "The new-PR steps are repeated across the Claude commands and the Copilot prompts.",
+      "evidence": [
+        ".claude/commands/gh-new-pr.md:1",
+        ".claude/commands/pr.md:49",
+        ".github/prompts/gh-new-pr.prompt.md:6"
+      ]
     },
     {
       "id": "duplicate-5f401a4f4dba",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "The Handle PR Review Comments command is the same text for Claude and Copilot, kept as two copies.",
+      "evidence": [
+        ".claude/commands/gh-pr-comments.md:1",
+        ".github/prompts/gh-pr-comments.prompt.md:6"
+      ]
     },
     {
       "id": "duplicate-e489360e6dac",
       "bucket": "right",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "changeset.prompt.md mirrors the .mastracode changeset command that .claude/commands/changeset.md links to.",
+      "evidence": [
+        ".claude/commands/changeset.md:1",
+        ".claude/commands/changeset.md:5",
+        ".claude/commands/changeset.md:28"
+      ]
     },
     {
       "id": "duplicate-ae940aa02c45",
       "bucket": "wrong",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "document.md and make-moves.md link to different .mastracode commands (Document vs Make Moves), so they are not mirrors of each other.",
+      "evidence": [
+        ".claude/commands/document.md:1",
+        ".claude/commands/document.md:11",
+        ".claude/commands/document.md:16"
+      ]
     },
     {
       "id": "duplicate-eeb930548ba9",
       "bucket": "right",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "ralph-plan.prompt.md mirrors the .mastracode ralph-plan command that .claude/commands/ralph-plan.md links to.",
+      "evidence": [
+        ".claude/commands/ralph-plan.md:1",
+        ".claude/commands/ralph-plan.md:5",
+        ".claude/commands/ralph-plan.md:9"
+      ]
     },
     {
       "id": "context-bloat-total",
       "bucket": "right",
-      "severityFit": "too_high"
+      "severityFit": "too_high",
+      "reason": "About 86,500 characters across 4 files load on every turn for a session in docs/, which is very large.",
+      "evidence": [
+        "CLAUDE.md:1",
+        "docs/CLAUDE.md:1",
+        "AGENTS.md:1"
+      ]
     },
     {
       "id": "ai-config-skill-large-body-96584d9995d1",
       "bucket": "right",
-      "severityFit": "ok"
+      "severityFit": "ok",
+      "reason": "The skill body is ~11,147 tokens, 514 lines, well over the Agent Skills specification's recommended size.",
+      "evidence": [
+        ".claude/skills/builder-smoke-test/SKILL.md:5"
+      ]
+    },
+    {
+      "id": "ai-config-skill-no-frontmatter-e5f87784886b",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The SKILL.md starts with prose and has no name/description frontmatter, which skills need to be discovered.",
+      "evidence": [
+        "packages/codemod/.claude/skills/codemod-patterns/SKILL.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-94320c1b3ace",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The body is 607 lines, over the specification's 500-line guidance for a SKILL.md.",
+      "evidence": [
+        "packages/codemod/.claude/skills/codemod-patterns/SKILL.md:1"
+      ]
     }
   ]
 }
