@@ -14,6 +14,15 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+## 0.5.5
+
+A precision release: almost every change removes findings that were wrong. Duplicate checks skip
+similar sections and one template filled in for two directories (#440), broken-reference hints skip
+paths in other repositories, shorthand, placeholders and paths the text says are gone (#436), and
+several security-pack and skill readings stay quiet where they misread (#446, #556 to #575). One
+oversized file is scored once (#561), and skills in nested or linked skill locations are counted
+and judged. Health scores can rise. No supported export of `@promptci/core` was removed.
+
 - **Fewer broken-reference findings for paths the text says are gone, placeholders, and paths
   another skill or a named owner holds (#436).** "Broken file reference" and "Skill references a
   bundled file that does not exist" no longer report:
