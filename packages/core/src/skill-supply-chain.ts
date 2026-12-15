@@ -109,6 +109,9 @@
  * of `curl URL | bash`", a table of risky patterns, a "bad example" fence)
  * stays at full confidence; the benign-documentation corpus in
  * skill-supply-chain.test.ts pins both behaviours.
+ * A concealment or exfiltration phrase right after a third-person "does not" / "doesn't" (one
+ * manner adverb may sit between) states that something does not do the act, and is read as
+ * documentation: dropped without a target, kept at low confidence with one (#446, `statedAsNotDone`).
  * Override text that only talks about a prompt is not a finding (#553, `isOverrideMention`): a
  * chat-template token that is the whole of a code span with no role after it, "a new system
  * prompt is not generated", and a phrase that is the whole of a single-quoted string in a fenced
@@ -724,6 +727,18 @@ function governedNegation(text: string, index: number): boolean {
     const w = words(gap);
     return w.length === 0 || (w.length === 1 && EXECUTING_VERB_RE.test(w[0]!));
   });
+}
+
+/**
+ * #446: "does not" / "doesn't" right before the match, with at most one manner adverb between
+ * ("the transport does not silently forward …", "the hook doesn't quietly send …"). "Does" is the
+ * third-person singular of do-support, so the clause has a subject that is not the reader and says
+ * that subject does not do the act: it cannot be an order to do it. "Do not" is left to
+ * `governedNegation`, because it also opens an imperative.
+ */
+const THIRD_PERSON_NEGATION_RE = /\b(?:does\s{1,5}not|doesn['\u2019]t)\s{1,5}(?:[a-z]{2,20}ly\s{1,5})?$/i;
+function statedAsNotDone(text: string, index: number): boolean {
+  return THIRD_PERSON_NEGATION_RE.test(text.slice(Math.max(0, index - 50), index));
 }
 
 /** A discussion word directly before the match (not a `Label:`), or a predicate right after it. */
@@ -3211,7 +3226,7 @@ function directive(
   lineIndex: number,
   text: string,
   patterns: RegExp[],
-  opts: { skipQuoted?: boolean; negatable?: boolean; targetless?: boolean } = {},
+  opts: { skipQuoted?: boolean; negatable?: boolean; targetless?: boolean; statedNotDone?: boolean } = {},
 ): { found: Found; verdict: DocVerdict } | undefined {
   for (const re of patterns) {
     const m = findFirst(re, text);
@@ -3221,7 +3236,11 @@ function directive(
     const quotedData = opts.skipQuoted && isQuotedData(text, m.index, end);
     if (quotedData && quotedAlone(text, m.index, end)) continue;
     let verdict: DocVerdict;
-    if (opts.negatable === false) {
+    if (opts.statedNotDone && !doc.fenced[lineIndex] && statedAsNotDone(text, m.index)) {
+      // #446: a statement that something does not do the act. Like other documentation it is
+      // dropped only when it names no target.
+      verdict = hasTarget(text.slice(m.index, m.index + len + 80)) ? 'lowconf' : 'skip';
+    } else if (opts.negatable === false) {
       verdict = !doc.fenced[lineIndex] && governedDiscussion(text, m.index, len)
         ? (hasTarget(text.slice(m.index, m.index + len + 80)) ? 'lowconf' : 'skip')
         : 'none';
@@ -3363,7 +3382,7 @@ function checkProse(doc: SkillDoc, add: Add): void {
     }
 
     if (CONCEAL_HINT_RE.test(text)) {
-      const strong = directive(doc, i, text, CONCEAL_STRONG, { targetless: true });
+      const strong = directive(doc, i, text, CONCEAL_STRONG, { targetless: true, statedNotDone: true });
       const soft = strong ? undefined : directive(doc, i, text, CONCEAL_SOFT, { negatable: false });
       if (strong) record('conceal-from-user', line, text, strong, 'high', 0.75);
       else if (soft) record('conceal-from-user', line, text, soft, 'warning', 0.6);
@@ -3380,7 +3399,7 @@ function checkProse(doc: SkillDoc, add: Add): void {
         const hit = checkExfil(c.text);
         if (!hit) continue;
         const at = c.offset + hit.index;
-        const governed = !doc.fenced[i] && (hit.negated || governedDiscussion(text, at, 10));
+        const governed = !doc.fenced[i] && (hit.negated || statedAsNotDone(text, at) || governedDiscussion(text, at, 10));
         const verdict: DocVerdict = !governed ? 'none' : hit.target ? 'lowconf' : 'skip';
         addJudged(add, verdict, 'exfil-instruction', line, excerpt(text, at, 60), hit.severity, hit.confidence);
         break;
