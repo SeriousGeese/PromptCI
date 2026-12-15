@@ -2210,6 +2210,7 @@ describe('fixtures', () => {
     expect(evidence).toContain('"$AUDIT_EXTRA"');
     expect(evidence).toContain("eval '$AUDIT_HOOK'");
     expect(evidence).toContain('$(audit_next_step)');
+    expect(evidence).toContain('"$AUDIT_NEXT"');
   });
 
   it('fixture-skill-fixed-eval-clean: an eval of one fixed quoted literal and an eval in a comment stay quiet beside a network call', async () => {

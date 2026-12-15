@@ -3242,10 +3242,11 @@ function fixedLiteralEvals(doc: SkillDoc, evalHits: ReadonlyArray<{ line: number
     if (text.length > MAX_JOINED_CHARS) continue;
     const at = text.indexOf('eval', h.index);
     if (at < 0) continue;
-    // A second eval later on the line (`eval 'a'; eval "$b"`) is the same hit: keep the line.
-    if (/\beval\b/.test(text.slice(at + 4))) continue;
     const tokens = shellTokens(text.slice(at));
     if (!tokens) continue;
+    // A second eval later on the line (`eval 'a'; eval "$b"`) is the same hit: keep the line.
+    // The word inside the literal itself (`eval 'echo eval'`) is text, not a command.
+    if (tokens.slice(2).some((t) => !('op' in t) && t.text === 'eval')) continue;
     const head = tokens[0];
     const arg = tokens[1];
     if (!head || 'op' in head || head.text !== 'eval' || !arg || 'op' in arg) continue;
@@ -3309,7 +3310,7 @@ function checkScript(doc: SkillDoc, consumed: Set<number>, add: Add): void {
     }
     if (evalHits.length + loadHits.length >= MAX_HITS_PER_RULE_FILE) continue;
     // A whole-line `#` comment is never run: `# Avoid eval here because values come from curl output.`
-    if (HASH_COMMENT_LANGS.has(doc.lang) && /^\s{0,40}#/.test(text)) continue;
+    if (HASH_COMMENT_LANGS.has(doc.lang) && text.trimStart().startsWith('#')) continue;
     const ev = evalPatterns.map((re) => findFirst(re, text)).find(Boolean);
     if (ev) { evalHits.push({ line, index: ev.index }); continue; }
     const ld = loadPatterns.map((re) => findFirst(re, text)).find(Boolean);

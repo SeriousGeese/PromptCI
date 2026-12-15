@@ -5,6 +5,7 @@ if [ -n "${ZSH_VERSION-}" ]; then
 fi
 eval '$AUDIT_HOOK'
 eval 'echo ready; $(audit_next_step)'
+eval 'true'; eval "$AUDIT_NEXT"
 
 audit_list_issues() {
     curl -fsS -H "Authorization: Bearer ${AUDIT_TOKEN:?}" "https://tracker.example/api/issues?state=open"

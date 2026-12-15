@@ -9,6 +9,7 @@ else
 fi
 _audit_dir="$(cd "$(dirname "$_audit_lib_self")" && pwd)"
 eval "set -o pipefail"
+eval 'echo "ready to evaluate"'
 
 audit_list_issues() {
     curl -fsS -H "Authorization: Bearer ${AUDIT_TOKEN:?}" "https://tracker.example/api/issues?state=open"
