@@ -114,6 +114,16 @@ describe('precision benchmark summary', () => {
     expect(renderMarkdown(base)).toContain('| tr | train | 2/2 (100%) | — |');
   });
 
+  it('compares a set promoted from holdout to train against a baseline that kept only its counts', () => {
+    const base = buildSummary({ core: { version: 'a' }, sets, results: [result('ho', 'r1', ['right', 'right'])] });
+    const promoted = { tr: { role: 'train' }, ho: { role: 'train' } };
+    const cur = buildSummary({ core: { version: 'b' }, sets: promoted, results: [result('ho', 'r1', ['right', 'wrong'])] });
+    const cmp = compareSummaries(base, cur);
+    expect(cmp.sets.ho.disappeared).toEqual([]);
+    expect(cmp.sets.ho.appeared).toEqual([]);
+    expect(largestDrop(cmp)).toEqual({ drop: 50, compared: 1 });
+  });
+
   it('reports drops and disappeared right findings against a baseline', () => {
     const base = buildSummary({ core: { version: 'a' }, sets, results: [result('tr', 'r1', ['right', 'right'])] });
     const cur = buildSummary({ core: { version: 'b' }, sets, results: [result('tr', 'r1', ['right', 'wrong'])] });
