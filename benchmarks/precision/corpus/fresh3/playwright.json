@@ -74,7 +74,7 @@
       "id": "ai-config-skill-dead-ref-5fa176e50192",
       "bucket": "wrong",
       "severityFit": "ok",
-      "reason": "`playwright/sync_api/_generated.py` is a file in the separate playwright-python port repo, given as an example of what to grep in a port's source ('for example ...",
+      "reason": "`playwright/sync_api/_generated.py` is a file in the separate playwright-python port repository, cited as an example path to grep rather than a file expected in this checkout.",
       "evidence": [
         ".claude/skills/api-review/SKILL.md:236",
         ".claude/skills/api-review/SKILL.md:237"

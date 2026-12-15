@@ -113,7 +113,7 @@
       "id": "missing-context-c1fbb98b2eea",
       "bucket": "wrong",
       "severityFit": "too_high",
-      "reason": "The 'security-sensitive' hits are library-development mentions (e.g.",
+      "reason": "The 'security-sensitive' hits are library-development mentions, not instructions about handling secrets.",
       "evidence": [
         "packages/auth/AGENTS.md:7"
       ]
