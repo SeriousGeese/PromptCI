@@ -119,7 +119,85 @@ function isBoilerplateHeading(heading: string | undefined): boolean {
   return false;
 }
 
-const LINK_TARGET_RE = /\]\(\s*<?([^)\s>]+)(?:>|\s[^)]*)?\)|\bhttps?:\/\/[^\s)>\]]+/g;
+const WHITESPACE_RE = /\s/;
+const WORD_CHAR_RE = /\w/;
+
+/**
+ * The targets of the links in `text`, in order: the destination of each inline link
+ * (`](target)`, `](<target>)`, `](target "title")`) and each bare `http(s)://` URL.
+ *
+ * A linear reader for what this pattern gave, one capture or whole match per link:
+ *
+ *     /\]\(\s*<?([^)\s>]+)(?:>|\s[^)]*)?\)|\bhttps?:\/\/[^\s)>\]]+/g
+ *
+ * The pattern rescans to the end of the text from every `](` that has no `)` after it, so a
+ * line of `](!` repeated took time quadratic in its length (CodeQL js/polynomial-redos). Here
+ * each forward search (the end of a destination, the next `)`) remembers how far it has looked,
+ * and a later search that starts inside that stretch reuses the answer.
+ */
+export function linkTargets(text: string): string[] {
+  const out: string[] = [];
+  const n = text.length;
+  /** A forward search for the first index at or after `from` where `stop` holds (`n` if none). */
+  const searcher = (stop: (ch: string) => boolean) => {
+    let from = -1;
+    let to = -1;
+    return (start: number): number => {
+      if (from !== -1 && start >= from && start <= to) return to;
+      let i = start;
+      while (i < n && !stop(text[i]!)) i++;
+      from = start;
+      to = i;
+      return i;
+    };
+  };
+  /** Where a destination that starts at the index ends: at `)`, `>`, whitespace or the end. */
+  const destinationEnd = searcher((ch) => ch === ')' || ch === '>' || WHITESPACE_RE.test(ch));
+  const nextClose = searcher((ch) => ch === ')');
+  /** A bare URL ends at whitespace, `)`, `>` or `]`. */
+  const urlEnd = searcher((ch) => ch === ')' || ch === '>' || ch === ']' || WHITESPACE_RE.test(ch));
+
+  /** An inline link's destination that starts at `start`: [target, index after the link], if any. */
+  const destination = (start: number): [string, number] | undefined => {
+    const end = destinationEnd(start);
+    if (end === start || end >= n) return undefined;
+    const target = text.slice(start, end);
+    const ch = text[end]!;
+    if (ch === ')') return [target, end + 1];
+    if (ch === '>') return text[end + 1] === ')' ? [target, end + 2] : undefined;
+    // Whitespace: a title, or anything else, up to the next `)`.
+    const close = nextClose(end + 1);
+    return close < n ? [target, close + 1] : undefined;
+  };
+
+  let i = 0;
+  while (i < n) {
+    const ch = text[i]!;
+    if (ch === ']' && text[i + 1] === '(') {
+      let start = i + 2;
+      while (start < n && WHITESPACE_RE.test(text[start]!)) start++;
+      // `<` opens an angle-bracket destination, or is the destination's first character.
+      const found = (text[start] === '<' ? destination(start + 1) : undefined) ?? destination(start);
+      if (found) {
+        out.push(found[0]);
+        i = found[1];
+        continue;
+      }
+    } else if (ch === 'h' && (i === 0 || !WORD_CHAR_RE.test(text[i - 1]!))) {
+      const scheme = text.startsWith('https://', i) ? 8 : text.startsWith('http://', i) ? 7 : 0;
+      if (scheme > 0) {
+        const end = urlEnd(i + scheme);
+        if (end > i + scheme) {
+          out.push(text.slice(i, end));
+          i = end;
+          continue;
+        }
+      }
+    }
+    i++;
+  }
+  return out;
+}
 
 /**
  * The link targets of a section whose every body line carries a link (a pointer section),
@@ -146,7 +224,7 @@ function pointerTargets(section: InstructionSection): Set<string> | undefined {
   if (body.length === 0 || body.length > 2) return undefined;
   const targets = new Set<string>();
   for (const line of body) {
-    const found = [...line.matchAll(LINK_TARGET_RE)].map((m) => (m[1] ?? m[0]).toLowerCase());
+    const found = linkTargets(line).map((target) => target.toLowerCase());
     if (found.length === 0) return undefined;
     for (const target of found) targets.add(target);
   }
@@ -906,7 +984,7 @@ function writtenSideBySide(a: InstructionSection, b: InstructionSection, gap: nu
 /** True when both sections link somewhere and to exactly the same places. */
 function sameLinkTargets(a: InstructionSection, b: InstructionSection): boolean {
   const targets = (section: InstructionSection) =>
-    new Set([...pointerBody(section).join('\n').matchAll(LINK_TARGET_RE)].map((m) => (m[1] ?? m[0]).toLowerCase()));
+    new Set(linkTargets(pointerBody(section).join('\n')).map((target) => target.toLowerCase()));
   const inA = targets(a);
   const inB = targets(b);
   if (inA.size === 0 || inA.size !== inB.size) return false;
