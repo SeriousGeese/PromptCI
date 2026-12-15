@@ -14,6 +14,13 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Unpinned remote dependencies in a skill are reported once per dependency (#561).**
+  Repeating the same unpinned package or remote resource in several bundled files now produces
+  one `skill-supply-chain-unpinned-remote-dep` finding with each file and line listed as a
+  location and evidence. Different dependencies and separate skills still produce separate
+  findings. Existing IDs are retained for the first occurrence where possible; baselines and
+  precision labels for later occurrences may need review.
+
 - **Fewer broken-reference findings for paths in another repository or written as shorthand
   (#436).** A path beside a GitHub `Owner/repo` code span for another repository (in the same
   table row, the same paragraph, or under a heading naming it) is read as that repository's file,

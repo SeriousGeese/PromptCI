@@ -630,6 +630,11 @@ The opt-in `action-pin` check counts only when it is turned on.
 
 ### Security checks and deferral
 
+`skill-supply-chain-unpinned-remote-dep` reports one finding for each unpinned remote dependency
+within a skill. If the same dependency appears in several skill files, the finding lists every
+file and line in its locations and evidence. The same dependency in another skill is a separate
+finding.
+
 A **security check** is one whose category in [detector-catalog.md](detector-catalog.md#checks) is
 `security`: `inline-secret`, `security-pack`, `destructive-command`, the `agent-permissions-*`,
 `instruction-hidden-text-*` and most `skill-supply-chain-*` checks, the two MCP launch checks and

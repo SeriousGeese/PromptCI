@@ -2195,6 +2195,12 @@ function latestInstall(text: string): Found | undefined {
   return undefined;
 }
 
+/** Strip the moving ref; the resource itself identifies a dependency across files. */
+function remoteDependency(source: string): string {
+  return source.trim().replace(/[),;]+$/, '').replace(/(?:#|@)(?:latest|master|main|HEAD)$/i, '')
+    .replace(/\.git(?:@[^/#]+)?$/i, '.git').toLowerCase();
+}
+
 // Script invocations (for missing-script).
 const SCRIPT_REF = String.raw`((?:\$\{?[A-Za-z_][A-Za-z0-9_]{0,60}\}?\/|\{baseDir\}\/|\.\/)?[\w@.\-/]{1,200}\.(?:sh|bash|zsh|py|js|mjs|cjs|ts|mts|rb|pl|ps1))(?![\w.\-/])`;
 const INVOKE_RE = new RegExp(
@@ -2227,6 +2233,7 @@ function outranks(a: Hit, b: Hit): boolean {
 
 class HitCollector {
   private readonly groups = new Map<string, { rule: SkillSupplyChainRule; file: string; hits: Hit[]; total: number }>();
+  private readonly unpinned = new Map<string, Array<{ file: string; hit: Hit }>>();
   /** Fix edits for a rule's finding on a file (only hidden-unicode has a recipe), keyed like {@link groups}. */
   private readonly fixes = new Map<string, FixEdit[]>();
 
@@ -2273,6 +2280,13 @@ class HitCollector {
     if (outranks(hit, group.hits[weakest]!)) group.hits[weakest] = hit;
   }
 
+  addUnpinned(dependency: string, file: string, hit: Hit): void {
+    const occurrences = this.unpinned.get(dependency) ?? [];
+    if (occurrences.some((item) => item.file === file && item.hit.line === hit.line && item.hit.excerpt === hit.excerpt)) return;
+    occurrences.push({ file, hit });
+    this.unpinned.set(dependency, occurrences);
+  }
+
   /** Every rule and line recorded (`rule:line`), and each rule's hit count, kept or not: what a scan of one document found. */
   signature(): { lines: Set<string>; totals: Map<SkillSupplyChainRule, number> } {
     const lines = new Set<string>();
@@ -2280,6 +2294,10 @@ class HitCollector {
     for (const g of this.groups.values()) {
       totals.set(g.rule, (totals.get(g.rule) ?? 0) + g.total);
       for (const h of g.hits) lines.add(`${g.rule}:${h.line ?? ''}`);
+    }
+    for (const occurrences of this.unpinned.values()) {
+      totals.set('unpinned-remote-dep', (totals.get('unpinned-remote-dep') ?? 0) + occurrences.length);
+      for (const { hit } of occurrences) lines.add(`unpinned-remote-dep:${hit.line ?? ''}`);
     }
     return { lines, totals };
   }
@@ -2293,10 +2311,34 @@ class HitCollector {
   }
 
   toIssues(skillMd: string): PromptCiIssue[] {
-    return [...this.groups.values()]
+    const ordinary = [...this.groups.values()]
       .filter((g) => g.hits.length > 0)
       .sort((a, b) => a.rule.localeCompare(b.rule) || a.file.localeCompare(b.file))
       .map(({ rule, file, hits, total }) => buildIssue(skillMd, rule, file, hits, total, this.fixes.get(`${rule}|${file}`)));
+    const usedLegacyIds = new Set<string>();
+    const grouped = [...this.unpinned.entries()].map(([dependency, occurrences]) => {
+      const ordered = [...occurrences].sort((a, b) => a.file.localeCompare(b.file) || (a.hit.line ?? 0) - (b.hit.line ?? 0));
+      const first = ordered[0]!;
+      const issue = buildIssue(skillMd, 'unpinned-remote-dep', first.file, [first.hit], 1, undefined);
+      const legacyId = issue.id;
+      const filePaths = [...new Set([...ordered.map((item) => item.file), skillMd])];
+      const id = usedLegacyIds.has(legacyId)
+        ? `skill-supply-chain-unpinned-remote-dep-${shortHash(`${skillMd}|${first.file}|${dependency}`)}`
+        : legacyId;
+      usedLegacyIds.add(legacyId);
+      return {
+        ...issue,
+        id,
+        summary: `${displayPath(skillMd)}: ${RULES['unpinned-remote-dep'].summary}`,
+        filePaths,
+        locations: ordered.map(({ file, hit }) => hit.line === undefined
+          ? { filePath: file }
+          : { filePath: file, startLine: hit.line, endLine: hit.line }),
+        evidence: ordered.map(({ file, hit }) => `${visible(file)}: ${hit.excerpt}`),
+        confidence: ordered.reduce((max, { hit }) => Math.max(max, hit.confidence), 0),
+      };
+    });
+    return [...ordinary, ...grouped];
   }
 }
 
@@ -2367,6 +2409,8 @@ type Add = (
   rule: SkillSupplyChainRule, line: number, excerptText: string | (() => string), severity: IssueSeverity, confidence: number,
   /** #504: the excerpt without the line number it states; only for an excerpt that states one. */
   stableText?: () => string,
+  /** Identity of an unpinned dependency within its owning skill. */
+  dependency?: string,
 ) => void;
 const render = (t: string | (() => string)): string => (typeof t === 'function' ? t() : t);
 
@@ -3939,8 +3983,8 @@ function commandTexts(doc: SkillDoc, logical: Logical[]): Logical[] {
 /** unpinned-remote-dep — command text in every file, plus bundled manifests. */
 /** unpinned-remote-dep; for a manifest also its install scripts. Returns package `bin` targets to scan. */
 function checkUnpinned(doc: SkillDoc, commands: Logical[], consumed: Set<number>, add: Add): string[] {
-  const hit = (line: number, text: string, index: number, confidence = 0.6) =>
-    add('unpinned-remote-dep', line, excerpt(text, index, 80), 'warning', confidence);
+  const hit = (line: number, text: string, index: number, dependency: string, confidence = 0.6) =>
+    add('unpinned-remote-dep', line, excerpt(text, index, 80), 'warning', confidence, undefined, remoteDependency(dependency));
 
   if (doc.kind === 'manifest') return checkManifest(doc, hit, add);
 
@@ -3949,11 +3993,15 @@ function checkUnpinned(doc: SkillDoc, commands: Logical[], consumed: Set<number>
 
     if (INSTALL_CTX_RE.test(text)) {
       const unpinned = findAll(GIT_SOURCE_RE, text, 10).find((g) => !isPinnedRef(gitSourceRef(g.match[0])) && !templateRef(text, g));
-      if (unpinned) { hit(line, text, unpinned.index); continue; }
+      if (unpinned) { hit(line, text, unpinned.index, unpinned.match[0]); continue; }
     }
 
     const latest = latestInstall(text);
-    if (latest) { hit(line, text, latest.index, 0.5); continue; }
+    if (latest) {
+      const token = /[@\w./-]+$/.exec(text.slice(0, latest.index))?.[0] ?? latest.match[0];
+      hit(line, text, latest.index, `${token}${latest.match[0]}`, 0.5);
+      continue;
+    }
 
     const npm = findFirst(NPM_INSTALL_RE, text);
     if (npm) {
@@ -3963,19 +4011,22 @@ function checkUnpinned(doc: SkillDoc, commands: Logical[], consumed: Set<number>
         !/\.(?:js|mjs|cjs|ts|json|md|sh|py|txt)$/i.test(t) &&
         (/^[A-Za-z0-9][\w.-]{0,100}\/[\w.-]{1,100}(?:#\S{0,100})?$/.test(t) || /^https?:\/\//i.test(t)) &&
         isUnpinnedRemoteSpec(t));
-      if (bad) { hit(line, text, npm.index); continue; }
+      if (bad) { hit(line, text, npm.index, bad); continue; }
     }
 
     const cargo = findFirst(CARGO_GIT_RE, text);
-    if (cargo && !/--(?:rev|tag)\s{1,5}\S/.test(text)) { hit(line, text, cargo.index); continue; }
+    if (cargo && !/--(?:rev|tag)\s{1,5}\S/.test(text)) {
+      hit(line, text, cargo.index, /--git\s{1,5}(\S+)/.exec(cargo.match[0])?.[1] ?? cargo.match[0]);
+      continue;
+    }
 
     const url = findFirst(MUTABLE_SCRIPT_URL_RE, text);
-    if (url && findFirst(FETCH_VERB_RE, text) && SCRIPTISH_URL_RE.test(url.match[0])) { hit(line, text, url.index); continue; }
+    if (url && findFirst(FETCH_VERB_RE, text) && SCRIPTISH_URL_RE.test(url.match[0])) { hit(line, text, url.index, url.match[0]); continue; }
 
     if (doc.kind === 'script' && doc.lang === 'js') {
       const imp = findAll(REMOTE_IMPORT_RE, text, 10)
         .find((m) => !/@v?\d+(?:\.\d+)*|@[0-9a-f]{7,40}|\/v?\d+\.\d+\.\d+\//i.test(m.match[1]!));
-      if (imp) hit(line, text, imp.index);
+      if (imp) hit(line, text, imp.index, imp.match[1]!);
     }
   }
   return [];
@@ -4007,7 +4058,7 @@ function checkPackageScripts(doc: SkillDoc, parsed: Record<string, unknown>, add
     .filter((t) => t.startsWith(`${dir}/`));
 }
 
-function checkManifest(doc: SkillDoc, hit: (line: number, text: string, index: number) => void, add: Add): string[] {
+function checkManifest(doc: SkillDoc, hit: (line: number, text: string, index: number, dependency: string) => void, add: Add): string[] {
   const base = path.posix.basename(doc.path);
   if (base === 'package.json') {
     let parsed: unknown;
@@ -4024,7 +4075,7 @@ function checkManifest(doc: SkillDoc, hit: (line: number, text: string, index: n
         if (s === '' || s === '*' || s === 'latest' || isUnpinnedRemoteSpec(s)) {
           if (++flagged > MAX_HITS_PER_RULE_FILE) return bins;
           const line = lineOf(doc.content, `"${name}"`);
-          hit(line, doc.lines[line - 1] ?? `"${name}": "${spec}"`, 0);
+          hit(line, doc.lines[line - 1] ?? `"${name}": "${spec}"`, 0, isUnpinnedRemoteSpec(s) ? s : name);
         }
       }
     }
@@ -4034,9 +4085,9 @@ function checkManifest(doc: SkillDoc, hit: (line: number, text: string, index: n
   for (const i of doc.active) {
     const text = doc.lines[i]!.replace(/\s#.*$/, '');
     const g = findFirst(/\bgit\+[a-z]{1,10}:\/\/\S{1,500}/i, text);
-    if (g && !isPinnedRef(gitSourceRef(g.match[0])) && !templateRef(text, g)) { hit(i + 1, text, g.index); continue; }
+    if (g && !isPinnedRef(gitSourceRef(g.match[0])) && !templateRef(text, g)) { hit(i + 1, text, g.index, g.match[0]); continue; }
     const u = findFirst(/\bhttps?:\/\/\S{1,500}?\.(?:zip|tar\.gz|tgz|whl)\S{0,200}/i, text);
-    if (u && !/\d+\.\d+|#sha256=/i.test(u.match[0])) hit(i + 1, text, u.index);
+    if (u && !/\d+\.\d+|#sha256=/i.test(u.match[0])) hit(i + 1, text, u.index, u.match[0]);
   }
   return [];
 }
@@ -4306,7 +4357,14 @@ function scanDoc(
   collector: HitCollector,
   unscanned: Unscanned[],
 ): string[] {
-  const add: Add = (rule, line, excerptText, severity, confidence, stableText) => {
+  const add: Add = (rule, line, excerptText, severity, confidence, stableText, dependency) => {
+    if (rule === 'unpinned-remote-dep' && dependency !== undefined) {
+      const where = doc.tail ? '(end of file) ' : doc.frontmatterEnd > 0 && line <= doc.frontmatterEnd ? '(frontmatter) ' : '';
+      collector.addUnpinned(dependency, doc.path, {
+        line: doc.tail ? undefined : line, excerpt: `${where}${render(excerptText)}`, severity, confidence,
+      });
+      return;
+    }
     if (!collector.accepts(rule, doc.path, severity, confidence)) {
       collector.count(rule, doc.path);
       return;
