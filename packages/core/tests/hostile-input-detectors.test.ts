@@ -27,7 +27,7 @@ import { scopedInvocationTester } from '../src/manifest-consistency.js';
 import { clauseMatches, headingChain, lineStructure, nearestHeading } from '../src/command-context.js';
 import { htmlCommentLines, htmlCommentRanges, inRanges } from '../src/sample-text.js';
 import { firstMatch, matchEvidence } from '../src/evidence.js';
-import { INSPECT_REPORTS_FIRST_PARTS, INSPECT_REPORTS_FIRST_RE, READ_REPORTS_FIRST_PARTS, READ_REPORTS_FIRST_RE } from '../src/security-pack.js';
+import { INSPECT_REPORTS_FIRST_PARTS, INSPECT_REPORTS_FIRST_RE, NEVER_LABEL_RE, READ_REPORTS_FIRST_PARTS, READ_REPORTS_FIRST_RE } from '../src/security-pack.js';
 import { linkTargets, normalizeSection } from '../src/duplicates.js';
 import { normalizeParagraph } from '../src/within-section-dedup.js';
 import { makeTempRepo, writeFile } from './ai-config-helpers.js';
@@ -158,6 +158,22 @@ const HOSTILE_FILES: Array<[label: string, content: string]> = [
   ['two neighbouring sections of "](!<tab>" with no ")"', neighbours('](!\t')],
   ['two neighbouring sections of "](<" with no ")"', neighbours('](<')],
   ['two neighbouring sections of "](a " with no ")"', neighbours('](a ')],
+  // #443: the readers the conflict checks gained. A stated practice ("We squash ...") anchors on
+  // "we"; a statement is compared with its own negation, word by word; a version after "migrated
+  // from" or under a prohibition is read from a window before the name.
+  ['one line of "we "', oneLine('we ')],
+  ['one line of "We squash commits. Never squash commits. "', oneLine('We squash commits. Never squash commits. ')],
+  ['one line of "not "', oneLine('not ')],
+  ['one line of "does not doesn\'t never "', oneLine("does not doesn't never ")],
+  ['lines of one statement and its negation', manyLines((i) => (i % 2 ? 'Hotfixes are merged back to main.' : 'Hotfixes are not merged back to main.'))],
+  ['lines of distinct statements and their negations', manyLines((i) => 'Job ' + (i >> 1) + ' is ' + (i % 2 ? '' : 'not ') + 'merged back to main.')],
+  ['one line of "migrated from "', oneLine('migrated from ')],
+  ['one line of "migrated the a-b from Django 4 "', oneLine('migrated the a-b from Django 4 ')],
+  ['one line of "do not use the Django 4 "', oneLine('do not use the Django 4 ')],
+  ['"never" and a long run of spaces before a version', 'never' + ' '.repeat(SIZE) + 'Django 4'],
+  // The same shape is a "Never" label that does not end: the security pack's label reader had
+  // three runs of optional spaces side by side and took cubic time on it.
+  ['"- **Do not**" and a long run of spaces before a word', '- **Do not**' + ' '.repeat(SIZE) + 'x'],
 ];
 
 describe('every detector on hostile instruction files', () => {
@@ -236,6 +252,44 @@ describe('directive anchors on one wrapped logical line (#446)', () => {
   }, 120_000);
 });
 
+describe('a statement against its negation across two files (#443)', () => {
+  const roots: string[] = [];
+  afterAll(() => {
+    for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  const run = async (agents: string, claude: string) => {
+    const root = makeTempRepo('promptci-hostile-mirror-');
+    roots.push(root);
+    writeFile(root, 'AGENTS.md', agents);
+    writeFile(root, 'CLAUDE.md', '@AGENTS.md\n\n' + claude);
+    const context = await buildRepoContext({ repoPath: root });
+    expect(context.files.map((f) => path.basename(f.path)).sort()).toEqual(['AGENTS.md', 'CLAUDE.md']);
+    const conflicts = DETECTORS.find((d) => d.id === 'conflicts')!;
+    const start = performance.now();
+    const issues = conflicts.run(context);
+    return { issues, ms: performance.now() - start };
+  };
+
+  // Each statement is filed under its own words once, so 6,000 mirrored pairs cost 6,000 lookups,
+  // and the findings stop at the detector's ceiling.
+  it('thousands of distinct mirrored statements stay inside the budget and under the ceiling', async () => {
+    const lines = (negated: boolean) =>
+      Array.from({ length: 6_000 }, (_, i) => 'Job ' + i + ' is ' + (negated ? 'not ' : '') + 'merged back to main.').join('\n\n') + '\n';
+    const { issues, ms } = await run(lines(false), lines(true));
+    expect(issues).toHaveLength(500);
+    expect(ms).toBeLessThan(DETECTOR_BUDGET_MS * 2);
+  }, 120_000);
+
+  // One statement repeated: each file keeps its first copy, so the pair is reported once.
+  it('one statement repeated thousands of times in both files is reported once', async () => {
+    const lines = (negated: boolean) => ('Hotfixes are ' + (negated ? 'not ' : '') + 'merged back to main.\n\n').repeat(6_000);
+    const { issues, ms } = await run(lines(false), lines(true));
+    expect(issues).toHaveLength(1);
+    expect(ms).toBeLessThan(DETECTOR_BUDGET_MS * 2);
+  }, 120_000);
+});
+
 describe('the linear readers give what the regexes they replace gave', () => {
   const RUNS = 4000;
 
@@ -270,6 +324,16 @@ describe('the linear readers give what the regexes they replace gave', () => {
       expect(matcher.test(text), JSON.stringify(text)).toBe(found !== null);
       expect(matcher.firstIndex(text), JSON.stringify(text)).toBe(found ? found.index : -1);
       expect(matchEvidence(text, regex, 'L', 120, matcher)).toBe(matchEvidence(text, regex, 'L'));
+    }
+  });
+
+  it('the "Never" label over a list', () => {
+    const before = /^\s*(?:[-*+]\s+|#{1,6}\s+)?(?:\*\*|__)?(?:never|do\s+not|don['’]t)(?:\*\*|__)?\s*:?\s*(?:\*\*|__)?\s*:?\s*$/i;
+    const pool = ['never', 'Never', 'do', 'not', "don't", '**', '__', ':', ' ', '  ', '\t', '- ', '# ', '* ', 'x', '\n'];
+    const next = generator(0x443);
+    for (let n = 0; n < RUNS * 10; n++) {
+      const text = randomText(pool, 8, next);
+      expect(NEVER_LABEL_RE.test(text), JSON.stringify(text)).toBe(before.test(text));
     }
   });
 

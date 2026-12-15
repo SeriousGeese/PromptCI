@@ -36,8 +36,15 @@ interface SecurityCheck {
  * The label may be a list item, a bold line or a heading, with or without a
  * colon; the items are the list lines that follow it, up to a blank line
  * after the list or the next heading.
+ *
+ * Each run of spaces after the label is read by one `\s*` only (every optional
+ * part that follows starts with a colon or a bold mark), so a label followed by
+ * a long run of spaces and then more text is rejected in one pass. The earlier
+ * form had three `\s*` side by side there and took cubic time on such a line
+ * (#443).
  */
-const NEVER_LABEL_RE = /^\s*(?:[-*+]\s+|#{1,6}\s+)?(?:\*\*|__)?(?:never|do\s+not|don['\u2019]t)(?:\*\*|__)?\s*:?\s*(?:\*\*|__)?\s*:?\s*$/i;
+export const NEVER_LABEL_RE =
+  /^\s*(?:[-*+]\s+|#{1,6}\s+)?(?:\*\*|__)?(?:never|do\s+not|don['\u2019]t)(?:\*\*|__)?\s*(?::\s*)?(?:(?:\*\*|__)\s*)?(?::\s*)?$/i;
 const LIST_ITEM_RE = /^\s*(?:[-*+]|\d{1,3}[.)])\s+(.*)$/;
 const SECRET_ITEM_RE = /^(?:\*\*|__)?(?:print|commit|log|expose|echo|share|push)\b[^\n]{0,80}\b(?:secrets?|passwords?|tokens?|keys?|credentials?)\b/i;
 

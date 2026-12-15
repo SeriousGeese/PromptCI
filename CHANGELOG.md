@@ -48,6 +48,48 @@ into the GitHub release notes when you publish, then move them under that versio
   are linear now and give the same answers; a path longer than 4,096 characters is not looked up
   in ignore rules at all.
 
+- **Conflict hints: seven phrasings now reported, three over-reports gone (#443).** All of these
+  findings stay unscored hints, at warning at most. Their ids are new; no existing finding changes
+  id.
+  - **A stated practice against a prohibition.** "This project uses Ktor" is now held against
+    "Never use Ktor" and "Do not use Ktor" ("uses" was read only against "Avoid"), and "Our team
+    prefers default exports" against "Avoid default exports". A practice stated with no directive
+    word is read too: "We squash commits before merging." against "Never squash commits before
+    merging." It counts only when "We" opens a sentence or list item and a verb in base form
+    follows, so "We used Mockito", "We never deploy on Fridays", "We avoid mocks" and "before a
+    release we tag the build" are not read as one. A description of code or of a tool ("the
+    importer uses Redis", "the formatter prefers single quotes") still pairs only with its mirror.
+  - **A statement against its own negation in another file.** "Hotfixes are merged back to main."
+    in one file and "Hotfixes are not merged back to main." in another are reported, with neither
+    side needing "always" or "never": the two sentences are the same, word for word, once one
+    "not", "never" or "-n't" is taken out ("does not include" matches "includes", and "always
+    includes" matches "does not include"). The finding points at the two sentences' own lines.
+    Compared: rules and descriptions of up to 300 characters with at least four words besides the
+    negation. Not compared: two sentences of one file, headings, table cells, examples, questions,
+    and sentences that open with "It is" / "This is" / "They are" (what "it" is depends on the
+    lines above). As with every conflict, files no agent loads together give an `info` finding.
+  - **Different things are not one thing ruled both ways.** "Always rebase feature branches" and
+    "Never rebase release branches" are no longer reported: when the two subjects only partly
+    match and end on the same word, each naming a word before it that the other lacks, the
+    differing word says which branches are meant. One subject that is the other plus more words
+    ("Redux Toolkit" / "Redux") is still reported, and so are subjects that differ in their last
+    word ("repository pattern helpers" / "repository pattern wrappers"). "Use Django 5" and "Do not use Django 4
+    APIs" are no longer reported either: a different major version directly after the subject on
+    both sides is a different subject.
+  - **Version conflicts skip a version the project left or rules out.** "Migrated from Django 4
+    last year" (a word of moving, then "from", at most two words before the name) and "Do not use
+    Django 4 APIs" (the name at most two words after "not", "never", "-n't" or "avoid") no longer
+    count as a stated Django 4 beside "Use Django 5". "Migrated from Django 4 to Django 5" still
+    states 5. The Node.js version check against `package.json` reads "migrated from" the same way.
+  - On the precision benchmark nothing changes: every train set reports the same findings as
+    before (its 11 conflict findings, 1 competing-technology finding and 1 version conflict, none
+    labelled right, are neither
+    added to nor removed), and the holdout totals are the same. These rules are pinned by the
+    seeded fixtures (`examples/fixture-conflict-seed-*`), not by measured precision.
+  - **A scan no longer stalls on a "Never" label followed by a long run of spaces.** The security
+    pack's reader of a "Never" / "Do not" label over a list had three runs of optional spaces side
+    by side and took cubic time on a line such as "never", 100,000 spaces and one more word (over
+    an hour for a 120 KB file). It now reads each run of spaces once and matches the same lines.
 - **Proposal: one oversized file is scored once (#561).** A single large instruction file could
   be the whole reason for three scored findings: its own size finding, "AGENTS.md chain may exceed
   Codex's default size limit" and the always-loaded total. That counted one problem up to three
