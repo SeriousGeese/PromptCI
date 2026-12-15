@@ -1177,6 +1177,22 @@ export function buildManifestDirs(tree: RepoTree): Set<string> {
   return dirs;
 }
 
+/** #436: `target` ends a committed path below a nested instruction file's own directory. */
+function resolvesBelowFileDir(target: string, fileDir: string, ctx: JudgeContext): boolean {
+  const fileRel = path.relative(ctx.tree.root, fileDir).split(path.sep).join('/');
+  if (fileRel === '' || fileRel.startsWith('..')) return false;
+  const segments = segmentsOf(target);
+  if (segments.length < 2 || segments.includes('..') || segments.includes('.')) return false;
+  const rel = `${fg.escapePath(fileRel)}/**/${fg.escapePath(segments.join('/'))}`;
+  const key = `below:${rel}`;
+  const cached = ctx.suffixCache.get(key);
+  if (cached !== undefined) return cached === true;
+  const { entries } = walk(ctx.tree, [rel], false);
+  const found = entries.length > 0;
+  ctx.suffixCache.set(key, found);
+  return found;
+}
+
 /**
  * #378: whether a multi-segment code-span file path is written relative to the
  * instruction file's OWN package rather than to the file or the repository
@@ -1597,6 +1613,14 @@ function judgeReference(
     // `<pkg>/<import_pkg>/plugins/loader.py`, `airflow/cli/parser.py` for a
     // `src/` layout's `<project>/src/airflow/cli/parser.py`.
     if (codeSpan && resolvesAsPackagePath(target, fileDir, ctx)) return null;
+    // #436: in a nested instruction file, a code-span path of two or more
+    // segments that ends a committed path below that file's own directory is
+    // shorthand relative to a subdirectory the text has in mind
+    // (`pipeline_v3/pipeline.py` in `posthog/temporal/data_imports/AGENTS.md`
+    // for `pipelines/pipeline_v3/pipeline.py`). A root file's shorthand, or a
+    // path that only ends one elsewhere in the tree, is still reported (with a
+    // moved hint where there is one candidate).
+    if (codeSpan && resolvesBelowFileDir(target, fileDir, ctx)) return null;
     // BUG-C1: Source-code paths whose parent directory exists → lower confidence
     // (likely documentation references, not broken links).
     const ext = path.extname(ref.split('#')[0] ?? '').toLowerCase();
