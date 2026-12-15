@@ -1528,7 +1528,11 @@ function foundFrom(tree: RepoTree, dir: string, ref: string, kind: RefKind): boo
 
 /** #436: the path's parent, read from one of `bases`, is a file: `LMFit/lmmin.h/cpp`. */
 function runsThroughFile(tree: RepoTree, bases: readonly string[], ref: string): boolean {
-  const target = stripFragment(ref).replace(/\\/g, '/').replace(/\/+$/, '');
+  // Trailing slashes are cut with a loop, not /\/+$/: that regex is quadratic on a run of "/".
+  const whole = stripFragment(ref).replace(/\\/g, '/');
+  let end = whole.length;
+  while (end > 0 && whole.charCodeAt(end - 1) === 47) end--;
+  const target = whole.slice(0, end);
   const slash = target.lastIndexOf('/');
   if (slash <= 0 || isAbsoluteAnywhere(target) || target.startsWith('~')) return false;
   const parent = target.slice(0, slash);
