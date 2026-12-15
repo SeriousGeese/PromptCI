@@ -142,3 +142,47 @@ By language: Go 3, TypeScript 3, Python 1, C++ 1, QML 1, Elixir 1. Ten owners.
 
 The commit each one is pinned at is in `corpus/fresh5/<name>.json`: the default-branch head when
 it was examined.
+
+## First scan
+
+Run after the ten were pinned and committed: `pnpm bench:label validate --set fresh5 --scan`, with
+this checkout's build (@promptci/core 0.5.4 plus `main` at ab5d702). All ten cloned and scanned.
+It reports 174 findings, none labelled yet. Counts only; no finding was read or judged, and no
+repository was dropped or added afterwards.
+
+| Check | ambxst | deepagents | firebaseui-web | formkit | founderos | kyverno | netdata | openmvs | substrate | tutti | Total |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `agent-practice` | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 10 |
+| `ai-config-skill-dead-ref` |  |  | 1 |  |  |  | 15 |  |  | 4 | 20 |
+| `ai-config-skill-large-body` |  |  |  |  |  |  | 6 |  |  |  | 6 |
+| `buried-critical` | 1 |  |  | 1 |  | 1 |  |  |  | 2 | 5 |
+| `ci-align` |  |  |  | 1 | 1 |  | 1 |  |  |  | 3 |
+| `cmd-validity` | 1 |  |  |  |  | 1 |  | 1 |  | 1 | 4 |
+| `conflict` |  |  | 1 |  |  |  |  |  |  |  | 1 |
+| `context-bloat-file` | 1 | 4 | 1 |  | 4 | 6 | 3 | 6 | 4 | 2 | 31 |
+| `context-bloat-total` |  | 1 |  |  | 1 |  | 1 | 1 |  | 1 | 5 |
+| `dead-ref` | 20 | 2 |  | 8 |  | 15 | 1 | 2 |  |  | 48 |
+| `duplicate` |  |  |  | 3 | 3 | 1 |  |  | 1 | 1 | 9 |
+| `go-missing-testing-commands` | 1 |  |  |  |  |  |  |  |  |  | 1 |
+| `loader-claude-agents-md-not-read` |  |  |  |  |  |  | 1 |  |  |  | 1 |
+| `manifest-js-tooling-mismatch` |  |  |  | 1 |  |  |  |  |  |  | 1 |
+| `missing-context` |  |  |  |  |  |  | 1 | 3 |  |  | 4 |
+| `negative-overload` |  | 1 |  |  |  | 4 |  |  |  |  | 5 |
+| `per-file-behavior` |  |  |  |  | 2 |  |  |  |  |  | 2 |
+| `per-file-behavioral-gap` |  |  | 2 |  |  |  |  |  |  |  | 2 |
+| `prompt-cache-large-table` | 3 |  |  |  |  | 1 | 1 |  |  |  | 5 |
+| `prompt-cache-local-paths` | 1 |  |  |  |  |  |  |  |  |  | 1 |
+| `prompt-cache-volatile-timestamp` |  | 1 |  |  |  |  |  |  |  |  | 1 |
+| `security-pack` |  |  |  |  |  | 1 |  |  |  |  | 1 |
+| `security-pack-unignored-dirs` |  |  |  |  |  |  |  | 1 |  |  | 1 |
+| `skill-supply-chain-dynamic-eval` |  |  |  |  |  |  | 2 |  |  |  | 2 |
+| `skill-supply-chain-remote-eval` |  |  |  |  |  |  | 2 |  |  |  | 2 |
+| `skill-supply-chain-unpinned-remote-dep` |  |  | 1 |  |  |  |  |  |  |  | 1 |
+| `typescript-missing-typecheck-guidance` |  |  | 1 | 1 |  |  |  |  |  |  | 2 |
+| **All** | 29 | 10 | 8 | 16 | 12 | 31 | 35 | 15 | 6 | 12 | 174 |
+
+## Labelling
+
+Not done yet. The labels are added on this branch by a labeller who has not worked on the
+detectors, from `pnpm bench:label brief`. As a train set, each label carries a reason and
+`path:line` evidence. The baseline has no fresh5 line until then.
