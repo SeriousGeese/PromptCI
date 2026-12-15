@@ -57,6 +57,15 @@ and judged. Health scores can rise. No supported export of `@promptci/core` was 
   are linear now and give the same answers; a path longer than 4,096 characters is not looked up
   in ignore rules at all.
 
+- **Version conflicts are unscored hints, at warning at most (#443).** "Version conflict: Python
+  (2 vs 3)" was reported at high and counted against the health score when the files load
+  together. Graded on the six labelled train sets, no version conflict was ever judged right (0 of
+  3 labels), so it now gets the treatment directive conflicts have had since #412: reported, at
+  warning at most, and not scored. A repository with such a finding scores higher than before.
+  Directive conflicts were graded on the same sets and stay hints: 0 of the 11 reported today are
+  right, and the 2 real contradictions found by reading all 42 repositories are not reported
+  ([benchmarks/precision/conflict-examples.md](benchmarks/precision/conflict-examples.md)).
+
 - **Conflict hints: seven phrasings now reported, three over-reports gone (#443).** All of these
   findings stay unscored hints, at warning at most. Their ids are new; no existing finding changes
   id.

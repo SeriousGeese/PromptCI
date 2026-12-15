@@ -110,9 +110,10 @@ function scopeByLoadSet(
 
 /**
  * #412: a directive conflict is a hint, not a defect. No labelled corpus set holds a conflict
- * judged right (train 0 of 5, holdout 0 of 10 after the role gate), so its precision is not
- * measured: it is reported at warning at most and does not count toward the health score until
- * real examples let it be scored again.
+ * judged right (train 0 of 5, holdout 0 of 10 after the role gate), so it is reported at warning
+ * at most and does not count toward the health score. #443 graded it again on all six train
+ * sets (0 of 11 reported right, and the 2 real contradictions found by reading were missed) and
+ * kept it a hint, with version conflicts (0 of 3 ever right) joining it.
  */
 function asHint(issue: PromptCiIssue): PromptCiIssue {
   const tags = issue.tags ?? [];
@@ -2033,7 +2034,9 @@ export function detectVersionConflicts(files: InstructionFile[], model: LoadMode
         `Remove or update whichever reference is out of date.${scopedNote}`,
       confidence: 0.75,
     };
-    issues.push(seenTogether ? versionIssue : demoteIfApart(versionIssue, model, involved, true));
+    // #443: graded on the labelled train sets, no version conflict was ever judged right (0 of 3),
+    // so it is a hint like a directive conflict: warning at most, and unscored.
+    issues.push(asHint(seenTogether ? versionIssue : demoteIfApart(versionIssue, model, involved, true)));
   }
 
   return issues;

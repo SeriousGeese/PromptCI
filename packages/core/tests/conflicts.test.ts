@@ -536,7 +536,9 @@ describe('detectVersionConflicts (BUG-002)', () => {
       (i) => i.category === 'conflict' && i.title.includes('.NET'),
     );
     expect(netConflict).toBeDefined();
-    expect(netConflict!.severity).toBe('high');
+    // #443: a version conflict is an unscored hint, warning at most.
+    expect(netConflict!.severity).toBe('warning');
+    expect(netConflict!.tags).toContain('unscored');
     expect(netConflict!.confidence).toBe(0.75);
     // The "not .NET 8" reference in AGENTS.md should NOT count as a positive declaration
     // → only .NET 6 from AGENTS.md and .NET 8 from CLAUDE.md should appear
@@ -988,7 +990,9 @@ describe('detectVersionConflicts — BUG-005 Rust ecosystem', () => {
     const issues = detectVersionConflicts([fileA, fileB]);
     const editionConflict = issues.find((i) => i.title.toLowerCase().includes('rust edition'));
     expect(editionConflict).toBeDefined();
-    expect(editionConflict!.severity).toBe('high');
+    // #443: a version conflict is an unscored hint, warning at most.
+    expect(editionConflict!.severity).toBe('warning');
+    expect(editionConflict!.tags).toContain('unscored');
   });
 
   it('flags conflicting tokio versions across files', () => {
@@ -1035,7 +1039,9 @@ describe('detectVersionConflicts — Mirror Networking', () => {
     const issues = detectVersionConflicts([fileA, fileB]);
     const mirrorConflict = issues.find((i) => i.title.includes('Mirror'));
     expect(mirrorConflict).toBeDefined();
-    expect(mirrorConflict!.severity).toBe('high');
+    // #443: a version conflict is an unscored hint, warning at most.
+    expect(mirrorConflict!.severity).toBe('warning');
+    expect(mirrorConflict!.tags).toContain('unscored');
   });
 });
 
@@ -1299,7 +1305,9 @@ describe('detectVersionConflicts — BUG-001 (eval) backtick crate names and par
     const issues = detectVersionConflicts([fileA, fileB]);
     const editionConflict = issues.find((i) => i.title.toLowerCase().includes('rust edition'));
     expect(editionConflict).toBeDefined();
-    expect(editionConflict!.severity).toBe('high');
+    // #443: a version conflict is an unscored hint, warning at most.
+    expect(editionConflict!.severity).toBe('warning');
+    expect(editionConflict!.tags).toContain('unscored');
   });
 
   it('flags conflicting tokio version when one file uses backtick format "`tokio` 1.x"', () => {
