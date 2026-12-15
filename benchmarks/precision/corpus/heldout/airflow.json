@@ -391,11 +391,13 @@
     },
     {
       "id": "negative-overload-809c465666cc",
-      "bucket": "wrong",
-      "severityFit": "too_high",
-      "reason": "Each bullet pairs a positive directive (\"Use the configured aliases\", \"Use react-icons exclusively\", \"Use the auto-generated clients\") with a prohibition, so the true share is about half, not 88%.",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Eight of 17 rule sentences prohibit actions, so 47% is a fair high negative share; the finding is informational.",
       "evidence": [
-        "airflow/airflow-core/src/airflow/ui/AGENTS.md:16-26"
+        "airflow-core/src/airflow/ui/AGENTS.md:17",
+        "airflow-core/src/airflow/ui/AGENTS.md:19",
+        "airflow-core/src/airflow/ui/AGENTS.md:20"
       ]
     },
     {
@@ -409,11 +411,13 @@
     },
     {
       "id": "negative-overload-f29da5ae02b3",
-      "bucket": "wrong",
-      "severityFit": "too_high",
-      "reason": "Design Principles are mostly positive (\"Delegate to pydantic-ai\", \"Keep the hook thin\", \"Do nothing in this package\"); 71% prohibitions overstates it.",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Eleven of 23 rule sentences prohibit actions, so 48% is a fair high negative share; the finding is informational.",
       "evidence": [
-        "airflow/providers/common/ai/AGENTS.md:8-25"
+        "providers/common/ai/AGENTS.md:13",
+        "providers/common/ai/AGENTS.md:16",
+        "providers/common/ai/AGENTS.md:61"
       ]
     },
     {
@@ -432,6 +436,15 @@
       "reason": "\"Contributors never invent a new version date.\" is a real rule at line 112 of a 125-line file, in the bottom half.",
       "evidence": [
         "airflow/task-sdk/src/airflow/sdk/execution_time/schema/AGENTS.md:112"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-0582b66427da",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The skill body has 1171 lines and is long enough to make on-demand reading costly; info is proportionate.",
+      "evidence": [
+        ".agents/skills/prepare-providers-documentation/SKILL.md:1"
       ]
     }
   ]
