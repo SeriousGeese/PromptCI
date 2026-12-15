@@ -14,6 +14,13 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Fewer broken-reference findings for paths in another repository or written as shorthand
+  (#436).** A path beside a GitHub `Owner/repo` code span for another repository (in the same
+  table row, the same paragraph, or under a heading naming it) is read as that repository's file,
+  when a repository word or the project's own owner name marks the slug as one. In a nested
+  instruction file, a code-span path that ends a committed path below that file's own directory
+  is read as shorthand and not reported. A root file's shorthand is still reported.
+
 - **A `package.json` with no sign of TypeScript no longer outranks another language's root
   marker (#567).** Any root `package.json` typed a repository as TypeScript before `go.mod`,
   `Cargo.toml` or the Python markers were looked at, so a Go project whose `package.json` only

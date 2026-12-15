@@ -16,3 +16,5 @@ Read `docs/overview.md` before changing anything.
 - Settings come from `config/local.yaml`, falling back to `config/default.yaml`.
 - Renamed in v2: `docs/setup.md` → `docs/setup-guide.md`.
 - In this repo, the platform table is `guides/platforms.md`.
+- `Example-Org/tooling` (this repo): keep `docs/tooling-notes.md` current.
+- The importer lives in `pipelines/missing_runner.py`, the old one in `pipelines/runner.py`.

@@ -264,6 +264,65 @@ describe('notInCheckoutReader (#436)', () => {
   });
 });
 
+describe('other-repository slugs (#436)', () => {
+  it('reads paths in a slug\'s table row, its paragraph and the section under a slug heading', () => {
+    const text = [
+      '| Repo | File |', //1
+      '|---|---|', //2
+      '| `PostHog/posthog.com` | `src/data/tools.ts` |', //3
+      '| this checkout | `src/app.ts` |', //4
+      '',
+      'Docs live in the `Acme/docs-site` repo,', //6
+      'see `content/guide.md` there.', //7
+      '',
+      'Then edit `content/local.md`.', //9
+      '## `Acme/sdk-js`', //10
+      'Events are in `packages/core/events.ts`.', //11
+      '## Local', //12
+      'Events are in `packages/core/local.ts`.', //13
+    ].join('\n');
+    const read = notInCheckoutReader(text, 'widgets');
+    expect(read(3, 'src/data/tools.ts')?.reason).toBe('other-repository');
+    expect(read(4, 'src/app.ts')).toBeUndefined();
+    expect(read(7, 'content/guide.md')?.reason).toBe('other-repository');
+    expect(read(9, 'content/local.md')).toBeUndefined();
+    expect(read(11, 'packages/core/events.ts')?.reason).toBe('other-repository');
+    expect(read(13, 'packages/core/local.ts')).toBeUndefined();
+  });
+
+  it('reads a slug whose owner is this project without a cue word', () => {
+    const read = notInCheckoutReader('The UI in `Widgets/secrets` copies `packages/web/api.ts`.\n', 'widgets');
+    expect(read(1, 'packages/web/api.ts')?.reason).toBe('other-repository');
+  });
+
+  it('does not read this repository, a slug without a repository cue or naming a file, a bare file name or a fenced block', () => {
+    const text = [
+      'The `Acme/widgets` repo: edit `docs/a.md`.',
+      '',
+      'The `Acme/tooling` repo (this repo): edit `docs/b.md`.',
+      '',
+      'The `Settings/AccountSettings` stories cover `docs/c.md`.',
+      '',
+      'The `Acme/other` repo documents `README.md`.',
+      '',
+      '```',
+      'The `Acme/other` repo has `docs/d.md`',
+      '```',
+      'It reads `META-INF/MANIFEST.MF` from each JAR, then `docs/e.md`.',
+      '',
+      'Repository files: the guide at `Docs/guide.md` and `docs/f.md`.',
+    ].join('\n');
+    const read = notInCheckoutReader(text, 'widgets');
+    expect(read(1, 'docs/a.md')).toBeUndefined();
+    expect(read(3, 'docs/b.md')).toBeUndefined();
+    expect(read(5, 'docs/c.md')).toBeUndefined();
+    expect(read(7, 'README.md')).toBeUndefined();
+    expect(read(10, 'docs/d.md')).toBeUndefined();
+    expect(read(12, 'docs/e.md')).toBeUndefined();
+    expect(read(14, 'docs/f.md')).toBeUndefined();
+  });
+});
+
 describe('fixture-non-checkout-refs and its clean twin (#436)', () => {
   it('still reports references the text says are here', async () => {
     const refs = deadRefs((await scan({ repoPath: TRIGGER })).issues as Issue[]);
@@ -288,6 +347,9 @@ describe('fixture-non-checkout-refs and its clean twin (#436)', () => {
         'guides/platforms.md',
         'references/template.md',
         'data/tools.json',
+        'docs/tooling-notes.md',
+        'pipelines/missing_runner.py',
+        'pipelines/runner.py',
       ]),
     );
   });

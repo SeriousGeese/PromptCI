@@ -64,6 +64,9 @@
  *  - `other-repository` also covers a sentence that names the repository the path
  *    is in ("in the sentry-docs repo, add a row to `platforms/python/index.md`"),
  *    for a first directory this checkout does not have.
+ *  - `other-repository` also covers a path beside a GitHub `Owner/repo` slug for
+ *    another repository: in the same table row, on the same or a neighbouring line
+ *    of the paragraph, or under a heading that names it (#436).
  *
  * Judging skills at nested skill locations (#553) showed one more:
  *
@@ -350,6 +353,74 @@ export function notInCheckoutReader(content: string, repoName = ''): NotInChecko
 
 type Span = { text: string; start: number; end: number; line: number };
 
+/**
+ * A code span shaped like a GitHub repository, `PostHog/posthog-js`: an owner that starts with a
+ * capital letter, a slash and a repository name, nothing more. The shape alone is not enough
+ * (`Europe/Berlin`, `Settings/AccountSettings`, `META-INF/MANIFEST.MF`): see `REPO_CUE_RE`.
+ */
+const REPO_SLUG_SPAN_RE = /`([A-Z][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})`/g;
+/**
+ * Words that make a slug a repository: on its line, in its table's header row, or in its heading.
+ * An owner that is this project's own name (`PostHog/secrets` in posthog) needs none.
+ */
+/** A slug's name that is a file (`Docs/contract.md`): a capitalised directory, not a repository. */
+const FILE_NAME_RE = /\.(?:md|mdx|txt|rst|json|jsonc|ya?ml|toml|ini|cfg|xml|lock|[cm]?[jt]sx?|py|rs|go|rb|java|kt|swift|cs|cpp|c|h|php|html|css|sh|mf)$/i;
+const REPO_CUE_RE = /\b(?:repo|repos|repository|repositories|checkout|clone|fork|upstream|github|PRs?|pull request)\b/i;
+/** "(this repo)", "this repository": the slug is the checkout itself. */
+const THIS_REPO_RE = /\bthis\s+repo(?:sitory)?\b/i;
+const HEADING_RE = /^#{1,6}\s/;
+
+/**
+ * #436: the lines (1-based) where a path belongs to another repository that a slug names: the
+ * table row holding the slug, the slug's own line and the lines next to it in the same paragraph,
+ * and every line under a heading that holds one, up to the next heading. A slug for this
+ * repository (by name, or written beside "this repo") does not count. Fenced blocks are skipped.
+ */
+function otherRepoSlugLines(content: string, repo: string): Set<number> {
+  const out = new Set<number>();
+  if (!content.includes('/')) return out;
+  const lines = content.split('\n');
+  const namesOther = (text: string, cue: string): boolean => {
+    if (THIS_REPO_RE.test(text)) return false;
+    for (const m of text.matchAll(REPO_SLUG_SPAN_RE)) {
+      const name = squash(m[2]!.replace(/\.git$/i, ''));
+      if (name === '' || name === repo || FILE_NAME_RE.test(m[2]!)) continue;
+      if ((repo !== '' && squash(m[1]!) === repo) || REPO_CUE_RE.test(cue)) return true;
+    }
+    return false;
+  };
+  let tableHeader = '';
+  let fence: string | undefined;
+  let underSlugHeading = false;
+  for (let i = 0; i < lines.length && out.size < MAX_RECORDED; i++) {
+    const text = lines[i]!.trim();
+    const marker = /^(`{3,}|~{3,})/.exec(text)?.[1];
+    if (marker !== undefined) {
+      if (fence === undefined) fence = marker[0]!;
+      else if (marker[0] === fence) fence = undefined;
+      continue;
+    }
+    if (fence !== undefined) continue;
+    if (HEADING_RE.test(text)) {
+      // A heading that is the slug alone (`## \`Acme/sdk-js\``) is cue enough.
+      const bare = /^#{1,6}\s+`[^`]+`\s*:?$/.test(text);
+      underSlugHeading = namesOther(text, bare ? 'repo' : text);
+      continue;
+    }
+    if (underSlugHeading) out.add(i + 1);
+    if (!text.startsWith('|')) tableHeader = '';
+    else if (tableHeader === '') tableHeader = text;
+    if (text === '' || !namesOther(text, `${text} ${tableHeader}`)) continue;
+    out.add(i + 1);
+    if (text.startsWith('|')) continue;
+    const prev = lines[i - 1]?.trim() ?? '';
+    const next = lines[i + 1]?.trim() ?? '';
+    if (prev !== '' && !prev.startsWith('|') && !HEADING_RE.test(prev)) out.add(i);
+    if (next !== '' && !next.startsWith('|') && !HEADING_RE.test(next)) out.add(i + 2);
+  }
+  return out;
+}
+
 function buildReader(content: string, repo: string): NotInCheckoutReader {
   const readings = new Map<string, NotInCheckout>();
   const record = (line: number, ref: string, reading: NotInCheckout): void => {
@@ -530,6 +601,7 @@ function buildReader(content: string, repo: string): NotInCheckoutReader {
   const variableTails = variableRootedTails(content);
   const homeTwins = homeTwinLines(content);
   const externalRows = externalDirectoryRows(content);
+  const slugLines = otherRepoSlugLines(content, repo);
 
   return (line, ref) => {
     const n = norm(ref);
@@ -539,6 +611,8 @@ function buildReader(content: string, repo: string): NotInCheckoutReader {
     if (lookedUp) return lookedUp;
     // `src/app.ts` in a table under "Read the documentation directly from `/tmp/mcp-ext-apps/src/`:".
     if (externalRows.has(line) && /^[A-Za-z0-9_@]/.test(n)) return { reason: 'external-directory' };
+    // `src/data/tools.ts` in the table row for `PostHog/posthog.com`.
+    if (slugLines.has(line) && /^[A-Za-z0-9_@]/.test(n) && n.includes('/')) return { reason: 'other-repository' };
     const dir = firstSegment(n);
     if (dir !== undefined) {
       // `judge/blind-map.json` where the text writes `<runDir>/judge/...`.

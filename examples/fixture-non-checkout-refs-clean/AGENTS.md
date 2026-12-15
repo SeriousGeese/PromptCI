@@ -32,3 +32,13 @@ Read `docs/overview.md` before changing anything.
 - Keys in `.legacy-tool/settings.json` apply only after approval.
 - Test location mirrors source: `pkg/cli/cli_parser.py` → `tests/cli/test_cli_parser.py`.
 - In the other-docs repo, add the platform to `sidebar/python/nav.md`.
+
+## Sister repositories
+
+| Repository | Edit here |
+|---|---|
+| `Example-Org/marketing-site` | `src/data/tools.ts` |
+
+## `Example-Org/sdk-js`
+
+- Event names are declared in `packages/core/events.ts`.
