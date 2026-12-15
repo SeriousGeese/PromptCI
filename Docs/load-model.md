@@ -100,7 +100,7 @@ still resolves.
 
 | Check | Pairs reported when | Owner |
 | --- | --- | --- |
-| duplicates (cross-file sections, mirrors) | unchanged: every pair, with the cost worded by `coLoaded` (#270). Scoping to `same-context` was measured and dropped, see Migrating step 2 | #410 |
+| duplicates (cross-file sections, mirrors) | every pair, with the cost worded by `coLoaded` (#270), except a similar (not identical) section of two files that are `scopedApart` when each copy names its own directory (#440, see Migrating step 2) | #410, #440 |
 | per-file behaviour / missing critical guidance | judged on the context at the file's own directory, for the agent the file is for | #410 |
 | missing practices (repo level) | per agent, on that agent's files (already: `coverageGroups`) | #410 |
 | context size | per context (already: `largestContext`, Codex chain) | #410 |
@@ -298,7 +298,7 @@ meaning changes, because labels and users' baselines match on ids.
    - A plain-language form of a rule ("Keep scope small", #389 and #403) counts in the judged
      file and in the files of its set, and only removes findings: a file whose rules are all in
      that form gets neither finding, and is never the file a finding says to copy from.
-2. **Duplicates**. Not migrated. Measured against the labels:
+2. **Duplicates**. Partly migrated (#440). First, what #410 measured and did not land:
    - Reporting cross-file pairs only at `same-context` dropped 3 right findings on the training
      sets (the elysia and browser-use `AGENTS.md`/`CLAUDE.md` mirrors, airflow's sibling
      provider `AGENTS.md` files with the names swapped) for 2 wrong ones, and every right
@@ -310,9 +310,65 @@ meaning changes, because labels and users' baselines match on ids.
    - A rule built on that, keeping a non-co-loaded cluster only when its sections cover half of
      each file, removed 1 wrong finding on train and no right one, but on the holdout set it went
      from 3/22 to 1/17 (2 right findings lost, all in one repository). It did not land.
-   A next attempt should start from the mirror/partial split and look for what else the holdout
-   losses share, without reading holdout labels. In-file heading duplicates are `same-file` and
-   do not change.
+
+   A second rule (#522, not landed) added directory scope: leave out a similar section of two
+   files that are `scopedApart` unless the files are copies (one mirror group, or matches
+   holding half of each file's text). fresh3 has been a train set since #578, so its losses
+   can now be read. Replayed on today's code, that rule stops reporting two right fresh3
+   findings, and both are real losses, not findings under a new id (no new id appears): the
+   mastra `MUST DO EVERY SINGLE TIME` skill list in two sibling packages' `CLAUDE.md` (9 lines
+   of 69, so under the half), and posthog's `Test conventions` rule in two sibling crates'
+   `AGENTS.md` (a borderline match, which did not count toward the half). So how much of a
+   file a match covers does not follow the labels either: mastra's three `agent-sdks/*`
+   files are whole-file matches and labelled wrong.
+
+   What the labels of sibling-directory findings do follow is whether each copy says which
+   directory it is about. The wrong ones are one template filled in per directory (n8n's
+   opening line naming each module's path, pydantic-ai's per-package rules under a heading
+   that is the package path, mastra's `pnpm --filter ./agent-sdks/<name>` commands). The right
+   ones name no directory (mastra, posthog) or name the other file's (airflow's "keep in sync
+   with `providers/opensearch`").
+
+   The #440 rule, as landed. A match between two sections is left unreported when all hold:
+   - `scopedApart(model, a, b)`: both files are directory-scoped agent files (not a README, a
+     command, a prompt or a skill), no agent loads both in one context (`shareLoadSet` is
+     `same-session` or `never`), and neither file's directory is the other's or above it. Every
+     vendor documents its files as applying to a directory and what is below it (the per-tool
+     table above), so `packages/a/AGENTS.md` and `packages/b/AGENTS.md` are apart, while
+     `AGENTS.md` beside `CLAUDE.md`, or a root file and a package file, are not.
+   - The sections are similar, not the same text, and the files are in no mirror group together.
+   - Each section names a path on its own file's side of the tree: the file's directory,
+     something inside it, or a directory above it that the other file is not under.
+   - Neither section names a path on the other file's side.
+
+   A path is two or more `/`-separated segments, with an optional leading `./` or `/`, read as
+   repository-relative. A path with a `..` segment is not counted: it says where something is
+   from where the reader stands, not which directory the text is about. A directory's bare
+   name is not counted either. That variant was measured: it kept the n8n finding, because
+   the word `agents` in "AGENTS.md" read as naming the sibling `agents/` directory.
+
+   Mirror groups are found before this scoping and are unchanged. In-file duplicates are
+   `same-file` and do not change. Measured with `pnpm bench:precision --offline`, duplicate
+   findings, scored (all in brackets):
+
+   | Set | Before | After |
+   | --- | --- | --- |
+   | audit | 1/1 (2/5) | 1/1 (2/5) |
+   | heldout | 2/6 (3/8) | 2/4 (3/6) |
+   | fresh | 13/15 (22/27) | 13/15 (22/27) |
+   | fresh2 | 1/1 (1/4) | 1/1 (1/4) |
+   | fresh3 | 5/8 (10/17) | 5/7 (10/16) |
+   | train total | 22/31 (38/61) | 22/28 (38/58) |
+   | fresh4 (holdout) | 37/44 (38/47) | 37/44 (38/47) |
+
+   On train it removes the n8n, pydantic-ai and mastra `agent-sdks` findings, no right one,
+   and no finding changes id. On fresh4 nothing changes, so the rule does **not** meet #440's
+   bar of improving holdout precision. The #522 rule replayed on today's code gives fresh4
+   37/40 (38/43), at the cost of the two fresh3 losses above. fresh4's totals were read for
+   three variants (this rule, the bare-name variant, the #522 replay), so they are no longer
+   unseen for this rule family; no fresh4 label or finding was read. What that leaves open:
+   the fresh4 findings the #522 rule removes are sibling-directory overlaps that name no
+   directory, and nothing on the train sets tells them from the mastra and posthog right ones.
 3. **Context size**. Done without a code change: the totals are per context, and the per-file
    size findings already decide whether a file is loaded through `agentLoadedFiles` (a link
    stub read as its target is sized as the text it carries, since #421). The boundary test below

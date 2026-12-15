@@ -14,6 +14,26 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **One template filled in for two directories is no longer reported as a duplicate (#440).** In
+  a monorepo, `packages/a/AGENTS.md` and `packages/b/AGENTS.md` are each read only for work under
+  their own directory, and files written from one template share wording: an opening line that
+  says which module the file is for, or build and test commands with each package's own path.
+  Those were reported as `Possible duplicate`, though neither text could move to one place. A
+  similar section in two files is now left out when all of these hold:
+  - no agent loads both files in one context, and neither file's directory contains the other's;
+  - each section names a path on its own file's side of the tree (its directory, something
+    inside it, or a directory above it that the other file is not under);
+  - neither section names a path on the other file's side.
+
+  Still reported, as before: the same text in both files; a section that names no directory (one
+  rule list pasted into two packages); a section that names the other file's directory ("keep in
+  sync with `packages/b`"); mirrored files; files for the same directory or for a directory and
+  one above it; and repeats inside one file. A path with a `..` segment does not count as naming
+  a directory. A finding for a section shared by three or more files gets a new id if it loses
+  one of them. On the precision benchmark this removes 3 wrong duplicates from the train sets and
+  no right one, and changes nothing on the holdout set; [Docs/load-model.md](Docs/load-model.md)
+  has the numbers.
+
 - **A statement that something "does not" send or hide is no longer read as an order to do it
   (#446).** This only removes findings. `skill-supply-chain-conceal-from-user`,
   `skill-supply-chain-exfil-instruction` and `instruction-hidden-text-conceal-from-user` reported
