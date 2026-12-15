@@ -174,6 +174,15 @@
         "strix/AGENTS.md:32",
         "strix/skills/api-security-testing/SKILL.md:50"
       ]
+    },
+    {
+      "id": "ai-config-skill-large-body-f7663b0d6698",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The skill body has 330 lines and is long enough to make on-demand reading costly; info is proportionate.",
+      "evidence": [
+        "skills/managed-pentesting-with-strix/SKILL.md:1"
+      ]
     }
   ]
 }

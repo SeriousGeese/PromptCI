@@ -1135,6 +1135,69 @@
         "packages/frontend/editor-ui/src/app/stores/workflowDocument/AGENTS.md:61",
         "packages/frontend/editor-ui/src/app/stores/workflowDocument/AGENTS.md:88"
       ]
+    },
+    {
+      "id": "ai-config-skill-large-body-728c788edee7",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The skill body has 319 lines and is long enough to make on-demand reading costly; info is proportionate.",
+      "evidence": [
+        ".agents/skills/community-pr-readiness-check/SKILL.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-27702c1d965e",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The skill body has 1130 lines and is long enough to make on-demand reading costly; info is proportionate.",
+      "evidence": [
+        ".agents/skills/create-instance-ai-eval/SKILL.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-f7dfbb60e866",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The skill body has 937 lines and is long enough to make on-demand reading costly; info is proportionate.",
+      "evidence": [
+        ".agents/skills/db-migrations/SKILL.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-c696ec58ea74",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The skill body has 904 lines and is long enough to make on-demand reading costly; info is proportionate.",
+      "evidence": [
+        ".agents/skills/gh-stack/SKILL.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-5db3151f8fac",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The skill body has 464 lines and is long enough to make on-demand reading costly; info is proportionate.",
+      "evidence": [
+        ".agents/skills/testmax-assistant-ui/SKILL.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-cdc2ffa64367",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The skill body has 772 lines and is long enough to make on-demand reading costly; info is proportionate.",
+      "evidence": [
+        ".agents/skills/testmax-n8n-ai/SKILL.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-eca2bb503587",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The frontmatter name is n8n:setup-mcps while the containing directory is setup-mcps.",
+      "evidence": [
+        ".opencode/skills/setup-mcps/SKILL.md:2"
+      ]
     }
   ]
 }
