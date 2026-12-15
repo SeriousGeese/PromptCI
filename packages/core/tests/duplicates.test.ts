@@ -525,6 +525,16 @@ describe('detectDuplicates — #372 parallel pointers', () => {
       text: `### ${name}\n\nTo learn how the ${name.toLowerCase()} works and how to write tests for it, read the [${name.toLowerCase()} guide](${target}).`,
     });
 
+  /** A section of its own between two others, so they do not follow one another directly (#440). */
+  const between = (startLine: number) =>
+    makeSection({
+      filePath: '/repo/CONTRIBUTING.md',
+      heading: 'Changelog',
+      startLine,
+      endLine: startLine,
+      text: '### Changelog\n\nEvery user-facing change gets one line in the changelog, written for the person upgrading.',
+    });
+
   it('does not report pointer sections that link to different pages', () => {
     const file = makeFile('/repo/CONTRIBUTING.md', [
       pointer('Parser', 10, 'https://example.com/crates/parser/GUIDE.md'),
@@ -561,8 +571,10 @@ describe('detectDuplicates — #372 parallel pointers', () => {
           `Tag it with the release version, see [tagging](https://${host}/tags).\n` +
           `Push it to the registry, see [publishing](https://${host}/publish).`,
       });
+    // #440: with nothing between them the two would be sections written side by side.
     const file = makeFile('/repo/CONTRIBUTING.md', [
       section('Server', 10, 'server.example.com'),
+      between(15),
       section('Worker', 16, 'worker.example.com'),
     ]);
     expect(detectDuplicates([file]).filter((i) => i.title.startsWith('Possible duplicate'))).toHaveLength(1);

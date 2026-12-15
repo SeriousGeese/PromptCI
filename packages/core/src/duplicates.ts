@@ -341,11 +341,19 @@ export function detectDuplicates(files: InstructionFile[], model: LoadModel = bu
   // #440: one template filled in for two directories is not a duplicate. Only the pairs
   // that are kept are unioned, in the order they were found, so a cluster's sections (and
   // with them its id) are those a kept pair links.
+  // Likewise (#440): sections written side by side in one file, and a section that sends the
+  // reader to the file below it, are not copies of each other.
+  const sideBySide = sideBySideRuns(files, edges, matchedByKey);
   const kept: typeof edges = [];
   for (const edge of edges) {
     const a = matchedByKey.get(edge.keyA)!;
     const b = matchedByKey.get(edge.keyB)!;
-    if (edge.severity !== 'high' && isPerDirectoryTemplate(model, fileByPath, mirrors, a, b)) continue;
+    if (edge.severity !== 'high') {
+      if (isPerDirectoryTemplate(model, fileByPath, mirrors, a, b)) continue;
+      if (isSharedOutlineOnly(model, fileByPath, mirrors, a, b)) continue;
+      if (sideBySide.sameRun(edge.keyA, edge.keyB)) continue;
+      if (isPointerToFileBelow(mirrors, a, b)) continue;
+    }
     sectionByKey.set(edge.keyA, a);
     sectionByKey.set(edge.keyB, b);
     union(parent, edge.keyA, edge.keyB);
@@ -724,6 +732,26 @@ function namesDirectory(mentions: readonly string[], own: string, other: string)
   return mentions.some((p) => (atOrAbove(own, p) || atOrAbove(p, own)) && !atOrAbove(p, other));
 }
 
+/** A name short enough to be an ordinary word (`a`, `go`, `ui`) says nothing when a section uses it. */
+const MIN_DIRECTORY_NAME_LENGTH = 3;
+
+/** The words of a section as names: runs of letters, digits, `_`, `-` and inner dots, lowercased. */
+function nameWords(section: InstructionSection): Set<string> {
+  return new Set((section.text.toLowerCase().match(/[\w-]+(?:\.[\w-]+)*/g) ?? []));
+}
+
+/**
+ * The names that tell `own` from `other`: the segments of `own`'s path that `other`'s path does
+ * not have (`ateapi` for `cmd/ateapi/internal/validation` beside `cmd/atelet/internal/validation`).
+ */
+function ownNames(own: string, other: string): string[] {
+  const theirs = new Set(other.toLowerCase().split('/'));
+  return own
+    .toLowerCase()
+    .split('/')
+    .filter((segment) => segment.length >= MIN_DIRECTORY_NAME_LENGTH && !theirs.has(segment));
+}
+
 /**
  * #440: true when two similar sections are one template filled in for two directories, which
  * is not reported as a duplicate.
@@ -732,15 +760,23 @@ function namesDirectory(mentions: readonly string[], own: string, other: string)
  * is below it (see `scopedApart`). When two such files are for separate directories and no
  * agent loads both in one context, a similar section costs no agent any tokens, so the only
  * question left is whether the two are copies that could drift. They are not when each one
- * says which directory it is about: the section names a path on its own file's side of the
- * tree and none on the other's (`pnpm --filter ./packages/billing test` beside
- * `pnpm --filter ./packages/invoicing test`). That text is right only where it is, so there is no
- * one canonical copy to keep, and the wording the two share is the template's.
+ * says which directory it is about and says nothing of the other's. A section says so in one
+ * of two ways:
+ *
+ * - it names a path on its own file's side of the tree (`pnpm --filter ./packages/billing test`
+ *   beside `pnpm --filter ./packages/invoicing test`);
+ * - it uses, as a word, a name its directory's path has and the other's does not (`ateapi` in
+ *   `cmd/ateapi/internal/validation`, "React" in `packages/react`), which is how a file refers
+ *   to its own package when it writes paths from where it sits (`src/index.ts`).
+ *
+ * That text is right only where it is, so there is no one canonical copy to keep, and the
+ * wording the two share is the template's.
  *
  * Still reported: the same text in both files; a section that names no directory (one rule
- * pasted into two packages); a section that names the other file's directory (two files that
- * describe each other, as "keep in sync with `packages/b`" does); and any two files a mirror
- * group already holds, since a whole-file copy is reported as one finding for the files.
+ * pasted into two packages); a section that names the other file's directory, by path or by
+ * name (two files that describe each other, as "keep in sync with `packages/b`" does); and any
+ * two files a mirror group already holds, since a whole-file copy is reported as one finding
+ * for the files.
  */
 function isPerDirectoryTemplate(
   model: LoadModel,
@@ -753,18 +789,207 @@ function isPerDirectoryTemplate(
   const fileA = fileByPath.get(a.filePath);
   const fileB = fileByPath.get(b.filePath);
   if (!fileA || !fileB) return false;
-  const group = mirrors.groupOfFile.get(a.filePath);
-  if (group !== undefined && group === mirrors.groupOfFile.get(b.filePath)) return false;
+  if (inOneMirrorGroup(mirrors, a, b)) return false;
   const apart = scopedApart(model, fileA, fileB);
   if (!apart) return false;
   const inA = pathMentions(a);
   const inB = pathMentions(b);
+  const pathA = namesDirectory(inA, apart.dirA, apart.dirB);
+  const pathB = namesDirectory(inB, apart.dirB, apart.dirA);
+  if (namesDirectory(inA, apart.dirB, apart.dirA) || namesDirectory(inB, apart.dirA, apart.dirB)) return false;
+  // Each names its own directory by path: a path says more than a word does, so the names are
+  // not asked (a file may well use the other directory's name as an ordinary word).
+  if (pathA && pathB) return true;
+  const wordsA = nameWords(a);
+  const wordsB = nameWords(b);
+  const namesOfA = ownNames(apart.dirA, apart.dirB);
+  const namesOfB = ownNames(apart.dirB, apart.dirA);
+  const names = (words: Set<string>, list: readonly string[]) => list.some((name) => words.has(name));
   return (
-    namesDirectory(inA, apart.dirA, apart.dirB) &&
-    namesDirectory(inB, apart.dirB, apart.dirA) &&
-    !namesDirectory(inA, apart.dirB, apart.dirA) &&
-    !namesDirectory(inB, apart.dirA, apart.dirB)
+    (pathA || names(wordsA, namesOfA)) &&
+    (pathB || names(wordsB, namesOfB)) &&
+    !names(wordsA, namesOfB) &&
+    !names(wordsB, namesOfA)
   );
+}
+
+function inOneMirrorGroup(mirrors: MirrorGroups, a: InstructionSection, b: InstructionSection): boolean {
+  const group = mirrors.groupOfFile.get(a.filePath);
+  return group !== undefined && group === mirrors.groupOfFile.get(b.filePath);
+}
+
+// ── One outline, nothing said twice (#440) ───────────────────────────────────
+
+/** A line or sentence with fewer words than this is a label, a fence or a bracket, not a statement. */
+const MIN_STATEMENT_WORDS = 3;
+
+/** A line that opens a list item: it starts a new run of text, as a blank line does. */
+const LIST_ITEM_RE = /^\s*(?:[-*+]|\d+[.)])\s+/;
+
+/**
+ * What a section says, piece by piece: each line of its body, and each sentence of each
+ * paragraph or list item, normalised as sections are (case, list markers, whitespace). Lines
+ * catch list items and code; sentences catch a paragraph that is wrapped at another column in
+ * the other file. Left out: the heading line, code-fence delimiters, anything under
+ * MIN_STATEMENT_WORDS words, and a piece that ends in a colon (it introduces what follows and
+ * says nothing by itself: `Rules:`, `**Depended on by**:`).
+ */
+function statements(section: InstructionSection): Set<string> {
+  const lines = section.text
+    .split(/\r?\n/)
+    .slice(section.heading !== undefined ? 1 : 0)
+    .filter((line) => !/^\s*(?:```|~~~)/.test(line));
+  const out = new Set<string>();
+  const add = (piece: string) => {
+    const text = piece.trim();
+    if (text.endsWith(':') || (text.match(/\w+/g) ?? []).length < MIN_STATEMENT_WORDS) return;
+    out.add(text);
+  };
+  let block: string[] = [];
+  const endBlock = () => {
+    for (const sentence of normalizeSection(block.join('\n')).split(/(?<=[.!?])\s+/)) add(sentence);
+    block = [];
+  };
+  for (const line of lines) {
+    add(normalizeSection(line));
+    if (line.trim() === '' || LIST_ITEM_RE.test(line)) endBlock();
+    block.push(line);
+  }
+  endBlock();
+  return out;
+}
+
+/**
+ * #440: true when two similar sections of files for separate directories have no line and no
+ * sentence in common, which is not reported as a duplicate.
+ *
+ * Similarity is measured on the words two sections use, and two files written to one outline
+ * use the same words for different facts: `**Depends on**:`, `**Depended on by**:` and a
+ * section reference in each package's file, with each package's own answers. When the files
+ * are `scopedApart` no agent loads both, so the copies cost nothing and the only harm a
+ * duplicate could do is to drift; with no statement in common there is nothing that can.
+ *
+ * Still reported: sections that share even one line or sentence (a rule pasted into two
+ * packages, whatever surrounds it); the same text in both files; files a mirror group holds;
+ * and files for one directory or for a directory and one above it, which an agent may load
+ * together.
+ */
+function isSharedOutlineOnly(
+  model: LoadModel,
+  fileByPath: ReadonlyMap<string, InstructionFile>,
+  mirrors: MirrorGroups,
+  a: InstructionSection,
+  b: InstructionSection,
+): boolean {
+  if (a.filePath === b.filePath || inOneMirrorGroup(mirrors, a, b)) return false;
+  const fileA = fileByPath.get(a.filePath);
+  const fileB = fileByPath.get(b.filePath);
+  if (!fileA || !fileB || !scopedApart(model, fileA, fileB)) return false;
+  const inB = statements(b);
+  for (const statement of statements(a)) if (inB.has(statement)) return false;
+  return true;
+}
+
+// ── Sections written side by side in one file (#440) ─────────────────────────
+
+/**
+ * True when `b` is the section right after `a` in their file (`gap` is the difference of their
+ * positions), at the same heading level and under a different heading: two entries of one list
+ * of sections, as `### Adding an error code` followed by `### Adding a warning code` is.
+ */
+function writtenSideBySide(a: InstructionSection, b: InstructionSection, gap: number): boolean {
+  if (gap !== 1 || a.heading === undefined || b.heading === undefined) return false;
+  const level = headingLevel(a);
+  return level > 0 && level === headingLevel(b) && normalizedHeading(a.heading) !== normalizedHeading(b.heading);
+}
+
+/** True when both sections link somewhere and to exactly the same places. */
+function sameLinkTargets(a: InstructionSection, b: InstructionSection): boolean {
+  const targets = (section: InstructionSection) =>
+    new Set([...pointerBody(section).join('\n').matchAll(LINK_TARGET_RE)].map((m) => (m[1] ?? m[0]).toLowerCase()));
+  const inA = targets(a);
+  const inB = targets(b);
+  if (inA.size === 0 || inA.size !== inB.size) return false;
+  for (const target of inA) if (!inB.has(target)) return false;
+  return true;
+}
+
+/**
+ * #440: the runs of similar sections that stand side by side in one file, which are not
+ * reported as duplicates of each other.
+ *
+ * Markdown sections have an order, and two sections at one heading level that follow one
+ * another directly, under different headings, were written together: one recipe per case
+ * ("Adding an error code", then "Adding a warning code"), each with the steps for its own case.
+ * What they share is the form of the list, and merging them would lose the case each is for.
+ * A repeat that is a mistake sits somewhere else in the file, where its author did not have
+ * the first copy in view. A run is two or more sections each similar to the one before it, so
+ * the first and the third of three recipes are in one run too.
+ *
+ * Still reported: the same body under both headings, links aside (nothing differs but the title
+ * and where a link goes); two sections that link to the same pages (#372: both send the reader
+ * to one place); the same heading twice in a row; a parent section and its own subsection; and
+ * any repeat with another section between the two. The heading hints of
+ * `detectDuplicateHeadings` are not changed by this.
+ */
+function sideBySideRuns(
+  files: readonly InstructionFile[],
+  edges: ReadonlyArray<{ keyA: string; keyB: string; severity: PromptCiIssue['severity'] }>,
+  sectionByKey: ReadonlyMap<string, InstructionSection>,
+): { sameRun(keyA: string, keyB: string): boolean } {
+  const position = new Map<string, Map<number, number>>();
+  for (const file of files) {
+    position.set(file.path, new Map(file.sections.map((s, i) => [s.startLine, i] as const)));
+  }
+  const run = new Map<string, string>();
+  for (const edge of edges) {
+    if (edge.severity === 'high') continue;
+    const a = sectionByKey.get(edge.keyA)!;
+    const b = sectionByKey.get(edge.keyB)!;
+    if (a.filePath !== b.filePath) continue;
+    const at = position.get(a.filePath);
+    const ia = at?.get(a.startLine);
+    const ib = at?.get(b.startLine);
+    if (ia === undefined || ib === undefined) continue;
+    const [first, second] = ia < ib ? [a, b] : [b, a];
+    if (!writtenSideBySide(first, second, Math.abs(ia - ib))) continue;
+    // #372: the same words under both headings, with at most a link swapped, are still a copy,
+    // and so are two sections that send the reader to the same pages.
+    if (proseWithoutLinks(pointerBody(a)) === proseWithoutLinks(pointerBody(b))) continue;
+    if (sameLinkTargets(a, b)) continue;
+    union(run, edge.keyA, edge.keyB);
+  }
+  return { sameRun: (keyA, keyB) => run.size > 0 && find(run, keyA) === find(run, keyB) };
+}
+
+// ── A section that sends the reader to the file below it (#440) ──────────────
+
+/**
+ * #440: true when one of two similar sections is in a file above the other's directory and
+ * names that file by its path, which is not reported as a duplicate.
+ *
+ * Agents load a nested instruction file on top of the files above it, so a repository-root
+ * file often keeps a short summary of an area and says where its rules are ("API types live in
+ * `api/`; see `api/AGENTS.md`"). The summary and the opening of the file it names share their
+ * subject, and so their words, but the parent's text is the route to the child's, not a second
+ * copy of it: the author has already said which file is the canonical one.
+ *
+ * Still reported: the same text in both files; a parent and a child that repeat a rule without
+ * the parent naming the child's file; a child that names its parent; two files in one
+ * directory or in separate directories; and files a mirror group already holds.
+ */
+function isPointerToFileBelow(mirrors: MirrorGroups, a: InstructionSection, b: InstructionSection): boolean {
+  if (a.filePath === b.filePath || inOneMirrorGroup(mirrors, a, b)) return false;
+  return pointsToFileBelow(a, b) || pointsToFileBelow(b, a);
+}
+
+function pointsToFileBelow(above: InstructionSection, below: InstructionSection): boolean {
+  const from = sectionIdPath(above);
+  const to = sectionIdPath(below);
+  const dir = path.posix.dirname(from) === '.' ? '' : path.posix.dirname(from);
+  const dirBelow = path.posix.dirname(to) === '.' ? '' : path.posix.dirname(to);
+  if (dirBelow === dir || (dir !== '' && !dirBelow.startsWith(dir + '/'))) return false;
+  return pathMentions(above).some((p) => p === to || (dir !== '' && `${dir}/${p}` === to));
 }
 
 /** True when a section has text beyond its heading line. */

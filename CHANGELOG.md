@@ -14,6 +14,43 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Four more shapes of similar sections are no longer reported as duplicates (#440).** This
+  only removes findings. Each rule applies to sections that are similar, not the same text:
+  identical text is reported as before.
+  - **Sections side by side in one file.** Two sections at one heading level that follow one
+    another directly, under different headings, were written together: `### Adding an error
+    code`, then `### Adding a warning code`, each with the steps for its case. They are no longer
+    reported as duplicates of each other, and neither are the first and third of a run of such
+    sections. Still reported: a repeat with another section between the two; the same words
+    under both headings, with at most a link swapped; two neighbours that link to the same
+    pages; and a section beside its own subsection. The heading hints (`Overlapping section
+    headings`, `Duplicate section heading`) are unchanged.
+  - **A per-directory template that names its directory by name.** The rule for one template
+    filled in for two directories asked each copy to name a path on its own side of the tree.
+    A file that writes its paths from where it sits (`src/index.ts`) names its package another
+    way, so a word now counts too: a name the file's directory path has and the other's does not
+    ("React" in `packages/react/CLAUDE.md` beside `packages/vue/CLAUDE.md`), three letters or
+    more, matched as a whole word in any letter case. As with paths, each section must name its
+    own directory and neither may name the other's.
+  - **One outline, nothing said twice.** Two files for separate directories that no agent loads
+    together often follow one outline (`**Depends on**:`, `**Depended on by**:`, each package
+    with its own answers). When the two sections have no line and no sentence in common, they
+    are not reported. A line or sentence of fewer than three words, or one ending in a colon,
+    does not count as something in common. Sections that share even one line are reported as
+    before. This reaches some findings the earlier #440 rule kept: a commands section in which
+    every line carries a path, where only one file names its directory or one names the other's
+    too, is now left out unless the two also share a line.
+  - **A parent section that names the file below it.** A root `AGENTS.md` that sums up an area
+    and says where its rules are ("API types live in `api/`; see `api/AGENTS.md`") is not
+    reported as a duplicate of that file's opening. The parent's section must name the child
+    file by path, from the repository root or from its own directory. A parent and child that
+    repeat a rule without that pointer, and a child that names its parent, are reported.
+
+  A finding for a section shared by three or more files gets a new id if it loses one of them.
+  On the precision benchmark, duplicate findings go from 25/36 to 25/28 right on the train sets
+  (scored; no right finding is lost) and from 37/44 to 37/40 on the holdout set;
+  [Docs/load-model.md](Docs/load-model.md) has the numbers per set.
+
 - **A sandbox that is switched off is reported only when it is the agent's (#446).**
   `skill-supply-chain-permission-bypass` reported "skip sandbox" and "skip the sandbox" wherever
   they stood in a skill, including where the sandbox is the project's own: a research sandbox, an
