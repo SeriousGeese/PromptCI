@@ -68,3 +68,77 @@ Written before the search was run.
    scan (`pnpm bench:label validate --set fresh5 --scan`). A repository that then fails to clone
    or scan is dropped for that reason and recorded; none is dropped or added because of what the
    scan reports.
+
+## How the search ran
+
+Run on 2026-12-15, after the rule and the search above were committed. `gh search code` returned
+nothing for these queries (it quotes the whole query), so the same queries went to the search API
+it wraps: `gh api -X GET search/code -f q='filename:<name> path:<path>' -f per_page=100`. The 30
+queries returned 2,802 distinct (repository, path) hits in 1,248 repositories; 298 had hits in two
+or more directories under one of the paths, and none of the 298 was on the exclusion list. They
+were ordered by star count and walked from the top: metadata, then the tree at the default-branch
+head, then the counted files of each repository about to be accepted, read from GitHub at that
+commit. The walk stopped at the tenth acceptance, 30 repositories in. Nothing was scanned before
+the ten were fixed and pinned.
+
+Reading the files rejected nobody: in all ten every counted file has its own content, none is a
+pointer, and no repository's files are copies of one another with a name filled in (firebaseui-web,
+formkit and ambxst each follow one outline across directories, with different text in each).
+A repository marked `passed over` met the counts but was not read, because its quota was full.
+
+## Candidates
+
+Every repository examined, in the order examined (star order).
+
+| Repository | Language | Stars | Decision | Reason |
+|---|---|---|---|---|
+| netdata/netdata | Go | 81922 | **accepted** | 5 counted files in 5 directories, 5 side-by-side pairs (not counted: 8 symlinks) |
+| code-yeongyu/oh-my-openagent | TypeScript | 71529 | rejected | no OSI licence detected (NOASSERTION) |
+| trycua/cua | Rust | 35896 | rejected | tree too large (818 MB) |
+| langchain-ai/deepagents | Python | 32016 | **accepted** | 7 counted files in 7 directories, 13 side-by-side pairs (not counted: 10 under an uncounted path) |
+| web-infra-dev/midscene | TypeScript | 15962 | rejected | tree too large (918 MB) |
+| botpress/botpress | TypeScript | 15022 | rejected | surface not met: 2 counted files in 2 directories, 1 side-by-side pairs (not counted: 1 under an uncounted path) |
+| nhost/nhost | TypeScript | 9409 | rejected | tree too large (967 MB) |
+| agent-substrate/substrate | Go | 9066 | **accepted** | 6 counted files in 6 directories, 10 side-by-side pairs (not counted: 1 under 400 bytes, 5 under an uncounted path) |
+| kyverno/kyverno | Go | 8447 | **accepted** | 34 counted files in 34 directories, 525 side-by-side pairs (not counted: 12 under 400 bytes) |
+| makepad/makepad | Rust | 7659 | rejected | surface not met: 2 counted files in 2 directories, 0 side-by-side pairs |
+| macro-inc/macro | Rust | 7029 | rejected | tree too large (4432 MB) |
+| flexprice/flexprice | Go | 6868 | passed over | Go quota already full; 11 counted files in 11 directories, 45 side-by-side pairs (not counted: 9 under 400 bytes) |
+| petyosi/react-virtuoso | TypeScript | 6492 | rejected | no OSI licence detected (None) |
+| firebase/firebaseui-web | TypeScript | 4880 | **accepted** | 6 counted files in 5 directories, 6 side-by-side pairs |
+| formkit/formkit | TypeScript | 4791 | **accepted** | 20 counted files in 20 directories, 171 side-by-side pairs (not counted: 1 byte-identical) |
+| cdcseacave/openMVS | C++ | 4356 | **accepted** | 7 counted files in 7 directories, 15 side-by-side pairs |
+| tutti-os/tutti | TypeScript | 4006 | **accepted** | 20 counted files in 20 directories, 148 side-by-side pairs |
+| didi/mpx | JavaScript | 3955 | passed over | TypeScript/JavaScript quota already full; 15 counted files in 15 directories, 91 side-by-side pairs (not counted: 15 under 400 bytes) |
+| fern-api/fern | TypeScript | 3844 | rejected | tree too large (2682 MB) |
+| langchain-ai/langgraphjs | TypeScript | 3468 | rejected | surface not met: 2 counted files in 2 directories, 0 side-by-side pairs |
+| michaelfeil/infinity | C++ | 3001 | rejected | surface not met: 1 counted files in 1 directories, 0 side-by-side pairs (not counted: 2 under 400 bytes) |
+| zakirkun/deep-eye | Python | 2941 | rejected | no OSI licence detected (NOASSERTION) |
+| f5/unovis | TypeScript | 2877 | passed over | TypeScript/JavaScript quota already full; 12 counted files in 12 directories, 66 side-by-side pairs (not counted: 1 symlinks, 1 under 400 bytes) |
+| NVIDIA-AI-Blueprints/video-search-and-summarization | Python | 2044 | rejected | tree too large (918 MB) |
+| a5c-ai/babysitter | JavaScript | 1965 | passed over | TypeScript/JavaScript quota already full; 11 counted files in 9 directories, 28 side-by-side pairs (not counted: 2 under 400 bytes, 4 under an uncounted path, 1 byte-identical) |
+| Axenide/Ambxst | QML | 1927 | **accepted** | 14 counted files in 14 directories, 78 side-by-side pairs |
+| weapp-tailwindcss/weapp-tailwindcss | TypeScript | 1866 | rejected | too many counted files (69) |
+| almeidapaulopt/tsdproxy | Go | 1825 | passed over | Go quota already full; 14 counted files in 14 directories, 78 side-by-side pairs |
+| kubetail-org/kubetail | Go | 1817 | passed over | Go quota already full; 39 counted files in 39 directories, 668 side-by-side pairs (not counted: 39 symlinks) |
+| Bennettxai/FounderOS | Elixir | 1782 | **accepted** | 5 counted files in 4 directories, 2 side-by-side pairs (not counted: 12 under an uncounted path) |
+
+## Accepted repositories
+
+| Corpus name | Repository | Language | Licence | Size | Counted files / directories / side-by-side pairs | Where they are |
+|---|---|---|---|---|---|---|
+| netdata | netdata/netdata | Go | GPL-3.0 | 347 MB | 5 / 5 / 5 | root, `src/crates`, `src/dem-runtime`, `src/go`, `src/go/plugin/ibm.d`: each a different short rule set for its area. The 8 symlinks (`CLAUDE.md`/`GEMINI.md` to `AGENTS.md`) are not counted. |
+| deepagents | langchain-ai/deepagents | Python | MIT | 423 MB | 7 / 7 / 13 | root, `libs/code`, `libs/evals`, `libs/partners`, and three under `libs/talon/deepagents_talon/defaults/` (default agent files the package ships; the rule counts them, and the surface holds without them). |
+| substrate | agent-substrate/substrate | Go | Apache-2.0 | 60 MB | 6 / 6 / 10 | root plus five package-level files under `api/` and `cmd/*/internal/`; the two `apivalidation` files (`cmd/ateapi`, `cmd/atelet`) are hand-written side-by-side variants. |
+| kyverno | kyverno/kyverno | Go | Apache-2.0 | 215 MB | 34 / 34 / 525 | root, `api`, and 32 package-level files under `cmd/`, `ext/`, `pkg/` and `test/`, each about its own package. |
+| firebaseui-web | firebase/firebaseui-web | TypeScript | Apache-2.0 | 19 MB | 6 / 5 / 6 | root `AGENTS.md` and `GEMINI.md`, and a `GEMINI.md` in each of `packages/core`, `react`, `styles`, `translations`: one outline, different text per package. |
+| formkit | formkit/formkit | TypeScript | MIT | 9 MB | 20 / 20 / 171 | root `CLAUDE.md`, `.dmux-hooks/AGENTS.md`, and a `CLAUDE.md` in 18 `packages/*`: one outline (architecture, key abstractions), different text per package. |
+| openmvs | cdcseacave/openMVS | C++ | AGPL-3.0 | 8 MB | 7 / 7 / 15 | root, `apps/Tests`, `apps/Viewer`, `libs/Common`, `libs/IO`, `libs/MVS`, `libs/Math`. |
+| tutti | tutti-os/tutti | TypeScript | Apache-2.0 | 240 MB | 20 / 20 / 148 | root, `apps/*`, `packages/**`, `services/tuttid/**`: nested scope files that route to one another, several side by side under `packages/connector`. |
+| ambxst | Axenide/Ambxst | QML | AGPL-3.0 | 72 MB | 14 / 14 / 78 | root, `config`, `scripts`, and 11 under `modules/**`: one knowledge-base outline, different text per module. |
+| founderos | Bennettxai/FounderOS | Elixir | Apache-2.0 | 139 MB | 5 / 4 / 2 | root, `optimal-engine` (`AGENTS.md` and `CLAUDE.md`), `services/canopy`, `services/canopy/backend`. The 12 files under `templates/` and `examples/` paths are not counted. |
+
+By language: Go 3, TypeScript 3, Python 1, C++ 1, QML 1, Elixir 1. Ten owners.
+
+The commit each one is pinned at is in `corpus/fresh5/<name>.json`: the default-branch head when
+it was examined.

@@ -1,0 +1,7 @@
+{
+  "name": "substrate",
+  "set": "fresh5",
+  "url": "https://github.com/agent-substrate/substrate",
+  "commit": "1f12b7108a63bdf6e55cdf402935c71a53bc27e4",
+  "labels": []
+}

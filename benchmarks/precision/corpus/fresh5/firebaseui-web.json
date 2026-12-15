@@ -1,0 +1,7 @@
+{
+  "name": "firebaseui-web",
+  "set": "fresh5",
+  "url": "https://github.com/firebase/firebaseui-web",
+  "commit": "389097df0ea5732421bcd9729f2fc322cb36da79",
+  "labels": []
+}

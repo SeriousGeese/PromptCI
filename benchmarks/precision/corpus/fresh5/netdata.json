@@ -1,0 +1,7 @@
+{
+  "name": "netdata",
+  "set": "fresh5",
+  "url": "https://github.com/netdata/netdata",
+  "commit": "7db32b541e9fef56c90cedd9d61ed93c64bb84aa",
+  "labels": []
+}

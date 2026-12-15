@@ -1,0 +1,7 @@
+{
+  "name": "kyverno",
+  "set": "fresh5",
+  "url": "https://github.com/kyverno/kyverno",
+  "commit": "ab5817066086d5765fcdc6342486c5689168ac13",
+  "labels": []
+}

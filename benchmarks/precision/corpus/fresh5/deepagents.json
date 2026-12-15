@@ -1,0 +1,7 @@
+{
+  "name": "deepagents",
+  "set": "fresh5",
+  "url": "https://github.com/langchain-ai/deepagents",
+  "commit": "968920ac048c4c1dee907861e53d6be3058f7236",
+  "labels": []
+}
