@@ -3,5 +3,70 @@
   "set": "fresh5",
   "url": "https://github.com/agent-substrate/substrate",
   "commit": "1f12b7108a63bdf6e55cdf402935c71a53bc27e4",
-  "labels": []
+  "labels": [
+    {
+      "id": "duplicate-9e3f4e25678c",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "One template filled in per sibling package (ateapi, atelet): each names its own proto package and files, a session loads only one, and both already link the shared doc.",
+      "evidence": [
+        "cmd/ateapi/internal/apivalidation/AGENTS.md:6-8",
+        "cmd/atelet/internal/apivalidation/AGENTS.md:5-8",
+        "docs/api-validation.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Root AGENTS.md is 17k characters and 162 lines, loaded every session; the repo's own agents-md skill asks for about 100-150 lines per file.",
+      "evidence": [
+        "AGENTS.md:1",
+        "AGENTS.md:162",
+        ".agents/skills/agents-md/SKILL.md:28"
+      ]
+    },
+    {
+      "id": "context-bloat-file-d5faeceb1f72",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "True but marginal: 8,139 characters is under 2% over the 8,000 threshold, 145 lines, and it loads only for work in the functionaltest directory.",
+      "evidence": [
+        "cmd/ateapi/internal/functionaltest/AGENTS.md:1",
+        "cmd/ateapi/internal/functionaltest/AGENTS.md:145"
+      ]
+    },
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md is about 19k characters and root AGENTS.md tells the agent to read it, so the size note is relevant and the no-per-turn-cost claim holds.",
+      "evidence": [
+        "CONTRIBUTING.md:1",
+        "AGENTS.md:5",
+        "AGENTS.md:29"
+      ]
+    },
+    {
+      "id": "context-bloat-file-8ec9a00bfd09",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "README.md is about 18k characters and AGENTS.md recommends reading it for development; it is linked, not imported, so the info note is accurate.",
+      "evidence": [
+        "README.md:1",
+        "AGENTS.md:69"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "No plan-first or keep-unrelated-code rule in the nine files; honesty is only partly covered (check claims against code, report a test discrepancy), not as reporting failed checks.",
+      "evidence": [
+        "AGENTS.md:46",
+        "AGENTS.md:29",
+        "cmd/ateapi/internal/functionaltest/AGENTS.md:111-115"
+      ]
+    }
+  ]
 }

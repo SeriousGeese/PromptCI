@@ -3,5 +3,125 @@
   "set": "fresh5",
   "url": "https://github.com/Bennettxai/FounderOS",
   "commit": "2f9a0a073d7c18c1321cee7fc7d91f198656c65c",
-  "labels": []
+  "labels": [
+    {
+      "id": "duplicate-96d1caec7fd8",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "AGENTS and CLAUDE are copies meant to stay in sync on the runtime data boundary, although CLAUDE is a shorter entrypoint.",
+      "evidence": [
+        "optimal-engine/AGENTS.md:69",
+        "optimal-engine/CLAUDE.md:51"
+      ]
+    },
+    {
+      "id": "duplicate-8189fb498cd8",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "AGENTS and CLAUDE repeat the same authority check for the same engine; the copies should stay in sync, but duplication alone is not high severity.",
+      "evidence": [
+        "optimal-engine/AGENTS.md:184",
+        "optimal-engine/CLAUDE.md:103"
+      ]
+    },
+    {
+      "id": "duplicate-5a04c8f700cb",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Desktop icon placement and Desktop Window routing are distinct adjacent topics in one file, not duplicate rules.",
+      "evidence": [
+        "AGENTS.md:362",
+        "AGENTS.md:382"
+      ]
+    },
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Root AGENTS.md is 23k characters and over 600 lines, so every agent session loads a large instruction file; high severity overstates the impact.",
+      "evidence": [
+        "AGENTS.md:1",
+        "AGENTS.md:596"
+      ]
+    },
+    {
+      "id": "context-bloat-file-5353c59756b7",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "ARCHITECTURE.md is large reference material, but the finding is about that document itself rather than an instruction file loaded by default.",
+      "evidence": [
+        "ARCHITECTURE.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-37dd3ce35ba7",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The nested engine AGENTS.md is nearly 10k characters and adds substantial context for engine work.",
+      "evidence": [
+        "optimal-engine/AGENTS.md:1",
+        "optimal-engine/AGENTS.md:225"
+      ]
+    },
+    {
+      "id": "context-bloat-file-23e5c07aca05",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Root plus nested engine AGENTS.md total more than 32k characters on engine paths.",
+      "evidence": [
+        "AGENTS.md:1",
+        "optimal-engine/AGENTS.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-total",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Root and nested engine instruction files together create a large required context.",
+      "evidence": [
+        "AGENTS.md:1",
+        "optimal-engine/AGENTS.md:1"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The root instructions give extensive workflow detail but omit some general agent practice guidance.",
+      "evidence": [
+        "AGENTS.md:585",
+        "AGENTS.md:596"
+      ]
+    },
+    {
+      "id": "per-file-behavior-4a6ae7a5ccfb",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The shorter Claude entrypoint contains explicit agent behavior and directs readers to AGENTS.md for the full contract.",
+      "evidence": [
+        "optimal-engine/CLAUDE.md:3",
+        "optimal-engine/CLAUDE.md:51"
+      ]
+    },
+    {
+      "id": "per-file-behavior-109796eb974a",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Canopy CLAUDE.md gives direct agent behavior, including ownership and core rules.",
+      "evidence": [
+        "services/canopy/CLAUDE.md:43",
+        "services/canopy/CLAUDE.md:56"
+      ]
+    },
+    {
+      "id": "ci-align-b6a787a2d593",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Frontend CI runs pnpm lint while the root verification guidance gives pnpm check and Go tests, with no frontend lint command.",
+      "evidence": [
+        ".github/workflows/frontend-tests.yml:54",
+        "AGENTS.md:596"
+      ]
+    }
+  ]
 }

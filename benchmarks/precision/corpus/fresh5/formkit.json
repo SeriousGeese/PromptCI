@@ -3,5 +3,158 @@
   "set": "fresh5",
   "url": "https://github.com/formkit/formkit",
   "commit": "922642ee49989216c281e5cc8442ce01dc5986a0",
-  "labels": []
+  "labels": [
+    {
+      "id": "duplicate-9fda0aef25b0",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Two adjacent recipes differ for error and warning catalogs; this is useful parallel guidance, not a copied section.",
+      "evidence": [
+        "packages/dev/CLAUDE.md:55",
+        "packages/dev/CLAUDE.md:62"
+      ]
+    },
+    {
+      "id": "duplicate-ef350aad3691",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "These are templates filled in for sibling React and Vue packages, with different components and implementation details; each applies to its own directory.",
+      "evidence": [
+        "packages/react/CLAUDE.md:5",
+        "packages/vue/CLAUDE.md:5"
+      ]
+    },
+    {
+      "id": "duplicate-a55345a35d6b",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "These sibling sections describe different dependencies and package roles; rules implements rules while validation executes them.",
+      "evidence": [
+        "packages/rules/CLAUDE.md:98",
+        "packages/validation/CLAUDE.md:70"
+      ]
+    },
+    {
+      "id": "manifest-js-tooling-mismatch:jest",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The icons package itself declares Jest; the root Vitest script does not make this package-specific instruction a mismatch.",
+      "evidence": [
+        "packages/icons/CLAUDE.md:80",
+        "packages/icons/package.json:39"
+      ]
+    },
+    {
+      "id": "dead-ref-6edc23aefe37",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Bracketed feature name is a placeholder for a future test file.",
+      "evidence": [
+        "packages/addons/CLAUDE.md:107"
+      ]
+    },
+    {
+      "id": "dead-ref-857a8c4100e4",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The recipe tells the agent to create newCommand.ts; it is not claiming the file already exists.",
+      "evidence": [
+        "packages/cli/CLAUDE.md:65"
+      ]
+    },
+    {
+      "id": "dead-ref-fdda4406c333",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Bracketed name is a placeholder in the create-new-input recipe.",
+      "evidence": [
+        "packages/inputs/CLAUDE.md:85"
+      ]
+    },
+    {
+      "id": "dead-ref-f6d4411b87ed",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Bracketed name is a placeholder in the create-new-feature recipe.",
+      "evidence": [
+        "packages/inputs/CLAUDE.md:114"
+      ]
+    },
+    {
+      "id": "dead-ref-df881fc25775",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Bracketed name is a placeholder in the create-new-section recipe.",
+      "evidence": [
+        "packages/inputs/CLAUDE.md:131"
+      ]
+    },
+    {
+      "id": "dead-ref-e3afbb4f5742",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The Nuxt module generates formkitPlugin.mjs at runtime.",
+      "evidence": [
+        "packages/nuxt/CLAUDE.md:16"
+      ]
+    },
+    {
+      "id": "dead-ref-1900e3ca17f1",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "my_rule.spec.ts is an example file to create in a new-rule recipe.",
+      "evidence": [
+        "packages/rules/CLAUDE.md:106",
+        "packages/rules/CLAUDE.md:127"
+      ]
+    },
+    {
+      "id": "dead-ref-380c60a4bc5a",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Bracketed locale is a placeholder in the new-rule recipe.",
+      "evidence": [
+        "packages/rules/CLAUDE.md:139"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The root and package instructions cover commands and local patterns but omit some general agent work practices.",
+      "evidence": [
+        "CLAUDE.md:61",
+        "packages/addons/CLAUDE.md:107"
+      ]
+    },
+    {
+      "id": "ci-align-e42b14361fc9",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The root lists Playwright but omits the container image required by the CI test job.",
+      "evidence": [
+        "CLAUDE.md:69",
+        ".github/workflows/tests.yml:16"
+      ]
+    },
+    {
+      "id": "typescript-missing-typecheck-guidance",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The root commands include build and tests but no TypeScript type-check command despite TypeScript packages.",
+      "evidence": [
+        "CLAUDE.md:61",
+        "packages/inputs/CLAUDE.md:87"
+      ]
+    },
+    {
+      "id": "buried-critical-46edf8dbc222",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The optional genesisIcons tip is midway through the file and is not a critical hidden instruction.",
+      "evidence": [
+        "packages/icons/CLAUDE.md:67"
+      ]
+    }
+  ]
 }

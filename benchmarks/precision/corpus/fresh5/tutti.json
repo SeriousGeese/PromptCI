@@ -3,5 +3,127 @@
   "set": "fresh5",
   "url": "https://github.com/tutti-os/tutti",
   "commit": "8d117dc617baeee3d8bacff160667d321059cade",
-  "labels": []
+  "labels": [
+    {
+      "id": "duplicate-fada5844250a",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Parent and child, not siblings: the four public-API rules in packages/ui apply to packages/ui/system already and are restated there nearly word for word, and both load together, so they can drift.",
+      "evidence": [
+        "packages/ui/AGENTS.md:5",
+        "packages/ui/AGENTS.md:32-37",
+        "packages/ui/system/AGENTS.md:34-40"
+      ]
+    },
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Root AGENTS.md is 10.6k characters and 186 lines, loaded in every session.",
+      "evidence": [
+        "AGENTS.md:1",
+        "AGENTS.md:186"
+      ]
+    },
+    {
+      "id": "context-bloat-file-8ec9a00bfd09",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "README.md is about 19k characters, true, but it is a human-facing document that no AGENTS.md imports or tells the agent to read.",
+      "evidence": [
+        "README.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-total",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The five-file AGENTS.md chain for the avatar directory does total about 32k characters, but that is 7% over the threshold for one deep directory, and no CLAUDE.md exists, so it is a Codex chain.",
+      "evidence": [
+        "AGENTS.md:1",
+        "packages/AGENTS.md:1",
+        "packages/ui/system/AGENTS.md:1",
+        "packages/ui/system/src/components/avatar/AGENTS.md:1",
+        "git ls-files CLAUDE.md (no output)"
+      ]
+    },
+    {
+      "id": "cmd-validity-4e660ad77cc3",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "bootstrap.sh is tracked in the same directory as this AGENTS.md, and the command block runs it from that package directory.",
+      "evidence": [
+        "services/tuttid/service/workspace/app_factory_reference/references/demos/simple-node-static-app/AGENTS.md:21-33",
+        "services/tuttid/service/workspace/app_factory_reference/references/demos/simple-node-static-app/bootstrap.sh:1"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "No plan-first or keep-unrelated-code rule in the 20 AGENTS.md files; honest reporting appears only as a completion gate for the UI-system package, not as reporting failed checks.",
+      "evidence": [
+        "AGENTS.md:148",
+        "packages/ui/system/AGENTS.md:16-19",
+        "packages/ui/system/AGENTS.md:138-140"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-2cd412f4c7c1",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The text is a GitHub reusable-workflow reference in owner/repo/path form for this very repository, and that workflow file is tracked.",
+      "evidence": [
+        ".codex/skills/tutti-app-release/SKILL.md:283",
+        ".github/workflows/publish-tutti-app-release.yml:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-dffd57d3fe07",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "package_dir is a workflow input naming whatever directory the caller's package_command produces, a placeholder and not a path in this repository.",
+      "evidence": [
+        ".codex/skills/tutti-app-release/SKILL.md:284-285"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-8eb1a2e8b8c0",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The sentence says these touch points live in the separate case repository, not in Tutti, so the file is not expected here.",
+      "evidence": [
+        ".codex/skills/tutti-record-agent-session-replay/SKILL.md:148-151"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-e2634f17ac0f",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Same sentence: the file belongs to the separate case repository, stated as not in Tutti.",
+      "evidence": [
+        ".codex/skills/tutti-record-agent-session-replay/SKILL.md:148-151"
+      ]
+    },
+    {
+      "id": "buried-critical-8612715b603d",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The never-resolve-conflicts-with-ours/theirs rule sits at line 172 of 186; line 103 is a punctuation rule, less critical, but the claim about position holds.",
+      "evidence": [
+        "AGENTS.md:172",
+        "AGENTS.md:103"
+      ]
+    },
+    {
+      "id": "buried-critical-41e3ac0e5ec8",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The one matched line is 54 of 107, the midpoint of a short component contract and inside its own rules list, not near the bottom of a long file.",
+      "evidence": [
+        "packages/ui/system/src/components/avatar/AGENTS.md:54",
+        "packages/ui/system/src/components/avatar/AGENTS.md:107"
+      ]
+    }
+  ]
 }

@@ -3,5 +3,291 @@
   "set": "fresh5",
   "url": "https://github.com/Axenide/Ambxst",
   "commit": "bbef2ed289b60f5730f3c3e04d6c72a610efae69",
-  "labels": []
+  "labels": [
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Root AGENTS.md exceeds 8k characters and is loaded for all work.",
+      "evidence": [
+        "AGENTS.md:1",
+        "AGENTS.md:140"
+      ]
+    },
+    {
+      "id": "cmd-validity-5698f7d48b08",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The command runs a Go binary produced by make build; the instruction states it is gitignored output.",
+      "evidence": [
+        "AGENTS.md:117",
+        "AGENTS.md:128"
+      ]
+    },
+    {
+      "id": "dead-ref-9e684eb9089b",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "notifications.js is a real config/defaults file, and the section explicitly locates it there.",
+      "evidence": [
+        "config/AGENTS.md:8"
+      ]
+    },
+    {
+      "id": "dead-ref-4c56a240c529",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "tools.js is a real config/defaults file, and the section explicitly locates it there.",
+      "evidence": [
+        "config/AGENTS.md:8"
+      ]
+    },
+    {
+      "id": "dead-ref-e79fc1df7354",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The table says brightness_list.sh is a remaining Bash utility, but it is absent from tracked scripts.",
+      "evidence": [
+        "scripts/AGENTS.md:6",
+        "scripts/AGENTS.md:10"
+      ]
+    },
+    {
+      "id": "dead-ref-7ba9d1ddf372",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "system_monitor.py is listed under MIGRATED as a former script replaced by Go service code.",
+      "evidence": [
+        "scripts/AGENTS.md:12",
+        "scripts/AGENTS.md:15"
+      ]
+    },
+    {
+      "id": "dead-ref-5a4d1270f592",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "weather.sh is listed under MIGRATED as a former script replaced by Go service code.",
+      "evidence": [
+        "scripts/AGENTS.md:12",
+        "scripts/AGENTS.md:16"
+      ]
+    },
+    {
+      "id": "dead-ref-2ebe90b8e607",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "clipboard_watch.sh is listed under MIGRATED as a former script replaced by Go service code.",
+      "evidence": [
+        "scripts/AGENTS.md:12",
+        "scripts/AGENTS.md:17"
+      ]
+    },
+    {
+      "id": "dead-ref-d218eb6fe984",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "clipboard_check.sh is listed as a former script replaced by the Go clipboard service.",
+      "evidence": [
+        "scripts/AGENTS.md:12",
+        "scripts/AGENTS.md:18"
+      ]
+    },
+    {
+      "id": "dead-ref-83db439b62de",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "clipboard_insert.sh is listed as a former script replaced by the Go clipboard service.",
+      "evidence": [
+        "scripts/AGENTS.md:12",
+        "scripts/AGENTS.md:18"
+      ]
+    },
+    {
+      "id": "dead-ref-ea5cfce6718e",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "sleep_monitor.sh is listed under MIGRATED as a former script replaced by Go service code.",
+      "evidence": [
+        "scripts/AGENTS.md:12",
+        "scripts/AGENTS.md:19"
+      ]
+    },
+    {
+      "id": "dead-ref-2cc36f020294",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "loginlock.sh is listed under MIGRATED as a former script replaced by Go service code.",
+      "evidence": [
+        "scripts/AGENTS.md:12",
+        "scripts/AGENTS.md:19"
+      ]
+    },
+    {
+      "id": "dead-ref-12b07d9c4d62",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "daemon_priority.sh is listed under MIGRATED as a former script replaced by a Go CLI function.",
+      "evidence": [
+        "scripts/AGENTS.md:12",
+        "scripts/AGENTS.md:20"
+      ]
+    },
+    {
+      "id": "dead-ref-390ceed70c77",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "keystore.py is listed under MIGRATED as a former script replaced by Go service code.",
+      "evidence": [
+        "scripts/AGENTS.md:12",
+        "scripts/AGENTS.md:21"
+      ]
+    },
+    {
+      "id": "dead-ref-03ecfe9030b6",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "link_preview.py is listed under MIGRATED as a former script replaced by Go service code.",
+      "evidence": [
+        "scripts/AGENTS.md:12",
+        "scripts/AGENTS.md:22"
+      ]
+    },
+    {
+      "id": "dead-ref-a7118ddf1d48",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "colorpicker.py is listed under MIGRATED as a former script replaced by the Go CLI.",
+      "evidence": [
+        "scripts/AGENTS.md:12",
+        "scripts/AGENTS.md:23"
+      ]
+    },
+    {
+      "id": "dead-ref-888131c9c3f7",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "lockwall.py is listed under MIGRATED as a former script replaced by the Go CLI.",
+      "evidence": [
+        "scripts/AGENTS.md:12",
+        "scripts/AGENTS.md:24"
+      ]
+    },
+    {
+      "id": "dead-ref-21850a331cf6",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "thumbgen.py is listed under MIGRATED as a former script replaced by the Go CLI.",
+      "evidence": [
+        "scripts/AGENTS.md:12",
+        "scripts/AGENTS.md:25"
+      ]
+    },
+    {
+      "id": "dead-ref-2fe22eee0d01",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "desktop_thumbgen.py is listed under MIGRATED as a former script replaced by the Go CLI.",
+      "evidence": [
+        "scripts/AGENTS.md:12",
+        "scripts/AGENTS.md:26"
+      ]
+    },
+    {
+      "id": "dead-ref-9b811fec1266",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "ocr.sh is listed under MIGRATED as a former script replaced by the Go CLI.",
+      "evidence": [
+        "scripts/AGENTS.md:12",
+        "scripts/AGENTS.md:27"
+      ]
+    },
+    {
+      "id": "dead-ref-cf7fda540e82",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "qr_scan.sh is listed under MIGRATED as a former script replaced by the Go CLI.",
+      "evidence": [
+        "scripts/AGENTS.md:12",
+        "scripts/AGENTS.md:28"
+      ]
+    },
+    {
+      "id": "dead-ref-f41440d5252e",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "wf-record.sh is listed under MIGRATED as a former script replaced by backend IPC.",
+      "evidence": [
+        "scripts/AGENTS.md:12",
+        "scripts/AGENTS.md:29"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The instruction files document project structure but omit some general agent practice guidance.",
+      "evidence": [
+        "AGENTS.md:16",
+        "modules/bar/AGENTS.md:17"
+      ]
+    },
+    {
+      "id": "go-missing-testing-commands",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The Go backend has no go test command in its instructions; warning overstates impact for this mostly QML repository.",
+      "evidence": [
+        "AGENTS.md:115",
+        "backend/go.mod:1"
+      ]
+    },
+    {
+      "id": "prompt-cache-local-paths-0729e15a6f67",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Root instructions include developer-specific absolute paths that cannot be reused on another machine.",
+      "evidence": [
+        "AGENTS.md:9",
+        "AGENTS.md:140"
+      ]
+    },
+    {
+      "id": "prompt-cache-large-table-4e6168b6ba34",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Root AGENTS.md has a sizable task-to-location table, though it helps navigation.",
+      "evidence": [
+        "AGENTS.md:57"
+      ]
+    },
+    {
+      "id": "prompt-cache-large-table-da5850409cbe",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Services AGENTS.md contains a large task-to-file table loaded for services work.",
+      "evidence": [
+        "modules/services/AGENTS.md:7"
+      ]
+    },
+    {
+      "id": "prompt-cache-large-table-41ab83bbcca0",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Scripts AGENTS.md contains a long migration lookup table, though it prevents stale path use.",
+      "evidence": [
+        "scripts/AGENTS.md:13"
+      ]
+    },
+    {
+      "id": "buried-critical-8612715b603d",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Important QML anti-patterns appear near the end of the long root instruction file.",
+      "evidence": [
+        "AGENTS.md:104",
+        "AGENTS.md:108"
+      ]
+    }
+  ]
 }

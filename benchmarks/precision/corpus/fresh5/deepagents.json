@@ -3,5 +3,107 @@
   "set": "fresh5",
   "url": "https://github.com/langchain-ai/deepagents",
   "commit": "968920ac048c4c1dee907861e53d6be3058f7236",
-  "labels": []
+  "labels": [
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Root AGENTS.md is 12.7k bytes and 156 lines, loaded in every session.",
+      "evidence": [
+        "AGENTS.md:1",
+        "AGENTS.md:156"
+      ]
+    },
+    {
+      "id": "context-bloat-file-ccf67d8ac186",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "libs/code/AGENTS.md is 27.9k bytes of long single-line paragraphs, and with the root file it passes Codex's 32 KiB default, so its tail is likely dropped.",
+      "evidence": [
+        "libs/code/AGENTS.md:1",
+        "libs/code/AGENTS.md:211"
+      ]
+    },
+    {
+      "id": "context-bloat-file-4b32f55120c8",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "libs/evals/AGENTS.md is 9.4k bytes, much of it a wide exit-code table and a JSON sample that could live in a linked reference.",
+      "evidence": [
+        "libs/evals/AGENTS.md:84-89",
+        "libs/evals/AGENTS.md:100-150"
+      ]
+    },
+    {
+      "id": "context-bloat-file-b3c09b85ca19",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Root (12,692 bytes) plus libs/code (27,886 bytes) is 40,578 bytes, over Codex's 32,768-byte default, so the end of the libs/code guide is likely cut.",
+      "evidence": [
+        "AGENTS.md:1",
+        "libs/code/AGENTS.md:160-211"
+      ]
+    },
+    {
+      "id": "context-bloat-total",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The root plus libs/code chain is about 40k characters, 35% over the threshold; no CLAUDE.md is tracked, so this is a Codex-style chain, not what Claude Code loads.",
+      "evidence": [
+        "AGENTS.md:1",
+        "libs/code/AGENTS.md:1",
+        "git ls-files CLAUDE.md (no output)"
+      ]
+    },
+    {
+      "id": "dead-ref-6b7c3451a803",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "trials_summary.json is an output file the evals CLI writes at run time; the text explains how the CLI reads it for its exit code.",
+      "evidence": [
+        "libs/evals/AGENTS.md:93",
+        "libs/evals/AGENTS.md:63"
+      ]
+    },
+    {
+      "id": "dead-ref-189ffb2c83c9",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "evals_report_trial_NNN.json is a placeholder name for per-trial reports the pytest reporter writes at run time, not a repository file.",
+      "evidence": [
+        "libs/evals/AGENTS.md:156",
+        "libs/evals/AGENTS.md:162"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Mostly true: no honesty, plan-first or read-first rule; the test loop is only a link to DEVELOPMENT.md, and preservation covers only public signatures.",
+      "evidence": [
+        "AGENTS.md:12",
+        "AGENTS.md:62"
+      ]
+    },
+    {
+      "id": "prompt-cache-volatile-timestamp-6fadbd851650",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The timestamp is a created_at value inside a static sample of the trials summary JSON; it never changes, so it is not volatile.",
+      "evidence": [
+        "libs/evals/AGENTS.md:137"
+      ]
+    },
+    {
+      "id": "negative-overload-7704fc52a2aa",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The quoted prohibitions are real and make up much of this 10-line shipped subagent prompt; they are injection and privacy guardrails, so an info note is the most it merits.",
+      "evidence": [
+        "libs/talon/deepagents_talon/defaults/agents/external-research/AGENTS.md:6",
+        "libs/talon/deepagents_talon/defaults/agents/external-research/AGENTS.md:8",
+        "libs/talon/deepagents_talon/defaults/agents/external-research/AGENTS.md:10"
+      ]
+    }
+  ]
 }
