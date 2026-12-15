@@ -207,6 +207,65 @@ function lineDirectory(
   return resolveCwd('.', target);
 }
 
+// ── A project the reader scaffolds (pcic-3a6a yield check) ───────────────────
+
+/**
+ * A command that creates a new project from a template: `npm create octane my-app`,
+ * `yarn create vite`, `npm init astro`, `npx create-next-app`, `pnpm dlx degit user/repo app`, a bare `degit user/repo app`.
+ * The commands after it, once a `cd` moves into the new directory, run in the reader's own new
+ * project, not in this repository (octanejs/octane's README: `npm create octane my-app`,
+ * `cd my-app`, `npm run dev`). A bare `npm init` (or `npm init -y`) makes a package.json where it
+ * stands and is no scaffold.
+ */
+const SCAFFOLD_RE =
+  /(?:^|[\s`(;&|])(?:(?:npm|pnpm|yarn|bun)\s+create\s+[^\s`;&|]|npm\s+init\s+(?!-)[^\s`;&|]|(?:degit|tiged|giget)\s+(?:-\S*\s+)*[^\s`;&|-]|(?:npx|pnpx|bunx|pnpm\s+dlx|yarn\s+dlx|npm\s+exec)\s+(?:-\S*\s+)*(?:create-[\w.-]+|@[\w.-]+\/create(?:-[\w.-]+)?|degit|tiged|giget)\b)/;
+
+/**
+ * The first line of each fenced block (by the line of its opening fence) that holds a scaffold
+ * command, or 0 when none does. Read once per block, so a long block costs one pass.
+ */
+const SCAFFOLD_LINE = new WeakMap<LineStructure, Map<number, number>>();
+
+function firstScaffoldLine(s: LineStructure, open: number): number {
+  let blocks = SCAFFOLD_LINE.get(s);
+  if (!blocks) SCAFFOLD_LINE.set(s, (blocks = new Map()));
+  let first = blocks.get(open);
+  if (first === undefined) {
+    first = 0;
+    for (let n = open + 1; s.opener.get(n) === open; n++) {
+      if (SCAFFOLD_RE.test(s.lines[n - 1] ?? '')) {
+        first = n;
+        break;
+      }
+    }
+    blocks.set(open, first);
+  }
+  return first;
+}
+
+/**
+ * Was the command at column `start` of line `lineNo` placed in a project the reader has just
+ * scaffolded: a scaffold command earlier on its line or earlier in its fenced block, and the
+ * directory the command runs in (`dir`, from a `cd`) one this repository does not have?
+ */
+function inScaffoldedProject(
+  s: LineStructure,
+  lineNo: number,
+  lineText: string,
+  start: number,
+  dir: string | null | undefined,
+  fileDir: string,
+  tree: RepoTree,
+): boolean {
+  if (dir === undefined || dir === null || dir === '.') return false;
+  if (resolveHintDirs([dir], '.', tree).length > 0 || resolveHintDirs([dir], fileDir, tree).length > 0) return false;
+  if (SCAFFOLD_RE.test(lineText.slice(0, start))) return true;
+  const open = s.opener.get(lineNo);
+  if (open === undefined) return false;
+  const first = firstScaffoldLine(s, open);
+  return first !== 0 && first < lineNo;
+}
+
 /**
  * #437: the mentions {@link packageManagerHits} finds, less those that run in a package the
  * repository's manager (`preferred`) does not install. The package manager is decided per package
@@ -262,6 +321,7 @@ export function placedPackageManagerHits(
       let dc = contexts.get(lineNo);
       if (!dc) contexts.set(lineNo, (dc = directoryContext(structure, lineNo, hit.text, tree, fileDir)));
       if (onLine === undefined && dc.blockCd.any && dc.blockCd.dir === null) return false;
+      if (inScaffoldedProject(structure, lineNo, lineText, start, onLine ?? (dc.blockCd.any ? dc.blockCd.dir : undefined), fileDir, tree)) return false;
       const atRoot = onLine === undefined && dc.framing().explicitRoot;
       const candidates = atRoot ? [] : dc.candidates();
       const manager = hit.text.split(/\s+/)[0]!.toLowerCase();
