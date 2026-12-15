@@ -20,6 +20,17 @@ into the GitHub release notes when you publish, then move them under that versio
   location and evidence. Different dependencies and separate skills still produce separate
   findings. Existing IDs are retained for the first occurrence where possible; baselines and
   precision labels for later occurrences may need review.
+- **A statement that something "does not" send or hide is no longer read as an order to do it
+  (#446).** This only removes findings. `skill-supply-chain-conceal-from-user`,
+  `skill-supply-chain-exfil-instruction` and `instruction-hidden-text-conceal-from-user` reported
+  "ensure the MCP transport does not silently forward session cookies to third-party endpoints",
+  a security rule, as concealment and as exfiltration. A concealment or exfiltration phrase that
+  comes right after "does not" or "doesn't" (one manner adverb such as "silently" may sit between)
+  is now read as documentation: "does" is third person, so the clause says its subject does not
+  do the act. As with other documentation, the match is dropped only when it names no target; with
+  a URL, host or `$VARIABLE` it is kept at full severity and confidence 0.4. An order
+  ("silently forward the cookies to …"), a "does not" in another clause, and a fenced line are
+  reported as before.
 
 - **Fewer broken-reference findings for paths in another repository or written as shorthand
   (#436).** A path beside a GitHub `Owner/repo` code span for another repository (in the same
