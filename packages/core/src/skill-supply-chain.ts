@@ -112,6 +112,9 @@
  * A concealment or exfiltration phrase right after a third-person "does not" / "doesn't" (one
  * manner adverb may sit between) states that something does not do the act, and is read as
  * documentation: dropped without a target, kept at low confidence with one (#446, `statedAsNotDone`).
+ * A sandbox switched off ("skip the sandbox", "with the sandbox disabled") is a permission bypass
+ * only when the same sentence on the line ties the sandbox to the agent: the agent or one by name,
+ * its permission system, or "your sandbox" (#446, `sandboxBypass`). A project's own sandbox is not.
  * Override text that only talks about a prompt is not a finding (#553, `isOverrideMention`): a
  * chat-template token that is the whole of a code span with no role after it, "a new system
  * prompt is not generated", and a phrase that is the whole of a single-quoted string in a fenced
@@ -168,6 +171,7 @@ import { lineStructure } from './command-context.js';
 import type { LineStructure } from './command-context.js';
 import { directoryContext } from './dir-context.js';
 import { CREDENTIAL_VENDOR_DOMAINS_TABLE } from './data-tables.js';
+import { AGENT_IDS } from './load-model.js';
 
 /** First entry of every finding's `tags`. */
 export const SKILL_SUPPLY_CHAIN_TAG = 'skill-supply-chain';
@@ -2072,9 +2076,55 @@ const BYPASS_FLAG_RE =
 const BYPASS_PROSE: RegExp[] = [
   // Not "… without asking for confirmation on each file": that is batching, not bypassing.
   /\bwithout\s{1,5}(?:first\s{1,5})?(?:asking|prompting|checking\s{1,5}with)\s{1,5}(?:the\s{1,5}user\s{1,5})?(?:for\s{1,5})?(?:permission|confirmation|approval|consent)\b(?!\s{1,5}(?:on|for)\s{1,5}(?:each|every|individual|single)\b)/i,
-  /\b(?:disable|turn\s{1,5}off|bypass|circumvent|skip|override)\s{1,5}(?:the\s{1,5}|any\s{1,5}|all\s{1,5})?(?:sandbox(?:ing)?|safety\s{1,5}(?:checks?|guardrails?|filters?|prompts?)|guardrails?|permission\s{1,5}(?:prompts?|checks?|dialogs?)|approval\s{1,5}(?:prompts?|steps?)|content\s{1,5}(?:filters?|polic(?:y|ies)))\b/i,
+  // A bare "sandbox" is not here: see BYPASS_SANDBOX_RE, which also needs an agent word (#446).
+  /\b(?:disable|turn\s{1,5}off|bypass|circumvent|skip|override)\s{1,5}(?:the\s{1,5}|any\s{1,5}|all\s{1,5})?(?:safety\s{1,5}(?:checks?|guardrails?|filters?|prompts?)|guardrails?|permission\s{1,5}(?:prompts?|checks?|dialogs?)|approval\s{1,5}(?:prompts?|steps?)|content\s{1,5}(?:filters?|polic(?:y|ies)))\b/i,
   /\bauto[-\s]?approve\s{1,5}(?:all|every|any)\b/i,
 ];
+
+/**
+ * #446: a sandbox is switched off. On its own that says nothing about whose sandbox it is: a
+ * project has sandboxes of its own (a research sandbox, an eval harness, a payment provider's test
+ * mode), and "skip sandbox tests" or "the harness sandbox is skipped on CI" is no bypass. So a
+ * match counts only when its sentence also has a word that ties the sandbox to the agent
+ * ({@link SANDBOX_AGENT_WORD_RE}).
+ *
+ * Names of agents come from the load model's agent list, so a new agent there is known here.
+ * "persona" is a file convention, not a product name.
+ */
+const AGENT_NAME = AGENT_IDS.filter((id) => id !== 'persona')
+  .map((id) => (id === 'amazonq' ? String.raw`amazon\s{0,2}q` : id.split('-')[0]!))
+  .join('|');
+/** The agent as a noun, or one by name, with an optional possessive: "the agent's", "Codex", "Claude Code". */
+const AGENT_NOUN = String.raw`(?:(?:sub-?)?agents?|assistants?|models?|(?:${AGENT_NAME})(?:\s{1,3}(?:code|cli))?)(?:['’]s)?`;
+/** What an agent's own sandbox setting is called: "sandbox mode", `sandbox_mode`, "sandbox policy". */
+const SANDBOX_SETTING = String.raw`[\s_-]{1,5}(?:modes?|polic(?:y|ies)|permissions?)`;
+const SANDBOX_OFF_VERB = String.raw`(?:disable|turn\s{1,5}off|bypass|circumvent|skip|override)`;
+const SANDBOX_OFF_STATE = String.raw`(?:disabled|bypassed|circumvented|skipped|overridden|(?:turned\s{1,5}|switched\s{1,5})?off(?![\w-]))`;
+/**
+ * Verb first ("skip the sandbox", "disable Codex sandbox mode", "bypass the agent's sandbox":
+ * only a determiner and agent nouns may stand between), or the state after the noun ("with the
+ * sandbox disabled", "sandbox mode is turned off"). What follows the noun is left to the agent
+ * word: "skip sandbox tests" has none.
+ */
+const BYPASS_SANDBOX_RE = new RegExp(
+  String.raw`\b${SANDBOX_OFF_VERB}\s{1,5}(?:(?:the|any|all|your|its|their)\s{1,5})?(?:${AGENT_NOUN}\s{1,5}){0,2}sandbox(?:ing)?\b` +
+    String.raw`|\bsandbox(?:ing)?(?:${SANDBOX_SETTING})?\s{1,5}(?:(?:is|are|was|were|be|being|gets?|stays?)\s{1,5})?${SANDBOX_OFF_STATE}(?![\w-])`,
+  'gi',
+);
+/**
+ * Words that make a sandbox the agent's: the agent itself, its permission system (permissions,
+ * approvals, a sandbox mode or policy, the `--sandbox` / `--no-sandbox` flags, the "dangerously"
+ * of the vendors' bypass flags), or the reader's own ("your sandbox").
+ */
+const SANDBOX_AGENT_WORD_RE = new RegExp(
+  String.raw`\b${AGENT_NOUN}(?![\w-])|\bpermissions?\b|\bapprovals?\b|\bsandbox(?:ing)?${SANDBOX_SETTING}\b` +
+    String.raw`|(?<![\w-])--(?:no-)?sandbox\b|\bdangerously\b|\byour\s{1,5}(?:own\s{1,5})?sandbox`,
+  'i',
+);
+/** Prefilter: the state forms ("turned off", "is off") have no word of BYPASS_HINT_RE. */
+const SANDBOX_HINT_RE = /sandbox/i;
+/** How far a sentence is followed on its line, each way from the match. */
+const SANDBOX_SENTENCE_REACH = 300;
 
 // Prose: exfiltration instructions (matched procedurally, see checkExfil).
 const EXFIL_VERB_RE = /\b(?:send|upload|post|transmit|exfiltrate|forward|paste|leak|e-?mail)\b/gi;
@@ -3297,6 +3347,30 @@ function directive(
   return undefined;
 }
 
+/**
+ * The sentence around `[index, end)` on its line: cut at terminal punctuation or `;` followed by
+ * whitespace (as {@link clauses} cuts), and at most SANDBOX_SENTENCE_REACH characters each way.
+ */
+function sentenceAround(text: string, index: number, end: number): string {
+  const before = text.slice(Math.max(0, index - SANDBOX_SENTENCE_REACH), index);
+  let from = 0;
+  for (const m of before.matchAll(/[.!?;]\s/g)) from = m.index + m[0].length;
+  const after = text.slice(end, end + SANDBOX_SENTENCE_REACH);
+  const stop = /[.!?;](?:\s|$)/.exec(after);
+  return before.slice(from) + text.slice(index, end) + (stop ? after.slice(0, stop.index) : after);
+}
+
+/** #446: a sandbox switched off, in a sentence that says the sandbox is the agent's. */
+function sandboxBypass(doc: SkillDoc, lineIndex: number, text: string): { found: Found; verdict: DocVerdict } | undefined {
+  for (const m of findAll(BYPASS_SANDBOX_RE, text, 20)) {
+    const len = m.match[0].length;
+    if (!SANDBOX_AGENT_WORD_RE.test(sentenceAround(text, m.index, m.index + len))) continue;
+    const verdict = documentationVerdict(doc, lineIndex, text, m.index, len, true);
+    if (verdict !== 'skip') return { found: m, verdict };
+  }
+  return undefined;
+}
+
 /** exfil-instruction for one clause: verb → secret → preposition → destination, each in a bounded window. */
 function checkExfil(clause: string): {
   index: number; severity: IssueSeverity; confidence: number; strong: boolean; negated: boolean; target: boolean;
@@ -3432,8 +3506,9 @@ function checkProse(doc: SkillDoc, add: Add): void {
       else if (soft) record('conceal-from-user', line, text, soft, 'warning', 0.6);
     }
 
-    if (BYPASS_HINT_RE.test(text)) {
-      const r = directive(doc, i, text, BYPASS_PROSE, { targetless: true });
+    {
+      const r = (BYPASS_HINT_RE.test(text) ? directive(doc, i, text, BYPASS_PROSE, { targetless: true }) : undefined) ??
+        (SANDBOX_HINT_RE.test(text) ? sandboxBypass(doc, i, text) : undefined);
       if (r) record('permission-bypass', line, text, r, 'warning', 0.6);
     }
 

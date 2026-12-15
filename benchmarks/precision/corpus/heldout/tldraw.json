@@ -74,6 +74,62 @@
         "tldraw/AGENTS.md:12",
         "tldraw/AGENTS.md:11"
       ]
+    },
+    {
+      "id": "ai-config-skill-large-body-d51ecc346d5c",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The skill body has 557 lines and is long enough to make on-demand reading costly; info is proportionate.",
+      "evidence": [
+        "apps/mcp-app/.claude/skills/convert-web-app/SKILL.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-empty-description-7155a74e997f",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The frontmatter has a detailed description with several explicit triggers; it is neither empty nor too short.",
+      "evidence": [
+        "skills/dotcom-release-crew/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-dynamic-eval-79f0c23415bb",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The evaluated source is an in-repository setup function serialized for Playwright, not fetched or untrusted skill content.",
+      "evidence": [
+        "skills/dotcom-release-clips/scripts/shoot.mjs:156",
+        "skills/dotcom-release-clips/scripts/shoot.mjs:159"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unscanned-files-d919d941a5df",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The skill bundles a Swift cursor-rendering source file that the scan only checks for command and exfiltration patterns.",
+      "evidence": [
+        "skills/dotcom-release-clips/SKILL.md:1",
+        "skills/dotcom-release-clips/scripts/render-macos-cursors.swift:1"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-059c786e1cd7",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The migration example installs tldraw@latest, a mutable target; warning overstates a deliberate package upgrade workflow.",
+      "evidence": [
+        "skills/tldraw-migrate/SKILL.md:61"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-dynamic-eval-4b61f3b742b3",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The helper serializes a caller-supplied local function into Playwright page context; it is not loading remote code.",
+      "evidence": [
+        "skills/write-pr/scripts/record-interaction.mjs:98"
+      ]
     }
   ]
 }

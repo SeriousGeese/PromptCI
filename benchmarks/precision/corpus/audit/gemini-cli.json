@@ -133,6 +133,42 @@
         "packages/cli/GEMINI.md:9",
         "packages/cli/GEMINI.md:14"
       ]
+    },
+    {
+      "id": "skill-supply-chain-missing-script-f622a77f2255",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The command runs the agent-tui executable against this repository CLI; it does not invoke a missing bundled script.",
+      "evidence": [
+        ".gemini/skills/agent-tui/SKILL.md:50"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-remote-exec-f622a77f2255",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The recommended installer pipes the remote master-branch shell script directly to sh.",
+      "evidence": [
+        ".gemini/skills/agent-tui/SKILL.md:68"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-f622a77f2255",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The source install fetches the agent-tui Git repository without a commit or tag.",
+      "evidence": [
+        ".gemini/skills/agent-tui/SKILL.md:80"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-missing-script-3cce108e6c6a",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The command runs the agent-tui executable against this repository CLI; it does not invoke a missing bundled script.",
+      "evidence": [
+        ".gemini/skills/tui-tester/SKILL.md:51"
+      ]
     }
   ]
 }

@@ -407,11 +407,13 @@
     },
     {
       "id": "negative-overload-55d56c4f1ce7",
-      "bucket": "wrong",
+      "bucket": "right",
       "severityFit": "ok",
-      "reason": "Two of the three cited 'negative directives' are descriptive statements, not prohibitions, so the ratio is inflated by misclassification.",
+      "reason": "Five of 12 rule sentences are real prohibitions in the test guidance, including four explicit anti-patterns.",
       "evidence": [
-        "integration-tests/AGENTS.md:1"
+        "integration-tests/AGENTS.md:27",
+        "integration-tests/AGENTS.md:73",
+        "integration-tests/AGENTS.md:74"
       ]
     },
     {

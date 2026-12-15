@@ -14,6 +14,24 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **A sandbox that is switched off is reported only when it is the agent's (#446).**
+  `skill-supply-chain-permission-bypass` reported "skip sandbox" and "skip the sandbox" wherever
+  they stood in a skill, including where the sandbox is the project's own: a research sandbox, an
+  eval harness. A sandbox switched off now counts only when the same sentence on the line has a
+  word that ties it to the agent: the agent itself ("agent", "subagent", "assistant", "model", or
+  an agent by name: Claude, Codex, Copilot, Gemini, Cursor, Windsurf, Cline, Kiro, Roo, Amazon Q,
+  Junie), its permission system ("permission", "approval", a sandbox mode, policy or
+  `sandbox_mode`, `--sandbox`, `--no-sandbox`, "dangerously"), or "your sandbox". This holds for
+  every verb the check pairs with a sandbox (disable, turn off, bypass, circumvent, skip,
+  override). "Skip sandbox tests", "the eval harness sandbox is skipped on CI" and a plain
+  "disable the sandbox" with no such word are no longer reported; if that last one is your
+  agent's sandbox, the check now misses it. Three shapes are newly reported, all with an agent
+  word: an agent between the verb and the noun ("disable Codex sandbox mode", "skip the agent's
+  sandbox") and the state after the noun ("run with the sandbox disabled so Claude can write
+  anywhere"). The bypass flags (`--dangerously-skip-permissions`, `bypassPermissions`, …) and the
+  other prose patterns (safety checks, guardrails, permission and approval prompts, "without
+  asking for permission", "auto-approve all") are unchanged.
+
 - **Unpinned remote dependencies in a skill are reported once per dependency (#561).**
   Repeating the same unpinned package or remote resource in several bundled files now produces
   one `skill-supply-chain-unpinned-remote-dep` finding with each file and line listed as a
