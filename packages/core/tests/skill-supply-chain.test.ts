@@ -12,6 +12,7 @@ import { scan } from '../src/scan.js';
 import { createBaseline } from '../src/baseline.js';
 import { computeHealthScore } from '../src/health-score.js';
 import { generateMarkdownReport } from '../src/report.js';
+import { generateSarifReport } from '../src/sarif.js';
 import type { PromptCiIssue } from '../src/types.js';
 import { makeTempRepo, writeFile, ctx } from './ai-config-helpers.js';
 
@@ -920,8 +921,37 @@ describe('unpinned-remote-dep', () => {
     writeFile(dir, '.claude/skills/demo/requirements.txt', 'requests==2.32.3\ngit+https://github.com/o/r.git\n');
     writeFile(dir, '.claude/skills/demo/scripts/mod.ts', "import { x } from 'https://deno.land/x/tool/mod.ts';\nimport { y } from 'https://deno.land/std@0.224.0/path/mod.ts';\n");
     const issues = (await scanRepo(dir)).filter((i) => rule(i) === 'unpinned-remote-dep');
-    const byFile = Object.fromEntries(issues.map((i) => [path.basename(i.locations[0]!.filePath), i.locations.length]));
+    const byFile = Object.fromEntries(['package.json', 'requirements.txt', 'mod.ts'].map((name) => [
+      name, issues.flatMap((i) => i.locations).filter((loc) => path.basename(loc.filePath) === name).length,
+    ]));
     expect(byFile).toEqual({ 'package.json': 2, 'requirements.txt': 1, 'mod.ts': 1 });
+  });
+
+  it('groups each dependency within a skill and carries every location through reports', async () => {
+    const dir = path.join(REPO_ROOT, 'examples/fixture-skill-unpinned-group');
+    const issues = (await scanRepo(dir)).filter((i) => rule(i) === 'unpinned-remote-dep');
+    expect(issues).toHaveLength(3);
+    const alpha = issues.find((i) => i.filePaths.some((p) => p.endsWith('/alpha/reference.md')))!;
+    expect(alpha.locations.map((loc) => `${path.relative(dir, loc.filePath)}:${loc.startLine}`)).toEqual([
+      '.claude/skills/alpha/reference.md:2',
+      '.claude/skills/alpha/scripts/run.sh:1',
+      '.claude/skills/alpha/SKILL.md:7',
+    ]);
+    expect(alpha.evidence).toHaveLength(3);
+    expect(new Set(issues.map((i) => i.id)).size).toBe(3);
+    const report = await scan({ repoPath: dir });
+    const selected = { ...report, issues: report.issues.filter((i) => i.id === alpha.id) };
+    const json = JSON.parse(JSON.stringify(selected));
+    expect(json.issues[0].locations).toHaveLength(3);
+    const markdown = generateMarkdownReport(selected);
+    expect(markdown.match(/\*\*Location:\*\*/g)).toHaveLength(3);
+    const sarif = JSON.parse(generateSarifReport(selected, '0.5.4'));
+    expect(sarif.runs[0].results[0].locations).toHaveLength(3);
+  });
+
+  it('keeps the pinned twin clean', async () => {
+    const dir = path.join(REPO_ROOT, 'examples/fixture-skill-unpinned-group-clean');
+    expect((await scanRepo(dir)).filter((i) => rule(i) === 'unpinned-remote-dep')).toEqual([]);
   });
 });
 

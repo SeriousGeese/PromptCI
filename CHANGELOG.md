@@ -14,6 +14,12 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Unpinned remote dependencies in a skill are reported once per dependency (#561).**
+  Repeating the same unpinned package or remote resource in several bundled files now produces
+  one `skill-supply-chain-unpinned-remote-dep` finding with each file and line listed as a
+  location and evidence. Different dependencies and separate skills still produce separate
+  findings. Existing IDs are retained for the first occurrence where possible; baselines and
+  precision labels for later occurrences may need review.
 - **One template filled in for two directories is no longer reported as a duplicate (#440).** In
   a monorepo, `packages/a/AGENTS.md` and `packages/b/AGENTS.md` are each read only for work under
   their own directory, and files written from one template share wording: an opening line that
