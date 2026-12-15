@@ -3218,6 +3218,47 @@ function literalOnlyEvals(doc: SkillDoc, evalHits: ReadonlyArray<{ line: number;
   return out;
 }
 
+/** Script languages whose line comments start with `#`. */
+const HASH_COMMENT_LANGS: ReadonlySet<Lang> = new Set<Lang>(['sh', 'py', 'rb', 'ps']);
+
+/** Command or process substitution inside a literal: text the eval would run that the literal does not show. */
+const SH_LITERAL_SUBSTITUTION_RE = /\$\(|\x60|[<>]\(/;
+
+/**
+ * The lines whose `eval` evaluates one fixed literal written right after it
+ * (`eval '_self="${(%):-%x}"'`, the zsh way to read a sourced script's own
+ * path). In the shell, single-quoted text and double-quoted text with nothing
+ * expanded are passed on exactly as written, so what the eval runs is the text
+ * on that line. The finding stays when anything else follows on the command
+ * (a second word, a variable, a glob), when a quote does not close, or when the
+ * literal would itself run text from outside the script: a leading `$VAR`, a
+ * command or process substitution, or a nested `eval`, `source`, `exec` or
+ * `sh -c`.
+ */
+function fixedLiteralEvals(doc: SkillDoc, evalHits: ReadonlyArray<{ line: number; index: number }>): Set<number> {
+  const out = new Set<number>();
+  for (const h of evalHits) {
+    const text = doc.lines[h.line - 1]!;
+    if (text.length > MAX_JOINED_CHARS) continue;
+    const at = text.indexOf('eval', h.index);
+    if (at < 0) continue;
+    // A second eval later on the line (`eval 'a'; eval "$b"`) is the same hit: keep the line.
+    if (/\beval\b/.test(text.slice(at + 4))) continue;
+    const tokens = shellTokens(text.slice(at));
+    if (!tokens) continue;
+    const head = tokens[0];
+    const arg = tokens[1];
+    if (!head || 'op' in head || head.text !== 'eval' || !arg || 'op' in arg) continue;
+    if (!arg.quoted || !arg.literal) continue;
+    const next = tokens[2];
+    // The command ends after the literal: nothing, or a separator that starts another command.
+    if (next && (!('op' in next) || next.op === 'redirect' || next.op === '(')) continue;
+    if (SH_LITERAL_RUNS_VARIABLE_RE.test(arg.text) || SH_LITERAL_SUBSTITUTION_RE.test(arg.text)) continue;
+    out.add(h.line);
+  }
+  return out;
+}
+
 /**
  * The shell function an eval at (`lineIndex`, `index`) belongs to: a header
  * earlier on the same line (`check() { if eval "$2"; … }`), or the nearest
@@ -3267,10 +3308,18 @@ function checkScript(doc: SkillDoc, consumed: Set<number>, add: Add): void {
       continue;
     }
     if (evalHits.length + loadHits.length >= MAX_HITS_PER_RULE_FILE) continue;
+    // A whole-line `#` comment is never run: `# Avoid eval here because values come from curl output.`
+    if (HASH_COMMENT_LANGS.has(doc.lang) && /^\s{0,40}#/.test(text)) continue;
     const ev = evalPatterns.map((re) => findFirst(re, text)).find(Boolean);
     if (ev) { evalHits.push({ line, index: ev.index }); continue; }
     const ld = loadPatterns.map((re) => findFirst(re, text)).find(Boolean);
     if (ld) loadHits.push({ line, index: ld.index });
+  }
+
+  // An eval of one fixed literal runs only text written on its own line, with or without a network call in the file.
+  if (doc.lang === 'sh' && evalHits.length > 0) {
+    const fixed = fixedLiteralEvals(doc, evalHits);
+    for (let k = evalHits.length - 1; k >= 0; k--) if (fixed.has(evalHits[k]!.line)) evalHits.splice(k, 1);
   }
 
   if (network && (evalHits.length > 0 || loadHits.length > 0)) {

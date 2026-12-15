@@ -2201,6 +2201,21 @@ describe('fixtures', () => {
     expect(detectSkillSupplyChain(await ctx(path.join(REPO_ROOT, 'examples/fixture-skill-literal-eval-clean')))).toEqual([]);
   });
 
+  it('fixture-skill-fixed-eval: evals followed by a variable, a leading $VAR or a command substitution are reported beside a network call', async () => {
+    const issues = detectSkillSupplyChain(await ctx(path.join(REPO_ROOT, 'examples/fixture-skill-fixed-eval')));
+    expect(issues.map((i) => [rule(i), i.severity, path.basename(i.filePaths[0]!)]).sort()).toEqual([
+      ['remote-eval', 'high', '_lib.sh'],
+    ]);
+    const evidence = issues[0]!.evidence.join('\n');
+    expect(evidence).toContain('"$AUDIT_EXTRA"');
+    expect(evidence).toContain("eval '$AUDIT_HOOK'");
+    expect(evidence).toContain('$(audit_next_step)');
+  });
+
+  it('fixture-skill-fixed-eval-clean: an eval of one fixed quoted literal and an eval in a comment stay quiet beside a network call', async () => {
+    expect(detectSkillSupplyChain(await ctx(path.join(REPO_ROOT, 'examples/fixture-skill-fixed-eval-clean')))).toEqual([]);
+  });
+
   it('fixture-skill-env-operand: `env |` and `env >` in a shell command run from a Python or JavaScript script are reported (#573)', async () => {
     const issues = detectSkillSupplyChain(await ctx(path.join(REPO_ROOT, 'examples/fixture-skill-env-operand')));
     expect(issues.map((i) => [rule(i), i.severity, path.basename(i.filePaths[0]!)]).sort()).toEqual([
