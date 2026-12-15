@@ -1319,6 +1319,28 @@ most, reported when a gating workflow job runs a test command an instruction fil
 that job declares `services:`, a `container:` image that is not a language toolchain or base OS,
 or a `docker compose up|run|start`, while no instruction file mentions the service or Docker.
 
+One oversized file is scored once (#561). A single large file can be the whole reason for three
+size findings: its own ("Instruction file is very large" or "may be too large"), "AGENTS.md chain
+may exceed Codex's default size limit" and the total ("Total instruction context is very large" or
+"may be too large"). When one file alone is the cause of two or three of them, the strongest one
+is scored and the others are reported unscored, each with a sentence naming the finding that
+carries the score. A file alone is the cause when both of these hold:
+
+- **Codex chain limit:** it is the file the chain crosses the limit at, it is 32,768 bytes or
+  more by itself, and every chain that crosses there would be under the limit without it.
+- **Total:** it is in the context the total measures, it would reach the threshold the finding
+  reports (warning or high) as the only thing loaded, and everything else the total counts
+  (other files, imports outside the scan, skill and command descriptions) adds up to less than
+  the warning threshold.
+
+The strongest finding is the one that costs the most points (severity weight times confidence);
+a tie goes to the per-file finding, then the total. The unscored ones keep their id, severity and
+fingerprint, so baselines, `--fail-on` and `--fail-on-new` see them as before. When several files
+together put the total or the chain over its limit, every finding is scored as before. The choice
+is made on the detector's default severities, before `checks` overrides and inline
+`promptci-ignore`, so suppressing the finding that carries the score does not move the score to
+another one.
+
 ### Findings that suggest no change
 
 Some `info` findings are reported for information and recommend no change: a practice the

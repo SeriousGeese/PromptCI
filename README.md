@@ -287,9 +287,9 @@ and a confidence value. Finding `id`s are derived from repo-relative paths, so t
 wherever the repo is checked out — upgrading from a release that hashed absolute paths changes
 path-based ids once (baselines match on fingerprints, not ids, and are unaffected).
 
-Findings tagged `unscored` (agent-practice gaps, unpinned actions, and for now broken file
-references, command validity and outdated-content hints) are reported but cost no health-score
-points; see [Docs/cli-reference.md](Docs/cli-reference.md#unscored-findings). Hints that compare
+Findings tagged `unscored` (agent-practice gaps, unpinned actions, a size finding that restates
+another one about the same oversized file, and for now broken file references, command validity
+and outdated-content hints) are reported but cost no health-score points; see [Docs/cli-reference.md](Docs/cli-reference.md#unscored-findings). Hints that compare
 the instructions with the repository are counted, not listed, unless you pass
 `--cross-reference-hints`; see [Cross-reference hints](Docs/cli-reference.md#cross-reference-hints).
 

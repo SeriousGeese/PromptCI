@@ -14,6 +14,21 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Proposal: one oversized file is scored once (#561).** A single large instruction file could
+  be the whole reason for three scored findings: its own size finding, "AGENTS.md chain may exceed
+  Codex's default size limit" and the always-loaded total. That counted one problem up to three
+  times. When one file alone is the cause of two or three of them, the strongest is now scored and
+  the others are reported with the `unscored` tag and a sentence naming the finding that carries
+  the score. "Alone" is defined in
+  [Docs/cli-reference.md](Docs/cli-reference.md#unscored-findings): for the Codex limit, the file
+  the chain crosses at is 32,768 bytes or more by itself and the chain fits without it; for the
+  total, the file would reach the reported threshold by itself and everything else in that context
+  is under the warning threshold. Several files that are over a limit together are scored as
+  before. No finding is added or removed, and ids, severities and fingerprints do not change, so
+  baselines and `--fail-on` behave as before; **health scores rise** for affected repositories
+  (by 2.8 to 12.8 points per oversized file). On the precision benchmark's train sets 3 of 32
+  repositories change score (pydantic-ai 8 to 13, anthropic-sdk-python 83 to 87, fastmcp 69 to
+  76). The registry now lists `context-bloat-total` as scored or unscored by finding.
 - **Four more shapes of similar sections are no longer reported as duplicates (#440).** This
   only removes findings. Each rule applies to sections that are similar, not the same text:
   identical text is reported as before.

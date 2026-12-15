@@ -15,7 +15,7 @@ import * as crypto from 'node:crypto';
 import type { InstructionFile, PromptCiIssue } from './types.js';
 import { fileIdPath } from './finding-id.js';
 import { legacyFingerprint, measurementFingerprint } from './baseline.js';
-import { NO_CHANGE_TAG, UNSCORED_TAG } from './health-score.js';
+import { NO_CHANGE_TAG, UNSCORED_TAG, scorePoints } from './health-score.js';
 import { aliasesWithNewType } from './alias-files.js';
 import { splitReferenceDocs } from './reference-docs.js';
 import { agentsOverridePairs, preLoadModelActivation } from './rule-activation.js';
@@ -212,8 +212,8 @@ function cutOffRange(chain: readonly InstructionFile[], crossing: InstructionFil
  * cut off and any deeper one is not read at all. One finding per crossing point:
  * every working directory whose chain crosses at the same file shares it.
  */
-function codexLimitFindings(model: LoadModel): PromptCiIssue[] {
-  const byCrossing = new Map<string, { chain: InstructionFile[]; bytes: number; dropped: Set<InstructionFile> }>();
+function codexLimitFindings(model: LoadModel): Array<{ issue: PromptCiIssue; soleCause?: InstructionFile }> {
+  const byCrossing = new Map<string, { chain: InstructionFile[]; bytes: number; dropped: Set<InstructionFile>; mostWithoutCrossing: number }>();
   for (const ctx of model.contexts) {
     if (ctx.agent !== 'codex' || ctx.chain === undefined || (ctx.chainBytes ?? 0) <= CODEX_PROJECT_DOC_MAX_BYTES) continue;
     let running = 0;
@@ -228,18 +228,25 @@ function codexLimitFindings(model: LoadModel): PromptCiIssue[] {
     });
     if (crossedAt < 0) continue;
     const key = kept.map((f) => f.path).join('\u0000');
-    const held = byCrossing.get(key) ?? { chain: kept, bytes: running, dropped: new Set<InstructionFile>() };
+    const held = byCrossing.get(key) ?? { chain: kept, bytes: running, dropped: new Set<InstructionFile>(), mostWithoutCrossing: 0 };
     for (const f of ctx.chain.slice(crossedAt + 1)) held.dropped.add(f);
+    // #561: the largest any of these chains would be with the crossing file taken out.
+    const withoutCrossing = (ctx.chainBytes ?? 0) - Buffer.byteLength(kept[crossedAt]!.content, 'utf8');
+    held.mostWithoutCrossing = Math.max(held.mostWithoutCrossing, withoutCrossing);
     byCrossing.set(key, held);
   }
-  const issues: PromptCiIssue[] = [];
-  for (const { chain, bytes, dropped } of byCrossing.values()) {
+  const issues: Array<{ issue: PromptCiIssue; soleCause?: InstructionFile }> = [];
+  for (const { chain, bytes, dropped, mostWithoutCrossing } of byCrossing.values()) {
     const crossing = chain[chain.length - 1]!;
+    // #561: the crossing file alone is the cause when it is at or past the limit by itself
+    // and no chain that crosses here would reach the limit without it.
+    const soleCause =
+      Buffer.byteLength(crossing.content, 'utf8') >= CODEX_PROJECT_DOC_MAX_BYTES && mostWithoutCrossing < CODEX_PROJECT_DOC_MAX_BYTES;
     const cutOff = bytes > CODEX_PROJECT_DOC_MAX_BYTES;
     const rels = chain.map((f) => fileIdPath(f));
     const droppedRels = [...dropped].map((f) => fileIdPath(f)).sort();
     const paths = [...chain, ...[...dropped].sort((a, b) => (fileIdPath(a) < fileIdPath(b) ? -1 : 1))].map((f) => f.path);
-    issues.push({
+    issues.push({ ...(soleCause ? { soleCause: crossing } : {}), issue: {
       id: fileIssueId(`${fileIdPath(crossing)}:codex-project-doc-limit`),
       severity: 'warning',
       category: 'context_bloat',
@@ -262,9 +269,74 @@ function codexLimitFindings(model: LoadModel): PromptCiIssue[] {
         "its Codex configuration, this finding does not apply; suppress it with a reason.",
       confidence: 0.7,
       tags: COST_TAGS,
-    });
+    } });
   }
   return issues;
+}
+
+/**
+ * #561: the file that alone is the cause of the total finding at `threshold`, if there is one.
+ * It is in the context, it would reach `threshold` as the only thing loaded (for a Codex
+ * context, the part of it that fits under the byte limit), and everything else the total
+ * counts (the other files, imports outside the scan, skill and command descriptions) is
+ * together under `warning`, so without the file there would be no total finding at all.
+ * At most one file can qualify when `threshold >= warning`: a second one would itself be
+ * part of the first one's "everything else".
+ */
+function soleCauseOfTotal(ctx: ReturnType<typeof largestContext>, threshold: number, warning: number): InstructionFile | undefined {
+  if (!ctx) return undefined;
+  const everything =
+    ctx.files.reduce((sum, f) => sum + f.charCount, 0) +
+    (ctx.external ?? []).reduce((sum, f) => sum + f.charCount, 0) +
+    (ctx.listingChars ?? 0);
+  return ctx.files.find((f) => {
+    const bytes = Buffer.byteLength(f.content, 'utf8');
+    const alone =
+      ctx.agent === 'codex' && bytes > CODEX_PROJECT_DOC_MAX_BYTES
+        ? Math.floor((f.charCount * CODEX_PROJECT_DOC_MAX_BYTES) / bytes)
+        : f.charCount;
+    return alone >= threshold && everything - f.charCount < warning;
+  });
+}
+
+/** One of the three size findings that a single file alone accounts for. */
+type SoleCauseFinding = { issue: PromptCiIssue; file: InstructionFile; kind: 'file' | 'total' | 'codex' };
+
+/** Ties between equally strong findings go to the one that names the file most directly. */
+const KIND_ORDER: Record<SoleCauseFinding['kind'], number> = { file: 0, total: 1, codex: 2 };
+
+/**
+ * #561: one oversized file can be the whole reason for its own size finding, the Codex
+ * chain limit and the always-loaded total. That is one problem, so it is scored once:
+ * for each file that alone is the cause of two or three of them, the strongest (most
+ * health-score points; a tie goes to the per-file finding, then the total) keeps its
+ * score, and the others are tagged unscored and say which finding carries it. Every
+ * finding is still reported with its id, severity and fingerprint unchanged. A finding
+ * with several files behind it is not in `causes` and is left as it is.
+ */
+function scoreSharedCauseOnce(issues: PromptCiIssue[], causes: SoleCauseFinding[]): PromptCiIssue[] {
+  const byFile = new Map<string, SoleCauseFinding[]>();
+  for (const cause of causes) byFile.set(cause.file.path, [...(byFile.get(cause.file.path) ?? []), cause]);
+  const restated = new Map<PromptCiIssue, SoleCauseFinding>();
+  for (const group of byFile.values()) {
+    if (group.length < 2) continue;
+    const [carrier, ...rest] = [...group].sort(
+      (a, b) => scorePoints(b.issue) - scorePoints(a.issue) || KIND_ORDER[a.kind] - KIND_ORDER[b.kind],
+    );
+    for (const other of rest) restated.set(other.issue, carrier!);
+  }
+  if (restated.size === 0) return issues;
+  return issues.map((issue) => {
+    const carrier = restated.get(issue);
+    if (!carrier) return issue;
+    return {
+      ...issue,
+      summary:
+        `${issue.summary} Not counted in the health score: ${fileIdPath(carrier.file)} alone appears to account for this, ` +
+        `and "${carrier.issue.title}" (${carrier.issue.id}) carries the score for it.`,
+      tags: [...(issue.tags ?? []), UNSCORED_TAG],
+    };
+  });
 }
 
 export function detectContextBloat(
@@ -276,6 +348,9 @@ export function detectContextBloat(
 ): PromptCiIssue[] {
   const t: ContextBloatThresholds = mergeThresholds(DEFAULTS, thresholds);
   const issues: PromptCiIssue[] = [];
+  // #561: the findings one file alone accounts for, grouped and scored once at the end.
+  const soleCauses: SoleCauseFinding[] = [];
+  const scannedFiles = new Set(files);
 
   // #270: a file no agent loads on its own (a slash command, a prompt, a
   // `.claude/plans/` note, an un-imported README) costs no turn anything.
@@ -381,7 +456,11 @@ export function detectContextBloat(
         confidence: 1.0,
         tags: COST_TAGS,
       });
+    } else {
+      continue;
     }
+    // A symlink alias checked against its own tool's limit is a different problem from the real file's size.
+    if (scannedFiles.has(file)) soleCauses.push({ issue: issues[issues.length - 1]!, file, kind: 'file' });
   }
 
   // Copilot instructions files: a generic size hint against our own line heuristic (not a GitHub limit).
@@ -421,7 +500,10 @@ export function detectContextBloat(
   // AGENTS.override.md instead of the AGENTS.md beside it and stops at its byte
   // limit; other tools' files are not added to an agent that never reads them.
   // A README or CONTRIBUTING nothing imports is in no context (pcic-5rop.110).
-  issues.push(...codexLimitFindings(model));
+  for (const { issue, soleCause } of codexLimitFindings(model)) {
+    issues.push(issue);
+    if (soleCause) soleCauses.push({ issue, file: soleCause, kind: 'codex' });
+  }
 
   const largestCtx = largestContext(model);
   const alwaysLoaded = largestCtx?.files ?? [];
@@ -474,6 +556,8 @@ export function detectContextBloat(
     `file${largest.length === 1 ? '' : 's'}: ${largest.join(', ')}. Move sections the agent needs only for some tasks ` +
     'into documents it reads on demand (a link, not an @ import), and shorten the longest sections.';
 
+  const totalThreshold = totalChars >= t.totalHigh ? t.totalHigh : t.totalWarning;
+  const totalCause = totalChars >= t.totalWarning ? soleCauseOfTotal(largestCtx, totalThreshold, t.totalWarning) : undefined;
   if (totalChars >= t.totalHigh) {
     issues.push({
       id: TOTAL_ISSUE_ID,
@@ -507,6 +591,7 @@ export function detectContextBloat(
       tags: COST_TAGS,
     });
   }
+  if (totalCause) soleCauses.push({ issue: issues[issues.length - 1]!, file: totalCause, kind: 'total' });
 
   // Which file is the context? A README that accounts for most of it is not
   // necessarily too big — it is in the wrong place, since a README is written
@@ -543,5 +628,5 @@ export function detectContextBloat(
     });
   }
 
-  return issues;
+  return scoreSharedCauseOnce(issues, soleCauses);
 }
