@@ -103,7 +103,8 @@ set it was not tuned on.
   runner lists no per-finding detail for holdout sets, and their label files keep only ids,
   buckets and severity fit.
 
-A new unseen set is added as holdout before each release cycle.
+A new unseen set is added as holdout before each release cycle. The one exception is fresh5,
+which entered as train by maintainer decision so the duplicate work (#440) could read it.
 
 ## Labelling
 

@@ -1,0 +1,92 @@
+{
+  "name": "firebaseui-web",
+  "set": "fresh5",
+  "url": "https://github.com/firebase/firebaseui-web",
+  "commit": "389097df0ea5732421bcd9729f2fc322cb36da79",
+  "labels": [
+    {
+      "id": "conflict-861063143669",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Not a conflict: two adjacent subsections give the import for projects with Tailwind and for projects without it, introduced as two alternative setups.",
+      "evidence": [
+        "packages/styles/GEMINI.md:16",
+        "packages/styles/GEMINI.md:18-20",
+        "packages/styles/GEMINI.md:27-29"
+      ]
+    },
+    {
+      "id": "context-bloat-file-8ec9a00bfd09",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "README.md is about 83k characters, true, but it is the human-facing library documentation; neither AGENTS.md nor any GEMINI.md imports or points to it.",
+      "evidence": [
+        "README.md:1",
+        "AGENTS.md:3"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "AGENTS.md and the GEMINI.md files have no honesty, ask-when-unsure, preservation or plan-first rule; CONTRIBUTING's contact-us-first advice is for human contributors.",
+      "evidence": [
+        "AGENTS.md:1-16",
+        "GEMINI.md:5-12",
+        "CONTRIBUTING.md:145-148"
+      ]
+    },
+    {
+      "id": "per-file-behavioral-gap-0cdc2464eea9",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The AGENTS.md text it treats as read-before-edit is a pointer to read the documentation policy before editing docs, not the general practice.",
+      "evidence": [
+        "AGENTS.md:5",
+        "GEMINI.md:5-12"
+      ]
+    },
+    {
+      "id": "per-file-behavioral-gap-0cc1906a56ad",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md has no scope-control rule for GEMINI.md to lack; the nearest text is a heading for a packages-only build command and coordinate-first advice for humans.",
+      "evidence": [
+        "CONTRIBUTING.md:41",
+        "CONTRIBUTING.md:145-148"
+      ]
+    },
+    {
+      "id": "typescript-missing-typecheck-guidance",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "GEMINI.md names lint, format and test commands only; root lint:check is plain eslint and no instruction file mentions tsc, though two packages type-check in their own lint script.",
+      "evidence": [
+        "GEMINI.md:9-12",
+        "package.json:11",
+        "packages/styles/package.json:29",
+        "CONTRIBUTING.md:125"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-90834583e445",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "src/app/app.ts is a file in the user's Angular project that the skill tells the agent to read if it exists, not a file bundled with the skill.",
+      "evidence": [
+        ".agents/skills/firebaseui-web-getting-started/SKILL.md:25"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-131ece155ac4",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The reference does run npx shadcn@latest three times; a mutable tag, but it is the standard shadcn scaffolder run in the user's own project.",
+      "evidence": [
+        ".agents/skills/firebaseui-web-getting-started/references/shadcn.md:26",
+        ".agents/skills/firebaseui-web-getting-started/references/shadcn.md:31",
+        ".agents/skills/firebaseui-web-getting-started/references/shadcn.md:88"
+      ]
+    }
+  ]
+}
