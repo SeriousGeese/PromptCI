@@ -145,6 +145,15 @@
       "evidence": [
         ".github/workflows/welcome.yml:23"
       ]
+    },
+    {
+      "id": "ai-config-skill-large-body-5437c92d40f8",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The skill body has 836 lines and is long enough to make on-demand reading costly; info is proportionate.",
+      "evidence": [
+        "skills/graphify/SKILL.md:1"
+      ]
     }
   ]
 }

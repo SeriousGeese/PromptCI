@@ -456,6 +456,15 @@
       "evidence": [
         "packages/codemod/.claude/skills/codemod-patterns/SKILL.md:1"
       ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-f729ce0a9816",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The reference uses @latest for pre-project bootstrap examples only; the mutable fetch is real but warning overstates this scaffold use.",
+      "evidence": [
+        ".claude/skills/mastra-docs/references/REFERENCE.md:97"
+      ]
     }
   ]
 }

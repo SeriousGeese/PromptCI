@@ -145,16 +145,20 @@ describe('#440 which similar sections between separately scoped files are kept',
     expect(await duplicates(dir)).toEqual([{ severity: 'warning', files: BOTH }]);
   });
 
+  // Since the second round of #440 a section is also left out when the two share no line and no
+  // sentence, so the cases below that fill a path into every line carry one line both files have.
+  const SHARED = '- Never commit a generated file: change its source and run the generator.';
+
   it('keeps a section only one of the two files fills in', async () => {
-    const dir = repo(template(commands('packages/alpha'), commands('.')));
+    const dir = repo(template(commands('packages/alpha', SHARED), commands('.', SHARED)));
     expect(await duplicates(dir)).toEqual([{ severity: 'warning', files: BOTH }]);
   });
 
   it('keeps a section that also names the other file\'s directory', async () => {
     const dir = repo(
       template(
-        commands('packages/alpha', '- Make the same change in `packages/beta` when you change a helper.'),
-        commands('packages/beta', '- Make the same change in `packages/alpha` when you change a helper.'),
+        commands('packages/alpha', '- Make the same change in `packages/beta` when you change a helper.\n' + SHARED),
+        commands('packages/beta', '- Make the same change in `packages/alpha` when you change a helper.\n' + SHARED),
       ),
     );
     expect(await duplicates(dir)).toEqual([{ severity: 'warning', files: BOTH }]);

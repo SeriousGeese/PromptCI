@@ -1,0 +1,157 @@
+{
+  "name": "openmvs",
+  "set": "fresh5",
+  "url": "https://github.com/cdcseacave/openMVS",
+  "commit": "663dfe49549cbca15194f91345b942c0d20ed61c",
+  "labels": [
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Root AGENTS.md is over 18k characters and applies to all work.",
+      "evidence": [
+        "AGENTS.md:1",
+        "AGENTS.md:283"
+      ]
+    },
+    {
+      "id": "context-bloat-file-5201fbfc6986",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Tests AGENTS.md is nearly 10k characters for a nested instruction file.",
+      "evidence": [
+        "apps/Tests/AGENTS.md:1",
+        "apps/Tests/AGENTS.md:147"
+      ]
+    },
+    {
+      "id": "context-bloat-file-97158ef43215",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Viewer AGENTS.md is nearly 20k characters for a nested instruction file.",
+      "evidence": [
+        "apps/Viewer/AGENTS.md:1",
+        "apps/Viewer/AGENTS.md:252"
+      ]
+    },
+    {
+      "id": "context-bloat-file-3bf3839ec378",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Common AGENTS.md exceeds 8k characters for a nested instruction file.",
+      "evidence": [
+        "libs/Common/AGENTS.md:1",
+        "libs/Common/AGENTS.md:147"
+      ]
+    },
+    {
+      "id": "context-bloat-file-f8f8c06febb4",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "MVS AGENTS.md exceeds 12k characters for a nested instruction file.",
+      "evidence": [
+        "libs/MVS/AGENTS.md:1",
+        "libs/MVS/AGENTS.md:186"
+      ]
+    },
+    {
+      "id": "context-bloat-file-3be56393aa13",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Root plus Viewer instructions exceed 38k characters on Viewer paths.",
+      "evidence": [
+        "AGENTS.md:1",
+        "apps/Viewer/AGENTS.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-total",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The root and nested Viewer instruction context is large on Viewer tasks.",
+      "evidence": [
+        "AGENTS.md:1",
+        "apps/Viewer/AGENTS.md:1"
+      ]
+    },
+    {
+      "id": "cmd-validity-2ea290e1fa27",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The command is a build output run from make/ after configuration; the trailing comment describes direct execution.",
+      "evidence": [
+        "AGENTS.md:246",
+        "AGENTS.md:250"
+      ]
+    },
+    {
+      "id": "missing-context-57a2b147e686",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The instruction files give extensive build and code rules but no general secret-handling rule.",
+      "evidence": [
+        "AGENTS.md:1",
+        ".github/instructions/cpp-style-openmvs.instructions.md:1"
+      ]
+    },
+    {
+      "id": "missing-context-ab871bb8d5f1",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The instructions do not reference environment variables requiring a comprehensive list; this is a speculative gap.",
+      "evidence": [
+        ".github/instructions/cmake-build-workflow.instructions.md:1",
+        "AGENTS.md:40"
+      ]
+    },
+    {
+      "id": "missing-context-de4eb8572d87",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Root and CMake instructions give setup and validation commands, including cmake build and ctest.",
+      "evidence": [
+        "AGENTS.md:43",
+        "AGENTS.md:249",
+        ".github/instructions/cmake-build-workflow.instructions.md:8"
+      ]
+    },
+    {
+      "id": "dead-ref-ccfe8e0e9766",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "cpp is a source-file extension shorthand in CameraUndistort.h/cpp, not a directory reference.",
+      "evidence": [
+        "libs/Math/AGENTS.md:61"
+      ]
+    },
+    {
+      "id": "dead-ref-b64687eff8b7",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "cpp is a source-file extension shorthand in lmmin.h/cpp, not a directory reference.",
+      "evidence": [
+        "libs/Math/AGENTS.md:88"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Agent instructions cover domain conventions but omit some general agent practice guidance.",
+      "evidence": [
+        "AGENTS.md:75",
+        ".github/instructions/review-focus.instructions.md:1"
+      ]
+    },
+    {
+      "id": "security-pack-unignored-dirs",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "The ignore file lacks an exact build/ or coverage/ rule, but that generic repository hygiene issue is not agent instruction content.",
+      "evidence": [
+        ".gitignore:1",
+        ".gitignore:43"
+      ]
+    }
+  ]
+}

@@ -2257,11 +2257,13 @@
     },
     {
       "id": "negative-overload-1a390f18b5ab",
-      "bucket": "wrong",
+      "bucket": "right",
       "severityFit": "ok",
-      "reason": "Evidence is behaviour description ('Navigation never changes which tab you're in'), not prohibitions.",
+      "reason": "The current 9 of 19 rule sentences include real bans on tab comparisons, Radix and UI logic side effects.",
       "evidence": [
-        "products/desktop/packages/ui/src/features/browser-tabs/AGENTS.md:10"
+        "products/desktop/packages/ui/src/features/browser-tabs/AGENTS.md:25",
+        "products/desktop/packages/ui/src/features/browser-tabs/AGENTS.md:33",
+        "products/desktop/packages/ui/src/features/browser-tabs/AGENTS.md:49"
       ]
     },
     {

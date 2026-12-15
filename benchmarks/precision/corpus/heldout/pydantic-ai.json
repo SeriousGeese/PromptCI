@@ -872,6 +872,51 @@
       "evidence": [
         "docs/contributing.md:1"
       ]
+    },
+    {
+      "id": "ai-config-skill-large-body-c78846b551c1",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The skill body has 352 lines and is long enough to make on-demand reading costly; info is proportionate.",
+      "evidence": [
+        ".agents/skills/add-new-model/SKILL.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-0b2332a29b1a",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The skill body has 820 lines and is long enough to make on-demand reading costly; info is proportionate.",
+      "evidence": [
+        ".agents/skills/pushing-commits-to-the-repo/SKILL.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-5cf2cced5580",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The skill body has 113 lines and is long enough to make on-demand reading costly; info is proportionate.",
+      "evidence": [
+        "pydantic_ai_slim/pydantic_ai/.agents/skills/advising-pydantic-ai-repos/SKILL.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-2dc1d3c30b6b",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The skill body has 574 lines and is long enough to make on-demand reading costly; info is proportionate.",
+      "evidence": [
+        "pydantic_ai_slim/pydantic_ai/.agents/skills/building-pydantic-ai-agents/SKILL.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-169dec5fb832",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The skill body has 318 lines and is long enough to make on-demand reading costly; info is proportionate.",
+      "evidence": [
+        "src/pydantic_ai_harness/pydantic_ai_harness/.agents/skills/pydantic-ai-harness/SKILL.md:1"
+      ]
     }
   ]
 }

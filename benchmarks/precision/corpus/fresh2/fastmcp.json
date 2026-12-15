@@ -185,6 +185,15 @@
         "fastmcp/ts/AGENTS.md:31",
         "fastmcp/ts/AGENTS.md:230"
       ]
+    },
+    {
+      "id": "ai-config-skill-large-body-f3df051831bf",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The skill body has 256 lines and is long enough to make on-demand reading costly; info is proportionate.",
+      "evidence": [
+        ".agents/skills/ts-docs/SKILL.md:1"
+      ]
     }
   ]
 }

@@ -1,0 +1,303 @@
+{
+  "name": "kyverno",
+  "set": "fresh5",
+  "url": "https://github.com/kyverno/kyverno",
+  "commit": "ab5817066086d5765fcdc6342486c5689168ac13",
+  "labels": [
+    {
+      "id": "duplicate-9a510cda41c4",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Root gives only a short boundary summary and sends agents to api/AGENTS.md for the detailed rules; these are layered instructions, not copies.",
+      "evidence": [
+        "AGENTS.md:193",
+        "api/AGENTS.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Root AGENTS.md is over 15k characters and is loaded on every path.",
+      "evidence": [
+        "AGENTS.md:1",
+        "AGENTS.md:277"
+      ]
+    },
+    {
+      "id": "context-bloat-file-5353c59756b7",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Root AGENTS.md directs agents to read the large architecture reference before structural changes, so it adds task context.",
+      "evidence": [
+        "AGENTS.md:171",
+        "ARCHITECTURE.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-9322c383312b",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Root AGENTS.md links the large development guide for build and test work, so it adds task context.",
+      "evidence": [
+        "AGENTS.md:269",
+        "DEVELOPMENT.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-e24400cc12ae",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Background package instructions exceed 8k characters for a nested file.",
+      "evidence": [
+        "pkg/background/AGENTS.md:1",
+        "pkg/background/AGENTS.md:101"
+      ]
+    },
+    {
+      "id": "context-bloat-file-0f87f63a5f49",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "CEL package instructions exceed 8k characters for a nested file.",
+      "evidence": [
+        "pkg/cel/AGENTS.md:1",
+        "pkg/cel/AGENTS.md:120"
+      ]
+    },
+    {
+      "id": "context-bloat-file-689300443386",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Controller package instructions exceed 8k characters for a nested file.",
+      "evidence": [
+        "pkg/controllers/AGENTS.md:1",
+        "pkg/controllers/AGENTS.md:89"
+      ]
+    },
+    {
+      "id": "cmd-validity-fdbcef066c9e",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The command is explicitly installed into .tools by make install-tools before use.",
+      "evidence": [
+        "AGENTS.md:71",
+        "AGENTS.md:110"
+      ]
+    },
+    {
+      "id": "dead-ref-ef695eb78464",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "cosign names a verifier and old pkg/cosign is explicitly described as deleted, not an unresolved current path.",
+      "evidence": [
+        "AGENTS.md:47",
+        "pkg/image/AGENTS.md:3"
+      ]
+    },
+    {
+      "id": "dead-ref-ea69e16e2f7e",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "cmd/tools is explicitly cited as an old removed reference, not a current path to follow.",
+      "evidence": [
+        "AGENTS.md:191"
+      ]
+    },
+    {
+      "id": "dead-ref-09a2e20a4bf8",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The api/v1 path is explicitly historical and deleted; the text warns agents of that fact.",
+      "evidence": [
+        "api/AGENTS.md:18"
+      ]
+    },
+    {
+      "id": "dead-ref-af9d974f07d0",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The api/v1beta1 path is explicitly historical and deleted; the text warns agents of that fact.",
+      "evidence": [
+        "api/AGENTS.md:18"
+      ]
+    },
+    {
+      "id": "dead-ref-d444384d1f26",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "notary is a verifier name and old pkg/notary is explicitly described as deleted.",
+      "evidence": [
+        "pkg/image/AGENTS.md:3"
+      ]
+    },
+    {
+      "id": "dead-ref-878e911c76a5",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "pkg/utils/yaml is explicitly described as removed; ext/yaml is the live location.",
+      "evidence": [
+        "ext/yaml/AGENTS.md:3"
+      ]
+    },
+    {
+      "id": "dead-ref-ebd422e6df68",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The absent dpol directory is the point of this warning: DeletingPolicy execution lives elsewhere.",
+      "evidence": [
+        "pkg/background/AGENTS.md:10"
+      ]
+    },
+    {
+      "id": "dead-ref-4dd7feff7808",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The generate directory is explicitly described as deleted legacy code, not a current navigation target.",
+      "evidence": [
+        "pkg/background/AGENTS.md:43"
+      ]
+    },
+    {
+      "id": "dead-ref-0be4ad7a6f57",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The absent ivpol compiler is a documented structural exception; the evaluator lives in pkg/image.",
+      "evidence": [
+        "pkg/cel/AGENTS.md:23"
+      ]
+    },
+    {
+      "id": "dead-ref-4d59860c3eac",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The text states pkg/cel/autogen is the live implementation and old pkg/autogen was removed.",
+      "evidence": [
+        "pkg/cel/AGENTS.md:64"
+      ]
+    },
+    {
+      "id": "dead-ref-8c3edc57caa6",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The first legacy_hatch.go reference documents a deleted registration site, not a live file.",
+      "evidence": [
+        "pkg/deprecations/AGENTS.md:49"
+      ]
+    },
+    {
+      "id": "dead-ref-35296ebabfdd",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The second legacy_hatch.go reference documents another deleted registration site, not a live file.",
+      "evidence": [
+        "pkg/deprecations/AGENTS.md:51"
+      ]
+    },
+    {
+      "id": "dead-ref-ba5a1eee62b1",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The cleanup controller is explicitly identified as deleted legacy code.",
+      "evidence": [
+        "pkg/deprecations/AGENTS.md:43"
+      ]
+    },
+    {
+      "id": "dead-ref-b9015dfc9a38",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The cpol verifier path is explicitly historical and deleted; ivpol is identified as current.",
+      "evidence": [
+        "pkg/image/AGENTS.md:5"
+      ]
+    },
+    {
+      "id": "dead-ref-20fcee8191ff",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The exception path is historical in the description of removed legacy policy handling.",
+      "evidence": [
+        "pkg/webhooks/AGENTS.md:43"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The agent instructions have detailed workflow rules but omit some general agent practice guidance.",
+      "evidence": [
+        "AGENTS.md:102",
+        ".github/copilot-instructions.md:1"
+      ]
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "No broad instruction tells agents to avoid committing or exposing secrets, though package-specific secret scoping exists; warning is too high.",
+      "evidence": [
+        "AGENTS.md:1",
+        "pkg/utils/kube/AGENTS.md:28"
+      ]
+    },
+    {
+      "id": "prompt-cache-large-table-e0637bbf8d0d",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The controller AGENTS.md contains a substantial lookup table loaded for controller work.",
+      "evidence": [
+        "pkg/controllers/AGENTS.md:38"
+      ]
+    },
+    {
+      "id": "negative-overload-44d8796b1bcd",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "CEL instructions contain many prohibitions, though they protect real architecture boundaries.",
+      "evidence": [
+        "pkg/cel/AGENTS.md:18",
+        "pkg/cel/AGENTS.md:100"
+      ]
+    },
+    {
+      "id": "negative-overload-1507c67a588e",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Deprecation instructions have a high share of prohibitions because they guard legacy-write invariants.",
+      "evidence": [
+        "pkg/deprecations/AGENTS.md:3",
+        "pkg/deprecations/AGENTS.md:10"
+      ]
+    },
+    {
+      "id": "negative-overload-24dfcc6b2421",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Global-context instructions have many negative rules about cache, shutdown and callback safety.",
+      "evidence": [
+        "pkg/globalcontext/AGENTS.md:47",
+        "pkg/globalcontext/AGENTS.md:59"
+      ]
+    },
+    {
+      "id": "negative-overload-1a68d0b6c989",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Kube utility instructions contain many prohibitions around secret lister scope.",
+      "evidence": [
+        "pkg/utils/kube/AGENTS.md:28",
+        "pkg/utils/kube/AGENTS.md:35"
+      ]
+    },
+    {
+      "id": "buried-critical-606be2751d94",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "CEL exception-scope constraints appear near the end of the long package instruction file.",
+      "evidence": [
+        "pkg/cel/AGENTS.md:107",
+        "pkg/cel/AGENTS.md:115"
+      ]
+    }
+  ]
+}

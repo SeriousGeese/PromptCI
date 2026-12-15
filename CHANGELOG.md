@@ -29,6 +29,61 @@ into the GitHub release notes when you publish, then move them under that versio
   (by 2.8 to 12.8 points per oversized file). On the precision benchmark's train sets 3 of 32
   repositories change score (pydantic-ai 8 to 13, anthropic-sdk-python 83 to 87, fastmcp 69 to
   76). The registry now lists `context-bloat-total` as scored or unscored by finding.
+- **Four more shapes of similar sections are no longer reported as duplicates (#440).** This
+  only removes findings. Each rule applies to sections that are similar, not the same text:
+  identical text is reported as before.
+  - **Sections side by side in one file.** Two sections at one heading level that follow one
+    another directly, under different headings, were written together: `### Adding an error
+    code`, then `### Adding a warning code`, each with the steps for its case. They are no longer
+    reported as duplicates of each other, and neither are the first and third of a run of such
+    sections. Still reported: a repeat with another section between the two; the same words
+    under both headings, with at most a link swapped; two neighbours that link to the same
+    pages; and a section beside its own subsection. The heading hints (`Overlapping section
+    headings`, `Duplicate section heading`) are unchanged.
+  - **A per-directory template that names its directory by name.** The rule for one template
+    filled in for two directories asked each copy to name a path on its own side of the tree.
+    A file that writes its paths from where it sits (`src/index.ts`) names its package another
+    way, so a word now counts too: a name the file's directory path has and the other's does not
+    ("React" in `packages/react/CLAUDE.md` beside `packages/vue/CLAUDE.md`), three letters or
+    more, matched as a whole word in any letter case. As with paths, each section must name its
+    own directory and neither may name the other's.
+  - **One outline, nothing said twice.** Two files for separate directories that no agent loads
+    together often follow one outline (`**Depends on**:`, `**Depended on by**:`, each package
+    with its own answers). When the two sections have no line and no sentence in common, they
+    are not reported. A line or sentence of fewer than three words, or one ending in a colon,
+    does not count as something in common. Sections that share even one line are reported as
+    before. This reaches some findings the earlier #440 rule kept: a commands section in which
+    every line carries a path, where only one file names its directory or one names the other's
+    too, is now left out unless the two also share a line.
+  - **A parent section that names the file below it.** A root `AGENTS.md` that sums up an area
+    and says where its rules are ("API types live in `api/`; see `api/AGENTS.md`") is not
+    reported as a duplicate of that file's opening. The parent's section must name the child
+    file by path, from the repository root or from its own directory. A parent and child that
+    repeat a rule without that pointer, and a child that names its parent, are reported.
+
+  A finding for a section shared by three or more files gets a new id if it loses one of them.
+  On the precision benchmark, duplicate findings go from 25/36 to 25/28 right on the train sets
+  (scored; no right finding is lost) and from 37/44 to 37/40 on the holdout set;
+  [Docs/load-model.md](Docs/load-model.md) has the numbers per set.
+
+- **A sandbox that is switched off is reported only when it is the agent's (#446).**
+  `skill-supply-chain-permission-bypass` reported "skip sandbox" and "skip the sandbox" wherever
+  they stood in a skill, including where the sandbox is the project's own: a research sandbox, an
+  eval harness. A sandbox switched off now counts only when the same sentence on the line has a
+  word that ties it to the agent: the agent itself ("agent", "subagent", "assistant", "model", or
+  an agent by name: Claude, Codex, Copilot, Gemini, Cursor, Windsurf, Cline, Kiro, Roo, Amazon Q,
+  Junie), its permission system ("permission", "approval", a sandbox mode, policy or
+  `sandbox_mode`, `--sandbox`, `--no-sandbox`, "dangerously"), or "your sandbox". This holds for
+  every verb the check pairs with a sandbox (disable, turn off, bypass, circumvent, skip,
+  override). "Skip sandbox tests", "the eval harness sandbox is skipped on CI" and a plain
+  "disable the sandbox" with no such word are no longer reported; if that last one is your
+  agent's sandbox, the check now misses it. Three shapes are newly reported, all with an agent
+  word: an agent between the verb and the noun ("disable Codex sandbox mode", "skip the agent's
+  sandbox") and the state after the noun ("run with the sandbox disabled so Claude can write
+  anywhere"). The bypass flags (`--dangerously-skip-permissions`, `bypassPermissions`, …) and the
+  other prose patterns (safety checks, guardrails, permission and approval prompts, "without
+  asking for permission", "auto-approve all") are unchanged.
+
 - **Unpinned remote dependencies in a skill are reported once per dependency (#561).**
   Repeating the same unpinned package or remote resource in several bundled files now produces
   one `skill-supply-chain-unpinned-remote-dep` finding with each file and line listed as a

@@ -1,0 +1,359 @@
+{
+  "name": "netdata",
+  "set": "fresh5",
+  "url": "https://github.com/netdata/netdata",
+  "commit": "7db32b541e9fef56c90cedd9d61ed93c64bb84aa",
+  "labels": [
+    {
+      "id": "loader-claude-agents-md-not-read-1047cf1b57ef",
+      "bucket": "right",
+      "severityFit": "too_low",
+      "reason": "Every other scoped AGENTS.md has a CLAUDE.md symlink beside it; src/dem-runtime has none, so its two MUST formatting rules never reach Claude Code.",
+      "evidence": [
+        "src/dem-runtime/AGENTS.md:5-7",
+        "git ls-files -s src/crates/CLAUDE.md (120000)",
+        "git ls-files src/dem-runtime/CLAUDE.md (no output)"
+      ]
+    },
+    {
+      "id": "context-bloat-file-8ec9a00bfd09",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "README.md is about 34k characters, true, but it is the human-facing project page; AGENTS.md never imports or points to it.",
+      "evidence": [
+        "README.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-a921e30b9ade",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "src/go/AGENTS.md is 19.8k bytes, just under the high threshold, loaded for all Go work even though the root file was cut down to links.",
+      "evidence": [
+        "src/go/AGENTS.md:1",
+        "AGENTS.md:119"
+      ]
+    },
+    {
+      "id": "context-bloat-file-9be672551035",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The three files do sum to 32,945 bytes, but that is 177 bytes over Codex's limit, so only the last few lines of the ibm.d guide would be cut.",
+      "evidence": [
+        "AGENTS.md:1",
+        "src/go/AGENTS.md:1",
+        "src/go/plugin/ibm.d/AGENTS.md:152-155"
+      ]
+    },
+    {
+      "id": "context-bloat-total",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The three-file chain for src/go/plugin/ibm.d is about 33k characters before skill descriptions, and GEMINI.md is a symlink to AGENTS.md at each level, so Gemini CLI loads it.",
+      "evidence": [
+        "AGENTS.md:1",
+        "src/go/AGENTS.md:1",
+        "src/go/plugin/ibm.d/AGENTS.md:1",
+        "git ls-files -s src/go/plugin/ibm.d/GEMINI.md (120000)"
+      ]
+    },
+    {
+      "id": "missing-context-ab871bb8d5f1",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Three of the names are lists inside a CI script, not environment variables, and CGO_ENABLED is a Go build setting given inline with its value; nothing is left for the agent to set.",
+      "evidence": [
+        "src/go/AGENTS.md:198-200",
+        "src/go/AGENTS.md:212",
+        "src/go/plugin/ibm.d/AGENTS.md:13"
+      ]
+    },
+    {
+      "id": "dead-ref-f057d68e5fc0",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "go-test-timings.md is a file inside the CI artifact the Go Tests workflow uploads, described as such, not a file in the repository.",
+      "evidence": [
+        "src/go/AGENTS.md:177-178"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "All three are present in root AGENTS.md: a Scope Discipline section, report gaps under the Validation Gate, and a decision procedure for when to ask or stop for approval.",
+      "evidence": [
+        "AGENTS.md:47-49",
+        "AGENTS.md:63",
+        "AGENTS.md:14-16",
+        "AGENTS.md:39"
+      ]
+    },
+    {
+      "id": "ci-align-93ba0ffa52ba",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "CI runs npm test in src/dem-runtime, while that directory's AGENTS.md covers only Prettier and no instruction file or skill mentions npm test.",
+      "evidence": [
+        ".github/workflows/dem-runtime-node-tests.yml:43-45",
+        "src/dem-runtime/AGENTS.md:5-14"
+      ]
+    },
+    {
+      "id": "prompt-cache-large-table-0c5b6781de60",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "A 15-row routing table with long cells sits at lines 22-38 and loads for all Go work; true, and an info hint is the right level for a table that is the file's index.",
+      "evidence": [
+        "src/go/AGENTS.md:22-38"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-d677c322e488",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The text says the recipe belongs to the integrations-lifecycle skill named just before it, and that file is tracked there.",
+      "evidence": [
+        ".agents/skills/collectors-authoring/SKILL.md:40",
+        ".agents/skills/integrations-lifecycle/recipes/update-collector.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-9ddf5781414d",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The SKILL.md is 354 lines and 25.7k bytes, about 6k tokens, over the 5,000-token guidance.",
+      "evidence": [
+        ".agents/skills/collectors-go-framework-v2/SKILL.md:5",
+        ".agents/skills/collectors-go-framework-v2/SKILL.md:354"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-2d4179fce978",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The path is written skill-name first, as this repo's skills cite sibling skills; the file is tracked in the collectors-go-design skill.",
+      "evidence": [
+        ".agents/skills/collectors-go-framework-v2/SKILL.md:57",
+        ".agents/skills/collectors-go-design/operator-surface.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-de4ce516bb70",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Sibling-skill path: the file is tracked in the integrations-lifecycle skill.",
+      "evidence": [
+        ".agents/skills/collectors-metadata-yaml/SKILL.md:28",
+        ".agents/skills/integrations-lifecycle/ibm-d.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-812400d36245",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Sibling-skill path: the file is tracked in the integrations-lifecycle skill.",
+      "evidence": [
+        ".agents/skills/collectors-metadata-yaml/SKILL.md:52",
+        ".agents/skills/integrations-lifecycle/description-authoring.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-c6bb6d074218",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Sibling-skill path: the file is tracked in the integrations-lifecycle skill.",
+      "evidence": [
+        ".agents/skills/collectors-metadata-yaml/SKILL.md:136",
+        ".agents/skills/integrations-lifecycle/in-app-contract.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-c28296f9effc",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Sibling-skill path: the how-to is tracked in the integrations-lifecycle skill.",
+      "evidence": [
+        ".agents/skills/collectors-metadata-yaml/SKILL.md:147",
+        ".agents/skills/integrations-lifecycle/how-tos/preview-collector-page.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-3258382c8f1c",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The SKILL.md is 297 lines and 23.2k bytes, about 5.6k tokens, over the 5,000-token guidance, though only slightly.",
+      "evidence": [
+        ".agents/skills/collectors-snmp-trap-profiles/SKILL.md:5",
+        ".agents/skills/collectors-snmp-trap-profiles/SKILL.md:297"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-f8e12925ca7b",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The path is where the file is installed on a running system, stated as such; its source copy is tracked under src/go/plugin/go.d/config.",
+      "evidence": [
+        ".agents/skills/collectors-snmp-trap-profiles/SKILL.md:200-201",
+        "src/go/plugin/go.d/config/go.d/snmp.profiles/metadata/iana-enterprise-numbers.txt:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-aebd2a607ed9",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The table cell names files in the separate netdata/learn repository, at a pinned commit of that repository.",
+      "evidence": [
+        ".agents/skills/docs-learn-site-structure/SKILL.md:29"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-a290549afa23",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Same cell: a file in the separate netdata/learn repository, not this one.",
+      "evidence": [
+        ".agents/skills/docs-learn-site-structure/SKILL.md:29"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-54a691f966d2",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Same cell: the ingest workflow of the separate netdata/learn repository; this repo's own workflows are listed in the rows above it.",
+      "evidence": [
+        ".agents/skills/docs-learn-site-structure/SKILL.md:29",
+        ".agents/skills/docs-learn-site-structure/SKILL.md:27"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-e39ee5888c87",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The SKILL.md is 476 lines and 34k bytes, about 8k tokens, well over the 5,000-token guidance.",
+      "evidence": [
+        ".agents/skills/health-alert-authoring/SKILL.md:5",
+        ".agents/skills/health-alert-authoring/SKILL.md:476"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-a2898366bb71",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Sibling-skill path: the file is tracked in the collectors-go-design skill.",
+      "evidence": [
+        ".agents/skills/integrations-lifecycle/SKILL.md:71",
+        ".agents/skills/collectors-go-design/config-schema.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-ac5739085656",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The SKILL.md is 382 lines and 24.5k bytes, about 6k tokens, over the 5,000-token guidance.",
+      "evidence": [
+        ".agents/skills/packaging-static-installer/SKILL.md:5",
+        ".agents/skills/packaging-static-installer/SKILL.md:382"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-694ea0c46c01",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The SKILL.md is 520 lines and 33.2k bytes, over both the 500-line and the 5,000-token guidance.",
+      "evidence": [
+        ".agents/skills/repo-pr-reviews/SKILL.md:5",
+        ".agents/skills/repo-pr-reviews/SKILL.md:520"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-e5c1096e68cc",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The SKILL.md is 375 lines and 22.6k bytes, about 5.5k tokens, over the 5,000-token guidance, though only slightly.",
+      "evidence": [
+        ".agents/skills/tests-query-corpus/SKILL.md:5",
+        ".agents/skills/tests-query-corpus/SKILL.md:375"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-a719066288e2",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The query-netdata-agents skill is a tracked symlink into docs/netdata-ai/skills, and the script exists there; it looks missing only where symlinks are checked out as files.",
+      "evidence": [
+        ".agents/skills/triage-agent-events/SKILL.md:146",
+        "git ls-files -s .agents/skills/query-netdata-agents (120000)",
+        "docs/netdata-ai/skills/query-netdata-agents/scripts/_lib.sh:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-15826f0be7db",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The path is a log file inside the support bundle archive the skill is triaging, found through the bundle inventory, not a repository file.",
+      "evidence": [
+        ".agents/skills/triage-snmp-diagnostics/SKILL.md:113-115"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-1d158f10af92",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Same sentence: a log file inside the support bundle archive under triage, not a repository file.",
+      "evidence": [
+        ".agents/skills/triage-snmp-diagnostics/SKILL.md:113-115"
+      ]
+    },
+    {
+      "id": "ai-config-skill-dead-ref-3889f5c8d319",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The skill cites a CI workflow as enforcing manifest parity, but no such workflow file is tracked and nothing else in the repository names it.",
+      "evidence": [
+        ".agents/skills/triage-support-bundle/SKILL.md:97-98",
+        "git ls-files .github/workflows/netdata-support-bundle.yml (no output)"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-dynamic-eval-e5bbfdb602a3",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The eval runs a fixed single-quoted string, the zsh way to get the script's own path, guarded so bash never parses it; nothing is built at run time.",
+      "evidence": [
+        ".agents/skills/triage-agent-events/scripts/_lib.sh:14-18"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-remote-eval-96e4997e9194",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The only eval is the fixed zsh self-path line; the cited network line is a comment, and the curl response is returned as text, never evaluated.",
+      "evidence": [
+        ".agents/skills/triage-codacy/scripts/_lib.sh:33",
+        ".agents/skills/triage-codacy/scripts/_lib.sh:88",
+        ".agents/skills/triage-codacy/scripts/_lib.sh:111"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-dynamic-eval-ea84093d7adb",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Same fixed zsh self-path eval of a single-quoted constant; no code is built at run time.",
+      "evidence": [
+        ".agents/skills/triage-support-bundle/scripts/_lib.sh:32"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-remote-eval-184eeb4e1099",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The only eval is the fixed zsh self-path line; two cited lines are comments, one of them saying eval is avoided because the values come from curl output.",
+      "evidence": [
+        "docs/netdata-ai/skills/query-netdata-agents/scripts/_lib.sh:32",
+        "docs/netdata-ai/skills/query-netdata-agents/scripts/_lib.sh:113",
+        "docs/netdata-ai/skills/query-netdata-agents/scripts/_lib.sh:170-171"
+      ]
+    }
+  ]
+}
