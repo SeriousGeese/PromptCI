@@ -68,6 +68,12 @@ const TAG_DEDUCTION_CAP: Record<string, number> = {
  * stale-content check. They were right on 4%, 3%, 22% and 0% of findings on
  * repositories nobody tuned them on; a check counts toward the score once it is
  * about 80% right there. Their findings stay at `warning` or below.
+ *
+ * Since PromptCI#561 it also marks a size finding that restates another one:
+ * when one oversized file alone is the cause of more than one of the per-file
+ * size finding, the Codex chain limit and the always-loaded total, the
+ * strongest is scored and the others carry this tag and name it. Those keep
+ * their severity.
  */
 export const UNSCORED_TAG = 'unscored';
 
@@ -84,6 +90,15 @@ export const NO_CHANGE_TAG = 'no-change-needed';
 /** False for a finding tagged {@link UNSCORED_TAG}, which the health score skips. */
 export function isScored(issue: PromptCiIssue): boolean {
   return !(issue.tags ?? []).includes(UNSCORED_TAG);
+}
+
+/**
+ * The points a scored finding takes off the health score before any cap: its
+ * severity weight times its confidence. Also how "the strongest" of several
+ * findings about one cause is chosen (see `scoreSharedCauseOnce` in context-bloat.ts).
+ */
+export function scorePoints(issue: Pick<PromptCiIssue, 'severity' | 'confidence'>): number {
+  return (SEVERITY_WEIGHT[issue.severity] ?? 0) * issue.confidence;
 }
 
 /** The cap bucket an issue's deduction counts against, if any. */
@@ -111,7 +126,7 @@ export function computeHealthScore(issues: PromptCiIssue[]): number {
 
   for (const issue of issues) {
     if (!isScored(issue)) continue;
-    const deduction = (SEVERITY_WEIGHT[issue.severity] ?? 0) * issue.confidence;
+    const deduction = scorePoints(issue);
     const bucket = deductionBucket(issue);
 
     if (bucket !== undefined) {

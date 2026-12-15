@@ -196,7 +196,7 @@ const ENTRIES: readonly RuleEntry[] = [
   { id: 'migrate-claude-md-mirror', idForm: 'hashed', detectors: ['effective-context'], categories: ['structure'], defaultSeverity: 'info', scoring: 'scored', agents: ['claude-code'], title: 'A CLAUDE.md copies AGENTS.md word for word' },
   // context-bloat
   { id: 'context-bloat-file', idForm: 'hashed', detectors: ['context-bloat'], categories: ['context_bloat'], defaultSeverity: 'varies', scoring: 'varies', agents: 'all', title: 'One instruction file exceeds a size, line or per-tool limit' },
-  { id: 'context-bloat-total', idForm: 'exact', detectors: ['context-bloat'], categories: ['context_bloat'], defaultSeverity: 'varies', scoring: 'scored', agents: 'all', title: 'The largest always-loaded context exceeds the total budget' },
+  { id: 'context-bloat-total', idForm: 'exact', detectors: ['context-bloat'], categories: ['context_bloat'], defaultSeverity: 'varies', scoring: 'varies', agents: 'all', title: 'The largest always-loaded context exceeds the total budget' },
   // stale-instructions
   { id: 'stale', idForm: 'hashed', detectors: ['stale-instructions'], categories: ['stale_instruction'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Possibly stale content: old years, dated TODOs, deprecated wording, outdated versions' },
   // command-validity

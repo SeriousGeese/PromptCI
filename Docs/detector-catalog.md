@@ -90,7 +90,7 @@ The `suppression` detector is the scan's own check of `promptci-ignore` annotati
 | `migrate-junie-guidelines-to-agents-<hash>` | `.junie/guidelines.md` can be renamed to `.junie/AGENTS.md` | `effective-context` | `ai_config` | info | scored | `junie` |
 | `migrate-claude-md-mirror-<hash>` | A CLAUDE.md copies AGENTS.md word for word | `effective-context` | `structure` | info | scored | `claude-code` |
 | `context-bloat-file-<hash>` | One instruction file exceeds a size, line or per-tool limit | `context-bloat` | `context_bloat` | varies | varies | all |
-| `context-bloat-total` | The largest always-loaded context exceeds the total budget | `context-bloat` | `context_bloat` | varies | scored | all |
+| `context-bloat-total` | The largest always-loaded context exceeds the total budget | `context-bloat` | `context_bloat` | varies | varies | all |
 | `stale-<hash>` | Possibly stale content: old years, dated TODOs, deprecated wording, outdated versions | `stale-instructions` | `stale_instruction` | warning | hint (cross-reference) | all |
 | `cmd-validity-<hash>` | A documented command may not exist or may disagree with CI | `command-validity` | `command_validity` | varies | hint (cross-reference) | all |
 | `missing-context-<hash>` | Setup, security, environment or project-type guidance not found | `missing-context` | `missing_context` | varies | varies | all |
