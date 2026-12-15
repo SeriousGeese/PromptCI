@@ -258,10 +258,20 @@ function isTemplateToken(token: string): boolean {
   return TEMPLATE_TOKENS.has(token) || (token.startsWith('v') && TEMPLATE_TOKENS.has(token.slice(1)));
 }
 
+/**
+ * #436: a directory named with a metasyntactic word (`foo/__init__.py`, `foo/AGENTS.md`): the
+ * text shows a pattern. `bar` is left out: it is also a real name (a status bar, a pub).
+ */
+const METASYNTACTIC_DIR_RE = /^(?:foo|baz|qux|quux)$/;
+
+/** #436: `NNN` in `report_trial_NNN.json`: a run of capital N stands for digits. */
+const DIGIT_RUN_TOKEN_RE = /^N{3,}$/;
+
 /** True when a path is a fill-in-the-blank template rather than a real name. */
 export function hasTemplateSegment(ref: string): boolean {
   const segments = ref.replace(/\\/g, '/').split('/').filter((s) => s !== '' && s !== '.');
   if (segments.length > 1 && EXAMPLE_ROOT_RE.test(segments[0]!)) return true;
+  if (segments.slice(0, -1).some((segment) => METASYNTACTIC_DIR_RE.test(segment))) return true;
   // #378: `path/to/file.ts`, the conventional "some path" placeholder.
   if (segments.length > 2 && segments[0] === 'path' && segments[1] === 'to') return true;
   return segments.some((segment, i) => {
@@ -269,6 +279,7 @@ export function hasTemplateSegment(ref: string): boolean {
     if (YOUR_NAME_RE.test(stem)) return true;
     if (i < segments.length - 1 && KIND_NAME_RE.test(segment)) return true;
     const tokens = stem.split(/[._-]/).filter(Boolean);
+    if (tokens.length >= 2 && tokens.some((t) => DIGIT_RUN_TOKEN_RE.test(t))) return true;
     return (
       tokens.length >= 2 &&
       tokens.some(isTemplateToken) &&
@@ -511,4 +522,70 @@ export function sentencePathSpans(
     }
     return spans.slice(Math.max(0, lo2 - MAX_LOCATING), lo2).map((s) => s.text);
   };
+}
+
+/**
+ * #436: a path segment written as a bracketed name: `src/inputs/[name].ts`,
+ * `__tests__/[feature].spec.ts`. It is a placeholder unless the repository names files that way
+ * (bracket routes: `pages/[id].tsx`), which the caller checks.
+ */
+export function hasBracketPlaceholder(ref: string): boolean {
+  return ref
+    .replace(/\\/g, '/')
+    .split('/')
+    .some((segment) => /^[\w.-]{0,60}\[[A-Za-z][\w-]{0,40}\][\w.-]{0,60}$/.test(segment));
+}
+
+/**
+ * #436: GitHub's address of a reusable workflow, `owner/repo/.github/workflows/file.yml` with
+ * an optional `@ref`: the repository it names and the path inside that repository.
+ */
+export function reusableWorkflowAddress(ref: string): { repo: string; path: string } | undefined {
+  const m = /^[\w.-]{1,100}\/([\w.-]{1,100})\/(\.github\/workflows\/[\w.-]{1,200}\.ya?ml)(?:@[\w./-]{1,200})?$/.exec(ref.trim());
+  return m ? { repo: m[1]!, path: m[2]! } : undefined;
+}
+
+/** Lines above an "its `x`" read for the owner, and the most owners offered. */
+const OWNER_LINES_BACK = 3;
+const MAX_OWNERS = 12;
+const MAX_OWNER_LINE_CHARS = 4000;
+
+/**
+ * #436: "Read [the placement skill](../skills/placing/SKILL.md). Its `scripts/split.py` is the
+ * report": a path right after "its" / "their" belongs to something the text has just named.
+ * Returns what it named, nearest first: the link targets and code spans before the path on its
+ * line and on up to {@link OWNER_LINES_BACK} lines above in the same paragraph. Empty when the
+ * path does not follow a possessive. The caller looks each one up and reads the path from there;
+ * only a file the repository holds from an owner counts.
+ */
+export function possessiveOwners(lines: readonly string[], line: number, ref: string): string[] {
+  const text = lines[line - 1] ?? '';
+  if (ref === '' || text.length > MAX_OWNER_LINE_CHARS) return [];
+  let at = -1;
+  for (let i = text.indexOf(ref); i !== -1; i = text.indexOf(ref, i + 1)) {
+    if (/(?:^|[^\w`])(?:its|their)\s+[`([]{0,2}$/i.test(text.slice(Math.max(0, i - 12), i))) {
+      at = i;
+      break;
+    }
+  }
+  if (at === -1) return [];
+  const owners: string[] = [];
+  const collect = (source: string): void => {
+    const found: Array<{ index: number; value: string }> = [];
+    for (const m of source.matchAll(/\]\(<?([^()\s<>]{1,300})>?\)/g)) found.push({ index: m.index, value: m[1]! });
+    for (const m of source.matchAll(/`([^`\n]{1,300})`/g)) found.push({ index: m.index, value: m[1]!.trim() });
+    found.sort((a, b) => b.index - a.index);
+    for (const { value } of found) {
+      const owner = value.split('#')[0]!;
+      if (owner === '' || /^[a-z][a-z0-9+.-]*:/i.test(owner) || /\s/.test(owner)) continue;
+      if (owners.length < MAX_OWNERS && !owners.includes(owner)) owners.push(owner);
+    }
+  };
+  collect(text.slice(0, at));
+  for (let back = 1; back <= OWNER_LINES_BACK; back++) {
+    const above = lines[line - 1 - back];
+    if (above === undefined || above.trim() === '' || /^\s{0,3}#{1,6}\s/.test(above) || above.length > MAX_OWNER_LINE_CHARS) break;
+    collect(above);
+  }
+  return owners;
 }

@@ -7,5 +7,5 @@ are not broken references:
 - Machine-wide config: `$HOME/.config/fixture/defaults.json`.
 - Windows users edit `%USERPROFILE%\.fixture\config.json`.
 
-Repository files are checked: the contract is in `Docs/contract.md`, but the
-older guide at `Docs/missing-guide.md` no longer exists.
+Repository files are checked: the contract is in `Docs/contract.md`, and the
+style guide is in `Docs/missing-guide.md`.

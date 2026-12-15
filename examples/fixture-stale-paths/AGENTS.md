@@ -8,8 +8,8 @@ targets (pcic-2b6.8, pcic-2b6.10, pcic-2b6.13).
 - HTTP handlers live in `src/api/` (also `./src/api/`); see [the API](./src/api/).
 - The database module is `src/lib/db` and its source is `src/lib/db.ts`.
 - The web app is `apps/web`. Interfaces are in `Scripts/Interfaces/`.
-- Stale: payments moved out of `src/payments/`, the admin app `apps/admin` was
-  deleted, [the old API docs](./src/old-api/) are gone, and so is
+- Stale: payments moved out of `src/payments/`, the admin app is `apps/admin`,
+  [the old API docs](./src/old-api/) are listed, and so is
   `src/services/billing.ts`.
 
 Not paths in this repository: `owner/repo`, `origin/main`, `@acme/ui`,

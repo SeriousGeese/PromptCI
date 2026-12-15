@@ -13,4 +13,4 @@ The bundled helper is `scripts/run.sh`; credentials are read from
 
 Never commit `state/local-release.json` — it is local state.
 
-The checklist in `references/gone.md` was deleted and should be removed.
+Follow the checklist in `references/gone.md` before tagging.

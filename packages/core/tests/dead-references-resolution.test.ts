@@ -159,6 +159,16 @@ describe('brace alternation', () => {
   });
 });
 
+describe('reusable workflow addresses (#436)', () => {
+  it('reads owner/repo/.github/workflows/x.yml as this repository\'s file or another repository\'s', () => {
+    const name = path.basename(repo);
+    expect(titles('Callers use `acme/shared-ci/.github/workflows/release.yml`.')).toEqual([]);
+    expect(titles(`Callers use \`acme/${name}/.github/workflows/deploy_pr.yml\`.`)).toEqual([]);
+    // This repository by name, and no such workflow: still reported.
+    expect(titles(`Callers use \`acme/${name}/.github/workflows/absent.yml\`.`)).toEqual(['Broken file reference: absent.yml']);
+  });
+});
+
 describe('fixture-dead-ref-resolution', () => {
   it('reports only the genuinely missing references and keeps the npm script finding', async () => {
     const report = await scan({ repoPath: FIXTURE, projectType: 'typescript' });

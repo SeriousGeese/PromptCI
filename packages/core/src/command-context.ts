@@ -271,9 +271,37 @@ function enclosingSummary(s: LineStructure, from: number): string[] {
   return [];
 }
 
+const CLAUSE_END = '.!?;:';
+
+/**
+ * The matches of /[^.!?;:]+(?:[.!?;:]+(?=\s|$)|$)/g, in order, or `null` when there are none,
+ * without its backtracking (#436): on a long run whose terminator is not before whitespace
+ * (`a/a/a/.../x.md`) the regex gave the run back one character at a time from every start,
+ * seconds on one 60 KB code span. A run of other characters and the terminators after it match
+ * when whitespace or the end follows; if not, the regex finds nothing until past those terminators.
+ */
+export function clauseMatches(text: string): string[] | null {
+  const out: string[] = [];
+  const len = text.length;
+  let i = 0;
+  while (i < len) {
+    if (CLAUSE_END.includes(text[i]!)) {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < len && !CLAUSE_END.includes(text[j]!)) j++;
+    let k = j;
+    while (k < len && CLAUSE_END.includes(text[k]!)) k++;
+    if (k === len || /\s/.test(text[k]!)) out.push(text.slice(i, k));
+    i = k;
+  }
+  return out.length > 0 ? out : null;
+}
+
 /** Splits text into sentences (and colon clauses); a terminator counts only before whitespace or the end. */
 export function sentencesOf(text: string): string[] {
-  return (text.match(/[^.!?;:]+(?:[.!?;:]+(?=\s|$)|$)/g) ?? [text]).map((x) => x.trim()).filter(Boolean);
+  return (clauseMatches(text) ?? [text]).map((x) => x.trim()).filter(Boolean);
 }
 
 /** The sentence of `lineText` that holds `command` (the whole line when it is not found in it). */
@@ -281,7 +309,7 @@ function sentenceHolding(lineText: string, command: string): string {
   const at = lineText.indexOf(command);
   if (at === -1) return lineText;
   let cursor = 0;
-  for (const raw of lineText.match(/[^.!?;:]+(?:[.!?;:]+(?=\s|$)|$)/g) ?? [lineText]) {
+  for (const raw of clauseMatches(lineText) ?? [lineText]) {
     const end = cursor + raw.length;
     if (at < end) return raw.trim();
     cursor = end;

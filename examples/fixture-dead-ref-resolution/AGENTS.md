@@ -14,8 +14,8 @@ nightly build.
 The backend lives in a separate Java repository. Start in
 `src/main/java/org/example/backend/api/`, one class per resource.
 
-Translations live in `src/i18n/{de,en}.json`. The payments code that lived in
-`src/payments/` was removed.
+Translations live in `src/i18n/{de,en}.json`. The payments code lives in
+`src/payments/`.
 
 ## Elsewhere
 

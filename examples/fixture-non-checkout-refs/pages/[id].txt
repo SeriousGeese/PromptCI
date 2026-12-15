@@ -1,0 +1,1 @@
+A page whose name is written with brackets, as bracket routes are.

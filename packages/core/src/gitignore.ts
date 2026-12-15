@@ -141,6 +141,9 @@ export type IgnoreVerdict = boolean | 'unreadable' | 'unfetched';
 /** The rules of one `.gitignore`, or why its text was not available. */
 type RulesOrUnknown = Rule[] | 'unreadable' | 'unfetched';
 
+/** #436: the longest path asked about; Linux's PATH_MAX, which git and every filesystem here stay under. */
+const MAX_IGNORE_PATH_CHARS = 4096;
+
 /**
  * Build a checker over one repository; ignore files are read lazily and once
  * each.
@@ -172,20 +175,31 @@ export function createGitIgnoreChecker(tree: RepoTree): (repoRelativePath: strin
   };
 
   return (repoRelativePath: string): IgnoreVerdict => {
+    // #436: no file has a path this long (PATH_MAX), so no rule can apply; it also bounds the work below.
+    if (repoRelativePath.length > MAX_IGNORE_PATH_CHARS) return false;
     const segments = repoRelativePath.replace(/\\/g, '/').replace(/^\.\//, '').split('/').filter(Boolean);
     let unavailable: 'unreadable' | 'unfetched' | undefined;
+    // The directories above the path whose `.gitignore` has rules, in order. Most have none, so a
+    // deep path costs one lookup per directory, not one per pair of them (#436: the pairwise
+    // loop was cubic in the depth, minutes on a code span of a thousand segments).
+    const withRules: Array<{ start: number; rules: Rule[] }> = [];
+    let dir = '';
     for (let end = 1; end <= segments.length; end++) {
       const isDir = end < segments.length; // every prefix but the last is a directory
+      // The directory that holds segment `end - 1` joins the ones already read.
+      const start = end - 1;
+      if (start > 0) dir = dir === '' ? segments[0]! : `${dir}/${segments[start - 1]!}`;
+      const rules = rulesFor(dir);
+      if (typeof rules === 'string') {
+        // A real read failure is the one worth naming, so it wins.
+        if (rules === 'unreadable' || unavailable === undefined) unavailable = rules;
+      } else if (rules.length > 0) {
+        withRules.push({ start, rules });
+      }
       let ignored: boolean | undefined;
-      for (let start = 0; start < end; start++) {
-        const below = segments.slice(start, end).join('/');
-        const rules = rulesFor(segments.slice(0, start).join('/'));
-        if (typeof rules === 'string') {
-          // A real read failure is the one worth naming, so it wins.
-          if (rules === 'unreadable' || unavailable === undefined) unavailable = rules;
-          continue;
-        }
-        for (const rule of rules) {
+      for (const entry of withRules) {
+        const below = segments.slice(entry.start, end).join('/');
+        for (const rule of entry.rules) {
           if (ruleMatches(rule, below, isDir)) ignored = !rule.negate;
         }
       }

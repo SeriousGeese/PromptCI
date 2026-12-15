@@ -16,3 +16,8 @@ Settings are read from `./report-settings.json`.
 The indexer scans the workspace and `data/tools.json`.
 
 Start from [the template](references/template.md).
+
+Flag names follow `flag-catalog/absent-naming.md`. Load the `flag-catalog` skill for the rest:
+its `references/absent-reserved.md` lists the names a flag may not take.
+
+The entry point is `@docs/absent-overview.md`.

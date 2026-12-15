@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
 import { notInCheckoutReader, notInCheckoutReason } from '../src/non-checkout-paths.js';
+import { hasBracketPlaceholder, hasTemplateSegment, possessiveOwners, reusableWorkflowAddress } from '../src/reference-context.js';
+import { extractFileRefs } from '../src/skills-detector.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TRIGGER = path.resolve(HERE, '../../../examples/fixture-non-checkout-refs');
@@ -139,15 +141,160 @@ describe('notInCheckoutReader (#436)', () => {
       'A relative link resolves elsewhere, so `../cli.md` would point at nothing on GitHub.',
       'Check that `docs/checklist.md` exists before releasing.',
       '`docs/guide.md` would help here.',
-      'The older guide at `docs/old-guide.md` no longer exists.',
+      'The older guide at `docs/old-guide.md` no longer applies.',
     ].join('\n');
     const read = notInCheckoutReader(text);
     expect(read(1, 'apps/vscode/CHANGELOG.md')?.reason).toBe('stated-absent');
     expect(read(2, '../cli.md')?.reason).toBe('stated-absent');
     expect(read(3, 'docs/checklist.md')).toBeUndefined();
     expect(read(4, 'docs/guide.md')).toBeUndefined();
-    // A file that went away: the mention is the stale reference.
     expect(read(5, 'docs/old-guide.md')).toBeUndefined();
+  });
+
+  it('reads a path the text says is gone, wherever the file names it again', () => {
+    const text = [
+      '`pkg/utils/yaml` no longer exists (deleted by the rewrite); the callers moved.',
+      'Use the new verifiers (not `pkg/cosign`/`pkg/notary`, which no longer exist).',
+      '`jobs/run_workflow.py` and the `nightly-run` schedules it served are gone.',
+      '`pkg/background/generate` itself (its only remaining caller) was deleted in #1.',
+      'The legacy `pkg/autogen` (autogen for `old.io` rules) was deleted in #1.',
+      'The doc still references a deleted `lib/mcpcat.ts`.',
+      'They were registered from the now-deleted `pkg/controllers/cleanup`.',
+      'Fix it in place, unlike the old `docs/cosign.md`/`docs/tools.md` references.',
+      '#17713 section 3 deleted',
+      '`api/v1`, `api/v1beta1`, and the generated clients.',
+      'It also deleted both escape-hatch registration sites (`pkg/webhooks/legacy_hatch.go`, registered from the server).',
+      'Status writers lived in `pkg/controllers/cleanup/legacy_status.go` and `pkg/utils/yaml`.',
+      'They were deleted with the engine and `api/v2` (#1) and no longer exist here.',
+    ].join('\n');
+    const read = notInCheckoutReader(text);
+    const gone: Array<[number, string]> = [
+      [1, 'pkg/utils/yaml'], [2, 'pkg/cosign'], [2, 'pkg/notary'], [3, 'jobs/run_workflow.py'], [4, 'pkg/background/generate'],
+      [5, 'pkg/autogen'], [6, 'lib/mcpcat.ts'], [7, 'pkg/controllers/cleanup'], [8, 'docs/cosign.md'], [8, 'docs/tools.md'],
+      [10, 'api/v1'], [10, 'api/v1beta1'], [11, 'pkg/webhooks/legacy_hatch.go'],
+      // Said once, it holds for every mention in the file and for what was under it.
+      [12, 'pkg/controllers/cleanup/legacy_status.go'], [12, 'pkg/utils/yaml'], [13, 'api/v2'],
+    ];
+    for (const [line, ref] of gone) expect(read(line, ref)?.reason, `${line} ${ref}`).toBe('stated-absent');
+  });
+
+  it('reads "there is no" and "has no" only when the clause ends at the path', () => {
+    const text = [
+      'There is no `pkg/background/dpol` and no reference to it anywhere.',
+      'It has no `pkg/cel/compiler` and no `pkg/cel/validate.go`.',
+      'The index has no `docs/review-rules.md` entry yet.',
+      'Check that `docs/x.md` has no broken links.',
+      'There is no reason to skip `docs/y.md`.',
+    ].join('\n');
+    const read = notInCheckoutReader(text);
+    expect(read(1, 'pkg/background/dpol')?.reason).toBe('stated-absent');
+    expect(read(2, 'pkg/cel/compiler')?.reason).toBe('stated-absent');
+    expect(read(2, 'pkg/cel/validate.go')?.reason).toBe('stated-absent');
+    expect(read(3, 'docs/review-rules.md')).toBeUndefined();
+    expect(read(4, 'docs/x.md')).toBeUndefined();
+    expect(read(5, 'docs/y.md')).toBeUndefined();
+  });
+
+  it('keeps a path a past sentence still places here', () => {
+    const text = [
+      'The section was removed from `docs/handlers.md` in the rewrite.',
+      'We deleted the flag that `docs/flags.md` described.',
+      'The guide at `docs/guide.md` is no longer current.',
+      '`docs/setup.md` is going away next year.',
+      'Delete `docs/draft.md` and its index entry in `docs/index.md`.',
+      'The oldest entries are in `docs/history.md`.',
+    ].join('\n');
+    const read = notInCheckoutReader(text);
+    for (const [line, ref] of [[1, 'docs/handlers.md'], [2, 'docs/flags.md'], [3, 'docs/guide.md'], [4, 'docs/setup.md'], [5, 'docs/index.md'], [6, 'docs/history.md']] as const) {
+      expect(read(line, ref), `${line} ${ref}`).toBeUndefined();
+    }
+  });
+
+  it('reads the column of a table whose header says it lists what is gone', () => {
+    const text = [
+      '| Former script | Go equivalent |',
+      '|---------------|---------------|',
+      '| `weather.sh` | `svc/weather.go` |',
+      '| `clipboard_check.sh`, `clipboard_insert.sh` | `svc/clipboard.go` \\| IPC |',
+      '',
+      '| Script | Old name |',
+      '|---|---|',
+      '| `tools/run.sh` | `tools/go.sh` |',
+      '',
+      '| Former script | Go equivalent |',
+      '| `no-delimiter.sh` | x |',
+      '',
+      '```',
+      '| Old path | New path |',
+      '|---|---|',
+      '| `fenced/old.sh` | x |',
+      '```',
+    ].join('\n');
+    const read = notInCheckoutReader(text);
+    expect(read(3, 'weather.sh')?.reason).toBe('stated-absent');
+    expect(read(4, 'clipboard_check.sh')?.reason).toBe('stated-absent');
+    expect(read(4, 'clipboard_insert.sh')?.reason).toBe('stated-absent');
+    // The other column names where each went: still a reference.
+    expect(read(3, 'svc/weather.go')).toBeUndefined();
+    expect(read(4, 'svc/clipboard.go')).toBeUndefined();
+    expect(read(8, 'tools/go.sh')?.reason).toBe('stated-absent');
+    expect(read(8, 'tools/run.sh')).toBeUndefined();
+    expect(read(11, 'no-delimiter.sh')).toBeUndefined();
+    expect(read(16, 'fenced/old.sh')).toBeUndefined();
+  });
+
+  it('reads a recipe step that makes something in a file, but not a directory, a source or a prohibition', () => {
+    const text = [
+      '1. Create handler in `src/newCommand.ts`',
+      '2. Create test `__tests__/my_rule.spec.ts`:',
+      '3. Create a route in `src/routes/`.',
+      '4. Create the page from `docs/page-template.md`.',
+      '5. Do not create helpers in `src/shared/helpers.ts`.',
+      '6. Import the handler in `src/index.ts`.',
+    ].join('\n');
+    const read = notInCheckoutReader(text);
+    expect(read(1, 'src/newCommand.ts')?.reason).toBe('to-be-created');
+    expect(read(2, '__tests__/my_rule.spec.ts')?.reason).toBe('to-be-created');
+    expect(read(3, 'src/routes/')).toBeUndefined();
+    expect(read(4, 'docs/page-template.md')).toBeUndefined();
+    expect(read(5, 'src/shared/helpers.ts')).toBeUndefined();
+    expect(read(6, 'src/index.ts')).toBeUndefined();
+  });
+
+  it('reads the object of a verb that only makes, and a counted list of written files', () => {
+    const text = [
+      'Plugin mode (generates `formkitPlugin.mjs`) is the default.',
+      'The train run persists `feature_columns.json` next to `model.pkl`.',
+      '`--output NAME` writes two files: `NAME-findings.json` (the scan report) and `NAME-log.txt` (every line).',
+      'The checker reads two files: `conf/a.json` and `conf/b.json`.',
+      'The release tool updates `docs/versions.md`.',
+    ].join('\n');
+    const read = notInCheckoutReader(text);
+    expect(notInCheckoutReason(read, 1, 'formkitPlugin.mjs', nothingExists)).toBe('output');
+    expect(notInCheckoutReason(read, 2, 'feature_columns.json', nothingExists)).toBe('output');
+    expect(notInCheckoutReason(read, 3, 'NAME-findings.json', nothingExists)).toBe('output');
+    expect(notInCheckoutReason(read, 3, 'NAME-log.txt', nothingExists)).toBe('output');
+    // A list that names a committed file is a list of files a tool rewrites.
+    expect(notInCheckoutReason(read, 3, 'NAME-log.txt', (p) => p === 'NAME-findings.json')).toBeUndefined();
+    expect(read(4, 'conf/a.json')).toBeUndefined();
+    expect(read(5, 'docs/versions.md')).toBeUndefined();
+  });
+
+  it('reads a lower-case slug owned by this project only while no directory has the owner name', () => {
+    const text = [
+      '| `widgets/learn`: `ingest/ingest.py`, `.github/workflows/ingest.yml` | the site |',
+      '',
+      '| `other/learn`: `ingest/other.py` | the site |',
+      '',
+      '| `widgets/README.md`: `ingest/readme.py` | a file |',
+    ].join('\n');
+    const read = notInCheckoutReader(text, 'widgets');
+    expect(notInCheckoutReason(read, 1, 'ingest/ingest.py', nothingExists)).toBe('other-repository');
+    expect(notInCheckoutReason(read, 1, '.github/workflows/ingest.yml', nothingExists)).toBe('other-repository');
+    // `widgets/` is a directory of this checkout: `widgets/learn` is a path in it.
+    expect(notInCheckoutReason(read, 1, 'ingest/ingest.py', (p, asDir) => asDir && p === 'widgets')).toBeUndefined();
+    expect(read(3, 'ingest/other.py')).toBeUndefined();
+    expect(read(5, 'ingest/readme.py')).toBeUndefined();
   });
 
   it('reads labelled examples and imagined files as illustrations, but keeps a list with a real file', () => {
@@ -350,11 +497,85 @@ describe('fixture-non-checkout-refs and its clean twin (#436)', () => {
         'docs/tooling-notes.md',
         'pipelines/missing_runner.py',
         'pipelines/runner.py',
+        // Near misses of the fresh3 / fresh5 round.
+        'docs/old-guide.md',
+        'docs/handlers.md',
+        'docs/review-rules.md',
+        'docs/page-template.md',
+        'conf/a.json',
+        'conf/b.json',
+        'backend/data/pipelines/absent_runner.py/pyi',
+        'pages/[slug]/detail.txt',
+        'references/absent-flags.md',
+        'ingest/ingest.py',
+        'tools/weather.sh',
+        'flag-catalog/absent-naming.md',
+        'references/absent-reserved.md',
+        '@docs/absent-overview.md',
       ]),
     );
   });
 
-  it('reports nothing for output, other-repository, installed, archive, run-time, config-location, to-be-created, stated-absent, illustrative, probed and fallback-chain paths', async () => {
+  it('reports nothing for output, other-repository, installed, archive, run-time, config-location, to-be-created, stated-absent, illustrative, probed and fallback-chain paths, placeholders, and paths another skill or a named owner holds', async () => {
     expect(deadRefs((await scan({ repoPath: CLEAN })).issues as Issue[])).toEqual([]);
+  });
+});
+
+describe('placeholders, addresses and owners (#436)', () => {
+  it('reads a metasyntactic directory and a run of N as a template, but not real names', () => {
+    expect(hasTemplateSegment('foo/__init__.py')).toBe(true);
+    expect(hasTemplateSegment('src/baz/AGENTS.md')).toBe(true);
+    expect(hasTemplateSegment('evals_report_trial_NNN.json')).toBe(true);
+    expect(hasTemplateSegment('bar/status.ts')).toBe(false);
+    expect(hasTemplateSegment('food/menu.py')).toBe(false);
+    expect(hasTemplateSegment('docs/NNN.md')).toBe(false);
+    expect(hasTemplateSegment('docs/CNN-notes.md')).toBe(false);
+  });
+
+  it('reads a bracketed name in a segment', () => {
+    expect(hasBracketPlaceholder('src/inputs/[name].ts')).toBe(true);
+    expect(hasBracketPlaceholder('__tests__/[feature].spec.ts')).toBe(true);
+    expect(hasBracketPlaceholder('pages/[slug]/detail.txt')).toBe(true);
+    expect(hasBracketPlaceholder('src/inputs/name.ts')).toBe(false);
+    expect(hasBracketPlaceholder('docs/[1].md')).toBe(false);
+    expect(hasBracketPlaceholder('docs/a[b/c].md')).toBe(false);
+  });
+
+  it('reads the address of a reusable workflow', () => {
+    expect(reusableWorkflowAddress('acme/tools/.github/workflows/release.yml')).toEqual({ repo: 'tools', path: '.github/workflows/release.yml' });
+    expect(reusableWorkflowAddress('acme/tools/.github/workflows/release.yaml@v2')?.path).toBe('.github/workflows/release.yaml');
+    expect(reusableWorkflowAddress('.github/workflows/release.yml')).toBeUndefined();
+    expect(reusableWorkflowAddress('acme/tools/docs/release.yml')).toBeUndefined();
+    expect(reusableWorkflowAddress('a/b/c/.github/workflows/release.yml')).toBeUndefined();
+  });
+
+  it('offers what the text named before "its" or "their", nearest first, within the paragraph', () => {
+    const lines = [
+      'Read [the placement skill](../skills/placing/SKILL.md) when you decide.',
+      'Its `scripts/split.py` is the report.',
+      '',
+      'Load the `depot-ci` skill.',
+      'See `docs/a.md` and its `references/x.md` workflow, or [the site](https://example.com/x).',
+      '',
+      'An unrelated paragraph names `docs/b.md`.',
+      '',
+      'Then `scripts/split.py` runs on its own; exits `0`.',
+    ];
+    expect(possessiveOwners(lines, 2, 'scripts/split.py')).toEqual(['../skills/placing/SKILL.md']);
+    expect(possessiveOwners(lines, 5, 'references/x.md')).toEqual(['docs/a.md', 'depot-ci']);
+    // No possessive before the path: nothing is offered.
+    expect(possessiveOwners(lines, 9, 'scripts/split.py')).toEqual([]);
+    expect(possessiveOwners(lines, 7, 'docs/b.md')).toEqual([]);
+    expect(possessiveOwners(['its `a.md` '.repeat(2000)], 1, 'a.md')).toEqual([]);
+  });
+
+  it('does not read link syntax inside a code span as a link', () => {
+    const refs = extractFileRefs(
+      ['A `![alt](./shots/file.png)` reference is rewritten.', 'Write `[locks](./docs/locks.md#x)`; see [the guide](docs/guide.md) and [`docs/b.md`](docs/b.md).'].join('\n'),
+    );
+    expect(refs).toEqual([
+      { ref: 'docs/guide.md', line: 2 },
+      { ref: 'docs/b.md', line: 2 },
+    ]);
   });
 });

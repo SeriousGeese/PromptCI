@@ -14,6 +14,40 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Fewer broken-reference findings for paths the text says are gone, placeholders, and paths
+  another skill or a named owner holds (#436).** "Broken file reference" and "Skill references a
+  bundled file that does not exist" no longer report:
+  - a path the text says is gone: "`pkg/utils/yaml` no longer exists", "`run_workflow.py` and the
+    schedules it served are gone", "the legacy `pkg/autogen` was deleted in #17710", "a deleted
+    `lib/mcpcat.ts`", "There is no `pkg/background/dpol`", the "Former script" column of a table.
+    Said once, it holds for every mention of that path in the file and for paths under it.
+    **This reverses an earlier reading:** "`docs/old-guide.md` no longer exists" used to be
+    reported as the stale mention to delete; the labelled corpus judged every such finding wrong;
+  - a file a recipe step makes something in ("Create handler in `src/newCommand.ts`"), the object
+    of "generates" / "emits" / "produces" / "persists", and a counted list of files a tool writes
+    ("writes two files: `NAME-findings.json` (...) and `NAME-log.txt`");
+  - placeholders: a bracketed name (`src/inputs/[name].ts`) in a repository where no file is named
+    with brackets, a metasyntactic directory (`foo/__init__.py`), a run of `N` for digits
+    (`report_trial_NNN.json`);
+  - a path that runs through a file the repository has (`LMFit/lmmin.h/cpp` for `lmmin.h` and
+    `lmmin.cpp`);
+  - a path after "its" that the thing just named holds ("Read [the placement skill](...). Its
+    `scripts/split.py` ..."), and in a skill a path written with another skill's name first
+    (`other-skill/reference.md`) or as an `@` file mention, when the file is there;
+  - GitHub's reusable-workflow address (`owner/repo/.github/workflows/x.yml`) for a workflow this
+    repository has or that belongs to another repository, link syntax inside a code span
+    ("a `![alt](./file.png)` reference"), and a path beside a slug whose owner is the project's own
+    name in lower case (`netdata/learn`).
+
+  Both checks stay unscored hints. Finding ids do not change; a baseline may list findings that
+  are no longer reported.
+
+- **A very deep path in a code span no longer stalls a scan (#436).** The `.gitignore` lookup was
+  cubic in a path's depth and the sentence splitter behind command checks backtracked on a long
+  run with no sentence end: a code span of 2,000 `a/` segments took over 100 seconds to scan. Both
+  are linear now and give the same answers; a path longer than 4,096 characters is not looked up
+  in ignore rules at all.
+
 - **Conflict hints: seven phrasings now reported, three over-reports gone (#443).** All of these
   findings stay unscored hints, at warning at most. Their ids are new; no existing finding changes
   id.
