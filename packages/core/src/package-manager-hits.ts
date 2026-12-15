@@ -211,14 +211,14 @@ function lineDirectory(
 
 /**
  * A command that creates a new project from a template: `npm create octane my-app`,
- * `yarn create vite`, `npm init astro`, `npx create-next-app`, `pnpm dlx degit user/repo app`.
+ * `yarn create vite`, `npm init astro`, `npx create-next-app`, `pnpm dlx degit user/repo app`, a bare `degit user/repo app`.
  * The commands after it, once a `cd` moves into the new directory, run in the reader's own new
  * project, not in this repository (octanejs/octane's README: `npm create octane my-app`,
  * `cd my-app`, `npm run dev`). A bare `npm init` (or `npm init -y`) makes a package.json where it
  * stands and is no scaffold.
  */
 const SCAFFOLD_RE =
-  /(?:^|[\s`(;&|])(?:(?:npm|pnpm|yarn|bun)\s+create\s+[^\s`;&|]|npm\s+init\s+(?!-)[^\s`;&|]|(?:npx|pnpx|bunx|pnpm\s+dlx|yarn\s+dlx|npm\s+exec)\s+(?:-\S*\s+)*(?:create-[\w.-]+|@[\w.-]+\/create(?:-[\w.-]+)?|degit|tiged|giget)\b)/;
+  /(?:^|[\s`(;&|])(?:(?:npm|pnpm|yarn|bun)\s+create\s+[^\s`;&|]|npm\s+init\s+(?!-)[^\s`;&|]|(?:degit|tiged|giget)\s+[^\s`;&|-]|(?:npx|pnpx|bunx|pnpm\s+dlx|yarn\s+dlx|npm\s+exec)\s+(?:-\S*\s+)*(?:create-[\w.-]+|@[\w.-]+\/create(?:-[\w.-]+)?|degit|tiged|giget)\b)/;
 
 /**
  * The first line of each fenced block (by the line of its opening fence) that holds a scaffold

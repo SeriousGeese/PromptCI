@@ -52,6 +52,9 @@ describe('commands in a project the reader scaffolds (pcic-3a6a)', () => {
       'npx --yes @acme/create app',
       'pnpm dlx degit user/template app',
       'bunx giget gh:user/template app',
+      'degit user/template app',
+      'tiged user/template app',
+      'giget gh:user/template app',
     ]) {
       expect(hits(`${scaffold} && cd app && npm install`), scaffold).toEqual([]);
       expect(hits(`\`\`\`bash\n${scaffold}\ncd app\nnpm run dev\n\`\`\``), scaffold).toEqual([]);
