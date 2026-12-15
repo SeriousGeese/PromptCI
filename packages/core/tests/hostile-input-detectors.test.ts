@@ -28,7 +28,7 @@ import { headingChain, lineStructure, nearestHeading } from '../src/command-cont
 import { htmlCommentLines, htmlCommentRanges, inRanges } from '../src/sample-text.js';
 import { firstMatch, matchEvidence } from '../src/evidence.js';
 import { INSPECT_REPORTS_FIRST_PARTS, INSPECT_REPORTS_FIRST_RE, READ_REPORTS_FIRST_PARTS, READ_REPORTS_FIRST_RE } from '../src/security-pack.js';
-import { normalizeSection } from '../src/duplicates.js';
+import { linkTargets, normalizeSection } from '../src/duplicates.js';
 import { normalizeParagraph } from '../src/within-section-dedup.js';
 import { makeTempRepo, writeFile } from './ai-config-helpers.js';
 
@@ -73,6 +73,16 @@ const distinct = (make: (i: number) => string) => {
   let text = '';
   for (let i = 0; text.length < SIZE; i++) text += make(i);
   return text;
+};
+
+/**
+ * Two sections that follow one another under different headings, alike in their words and each
+ * ending in one long line of `unit`: the shape the duplicate check reads for link targets (#440).
+ */
+const neighbours = (unit: string) => {
+  const words = (last: string) => 'Build the image from a green main build, tag it with the release version and push it to the ' + last + ' registry. ';
+  const tail = unit.repeat(Math.ceil(SIZE / 2 / unit.length)).slice(0, SIZE / 2);
+  return '# Guide\n\n## Server image\n\n' + words('server') + tail + '\n\n## Worker image\n\n' + words('worker') + tail + '\n';
 };
 
 /** Hostile instruction files: each shape made at least one detector of core 0.4.10 superlinear. */
@@ -133,6 +143,12 @@ const HOSTILE_FILES: Array<[label: string, content: string]> = [
   ['one fence of chained "cd a/b && pnpm run sN"', FENCE + 'bash\n' + manyLines((i) => 'cd a/b && pnpm run s' + i) + FENCE + '\n'],
   ['table rows of commands', manyLines((i) => '| ' + BT + 'npm run x' + i + BT + ' | y |')],
   ['<details> blocks of commands', manyLines((i) => (i % 3 === 0 ? '<details>' : BT + 'pnpm run s' + i + BT))],
+  // #440: two similar sections side by side are asked whether they link to the same places, so
+  // each one's whole body is read for link targets. Unclosed links made that quadratic.
+  ['two neighbouring sections of "](!" with no ")"', neighbours('](!')],
+  ['two neighbouring sections of "](!<tab>" with no ")"', neighbours('](!\t')],
+  ['two neighbouring sections of "](<" with no ")"', neighbours('](<')],
+  ['two neighbouring sections of "](a " with no ")"', neighbours('](a ')],
 ];
 
 describe('every detector on hostile instruction files', () => {
@@ -309,6 +325,42 @@ describe('the linear readers give what the regexes they replace gave', () => {
         target: m[1],
       }));
       expect(nestedMarkdownLinks(text), JSON.stringify(text)).toEqual(expected);
+    }
+  });
+
+  it('link targets: inline link destinations and bare URLs', () => {
+    // The pattern duplicates.ts read link targets with before #440's review (js/polynomial-redos).
+    const regex = /\]\(\s*<?([^)\s>]+)(?:>|\s[^)]*)?\)|\bhttps?:\/\/[^\s)>\]]+/g;
+    const pool = [...LINK_POOL, '<', '>', '](<', '>)', 'http://', 'https://', 'http', 's', '/', 'b.md', '_', '"t"', '\u2028', '\u00a0'];
+    const next = generator(0x44d7);
+    for (let n = 0; n < RUNS * 5; n++) {
+      const text = randomText(pool, 14, next);
+      const expected = [...text.matchAll(regex)].map((m) => m[1] ?? m[0]);
+      expect(linkTargets(text), JSON.stringify(text)).toEqual(expected);
+    }
+  });
+
+  it('link targets as written in instruction files', () => {
+    expect(linkTargets('See [the guide](docs/guide.md) and [setup](<docs/set up.md>), or https://example.com/a?b=1.')).toEqual([
+      'docs/guide.md',
+      'docs/set',
+      'https://example.com/a?b=1.',
+    ]);
+    expect(linkTargets('[a]( ./a.md "Title") [b](<b.md>) (https://example.com/x) xhttp://no.example')).toEqual([
+      './a.md',
+      'b.md',
+      'https://example.com/x',
+    ]);
+  });
+
+  it('link targets on one long line of unclosed links', () => {
+    for (const unit of ['](!', '](!\t', '](<', '](a ', '](a>', '](', '] (', 'http://', 'https://a ', '](http://a ']) {
+      const text = oneLine(unit).repeat(4);
+      const started = performance.now();
+      const found = linkTargets(text);
+      expect(performance.now() - started, JSON.stringify(unit)).toBeLessThan(DETECTOR_BUDGET_MS);
+      // Nothing closes a link, so only bare URLs are found.
+      expect(found.every((target) => target.startsWith('http')), JSON.stringify(unit)).toBe(true);
     }
   });
 

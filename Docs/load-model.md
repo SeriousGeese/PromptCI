@@ -100,7 +100,7 @@ still resolves.
 
 | Check | Pairs reported when | Owner |
 | --- | --- | --- |
-| duplicates (cross-file sections, mirrors) | every pair, with the cost worded by `coLoaded` (#270), except a similar (not identical) section of two files that are `scopedApart` when each copy names its own directory (#440, see Migrating step 2) | #410, #440 |
+| duplicates (cross-file sections, mirrors) | every pair, with the cost worded by `coLoaded` (#270), except a similar (not identical) section of two files that are `scopedApart` when each copy names its own directory or the two have no statement in common, and a parent section that names the child file it is similar to (#440, see Migrating step 2) | #410, #440 |
 | per-file behaviour / missing critical guidance | judged on the context at the file's own directory, for the agent the file is for | #410 |
 | missing practices (repo level) | per agent, on that agent's files (already: `coverageGroups`) | #410 |
 | context size | per context (already: `largestContext`, Codex chain) | #410 |
@@ -343,9 +343,10 @@ meaning changes, because labels and users' baselines match on ids.
 
    A path is two or more `/`-separated segments, with an optional leading `./` or `/`, read as
    repository-relative. A path with a `..` segment is not counted: it says where something is
-   from where the reader stands, not which directory the text is about. A directory's bare
-   name is not counted either. That variant was measured: it kept the n8n finding, because
-   the word `agents` in "AGENTS.md" read as naming the sibling `agents/` directory.
+   from where the reader stands, not which directory the text is about. In this first round a
+   directory's bare name was not counted either. That variant was measured: it kept the n8n
+   finding, because the word `agents` in "AGENTS.md" read as naming the sibling `agents/`
+   directory. The second round below counts names in a way that does not.
 
    Mirror groups are found before this scoping and are unchanged. In-file duplicates are
    `same-file` and do not change. Measured with `pnpm bench:precision --offline`, duplicate
@@ -369,6 +370,88 @@ meaning changes, because labels and users' baselines match on ids.
    unseen for this rule family; no fresh4 label or finding was read. What that leaves open:
    the fresh4 findings the #522 rule removes are sibling-directory overlaps that name no
    directory, and nothing on the train sets tells them from the mastra and posthog right ones.
+
+   **Second round (#440, with fresh5).** fresh5 is a train set of ten monorepos chosen for
+   directory-scoped files in side-by-side directories
+   ([selection](../benchmarks/precision/selection/fresh5.md)). It has nine duplicate findings,
+   three right and six wrong. The wrong ones, by shape, with what was found on the other train
+   sets once the shape had a name:
+
+   | Shape | fresh5 | Also wrong on train | Right findings of the same kind |
+   | --- | --- | --- | --- |
+   | Sections side by side in one file, one per case | formkit `Adding a New Error Code` / `Adding a New Warning Code` | n8n `Linear` / `Notion`, ai `Generating Text` / `Streaming Text`, zed `Settings File Locations` / `Keymap File Locations` | none side by side: every right in-file repeat has other sections between the two (zed's two concatenated guides, airflow's `Quality Standards` at lines 17 and 375) |
+   | One template per sibling package, the package named by name, paths written from the file | substrate `apivalidation` (`ateapi` / `atelet`), formkit `Architecture` (React / Vue) | none left after #581 | posthog `Test conventions` and mastra `MUST DO EVERY SINGLE TIME` name no directory |
+   | One outline in two sibling files, different facts under it | formkit `Integration Points` | none | every right sibling finding has a line in common (posthog's mock-traits line, mastra's skill list, airflow's swapped-name mirrors) |
+   | A root summary that names the child file | kyverno `API Design Rules` beside `api/AGENTS.md` | none | tutti's parent and child restate four rules and neither names the other's file |
+
+   The sixth wrong finding, founderos `Desktop` / `Desktop Window`, is an unscored
+   `Overlapping section headings` hint for two consecutive sections. It is still reported:
+   see the variants below.
+
+   Four rules, each for similar text only (the same text is always reported), each an edge
+   left out before clusters are formed, as in the first round:
+   - **Side by side.** Two sections of one file, consecutive, at one heading level, under
+     different headings. Pairs are joined into runs, so the first and third of three recipes
+     are left out too. Two neighbours are still reported when their words are the same once
+     links are removed, or when both link to exactly the same places: those are #372's cases
+     of a copy with a link swapped and of two pointers to one page. Sections are split at
+     heading levels 1 to 3, so that is what "consecutive" counts.
+   - **Named by name.** `isPerDirectoryTemplate` now also takes a word for a directory: a
+     segment of the file's directory path that the other file's path does not have, of three or
+     more characters, as a whole word in any letter case (`agents.md` is one word, so it is not
+     the name `agents`). If both sections name their own side by path, as in the first round,
+     names are not asked at all: that keeps the n8n finding out, where a third file says "cli"
+     for a link to another package's file. Otherwise each section must name its own directory
+     by path or by name, and neither may name the other's by either.
+   - **No statement in common.** For two files that are `scopedApart` and in no mirror group
+     together: the sections share no line and no sentence. Lines are the body's lines;
+     sentences are taken per paragraph or list item, so a paragraph wrapped at another column
+     still matches. A piece of fewer than three words, or ending in a colon, is a label and does
+     not count. No agent loads both files, so a duplicate could only harm by drifting, and with
+     nothing said twice there is nothing to drift.
+   - **Pointer to the file below.** One section is in a file whose directory is above the
+     other file's, and names that file by path (repository-relative, or relative to its own
+     directory). Not applied within a mirror group.
+
+   Measured with `pnpm bench:precision --offline`, duplicate findings, scored (all in brackets):
+
+   | Set | Before | After |
+   | --- | --- | --- |
+   | audit | 1/1 (2/5) | 1/1 (2/5) |
+   | heldout | 2/4 (3/6) | 2/3 (3/5) |
+   | fresh | 13/15 (22/27) | 13/13 (22/25) |
+   | fresh2 | 1/1 (1/4) | 1/1 (1/4) |
+   | fresh3 | 5/7 (10/16) | 5/7 (10/16) |
+   | fresh5 | 3/8 (3/9) | 3/3 (3/4) |
+   | train total | 25/36 (41/67) | 25/28 (41/59) |
+   | fresh4 (holdout) | 37/44 (38/47) | 37/40 (38/43) |
+
+   On train eight wrong findings go, all scored, no right one, and no finding changes id. On fresh4 five off-topic findings go, no right one, and one finding is
+   reported under a new id (a section shared by three or more files that lost a member), so it
+   is unlabelled and counts against the 37/40 until it is labelled. That meets #440's bar: no
+   right train duplicate removed, holdout precision up from 84% to 93% scored.
+
+   What was measured on fresh4 in this round, in order, totals only: (1) side by side, named by
+   name and pointer together: unchanged, 37/44 (38/47); (2) those plus no statement in common:
+   37/40 (38/43); (3) the same after the definition of a statement changed from ten characters
+   to three words and sentences were split per paragraph: 37/40 (38/43); (4) the build that
+   landed, 37/40 (38/43): the side-by-side rule no longer applied to the heading hints, and
+   kept #372's two cases. Variants 1 to 3 also dropped the `Overlapping section headings` hint
+   for two consecutive sections, which removed three wrong hints on train (founderos `Desktop`
+   / `Desktop Window`, zed `Must Not` / `Must`, fastmcp `Documentation` / `Documentation
+   Guidelines`) and no right one. It was taken out because that check's own must-report
+   fixture, `fixture-heuristic-hints`, is exactly two consecutive sections: whether the hint
+   should stay for neighbours is a separate decision.
+   So the holdout moved on the no-statement-in-common rule alone. That rule was written from
+   one train finding (formkit `Integration Points`) before fresh4 was measured with it, and its
+   fresh4 result equals the #522 replay's without the two fresh3 losses. With the three
+   variants of the first round, fresh4's duplicate totals have now been read seven times for
+   this rule family; no fresh4 label or finding was read. A fresh holdout set would be a cleaner test.
+
+   Still wrong on train after this round: airflow's licence comment and table of contents
+   shared by a parent and child file, posthog's five pointer stubs in one file (not all
+   consecutive), mastra's `document` / `make-moves` command mirror, and the same-heading and
+   prefix-heading hints.
 3. **Context size**. Done without a code change: the totals are per context, and the per-file
    size findings already decide whether a file is loaded through `agentLoadedFiles` (a link
    stub read as its target is sized as the text it carries, since #421). The boundary test below
