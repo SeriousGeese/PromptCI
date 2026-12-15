@@ -75,6 +75,24 @@
  *    from `/tmp/mcp-ext-apps/src/`:", then rows of `src/app.ts`, `src/styles.ts`): the rows
  *    list that directory's files, as of a repository the text clones there.
  *
+ * A round on the fresh3 and fresh5 train sets (#436) added, largest first:
+ *
+ *  - `stated-absent` also covers a path the text says is gone ("`pkg/utils/yaml` no longer
+ *    exists", "`run_workflow.py` and the schedules it served are gone", "the legacy
+ *    `pkg/autogen` was deleted in #17710", "a deleted `lib/mcpcat.ts`", "There is no
+ *    `pkg/background/dpol`", "#17713 deleted `api/v1`"). The sentence is a note about the
+ *    past, and it is true: nothing in it sends the reader to the path. What the file says once
+ *    holds for every mention of that path in the file and for paths under a directory it calls
+ *    gone. The same goes for a table column headed "Former script", "Old path", "Removed".
+ *  - `to-be-created` also covers a recipe step that makes something in a file ("Create handler
+ *    in `src/newCommand.ts`", "Create test `__tests__/my_rule.spec.ts`:").
+ *  - `output` also covers the object of a verb that only ever makes ("generates
+ *    `formkitPlugin.mjs`", "persists `feature_columns.json` next to `model.pkl`") and a counted
+ *    list of files a tool writes ("writes two files: `NAME-findings.json` (...) and
+ *    `NAME-log.txt`").
+ *  - `other-repository` also covers a slug whose owner is this project's own name in lower
+ *    case (`netdata/learn` in netdata), when the checkout has no directory of that name.
+ *
  * Every reading is narrow and some carry a condition the caller checks against
  * the repository: an output list holds only when none of the other paths in it
  * exists (a list of committed files a release tool rewrites is still read as
@@ -160,12 +178,32 @@ const DESTINATION_GAP_RE = /^[^.;:!?`]{0,80}\s(?:to|into)\s+(?:(?:the|a|an|its|t
 const OUTPUT_PARTICIPLE_RE =
   /\b(?:written|saved|dumped|emitted|output|bundled|compiled|transpiled|packaged)\s+(?:to|into|as)\s+(?:(?:the|a|an|one)\s+)?(?:(?:single|minified|bundled|compiled|generated)\s+)?$/i;
 
+/**
+ * "generates `formkitPlugin.mjs`", "persists `feature_columns.json` next to `model.pkl`": verbs
+ * that only make a file, so their object needs no destination ("writes `x`" does: see above).
+ */
+const MAKES_OBJECT_RE = /\b(?:generates|emits|produces|persists)\s+(?:(?:the|a|an|its|their)\s+)?$/i;
+
+/** "writes two files: `a` (the report) and `b`": a counted list of what a tool writes. */
+const OUTPUT_COUNT_RE =
+  /\b(?:writes|creates|produces|generates|emits|outputs|saves)\s+(?:two|three|four|five|six|several|\d{1,2})\s+(?:[\w-]{1,30}\s+)?files?\s*:\s*$/i;
+
 /** Verbs that ask the reader to make a file. "Add" and "write" also take an existing file, so they are not here. */
 const CREATION_VERBS: ReadonlySet<string> = new Set(['create', 'scaffold', 'generate']);
 
 /** "Create `x`", "create a new `x`", "create a file named `x`": the span is what the verb makes. */
 const CREATION_OBJECT_RE =
   /\b(create|scaffold|generate)\s+(?:(?:a|an|the|new|your)\s+){0,2}(?:(?:file|directory|folder)\s+(?:named|called|at)\s+)?$/i;
+
+/**
+ * "Create handler in `src/newCommand.ts`", "Create test `__tests__/my_rule.spec.ts`": a recipe
+ * step that makes something in a file. Read only for a file (never a directory, which a step
+ * fills): a file cannot hold the new thing unless the step makes the file too, or it is there.
+ */
+const CREATION_PLACE_RE =
+  /\b(create|scaffold|generate)\s+(?:(?:a|an|the|new|your)\s+){0,2}(?:(?!(?:from|with|using|for|to|of|by|per|like|via|after|before|and|or)\b)[\w-]{1,40}\s+){0,2}(?:(?:in|at|as|under)\s+)?$/i;
+/** A file name with an extension, not a directory. */
+const FILE_SPAN_RE = /[^/]\.[A-Za-z0-9]{1,12}$/;
 
 /** "Do not create flat provider files such as `x`": the span names what not to make. */
 const CREATION_INSTANCE_RE = /\b(create|scaffold|generate)\s[^.;:!?`]{0,80}\s(?:such\s+as|like|named|called)\s+$/i;
@@ -177,6 +215,41 @@ const CREATION_INSTANCE_RE = /\b(create|scaffold|generate)\s[^.;:!?`]{0,80}\s(?:
  */
 const STATED_ABSENT_RE =
   /^\s*(?:\(\s*)?(?:(?:which|that|it)\s+)?(?:(?:does\s+not|doesn['’]t|do\s+not|don['’]t)\s+exist\b|would\s+(?:point\s+(?:at|to)\s+nothing|not\s+(?:exist|resolve))\b)/i;
+
+/**
+ * After a span list, the text says the path is gone: "no longer exists", "(which) no longer
+ * exist", "is gone", "and the schedules it served are gone", "itself (its only caller) was
+ * deleted in #1". A note about the past: nothing in it sends the reader to the path. Read on at
+ * most 120 characters, and every gap is bounded.
+ */
+const STATED_GONE_AFTER_RE =
+  /^\s*(?:itself\s+)?(?:\([^()]{0,100}\)\s*)?(?:,?\s*(?:which|that|and)\s+)?(?:no\s+longer\s+exists?\b|(?:and\s+[^.;:!?]{0,80}?\s)?(?:is|are)\s+(?:now\s+|long\s+)?gone\b|(?:was|were|has\s+been|have\s+been|had\s+been|got)\s+(?:since\s+|now\s+|already\s+)?(?:deleted|removed|retired)\b)/i;
+
+/**
+ * Before a span list: "a deleted `x`", "the now-deleted `x`", "the old `x`"; and the object of a
+ * past deletion, "#17713 deleted `x`", "deleted both registration sites (`x`". The object gap
+ * holds no preposition, so "removed the handler from `src/x.ts`" still names a file that is there.
+ */
+const STATED_GONE_BEFORE_RE =
+  /(?:\b(?:a|an|the|its|their)\s+(?:(?:now|since|long|already)[-\s])?(?:deleted|removed|retired|former|old)|\b(?:deleted|removed|retired)\s+(?:(?!(?:from|in|of|to|by|with|at|for|on|under|into|that|which|when|if)\b)[\w-]{1,40}\s+){0,6}\(?)\s*$/i;
+
+/**
+ * "There is no `x`", "It has no `x` and no `y`.": the span right after "no", and the clause ends
+ * there or goes on with another "and no". "`a.md` has no `b.md` section" and "check that
+ * `docs/x.md` has no broken links" still read the span as a reference.
+ */
+const STATED_NONE_BEFORE_RE = /\b(?:there\s+(?:is|are|was|were)|there['’]s|has|have|had|and|or)\s+no\s+$/i;
+const STATED_NONE_AFTER_RE =
+  /^\s*(?:$|[.,;:!?)]|(?:and|or|nor)\s+no\b|(?:files?|director(?:y|ies)|folders?|packages?|yet|any\s?more|here|there|at\s+all)\b)/i;
+
+/** A table header cell that says its column lists what is gone: "Former script", "Old path", "Removed". */
+const FORMER_COLUMN_RE = /^(?:former(?:ly)?|old|removed|deleted|previous(?:ly)?|retired)\b/i;
+/** The longest path, and the most parent directories of it, looked up among the paths said to be gone. */
+const MAX_GONE_PATH_CHARS = 1024;
+const MAX_GONE_LEVELS = 32;
+/** Rows of one table read for a "former" column, and the longest row read. */
+const MAX_FORMER_TABLE_ROWS = 500;
+const MAX_TABLE_ROW_CHARS = 4000;
 
 /** A leading "Example:" / "Examples:" label: the sentence shows the form of a path. */
 const EXAMPLE_LABEL_RE = /^examples?$/i;
@@ -256,8 +329,8 @@ const GENERIC_REPO_WORDS: ReadonlySet<string> = new Set([
   'each', 'every', 'any', 'private', 'public', 'own', 'single', 'one',
 ]);
 
-/** Spans of one list: "`a`, `b`, and `c`", "`a` and\n`b`", "`a` + `b`". */
-const LIST_GLUE_RE = /^\s*(?:,\s*(?:(?:and|or)\s+)?|(?:and|or|\+|&)\s+)$/i;
+/** Spans of one list: "`a`, `b`, and `c`", "`a` and\n`b`", "`a` + `b`", "`a`/`b`". */
+const LIST_GLUE_RE = /^\s*(?:,\s*(?:(?:and|or)\s+)?|(?:and|or|\+|&)\s+|\/\s*)$/i;
 
 /** A paragraph that sends the reader to an installed copy of a package. */
 const INSTALLED_RE =
@@ -360,6 +433,12 @@ type Span = { text: string; start: number; end: number; line: number };
  */
 const REPO_SLUG_SPAN_RE = /`([A-Z][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})`/g;
 /**
+ * The same shape with a lower-case owner (`netdata/learn`). It is also the shape of any two-part
+ * path, so it is read only when the owner is this project's own name, and the reading holds only
+ * while the checkout has no directory of that name.
+ */
+const LOWER_SLUG_SPAN_RE = /`([a-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})`/g;
+/**
  * Words that make a slug a repository: on its line, in its table's header row, or in its heading.
  * An owner that is this project's own name (`PostHog/secrets` in posthog) needs none.
  */
@@ -376,22 +455,32 @@ const HEADING_RE = /^#{1,6}\s/;
  * and every line under a heading that holds one, up to the next heading. A slug for this
  * repository (by name, or written beside "this repo") does not count. Fenced blocks are skipped.
  */
-function otherRepoSlugLines(content: string, repo: string): Set<number> {
-  const out = new Set<number>();
+function otherRepoSlugLines(content: string, repo: string): Map<number, string> {
+  // Line -> the directory that must not exist for the reading to hold ('' for none).
+  const out = new Map<number, string>();
   if (!content.includes('/')) return out;
   const lines = content.split('\n');
-  const namesOther = (text: string, cue: string): boolean => {
-    if (THIS_REPO_RE.test(text)) return false;
+  const namesOther = (text: string, cue: string): string | undefined => {
+    if (THIS_REPO_RE.test(text)) return undefined;
     for (const m of text.matchAll(REPO_SLUG_SPAN_RE)) {
       const name = squash(m[2]!.replace(/\.git$/i, ''));
       if (name === '' || name === repo || FILE_NAME_RE.test(m[2]!)) continue;
-      if ((repo !== '' && squash(m[1]!) === repo) || REPO_CUE_RE.test(cue)) return true;
+      if ((repo !== '' && squash(m[1]!) === repo) || REPO_CUE_RE.test(cue)) return '';
     }
-    return false;
+    if (repo === '' || text.length > MAX_TABLE_ROW_CHARS) return undefined;
+    for (const m of text.matchAll(LOWER_SLUG_SPAN_RE)) {
+      const name = squash(m[2]!.replace(/\.git$/i, ''));
+      if (name === '' || name === repo || FILE_NAME_RE.test(m[2]!)) continue;
+      if (squash(m[1]!) === repo) return m[1]!;
+    }
+    return undefined;
+  };
+  const add = (line: number, dir: string): void => {
+    if (!out.has(line)) out.set(line, dir);
   };
   let tableHeader = '';
   let fence: string | undefined;
-  let underSlugHeading = false;
+  let underSlugHeading: string | undefined;
   for (let i = 0; i < lines.length && out.size < MAX_RECORDED; i++) {
     const text = lines[i]!.trim();
     const marker = /^(`{3,}|~{3,})/.exec(text)?.[1];
@@ -407,16 +496,17 @@ function otherRepoSlugLines(content: string, repo: string): Set<number> {
       underSlugHeading = namesOther(text, bare ? 'repo' : text);
       continue;
     }
-    if (underSlugHeading) out.add(i + 1);
+    if (underSlugHeading !== undefined) add(i + 1, underSlugHeading);
     if (!text.startsWith('|')) tableHeader = '';
     else if (tableHeader === '') tableHeader = text;
-    if (text === '' || !namesOther(text, `${text} ${tableHeader}`)) continue;
-    out.add(i + 1);
+    const named = text === '' ? undefined : namesOther(text, `${text} ${tableHeader}`);
+    if (named === undefined) continue;
+    add(i + 1, named);
     if (text.startsWith('|')) continue;
     const prev = lines[i - 1]?.trim() ?? '';
     const next = lines[i + 1]?.trim() ?? '';
-    if (prev !== '' && !prev.startsWith('|') && !HEADING_RE.test(prev)) out.add(i);
-    if (next !== '' && !next.startsWith('|') && !HEADING_RE.test(next)) out.add(i + 2);
+    if (prev !== '' && !prev.startsWith('|') && !HEADING_RE.test(prev)) add(i, named);
+    if (next !== '' && !next.startsWith('|') && !HEADING_RE.test(next)) add(i + 2, named);
   }
   return out;
 }
@@ -430,6 +520,8 @@ function buildReader(content: string, repo: string): NotInCheckoutReader {
   };
 
   const lookupFiles = new Map<string, NotInCheckout>();
+  // Paths the text says are gone: holds for every mention in the file, and for paths under them.
+  const goneFiles = new Set<string>();
 
   const lineStarts = [0];
   for (let i = content.indexOf('\n'); i !== -1; i = content.indexOf('\n', i + 1)) lineStarts.push(i + 1);
@@ -551,10 +643,28 @@ function buildReader(content: string, repo: string): NotInCheckoutReader {
         for (const s of paths) record(s.line, s.text, { reason: 'stated-absent' });
         continue;
       }
+      // Said to be gone: "no longer exists", "was deleted in #1", "There is no `x`", "the old `x`".
+      if (
+        STATED_GONE_AFTER_RE.test(after) ||
+        STATED_GONE_BEFORE_RE.test(before) ||
+        (STATED_NONE_BEFORE_RE.test(before) && STATED_NONE_AFTER_RE.test(after))
+      ) {
+        for (const s of paths) {
+          record(s.line, s.text, { reason: 'stated-absent' });
+          if (goneFiles.size < MAX_RECORDED) goneFiles.add(norm(s.text));
+        }
+        continue;
+      }
       // A rule to create the file, or not to: the directive's own verb, right before the list.
       if (rule !== undefined && CREATION_VERBS.has(rule.verb)) {
         const made = CREATION_OBJECT_RE.exec(before) ?? (rule.polarity === 'dont' ? CREATION_INSTANCE_RE.exec(before) : null);
         if (made !== null && made[1]!.toLowerCase() === rule.verb) {
+          for (const s of paths) record(s.line, s.text, { reason: 'to-be-created' });
+          continue;
+        }
+        // "Create handler in `src/newCommand.ts`": a step that makes something in a file.
+        const placed = rule.polarity === 'dont' ? null : CREATION_PLACE_RE.exec(before);
+        if (placed !== null && placed[1]!.toLowerCase() === rule.verb && paths.every((s) => FILE_SPAN_RE.test(norm(s.text)))) {
           for (const s of paths) record(s.line, s.text, { reason: 'to-be-created' });
           continue;
         }
@@ -575,9 +685,18 @@ function buildReader(content: string, repo: string): NotInCheckoutReader {
         continue;
       }
       // Output verbs: holds only when no other path in the list is a file of this checkout.
-      if (describes && isOutputObject(before)) {
+      if (describes && (isOutputObject(before) || MAKES_OBJECT_RE.test(before))) {
         for (const s of paths) {
           const siblings = paths.filter((o) => o !== s).map((o) => norm(o.text));
+          record(s.line, s.text, { reason: 'output', ...(siblings.length > 0 ? { unlessAnyExists: siblings } : {}) });
+        }
+        continue;
+      }
+      // "writes two files: `a` (the report) and `b` (the log)": every path the sentence goes on to name.
+      if (describes && OUTPUT_COUNT_RE.test(before)) {
+        const listed = spans.filter((s) => s.start >= run[0]!.start && isPathLike(s.text));
+        for (const s of listed) {
+          const siblings = listed.filter((o) => o !== s).map((o) => norm(o.text));
           record(s.line, s.text, { reason: 'output', ...(siblings.length > 0 ? { unlessAnyExists: siblings } : {}) });
         }
         continue;
@@ -602,6 +721,7 @@ function buildReader(content: string, repo: string): NotInCheckoutReader {
   const homeTwins = homeTwinLines(content);
   const externalRows = externalDirectoryRows(content);
   const slugLines = otherRepoSlugLines(content, repo);
+  const formerCells = formerColumnCells(content);
 
   return (line, ref) => {
     const n = norm(ref);
@@ -609,10 +729,24 @@ function buildReader(content: string, repo: string): NotInCheckoutReader {
     if (found) return found;
     const lookedUp = lookupFiles.get(n);
     if (lookedUp) return lookedUp;
+    // Said to be gone somewhere in this file, or under a directory that is.
+    if (goneFiles.size > 0 && n.length <= MAX_GONE_PATH_CHARS) {
+      let path = n;
+      for (let level = 0; path !== '' && level < MAX_GONE_LEVELS; level++) {
+        if (goneFiles.has(path)) return { reason: 'stated-absent' };
+        path = path.slice(0, Math.max(0, path.lastIndexOf('/')));
+      }
+    }
+    // `weather.sh` in the "Former script" column of a table.
+    if (formerCells.has(`${line}\u0000${n}`)) return { reason: 'stated-absent' };
     // `src/app.ts` in a table under "Read the documentation directly from `/tmp/mcp-ext-apps/src/`:".
     if (externalRows.has(line) && /^[A-Za-z0-9_@]/.test(n)) return { reason: 'external-directory' };
     // `src/data/tools.ts` in the table row for `PostHog/posthog.com`.
-    if (slugLines.has(line) && /^[A-Za-z0-9_@]/.test(n) && n.includes('/')) return { reason: 'other-repository' };
+    // Also `.github/workflows/ingest.yml` there: the other repository's own workflow.
+    const slugDir = slugLines.get(line);
+    if (slugDir !== undefined && /^\.?[A-Za-z0-9_@]/.test(n) && n.includes('/') && !n.startsWith('../')) {
+      return { reason: 'other-repository', ...(slugDir !== '' ? { unlessDirExists: slugDir } : {}) };
+    }
     const dir = firstSegment(n);
     if (dir !== undefined) {
       // `judge/blind-map.json` where the text writes `<runDir>/judge/...`.
@@ -716,6 +850,68 @@ function externalDirectoryRows(content: string): Set<number> {
     let row = i + 1;
     while (row < lines.length && row <= i + EXTERNAL_TABLE_GAP && lines[row]!.trim() === '') row++;
     for (let n = 0; row < lines.length && n < MAX_EXTERNAL_TABLE_ROWS && isRow(lines[row]!); row++, n++) out.add(row + 1);
+  }
+  return out;
+}
+
+/** The cells of one table row, outer pipes dropped. A pipe inside a code span or after a backslash does not split. */
+function tableCells(row: string): string[] {
+  const cells: string[] = [];
+  let cell = '';
+  let inCode = false;
+  const text = row.trim().replace(/^\|/, '').replace(/\|$/, '');
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (ch === '\\' && text[i + 1] === '|') {
+      cell += '|';
+      i++;
+    } else if (ch === '`') {
+      inCode = !inCode;
+      cell += ch;
+    } else if (ch === '|' && !inCode) {
+      cells.push(cell.trim());
+      cell = '';
+    } else cell += ch;
+  }
+  cells.push(cell.trim());
+  return cells;
+}
+
+/**
+ * `line\u0000path` for each code span in a table column whose header says the column lists what
+ * is gone ("Former script", "Old path", "Removed"): the table records where each went. Only a
+ * table with a delimiter row under its header is read; a fenced block is not.
+ */
+function formerColumnCells(content: string): Set<string> {
+  const out = new Set<string>();
+  if (!content.includes('|') || !/\b(?:former|old|removed|deleted|previous|retired)/i.test(content)) return out;
+  const lines = content.split('\n');
+  const isRow = (text: string): boolean => text.startsWith('|') && text.length <= MAX_TABLE_ROW_CHARS;
+  let fence: string | undefined;
+  for (let i = 0; i + 1 < lines.length && out.size < MAX_RECORDED; i++) {
+    const text = lines[i]!.trim();
+    const marker = /^(`{3,}|~{3,})/.exec(text)?.[1];
+    if (marker !== undefined) {
+      if (fence === undefined) fence = marker[0]!;
+      else if (marker[0] === fence) fence = undefined;
+      continue;
+    }
+    if (fence !== undefined || !isRow(text)) continue;
+    const delimiter = lines[i + 1]!.trim();
+    if (!isRow(delimiter) || !/^\|[\s:|-]{1,2000}$/.test(delimiter) || !delimiter.includes('-')) continue;
+    const former = tableCells(text).map((cell) => FORMER_COLUMN_RE.test(cell.replace(/^[*_`\s]+/, '')));
+    let row = i + 2;
+    for (let n = 0; row < lines.length && n < MAX_FORMER_TABLE_ROWS && isRow(lines[row]!.trim()); row++, n++) {
+      if (!former.includes(true)) continue;
+      const cells = tableCells(lines[row]!);
+      for (let c = 0; c < cells.length && c < former.length; c++) {
+        if (!former[c]) continue;
+        for (const m of cells[c]!.matchAll(/`([^`]{1,300})`/g)) {
+          if (isPathLike(m[1]!.trim()) && out.size < MAX_RECORDED) out.add(`${row + 1}\u0000${norm(m[1]!)}`);
+        }
+      }
+    }
+    i = row - 1;
   }
   return out;
 }

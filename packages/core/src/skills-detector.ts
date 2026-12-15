@@ -59,11 +59,14 @@ import { isAbsoluteAnywhere, treeFor } from './repo-tree.js';
 import { repoMapOf } from './repo-map.js';
 import type { RepoTree } from './repo-tree.js';
 import {
+  hasBracketPlaceholder,
   hasTemplateSegment,
   imperativeCreationTarget,
   imperativeRemovalTarget,
   isLinkLabelWithTarget,
   linkLabels,
+  possessiveOwners,
+  reusableWorkflowAddress,
   runtimeRootedPaths,
 } from './reference-context.js';
 import { notInCheckoutReader, notInCheckoutReason } from './non-checkout-paths.js';
@@ -161,6 +164,7 @@ function isBundledFileRef(ref: string): boolean {
   if (/^(https?:|mailto:|#|\/\/)/i.test(r)) return false; // URL / anchor
   if (/^[a-zA-Z]:[\\/]/.test(r)) return false; // Windows absolute
   if (/[<>{}*?|"\s]/.test(r)) return false; // placeholder / glob / whitespace
+  if (/^!?\[/.test(r) && r.includes('](')) return false; // #436: a code span holding link syntax is sample text
   if (r.includes('..')) return false; // don't chase parent escapes
   const withoutAnchor = r.split('#')[0]!;
   const hasSlash = withoutAnchor.includes('/');
@@ -191,9 +195,16 @@ export function extractFileRefs(content: string): Array<{ ref: string; line: num
     const line = lines[i]!;
     // Markdown links: [text](path)
     if (fenceLines[i]?.inFence !== true) {
+      // #436: link syntax inside a code span is sample text too ("a `![alt](./file.png)`
+      // reference in the body"): a code span is read before a link (CommonMark 6.1).
+      const spans = line.includes('`') ? [...line.matchAll(/`[^`]+`/g)].map((m) => [m.index, m.index + m[0].length] as const) : [];
       // The linear reader, not /\[[^\]]*\]\(([^)]+)\)/g: that regex is quadratic on a long line of
       // "[" or of "[]((" (pcic-1ik0.25). Same matches, in the same order.
+      let span = 0;
       for (const link of markdownLinks(line)) {
+        // Both lists are in line order: one pass.
+        while (span < spans.length && spans[span]![1] <= link.index) span++;
+        if (span < spans.length && link.index > spans[span]![0]) continue;
         record(link.target.split(/\s+/)[0]!.replace(/^<|>$/g, ''), i + 1);
       }
     }
@@ -228,7 +239,10 @@ export function resolutionCandidates(skillDir: string, ref: string): string[] | 
   const pluginRoot = /^(.*?)\/?skills\/[^/]+$/.exec(skillDir)?.[1];
   const isPlugin = pluginRoot && pluginRoot !== '.claude' && pluginRoot !== '.agents';
   const bases = [skillDir, ...(isPlugin ? [pluginRoot] : []), '.'];
-  return [...new Set(bases.map((b) => (b === '.' || b === '' ? ref : `${b}/${ref}`)))];
+  const candidates = bases.map((b) => (b === '.' || b === '' ? ref : `${b}/${ref}`));
+  // #436: `@packages/app/src/App.tsx` is a file mention: the path after `@`, from the root.
+  if (/^@[^/@]/.test(ref)) candidates.push(ref.slice(1));
+  return [...new Set(candidates)];
 }
 
 /**
@@ -262,6 +276,21 @@ function resolvesAsRepoSuffix(
   );
   if (outsideSkills) return true;
   return complete ? false : 'unknown';
+}
+
+/** #436: one of `owners` (names the text gives, read from `bases`) holds `ref`, in its directory when it is a file. */
+function ownerHoldsSkillRef(tree: RepoTree, bases: readonly string[], owners: readonly string[], ref: string): boolean {
+  if (ref.startsWith('/')) return false;
+  for (const owner of owners) {
+    if (owner.startsWith('/') || owner.startsWith('~') || isAbsoluteAnywhere(owner)) continue;
+    for (const base of bases) {
+      const rel = path.posix.normalize(path.posix.join(base, owner.replace(/\\/g, '/')));
+      if (rel === '.' || rel === '..' || rel.startsWith('../')) continue;
+      const dir = tree.isDir(path.join(tree.root, rel)) ? rel : isFileWithinRoot(tree, rel) ? path.posix.dirname(rel) : undefined;
+      if (dir !== undefined && isFileWithinRoot(tree, path.posix.join(dir, ref))) return true;
+    }
+  }
+  return false;
 }
 
 /** Linked documents read per skill when looking for run-time paths: bounded so a skill cannot fan a scan out. */
@@ -462,6 +491,8 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
   // One walk, and only when some reference does not resolve directly.
   let fileList: { paths: string[]; complete: boolean } | undefined;
   const files = () => (fileList ??= repoFiles(tree));
+  // #436: whether no file here is named with a bracket; read on first need.
+  let noBracketNames: boolean | undefined;
 
   const scanned = scannedText(context);
 
@@ -610,6 +641,27 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
       if (candidates.some((candidate) => isFileWithinRoot(tree, candidate))) continue;
       // #529: a linked SKILL.md may write its paths from the directory of the file it points at.
       if (linkedFrom !== undefined && isFileWithinRoot(tree, path.posix.join(linkedFrom, ref))) continue;
+      // #436: `other-skill/reference.md` names a file of a skill beside this one, skill name
+      // first: read from the directory that holds both skills.
+      const container = path.posix.dirname(skillDir);
+      if (/^[A-Za-z0-9_]/.test(ref) && container !== '.' && isFileWithinRoot(tree, path.posix.join(container, ref))) continue;
+      // #436: `owner/repo/.github/workflows/x.yml` is how a workflow calls a reusable one: this
+      // repository's own file when it has it, another repository's when the name is not ours.
+      const workflow = reusableWorkflowAddress(ref);
+      if (
+        workflow !== undefined &&
+        (isFileWithinRoot(tree, workflow.path) || workflow.repo.toLowerCase() !== path.basename(tree.root).toLowerCase())
+      ) {
+        continue;
+      }
+      // #436: `src/inputs/[name].ts` is a placeholder where no file is named with brackets.
+      if (hasBracketPlaceholder(ref)) {
+        noBracketNames ??= files().complete && !files().paths.some((rel) => rel.includes('['));
+        if (noBracketNames) continue;
+      }
+      // #436: "load the `depot-ci` skill. Its `references/x.md` ...": read from what the text
+      // has just named (a path, a link, or a skill beside this one), when the file is there.
+      if (ownerHoldsSkillRef(tree, [skillDir, '.', container], possessiveOwners(bodyLines, line, ref), ref)) continue;
       // Local/generated state the repo's own ignore rules say is never checked in.
       isIgnored ??= createGitIgnoreChecker(tree);
       // pcic-csf: `'unknown'` means an applicable `.gitignore` exists whose text

@@ -18,3 +18,16 @@ Read `docs/overview.md` before changing anything.
 - In this repo, the platform table is `guides/platforms.md`.
 - `Example-Org/tooling` (this repo): keep `docs/tooling-notes.md` current.
 - The importer lives in `pipelines/missing_runner.py`, the old one in `pipelines/runner.py`.
+- The older guide at `docs/old-guide.md` no longer applies to this package.
+- The section was removed from `docs/handlers.md` in the rewrite.
+- The index has no `docs/review-rules.md` entry yet.
+- Create the page from `docs/page-template.md`.
+- The checker reads two files: `conf/a.json` and `conf/b.json`.
+- The helper and its stub (`backend/data/pipelines/absent_runner.py/pyi`) change together.
+- Route pages are files like `pages/[id].txt`; the detail page is `pages/[slug]/detail.txt`.
+- Read [the runner skill](.claude/skills/report-runner/SKILL.md) first. Its `references/absent-flags.md` lists every flag.
+- `other-org/site`: `ingest/ingest.py`
+
+| Script | Replacement |
+|---|---|
+| `tools/weather.sh` | the `weather` service |

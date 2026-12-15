@@ -32,3 +32,12 @@ Attach recordings in the pull request body:
 
 [notes](references/notes-template.md)
 ```
+
+## Other skills and mentions
+
+Flag names follow `flag-catalog/naming.md`. Load the `flag-catalog` skill for the rest:
+its `references/reserved.md` lists the names a flag may not take.
+
+The entry point is `@docs/overview.md`.
+
+A `![alt](./file.png)` reference already in the body is rewritten to the upload.

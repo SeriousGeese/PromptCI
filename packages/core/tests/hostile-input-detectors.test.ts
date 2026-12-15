@@ -24,7 +24,7 @@ import { creationTarget, linkReferenceDefinitions, markdownLinks, nestedMarkdown
 import { htmlCommentDatedTodos } from '../src/stale-instructions.js';
 import { extractFileRefs } from '../src/skills-detector.js';
 import { scopedInvocationTester } from '../src/manifest-consistency.js';
-import { headingChain, lineStructure, nearestHeading } from '../src/command-context.js';
+import { clauseMatches, headingChain, lineStructure, nearestHeading } from '../src/command-context.js';
 import { htmlCommentLines, htmlCommentRanges, inRanges } from '../src/sample-text.js';
 import { firstMatch, matchEvidence } from '../src/evidence.js';
 import { INSPECT_REPORTS_FIRST_PARTS, INSPECT_REPORTS_FIRST_RE, READ_REPORTS_FIRST_PARTS, READ_REPORTS_FIRST_RE } from '../src/security-pack.js';
@@ -142,6 +142,15 @@ const HOSTILE_FILES: Array<[label: string, content: string]> = [
   ['an unclosed fence of commands', FENCE + 'bash\n' + manyLines((i) => 'pnpm run s' + i)],
   ['one fence of chained "cd a/b && pnpm run sN"', FENCE + 'bash\n' + manyLines((i) => 'cd a/b && pnpm run s' + i) + FENCE + '\n'],
   ['table rows of commands', manyLines((i) => '| ' + BT + 'npm run x' + i + BT + ' | y |')],
+  // #436: the readings for paths the text says are gone, owners before "its", and "former" tables.
+  ['lines of "`docs/aN.md` no longer exists"', manyLines((i) => BT + 'docs/a' + i + '.md' + BT + ' no longer exists')],
+  ['lines of "deleted `docs/aN.md` and its `docs/bN.md`"', manyLines((i) => 'deleted ' + BT + 'docs/a' + i + '.md' + BT + ' and its ' + BT + 'docs/b' + i + '.md' + BT + '.')],
+  ['one line of "removed the old "', oneLine('removed the old ')],
+  ['one line of "its `docs/a.md` "', oneLine('its ' + BT + 'docs/a.md' + BT + ' ')],
+  ['a "Former" table of paths', '| Former script | New |\n|---|---|\n' + manyLines((i) => '| ' + BT + 'old' + i + '.sh' + BT + ' | ' + BT + 'docs/n' + i + '.md' + BT + ' |')],
+  ['one table row of "| `a.sh` "', '| Former script |\n|---|\n' + oneLine('| ' + BT + 'a.sh' + BT + ' ')],
+  ['a code span of "a/" segments said to be gone', BT + 'a/'.repeat(SIZE / 4) + 'x.md' + BT + ' no longer exists. See ' + BT + 'a/'.repeat(SIZE / 4) + 'y.md' + BT + '.'],
+  ['lines of "`src/[nameN].ts`"', manyLines((i) => 'Create definition in ' + BT + 'src/[name' + i + '].ts' + BT)],
   ['<details> blocks of commands', manyLines((i) => (i % 3 === 0 ? '<details>' : BT + 'pnpm run s' + i + BT))],
   // #440: two similar sections side by side are asked whether they link to the same places, so
   // each one's whole body is read for link targets. Unclosed links made that quadratic.
@@ -265,6 +274,20 @@ describe('the linear readers give what the regexes they replace gave', () => {
   });
 
   const LINK_POOL = ['[', ']', '(', ')', 'a', ' ', '\n', ':', '\t', '!', '\r', '](', '[a]', '(b)', '^'];
+
+  it('sentences and colon clauses (#436)', () => {
+    const regex = /[^.!?;:]+(?:[.!?;:]+(?=\s|$)|$)/g;
+    const pool = ['.', '!', '?', ';', ':', ' ', '\n', '\t', '\u2028', '\u00a0', 'a', 'x.md', 'docs/a', '..', '. ', ': '];
+    const next = generator(0x436c);
+    for (let n = 0; n < RUNS; n++) {
+      const text = randomText(pool, 14, next);
+      expect(clauseMatches(text), JSON.stringify(text)).toEqual(text.match(regex));
+    }
+    const started = performance.now();
+    expect(clauseMatches('a/'.repeat(SIZE / 4) + 'x.md')).toEqual(['md']);
+    expect(clauseMatches('a.b'.repeat(SIZE / 4) + ' c')).toEqual(['b c']);
+    expect(performance.now() - started).toBeLessThan(DETECTOR_BUDGET_MS);
+  });
 
   it('markdown links', () => {
     const next = generator(0x11a4);

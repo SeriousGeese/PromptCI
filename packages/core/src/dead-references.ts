@@ -70,7 +70,10 @@ import {
   alternativeFileNames,
   denyListEntries,
   hasDotTwin,
+  hasBracketPlaceholder,
   hasTemplateSegment,
+  possessiveOwners,
+  reusableWorkflowAddress,
   imperativeCreationTarget,
   imperativeRemovalTarget,
   isLinkLabelWithTarget,
@@ -1523,6 +1526,37 @@ function foundFrom(tree: RepoTree, dir: string, ref: string, kind: RefKind): boo
   return found.state === 'found' && (kind === 'file' ? !found.isDir : true);
 }
 
+/** #436: the path's parent, read from one of `bases`, is a file: `LMFit/lmmin.h/cpp`. */
+function runsThroughFile(tree: RepoTree, bases: readonly string[], ref: string): boolean {
+  const target = stripFragment(ref).replace(/\\/g, '/').replace(/\/+$/, '');
+  const slash = target.lastIndexOf('/');
+  if (slash <= 0 || isAbsoluteAnywhere(target) || target.startsWith('~')) return false;
+  const parent = target.slice(0, slash);
+  // The last part is the shorthand: a bare word (`cpp`), never a file name of its own.
+  if (!/\.[A-Za-z0-9]+$/.test(parent) || target.slice(slash + 1).includes('.')) return false;
+  return bases.some((base) => {
+    const abs = path.resolve(base, parent);
+    if (!isWithinRoot(tree.root, abs)) return false;
+    const found = tree.lookup(abs);
+    return found.state === 'found' && !found.isDir;
+  });
+}
+
+/** #436: one of `owners` (paths the text names, read from `bases`) holds `ref`, in its directory when it is a file. */
+function ownerHolds(tree: RepoTree, bases: readonly string[], owners: readonly string[], ref: string, kind: RefKind): boolean {
+  for (const owner of owners) {
+    if (isAbsoluteAnywhere(owner) || owner.startsWith('~')) continue;
+    for (const base of bases) {
+      const abs = path.resolve(base, owner.replace(/\\/g, '/'));
+      if (!isWithinRoot(tree.root, abs)) continue;
+      const found = tree.lookup(abs);
+      if (found.state !== 'found') continue;
+      if (foundFrom(tree, found.isDir ? abs : path.dirname(abs), ref, kind)) return true;
+    }
+  }
+  return false;
+}
+
 function judgeReference(
   ref: string,
   kind: RefKind,
@@ -2038,6 +2072,8 @@ export function detectDeadReferences(
 
   const tree = sharedTree ?? new RepoTree(repoRoot);
   let ctx: JudgeContext | undefined;
+  // #436: whether no file or directory here is named with a bracket; read on first need.
+  let noBracketNames: boolean | undefined;
   let nameIndexCache: NameIndex | undefined;
   const nameIndex = (): NameIndex => (nameIndexCache ??= buildNameIndex(tree));
   let dirIndexCache: Map<string, string[]> | undefined;
@@ -2125,6 +2161,30 @@ export function detectDeadReferences(
       // The judge's null also means "not judged" (ignored, outside the root, no anchor): only a
       // path the repository holds from there counts.
       if (realDir !== undefined && foundFrom(tree, realDir, ref, kind)) continue;
+      if (confidence !== UNJUDGED) {
+        // #436: `LMFit/lmmin.h/cpp` names `lmmin.h` and `lmmin.cpp`: nothing can lie under a file,
+        // so a path that runs through one the repository holds is shorthand, not a missing path.
+        if (runsThroughFile(tree, [fileDir, tree.root], ref)) continue;
+        // #436: `src/inputs/[name].ts` is a placeholder where no file is named with brackets.
+        if (hasBracketPlaceholder(ref)) {
+          noBracketNames ??= nameIndex().complete && ![...nameIndex().paths.keys()].some((name) => name.includes('['));
+          if (noBracketNames) continue;
+        }
+        // #436: `owner/repo/.github/workflows/x.yml` is how a workflow calls a reusable one: this
+        // repository's own file when it has it, another repository's when the name is not ours.
+        const workflow = reusableWorkflowAddress(ref);
+        if (
+          workflow !== undefined &&
+          (foundFrom(tree, tree.root, workflow.path, 'file') || workflow.repo.toLowerCase() !== path.basename(tree.root).toLowerCase())
+        ) {
+          continue;
+        }
+        // #436: "Read [the placement skill](../x/SKILL.md). Its `scripts/split.py` ...": read
+        // from what the text has just named, when the repository holds the file there.
+        if (codeSpan === true && linkRaw === undefined && ownerHolds(tree, [fileDir, tree.root], possessiveOwners(fileLineTexts, line, ref), ref, kind)) {
+          continue;
+        }
+      }
       // #411: a path in a code span is read from the directory the text around it points at
       // ("4. **CLI** — `packages/@n8n/cli/`" above "`docs/commands/package.md`"): the
       // directory-context reader proposes, the repository confirms. A link is written

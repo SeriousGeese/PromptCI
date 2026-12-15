@@ -340,7 +340,7 @@ describe('a repository walk that fails', () => {
   });
 
   it('reports nothing about the walk when every directory can be listed', () => {
-    const issues = detect('`nowhere.yml` is gone.');
+    const issues = detect('`nowhere.yml` holds the settings.');
     expect(issues.map((i) => i.title)).toEqual(['Broken file reference: nowhere.yml']);
   });
 });
