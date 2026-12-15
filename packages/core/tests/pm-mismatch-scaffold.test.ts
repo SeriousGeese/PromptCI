@@ -55,6 +55,9 @@ describe('commands in a project the reader scaffolds (pcic-3a6a)', () => {
       'degit user/template app',
       'tiged user/template app',
       'giget gh:user/template app',
+      'degit my-org/my-template my-app',
+      'degit --force my-org/my-template my-app',
+      'tiged -v user/vite-template app',
     ]) {
       expect(hits(`${scaffold} && cd app && npm install`), scaffold).toEqual([]);
       expect(hits(`\`\`\`bash\n${scaffold}\ncd app\nnpm run dev\n\`\`\``), scaffold).toEqual([]);

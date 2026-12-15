@@ -218,7 +218,7 @@ function lineDirectory(
  * stands and is no scaffold.
  */
 const SCAFFOLD_RE =
-  /(?:^|[\s`(;&|])(?:(?:npm|pnpm|yarn|bun)\s+create\s+[^\s`;&|]|npm\s+init\s+(?!-)[^\s`;&|]|(?:degit|tiged|giget)\s+[^\s`;&|-]|(?:npx|pnpx|bunx|pnpm\s+dlx|yarn\s+dlx|npm\s+exec)\s+(?:-\S*\s+)*(?:create-[\w.-]+|@[\w.-]+\/create(?:-[\w.-]+)?|degit|tiged|giget)\b)/;
+  /(?:^|[\s`(;&|])(?:(?:npm|pnpm|yarn|bun)\s+create\s+[^\s`;&|]|npm\s+init\s+(?!-)[^\s`;&|]|(?:degit|tiged|giget)\s+(?:-\S*\s+)*[^\s`;&|-]|(?:npx|pnpx|bunx|pnpm\s+dlx|yarn\s+dlx|npm\s+exec)\s+(?:-\S*\s+)*(?:create-[\w.-]+|@[\w.-]+\/create(?:-[\w.-]+)?|degit|tiged|giget)\b)/;
 
 /**
  * The first line of each fenced block (by the line of its opening fence) that holds a scaffold
