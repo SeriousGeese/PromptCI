@@ -21,7 +21,7 @@ import { sameSectionText } from './same-text.js';
 
 export { sameSectionText } from './same-text.js';
 import { importRecipeTarget, isImportOnlySection } from './mirror-import.js';
-import { agentList, agentsReading, alwaysLoadedFiles, buildLoadModel, coLoaded } from './load-model.js';
+import { agentList, agentsReading, alwaysLoadedFiles, buildLoadModel, coLoaded, scopedApart } from './load-model.js';
 import type { LoadModel } from './load-model.js';
 import { isOnDemandFileType } from './types.js';
 import { UNSCORED_TAG } from './health-score.js';
@@ -238,8 +238,10 @@ export function detectDuplicates(files: InstructionFile[], model: LoadModel = bu
 
   // Union-Find parent map and per-section metadata
   const parent = new Map<string, string>();
-  // sectionByKey: key → section
+  // sectionByKey: key → section, for the sections a reported pair links
   const sectionByKey = new Map<string, InstructionSection>();
+  // Every section some pair matched on, reported or not: mirrors are found on all of them.
+  const matchedByKey = new Map<string, InstructionSection>();
 
   /**
    * DU1: every matching pair's severity/confidence, recorded WITHOUT trying to
@@ -326,11 +328,28 @@ export function detectDuplicates(files: InstructionFile[], model: LoadModel = bu
 
       if (severity === null) continue;
 
-      sectionByKey.set(keyA, a);
-      sectionByKey.set(keyB, b);
-      union(parent, keyA, keyB);
+      matchedByKey.set(keyA, a);
+      matchedByKey.set(keyB, b);
       edges.push({ keyA, keyB, severity, confidence });
     }
+  }
+
+  // pcic-1ik0.5: whole-file mirrors are found on every matching pair, before any scoping:
+  // a mirror is reported whether or not one agent reads both copies (its risk is drift).
+  const mirrors = findMirrorGroups(files, edges, matchedByKey);
+
+  // #440: one template filled in for two directories is not a duplicate. Only the pairs
+  // that are kept are unioned, in the order they were found, so a cluster's sections (and
+  // with them its id) are those a kept pair links.
+  const kept: typeof edges = [];
+  for (const edge of edges) {
+    const a = matchedByKey.get(edge.keyA)!;
+    const b = matchedByKey.get(edge.keyB)!;
+    if (edge.severity !== 'high' && isPerDirectoryTemplate(model, fileByPath, mirrors, a, b)) continue;
+    sectionByKey.set(edge.keyA, a);
+    sectionByKey.set(edge.keyB, b);
+    union(parent, edge.keyA, edge.keyB);
+    kept.push(edge);
   }
 
   // Group section keys by cluster root — all unions are complete by this
@@ -354,7 +373,7 @@ export function detectDuplicates(files: InstructionFile[], model: LoadModel = bu
   };
   const clusterSeverity = new Map<string, PromptCiIssue['severity']>();
   const clusterConfidence = new Map<string, number>();
-  for (const edge of edges) {
+  for (const edge of kept) {
     const root = find(parent, edge.keyA); // same final root as edge.keyB
     const prev = clusterSeverity.get(root);
     if (!prev || SEVERITY_RANK[edge.severity] > SEVERITY_RANK[prev]) {
@@ -365,7 +384,6 @@ export function detectDuplicates(files: InstructionFile[], model: LoadModel = bu
 
   // pcic-1ik0.5: clusters entirely inside a group of mirrored files are
   // reported once for the group (below), not once per section.
-  const mirrors = findMirrorGroups(files, edges, sectionByKey);
   const absorbed = new Map<number, string[][]>(); // mirror group index → its clusters
   for (const [, keys] of clusters) {
     if (keys.length < 2) continue;
@@ -671,6 +689,82 @@ function splitIntoCliques(files: string[], linked: (a: string, b: string) => boo
     remaining = canonicalFirst(remaining.filter((f) => !group.includes(f)));
   }
   return groups;
+}
+
+// ── One template, filled in per directory (#440) ─────────────────────────────
+
+/**
+ * A repository path written in prose: two or more `/`-separated segments, with an optional
+ * leading `./` or `/`. A path with a `..` segment is relative to the file that holds it and
+ * is left out: it names a place by where the reader stands, not by what it is called.
+ */
+const PATH_MENTION_RE = /(?<![\w@.~/-])(?:\.?\/)?[\w@.-]+(?:\/[\w@.-]+)+\/?/g;
+
+/** The repository-relative paths a section's text names, normalised (no `./`, no trailing `/`). */
+function pathMentions(section: InstructionSection): string[] {
+  const out: string[] = [];
+  for (const match of section.text.matchAll(PATH_MENTION_RE)) {
+    const segments = match[0].replace(/^\.?\//, '').replace(/\/$/, '').split('/');
+    if (segments.some((s) => s === '..' || s === '.' || s === '')) continue;
+    out.push(segments.join('/'));
+  }
+  return out;
+}
+
+/** True when `dir` is `other` or a directory above it. `dir` is never the repository root here. */
+function atOrAbove(dir: string, other: string): boolean {
+  return dir === other || other.startsWith(dir + '/');
+}
+
+/**
+ * True when one of `mentions` is a path on `own`'s side of the tree and not on `other`'s: the
+ * directory itself, something inside it, or a directory above it that `other` is not under.
+ */
+function namesDirectory(mentions: readonly string[], own: string, other: string): boolean {
+  return mentions.some((p) => (atOrAbove(own, p) || atOrAbove(p, own)) && !atOrAbove(p, other));
+}
+
+/**
+ * #440: true when two similar sections are one template filled in for two directories, which
+ * is not reported as a duplicate.
+ *
+ * Every agent documents a nested instruction file as applying to its own directory and what
+ * is below it (see `scopedApart`). When two such files are for separate directories and no
+ * agent loads both in one context, a similar section costs no agent any tokens, so the only
+ * question left is whether the two are copies that could drift. They are not when each one
+ * says which directory it is about: the section names a path on its own file's side of the
+ * tree and none on the other's (`pnpm --filter ./packages/billing test` beside
+ * `pnpm --filter ./packages/invoicing test`). That text is right only where it is, so there is no
+ * one canonical copy to keep, and the wording the two share is the template's.
+ *
+ * Still reported: the same text in both files; a section that names no directory (one rule
+ * pasted into two packages); a section that names the other file's directory (two files that
+ * describe each other, as "keep in sync with `packages/b`" does); and any two files a mirror
+ * group already holds, since a whole-file copy is reported as one finding for the files.
+ */
+function isPerDirectoryTemplate(
+  model: LoadModel,
+  fileByPath: ReadonlyMap<string, InstructionFile>,
+  mirrors: MirrorGroups,
+  a: InstructionSection,
+  b: InstructionSection,
+): boolean {
+  if (a.filePath === b.filePath) return false;
+  const fileA = fileByPath.get(a.filePath);
+  const fileB = fileByPath.get(b.filePath);
+  if (!fileA || !fileB) return false;
+  const group = mirrors.groupOfFile.get(a.filePath);
+  if (group !== undefined && group === mirrors.groupOfFile.get(b.filePath)) return false;
+  const apart = scopedApart(model, fileA, fileB);
+  if (!apart) return false;
+  const inA = pathMentions(a);
+  const inB = pathMentions(b);
+  return (
+    namesDirectory(inA, apart.dirA, apart.dirB) &&
+    namesDirectory(inB, apart.dirB, apart.dirA) &&
+    !namesDirectory(inA, apart.dirB, apart.dirA) &&
+    !namesDirectory(inB, apart.dirA, apart.dirB)
+  );
 }
 
 /** True when a section has text beyond its heading line. */
