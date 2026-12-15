@@ -136,4 +136,5 @@ tagger, on 200 sentences.
 The wording checks migrate onto this layer one PR at a time: negative-instruction ratio, vague
 guidance, outdated content, do-not-edit and auto-generated header, competing tech, buried critical,
 the skill supply-chain wording checks, and conflicts (directives only, same object, opposite
-polarity, scoped by the load model's "share a load set" API from epic #410).
+polarity, scoped by the load model's "share a load set" API from epic #410; and, since #443, a
+rule or description against its own negation in another file, compared sentence by sentence).

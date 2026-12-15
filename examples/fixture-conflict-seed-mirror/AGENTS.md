@@ -9,11 +9,18 @@ PostgreSQL and converted for display in one place, `web/lib/money.ts`.
 
 Release branches are cut from `main` on Mondays and are never rebased once they are pushed.
 Hotfixes are cherry-picked onto the release branch and are always merged back to `main`.
+Backports are merged back to the release branch.
 
 ## Data
 
 Customer records are never copied into test fixtures.
 The nightly export never includes soft-deleted rows.
+The weekly digest includes archived projects.
+Route handlers must import the database client directly.
+
+## Tests
+
+Snapshots are committed with the test.
 
 ## Review
 

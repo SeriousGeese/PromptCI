@@ -1816,3 +1816,160 @@ describe('#412 review: a description is not a stance', () => {
     expect(pairOf(positive, negative).length).toBeGreaterThan(0);
   });
 });
+
+describe('#443: known misses and over-reports of the seeded fixtures', () => {
+  const pairOf = (agentsText: string, claudeText: string): string[] => {
+    const a = makeFile([makeSection({ filePath: '/repo/AGENTS.md', text: `## Notes\n${agentsText}` })], '/repo/AGENTS.md');
+    const c = makeFile([makeSection({ text: `## Rules\n${claudeText}` })]);
+    return detectConflicts([a, importing(c, 'AGENTS.md')]).map((i) => i.title);
+  };
+  const versionsOf = (agentsText: string, claudeText: string): string[] => {
+    const a = makeFile([makeSection({ filePath: '/repo/AGENTS.md', text: agentsText })], '/repo/AGENTS.md');
+    const c = makeFile([makeSection({ text: claudeText })]);
+    return detectVersionConflicts([a, importing(c, 'AGENTS.md')]).map((i) => i.title);
+  };
+
+  describe('a stated practice against a prohibition', () => {
+    it.each([
+      ['"uses" on the use / do not use pair', 'This project uses Ktor for the HTTP layer.', 'Never use Ktor.'],
+      ['"uses" against "do not use"', 'Our codebase uses Ktor.', 'Do not use Ktor.'],
+      ['"prefers" on the prefer / avoid pair', 'Our team prefers default exports.', 'Avoid default exports.'],
+      ['a bare practice', 'We squash commits before merging.', 'Never squash commits before merging.'],
+      ['a bare practice after another sentence', 'Reviews are quick. We squash commits before merging.', 'Never squash commits before merging.'],
+      ['a bare practice in a list item', '- We squash commits before merging.', '- Never squash commits before merging.'],
+    ])('MUST fire once: %s', (_label, practice, prohibition) => {
+      expect(pairOf(practice, prohibition)).toHaveLength(1);
+    });
+
+    it.each([
+      ['a description of code that "uses"', 'The legacy importer uses Ktor.', 'Never use Ktor.'],
+      ['a description of a tool that "prefers"', 'The formatter prefers default exports.', 'Avoid default exports.'],
+      ['a past practice', 'We squashed commits before merging.', 'Never squash commits before merging.'],
+      ['"we" inside a sentence', 'Before a release we squash commits before merging.', 'Never squash commits before merging.'],
+      ['a practice that is itself a prohibition', 'We avoid mocks in unit tests.', 'Never use mocks in unit tests.'],
+      ['a practice stated with "never"', 'We never squash commits before merging.', 'Never squash commits before merging.'],
+      ['a question', 'Do we squash commits before merging?', 'Never squash commits before merging.'],
+      ['a practice about something else', 'We squash fixup commits locally.', 'Never squash release commits.'],
+    ])('MUST NOT fire: %s', (_label, statement, prohibition) => {
+      expect(pairOf(statement, prohibition)).toEqual([]);
+    });
+
+    it('a practice that an earlier pair also matches is reported once, under the earlier pair', () => {
+      expect(pairOf('We use Zustand for client state.', 'Never use Zustand.')).toEqual(['Possible conflicting instruction: Zustand']);
+    });
+  });
+
+  describe('a statement against its own negation in another file', () => {
+    it.each([
+      ['does not', 'The nightly export includes soft-deleted rows.', 'The nightly export does not include soft-deleted rows.'],
+      ["doesn't", 'The nightly export includes soft-deleted rows.', "The nightly export doesn't include soft-deleted rows."],
+      ['are not', 'Hotfixes are merged back to main.', 'Hotfixes are not merged back to main.'],
+      ['must not', 'Route handlers must import the database client directly.', 'Route handlers must not import the database client directly.'],
+      ['never', 'Snapshots are committed with the test.', 'Snapshots are never committed with the test.'],
+      ['cannot', 'Plugins can read the session token.', 'Plugins cannot read the session token.'],
+      ['always against not', 'The nightly export always includes soft-deleted rows.', 'The nightly export does not include soft-deleted rows.'],
+      ['an imperative', 'Commit the generated API client.', 'Do not commit the generated API client.'],
+      ['an imperative the scoped-prohibition rule passes over', 'Use Biome for formatting.', "Don't use Biome for formatting."],
+    ])('MUST fire once: %s', (_label, plain, negated) => {
+      expect(pairOf(plain, negated)).toHaveLength(1);
+      // Whichever file holds the negation.
+      expect(pairOf(negated, plain)).toHaveLength(1);
+    });
+
+    it.each([
+      ['both negated', 'Hotfixes are not merged back to main.', 'Hotfixes are never merged back to main.'],
+      ['a different object', 'The nightly export includes soft-deleted rows.', 'The nightly export does not include archived rows.'],
+      ['a different subject', 'Hotfixes are merged back to main.', 'Backports are not merged back to main.'],
+      ['too few words to compare', 'Tests are required.', 'Tests are not required.'],
+      ['"This is" after different sentences', 'Run the linter. This is required for every change.', 'Add a changelog entry. This is not required for every change.'],
+      ['a negation of a negation', 'Hotfixes are merged back to main.', 'Hotfixes are not never merged back to main.'],
+      ['a question', 'Are hotfixes merged back to main?', 'Are hotfixes not merged back to main?'],
+      ['a table cell', '| Rule | Kept |\n|---|---|\n| Hotfixes are merged back to main. | yes |', '| Rule | Kept |\n|---|---|\n| Hotfixes are not merged back to main. | no |'],
+      ['a heading', '### Hotfixes are merged back to main', '### Hotfixes are not merged back to main'],
+      ['a quoted example', 'Bad: "Hotfixes are merged back to main."', 'Good: "Hotfixes are not merged back to main."'],
+    ])('MUST NOT fire: %s', (_label, one, other) => {
+      expect(pairOf(one, other)).toEqual([]);
+    });
+
+    it('MUST NOT fire inside one file: two sections of one file are not copies of each other', () => {
+      const file = makeFile([
+        makeSection({ text: '## Backend\nHotfixes are merged back to main.' }),
+        makeSection({ startLine: 3, text: '## Docs\nHotfixes are not merged back to main.' }),
+      ]);
+      expect(detectConflicts([file])).toEqual([]);
+    });
+
+    it('does not report a pair a directive pair already reported', () => {
+      expect(pairOf('Always commit generated files.', 'Never commit generated files.')).toHaveLength(1);
+      expect(pairOf('Use Biome for formatting.', 'Do not use Biome.')).toHaveLength(1);
+    });
+
+    it('is an unscored hint, placed on the two sentences', () => {
+      const a = makeFile(
+        [makeSection({ filePath: '/repo/AGENTS.md', startLine: 5, text: '## Releases\n\nHotfixes are merged back to main.' })],
+        '/repo/AGENTS.md',
+      );
+      const c = makeFile([makeSection({ startLine: 2, text: '## Releases\nHotfixes are not merged back to main.' })]);
+      const [issue, ...rest] = detectConflicts([a, importing(c, 'AGENTS.md')]);
+      expect(rest).toEqual([]);
+      expect(issue).toMatchObject({
+        severity: 'warning',
+        category: 'conflict',
+        title: 'Possible conflicting instruction: merged back',
+        evidence: ['Hotfixes are merged back to main.', 'Hotfixes are not merged back to main.'],
+        locations: [
+          { filePath: '/repo/AGENTS.md', startLine: 7, endLine: 7 },
+          { filePath: '/repo/CLAUDE.md', startLine: 3, endLine: 3 },
+        ],
+      });
+      expect(issue!.id).toMatch(/^conflict-[0-9a-f]{12}$/);
+      expect(issue!.tags).toContain('unscored');
+    });
+
+    it('is demoted to information when no agent loads the two files together', () => {
+      const a = makeFile([makeSection({ filePath: '/repo/AGENTS.md', text: 'Hotfixes are merged back to main.' })], '/repo/AGENTS.md');
+      const c = makeFile([makeSection({ text: 'Hotfixes are not merged back to main.' })]);
+      const [issue] = detectConflicts([a, c]);
+      expect(issue).toMatchObject({ severity: 'info' });
+      expect(issue!.summary).toContain('No single agent loads these files together');
+    });
+  });
+
+  describe('over-reports', () => {
+    it.each([
+      ['another kind of branch', 'Always rebase feature branches before opening a pull request.', 'Never rebase release branches.'],
+      ['another major version', 'Use Django 5.', 'Do not use Django 4 APIs.'],
+      ['another major version, written with a v', 'Always use React v19.', 'Never use React v17.'],
+    ])('MUST NOT fire: %s', (_label, positive, negative) => {
+      expect(pairOf(positive, negative)).toEqual([]);
+    });
+
+    it.each([
+      ['the same branches', 'Always rebase feature branches before opening a pull request.', 'Never rebase feature branches.'],
+      ['a subject that only adds a word', 'We use Redux Toolkit.', 'We are migrating away from Redux.'],
+      ['the same major version', 'Use Django 5.', 'Do not use Django 5.'],
+      ['a version on one side only', 'Use Django 5.', 'Do not use Django.'],
+    ])('MUST still fire: %s', (_label, positive, negative) => {
+      expect(pairOf(positive, negative)).toHaveLength(1);
+    });
+
+    it.each([
+      ['a version under a prohibition', 'Use Django 5.', 'Do not use Django 4 APIs.'],
+      ['a version to avoid', 'Use Python 3.12.', 'Avoid Python 2 idioms.'],
+      ['the version a migration left behind', 'Use Django 5.', 'Migrated from Django 4 last year.'],
+      ['a migration with words between', 'Use Node 22.', 'We upgraded the API from Node 18 in March.'],
+      ['a migration named as a noun', 'Use Django 5.', 'The migration from Django 4 is finished.'],
+    ])('version conflicts MUST NOT fire: %s', (_label, one, other) => {
+      expect(versionsOf(one, other)).toEqual([]);
+    });
+
+    it.each([
+      ['two targets', 'Use Django 5.', 'Use Django 4.'],
+      ['the version a migration arrived at', 'Use Django 4.', 'Migrated from Django 3 to Django 5 last year.'],
+      ['"from" that is not a migration', 'Use React 19.', 'Components import hooks from React 18.'],
+      ['a negation that ended before the name', 'Use Node 22.', 'Do not skip the tests. Node 18 is required.'],
+    ])('version conflicts MUST still fire: %s', (_label, one, other) => {
+      expect(versionsOf(one, other)).toHaveLength(1);
+    });
+  });
+});
