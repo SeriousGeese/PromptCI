@@ -33,7 +33,7 @@ import { negationTester, placedPackageManagerHits } from './package-manager-hits
 import type { RepoTree } from './repo-tree.js';
 import { MAX_RECIPE_EDITS, packageManagerSwapEdits, pipToPoetryEdits, versionMentionEdits } from './manifest-fix-edits.js';
 import { forwardExec, forwardIndexOf, lineNumberIndex, lineStartIndex } from './linear-text.js';
-import { isReleaseFact, numberInSamePhrase } from './version-mention.js';
+import { isMigrationSource, isReleaseFact, numberInSamePhrase } from './version-mention.js';
 import type { PackageManagerHit, PipRequirementsHit } from './manifest-fix-edits.js';
 import {
   formatVersion,
@@ -957,7 +957,7 @@ function checkNodeVersionMismatch(context: RepoContext): PromptCiIssue[] {
    * "Node"; and not a fact about the release ("built into Node 24", "added in Node 18").
    */
   const states = (content: string, mm: RegExpExecArray): boolean =>
-    numberInSamePhrase(content, mm) && !isReleaseFact(content, mm.index);
+    numberInSamePhrase(content, mm) && !isReleaseFact(content, mm.index) && !isMigrationSource(content, mm.index);
 
   const mayPlanRecipe = recipeBudget();
   for (const file of files) {

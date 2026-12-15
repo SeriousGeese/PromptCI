@@ -47,3 +47,16 @@ export function isReleaseFact(content: string, index: number): boolean {
   const preceding = content.slice(Math.max(0, index - 50), index).toLowerCase();
   return /\b(?:deprecated|removed|introduced|added)\s+in\s+[^\s.!?;:,]*\s*$|\bbuilt\s+into\s+$/.test(preceding);
 }
+
+/**
+ * #443: whether the mention at `index` names the version a migration left behind, a statement of
+ * history rather than the version the project targets: "Migrated from Django 4 last year",
+ * "after upgrading the API from Node 18". Only a word of moving (migrate, migration, upgrade, move,
+ * switch, port, convert, transition) followed by "from" directly before the name, with at most two words
+ * between them; "from Django 4 to Django 5" still states 5, and "imports from React 18" states a
+ * version in use. Case-insensitive. Reads a bounded window, so a long line costs nothing extra.
+ */
+export function isMigrationSource(content: string, index: number): boolean {
+  const preceding = content.slice(Math.max(0, index - 60), index).toLowerCase();
+  return /\b(?:migrat|upgrad|mov|switch|port|convert|transition)(?:e|ed|ing|es|s|ion)?\s+(?:[\w-]{1,20}\s+){0,2}from\s+$/.test(preceding);
+}

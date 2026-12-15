@@ -2,8 +2,8 @@
 
 Fixture: the near-miss twin of fixture-conflict-seed-cross-file. CLAUDE.md imports this file and
 speaks about the same verbs and tools, but each of its rules agrees with this file, covers a
-different thing, or rules a tool out for one purpose only. The directive-conflict detector must
-NOT report (#443, shape 1).
+different thing (another kind of branch, another major version), or rules a tool out for one
+purpose only. The directive-conflict detector must NOT report (#443, shape 1).
 
 ## Git
 
@@ -13,3 +13,4 @@ NOT report (#443, shape 1).
 ## Tooling
 
 - Use Biome for formatting.
+- Use Django 5.

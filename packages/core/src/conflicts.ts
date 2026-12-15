@@ -25,8 +25,8 @@ import { agentList, agentsReading, buildLoadModel, coLoaded, shareLoadSet } from
 import type { CoLoadLevel, LoadModel } from './load-model.js';
 import { isOnDemandFileType } from './types.js';
 import { UNSCORED_TAG } from './health-score.js';
-import { isReleaseFact, numberInSamePhrase } from './version-mention.js';
-import { isRule, sentenceRoles, type RoledSentence } from './sentence-roles.js';
+import { isMigrationSource, isReleaseFact, numberInSamePhrase } from './version-mention.js';
+import { isImperativeVerb, isRule, sentenceRoles, type RoledSentence } from './sentence-roles.js';
 import { COMPETING_TECHNOLOGIES_TABLE } from './data-tables.js';
 import type { CompetingTechnologyEntry } from './data-tables.js';
 import { userTableSource } from './data-table-extensions.js';
@@ -86,13 +86,13 @@ function demoteIfApart(issue: PromptCiIssue, model: LoadModel, files: readonly I
 function scopeByLoadSet(
   issue: PromptCiIssue,
   model: LoadModel,
-  pos: DirectiveMatch,
-  neg: DirectiveMatch,
+  pos: Placed,
+  neg: Placed,
   pf: InstructionFile,
   nf: InstructionFile,
 ): PromptCiIssue {
   // Sentence lines count from the section's first line.
-  const span = (file: InstructionFile, d: DirectiveMatch) =>
+  const span = (file: InstructionFile, d: Placed) =>
     d.sentence
       ? { file, startLine: d.section.startLine + d.sentence.startLine - 1, endLine: d.section.startLine + d.sentence.endLine - 1 }
       : { file };
@@ -331,6 +331,11 @@ function sameCommand(a: string, b: string): boolean {
  * subjects are both inline code naming different commands.
  */
 function sameSubject(pos: DirectiveMatch, neg: DirectiveMatch): boolean {
+  // #443: "Use Django 5" and "Do not use Django 4 APIs" name two versions of one thing; the
+  // number is not part of the subject as it is read, so it is compared here.
+  const posVersion = versionOf(pos);
+  const negVersion = versionOf(neg);
+  if (posVersion !== undefined && negVersion !== undefined && posVersion !== negVersion) return false;
   const posSpan = codeSpanOf(pos);
   const negSpan = codeSpanOf(neg);
   if (posSpan === undefined || negSpan === undefined) return true;
@@ -364,6 +369,12 @@ function codeSpanOf(d: DirectiveMatch): string | undefined {
 }
 
 interface PairDef {
+  /**
+   * #443: the positive side is a practice stated with no directive word, "We squash commits before
+   * merging": `positivePattern` finds "we", and the anchor counts only at the start of a sentence
+   * and before a verb in base form (practiceAnchor).
+   */
+  practice?: boolean;
   label: string;
   positivePattern: RegExp;
   negativePattern: RegExp;
@@ -402,7 +413,9 @@ interface PairDef {
 const DIRECTIVE_PAIRS: PairDef[] = [
   {
     label: 'use / do not use',
-    positivePattern: /\buse\s+/i,
+    // #443: "uses" too. A description ("the importer uses Redis") still pairs only with its mirror;
+    // "This project uses Ktor" is a stated practice (STANCE_RE).
+    positivePattern: /\buses?\s+/i,
     // BUG-003: extend to also catch em/en-dash "— not X" negation (e.g. "use urfave/cli — not Cobra")
     negativePattern: /\b(?:do\s+not|don['']t|never)\s+use\s+|[—–]\s*not\s+/i,
     // "use" IS the anchor keyword here — do not skip
@@ -477,7 +490,8 @@ const DIRECTIVE_PAIRS: PairDef[] = [
   },
   {
     label: 'prefer / avoid',
-    positivePattern: /\bprefer\s+/i,
+    // #443: "prefers" too ("Our team prefers default exports"), read as "uses" is above.
+    positivePattern: /\bprefers?\s+/i,
     negativePattern: /\bavoid\s+/i,
     skipLeadingVerb: true,
   },
@@ -492,7 +506,39 @@ const DIRECTIVE_PAIRS: PairDef[] = [
     skipLeadingVerb: false,
     extractSubjectBefore: true,
   },
+  {
+    // #443: a practice stated with no directive word, "We squash commits before merging.", against
+    // "Never squash commits before merging." Read as "We always squash ...": the verb is skipped as
+    // "always / never" skips it, so one pair of sentences that also matches an earlier pair is
+    // reported once. Appended, so the earlier pairs keep their index and their finding ids.
+    label: 'stated practice / never',
+    practice: true,
+    positivePattern: /\bwe\s+/i,
+    negativePattern: /\bnever\s+/i,
+    skipLeadingVerb: true,
+  },
 ];
+
+/** Verbs after "We" that do not state something the project does: "We avoid mocks" is a prohibition. */
+const NOT_A_PRACTICE = new Set(['avoid', 'do', 'refrain', 'stop']);
+
+/**
+ * #443: whether the "we" ending at `anchorEnd` opens a stated practice: it starts a sentence (or a
+ * list item) and a verb in base form follows it ("We squash commits", not "We used Mockito", "We
+ * never rebase" or "what we use"). Reads a few characters either side of the anchor.
+ */
+function practiceAnchor(line: string, index: number): boolean {
+  const before = line.slice(Math.max(0, index - 8), index);
+  const opens = index <= 8 ? /^(?:[-*+>]\s+|\d{1,3}[.)]\s+)?$/.test(before) : false;
+  if (!opens && !/[.!?:;]\s+$/.test(before)) return false;
+  // Read from the line as written: the negative side's words are blanked in the line the anchor was
+  // found in, and "We never squash" must not read as "We squash".
+  const verb = /^we\s{1,4}([a-z]+)(?![\w'’-])/i.exec(line.slice(index, index + 32))?.[1]!.toLowerCase();
+  return verb !== undefined && isImperativeVerb(verb) && !NOT_A_PRACTICE.has(verb);
+}
+
+/** What a finding is placed by in the load model: a section, and the sentence in it when known. */
+type Placed = Pick<DirectiveMatch, 'section' | 'sentence'>;
 
 interface DirectiveMatch {
   section: InstructionSection;
@@ -519,6 +565,8 @@ interface DirectiveMatch {
   purpose?: string | null;
   /** #371: verb stems in the sentence after the anchor, once verbStemsAfterAnchor has worked them out. */
   stemsAfter?: Set<string>;
+  /** #443: the version number right after the subject once versionOf has worked it out; null when there is none. */
+  version?: string | null;
 }
 
 /**
@@ -553,7 +601,7 @@ function wordsAfterSubject(
   anchorIndex: number,
   subject: string,
   skipLeadingVerb: boolean,
-): { scoped: boolean; purpose?: string } {
+): { scoped: boolean; purpose?: string; version?: string } {
   let rest = textAfterAnchor(line, anchorIndex);
   let afterUse = /\buses?\s*$/i.test(line.slice(Math.max(0, anchorIndex - 8), anchorIndex));
 
@@ -580,6 +628,8 @@ function wordsAfterSubject(
     if (idx < 0) return { scoped: false };
     remaining = remaining.slice(idx + tok.length).trimStart();
   }
+  // #443: "Django 5", "React v18": the major version the subject is followed by.
+  const version = /^[`*_]{0,3}v?(\d{1,6})(?![\w-])/i.exec(remaining)?.[1];
   remaining = remaining.replace(/^[^a-zA-Z]+/, '');
 
   // The next word is whatever terminated the subject extraction
@@ -587,7 +637,15 @@ function wordsAfterSubject(
   const nextWord = next?.[1]?.toLowerCase() ?? '';
   const verb = next?.[2]?.toLowerCase();
   const purpose = afterUse && nextWord === 'to' && verb !== undefined && !STOP_WORDS.has(verb) ? verb : undefined;
-  return { scoped: QUALIFIER_STOP_WORDS.has(nextWord), purpose };
+  return { scoped: QUALIFIER_STOP_WORDS.has(nextWord), purpose, version };
+}
+
+/** #443: the major version right after the directive's subject ("5" in "Use Django 5"), worked out once and only when compared. */
+function versionOf(d: DirectiveMatch): string | undefined {
+  if (d.version === undefined) {
+    d.version = d.anchorEnd === undefined ? null : (wordsAfterSubject(d.matchedLine, d.anchorEnd, d.subject, d.skip).version ?? null);
+  }
+  return d.version ?? undefined;
 }
 
 /** The directive's purpose (purposeAfterSubject), worked out once and only when compared. */
@@ -936,8 +994,7 @@ function mirrored(a: RoledSentence | undefined, b: RoledSentence | undefined): b
 const STANCE_RE = /^(?:[-*+]\s+|\d+[.)]\s+)?(?:we|our\s+(?:team|project|codebase|repo(?:sitory)?)|this\s+(?:project|repo(?:sitory)?|codebase|package|app(?:lication)?|service|library))\b/i;
 
 /** Extract all directive matches from a section (over its logical lines). */
-function extractDirectives(section: InstructionSection): DirectiveMatch[] {
-  const roles = fileRolesOf(section.text);
+function extractDirectives(section: InstructionSection, roles: FileRoles = fileRolesOf(section.text)): DirectiveMatch[] {
   const results: DirectiveMatch[] = [];
   // Code blocks are blanked, not removed, so each logical line knows the physical line it starts on.
   const logical = logicalLinesWithStarts({ text: blankCodeBlockLines(section.text) });
@@ -1036,6 +1093,7 @@ function extractDirectives(section: InstructionSection): DirectiveMatch[] {
         if (insideSpan(quotedIn(line), posMatch.index)) continue;
         // "Never use X": the "use" is part of a prohibition, not an endorsement of X.
         if (negatedAnchor(line, posMatch.index)) continue;
+        if (pair.practice && !practiceAnchor(line, posMatch.index)) continue;
         // BUG-002: extractPositiveSubjectBefore allows copula patterns like "X is acceptable"
         // (positive extracts before) paired with verb negatives like "Never use X" (extracts after).
         const posBefore = beforeBoth || (pair.extractPositiveSubjectBefore ?? false);
@@ -1124,19 +1182,34 @@ export function detectConflicts(files: InstructionFile[], model: LoadModel = bui
   }
 
   const directives: DirectiveMatch[] = [];
+  const statements = new Map<string, MirrorGroup>();
   for (const section of sections) {
     // A loop, not push(...spread): a section of 100,000+ directives overflowed the call stack.
-    for (const directive of extractDirectives(section)) directives.push(directive);
+    // One reading of the section's sentences for both, so a sentence is one object in both.
+    const roles = fileRolesOf(section.text);
+    for (const directive of extractDirectives(section, roles)) directives.push(directive);
+    collectStatements(section, roles, statements);
   }
 
   const issues: PromptCiIssue[] = [];
   const reported = new Set<string>();
+  // #443: pairs of sentences a directive pair already matched, so the mirror pass below does not
+  // report "Always use X" / "Never use X" a second time.
+  // Keyed by the sentence objects: a line of thousands of opposite directives marks a pair per
+  // comparison, and building a string for each was measurable (hostile-input-detectors.test.ts).
+  const matchedSentences = new Map<RoledSentence, Set<RoledSentence>>();
+  const markSentences = (pos: Placed, neg: Placed) => {
+    if (!pos.sentence || !neg.sentence) return;
+    const known = matchedSentences.get(pos.sentence);
+    if (known) known.add(neg.sentence);
+    else matchedSentences.set(pos.sentence, new Set([neg.sentence]));
+  };
 
   // pcic-k1t3.10: two scoped rules with different scopes (two Roo Code modes, two
   // Kiro fileMatchPatterns, two Copilot applyTo / Cursor globs) are never loaded in
   // the same request, so opposite directives in them are not a conflict an agent sees.
   const fileByPath = new Map(files.map((f) => [f.path, f] as const));
-  const apartScopes = (x: DirectiveMatch, y: DirectiveMatch): boolean => {
+  const apartScopes = (x: Placed, y: Placed): boolean => {
     const fx = fileByPath.get(x.section.filePath);
     const fy = fileByPath.get(y.section.filePath);
     return fx !== undefined && fy !== undefined && neverLoadedTogether(fx, fy);
@@ -1259,6 +1332,20 @@ export function detectConflicts(files: InstructionFile[], model: LoadModel = bui
           const longerSubject = posWords.length > negWords.length ? pos.subject : neg.subject;
           if (!longerSubject.startsWith(shorter)) continue;
         }
+        // #443: the subjects end on the same word and each has a word before it that the other
+        // lacks ("rebase feature branches" / "rebase release branches"): the differing word says
+        // which branches, so these are two different things, not one thing ruled both ways. A
+        // subject that only adds words to the other ("redux toolkit" / "redux") still matches, and
+        // so do subjects that differ in their last word ("repository pattern helpers" / "repository
+        // pattern wrappers"): a subject is cut at a fixed number of words, so its tail is weak
+        // evidence of a different thing.
+        if (
+          posWords[posWords.length - 1] === negWords[negWords.length - 1] &&
+          posWords.some((w) => !negWords.includes(w)) &&
+          negWords.some((w) => !posWords.includes(w))
+        ) {
+          continue;
+        }
         confidence = scoped ? 0.3 : 0.5;
       } else {
         continue;
@@ -1266,6 +1353,7 @@ export function detectConflicts(files: InstructionFile[], model: LoadModel = bui
 
       // Below actionable threshold — skip
       if (confidence < 0.4) continue;
+      markSentences(pos, neg);
       if (alreadyReported(pos.section, neg.section, a.pairIndex, pos.subject)) continue;
       // #371: "Always use X" / "Never use X" match both "always / never" and "use / do not use";
       // one finding per pair of sections and subject.
@@ -1384,6 +1472,7 @@ export function detectConflicts(files: InstructionFile[], model: LoadModel = bui
         if ((pos.described || neg.described) && !mirrored(pos.sentence, neg.sentence)) continue;
         if (apartScopes(pos, neg)) continue;
 
+        markSentences(pos, neg);
         if (alreadyReported(pos.section, neg.section, -1, subject)) continue;
         // #371: these two sections were already reported on this subject by one pair above.
         if (alreadyReported(pos.section, neg.section, ANY_PAIR, subject)) continue;
@@ -1431,7 +1520,147 @@ export function detectConflicts(files: InstructionFile[], model: LoadModel = bui
     }
   }
 
+  // ── #443: a statement against its own negation in another file ──────────────
+  // "Hotfixes are merged back to main." in one file and "Hotfixes are not merged back to main." in
+  // another: neither side needs a directive word. Each key keeps one statement per file and
+  // polarity, so the walk is bounded by the files that hold it.
+  for (const group of statements.values()) {
+    if (group.plain.size === 0 || group.negated.size === 0) continue;
+    for (const pos of group.plain.values()) {
+      if (exhausted()) break;
+      comparisons += group.negated.size;
+      for (const neg of group.negated.values()) {
+        if (issues.length >= MAX_CONFLICT_FINDINGS) break;
+        if (pos.section.filePath === neg.section.filePath) continue;
+        if (apartScopes(pos, neg)) continue;
+        if (matchedSentences.get(pos.sentence)?.has(neg.sentence)) continue;
+        const id = conflictId(
+          sectionIdPath(pos.section),
+          pos.section.startLine,
+          sectionIdPath(neg.section),
+          neg.section.startLine,
+          MIRROR_PAIR,
+          neg.key,
+          knownIds,
+        );
+        if (reported.has(id)) continue;
+        reported.add(id);
+        const line = (d: MirrorStatement) => d.section.startLine + d.sentence.startLine - 1;
+        const endLine = (d: MirrorStatement) => d.section.startLine + d.sentence.endLine - 1;
+        const mirror: PromptCiIssue = {
+          id,
+          severity: 'high',
+          category: 'conflict',
+          title: `Possible conflicting instruction: ${neg.display}`,
+          summary:
+            `These two statements read the same apart from a negation ("${neg.display}"), ` +
+            'so one copy of a mirrored statement may have drifted.',
+          filePaths: [pos.section.filePath, neg.section.filePath],
+          locations: [
+            { filePath: pos.section.filePath, startLine: line(pos), endLine: endLine(pos) },
+            { filePath: neg.section.filePath, startLine: line(neg), endLine: endLine(neg) },
+          ],
+          evidence: [pos.text, neg.text],
+          recommendation: 'Decide which statement is correct and make both files say it.',
+          confidence: 0.8,
+        };
+        const pf = fileByPath.get(pos.section.filePath);
+        const nf = fileByPath.get(neg.section.filePath);
+        issues.push(pf && nf ? scopeByLoadSet(mirror, model, pos, neg, pf, nf) : mirror);
+      }
+    }
+  }
+
   return issues.map(asHint);
+}
+
+// ── #443: mirrored statements ────────────────────────────────────────────────
+
+/** The id sentinel of a mirror finding, as -1 is the cross-pair one's. */
+const MIRROR_PAIR = -3;
+/** Roles whose sentence makes a claim of its own (not a heading, table cell, example, question or pointer). */
+const MIRROR_ROLES = new Set(['directive', 'conditional', 'description']);
+/** A statement longer than this is a paragraph, not a rule that was copied and drifted. */
+const MIRROR_MAX_CHARS = 300;
+/** Words left once the negation is taken out; fewer ("Not required." / "Required.") say too little to compare. */
+const MIRROR_MIN_WORDS = 4;
+/** "It is not needed" / "It is needed": the subject is whatever the lines above were about, which two files need not share. */
+const ANAPHORIC_RE = /^(?:it|they|this|that|these|those|he|she)\s+(?:is|are|was|were|do|does|did|must|should|shall|can|cannot|will|would|may|might|has|have)\b/i;
+const MIRROR_WORD_RE = /[\p{L}\p{N}][\p{L}\p{N}'’_./-]*/gu;
+
+interface MirrorStatement {
+  section: InstructionSection;
+  sentence: RoledSentence;
+  /** The statement with its negation taken out and each word reduced to its stem. */
+  key: string;
+  /** The sentence on one line, for evidence. */
+  text: string;
+  /** What the negation is about, as written; empty on the plain side. */
+  display: string;
+}
+
+/** The statements that share one key: the first plain and the first negated one of each file. */
+type MirrorGroup = { plain: Map<string, MirrorStatement>; negated: Map<string, MirrorStatement> };
+
+/** "includes" / "include", "pushes" / "push", "applies" / "apply": the inflections a negation changes ("does not include"). */
+function mirrorStem(word: string): string {
+  const base = /ies$/.test(word) ? `${word.slice(0, -3)}y` : /[^s]s$/.test(word) ? word.slice(0, -1) : word;
+  return base.replace(/e$/, '');
+}
+
+/**
+ * A sentence with its negation taken out: "The export does not include rows" and "The export
+ * includes rows" give one key. `negations` counts "not", "never" and "-n't"; the "do" a negation
+ * leans on ("does not include") goes with it, and "always" is dropped, so "always includes" mirrors
+ * "never includes". `after` is where the text after the negation starts.
+ */
+function bareStatement(text: string): { key: string; words: number; negations: number; after: number } {
+  const kept: string[] = [];
+  let negations = 0;
+  let after = 0;
+  MIRROR_WORD_RE.lastIndex = 0;
+  for (let m = MIRROR_WORD_RE.exec(text); m; m = MIRROR_WORD_RE.exec(text)) {
+    const word = m[0].toLowerCase().replace(/[.'’/-]+$/, '');
+    const end = m.index + m[0].length;
+    if (word === 'not' || word === 'never') {
+      negations++;
+      after = end;
+      if (/^(?:do|doe|did)$/.test(kept[kept.length - 1] ?? '')) kept.pop();
+      continue;
+    }
+    if (word === 'always') continue;
+    const contracted = /^([a-z]+)n['’]t$/.exec(word);
+    if (contracted || word === 'cannot') {
+      negations++;
+      after = end;
+      const base = word === 'cannot' || contracted![1] === 'ca' ? 'can' : contracted![1] === 'wo' ? 'will' : contracted![1]!;
+      if (!/^(?:do|does|did)$/.test(base)) kept.push(mirrorStem(base));
+      continue;
+    }
+    kept.push(mirrorStem(word));
+  }
+  return { key: kept.join(' '), words: kept.length, negations, after };
+}
+
+/** Adds the statements of `section` that could be one side of a mirror to `groups`. */
+function collectStatements(section: InstructionSection, roles: FileRoles, groups: Map<string, MirrorGroup>): void {
+  for (const sentence of roles.sentences) {
+    if (!MIRROR_ROLES.has(sentence.role) || sentence.text.length > MIRROR_MAX_CHARS) continue;
+    const text = sentence.text.replace(/\s+/g, ' ').trim();
+    if (ANAPHORIC_RE.test(text)) continue;
+    const bare = bareStatement(text);
+    if (bare.words < MIRROR_MIN_WORDS || bare.negations > 1) continue;
+    let group = groups.get(bare.key);
+    if (!group) groups.set(bare.key, (group = { plain: new Map(), negated: new Map() }));
+    const side = bare.negations === 1 ? group.negated : group.plain;
+    if (side.has(section.filePath)) continue;
+    let display = '';
+    if (bare.negations === 1) {
+      const subject = normalizeSubject(extractSubjectWords(text, bare.after, 3, false));
+      display = subject ? subjectAsWritten(text, bare.after, false, subject) : text.split(' ').slice(0, 4).join(' ');
+    }
+    side.set(section.filePath, { section, sentence, key: bare.key, text, display });
+  }
 }
 
 // ── BUG-002: Version conflict detector ───────────────────────────────────────
@@ -1596,6 +1825,8 @@ const VERSION_EXTRACT_PATTERNS: VersionExtractPattern[] = [
  *   - "introduced in Go 1.16" — same
  *   - "added in Go 1.16"      — same
  *   - "built into Node 24"    — same (#380); see isReleaseFact
+ *   - "do not use Django 4"   — a prohibition (#443)
+ *   - "migrated from Django 4" — where the project came from (#443); see isMigrationSource
  *
  * BUG-009 fix: extend the window to 50 chars and add historical-context patterns.
  */
@@ -1604,8 +1835,13 @@ function isPrecededByNegation(content: string, index: number): boolean {
   return (
     /\bnot\s+$|\bnot\s*\($|\(not\s/.test(preceding)
     || preceding.trimEnd().endsWith('not')
+    // #443: a version under a prohibition ("Do not use Django 4 APIs", "never target Node 16") is
+    // one the project rules out, not one it targets; at most two words between the two
+    || /(?:\b(?:not|never|avoid)|n['’]t)\s+(?:[a-z-]{1,20}\s+){0,2}$/.test(preceding)
     // BUG-009: historical version anchors — "deprecated in X 1.16" is a fact, not a target
     || isReleaseFact(content, index)
+    // #443: "Migrated from Django 4 last year" is where the project came from, not what it targets
+    || isMigrationSource(content, index)
   );
 }
 

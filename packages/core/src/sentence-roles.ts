@@ -164,6 +164,11 @@ const IMPERATIVE_VERBS = new Set(
   ).split(' '),
 );
 
+/** Whether `word` (lower case) is a verb an instruction sentence may start with in the imperative. */
+export function isImperativeVerb(word: string): boolean {
+  return IMPERATIVE_VERBS.has(word);
+}
+
 /** Imperative verbs whose object is often a whole clause: "Ensure X uses Y". */
 const CLAUSE_VERBS = new Set(['ensure', 'verify', 'check', 'confirm', 'assume', 'remember', 'assert', 'expect', 'ask', 'say', 'state', 'tell', 'explain', 'mention', 'decide', 'determine', 'prove']);
 

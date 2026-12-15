@@ -10,8 +10,9 @@
  *   +  two files naming different major versions        (fixture-conflict-seed-version)
  *
  * A fixture is not a precision sample: these keep recall pinned while real examples are collected.
- * fixture-conflict-seed-missed holds phrasings of shapes 2 and 4 that are NOT reported today; they
- * are documented known misses, not a statement that the detector should stay silent.
+ * The seven phrasings of shapes 2 and 4 that #563 recorded as known misses are reported now and sit
+ * in the must-report fixture of their shape; the three over-reports it recorded sit in the clean
+ * twins (cross-file-clean, version-clean).
  *
  * Older fixtures touch the same shapes in passing (fixture-conflict-roles holds one pair each of
  * shapes 2, 3 and 4 in one repository; fixture-mirrored-drift holds a mirror no agent co-loads,
@@ -57,6 +58,10 @@ describe('seeded conflict fixtures (#443)', () => {
     });
 
     it('fixture-conflict-seed-cross-file-clean: agreeing, differently-aimed and purpose-scoped rules stay clean', async () => {
+      // Includes the over-reports #563 recorded: "Always rebase feature branches ..." against
+      // "Never rebase release branches." (another kind of branch), and "Use Django 5." against "Do
+      // not use Django 4 APIs." (another major version; a version under a prohibition is not a
+      // version conflict either).
       expect(lines(await conflictIssues('cross-file-clean'))).toEqual([]);
     });
   });
@@ -65,15 +70,34 @@ describe('seeded conflict fixtures (#443)', () => {
     it('fixture-conflict-seed-practice: "We use", "This project uses", "We prefer" and "We always" are held against a prohibition', async () => {
       const issues = await conflictIssues('practice');
       expect(lines(issues)).toEqual([
+        'warning Possible conflicting instruction: Ktor',
         'warning Possible conflicting instruction: Lombok',
         'warning Possible conflicting instruction: Zustand',
+        'warning Possible conflicting instruction: barrel files',
         'warning Possible conflicting instruction: named exports',
+        'warning Possible conflicting instruction: rebase feature branches',
         'warning Possible conflicting instruction: squash commits before',
       ]);
       expectHints(issues);
     });
 
-    it('fixture-conflict-seed-practice-clean: descriptions of code, past practice, other projects and questions stay clean', async () => {
+    // The three shape-2 misses #563 recorded, each with the sentences it is read from.
+    it.each([
+      ['"This project uses Ktor for the HTTP layer." against "Never use Ktor."', 'Ktor', '- This project uses Ktor for the HTTP layer.', '- Never use Ktor.'],
+      ['"Our team prefers barrel files." against "Avoid barrel files."', 'barrel files', '- Our team prefers barrel files.', '- Avoid barrel files.'],
+      [
+        'a practice with no directive word: "We rebase feature branches onto main." against "Never rebase …"',
+        'rebase feature branches',
+        '- We rebase feature branches onto main.',
+        '- Never rebase feature branches onto main.',
+      ],
+    ])('shape 2: %s', async (_name, subject, positive, negative) => {
+      const found = (await conflictIssues('practice')).filter((i) => i.title.endsWith(`: ${subject}`));
+      expect(found).toHaveLength(1);
+      expect(found[0]!.evidence).toEqual([positive, negative]);
+    });
+
+    it('fixture-conflict-seed-practice-clean: descriptions of code or tools, past practice, other projects, what the project avoids or never does, and questions stay clean', async () => {
       expect(lines(await conflictIssues('practice-clean'))).toEqual([]);
     });
   });
@@ -106,8 +130,12 @@ describe('seeded conflict fixtures (#443)', () => {
     it('fixture-conflict-seed-mirror: each always/never drift between two co-loaded copies is reported', async () => {
       const issues = await conflictIssues('mirror');
       expect(lines(issues)).toEqual([
+        'warning Possible conflicting instruction: committed',
         'warning Possible conflicting instruction: copied into test',
+        'warning Possible conflicting instruction: import',
+        'warning Possible conflicting instruction: include archived projects',
         'warning Possible conflicting instruction: includes soft-deleted rows',
+        'warning Possible conflicting instruction: merged back',
         'warning Possible conflicting instruction: merged back',
         'warning Possible conflicting instruction: rebased once they',
       ]);
@@ -117,7 +145,28 @@ describe('seeded conflict fixtures (#443)', () => {
       expect(issues.some((i) => i.summary.includes('No single agent loads these files together'))).toBe(false);
     });
 
+    // The four shape-4 misses #563 recorded: a statement against its own negation, with no
+    // "always" on the plain side. Each is reported once, on the two sentences' own lines.
+    it.each([
+      ['"… includes archived projects." against "… does not include archived projects."', 'The weekly digest includes archived projects.', 'The weekly digest does not include archived projects.'],
+      ['"… are merged back …" against "… are not merged back …"', 'Backports are merged back to the release branch.', 'Backports are not merged back to the release branch.'],
+      ['"… must import …" against "… must not import …"', 'Route handlers must import the database client directly.', 'Route handlers must not import the database client directly.'],
+      ['"… are committed …" against "… are never committed …"', 'Snapshots are committed with the test.', 'Snapshots are never committed with the test.'],
+    ])('shape 4: %s', async (_name, plain, negated) => {
+      const found = (await conflictIssues('mirror')).filter((i) => i.evidence?.[0] === plain);
+      expect(found).toHaveLength(1);
+      expect(found[0]!.evidence).toEqual([plain, negated]);
+      expect(found[0]!.summary).toContain('read the same apart from a negation');
+      const [a, b] = found[0]!.locations ?? [];
+      expect(path.basename(a!.filePath)).toBe('AGENTS.md');
+      expect(path.basename(b!.filePath)).toBe('copilot-instructions.md');
+      expect(a!.startLine).toBe(a!.endLine);
+      expect(a!.startLine).toBe(b!.startLine); // the two copies keep the same lines
+    });
+
     it('fixture-conflict-seed-mirror-clean: copies whose wording drifted but whose polarity did not stay clean', async () => {
+      // Also: both copies negated, a negated copy that names something else, and "This is required"
+      // against "This is not required" after two different sentences.
       expect(lines(await conflictIssues('mirror-clean'))).toEqual([]);
     });
   });
@@ -134,30 +183,9 @@ describe('seeded conflict fixtures (#443)', () => {
       expect(issues.every(isVersion)).toBe(true);
     });
 
-    it('fixture-conflict-seed-version-clean: two minors of one major, a floor that is met and a release fact stay clean', async () => {
+    it('fixture-conflict-seed-version-clean: two minors of one major, a floor that is met, a release fact and the version a migration left behind stay clean', async () => {
+      // "Use Django 5." against "Migrated from Django 4 last year." is the over-report #563 recorded.
       expect(lines(await conflictIssues('version-clean'))).toEqual([]);
     });
-  });
-
-  describe('documented known misses', () => {
-    // fixture-conflict-seed-missed holds seven contradictions across an @ import. None is reported
-    // today. This expectation records the current output; it is not the wanted one. When a
-    // detector change starts to report one, move that pair to the must-report fixture of its shape.
-    it('fixture-conflict-seed-missed: reports nothing today', async () => {
-      expect(lines(await conflictIssues('missed'))).toEqual([]);
-    });
-
-    // Shape 2. The "use / do not use" pair reads "use", not "uses", on its positive side.
-    it.todo('shape 2: "This project uses Ktor for the HTTP layer." against "Never use Ktor."');
-    // Shape 2. "prefers" is not read as the positive side of "prefer / avoid".
-    it.todo('shape 2: "Our team prefers default exports." against "Avoid default exports."');
-    // Shape 2. A practice stated with no anchor word ("always", "use", "prefer") has no positive side.
-    it.todo('shape 2: "We squash commits before merging." against "Never squash commits before merging."');
-    // Shape 4. A mirror is compared only between two anchored statements (always / never); a plain
-    // statement against its negation has no anchor on the positive side.
-    it.todo('shape 4: "The nightly export includes soft-deleted rows." against "…does not include soft-deleted rows."');
-    it.todo('shape 4: "Hotfixes are merged back to main." against "Hotfixes are not merged back to main."');
-    it.todo('shape 4: "Route handlers must import the database client directly." against "…must not import…"');
-    it.todo('shape 4: "Snapshots are committed with the test." against "Snapshots are never committed with the test."');
   });
 });
