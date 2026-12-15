@@ -58,6 +58,15 @@ describe('commands in a project the reader scaffolds (pcic-3a6a)', () => {
     }
   });
 
+  it('reads a hostile run of flags after npx in linear time', async () => {
+    const root = fixture('fixture-pm-scaffold-clean');
+    const hitsIn = placedPackageManagerHits(await buildRepoContext({ repoPath: root }), 'pnpm');
+    const content = `\tnpx\t-${'-!\t-'.repeat(20_000)}\nnpm install`;
+    const started = performance.now();
+    expect(hitsIn(fileAt(root, 'AGENTS.md', content), content).map((h) => h.text)).toEqual(['npm install']);
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
+
   it('still counts a command with no scaffold, no cd, or before the scaffold', async () => {
     const root = fixture('fixture-pm-scaffold-clean');
     const hitsIn = placedPackageManagerHits(await buildRepoContext({ repoPath: root }), 'pnpm');
