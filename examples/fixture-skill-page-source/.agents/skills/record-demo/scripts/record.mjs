@@ -8,6 +8,11 @@ await page.goto('http://localhost:5420/')
 // Near miss: the page runs text read from a file, not a function written here.
 const extra = readFileSync(process.env.DEMO_STEP_FILE, 'utf8')
 await page.evaluate(([src]) => new Function(src)(), [extra])
+// Near miss: a toString() inside the callback is not a function's source handed to the page.
+await page.evaluate((code) => {
+	const size = code.length.toString()
+	return new Function(code)(size)
+}, extra)
 // Near miss: built from a function's source, but evaluated in Node, outside any page call.
 const setup = (editor) => editor.selectAll()
 const rebuilt = new Function('return ' + setup.toString())()

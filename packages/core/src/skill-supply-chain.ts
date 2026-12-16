@@ -3428,6 +3428,30 @@ const FUNCTION_SOURCE_RE = /[A-Za-z_$][\w$]{0,60}(?:\s{0,3}\.\s{0,3}[A-Za-z_$][\
 const MAX_PAGE_CALL_LINES = 80;
 
 /**
+ * The page call (text from its opening parenthesis) hands a function's source
+ * to the page as an argument after the callback: `page.evaluate(cb, [fn.toString()])`
+ * or `page.evaluate(cb, fn.toString())`. A `.toString()` inside the callback,
+ * or nested deeper than one array or object, does not count.
+ */
+function sourceInLaterArgument(call: string): boolean {
+  const depthAt: number[] = [];
+  let depth = 0;
+  let firstComma = -1;
+  for (let k = 0; k < call.length; k++) {
+    const c = call[k]!;
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') depth--;
+    depthAt.push(depth);
+    if (c === ',' && depth === 1 && firstComma < 0) firstComma = k;
+  }
+  if (firstComma < 0) return false;
+  for (const m of findAll(new RegExp(FUNCTION_SOURCE_RE.source, 'g'), call.slice(firstComma), 20)) {
+    if ((depthAt[firstComma + m.index] ?? 99) <= 2) return true;
+  }
+  return false;
+}
+
+/**
  * The lines of a JS script with no network call whose eval / `new Function`
  * sits inside a browser-automation call (`page.evaluate(cb, args)`) that is
  * handed a function's own source (`fn.toString()`). Code cannot cross into the
@@ -3461,7 +3485,7 @@ function serializedFunctionEvals(doc: SkillDoc, evalHits: ReadonlyArray<{ line: 
           }
           if (end < 0) call += `${l}\n`;
         }
-        if (end >= h.line - 1 && FUNCTION_SOURCE_RE.test(call)) { found = true; break; }
+        if (end >= h.line - 1 && sourceInLaterArgument(call)) { found = true; break; }
       }
     }
     if (found) out.add(h.line);

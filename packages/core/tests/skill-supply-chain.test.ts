@@ -2253,6 +2253,7 @@ describe('fixtures', () => {
     const evidence = issues[0]!.evidence.join('\n');
     expect(evidence).toContain('new Function(src)(), [extra]');
     expect(evidence).toContain('setup.toString())()');
+    expect(evidence).toContain('return new Function(code)(size)');
   });
 
   it('fixture-skill-page-source-clean: a function sent into a browser page as its own source and rebuilt there stays quiet', async () => {
