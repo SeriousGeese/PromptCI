@@ -14,6 +14,13 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+## 0.5.6
+
+Three precision changes that landed after 0.5.5 was cut. Broken-reference checks are off by
+default (#436), version conflicts no longer count against the health score (#443), and three skill
+supply-chain readings stay quiet where nothing can leave the script (#595). Health scores can rise.
+No supported export of `@promptci/core` was removed; `RuleEntry.optIn` and `isOptInEnabled` are new.
+
 - **Broken-reference checks are off by default (#436).** "Broken file reference" (`dead-ref`) and
   "Skill references a bundled file that may not exist" (`ai-config-skill-dead-ref`) are now opt-in,
   like `action-pin`: a scan reports none of their findings, not even under `hiddenHints`, until
@@ -35,6 +42,26 @@ into the GitHub release notes when you publish, then move them under that versio
     runs, and `report.checks` counts one as applicable only when it is asked for. `ScanInput` is
     unchanged; a library caller that wants the old output passes the `checks` above.
   - `pnpm bench:precision --opt-in dead-ref,ai-config-skill-dead-ref` still measures them.
+
+- **Version conflicts are unscored hints, at warning at most (#443).** "Version conflict: Python
+  (2 vs 3)" was reported at high and counted against the health score when the files load
+  together. Graded on the six labelled train sets, no version conflict was ever judged right (0 of
+  3 labels), so it now gets the treatment directive conflicts have had since #412: reported, at
+  warning at most, and not scored. A repository with such a finding scores higher than before.
+  Directive conflicts were graded on the same sets and stay hints: 0 of the 11 reported today are
+  right, and the 2 real contradictions found by reading all 42 repositories are not reported
+  ([benchmarks/precision/conflict-examples.md](benchmarks/precision/conflict-examples.md)).
+
+- **Three skill supply-chain misreads stay quiet (#595).** Found on the precision benchmark, where
+  they were 6 of the remaining wrong scored findings on the train sets; no right finding is lost.
+  - `credential-exfil`: in a Python or JavaScript script that reaches loopback alone, a bulk
+    environment read handed only to a child process as its environment (`env=`), or read and
+    written one key at a time, is no longer reported. This finishes what #381 proposed.
+  - `dynamic-eval`: in a JS script with no network call, `eval` / `new Function` inside a
+    browser-automation page call (`page.evaluate`, `$eval`, `addInitScript`, ...) that is handed a
+    function's own source (`fn.toString()`) is not reported.
+  - `unpinned-remote-dep`: an `@latest` install whose package name holds a template slot
+    (`$PACKAGE`, `${pkg}`, `<adapter>`, `{{ name }}`) is a template line, not an install.
 
 ## 0.5.5
 
@@ -78,15 +105,6 @@ and judged. Health scores can rise. No supported export of `@promptci/core` was 
   run with no sentence end: a code span of 2,000 `a/` segments took over 100 seconds to scan. Both
   are linear now and give the same answers; a path longer than 4,096 characters is not looked up
   in ignore rules at all.
-
-- **Version conflicts are unscored hints, at warning at most (#443).** "Version conflict: Python
-  (2 vs 3)" was reported at high and counted against the health score when the files load
-  together. Graded on the six labelled train sets, no version conflict was ever judged right (0 of
-  3 labels), so it now gets the treatment directive conflicts have had since #412: reported, at
-  warning at most, and not scored. A repository with such a finding scores higher than before.
-  Directive conflicts were graded on the same sets and stay hints: 0 of the 11 reported today are
-  right, and the 2 real contradictions found by reading all 42 repositories are not reported
-  ([benchmarks/precision/conflict-examples.md](benchmarks/precision/conflict-examples.md)).
 
 - **Conflict hints: seven phrasings now reported, three over-reports gone (#443).** All of these
   findings stay unscored hints, at warning at most. Their ids are new; no existing finding changes
