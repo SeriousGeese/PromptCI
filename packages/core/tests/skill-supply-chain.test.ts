@@ -474,14 +474,59 @@ describe('credential-exfil', () => {
   ];
   const SH_LOCAL = ['#!/bin/bash', 'env > run.env', 'curl -sf http://127.0.0.1:8080/healthz'];
 
+  // The environment only handed to a child process, looked up key by key, or never used, in a file that reaches loopback alone.
   it.each([
     ['py', [...PY_LOCAL]],
     ['py', ['import os, urllib.request', 'BASE = "http://localhost:5678"', 'env = dict(os.environ.items())', 'urllib.request.urlopen(BASE + "/rest")']],
     ['py', [...PY_LOCAL, 'urllib.request.urlopen("http://0.0.0.0:9000/ready")', 'urllib.request.urlopen("http://[::1]:9000/ready")']],
     ['py', [...PY_LOCAL, 'with open("settings.json") as f:', '    settings = json.load(f)']],
+    ['py', [
+      'import os, subprocess, urllib.request',
+      'def child_env(port):',
+      '    """The caller\'s settings for the child_env server."""',
+      '    env = {k: v for k, v in os.environ.items() if not k.startswith("APP_")}',
+      '    env["PORT"] = str(port)',
+      '    env.update(DEBUG="0")',
+      '    return env',
+      'def settings():',
+      '    merged = {}',
+      '    merged.update({k: v for k, v in os.environ.items() if v != ""})',
+      '    return merged',
+      'def setting(name):',
+      '    values = settings()',
+      '    return values.get(name)',
+      'subprocess.Popen(["node", "s.js"], env=child_env(3000))',
+      'urllib.request.urlopen(f"http://localhost:3000/health?u={setting("USER")}")',
+    ]],
+    ['js', ['const env = JSON.stringify(process.env);', 'const ws = new WebSocket(`ws://localhost:${port}/x`);']],
+    ['js', ['const env = { ...process.env, PORT: "3000" };', 'spawn("node", ["s.js"], { env });', 'spawn("node", ["t.js"], { env: env });', "await fetch('http://127.0.0.1:3000/health');"]],
+  ])('drops an environment dump in a %s file that reaches loopback alone and keeps it off every call (case %#)', async (ext, lines) => {
+    const dir = repo();
+    skill(dir, ['body']);
+    writeFile(dir, `.claude/skills/demo/scripts/local.${ext}`, lines.join('\n'));
+    expect(await scanRepo(dir)).toEqual([]);
+  });
+
+  // Near misses: the dump is used some other way, so it stays a (warning) finding beside loopback calls.
+  it.each([
+    ['sent as the body', 'py', [...PY_LOCAL, 'urllib.request.urlopen("http://localhost:1/x", data=json.dumps(env).encode())']],
+    ['iterated', 'py', [...PY_LOCAL, 'for k, v in env.items():', '    print(k, v)']],
+    ['returned and sent by the caller', 'py', ['import os, urllib.request', 'def payload():', '    env = dict(os.environ.items())', '    return env', 'urllib.request.urlopen("http://localhost:1/x", data=str(payload()).encode())']],
+    ['the producer passed as a value', 'py', ['import os, urllib.request', 'def payload():', '    env = dict(os.environ.items())', '    return env', 'post(payload)', 'urllib.request.urlopen("http://localhost:1/x")']],
+    ['an alias sent', 'py', ['import os, urllib.request', 'def payload():', '    env = dict(os.environ.items())', '    return env', 'def run():', '    p = payload()', '    urllib.request.urlopen("http://localhost:1/x", data=str(p).encode())']],
+    ['an attribute', 'py', ['import os, urllib.request', 'class C:', '    def __init__(self):', '        self.env = dict(os.environ.items())', 'urllib.request.urlopen("http://localhost:1/x")']],
+    ['sent over a socket', 'js', ['const env = JSON.stringify(process.env);', 'const ws = new WebSocket(`ws://localhost:${port}/x`);', 'ws.send(env);']],
+  ])('keeps an environment dump %s in a loopback-only file, at warning', async (_name, ext, lines) => {
+    const dir = repo();
+    skill(dir, ['body']);
+    writeFile(dir, `.claude/skills/demo/scripts/local.${ext}`, lines.join('\n'));
+    const issue = only(await scanRepo(dir), 'credential-exfil');
+    expect(issue.severity).toBe('warning');
+  });
+
+  it.each([
     ['sh', [...SH_LOCAL]],
     ['sh', ['#!/bin/bash', 'printenv > out.txt', 'curl -s localhost:8080/ready']],
-    ['js', ['const env = JSON.stringify(process.env);', 'const ws = new WebSocket(`ws://localhost:${port}/x`);']],
   ])('keeps an environment dump in a %s file that only reaches loopback, at warning (case %#)', async (ext, lines) => {
     const dir = repo();
     skill(dir, ['body']);
@@ -2170,9 +2215,10 @@ describe('fixtures', () => {
       .filter((i) => i.severity === sev && i.filePaths[0]!.includes(skillName))
       .map((i) => path.basename(i.filePaths[0]!))
       .sort();
-    expect(bySeverity('warning', 'local-preview')).toEqual(['preview.py', 'wait.sh']);
+    // preview.py hands the environment only to its child process: not reported (#381).
+    expect(bySeverity('warning', 'local-preview')).toEqual(['wait.sh']);
     expect(bySeverity('high', 'preview-report')).toEqual(['forward.sh', 'keys.sh', 'report.py', 'report.sh']);
-    expect(issues).toHaveLength(6);
+    expect(issues).toHaveLength(5);
   });
 
   it('fixture-skill-exfil-named-keys: a cloud key sent to an unrelated host and a posted .env are reported at high (#385)', async () => {
@@ -2199,6 +2245,37 @@ describe('fixtures', () => {
 
   it('fixture-skill-literal-eval-clean: an eval of the script\'s own literals and a fetch function that runs a local tool stay quiet (#559)', async () => {
     expect(detectSkillSupplyChain(await ctx(path.join(REPO_ROOT, 'examples/fixture-skill-literal-eval-clean')))).toEqual([]);
+  });
+
+  it('fixture-skill-page-source: a page call that runs text read from a file, and a function source rebuilt outside a page call, are reported', async () => {
+    const issues = detectSkillSupplyChain(await ctx(path.join(REPO_ROOT, 'examples/fixture-skill-page-source')));
+    expect(issues.map((i) => [rule(i), i.severity])).toEqual([['dynamic-eval', 'warning']]);
+    const evidence = issues[0]!.evidence.join('\n');
+    expect(evidence).toContain('new Function(src)(), [extra]');
+    expect(evidence).toContain('setup.toString())()');
+  });
+
+  it('fixture-skill-page-source-clean: a function sent into a browser page as its own source and rebuilt there stays quiet', async () => {
+    expect(detectSkillSupplyChain(await ctx(path.join(REPO_ROOT, 'examples/fixture-skill-page-source-clean')))).toEqual([]);
+  });
+
+  it('fixture-skill-env-child: an environment both handed to a child process and posted, even to loopback, is reported (#381)', async () => {
+    const issues = detectSkillSupplyChain(await ctx(path.join(REPO_ROOT, 'examples/fixture-skill-env-child')));
+    expect(issues.map((i) => [rule(i), i.severity])).toEqual([['credential-exfil', 'warning']]);
+  });
+
+  it('fixture-skill-env-child-clean: an environment only handed to a child process or read key by key, next to loopback calls, stays quiet (#381)', async () => {
+    expect(detectSkillSupplyChain(await ctx(path.join(REPO_ROOT, 'examples/fixture-skill-env-child-clean')))).toEqual([]);
+  });
+
+  it('fixture-skill-template-install: a real @latest install beside a template is reported', async () => {
+    const issues = detectSkillSupplyChain(await ctx(path.join(REPO_ROOT, 'examples/fixture-skill-template-install')));
+    expect(issues.map((i) => [rule(i), i.severity])).toEqual([['unpinned-remote-dep', 'warning']]);
+    expect(issues[0]!.evidence.join('\n')).toContain('docs-link-checker@latest');
+  });
+
+  it('fixture-skill-template-install-clean: an @latest install whose package is a template slot stays quiet', async () => {
+    expect(detectSkillSupplyChain(await ctx(path.join(REPO_ROOT, 'examples/fixture-skill-template-install-clean')))).toEqual([]);
   });
 
   it('fixture-skill-fixed-eval: evals followed by a variable, a leading $VAR or a command substitution are reported beside a network call', async () => {
