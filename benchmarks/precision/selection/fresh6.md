@@ -66,7 +66,7 @@ Written before the search was run.
 
 ## How the search ran
 
-Run on 2026-12-16, after the rule and the search above were committed (4288345). The 18 queries of
+Run on 2026-12-16, after the rule and the search above were committed (b0a5a71). The 18 queries of
 step 1 returned 1,123 repositories with a `skills/<name>/SKILL.md` hit; 51 had hits in three or
 more skill directories, and none of them was on the exclusion list. Walking those 51 in star order
 accepted six, fewer than eight, so step 5 widened the queries to pages 4 to 10 (60 queries in all):
@@ -261,7 +261,7 @@ not read; the rule counts every `skills/<name>/SKILL.md`, so they stay.
 
 ## First scan
 
-Run after the nine were pinned and committed (4f2e52f): `pnpm bench:label validate --set fresh6
+Run after the nine were pinned and committed (363e1ca): `pnpm bench:label validate --set fresh6
 --scan`, with this checkout's build (@promptci/core 0.5.5 plus `main` at a0becc2). All nine cloned
 and scanned. It reports 526 findings, none labelled yet. Counts only; no finding was judged, and no
 repository was dropped or added afterwards. hippocampus alone has 223 (42%), so the per-repo
