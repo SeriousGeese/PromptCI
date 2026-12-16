@@ -259,6 +259,56 @@ By language: TypeScript 3, Python 2, Go 2, C# 1, HTML 1. Nine owners; none is a 
 (`.codex/skills`, `.gemini/skills`, a dotfiles tree under `files/home/`) are ones the scanner may
 not read; the rule counts every `skills/<name>/SKILL.md`, so they stay.
 
+## First scan
+
+Run after the nine were pinned and committed (4f2e52f): `pnpm bench:label validate --set fresh6
+--scan`, with this checkout's build (@promptci/core 0.5.5 plus `main` at a0becc2). All nine cloned
+and scanned. It reports 526 findings, none labelled yet. Counts only; no finding was judged, and no
+repository was dropped or added afterwards. hippocampus alone has 223 (42%), so the per-repo
+average beside the pooled figure matters for this set.
+
+| Check | aworld | coach | digital-fte | hippocampus | orchestra | sdlc-ml-harness | tenonadmin | vscode-sidebar-terminal | workflowx | Total |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `agent-permissions-codex-no-approval-no-sandbox` |  |  |  |  |  |  |  |  | 1 | 1 |
+| `agent-practice` | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 9 |
+| `ai-config-hook-unquoted-project-dir` |  |  |  | 5 |  |  |  |  |  | 5 |
+| `ai-config-mcp-unpinned-launch` |  | 2 |  |  |  | 2 |  | 1 |  | 5 |
+| `ai-config-skill-large-body` | 12 |  | 4 |  | 1 | 2 | 2 | 7 | 2 | 30 |
+| `ai-config-skill-name-dir-mismatch` |  |  |  |  |  |  | 4 |  |  | 4 |
+| `ai-config-skill-overlap` |  |  | 46 | 10 |  | 27 | 13 | 1 | 8 | 105 |
+| `auto-gen-header` |  |  |  | 28 |  |  |  |  |  | 28 |
+| `buried-critical` |  |  | 5 | 2 |  | 1 | 1 | 1 |  | 10 |
+| `canonical-ambiguous-authority` |  |  |  |  |  |  |  | 1 |  | 1 |
+| `ci-align` |  |  | 1 |  |  |  |  | 1 |  | 2 |
+| `cmd-validity` |  |  | 1 | 12 | 1 |  |  | 6 |  | 20 |
+| `conflict` |  | 3 |  |  |  |  |  |  |  | 3 |
+| `context-bloat-file` |  | 3 | 8 | 20 | 1 | 4 | 2 | 15 |  | 53 |
+| `context-bloat-total` |  |  |  | 1 |  |  |  | 1 |  | 2 |
+| `destructive-command` |  |  |  | 4 |  |  |  |  |  | 4 |
+| `duplicate` |  | 5 | 2 | 38 |  | 5 |  | 18 | 1 | 69 |
+| `go-missing-testing-commands` |  |  |  | 1 |  |  |  |  |  | 1 |
+| `loader-claude-agents-md-not-read` |  |  |  |  | 2 | 1 |  |  | 1 | 4 |
+| `loader-junie-guidelines-not-read` |  |  |  | 1 |  |  |  |  |  | 1 |
+| `manifest-js-tooling-mismatch` |  |  |  |  |  |  |  | 1 |  | 1 |
+| `manifest-missing-script` |  |  |  | 7 |  |  |  |  |  | 7 |
+| `missing-context` | 2 | 1 |  |  |  |  |  |  | 2 | 5 |
+| `negative-overload` |  | 1 |  |  |  |  |  |  |  | 1 |
+| `nextjs-missing-app-router-guidance` | 1 |  |  |  |  |  |  |  |  | 1 |
+| `per-file-behavior` |  | 1 |  | 71 |  | 1 |  |  |  | 73 |
+| `per-file-behavioral-gap` |  | 1 |  | 1 | 1 | 4 |  | 1 |  | 8 |
+| `prompt-cache-local-paths` |  |  |  | 17 |  |  |  |  |  | 17 |
+| `rust-missing-verification-commands` |  |  |  | 1 |  |  |  |  |  | 1 |
+| `security-pack` | 1 | 1 | 1 | 1 | 1 | 1 |  |  |  | 6 |
+| `skill-supply-chain-missing-script` |  |  | 4 |  |  | 2 | 2 | 2 |  | 10 |
+| `skill-supply-chain-permission-bypass` |  |  |  |  |  |  | 1 | 8 |  | 9 |
+| `skill-supply-chain-remote-exec` |  |  | 2 |  |  |  |  |  |  | 2 |
+| `skill-supply-chain-unpinned-remote-dep` | 2 | 1 | 16 |  |  |  | 1 |  |  | 20 |
+| `stale` |  |  |  | 1 |  |  |  | 1 |  | 2 |
+| `typescript-missing-typecheck-guidance` |  |  |  |  |  |  |  | 1 |  | 1 |
+| `vague` |  |  | 1 | 1 |  |  |  | 2 |  | 4 |
+| `within-section-dup` |  | 1 |  |  |  |  |  |  |  | 1 |
+| **All** | 19 | 21 | 92 | 223 | 8 | 51 | 27 | 69 | 16 | 526 |
+
 ## Labelling
 
 Done by sessions that have not worked on the detectors, were told not to read detector source or
