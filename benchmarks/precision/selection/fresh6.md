@@ -64,6 +64,201 @@ Written before the search was run.
    or scan is dropped for that reason and recorded; none is dropped or added because of what the
    scan reports.
 
+## How the search ran
+
+Run on 2026-12-16, after the rule and the search above were committed (4288345). The 18 queries of
+step 1 returned 1,123 repositories with a `skills/<name>/SKILL.md` hit; 51 had hits in three or
+more skill directories, and none of them was on the exclusion list. Walking those 51 in star order
+accepted six, fewer than eight, so step 5 widened the queries to pages 4 to 10 (60 queries in all):
+3,141 repositories, 141 with three or more skill directories, 90 of them new and none excluded.
+Those 90 were walked in star order with the quotas carried over, and the list ended at ten
+accepted. One of the ten, marcosdh1987/ai-agentic-harness-lab, was then rejected as a mirror of the
+earlier xmartlabs/sdlc-ml-python-harness-lab (same author, 151 of its `SKILL.md` blobs identical),
+which leaves nine. The code search reaches only the first 1,000 hits of each query, and its order
+favours recently indexed files, so most candidates are small and recent; that is the population
+these queries reach, not a choice.
+
+Trees were read from a blobless shallow clone of the default-branch head (`git clone --depth 1
+--filter=blob:none`), with only the `SKILL.md` blobs fetched for their sizes: this session's
+GitHub API access covers search, not other repositories' trees. Metadata (stars, language,
+licence, size, fork, archived, last push) came from the repository search API. Nothing was
+scanned before the nine were fixed and pinned.
+
+## Candidates
+
+Every repository examined, in the order examined (star order).
+
+### Pages 1 to 3
+
+| Repository | Language | Stars | Decision | Reason |
+|---|---|---|---|---|
+| BiFangKNT/mtga | Python | 1147 | rejected | no push in the last 60 days (2026-06-18) |
+| srid/emanote | Haskell | 968 | rejected | no push in the last 60 days (2026-07-26) |
+| educlopez/ui-craft | JavaScript | 525 | rejected | surface not met: 62 counted skills, 0 bundle a script (not counted: 184 byte-identical) |
+| bybren-llc/safe-agentic-workflow | Shell | 431 | rejected | surface not met: 59 counted skills, 0 bundle a script (not counted: 2 under an uncounted path) |
+| Asymmetric-al/core | TypeScript | 355 | rejected | too many counted skills (281) |
+| xberg-io/liter-llm | Rust | 273 | rejected | tree too large (1712 MB) |
+| serithemage/serverless-openclaw | TypeScript | 198 | rejected | no push in the last 60 days (2026-03-29) |
+| Nucleify/Nucleify | TypeScript | 172 | rejected | no AI instruction file; 18 counted skills, 0 bundle a script |
+| watt-mind/coach | TypeScript | 115 | **accepted** | 6 counted skills, 3 bundle a script |
+| aladicf/better-web-ui | JavaScript | 75 | rejected | no OSI licence detected (NOASSERTION) |
+| plurigrid/asi | HTML | 74 | rejected | too many counted skills (2954) |
+| StudyDrift/lextures | Go | 62 | rejected | surface not met: 13 counted skills, 0 bundle a script (not counted: 9 byte-identical) |
+| tody-agent/codymaster | Python | 58 | rejected | no push in the last 60 days (2026-08-25) |
+| bkywksj/ruoyi-plus-uniapp-docs | JavaScript | 56 | rejected | no OSI licence detected (None) |
+| TreeX-X/WorkFlowX | HTML | 55 | **accepted** | 9 counted skills, 1 bundle a script (not counted: 8 byte-identical) |
+| Tenon-Net/TenonAdmin | C# | 51 | **accepted** | 42 counted skills, 1 bundle a script (not counted: 8 under 300 bytes, 8 byte-identical) |
+| manusco/resonance | Python | 40 | rejected | surface not met: 37 counted skills, 0 bundle a script (not counted: 2 under an uncounted path, 37 byte-identical) |
+| markmhendrickson/neotoma | HTML | 39 | rejected | surface not met: 98 counted skills, 0 bundle a script |
+| olafkfreund/nixos_config | Nix | 32 | rejected | surface not met: 17 counted skills, 0 bundle a script |
+| giang6283623/minimal-vibe-coding-kit | JavaScript | 28 | rejected | no push in the last 60 days (2026-10-14) |
+| matteocervelli/llms | Python | 25 | rejected | no push in the last 60 days (2026-05-21) |
+| rioX432/CivitDeck | Kotlin | 24 | rejected | surface not met: 39 counted skills, 0 bundle a script |
+| s-hiraoku/vscode-sidebar-terminal | TypeScript | 22 | **accepted** | 38 counted skills, 7 bundle a script (not counted: 1 byte-identical) |
+| yaralahruthik/find-me-a-job | JavaScript | 20 | rejected | no push in the last 60 days (2026-07-13) |
+| s-gryt/memory-mason | JavaScript | 17 | rejected | no push in the last 60 days (2026-07-11) |
+| nzrsky/zig-skills | Shell | 16 | rejected | no push in the last 60 days (2026-08-08) |
+| wangqiqi/cursor-ai-rules | Shell | 16 | rejected | no push in the last 60 days (2026-06-01) |
+| eliranwong/biblemate-agentic-workspace | Python | 15 | rejected | no OSI licence detected (None) |
+| aspiers/ai-config | Python | 14 | rejected | too many counted skills (67) |
+| ahmadulhoq/agentskel | Shell | 13 | rejected | surface not met: 80 counted skills, 0 bundle a script (not counted: 44 under 300 bytes, 19 byte-identical) |
+| AbdullahMalik17/Digital-FTE | Python | 12 | **accepted** | 60 counted skills, 56 bundle a script (not counted: 46 byte-identical) |
+| dfirtnt/Huntable-CTI-Studio | Python | 12 | rejected | surface not met: 25 counted skills, 0 bundle a script (not counted: 11 byte-identical) |
+| queen-of-code/alexa-recipe-app | C# | 11 | rejected | no OSI licence detected (None) |
+| upura/everyday-kaggle-news | Python | 9 | rejected | surface not met: 4 counted skills, 0 bundle a script |
+| v1truv1us/ai-eng-system | TypeScript | 8 | rejected | surface not met: 165 counted skills, 0 bundle a script (not counted: 145 byte-identical) |
+| hippocampus-dev/hippocampus | Go | 7 | **accepted** | 49 counted skills, 2 bundle a script (not counted: 10 byte-identical, 1 under 300 bytes) |
+| aladicf/better-react-web-ui | JavaScript | 6 | rejected | no push in the last 60 days (2026-09-07) |
+| rioX432/live-translate | TypeScript | 3 | rejected | surface not met: 37 counted skills, 0 bundle a script |
+| FISCFED9/CLI | Python | 2 | rejected | no push in the last 60 days (2026-05-19) |
+| rudironsoni/Synaxis | C# | 2 | rejected | no push in the last 60 days (2026-03-17) |
+| xiamulo/ai-proxy | Python | 1 | rejected | no push in the last 60 days (2026-04-15) |
+| romeytheAI/Ga-mg | TypeScript | 1 | rejected | no push in the last 60 days (2026-06-07) |
+| iamShimanto/devpeak | Python | 1 | rejected | surface not met: 948 counted skills, 0 bundle a script (not counted: 4740 byte-identical) |
+| DTC245180141/nhom8-promax | Python | 1 | rejected | no OSI licence detected (None) |
+| manusco/x-scraper | JavaScript | 0 | rejected | no push in the last 60 days (2026-08-25) |
+| manusco/wolfgang | TypeScript | 0 | rejected | no OSI licence detected (None) |
+| Gustavosareto/gerenciador-de-quadras | JavaScript | 0 | rejected | no push in the last 60 days (2026-04-06) |
+| skbsasikumar-rgb/n8n-rayn-workflows | JavaScript | 0 | rejected | no push in the last 60 days (2026-06-05) |
+| Userrnaame/absensi-sekolah | Python | 0 | rejected | no OSI licence detected (None) |
+| 5throck/co-newbiz | TypeScript | 0 | rejected | too many counted skills (109) |
+| Dknight203/AesopIDE | TypeScript | 0 | rejected | no push in the last 60 days (2026-06-16) |
+
+### Pages 4 to 10
+
+| Repository | Language | Stars | Decision | Reason |
+|---|---|---|---|---|
+| NVIDIA/simready-foundation | Python | 216 | rejected | too many counted skills (77) |
+| henryalouf/ruflow | TypeScript | 209 | rejected | too many counted skills (1835) |
+| huytran1120/vie-agentic-skills | Python | 111 | rejected | tree too large (776 MB) |
+| agentskillexchange/skills | Python | 69 | rejected | no AI instruction file; 3395 counted skills, 7 bundle a script |
+| lionelsimai/claude-skills-collection | Python | 46 | rejected | no AI instruction file; 10572 counted skills, 0 bundle a script (not counted: 26 under 300 bytes) |
+| managedcode/PrompterOne | C# | 45 | rejected | no push in the last 60 days (2026-05-09) |
+| ArogyaReddy/alirezarezvani-claude-skills | Python | 43 | rejected | no push in the last 60 days (2026-03-17) |
+| Traves-Theberge/Orchestra | Go | 25 | **accepted** | 12 counted skills, 1 bundle a script |
+| ranbot-ai/awesome-skills | TypeScript | 15 | rejected | no OSI licence detected (None) |
+| Horonomos-laps/Yana-AI | Python | 13 | rejected | tree too large (591 MB) |
+| PancrePal-xiaoyibao/VitaForge | Python | 6 | rejected | no OSI licence detected (NOASSERTION) |
+| stellar-zk/stellar-zk | Rust | 5 | rejected | surface not met: 46 counted skills, 0 bundle a script (not counted: 2 under 300 bytes, 46 byte-identical) |
+| justin06lee/justin06lee.dev | Python | 5 | rejected | no push in the last 60 days (2026-09-06) |
+| mrc4tt/CS2_VibeSignatures | Python | 4 | rejected | too many counted skills (1445) |
+| zhangzhang-111-i/claude-skills111 | Python | 4 | rejected | no push in the last 60 days (2026-03-13) |
+| otavioserra/conn2flow-ai-workspace | Python | 4 | rejected | surface not met: 120 counted skills, 0 bundle a script (not counted: 763 byte-identical) |
+| Winbda/claude-skills-collection | None | 4 | rejected | no push in the last 60 days (2026-04-05) |
+| afaizalam2003/Master-claude-skill | Python | 3 | rejected | no push in the last 60 days (2026-03-31) |
+| claudiodearaujo/therapist-platform | Python | 3 | rejected | no OSI licence detected (None) |
+| WindSeries83/ai-game-studio | Shell | 3 | rejected | no push in the last 60 days (2026-08-23) |
+| lgzarturo/springboot-course | Kotlin | 3 | rejected | no OSI licence detected (NOASSERTION) |
+| Liouinz/whatsapp-bot | Python | 2 | rejected | no push in the last 60 days (2026-07-25) |
+| Ryukijano/agent-skills | Python | 2 | rejected | no OSI licence detected (None) |
+| ma1orek/replay | TypeScript | 2 | rejected | no push in the last 60 days (2026-03-03) |
+| kruxshnx/claude-skills-devin | Python | 2 | rejected | no push in the last 60 days (2026-06-03) |
+| xmartlabs/sdlc-ml-python-harness-lab | Python | 2 | **accepted** | 27 counted skills, 2 bundle a script (not counted: 108 symlinks) |
+| williamcorrea23/sap-router-skill | Python | 2 | rejected | no push in the last 60 days (2026-10-03) |
+| SREDNOFF/srednoff-codex-pack | Python | 2 | rejected | too many counted skills (416) |
+| pratyushdeosingh/mdp | Python | 1 | rejected | no push in the last 60 days (2026-04-05) |
+| LoopyLuci/Skills | Python | 1 | rejected | no OSI licence detected (None) |
+| Horonomos-laps/yana-wheelbot | Python | 1 | rejected | too many counted skills (2208) |
+| Pancakeshake/Zombera | C# | 1 | rejected | no OSI licence detected (None) |
+| sumitaich1998/slavex | JavaScript | 1 | rejected | no push in the last 60 days (2026-06-11) |
+| grantl1274/ECC_ | JavaScript | 1 | rejected | too many counted skills (875) |
+| Kyurotto/pulse_studio | Dart | 1 | rejected | no OSI licence detected (None) |
+| LumenHelixLab/187WEB | TypeScript | 1 | rejected | no push in the last 60 days (2026-08-09) |
+| JusHoya/stellaris | Python | 1 | rejected | no push in the last 60 days (2026-02-11) |
+| yonidavidson/quarry | TypeScript | 1 | rejected | no push in the last 60 days (2026-08-09) |
+| aarondevl/DungeonPuzzle | C# | 1 | rejected | no push in the last 60 days (2026-10-05) |
+| CEdi-byte/claude-skills | TypeScript | 0 | rejected | no OSI licence detected (None) |
+| phorde/phorde-markflow | JavaScript | 0 | rejected | surface not met: 80 counted skills, 0 bundle a script |
+| pelchers/MockTrialGame | JavaScript | 0 | rejected | no OSI licence detected (None) |
+| Marco7507/gsd-recipes | JavaScript | 0 | rejected | no OSI licence detected (None) |
+| ichigo137/J-A-R-V-I-S | Python | 0 | rejected | no push in the last 60 days (2026-10-11) |
+| Ronak1167/aura-vega-tv | Python | 0 | rejected | too many counted skills (2532) |
+| JiayiV/question_mixing | None | 0 | rejected | no push in the last 60 days (2026-08-25) |
+| meghal86/stacksignal | Python | 0 | rejected | no push in the last 60 days (2026-05-17) |
+| jackychenlu/skill-demo | Python | 0 | rejected | no OSI licence detected (None) |
+| DineshKumarV-Pro/DevForge | JavaScript | 0 | rejected | no OSI licence detected (None) |
+| KingKaonix/minis-skills | TypeScript | 0 | rejected | no OSI licence detected (None) |
+| fabioeducacross/DesignSystem-Vuexy | Python | 0 | rejected | no push in the last 60 days (2026-03-03) |
+| Jeeva0104/connector-service-mini | Python | 0 | rejected | no push in the last 60 days (2026-05-04) |
+| thai06052003/Tool-Kit-for-AI-Agent | Python | 0 | rejected | no OSI licence detected (None) |
+| naubergois/naubervsyas | Python | 0 | rejected | no push in the last 60 days (2026-09-30) |
+| huikit0806/game | Python | 0 | rejected | no OSI licence detected (None) |
+| oimiragieo/gotcontext-frontend-developer | HTML | 0 | rejected | no push in the last 60 days (2026-08-14) |
+| msm47/Gitskil | Python | 0 | rejected | no push in the last 60 days (2026-06-22) |
+| aneeba-pixel/claude-skills | Python | 0 | rejected | no push in the last 60 days (2026-07-14) |
+| Mabbit143/Claude-SKills | Python | 0 | rejected | no push in the last 60 days (2026-09-21) |
+| davidianstyle/openbrain-gemini-starter | Shell | 0 | rejected | no push in the last 60 days (2026-07-16) |
+| marcosdh1987/ai-agentic-harness-lab | Python | 0 | rejected | mirror of xmartlabs/sdlc-ml-python-harness-lab (same author, 151 of its SKILL.md blobs identical); 27 counted skills, 2 bundle a script (not counted: 108 symlinks) |
+| ciciliaETH/claude-skills | Python | 0 | rejected | no push in the last 60 days (2026-05-16) |
+| motivatedc-creator/Saafy | Python | 0 | rejected | no push in the last 60 days (2026-07-03) |
+| UMMAN2005/agents-template | Python | 0 | rejected | no push in the last 60 days (2026-05-02) |
+| kohebth/agent-skill-sets | Python | 0 | rejected | no push in the last 60 days (2026-04-11) |
+| vigneshsinna/Dhanvanthiri | Python | 0 | rejected | no push in the last 60 days (2026-03-08) |
+| otavioserra/website-conn2flow | HTML | 0 | rejected | no OSI licence detected (None) |
+| llmh333/employee_management_spring | Java | 0 | rejected | no push in the last 60 days (2026-05-12) |
+| lgzarturo/frontend-fundamentals-lab | JavaScript | 0 | rejected | no OSI licence detected (NOASSERTION) |
+| flybirdxx/RunningHub | Python | 0 | rejected | no push in the last 60 days (2026-07-08) |
+| lgzarturo/lgzarturo_cv | Astro | 0 | rejected | no OSI licence detected (None) |
+| CoralShades/CurryDash-Central-Hub | Python | 0 | rejected | no push in the last 60 days (2026-04-21) |
+| chuong1210/setup_cogaincore | Python | 0 | rejected | no push in the last 60 days (2026-10-16) |
+| antunesengsofter/projetos-ia | Python | 0 | rejected | no push in the last 60 days (2026-07-09) |
+| ngotrapublic/fgw-event-flow | JavaScript | 0 | rejected | no OSI licence detected (None) |
+| NeelakshSaxena/Drishti | Python | 0 | rejected | no push in the last 60 days (2026-09-20) |
+| Aarav90-cpu/aWorld | TypeScript | 0 | **accepted** | 37 counted skills, 4 bundle a script |
+| Zohaib-Saleem/Project-GamingEngine-Anime-School | C# | 0 | rejected | no OSI licence detected (None) |
+| dinhanhtu/em-pi | TypeScript | 0 | rejected | no OSI licence detected (NOASSERTION) |
+| Yash000/9tattvas | Python | 0 | rejected | no push in the last 60 days (2026-06-14) |
+| buraksariguzel081/bsschool | C# | 0 | rejected | no push in the last 60 days (2026-08-05) |
+| kuo1234/garbage_game | C# | 0 | rejected | no push in the last 60 days (2026-04-21) |
+| viviilmioamore/dead-quiet | C# | 0 | rejected | no OSI licence detected (None) |
+| RakameNouya/MR-Bab_10_and_Kel_3 | C# | 0 | rejected | no push in the last 60 days (2026-06-23) |
+| manoranjan30/SETU | TypeScript | 0 | rejected | no OSI licence detected (None) |
+| JiaXingou/bian | Python | 0 | rejected | no push in the last 60 days (2026-09-21) |
+| lgzarturo/codeconductor | TypeScript | 0 | rejected | too many counted skills (189) |
+| InvDog567/NSCwordwolf | C# | 0 | rejected | no OSI licence detected (None) |
+| Venkat-Padimi/MRPCBuild | C# | 0 | rejected | no push in the last 60 days (2026-09-23) |
+| PhamTheAn123/Demon-King-VS-Rambo-Frog-Hand_tracking- | C# | 0 | rejected | no push in the last 60 days (2026-07-23) |
+
+## Accepted repositories
+
+| Corpus name | Repository | Language | Licence | Size | Counted skills / bundle a script | Skill directories |
+|---|---|---|---|---|---|---|
+| coach | watt-mind/coach | TypeScript | Apache-2.0 | 43 MB | 6 / 3 | `.claude/skills`, `.gemini/skills` |
+| workflowx | TreeX-X/WorkFlowX | HTML | MIT | 82 MB | 9 / 1 (not counted: 8 byte-identical) | `.claude/skills` |
+| tenonadmin | Tenon-Net/TenonAdmin | C# | Apache-2.0 | 25 MB | 42 / 1 (not counted: 8 under 300 bytes, 8 byte-identical) | `.agents/skills`, `.claude/skills`, `.codex/skills` |
+| vscode-sidebar-terminal | s-hiraoku/vscode-sidebar-terminal | TypeScript | MIT | 74 MB | 38 / 7 (not counted: 1 byte-identical) | `.agents/skills`, `.claude/skills`, `.codex/skills`, `.gemini/skills` |
+| digital-fte | AbdullahMalik17/Digital-FTE | Python | MIT | 232 MB | 60 / 56 (not counted: 46 byte-identical) | `.claude/skills` |
+| hippocampus | hippocampus-dev/hippocampus | Go | GPL-2.0 | 35 MB | 49 / 2 (not counted: 10 byte-identical, 1 under 300 bytes) | `.agents/skills`, `.claude/skills`, `files/home/kai/.agents/skills`, `files/home/kai/.config/claudex/config/skills`, `files/home/kai/.config/opencode/skills` |
+| orchestra | Traves-Theberge/Orchestra | Go | Apache-2.0 | 363 MB | 12 / 1 | `.codex/skills` |
+| sdlc-ml-harness | xmartlabs/sdlc-ml-python-harness-lab | Python | Apache-2.0 | 16 MB | 27 / 2 (not counted: 108 symlinks) | `.agents/skills` |
+| aworld | Aarav90-cpu/aWorld | TypeScript | MIT | 4 MB | 37 / 4 | `.gemini/skills` |
+
+By language: TypeScript 3, Python 2, Go 2, C# 1, HTML 1. Nine owners; none is a skill collection
+(each has source outside its skills). The commit each one is pinned at is in
+`corpus/fresh6/<name>.json`: the default-branch head when it was examined. Some skill directories
+(`.codex/skills`, `.gemini/skills`, a dotfiles tree under `files/home/`) are ones the scanner may
+not read; the rule counts every `skills/<name>/SKILL.md`, so they stay.
+
 ## Labelling
 
 Done by sessions that have not worked on the detectors, were told not to read detector source or

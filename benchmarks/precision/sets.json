@@ -6,6 +6,7 @@
     "fresh2": { "role": "train", "note": "Unseen at round 4, then used to tune: now train." },
     "fresh3": { "role": "train", "note": "Unseen until v0.5.1, measured on the 0.5.x releases, then promoted to train for the dead-reference work (#436)." },
     "fresh4": { "role": "holdout", "note": "Unseen until the AI-signals work (#449): 18 repositories picked by surface presence, not scanner output. Scan and report numbers only; do not read its labels or tune on its findings." },
-    "fresh5": { "role": "train", "note": "Selected for the sibling-directory duplicate work (#440): monorepos with directory-scoped instruction files in side-by-side directories, picked by surface, not scanner output. Enters as train, not holdout, by maintainer decision." }
+    "fresh5": { "role": "train", "note": "Selected for the sibling-directory duplicate work (#440): monorepos with directory-scoped instruction files in side-by-side directories, picked by surface, not scanner output. Enters as train, not holdout, by maintainer decision." },
+    "fresh6": { "role": "holdout", "note": "Unseen until the skill-checks work: 9 repositories with Agent Skills that bundle scripts, picked by surface, not scanner output. Replaces fresh4 as the set nobody has tuned on. Scan and report numbers only; do not read its labels or tune on its findings." }
   }
 }
