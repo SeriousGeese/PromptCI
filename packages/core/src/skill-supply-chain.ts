@@ -3424,6 +3424,8 @@ function enclosingShellFunction(doc: SkillDoc, lineIndex: number, index: number)
 const PAGE_EVALUATE_RE = /\.\s{0,3}(?:evaluate|evaluateHandle|evaluateAll|\$eval|\$\$eval|addInitScript|waitForFunction|executeScript|executeAsyncScript|execute)\s{0,5}\(/g;
 /** `fn.toString()` / `shot.setup.toString()`: a function's own source, written in this script. */
 const FUNCTION_SOURCE_RE = /[A-Za-z_$][\w$]{0,60}(?:\s{0,3}\.\s{0,3}[A-Za-z_$][\w$]{0,60}){0,4}\s{0,3}\.\s{0,3}toString\s{0,3}\(\s{0,3}\)/;
+/** Where text, not a function, comes from: a file, a stream, stdin, a buffer, the environment or the command line. */
+const DATA_READ_SOURCE = String.raw`(?:readFile|createReadStream|\.read\s{0,3}\(|stdin|Buffer\.|process\.(?:env|argv)|JSON\.parse|\.text\s{0,3}\(\))`;
 /** How far above the eval the page call may start, and how long it may run. */
 const MAX_PAGE_CALL_LINES = 80;
 
@@ -3431,9 +3433,10 @@ const MAX_PAGE_CALL_LINES = 80;
  * The page call (text from its opening parenthesis) hands a function's source
  * to the page as an argument after the callback: `page.evaluate(cb, [fn.toString()])`
  * or `page.evaluate(cb, fn.toString())`. A `.toString()` inside the callback,
- * or nested deeper than one array or object, does not count.
+ * or nested deeper than one array or object, does not count, nor does one
+ * whose root name is assigned from a read (`buf = readFileSync(p)`): that is text.
  */
-function sourceInLaterArgument(call: string): boolean {
+function sourceInLaterArgument(call: string, content: string): boolean {
   const depthAt: number[] = [];
   let depth = 0;
   let firstComma = -1;
@@ -3446,7 +3449,11 @@ function sourceInLaterArgument(call: string): boolean {
   }
   if (firstComma < 0) return false;
   for (const m of findAll(new RegExp(FUNCTION_SOURCE_RE.source, 'g'), call.slice(firstComma), 20)) {
-    if ((depthAt[firstComma + m.index] ?? 99) <= 2) return true;
+    if ((depthAt[firstComma + m.index] ?? 99) > 2) continue;
+    // `buf.toString()` of text the script read is data, not a function: its root must not be assigned from a read.
+    const root = /^[A-Za-z_$][\w$]{0,60}/.exec(m.match[0])![0];
+    if (new RegExp(String.raw`(?<![\w$.])${root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\s{0,5}=(?!=)[^\n]{0,300}${DATA_READ_SOURCE}`).test(content)) continue;
+    return true;
   }
   return false;
 }
@@ -3485,7 +3492,7 @@ function serializedFunctionEvals(doc: SkillDoc, evalHits: ReadonlyArray<{ line: 
           }
           if (end < 0) call += `${l}\n`;
         }
-        if (end >= h.line - 1 && sourceInLaterArgument(call)) { found = true; break; }
+        if (end >= h.line - 1 && sourceInLaterArgument(call, doc.content)) { found = true; break; }
       }
     }
     if (found) out.add(h.line);
