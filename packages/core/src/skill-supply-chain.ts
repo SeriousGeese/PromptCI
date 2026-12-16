@@ -2230,6 +2230,9 @@ export function gitSourceRef(source: string): string | undefined {
 const TEMPLATE_SLOT_RE =
   /^(?:<[^<>\s]{1,80}>|\{\{[^{}]{1,80}\}\}|\$\{[A-Za-z_]\w{0,60}\}|\$[A-Z_][A-Z0-9_]{0,60})(?=$|[\s&#'"`),;])/;
 
+/** A slot for the package name in a template: `$PACKAGE`, `${pkg}`, `<package>`, `{{ name }}`. */
+const PACKAGE_SLOT_RE = /\$\{?[A-Za-z_]\w{0,60}\}?|<[A-Za-z_][\w-]{0,60}>|\{\{[^{}]{1,80}\}\}/;
+
 function templateRef(text: string, g: Found): boolean {
   const source = g.match[0];
   if (gitSourceRef(source) === undefined) return false;
@@ -2739,6 +2742,130 @@ function reachesOnlyLoopback(doc: SkillDoc): boolean {
     }
   }
   return loopback;
+}
+
+/** `env = {…}`, `env: dict = …`, `const env = …`: the local name a bulk environment read is assigned to (an attribute such as `self.env` is not followed). */
+const ENV_ASSIGN_TARGET_RE = /^\s{0,40}(?:(?:const|let|var)\s{1,5})?([A-Za-z_$][\w$]{0,60})\s{0,5}(?::\s{0,5}[^=\n]{1,80})?=(?!=)/;
+/** `settings.update({… os.environ …})` / `Object.assign(settings, process.env…)`: the name it is merged into. */
+const ENV_MERGE_TARGET_RE = /^\s{0,40}(?:([A-Za-z_$][\w$]{0,60})\.update\s{0,5}\(|Object\.assign\s{0,5}\(\s{0,5}([A-Za-z_$][\w$]{0,60})\s{0,5},)/;
+/** A Python `def` or a JS function header, with its name. */
+const FUNCTION_HEAD_RE = /^(\s{0,40})(?:async\s{1,5})?(?:def\s{1,5}([A-Za-z_]\w{0,60})\s{0,5}\(|function\s{0,3}\*?\s{1,5}([A-Za-z_$][\w$]{0,60})\s{0,5}\(|(?:const|let|var)\s{1,5}([A-Za-z_$][\w$]{0,60})\s{0,5}=\s{0,5}(?:async\s{1,5})?(?:function\b|\([^()\n]{0,200}\)\s{0,5}=>))/;
+/** `env=NAME` / `env: NAME`: the environment handed to a child process (Python `subprocess`, Node `spawn`). */
+const CHILD_ENV_BEFORE_RE = /\benv\s{0,3}[=:]\s{0,3}(?:\{\s{0,3}\.\.\.\s{0,3})?$/;
+/** Right after a name: one key looked up or set, or more merged in. */
+const KEYED_USE_AFTER_RE = /^\s{0,3}(?:\.\s{0,3}(?:get|setdefault|pop|update)\s{0,3}\(|\[)/;
+/** Right after a name at the start of a line: it is being assigned (`env = …`, `env: dict = …`, `env['K'] = …`). */
+const LOCAL_ASSIGN_AFTER_RE = /^\s{0,3}(?::\s{0,3}[^=\n]{1,80})?=(?!=)/;
+/** `return NAME` and nothing else. */
+const RETURN_BEFORE_RE = /\breturn\s{1,5}$/;
+/** `alias = NAME(…)` / `const alias = NAME(…)`: the line's target when it calls the producer and nothing else. */
+const ALIAS_CALL_RE = /^\s{0,40}(?:(?:const|let|var)\s{1,5})?([A-Za-z_$][\w$]{0,60})\s{0,5}=\s{0,5}(?:await\s{1,5})?([A-Za-z_$][\w$]{0,60})\s{0,5}\([^()\n]{0,200}\)\s{0,5};?\s{0,5}$/;
+/** The most lines a use check looks at, so a huge file is not read word by word. */
+const MAX_USE_LINES = 2000;
+
+type EnvUse = { line: number; before: string; after: string };
+
+/** Every occurrence of `name` as a whole identifier (not a property of something else). */
+function usesOf(doc: SkillDoc, name: string, scope: Scope): EnvUse[] {
+  const re = new RegExp(String.raw`(?<![\w$.])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\w$])`, 'g');
+  const out: EnvUse[] = [];
+  for (const i of doc.active) {
+    if (i + 1 < scope.from || i + 1 > scope.to) continue;
+    const text = doc.lines[i]!;
+    if (!text.includes(name)) continue;
+    for (const m of text.matchAll(re)) out.push({ line: i + 1, before: text.slice(0, m.index), after: text.slice(m.index + name.length) });
+  }
+  return out;
+}
+
+type Scope = { from: number; to: number; name?: string; head?: number };
+
+/** True when `before` leaves a `"` or `'` string open: what follows on the line is text. */
+function insideQuotes(before: string): boolean {
+  const unescaped = (q: string): number => (before.match(new RegExp(String.raw`(?<!\\)${q}`, 'g')) ?? []).length;
+  return unescaped('"') % 2 === 1 || unescaped("'") % 2 === 1;
+}
+
+/**
+ * The function a line sits in, by indentation: the nearest `def` / function
+ * header above it that is indented less, up to the next line indented no more
+ * than that header. A line outside any function has the whole file.
+ */
+function scopeOf(doc: SkillDoc, line: number): Scope {
+  const text = doc.lines[line - 1]!;
+  const indent = text.length - text.trimStart().length;
+  for (let i = line - 2; i >= 0 && i >= line - 1 - MAX_FUNCTION_LOOKBACK; i--) {
+    const head = FUNCTION_HEAD_RE.exec(doc.lines[i]!);
+    if (!head || head[1]!.length >= indent) continue;
+    const headIndent = head[1]!.length;
+    let to = doc.lines.length;
+    for (const j of doc.active) {
+      if (j <= line - 1) continue;
+      const l = doc.lines[j]!;
+      if (l.length - l.trimStart().length <= headIndent && !/^\s{0,40}[)\]}]/.test(l)) { to = j; break; }
+    }
+    return { from: i + 1, to, name: head[2] ?? head[3] ?? head[4], head: i + 1 };
+  }
+  return { from: 1, to: doc.lines.length };
+}
+
+/** A use that keeps the value on this machine: a child process's environment, one key, a merge into it, its own assignment, or a `return`. */
+function isLocalUse(u: EnvUse, allowReturn: boolean): boolean {
+  // `env=…` / `{ env: … }`: the keyword or key `env` itself, not the variable.
+  if (/[(,{]\s{0,3}$/.test(u.before) && /^\s{0,3}[=:](?!=)/.test(u.after)) return true;
+  if (CHILD_ENV_BEFORE_RE.test(u.before)) return true;
+  if (KEYED_USE_AFTER_RE.test(u.after)) return true;
+  if (/^\s{0,40}(?:(?:const|let|var)\s{1,5})?$/.test(u.before) && LOCAL_ASSIGN_AFTER_RE.test(u.after)) return true;
+  return allowReturn && RETURN_BEFORE_RE.test(u.before) && /^\s{0,3};?\s{0,3}$/.test(u.after);
+}
+
+/**
+ * #381: true when every bulk environment read in a Python or JavaScript script
+ * is assigned or merged into a name that is only ever handed to a child process
+ * as its environment (`env=`), or read and written one key at a time (`.get(`,
+ * `[…]`, `.update(`). The function that builds it may return it; each call of
+ * that function must then be such a use too, or be assigned to a name that is.
+ * Nothing sends the environment as a whole, and what is looked up by name is
+ * the case of one named key, which is not reported either. Any other use (an
+ * argument, `.items()`, a `json.dumps`, an f-string, a copy) keeps the finding.
+ * Asked only for a file that reaches loopback alone.
+ */
+function envKeptOffNetwork(doc: SkillDoc, sources: ReadonlyArray<{ line: number; index: number }>): boolean {
+  if (doc.lang !== 'py' && doc.lang !== 'js') return false;
+  if (doc.tail || doc.lines.length > MAX_USE_LINES) return false;
+  const checked = new Set<string>();
+  const valueStaysLocal = (name: string, scope: Scope, allowReturn: boolean): boolean =>
+    usesOf(doc, name, scope).every((u) => isLocalUse(u, allowReturn));
+  const whole: Scope = { from: 1, to: doc.lines.length };
+  for (const s of sources) {
+    const text = doc.lines[s.line - 1]!;
+    if (text.length > MAX_JOINED_CHARS) return false;
+    const target = ENV_ASSIGN_TARGET_RE.exec(text) ?? ENV_MERGE_TARGET_RE.exec(text);
+    const name = target?.[1] ?? target?.[2];
+    if (!name) return false;
+    // The function that builds it, if any: its callers receive the value it returns.
+    const scope = scopeOf(doc, s.line);
+    const key = `${scope.from}:${name}`;
+    if (checked.has(key)) continue;
+    checked.add(key);
+    const producer = scope.name;
+    if (!valueStaysLocal(name, scope, producer !== undefined)) return false;
+    if (!producer) continue;
+    for (const u of usesOf(doc, producer, whole)) {
+      if (u.line === scope.head) continue;
+      // The word in a string or docstring on the same line (`"""Settings from the config wins…`), not a call.
+      if (!/^\s{0,3}\(/.test(u.after) && insideQuotes(u.before)) continue;
+      // `env=build_env(…)` hands the result to a child process; `build_env()['K']` looks up one key.
+      if (CHILD_ENV_BEFORE_RE.test(u.before)) continue;
+      const call = /^\s{0,3}\([^()\n]{0,200}\)/.exec(u.after);
+      if (call && KEYED_USE_AFTER_RE.test(u.after.slice(call[0].length))) continue;
+      // `values = build_env()`: the alias, in the function it is assigned in, must stay local too.
+      const alias = ALIAS_CALL_RE.exec(doc.lines[u.line - 1]!);
+      if (alias && alias[2] === producer && valueStaysLocal(alias[1]!, scopeOf(doc, u.line), false)) continue;
+      return false;
+    }
+  }
+  return true;
 }
 
 // ── credential-exfil: a named credential or a .env file sent to a remote host (#385) ──
@@ -3291,6 +3418,88 @@ function enclosingShellFunction(doc: SkillDoc, lineIndex: number, index: number)
   return undefined;
 }
 
+// ── A function sent into a browser page as its own source text ──
+
+/** A browser-automation call that runs a callback inside the page (Playwright, Puppeteer, WebdriverIO). */
+const PAGE_EVALUATE_RE = /\.\s{0,3}(?:evaluate|evaluateHandle|evaluateAll|\$eval|\$\$eval|addInitScript|waitForFunction|executeScript|executeAsyncScript|execute)\s{0,5}\(/g;
+/** `fn.toString()` / `shot.setup.toString()`: a function's own source, written in this script. */
+const FUNCTION_SOURCE_RE = /[A-Za-z_$][\w$]{0,60}(?:\s{0,3}\.\s{0,3}[A-Za-z_$][\w$]{0,60}){0,4}\s{0,3}\.\s{0,3}toString\s{0,3}\(\s{0,3}\)/;
+/** Where text, not a function, comes from: a file, a stream, stdin, a buffer, the environment or the command line. */
+const DATA_READ_SOURCE = String.raw`(?:readFile|createReadStream|\.read\s{0,3}\(|stdin|Buffer\.|process\.(?:env|argv)|JSON\.parse|\.text\s{0,3}\(\))`;
+/** How far above the eval the page call may start, and how long it may run. */
+const MAX_PAGE_CALL_LINES = 80;
+
+/**
+ * The page call (text from its opening parenthesis) hands a function's source
+ * to the page as an argument after the callback: `page.evaluate(cb, [fn.toString()])`
+ * or `page.evaluate(cb, fn.toString())`. A `.toString()` inside the callback,
+ * or nested deeper than one array or object, does not count, nor does one
+ * whose root name is assigned from a read (`buf = readFileSync(p)`): that is text.
+ */
+function sourceInLaterArgument(call: string, content: string): boolean {
+  const depthAt: number[] = [];
+  let depth = 0;
+  let firstComma = -1;
+  for (let k = 0; k < call.length; k++) {
+    const c = call[k]!;
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') depth--;
+    depthAt.push(depth);
+    if (c === ',' && depth === 1 && firstComma < 0) firstComma = k;
+  }
+  if (firstComma < 0) return false;
+  for (const m of findAll(new RegExp(FUNCTION_SOURCE_RE.source, 'g'), call.slice(firstComma), 20)) {
+    if ((depthAt[firstComma + m.index] ?? 99) > 2) continue;
+    // `buf.toString()` of text the script read is data, not a function: its root must not be assigned from a read.
+    const root = /^[A-Za-z_$][\w$]{0,60}/.exec(m.match[0])![0];
+    if (new RegExp(String.raw`(?<![\w$.])${root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\s{0,5}=(?!=)[^\n]{0,300}${DATA_READ_SOURCE}`).test(content)) continue;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * The lines of a JS script with no network call whose eval / `new Function`
+ * sits inside a browser-automation call (`page.evaluate(cb, args)`) that is
+ * handed a function's own source (`fn.toString()`). Code cannot cross into the
+ * page as a function, so the script sends its source and rebuilds it there:
+ * what runs is a function written in this script. Only asked with no network
+ * call in the file, so the text cannot have been fetched.
+ */
+function serializedFunctionEvals(doc: SkillDoc, evalHits: ReadonlyArray<{ line: number; index: number }>): Set<number> {
+  const out = new Set<number>();
+  if (doc.tail || !doc.content.includes('toString')) return out;
+  for (const h of evalHits) {
+    const first = Math.max(0, h.line - MAX_PAGE_CALL_LINES);
+    let found = false;
+    for (let i = h.line - 1; i >= first && !found; i--) {
+      const text = doc.lines[i]!;
+      if (text.length > MAX_JOINED_CHARS) break;
+      for (const m of text.matchAll(PAGE_EVALUATE_RE)) {
+        // On the eval's own line the page call must open before the eval.
+        if (i === h.line - 1 && m.index >= h.index) continue;
+        // The call's text, from its opening parenthesis until the brackets close.
+        let depth = 0;
+        let call = '';
+        let end = -1;
+        for (let j = i; j < Math.min(doc.lines.length, i + MAX_PAGE_CALL_LINES) && end < 0; j++) {
+          const l = j === i ? doc.lines[j]!.slice(m.index + m[0].length - 1) : doc.lines[j]!;
+          for (let k = 0; k < l.length; k++) {
+            const c = l[k]!;
+            if (c === '(' || c === '[' || c === '{') depth++;
+            else if (c === ')' || c === ']' || c === '}') depth--;
+            if (depth === 0) { call += l.slice(0, k + 1); end = j; break; }
+          }
+          if (end < 0) call += `${l}\n`;
+        }
+        if (end >= h.line - 1 && sourceInLaterArgument(call, doc.content)) { found = true; break; }
+      }
+    }
+    if (found) out.add(h.line);
+  }
+  return out;
+}
+
 /** remote-eval / dynamic-eval / credential-exfil — bundled scripts and config text. */
 function checkScript(doc: SkillDoc, consumed: Set<number>, add: Add): void {
   const network = firstNetworkLine(doc);
@@ -3329,8 +3538,9 @@ function checkScript(doc: SkillDoc, consumed: Set<number>, add: Add): void {
   } else {
     // #559: with no network call in the file, an eval that only ever receives literals written in this script is readable.
     const literal = doc.lang === 'sh' && evalHits.length > 0 ? literalOnlyEvals(doc, evalHits) : undefined;
+    const serialized = doc.lang === 'js' && evalHits.length > 0 ? serializedFunctionEvals(doc, evalHits) : undefined;
     for (const h of evalHits) {
-      if (literal?.has(h.line)) continue;
+      if (literal?.has(h.line) || serialized?.has(h.line)) continue;
       add('dynamic-eval', h.line, excerpt(doc.lines[h.line - 1]!, h.index), 'warning', 0.6);
     }
   }
@@ -3339,11 +3549,14 @@ function checkScript(doc: SkillDoc, consumed: Set<number>, add: Add): void {
   for (const sent of credentialSends(doc)) add('credential-exfil', sent.line, sent.excerpt, 'high', 0.7);
   if (!network) return;
   const sources: Array<{ line: number; index: number }> = [];
+  let onlyBulkEnv = true;
   for (const i of doc.active) {
     if (sources.length >= MAX_HITS_PER_RULE_FILE) break;
     const text = doc.lines[i]!;
-    const m = bulkEnvRead(doc, text) ?? findFirst(CREDENTIAL_SOURCE_RE, text);
+    const bulk = bulkEnvRead(doc, text);
+    const m = bulk ?? findFirst(CREDENTIAL_SOURCE_RE, text);
     if (!m) continue;
+    if (!bulk) onlyBulkEnv = false;
     // `ssh -i ~/.ssh/id_rsa host` / `IdentityFile` uses the key to authenticate — it is not read out.
     if (/(?:\s-i\s{0,5}|IdentityFile\s{1,5}|identity_file\s{0,5}=\s{0,5})\S{0,300}$/.test(text.slice(Math.max(0, m.index - 300), m.index + 1))) continue;
     sources.push({ line: i + 1, index: m.index });
@@ -3353,6 +3566,9 @@ function checkScript(doc: SkillDoc, consumed: Set<number>, add: Add): void {
   // machine, is usually harmless — but a hidden destination (an encoded URL, DNS, a dotless host)
   // can sit beside a loopback decoy, so the finding is never dropped: it drops to warning.
   const local = reachesOnlyLoopback(doc);
+  // The environment copied into a name that no network call takes, in a file that only reaches this machine:
+  // a child process's environment or the script's own settings, not a send.
+  if (local && onlyBulkEnv && envKeptOffNetwork(doc, sources)) return;
   const severity: IssueSeverity = local ? 'warning' : 'high';
   const confidence = local ? 0.5 : 0.7;
   const note = local ? 'every destination found is local (loopback) — confirm nothing else is reached; ' : '';
@@ -4141,6 +4357,8 @@ function checkUnpinned(doc: SkillDoc, commands: Logical[], consumed: Set<number>
     }
 
     const latest = latestInstall(text);
+    // `npm install @mastra/$PACKAGE@latest`: a template line with a slot for the package, not a package anyone installs as written.
+    if (latest && PACKAGE_SLOT_RE.test(/\S{0,200}$/.exec(text.slice(0, latest.index))![0])) continue;
     if (latest) {
       const token = /[@\w./-]+$/.exec(text.slice(0, latest.index))?.[0] ?? latest.match[0];
       hit(line, text, latest.index, `${token}${latest.match[0]}`, 0.5);
