@@ -101,6 +101,11 @@ const FENCED_SETUP_COMMAND_PATTERNS = [
   /python\s+-m\s+(venv|pytest|pip|build)\b/,
   /python\s+setup\.py\b/,
   /\bpytest\b/,
+  // C and C++: CMake (`cmake ..`, `cmake -B build`, `cmake --build .`), CTest, Meson, Bazel.
+  /\bcmake\s+(?:\.\.|-[SBG]|--build|--preset|--install)/,
+  /\bctest\b/,
+  /\bmeson\s+(?:setup|compile|test)\b/,
+  /\bbazel\s+(?:build|test)\b/,
 ];
 
 /**
@@ -119,6 +124,8 @@ const PROSE_SETUP_COMMAND_PATTERNS = [
   /`pytest\b/,
   // BUG-011: Go — inline backtick (fenced block pattern exists above but not inline)
   /`go\s+(build|test|run|install)\b/,
+  // C and C++ — inline backtick: `cmake --build build`, `ctest`, `meson test`, `bazel test //...`.
+  /`(?:cmake\s+(?:\.\.|-[SBG]|--build|--preset|--install)|ctest\b|meson\s+(?:setup|compile|test)\b|bazel\s+(?:build|test)\b)/,
   // Plain prose with explicit command names
   /(npm|pnpm|yarn|bun)\s+run\s+(build|test|lint)/i,
   /\b(?:pnpm|bun)\s+(build|test|install|lint)/i,

@@ -3,7 +3,9 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import * as path from 'node:path';
 import { detectMissingContext } from '../src/missing-context.js';
+import { scan } from '../src/scan.js';
 import type { InstructionFile } from '../src/types.js';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -339,6 +341,46 @@ describe('detectMissingContext — MC2 fenced-block command scope', () => {
     const file = makeFile(['## Setup', '```bash', 'npm install', 'npm run build', '```'].join('\n'));
     const issues = detectMissingContext([file], 'unknown');
     expect(issues.some((i) => i.title.includes('No setup or validation commands found'))).toBe(false);
+  });
+});
+
+// ── C and C++ build tools (fresh5 openmvs): CMake, CTest, Meson, Bazel ─────────
+
+describe('detectMissingContext — C and C++ build commands', () => {
+  const setupGap = (content: string) =>
+    detectMissingContext([makeFile(content)], 'unknown').some((i) => i.title === 'No setup or validation commands found');
+
+  it('counts CMake, CTest, Meson and Bazel commands as setup commands', () => {
+    for (const content of [
+      '## Build\n```sh\ncmake ..\ncmake --build . -j4\n```',
+      '## Build\n```sh\ncmake -B build -S .\n```',
+      '## Test\n```sh\nctest --output-on-failure\n```',
+      '## Build\n```sh\nmeson setup build && meson test -C build\n```',
+      '## Build\n```sh\nbazel test //...\n```',
+      'Run `cmake --build build` and then `ctest` before a pull request.',
+      'Run `meson test -C build` before a pull request.',
+    ]) {
+      expect(setupGap(content), content).toBe(false);
+    }
+  });
+
+  it('still reports CMake named only as a tool, not a command', () => {
+    expect(setupGap('## Tools\nThe build system is CMake; helpers live in `build/Utils.cmake`.')).toBe(true);
+  });
+});
+
+const EXAMPLES = path.resolve(__dirname, '../../../examples');
+
+describe('fixture-cmake-setup-commands and its clean twin', () => {
+  const setupGaps = async (name: string) =>
+    (await scan({ repoPath: path.join(EXAMPLES, name) })).issues.filter((i) => i.title === 'No setup or validation commands found');
+
+  it('reports a C++ project whose instructions give no command', async () => {
+    expect(await setupGaps('fixture-cmake-setup-commands')).toHaveLength(1);
+  });
+
+  it('stays silent when the instructions give CMake and CTest commands', async () => {
+    expect(await setupGaps('fixture-cmake-setup-commands-clean')).toEqual([]);
   });
 });
 
