@@ -23,6 +23,7 @@ import { createGitIgnoreChecker } from '../src/gitignore.js';
 import { scan } from '../src/scan.js';
 import type { PromptCiIssue, ScanInput } from '../src/types.js';
 import { makeTempRepo, writeFile } from './ai-config-helpers.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 describe('normalizeKnownPath', () => {
   it.each<[string, string | null]>([
@@ -149,7 +150,7 @@ async function scanInstructionsOnly(
 ): Promise<PromptCiIssue[]> {
   const root = makeTempRepo('promptci-knownpaths-scan-');
   for (const [rel, content] of Object.entries(instructions)) writeFile(root, rel, content);
-  const report = await scan({ repoPath: root, ...options });
+  const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root, ...options });
   return report.issues;
 }
 
@@ -219,6 +220,7 @@ describe('a scan over a root holding only instruction files (pcic-csf)', () => {
     writeFile(root, 'AGENTS.md', AGENTS);
     writeFile(root, '.gitignore', 'node_modules/\n.promptci/\n');
     const report = await scan({
+      checks: DEAD_REF_CHECKS,
       repoPath: root,
       knownPaths: ['AGENTS.md', '.gitignore', 'coverage/index.html'],
       knownPathsComplete: true,
@@ -232,7 +234,7 @@ describe('a scan over a root holding only instruction files (pcic-csf)', () => {
     writeFile(root, 'AGENTS.md', AGENTS);
     fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
     fs.writeFileSync(path.join(root, 'docs', 'gone.md'), '# actually here');
-    const report = await scan({ repoPath: root, knownPaths: ['scripts/build.mjs', 'docs/guide.md'] });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root, knownPaths: ['scripts/build.mjs', 'docs/guide.md'] });
     const text = report.issues.flatMap((i) => [i.summary, ...i.evidence]).join('\n');
     // Listed: believed. Unlisted but on disk: found anyway.
     expect(text).not.toContain('scripts/build.mjs');

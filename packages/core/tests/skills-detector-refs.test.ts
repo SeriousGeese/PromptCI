@@ -13,6 +13,7 @@ import { createGitIgnoreChecker } from '../src/gitignore.js';
 import { RepoTree } from '../src/repo-tree.js';
 import { scan } from '../src/scan.js';
 import { makeTempRepo, writeFile, ctx } from './ai-config-helpers.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const FIXTURE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -309,7 +310,7 @@ describe('createGitIgnoreChecker', () => {
 
 describe('fixture-path-references', () => {
   it('reports only the genuinely broken references: one in CLAUDE.md, one in a skill', async () => {
-    const report = await scan({ repoPath: FIXTURE, projectType: 'typescript' });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: FIXTURE, projectType: 'typescript' });
     const broken = report.issues.filter((i) => i.category === 'structure' && i.title.startsWith('Broken file reference'));
     expect(broken.map((i) => i.title)).toEqual(['Broken file reference: missing-guide.md']);
 

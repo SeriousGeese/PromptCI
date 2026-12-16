@@ -19,6 +19,7 @@ import { detectDeadReferences } from '../src/dead-references.js';
 import { scan } from '../src/scan.js';
 import type { InstructionFile, PromptCiIssue } from '../src/types.js';
 import { makeTempRepo, writeFile } from './ai-config-helpers.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const FIXTURE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -171,7 +172,7 @@ describe('reusable workflow addresses (#436)', () => {
 
 describe('fixture-dead-ref-resolution', () => {
   it('reports only the genuinely missing references and keeps the npm script finding', async () => {
-    const report = await scan({ repoPath: FIXTURE, projectType: 'typescript' });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: FIXTURE, projectType: 'typescript' });
     const refs = report.issues
       .filter((i) => i.category === 'structure' && i.title.startsWith('Broken '))
       .map((i) => i.title)

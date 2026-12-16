@@ -8,7 +8,7 @@
 //                        [--offline] [--json <file>] [--baseline <file>|--no-baseline]
 //                        [--fail-on-drop <points>] [--write-baseline <file>]
 //                        [--scoring binary,weighted,weighted-scored|all] [--weights <file>]
-//                        [--write-weights <file>]
+//                        [--write-weights <file>] [--opt-in <check ids>]
 //
 // Clones happen at run time into a cache outside the repository (shallow, at the
 // pinned commit). Scanning goes through the core API, which writes nothing into
@@ -64,12 +64,27 @@ function parseArgs(argv) {
     else if (a === '--scoring') opts.scoring = parseScoring(val());
     else if (a === '--weights') opts.weights = val();
     else if (a === '--write-weights') opts.writeWeights = val();
+    else if (a === '--opt-in') opts.optIn = val().split(',');
     else if (a === '-h' || a === '--help') opts.help = true;
     else throw new Error(`unknown option ${a}`);
   }
   if (opts.role && !['train', 'holdout'].includes(opts.role)) throw new Error('--role is train or holdout');
   if (opts.failOnDrop !== undefined && !(opts.failOnDrop >= 0)) throw new Error('--fail-on-drop needs a number of points');
   return opts;
+}
+
+/** `checks` that turn on each named opt-in check at its default severity. */
+function optInChecks(registry, ids) {
+  const checks = {};
+  for (const id of ids) {
+    const rule = registry.find((entry) => entry.id === id);
+    if (!rule || rule.optIn !== true) {
+      const optIn = registry.filter((entry) => entry.optIn === true).map((entry) => entry.id);
+      throw new Error(`--opt-in: "${id}" is not an opt-in check of this core (${optIn.join(', ') || 'none'})`);
+    }
+    checks[id] = { severity: rule.defaultSeverity === 'varies' ? 'warning' : rule.defaultSeverity };
+  }
+  return checks;
 }
 
 function selectRepos(corpus, opts) {
@@ -94,6 +109,9 @@ async function main() {
   if (opts.writeBaseline && repos.length !== corpus.repos.length) {
     throw new Error('--write-baseline needs the whole corpus: drop --set, --role and --repo');
   }
+  if (opts.optIn && (opts.writeBaseline || opts.writeWeights)) {
+    throw new Error('--opt-in measures checks a default scan does not run: it cannot write a baseline or weights');
+  }
   const trainRepos = corpus.repos.filter((r) => r.role === 'train');
   if (opts.writeWeights && trainRepos.some((r) => !repos.includes(r))) {
     throw new Error('--write-weights needs every train set in full: drop --set, --role holdout and --repo');
@@ -103,11 +121,13 @@ async function main() {
   const cacheDir = defaultCacheDir(opts.cache);
   const core = resolveCore(opts.core ?? ROOT);
   const api = await import(pathToFileURL(core.entry).href);
+  // Opt-in checks (registry `optIn`) report nothing by default; --opt-in asks for them at their default severity.
+  const checks = opts.optIn ? optInChecks(api.RULE_REGISTRY, opts.optIn) : undefined;
 
   const results = [];
   for (const repo of repos) {
     const dir = ensureClone(repo, cacheDir, opts.offline);
-    const report = await api.scan({ repoPath: dir });
+    const report = await api.scan({ repoPath: dir, ...(checks ? { checks } : {}) });
     const rows = matchFindings(report.issues, repo.labels);
     results.push({ set: repo.set, name: repo.name, commit: repo.commit, healthScore: report.healthScore, rows, tally: tally(rows) });
     process.stderr.write(`${repo.set}/${repo.name}: ${report.issues.length} findings\n`);

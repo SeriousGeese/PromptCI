@@ -149,14 +149,19 @@ describe('rule registration', () => {
     .map((d) => d.name)
     .sort();
 
+  // The opt-in checks (`optIn`) are off by default. Each is asked for at its default severity,
+  // so the scan runs every detector and a severity still has to agree with the entry.
+  const EVERY_OPT_IN = Object.fromEntries(
+    RULE_REGISTRY.filter((entry) => entry.optIn === true).map((entry) => [entry.id, { severity: entry.defaultSeverity as IssueSeverity }]),
+  );
+
   it('every finding of every fixture under examples/ resolves to exactly one entry and agrees with it', async () => {
     expect(fixtures.length).toBeGreaterThan(100);
     const problems: string[] = [];
     const seen = new Set<RuleEntry>();
     let findings = 0;
     for (const fixture of fixtures) {
-      // `actionPinning` is the one check that is off by default; on, the scan runs every detector.
-      const report = await scan({ repoPath: path.join(EXAMPLES, fixture), actionPinning: true });
+      const report = await scan({ repoPath: path.join(EXAMPLES, fixture), checks: EVERY_OPT_IN });
       for (const issue of [...report.issues, ...(report.suppressedIssues ?? [])]) {
         findings += 1;
         for (const problem of registrationProblems(issue)) problems.push(`${fixture}: ${problem}`);

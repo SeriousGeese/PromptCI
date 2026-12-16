@@ -18,6 +18,7 @@ import { scan } from '../src/scan.js';
 import { applyFixRecipe, isRepairable, isScriptRenameRecipe, requiresOptIn } from '../src/fix-engine.js';
 import type { PromptCiIssue } from '../src/types.js';
 import { makeTempRepo, writeFile } from './ai-config-helpers.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const tempRepos: string[] = [];
 afterEach(() => {
@@ -32,7 +33,7 @@ function repoWith(files: Record<string, string>): string {
 }
 
 async function commandIssues(repo: string): Promise<PromptCiIssue[]> {
-  const { issues } = await scan({ repoPath: repo, projectType: 'typescript' });
+  const { issues } = await scan({ checks: DEAD_REF_CHECKS, repoPath: repo, projectType: 'typescript' });
   return issues.filter((i) => i.category === 'command_validity');
 }
 
@@ -125,7 +126,7 @@ describe('a rename between two real script names is never applied unattended', (
       'AGENTS.md': '# Agents\n\nSee [the runbook](./docs/runbook.md) first.\n',
       'ops/runbook.md': '# Runbook\n',
     });
-    const { issues } = await scan({ repoPath: repo, projectType: 'typescript' });
+    const { issues } = await scan({ checks: DEAD_REF_CHECKS, repoPath: repo, projectType: 'typescript' });
     const link = issues.find((i) => i.fixEdits !== undefined)!;
     expect(link.autoApplySafe).toBe(true);
     expect(isScriptRenameRecipe(link)).toBe(false);

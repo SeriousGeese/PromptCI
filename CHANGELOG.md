@@ -14,6 +14,28 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Broken-reference checks are off by default (#436).** "Broken file reference" (`dead-ref`) and
+  "Skill references a bundled file that may not exist" (`ai-config-skill-dead-ref`) are now opt-in,
+  like `action-pin`: a scan reports none of their findings, not even under `hiddenHints`, until
+  `checks` gives one a severity:
+
+  ```json
+  { "checks": { "dead-ref": { "severity": "warning" }, "ai-config-skill-dead-ref": { "severity": "warning" } } }
+  ```
+
+  They were the most frequent findings and the least often right. Four rounds of rules (#544, #564,
+  #579, #592) raised them to 42% and 17% right on the precision benchmark's train sets, while the
+  holdout set stayed at 0 of 47 and 1 of 111: the wrong ones are run-time outputs, files in other
+  repositories, placeholders and shorthand that a rule tuned on one repository does not catch in the
+  next. Nothing scored changes (both were unscored hints), so health scores do not move. What you
+  lose by default: the stale paths they did find, and `promptci fix` re-pointing a broken markdown
+  link, which now needs `dead-ref` asked for. `review-diff`'s broken references, where the pull
+  request deletes or renames the file, are a separate check and still run.
+  - Core API: `RuleEntry.optIn` marks an opt-in check, `isOptInEnabled(id, input)` says whether one
+    runs, and `report.checks` counts one as applicable only when it is asked for. `ScanInput` is
+    unchanged; a library caller that wants the old output passes the `checks` above.
+  - `pnpm bench:precision --opt-in dead-ref,ai-config-skill-dead-ref` still measures them.
+
 ## 0.5.5
 
 A precision release: almost every change removes findings that were wrong. Duplicate checks skip

@@ -142,7 +142,8 @@ function checkDescription(rule: RuleEntry): string {
   const covers = rule.covers && rule.covers.length > 0 ? ` Covers: ${rule.covers.join('; ')}.` : '';
   const severityNote = rule.defaultSeverity === 'varies' ? 'set per finding' : rule.defaultSeverity;
   const security = isSecurityCheck(rule) ? ' A security check: it cannot be turned off or lowered, only deferred.' : '';
-  return `${rule.title}.${covers} Default severity: ${severityNote}.${security}`;
+  const optIn = rule.optIn ? ' Off by default: give it a severity to run it.' : '';
+  return `${rule.title}.${covers} Default severity: ${severityNote}.${security}${optIn}`;
 }
 
 /** One property per registry id, so an editor completes the ids and flags one that is not a check. */

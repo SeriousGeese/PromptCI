@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
 import { hasTemplateSegment, statedAbsentNames } from '../src/reference-context.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const FIXTURE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -46,7 +47,7 @@ describe('reference-context helpers (#378)', () => {
 
 describe('fixture-monorepo-refs', () => {
   it('reports only the genuinely broken references', async () => {
-    const report = await scan({ repoPath: FIXTURE });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: FIXTURE });
     const deadRefs = report.issues
       .filter((i) => i.id.startsWith('dead-ref-'))
       .map((i) => `${path.relative(FIXTURE, i.locations?.[0]?.filePath ?? '').replace(/\\/g, '/')}: ${i.evidence[0]}`)
@@ -70,7 +71,7 @@ describe('fixture-monorepo-refs', () => {
   });
 
   it('never resolves a path into a sibling package, from the root or from a nested package', async () => {
-    const report = await scan({ repoPath: FIXTURE });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: FIXTURE });
     const guide = report.issues.find((i) => i.id.startsWith('dead-ref-') && i.evidence[0] === 'Reference: `docs/guide.md`');
     // `docs/guide.md` exists only in packages/widgets-lib/docs/ and py/other_pkg/docs/.
     expect(guide?.filePaths.map((p) => path.relative(FIXTURE, p).replace(/\\/g, '/')).sort()).toEqual([
@@ -86,7 +87,7 @@ describe('fixture-monorepo-refs', () => {
   });
 
   it('reads skill placeholders as examples, except under the skill\'s own bundle directories', async () => {
-    const report = await scan({ repoPath: FIXTURE });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: FIXTURE });
     const skillRefs = report.issues
       .filter((i) => i.id.startsWith('ai-config-skill-dead-ref-'))
       .map((i) => i.evidence[0])
@@ -95,7 +96,7 @@ describe('fixture-monorepo-refs', () => {
   });
 
   it('places commands in the enclosing package and still reports the broken ones', async () => {
-    const report = await scan({ repoPath: FIXTURE });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: FIXTURE });
     const commands = report.issues
       .filter((i) => i.id.startsWith('cmd-validity-'))
       .map((i) => `${path.relative(FIXTURE, i.locations?.[0]?.filePath ?? '').replace(/\\/g, '/')}: ${i.title}`)

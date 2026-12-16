@@ -134,6 +134,13 @@ export type RepoContext = {
   /** #398: dead-reference findings may consult git history (see ScanInput.gitHistory). */
   gitHistory?: boolean;
   /**
+   * Registry ids whose findings the scan drops (`unreportedChecks` in
+   * check-overrides.ts): checks turned off and opt-in checks not asked for. A
+   * detector whose every check is here may skip its work. Absent, as in a
+   * hand-built context, means every detector runs.
+   */
+  unreportedChecks?: ReadonlySet<string>;
+  /**
    * Load-on-demand skill/agent bodies (`.claude/skills/**`, `.claude/agents/**`,
    * a SKILL.md outside the scanner's patterns: `.agents/skills/`, plugin
    * `skills/`, and a skill reached only through a link, under the link's name,
@@ -574,7 +581,9 @@ export function buildMetrics(
   return metrics;
 }
 
-export async function buildRepoContext(input: ScanInput): Promise<RepoContext> {
+export async function buildRepoContext(
+  input: ScanInput & { /** See RepoContext.unreportedChecks; set by `scan`. */ unreportedChecks?: ReadonlySet<string> },
+): Promise<RepoContext> {
   const repoRoot = path.resolve(input.repoPath);
   // One tree per scan (pcic-e6xa): every existence check any detector makes
   // goes through it, so listings are read once and nothing outside the root is
@@ -728,6 +737,7 @@ export async function buildRepoContext(input: ScanInput): Promise<RepoContext> {
     ...(input.actionPinning === true ? { actionPinning: true } : {}),
     ...(input.dataTables && Object.keys(input.dataTables).length > 0 ? { dataTables: input.dataTables } : {}),
     ...(input.gitHistory !== false && input.knownPaths === undefined ? { gitHistory: true } : {}),
+    ...(input.unreportedChecks && input.unreportedChecks.size > 0 ? { unreportedChecks: input.unreportedChecks } : {}),
     onDemandFiles,
     ...(aliasFiles.length > 0 ? { aliasFiles } : {}),
     customRules,

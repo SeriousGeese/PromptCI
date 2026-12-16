@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
 import { detectSkills } from '../src/skills-detector.js';
 import { canSymlink, ctx, makeTempRepo, trySymlink, writeFile } from './ai-config-helpers.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TRIGGER = path.resolve(HERE, '../../../examples/fixture-skill-linked-dir');
@@ -78,7 +79,7 @@ const CHECKOUTS: Array<[string, typeof stubRepo, boolean]> = [
 ];
 
 const skillIssues = async (root: string, input: Parameters<typeof ctx>[1] = {}): Promise<Issues> => detectSkills(await ctx(root, input));
-const scanned = async (root: string, prefix: string) => (await scan({ repoPath: root })).issues.filter((i) => i.id.startsWith(prefix));
+const scanned = async (root: string, prefix: string) => (await scan({ checks: DEAD_REF_CHECKS, repoPath: root })).issues.filter((i) => i.id.startsWith(prefix));
 
 describe('fixture-skill-linked-dir and its clean twin (#533)', () => {
   it('judges the linked directory and the linked SKILL.md under the link names', async () => {
@@ -256,7 +257,7 @@ describe.skipIf(!canSymlink)('both checkouts report the same findings (#533)', (
       '.claude/skills/real': '../../.agents/skills/real',
     };
     const all = async (root: string): Promise<string[]> =>
-      (await scan({ repoPath: root })).issues.map((i) => `${i.id} ${i.severity} ${findings(root, [i])[0]}`).sort();
+      (await scan({ checks: DEAD_REF_CHECKS, repoPath: root })).issues.map((i) => `${i.id} ${i.severity} ${findings(root, [i])[0]}`).sort();
     const stub = await all(stubRepo(files, links));
     expect(stub).toEqual(await all(linkRepo(files, links)));
     expect(stub.filter((line) => line.includes('skill')).length).toBeGreaterThan(3);

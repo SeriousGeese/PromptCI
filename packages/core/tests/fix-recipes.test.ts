@@ -20,6 +20,7 @@ import { applyFixRecipe, isRepairable, isScriptRenameRecipe, requiresOptIn } fro
 import { closestUniqueMatch, damerauLevenshtein, isMechanicalRename } from '../src/close-match.js';
 import type { PromptCiIssue } from '../src/types.js';
 import { canSymlink, makeTempRepo, trySymlink, writeFile } from './ai-config-helpers.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const FIXTURE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -39,7 +40,7 @@ function repoWith(files: Record<string, string>): string {
 }
 
 async function issuesIn(repo: string): Promise<PromptCiIssue[]> {
-  return (await scan({ repoPath: repo, projectType: 'typescript' })).issues;
+  return (await scan({ checks: DEAD_REF_CHECKS, repoPath: repo, projectType: 'typescript' })).issues;
 }
 
 /** Applies every auto-applicable recipe in `issues` and returns the file's new text. */

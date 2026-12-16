@@ -99,6 +99,13 @@ export type RuleEntry = {
    * id off, or giving it a severity, applies to every check listed here.
    */
   readonly covers?: readonly string[];
+  /**
+   * Set when the check is off unless asked for: a scan reports none of its
+   * findings until `checks` gives it a severity (`action-pin` also turns on with
+   * the older `actionPinning` key). Unset means on by default. See
+   * `check-overrides.ts` for why each opt-in check is off.
+   */
+  readonly optIn?: true;
 };
 
 const SKILL_AGENTS: readonly AgentId[] = ['claude-code', 'codex'];
@@ -227,7 +234,7 @@ const ENTRIES: readonly RuleEntry[] = [
   // vague-guidance: `vagueGuidanceSeverity: "warning"` in the config makes it a scored warning.
   { id: 'vague', idForm: 'hashed', detectors: ['vague-guidance'], categories: ['vague_guidance'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'Guidance too generic to act on' },
   // dead-references
-  { id: 'dead-ref', idForm: 'hashed', detectors: ['dead-references'], categories: ['structure'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'A referenced local file or directory may not exist' },
+  { id: 'dead-ref', idForm: 'hashed', detectors: ['dead-references'], categories: ['structure'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', optIn: true, title: 'A referenced local file or directory may not exist' },
   // agent-practices
   { id: 'agent-practice', idForm: 'hashed', detectors: ['agent-practices'], categories: ['agent_practices'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'Common agent-practice guidance not found' },
   { id: 'per-file-behavior', idForm: 'hashed', detectors: ['agent-practices'], categories: ['agent_practices'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'One tool\'s instruction files hold no behavioural guidance' },
@@ -265,7 +272,7 @@ const ENTRIES: readonly RuleEntry[] = [
   { id: 'security-pack-broad-include', idForm: 'exact', detectors: ['security-pack'], categories: ['context_bloat'], defaultSeverity: 'warning', scoring: 'scored', agents: 'all', title: 'A broad include pattern that scans generated directories' },
   { id: 'security-pack-inspect-reports-first', idForm: 'hashed', detectors: ['security-pack'], categories: ['context_bloat'], defaultSeverity: 'info', scoring: 'scored', agents: 'all', title: 'An instruction that prioritizes generated reports over source docs' },
   // action-pinning (off by default)
-  { id: 'action-pin', idForm: 'hashed', detectors: ['action-pinning'], categories: ['security'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'GitHub Actions in one workflow are not pinned to a commit SHA' },
+  { id: 'action-pin', idForm: 'hashed', detectors: ['action-pinning'], categories: ['security'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', optIn: true, title: 'GitHub Actions in one workflow are not pinned to a commit SHA' },
   // framework-packs
   packRule('nextjs-missing-app-router-guidance', 'structure', 'warning', 'Next.js app router in use with no guidance for it'),
   packCrossReferenceRule('nextjs-stale-pages-router-guidance', 'stale_instruction', 'warning', 'Pages-router guidance in an app-router Next.js project'),
@@ -302,7 +309,7 @@ const ENTRIES: readonly RuleEntry[] = [
   { id: 'ai-config-skill-name-dir-mismatch', idForm: 'hashed', detectors: ['ai-config-skills'], categories: ['ai_config'], defaultSeverity: 'info', scoring: 'hint', agents: SKILL_AGENTS, title: 'Skill `name` does not match its directory' },
   { id: 'ai-config-skill-missing-description', idForm: 'hashed', detectors: ['ai-config-skills'], categories: ['ai_config'], defaultSeverity: 'info', scoring: 'hint', agents: SKILL_AGENTS, title: 'Skill frontmatter has no `description`' },
   { id: 'ai-config-skill-empty-description', idForm: 'hashed', detectors: ['ai-config-skills'], categories: ['ai_config'], defaultSeverity: 'info', scoring: 'hint', agents: SKILL_AGENTS, title: 'Skill `description` is too short to trigger reliably' },
-  { id: 'ai-config-skill-dead-ref', idForm: 'hashed', detectors: ['ai-config-skills'], categories: ['ai_config'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: SKILL_AGENTS, title: 'Skill references a bundled file that may not exist' },
+  { id: 'ai-config-skill-dead-ref', idForm: 'hashed', detectors: ['ai-config-skills'], categories: ['ai_config'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: SKILL_AGENTS, optIn: true, title: 'Skill references a bundled file that may not exist' },
   { id: 'ai-config-skill-large-body', idForm: 'hashed', detectors: ['ai-config-skills'], categories: ['ai_config'], defaultSeverity: 'info', scoring: 'hint', agents: SKILL_AGENTS, title: 'Skill body is larger than the Agent Skills specification recommends' },
   { id: 'ai-config-skill-overlap', idForm: 'hashed', detectors: ['ai-config-skills'], categories: ['ai_config'], defaultSeverity: 'info', scoring: 'hint', agents: SKILL_AGENTS, title: 'Several skills share the same trigger description' },
   // skill-supply-chain

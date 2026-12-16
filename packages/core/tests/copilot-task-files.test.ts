@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
 import { isCopilotTaskFile, scanFiles } from '../src/scanner.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples');
 
@@ -29,7 +30,7 @@ describe('Copilot task files (#278)', () => {
   });
 
   it('runs the reference and command checks over their bodies', async () => {
-    const report = await scan({ repoPath: root });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root });
     const about = (p: string) => report.issues.filter((i) => i.filePaths.some((f) => rel(root, f) === p));
     const ship = about('.github/prompts/release/ship.prompt.md');
     expect(ship.some((i) => i.category === 'structure' && /release-checklist\.md/.test(i.title))).toBe(true);
@@ -37,7 +38,7 @@ describe('Copilot task files (#278)', () => {
   });
 
   it('reports a frontmatter block that is never closed, and nothing about nested handoffs', async () => {
-    const report = await scan({ repoPath: root });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root });
     const config = report.issues.filter((i) => i.category === 'ai_config');
     expect(config.map((i) => [i.title, rel(root, i.filePaths[0]!)])).toEqual([
       ['Copilot chat mode file frontmatter is not closed', '.github/chatmodes/plan.chatmode.md'],
@@ -45,7 +46,7 @@ describe('Copilot task files (#278)', () => {
   });
 
   it('keeps them out of the always-loaded token total', async () => {
-    const report = await scan({ repoPath: root });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root });
     const agents = report.filesScanned.find((f) => rel(root, f.path) === 'AGENTS.md')!;
     expect(report.metrics?.estimatedInstructionTokens).toBe(agents.estimatedTokens);
   });
@@ -55,7 +56,7 @@ describe('Copilot task files — clean twin (#278)', () => {
   const root = path.join(EXAMPLES, 'fixture-copilot-task-files-clean');
 
   it('well-formed prompt, chat mode and agent files produce no findings of their own', async () => {
-    const report = await scan({ repoPath: root });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root });
     const own = report.issues.filter((i) => i.filePaths.length === 1 && rel(root, i.filePaths[0]!).startsWith('.github/'));
     expect(own).toEqual([]);
   });

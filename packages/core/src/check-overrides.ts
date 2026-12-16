@@ -33,8 +33,24 @@ import type { CheckDeferral, CheckOverrides, CheckSetting, IssueSeverity, Prompt
 
 export const SEVERITIES: readonly IssueSeverity[] = ['info', 'warning', 'high', 'critical'];
 
-/** The one check that is off unless asked for (`actionPinning: true`, or a severity for it in `checks`). */
-const OPT_IN_CHECK_ID = 'action-pin';
+/**
+ * The checks that are off unless asked for (`RuleEntry.optIn`): a severity for one
+ * in `checks` turns it on, and so does `actionPinning: true` for `action-pin`.
+ *
+ * - `action-pin` (#370) reads CI configuration, not the instruction files an agent loads.
+ * - `dead-ref` and `ai-config-skill-dead-ref` read a path in the prose as a claim that the
+ *   file is in this checkout, which the text rarely says: the path may be a run-time
+ *   output, a file in another repository, a placeholder or shorthand. Four rounds of
+ *   rules (#544, #564, #579, #592) took them from 27% to 42% and 7% to 17% right on the
+ *   precision benchmark's train sets, while the holdout set stayed at 0 of 47 and 1 of
+ *   111. They are the highest-volume findings, so a default scan leaves them out until
+ *   one is about 80% right on a holdout set, the bar for scoring (#395). A pull
+ *   request's broken references (`pr-broken-references.ts`) are a separate check with
+ *   the change as evidence, and stay on.
+ */
+const OPT_IN_CHECK_IDS: ReadonlySet<string> = new Set(RULE_REGISTRY.filter((rule) => rule.optIn === true).map((rule) => rule.id));
+/** The opt-in check the older `actionPinning` key also turns on. */
+const ACTION_PIN_CHECK_ID = 'action-pin';
 /** The check the older `vagueGuidanceSeverity` key configures. */
 const VAGUE_CHECK_ID = 'vague';
 
@@ -170,7 +186,7 @@ export function parseCheckOverrides(raw: unknown, label = 'checks', asOf?: strin
     const shape = `${security ? '' : '"off", '}{ "severity": "${SEVERITIES.join('|')}" } or ${DEFER_SHAPE}`;
     if (value === 'off') {
       if (security) {
-        const optIn = key === OPT_IN_CHECK_ID ? ' It is off unless asked for, so removing this key leaves it off.' : '';
+        const optIn = OPT_IN_CHECK_IDS.has(key) ? ' It is off unless asked for, so removing this key leaves it off.' : '';
         throw new Error(`${where} cannot be "off": "${key}" is a security check.${optIn} ${DEFER_HINT}`);
       }
       overrides[key] = 'off';
@@ -207,9 +223,50 @@ export function parseCheckOverrides(raw: unknown, label = 'checks', asOf?: strin
  * rejected it for this security check since #491.)
  */
 export function isActionPinEnabled(input: { checks?: CheckOverrides; actionPinning?: boolean }): boolean {
-  const setting = input.checks?.[OPT_IN_CHECK_ID];
+  return isOptInEnabled(ACTION_PIN_CHECK_ID, input);
+}
+
+/**
+ * Whether an opt-in check (`RuleEntry.optIn`) runs: when `checks` gives it a
+ * severity, or, for `action-pin`, when `actionPinning` is true. A `defer` alone
+ * does not turn one on, and `"off"` wins. A check that is not opt-in is always
+ * on as far as this function goes (`"off"` in `checks` is applied elsewhere).
+ */
+export function isOptInEnabled(checkId: string, input: { checks?: CheckOverrides; actionPinning?: boolean }): boolean {
+  if (!OPT_IN_CHECK_IDS.has(checkId)) return true;
+  const setting = input.checks?.[checkId];
   if (setting === 'off') return false;
-  return input.actionPinning === true || setting?.severity !== undefined;
+  return setting?.severity !== undefined || (checkId === ACTION_PIN_CHECK_ID && input.actionPinning === true);
+}
+
+/**
+ * The registry ids whose findings a scan with this configuration does not report:
+ * each check `checks` turns `"off"`, and each opt-in check not asked for. A
+ * detector whose every check is in it can skip its work.
+ */
+export function unreportedChecks(input: { checks?: CheckOverrides; actionPinning?: boolean }): ReadonlySet<string> {
+  const ids = new Set<string>();
+  for (const [id, setting] of Object.entries(input.checks ?? {})) if (setting === 'off') ids.add(id);
+  for (const id of OPT_IN_CHECK_IDS) if (!isOptInEnabled(id, input)) ids.add(id);
+  return ids;
+}
+
+/**
+ * Drop the findings of the opt-in checks not asked for (see
+ * {@link isOptInEnabled}). Order is kept, and the input array itself is returned
+ * when nothing is dropped.
+ */
+export function dropUnrequestedOptInFindings(
+  issues: PromptCiIssue[],
+  input: { checks?: CheckOverrides; actionPinning?: boolean },
+): PromptCiIssue[] {
+  const off = [...OPT_IN_CHECK_IDS].filter((id) => !isOptInEnabled(id, input));
+  if (off.length === 0) return issues;
+  const kept = issues.filter((issue) => {
+    const rule = findRule(issue.id);
+    return rule === undefined || !off.includes(rule.id);
+  });
+  return kept.length === issues.length ? issues : kept;
 }
 
 /**
@@ -303,7 +360,8 @@ export function splitDeferredFindings(
  * - `on`: it applies. Its agents are `all`, or one of them was detected, or it
  *   reported a finding in this scan. These are the applicable checks.
  * - `off`: turned off in `checks`.
- * - `off-by-default`: the opt-in check (`action-pin`), not asked for.
+ * - `off-by-default`: an opt-in check (`RuleEntry.optIn`: `action-pin`, `dead-ref`,
+ *   `ai-config-skill-dead-ref`), not asked for.
  * - `no-agent`: it reads one tool's files, that tool was not detected here, and
  *   it reported nothing.
  */
@@ -371,7 +429,7 @@ export function resolveChecks(input: ResolveChecksInput): ResolvedCheck[] {
           : {}),
       ...(deferral ? { deferral } : {}),
     };
-    if (rule.id === OPT_IN_CHECK_ID && !isActionPinEnabled(input)) return { rule, state: 'off-by-default', ...extras };
+    if (!isOptInEnabled(rule.id, input)) return { rule, state: 'off-by-default', ...extras };
     const applies = rule.agents === 'all' || rule.agents.some((agent) => detected.has(agent)) || reported.has(rule.id);
     return { rule, state: applies ? 'on' : 'no-agent', ...extras };
   });

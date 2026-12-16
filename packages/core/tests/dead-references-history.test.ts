@@ -20,6 +20,7 @@ import { detectDeadReferences, occursOnceStandalone } from '../src/dead-referenc
 import { parseSections } from '../src/scanner.js';
 import type { InstructionFile, PromptCiIssue } from '../src/types.js';
 import { makeTempRepo, writeFile } from './ai-config-helpers.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const tempDirs: string[] = [];
 afterEach(() => {
@@ -55,7 +56,7 @@ function commit(repo: string, files: Record<string, string>, message: string): v
 const head = (repo: string): string => git(repo, 'rev-parse', 'HEAD').slice(0, 12);
 
 async function deadRefs(repo: string, gitHistory = true): Promise<PromptCiIssue[]> {
-  const report = await scan({ repoPath: repo, gitHistory });
+  const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: repo, gitHistory });
   return report.issues.filter((i) => i.title.startsWith('Broken '));
 }
 

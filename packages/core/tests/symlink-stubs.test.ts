@@ -24,6 +24,7 @@ import { buildLoadModel } from '../src/load-model.js';
 import { detectEffectiveContext } from '../src/effective-context.js';
 import type { FileType, InstructionFile } from '../src/types.js';
 import { makeTempRepo, writeFile } from './ai-config-helpers.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples');
 const CHECKED = /^(?:per-file-behavior|per-file-behavioral-gap|dead-ref|ai-config-skill-no-frontmatter|loader-claude-agents-md-not-read)-/;
@@ -72,14 +73,14 @@ function synthetic(rel: string, content: string, fileType: FileType, aliasOf?: s
 
 describe('examples/fixture-symlink-stubs-clean', () => {
   it('reports nothing through a linked file or directory', async () => {
-    const report = await scan({ repoPath: path.join(EXAMPLES, 'fixture-symlink-stubs-clean') });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: path.join(EXAMPLES, 'fixture-symlink-stubs-clean') });
     expect(report.issues.filter((i) => CHECKED.test(i.id)).map((i) => i.title)).toEqual([]);
   });
 });
 
 describe('examples/fixture-symlink-stubs', () => {
   it('still reports each near miss', async () => {
-    const report = await scan({ repoPath: path.join(EXAMPLES, 'fixture-symlink-stubs') });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: path.join(EXAMPLES, 'fixture-symlink-stubs') });
     const titles = report.issues.filter((i) => CHECKED.test(i.id)).map((i) => `${i.title} | ${i.evidence[0]}`);
     expect(titles).toEqual(expect.arrayContaining([
       // A real skill without frontmatter, and a one-line file git tracks as a regular file.
@@ -193,13 +194,13 @@ describe('#394: a symlinked CLAUDE.md is a Claude memory file for the AGENTS.md 
 
   it('reads a stub git records as mode 120000 through the file it links to', async () => {
     const repo = repoWith({ 'AGENTS.md': ROOT_NAMES_PKG, 'pkg/AGENTS.md': PKG }, { 'CLAUDE.md': 'AGENTS.md' });
-    const report = await scan({ repoPath: repo });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: repo });
     expect(report.issues.filter((i) => LOADER.test(i.id))).toEqual([]);
   });
 
   it('still reports a nested AGENTS.md the linked file does not name (near miss)', async () => {
     const repo = repoWith({ 'AGENTS.md': ROOT_NAMES_ITSELF, 'pkg/AGENTS.md': PKG }, { 'CLAUDE.md': 'AGENTS.md' });
-    const report = await scan({ repoPath: repo });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: repo });
     expect(report.issues.filter((i) => LOADER.test(i.id)).map((i) => i.evidence[0])).toEqual([
       'pkg/AGENTS.md is not loaded by Claude Code; Claude memory files: CLAUDE.md',
     ]);

@@ -14,6 +14,7 @@ import { scan } from '../src/scan.js';
 import { notInCheckoutReader, notInCheckoutReason } from '../src/non-checkout-paths.js';
 import { hasBracketPlaceholder, hasTemplateSegment, possessiveOwners, reusableWorkflowAddress } from '../src/reference-context.js';
 import { extractFileRefs } from '../src/skills-detector.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TRIGGER = path.resolve(HERE, '../../../examples/fixture-non-checkout-refs');
@@ -472,7 +473,7 @@ describe('other-repository slugs (#436)', () => {
 
 describe('fixture-non-checkout-refs and its clean twin (#436)', () => {
   it('still reports references the text says are here', async () => {
-    const refs = deadRefs((await scan({ repoPath: TRIGGER })).issues as Issue[]);
+    const refs = deadRefs((await scan({ checks: DEAD_REF_CHECKS, repoPath: TRIGGER })).issues as Issue[]);
     expect(refs).toEqual(
       expect.arrayContaining([
         'docs/missing-guide.md',
@@ -517,7 +518,7 @@ describe('fixture-non-checkout-refs and its clean twin (#436)', () => {
   });
 
   it('reports nothing for output, other-repository, installed, archive, run-time, config-location, to-be-created, stated-absent, illustrative, probed and fallback-chain paths, placeholders, and paths another skill or a named owner holds', async () => {
-    expect(deadRefs((await scan({ repoPath: CLEAN })).issues as Issue[])).toEqual([]);
+    expect(deadRefs((await scan({ checks: DEAD_REF_CHECKS, repoPath: CLEAN })).issues as Issue[])).toEqual([]);
   });
 });
 

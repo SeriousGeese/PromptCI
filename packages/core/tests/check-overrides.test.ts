@@ -9,11 +9,14 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   applyCheckOverrides,
+  dropUnrequestedOptInFindings,
   isActionPinEnabled,
+  isOptInEnabled,
   parseCheckOverrides,
   resolveChecks,
   suggestCheckId,
   summarizeChecks,
+  unreportedChecks,
 } from '../src/check-overrides.js';
 import { scan } from '../src/scan.js';
 import { createBaseline } from '../src/baseline.js';
@@ -169,15 +172,19 @@ describe('resolveChecks and summarizeChecks', () => {
   });
 
   it('counts applicable checks as: about every agent or a detected one, less those turned off', () => {
-    const forAll = RULE_REGISTRY.filter((rule) => rule.agents === 'all').length;
-    // `action-pin` is about every agent but off unless asked for.
-    expect(summarizeChecks({ agents: [] }).applicable).toBe(forAll - 1);
-    expect(summarizeChecks({ agents: [], checks: { vague: 'off', stale: 'off' } }).applicable).toBe(forAll - 3);
+    // `action-pin` and `dead-ref` are about every agent but off unless asked for.
+    const optIn = RULE_REGISTRY.filter((rule) => rule.optIn === true && rule.agents === 'all').map((rule) => rule.id);
+    expect(optIn).toEqual(['dead-ref', 'action-pin']);
+    const forAll = RULE_REGISTRY.filter((rule) => rule.agents === 'all').length - optIn.length;
+    expect(summarizeChecks({ agents: [] }).applicable).toBe(forAll);
+    expect(summarizeChecks({ agents: [], checks: { vague: 'off', stale: 'off' } }).applicable).toBe(forAll - 2);
     const cursor = RULE_REGISTRY.filter((rule) => rule.agents !== 'all' && rule.agents.includes('cursor')).length;
-    expect(summarizeChecks({ agents: ['cursor'] }).applicable).toBe(forAll - 1 + cursor);
+    expect(summarizeChecks({ agents: ['cursor'] }).applicable).toBe(forAll + cursor);
+    // Asking for an opt-in check makes it apply.
+    expect(summarizeChecks({ agents: [], checks: { 'dead-ref': { severity: 'warning' } } }).applicable).toBe(forAll + 1);
     // Turning off a check that did not apply anyway changes no count, and is still listed.
     const off = summarizeChecks({ agents: [], checks: { 'ai-config-cursor-dead-glob': 'off' } });
-    expect(off.applicable).toBe(forAll - 1);
+    expect(off.applicable).toBe(forAll);
     expect(off.disabled).toEqual(['ai-config-cursor-dead-glob']);
   });
 
@@ -205,6 +212,24 @@ describe('resolveChecks and summarizeChecks', () => {
     expect(stateOf({ agents: [], actionPinning: true, checks: { 'action-pin': 'off' } }, 'action-pin').state).toBe('off');
     expect(isActionPinEnabled({})).toBe(false);
     expect(isActionPinEnabled({ actionPinning: true, checks: { 'action-pin': 'off' } })).toBe(false);
+  });
+
+  it('keeps both dead-reference checks off unless asked for; a severity asks, a defer alone does not, and "off" is allowed', () => {
+    for (const id of ['dead-ref', 'ai-config-skill-dead-ref']) {
+      expect(findRule(`${id}-0123456789ab`)?.optIn).toBe(true);
+      expect(stateOf({ agents: ['claude-code'] }, id).state).toBe('off-by-default');
+      expect(stateOf({ agents: ['claude-code'], actionPinning: true }, id).state).toBe('off-by-default');
+      expect(stateOf({ agents: ['claude-code'], checks: { [id]: { severity: 'warning' } } }, id)).toMatchObject({ state: 'on', severity: 'warning' });
+      expect(isOptInEnabled(id, {})).toBe(false);
+      expect(isOptInEnabled(id, { checks: { [id]: { severity: 'info' } } })).toBe(true);
+      expect(isOptInEnabled(id, { checks: { [id]: { defer: { until: '2027-01-31', reason: 'later' } } } })).toBe(false);
+      // Not a security check, so "off" parses; it says what the default already does.
+      expect(parseCheckOverrides({ [id]: 'off' })).toEqual({ [id]: 'off' });
+      expect(stateOf({ agents: ['claude-code'], checks: { [id]: 'off' } }, id).state).toBe('off');
+    }
+    // A check that is not opt-in is always on as far as isOptInEnabled goes.
+    expect(isOptInEnabled('vague', {})).toBe(true);
+    expect(RULE_REGISTRY.filter((rule) => rule.optIn === true).map((rule) => rule.id)).toEqual(['dead-ref', 'action-pin', 'ai-config-skill-dead-ref']);
   });
 
   it('shows the older vagueGuidanceSeverity key as a severity for vague, unless checks sets one', () => {
@@ -241,7 +266,10 @@ describe('scan with checks (examples/fixture-check-overrides)', () => {
     const clean = await scan({ repoPath: CLEAN });
     expect(withRule(clean, 'missing-context')).toHaveLength(1);
     expect(withRule(clean, 'vague')).toHaveLength(1);
-    expect(withRule(clean, 'dead-ref').map((i) => i.severity)).toEqual(['warning']);
+    // dead-ref is off unless asked for; asked for at its default severity, it reports at that severity.
+    expect(withRule(clean, 'dead-ref')).toEqual([]);
+    const askedFor = await scan({ repoPath: CLEAN, checks: { 'dead-ref': { severity: 'warning' } } });
+    expect(withRule(askedFor, 'dead-ref').map((i) => i.severity)).toEqual(['warning']);
     expect(withRule(clean, 'security-pack').map((i) => i.severity)).toEqual(['info']);
     expect(clean.checks).toMatchObject({ disabled: [], overridden: [] });
   });
@@ -284,7 +312,8 @@ describe('scan with checks (examples/fixture-check-overrides)', () => {
     expect(onlyPack.healthScore).toBeLessThan(clean.healthScore);
     expect(report.healthScore).toBe(computeHealthScore(report.issues));
     // Ids are unchanged, so a baseline or a promptci-ignore written before the override still matches.
-    expect(deadRef.map((i) => i.id)).toEqual(withRule(clean, 'dead-ref').map((i) => i.id));
+    const atDefault = await scan({ repoPath: OVERRIDES, checks: { 'dead-ref': { severity: 'warning' } } });
+    expect(deadRef.map((i) => i.id)).toEqual(withRule(atDefault, 'dead-ref').map((i) => i.id));
     // The baseline records, and compares, the overridden severity.
     const baseline = createBaseline(clean.issues, OVERRIDES);
     const against = await scan({ repoPath: OVERRIDES, checks: FIXTURE_CHECKS, baseline });
@@ -297,7 +326,8 @@ describe('scan with checks (examples/fixture-check-overrides)', () => {
     const report = await scan({ repoPath: OVERRIDES, checks: FIXTURE_CHECKS });
     const expected = {
       detectedAgents: ['claude-code', 'codex'],
-      applicable: (await scan({ repoPath: OVERRIDES })).checks!.applicable - 2,
+      // Two checks turned off, and the opt-in dead-ref turned on by its severity.
+      applicable: (await scan({ repoPath: OVERRIDES })).checks!.applicable - 1,
       disabled: ['missing-context', 'vague'],
       overridden: [
         { id: 'dead-ref', severity: 'high', defaultSeverity: 'warning' },
@@ -314,6 +344,34 @@ describe('scan with checks (examples/fixture-check-overrides)', () => {
     expect(md).toContain('- `dead-ref`: severity `high` (default: `warning`)');
     // #491: a security check's severity is a floor.
     expect(md).toContain('- `security-pack`: severity at least `warning` (default: varies by finding)');
+  });
+
+  it('reports no dead-reference finding unless asked for, not even as a hidden hint', async () => {
+    const quiet = await scan({ repoPath: OVERRIDES, hideCrossReferenceHints: true });
+    expect(withRule(quiet, 'dead-ref')).toEqual([]);
+    expect((quiet.hiddenHints ?? []).filter((i) => ruleIdOf(i) === 'dead-ref')).toEqual([]);
+    expect(quiet.checks!.disabled).toEqual([]);
+    // Asked for, it is reported; with hideCrossReferenceHints a check given a severity is not hidden.
+    const asked = await scan({ repoPath: OVERRIDES, hideCrossReferenceHints: true, checks: { 'dead-ref': { severity: 'warning' } } });
+    expect(withRule(asked, 'dead-ref')).toHaveLength(1);
+    // Nothing else changes: the other findings are the same.
+    expect(asked.issues.filter((i) => ruleIdOf(i) !== 'dead-ref')).toEqual(quiet.issues);
+  });
+
+  it('lists the checks a scan will drop, so a detector can skip them', () => {
+    expect([...unreportedChecks({})].sort()).toEqual(['action-pin', 'ai-config-skill-dead-ref', 'dead-ref']);
+    expect([...unreportedChecks({ actionPinning: true, checks: { vague: 'off', 'dead-ref': { severity: 'info' } } })].sort()).toEqual([
+      'ai-config-skill-dead-ref',
+      'vague',
+    ]);
+    const kept = issue('vague-0123456789ab', 'info');
+    const issues = [issue('dead-ref-0123456789ab', 'warning'), kept, issue('ai-config-skill-dead-ref-0123456789ab', 'warning'), issue('not-a-check', 'info')];
+    expect(dropUnrequestedOptInFindings(issues, {}).map((i) => i.id)).toEqual(['vague-0123456789ab', 'not-a-check']);
+    const all = dropUnrequestedOptInFindings(issues, {
+      actionPinning: true,
+      checks: { 'dead-ref': { severity: 'warning' }, 'ai-config-skill-dead-ref': { severity: 'warning' } },
+    });
+    expect(all).toBe(issues);
   });
 
   it('rejects an id that is not a check, naming it, before scanning', async () => {

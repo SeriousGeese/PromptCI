@@ -13,6 +13,7 @@ import { scan } from '../src/scan.js';
 import { detectSkills } from '../src/skills-detector.js';
 import { MAX_FILE_SIZE } from '../src/discovery.js';
 import { canSymlink, ctx, makeTempRepo, trySymlink, writeFile } from './ai-config-helpers.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const tempDirs: string[] = [];
 afterEach(() => {
@@ -128,7 +129,7 @@ describe('which skills are judged is unchanged (#520)', () => {
   it('a full scan reports the same skill findings as the detector on its context', async () => {
     const dir = repo();
     writeFile(dir, SKILL, '---\nname: pdf\ndescription: Fill in and merge PDF forms when asked.\n---\n\nRun `scripts/gone.py`.\n');
-    const report = await scan({ repoPath: dir });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: dir });
     const ids = report.issues.filter((i) => i.id.startsWith('ai-config-skill-')).map((i) => i.id);
     const context = await ctx(dir);
     expect(ids).toEqual(detectSkills(context).map((i) => i.id));

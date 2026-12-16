@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { scan } from '../src/scan.js';
 import { computeHealthScore, isScored, selectTopFixes, UNSCORED_TAG } from '../src/health-score.js';
 import type { PromptCiIssue } from '../src/types.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const dirs: string[] = [];
 afterAll(() => {
@@ -60,7 +61,7 @@ const FILES = {
 
 describe('path and command checks are unscored hints (#395)', () => {
   it('tags each family unscored, keeps it at warning or below, and leaves the score to the other checks', async () => {
-    const report = await scan({ repoPath: repo(FILES) });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: repo(FILES) });
     for (const [name, re] of Object.entries(FAMILIES)) {
       const found = report.issues.filter((i) => re.test(i.id));
       expect(found.length, `${name}: a finding`).toBeGreaterThan(0);
@@ -80,9 +81,10 @@ describe('path and command checks are unscored hints (#395)', () => {
 
   it('tags the working-directory note and the unparsable-manifest finding too', async () => {
     const fixture = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples/fixture-cmd-build-output');
-    const note = (await scan({ repoPath: fixture })).issues
+    const note = (await scan({ checks: DEAD_REF_CHECKS, repoPath: fixture })).issues
       .filter((i) => i.title.startsWith('Command may need a working directory'));
     const unparsable = (await scan({
+      checks: DEAD_REF_CHECKS,
       repoPath: repo({
         'package.json': JSON.stringify({ name: 'demo', scripts: { build: 'tsc' } }),
         'site/package.json': '{ "scripts": { "dev": ',
@@ -96,6 +98,7 @@ describe('path and command checks are unscored hints (#395)', () => {
 
   it('reports the manifest checks as hints too: they read prose as a claim about the repository', async () => {
     const report = await scan({
+      checks: DEAD_REF_CHECKS,
       repoPath: repo({
         'package.json': JSON.stringify({ name: 'demo', engines: { node: '>=22' }, scripts: { test: 'vitest' } }),
         'CLAUDE.md': '# Project\n\nThis project requires Node.js 16.\n',
@@ -107,7 +110,7 @@ describe('path and command checks are unscored hints (#395)', () => {
   });
 
   it('keeps the skill frontmatter check scored', async () => {
-    const report = await scan({ repoPath: repo(FILES) });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: repo(FILES) });
     const frontmatter = report.issues.filter((i) => i.id.startsWith('ai-config-skill-') && i.title.includes('not closed'));
     expect(frontmatter).toHaveLength(1);
     expect(isScored(frontmatter[0]!)).toBe(true);

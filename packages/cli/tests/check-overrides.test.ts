@@ -117,7 +117,10 @@ describe('promptci scan with checks', () => {
 
   it('--fail-on does not see a check that is off', async () => {
     const repo = await copyFixture('fixture-check-overrides-clean');
-    // The dead reference is a cross-reference hint, set aside unless asked for.
+    // The dead reference is reported only when its opt-in check is asked for (and, as a
+    // cross-reference hint, listed): then it trips the gate.
+    await expect(runScan({ scanPath: repo, failOn: 'warning', crossReferenceHints: true })).resolves.toBeUndefined();
+    await writeConfig(repo, { checks: { 'dead-ref': { severity: 'warning' } } });
     await expect(runScan({ scanPath: repo, failOn: 'warning', crossReferenceHints: true })).rejects.toThrow('process.exit(1)');
     await writeConfig(repo, { checks: { 'dead-ref': 'off' } });
     await expect(runScan({ scanPath: repo, failOn: 'warning', crossReferenceHints: true })).resolves.toBeUndefined();
