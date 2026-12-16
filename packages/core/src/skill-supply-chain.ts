@@ -2767,7 +2767,7 @@ type EnvUse = { line: number; before: string; after: string };
 
 /** Every occurrence of `name` as a whole identifier (not a property of something else). */
 function usesOf(doc: SkillDoc, name: string, scope: Scope): EnvUse[] {
-  const re = new RegExp(String.raw`(?<![\w$.])${name.replace(/\$/g, '\\$')}(?![\w$])`, 'g');
+  const re = new RegExp(String.raw`(?<![\w$.])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\w$])`, 'g');
   const out: EnvUse[] = [];
   for (const i of doc.active) {
     if (i + 1 < scope.from || i + 1 > scope.to) continue;
