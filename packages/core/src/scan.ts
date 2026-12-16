@@ -19,12 +19,14 @@ import { SKILL_SUPPLY_CHAIN_TAG } from './skill-supply-chain.js';
 import { estimateCost } from './model-pricing.js';
 import {
   applyCheckOverrides,
+  dropUnrequestedOptInFindings,
   hasDeferral,
   isActionPinEnabled,
   isScanDate,
   parseCheckOverrides,
   splitDeferredFindings,
   summarizeChecks,
+  unreportedChecks,
 } from './check-overrides.js';
 import { applyEvidencePolicy, isCrossReferenceHint } from './evidence-policy.js';
 import { findRule } from './rule-registry.js';
@@ -94,6 +96,7 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
   const context = await buildRepoContext({
     ...input,
     ...(checks === undefined ? {} : { actionPinning: isActionPinEnabled({ ...input, checks }) }),
+    unreportedChecks: unreportedChecks({ ...input, checks }),
     ...(dataTables === undefined ? {} : { dataTables }),
   });
   // Reasons are metadata, not instructions. Keep the raw files for security
@@ -112,7 +115,11 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
   const loadModel = masked && context.loadModel ? buildLoadModel(files, aliasFiles ?? [], context.loadExtras ?? {}) : context.loadModel;
   // Cross-reference checks are hints, and a finding only in documents no agent loads is not reported
   // (evidence-policy.ts). Before per-check config, suppression, the baseline and the score, so all see the same findings.
-  const issues = applyEvidencePolicy(runDetectors({ ...context, files, aliasFiles, loadModel }, context), context);
+  // Opt-in checks not asked for (`RuleEntry.optIn`) are dropped here, before anything else sees them.
+  const issues = dropUnrequestedOptInFindings(
+    applyEvidencePolicy(runDetectors({ ...context, files, aliasFiles, loadModel }, context), context),
+    { ...input, checks },
+  );
 
   // On-demand skill/agent bodies are held out of context.files so the prose
   // detectors skip them, but they still appear in the report inventory and can

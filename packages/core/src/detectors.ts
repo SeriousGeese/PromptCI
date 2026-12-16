@@ -131,8 +131,10 @@ export const DETECTORS: DetectorDefinition[] = [
   },
   {
     id: 'dead-references',
+    // Off by default (`dead-ref` is an opt-in check, see check-overrides.ts): it
+    // emits nothing else, so a scan that drops its findings skips the work.
     run: (context) =>
-      detectDeadReferences(
+      context.unreportedChecks?.has('dead-ref') ? [] : detectDeadReferences(
         context.files,
         context.repoRoot,
         context.tree,

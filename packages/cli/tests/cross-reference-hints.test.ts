@@ -13,7 +13,8 @@ import { runScan } from '../src/commands/scan.js';
 
 const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples');
 const FIXTURE = 'fixture-evidence-policy-imported';
-const HINTS = ['cmd-validity', 'dead-ref', 'manifest-node-version-mismatch', 'stale'];
+// The fixture also has a broken file reference: `dead-ref` is an opt-in check, so it is in neither list.
+const HINTS = ['cmd-validity', 'manifest-node-version-mismatch', 'stale'];
 
 let tmpDir: string;
 let stdout: string;
@@ -70,9 +71,9 @@ describe('promptci scan and cross-reference hints', () => {
     expect(checksOf(report.hiddenHints ?? [])).toEqual(HINTS);
     // Paths in the JSON report are relative to the repository, like those of `issues`.
     expect(report.hiddenHints!.every((i) => i.filePaths.every((p) => !path.isAbsolute(p)))).toBe(true);
-    expect(stdout).toContain('Hidden: 4 cross-reference hints (--cross-reference-hints lists them)');
+    expect(stdout).toContain('Hidden: 3 cross-reference hints (--cross-reference-hints lists them)');
     const markdown = await fs.readFile(path.join(repo, '.promptci', 'latest.md'), 'utf-8');
-    expect(markdown).toContain('## Hidden hints (4)');
+    expect(markdown).toContain('## Hidden hints (3)');
     expect(markdown).not.toContain('Broken file reference');
   });
 
@@ -90,6 +91,7 @@ describe('promptci scan and cross-reference hints', () => {
     expect(checksOf(report.issues)).toEqual(['agent-practice', ...HINTS]);
     expect(report.hiddenHints).toBeUndefined();
     expect(stdout).not.toContain('Hidden:');
+    expect(stdout).not.toContain('Broken file reference');
     expect(await fs.readFile(path.join(repo, '.promptci', 'latest.md'), 'utf-8')).not.toContain('## Hidden hints');
   });
 
@@ -100,6 +102,16 @@ describe('promptci scan and cross-reference hints', () => {
     const report = await readReport(repo);
     expect(checksOf(report.issues)).toEqual(expect.arrayContaining(HINTS));
     expect(report.hiddenHints).toBeUndefined();
+  });
+
+  it('the opt-in dead-ref check, asked for with a severity, is listed and not set aside', async () => {
+    const repo = await copyFixture(FIXTURE);
+    await writeConfig(repo, { checks: { 'dead-ref': { severity: 'warning' } } });
+    await runScan({ scanPath: repo });
+    const report = await readReport(repo);
+    // (The config file also brings the `.promptci/`-not-ignored findings.)
+    expect(checksOf(report.issues)).toEqual(['agent-practice', 'dead-ref', 'security-pack', 'security-pack-no-promptci']);
+    expect(checksOf(report.hiddenHints ?? [])).toEqual(HINTS);
   });
 
   it('a repository with none prints no Hidden line', async () => {

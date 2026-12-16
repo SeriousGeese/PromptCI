@@ -598,6 +598,23 @@ defaults.
   matching. Raising a severity above the one a baseline recorded makes that finding count as new
   (worsened) until the baseline is refreshed.
 
+**Opt-in checks** report nothing until `checks` gives them a severity: `action-pin` (also
+`"actionPinning": true`), `dead-ref` and `ai-config-skill-dead-ref`. The catalog marks them
+`off by default`. To run the two dead-reference checks, for an audit of stale paths:
+
+```json
+{ "checks": { "dead-ref": { "severity": "warning" }, "ai-config-skill-dead-ref": { "severity": "warning" } } }
+```
+
+They read a path in the prose as a claim that the file is in this checkout, which the text rarely
+says: the path is often a run-time output, a file in another repository, a placeholder or
+shorthand for a file elsewhere. On the precision benchmark's holdout set they were right on 0 of
+47 and 1 of 111 findings, after four rounds of rules that raised them to 42% and 17% on the sets
+they were tuned on. They are the most frequent findings, so a default scan leaves them out until
+one is about 80% right on repositories it was not tuned on. `"off"` is accepted and says what the
+default does. `review-diff`'s broken references (a file the change deletes or renames that an
+instruction file still names) are a separate check, with the change as its evidence, and stay on.
+
 Three ids each stand for several checks that share one finding-id shape. They are turned off or
 given a severity together:
 
@@ -626,7 +643,8 @@ not turned off and either:
 - it reported a finding in this scan. This covers a repository that has, say, skills and no
   `CLAUDE.md`: no agent is detected, and the skill checks still ran.
 
-The opt-in `action-pin` check counts only when it is turned on.
+An opt-in check (`action-pin`, `dead-ref`, `ai-config-skill-dead-ref`) counts only when it is
+turned on.
 
 ### Security checks and deferral
 
@@ -647,7 +665,8 @@ A **security check** is one whose category in [detector-catalog.md](detector-cat
   never lower one. This matters for checks whose default varies by finding, such as
   `security-pack`.
 - `action-pin` is off unless asked for, so there is nothing to turn off: leave it (and
-  `actionPinning`) out.
+  `actionPinning`) out. (The two dead-reference checks are opt-in too, but they are not security
+  checks, so `"off"` is accepted for them.)
 
 Both errors name the key and point here:
 
@@ -934,7 +953,8 @@ So every finding of a cross-reference check is a hint: it carries the `unscored`
 health-score points, and is reported at `warning` or below. The
 [detector catalog](detector-catalog.md) shows each of these checks as `hint (cross-reference)`.
 They are the conflict, version-conflict and competing-technology checks, outdated content,
-command validity, dead references (in instruction files and in skills), a skill script that may
+command validity, dead references (in instruction files and in skills; both are also
+[opt-in](#checks-config-key), so a default scan does not run them at all), a skill script that may
 not exist, the manifest checks (package manager, script, Node.js version, tooling), dependency
 staleness, a "do not edit" header on a human-maintained instruction file (`do-not-edit`; the
 generated-file header check `auto-gen-header` stays scored), prose pointers, CI alignment, and
@@ -960,7 +980,7 @@ A check given a severity in [`checks`](#checks-config-key) is never set aside: w
 `"dead-ref": { "severity": "high" }` the dead references are listed, at `high`, and
 `--fail-on high` fails on them. The `score`, `badge` and `fix` commands and the MCP server do
 not set hints aside (a hint never changes the score, and `fix` needs the dead-reference hints
-to repair links). Library callers get every finding unless they pass
+to repair links, so `fix` repairs a link only when `dead-ref` is asked for in `checks`). Library callers get every finding unless they pass
 `hideCrossReferenceHints: true` to `scan()`.
 
 Separately, and for every command, a finding that sits only in a reference document no agent
@@ -1226,8 +1246,9 @@ prints what it printed before. The [composite action](../action.yml) passes both
   ```
 
   `critical` and `high` become `error`, `warning` stays `warning`, and `info` becomes `notice`.
-  (A broken file reference is a [cross-reference hint](#cross-reference-hints): this example is
-  from a run with `--cross-reference-hints`.)
+  (A broken file reference is an [opt-in](#checks-config-key)
+  [cross-reference hint](#cross-reference-hints): this example is from a run with `dead-ref` given
+  a severity in `checks`.)
   `scan` annotates every finding, or only the ones outside the baseline when `--baseline` is
   given. `review-diff` annotates the findings the change introduces and the references it
   breaks, never what the base already had.
@@ -1306,7 +1327,8 @@ config key). Both are `info`. Third-party unpinned actions are `info` like GitHu
 Four checks are not yet accurate enough to score (#395): dead references in instruction files,
 files a skill references that do not exist, command validity, and outdated content ("Instruction
 may reference outdated content"). On repositories they were not tuned on, they were right on 4%,
-3%, 22% and 0% of their findings. A check counts toward the score once it is about 80% right on
+3%, 22% and 0% of their findings. The two dead-reference checks are also off by default: see
+[opt-in checks](#checks-config-key). A check counts toward the score once it is about 80% right on
 repositories it was not tuned on. Their findings stay at `warning` or below, so `--fail-on high`
 does not fail on them; `--fail-on warning` and `--fail-on-new warning` still do.
 

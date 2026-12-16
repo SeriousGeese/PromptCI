@@ -203,8 +203,8 @@ New findings: 1 warning · Resolved: 0
 1. **Broken file reference: setup.md**: Verify the path is correct, or remove the reference.
 ```
 
-A broken file reference is a cross-reference hint, so this example is from a run with
-`crossReferenceHints: true`; by default such hints are counted and not compared.
+A broken file reference comes from the opt-in `dead-ref` check, so this example is from a
+repository that asks for it in [`checks`](#configuration); by default it is not run.
 
 GitHub keeps about 10 annotations of each level per step; the highest severities come
 first and the summary says how many were left out. Turn either part off with
@@ -289,7 +289,9 @@ path-based ids once (baselines match on fingerprints, not ids, and are unaffecte
 
 Findings tagged `unscored` (agent-practice gaps, unpinned actions, a size finding that restates
 another one about the same oversized file, and for now broken file references, command validity
-and outdated-content hints) are reported but cost no health-score points; see [Docs/cli-reference.md](Docs/cli-reference.md#unscored-findings). Hints that compare
+and outdated-content hints) are reported but cost no health-score points. Broken file references
+in instruction files and skills are also off unless asked for: on repositories they were not tuned
+on they were almost never right, so a default scan leaves them out; see [Docs/cli-reference.md](Docs/cli-reference.md#unscored-findings). Hints that compare
 the instructions with the repository are counted, not listed, unless you pass
 `--cross-reference-hints`; see [Cross-reference hints](Docs/cli-reference.md#cross-reference-hints).
 
@@ -329,7 +331,9 @@ Turn a check off, or change the severity of its findings, with `checks`, keyed b
 }
 ```
 
-A check that is off reports nothing and costs no score. A severity applies to the baseline,
+A check that is off reports nothing and costs no score. A few checks are off until asked for:
+giving `dead-ref` a severity, as above, turns on the broken-file-reference check (and
+`ai-config-skill-dead-ref` the one for skills). A severity applies to the baseline,
 `--fail-on`, the score and every report format. A mistyped id is an error naming it, and every
 report records which checks were turned off or changed. `promptci doctor --checks` prints the
 check ids, which of them apply to your repository and the overrides in effect, without writing

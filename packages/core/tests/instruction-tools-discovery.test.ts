@@ -25,6 +25,7 @@ import * as fs from 'node:fs';
 import { afterEach } from 'vitest';
 import { INSTRUCTION_FILE_TYPES } from '../src/types.js';
 import type { FileType, InstructionFile } from '../src/types.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const FIXTURE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples/fixture-instruction-tools');
 
@@ -95,14 +96,14 @@ describe('default discovery of the new instruction-file formats (fixture-instruc
   });
 
   it('runs the existing detectors on the new files: a dead link in an Amazon Q rule is reported', async () => {
-    const report = await scan({ repoPath: FIXTURE });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: FIXTURE });
     const deadRef = report.issues.find((i) => i.title.startsWith('Broken file reference') && i.evidence.some((e) => e.includes('missing-runbook.md')));
     expect(deadRef, 'dead reference in .amazonq/rules/cdk.md').toBeDefined();
     expect(deadRef!.filePaths.map((p) => path.relative(FIXTURE, p).replace(/\\/g, '/'))).toContain('.amazonq/rules/cdk.md');
   });
 
   it('a scoped rule that names another package manager is not a parity finding (fixture stays clean)', async () => {
-    const report = await scan({ repoPath: FIXTURE });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: FIXTURE });
     expect(report.issues.filter((i) => i.title.startsWith('Possible package manager disagreement'))).toEqual([]);
   });
 });

@@ -22,6 +22,7 @@ import { scan } from '../src/scan.js';
 import { applyFixRecipe, isRepairable } from '../src/fix-engine.js';
 import type { PromptCiIssue } from '../src/types.js';
 import { makeTempRepo, writeFile } from './ai-config-helpers.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const FIXTURE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -45,7 +46,7 @@ function repoWith(files: Record<string, string>): string {
 }
 
 async function checklistFinding(repo: string): Promise<PromptCiIssue> {
-  const { issues } = await scan({ repoPath: repo, projectType: 'typescript' });
+  const { issues } = await scan({ checks: DEAD_REF_CHECKS, repoPath: repo, projectType: 'typescript' });
   const matching = issues.filter((i) => i.title === TITLE);
   expect(matching, issues.map((i) => i.title).join(' | ')).toHaveLength(1);
   return matching[0]!;

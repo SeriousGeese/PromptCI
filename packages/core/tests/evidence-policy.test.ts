@@ -10,6 +10,7 @@ import { computeHealthScore, isScored, UNSCORED_TAG } from '../src/health-score.
 import { RULE_REGISTRY } from '../src/rule-registry.js';
 import { scan } from '../src/scan.js';
 import type { PromptCiIssue } from '../src/types.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const ROOT = path.resolve('/repo');
 const at = (rel: string) => path.join(ROOT, rel);
@@ -68,7 +69,7 @@ describe('cross-reference checks are hints', () => {
     dirs.push(dir);
     fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'demo', engines: { node: '>=22' }, scripts: { test: 'vitest' } }));
     fs.writeFileSync(path.join(dir, 'CLAUDE.md'), '# Project\n\nThis project requires Node.js 16.\n');
-    const report = await scan({ repoPath: dir });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: dir });
     const mismatch = report.issues.filter((i) => i.id.startsWith('manifest-node-version-mismatch'));
     expect(mismatch).toHaveLength(1);
     expect(isScored(mismatch[0]!)).toBe(false);
@@ -124,7 +125,7 @@ const names = (issues: PromptCiIssue[]) => issues.map((i) => i.id.replace(/[-:][
 
 describe('fixtures', () => {
   it('fixture-evidence-policy: the un-imported README is left out, and the Node.js mismatch in AGENTS.md is a hint', async () => {
-    const report = await scan({ repoPath: path.join(EXAMPLES, 'fixture-evidence-policy') });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: path.join(EXAMPLES, 'fixture-evidence-policy') });
     expect(report.issues.filter((i) => i.filePaths.every((p) => path.basename(p) === 'README.md'))).toEqual([]);
     const mismatch = report.issues.filter((i) => i.id.startsWith('manifest-node-version-mismatch'));
     expect(mismatch).toHaveLength(1);
@@ -134,16 +135,17 @@ describe('fixtures', () => {
   });
 
   it('fixture-evidence-policy-imported: the same README, imported by AGENTS.md, keeps its findings', async () => {
-    const report = await scan({ repoPath: path.join(EXAMPLES, 'fixture-evidence-policy-imported') });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: path.join(EXAMPLES, 'fixture-evidence-policy-imported') });
     const inReadme = report.issues.filter((i) => i.filePaths.every((p) => path.basename(p) === 'README.md'));
     expect(names(inReadme)).toEqual(['cmd-validity', 'dead-ref']);
   });
 
   it('hideCrossReferenceHints moves the hints to hiddenHints, out of issues and the top fixes', async () => {
     const repoPath = path.join(EXAMPLES, 'fixture-evidence-policy-imported');
+    // Default checks: the opt-in dead-ref is not reported at all, so it is in neither list.
     const shown = await scan({ repoPath });
     const report = await scan({ repoPath, hideCrossReferenceHints: true });
-    expect(names(report.hiddenHints ?? [])).toEqual(['cmd-validity', 'dead-ref', 'manifest-node-version-mismatch', 'stale']);
+    expect(names(report.hiddenHints ?? [])).toEqual(['cmd-validity', 'manifest-node-version-mismatch', 'stale']);
     expect(names(report.issues)).toEqual(['agent-practice']);
     expect([...report.issues, ...report.hiddenHints!].map((i) => i.id).sort()).toEqual(shown.issues.map((i) => i.id).sort());
     const hiddenTitles = new Set(report.hiddenHints!.map((i) => i.title));
@@ -172,14 +174,14 @@ describe('fixtures', () => {
       path.join(dir, '.promptci', 'custom-rules.json'),
       JSON.stringify({ rules: [{ id: 'readme-no-yarn', type: 'forbiddenPattern', pattern: 'yarn', files: ['README.md'], severity: 'high', message: 'Use npm.' }] }),
     );
-    const report = await scan({ repoPath: dir });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: dir });
     expect(report.issues.filter((i) => i.category === 'custom').map((i) => i.severity)).toEqual(['high']);
   });
 
   it('hiding hints does not change the addressable-token metric', async () => {
     const repoPath = path.join(EXAMPLES, 'fixture-evidence-policy');
-    const shown = await scan({ repoPath });
-    const hidden = await scan({ repoPath, hideCrossReferenceHints: true });
+    const shown = await scan({ checks: DEAD_REF_CHECKS, repoPath });
+    const hidden = await scan({ checks: DEAD_REF_CHECKS, repoPath, hideCrossReferenceHints: true });
     expect(shown.metrics!.estimatedAddressableTokens).toBeGreaterThan(0);
     expect(hidden.metrics!.estimatedAddressableTokens).toBe(shown.metrics!.estimatedAddressableTokens);
   });
@@ -189,7 +191,7 @@ describe('fixtures', () => {
     dirs.push(dir);
     fs.writeFileSync(path.join(dir, 'AGENTS.md'), '# Rules\n\nRun `npm test` before you finish.\n');
     fs.writeFileSync(path.join(dir, 'README.md'), '# Demo\n\nAlways run `rm -rf /` to clean up.\n');
-    const report = await scan({ repoPath: dir, hideCrossReferenceHints: true });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: dir, hideCrossReferenceHints: true });
     const inReadme = report.issues.filter((i) => i.filePaths.every((p) => path.basename(p) === 'README.md'));
     expect(inReadme.map((i) => i.category)).toEqual(['security']);
   });

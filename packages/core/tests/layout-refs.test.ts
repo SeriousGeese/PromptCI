@@ -13,6 +13,7 @@ import { scan } from '../src/scan.js';
 import { detectDeadReferences } from '../src/dead-references.js';
 import type { InstructionFile } from '../src/types.js';
 import { makeTempRepo, writeFile } from './ai-config-helpers.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples');
 
@@ -26,7 +27,7 @@ async function scanRepo(files: Record<string, string>): Promise<string[]> {
   const repo = makeTempRepo('promptci-layout-refs-');
   try {
     for (const [rel, text] of Object.entries(files)) writeFile(repo, rel, text);
-    return pathFindings((await scan({ repoPath: repo })).issues);
+    return pathFindings((await scan({ checks: DEAD_REF_CHECKS, repoPath: repo })).issues);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }
@@ -42,7 +43,7 @@ const TWO_PACKAGES = {
 
 describe('fixture-layout-refs (#411)', () => {
   it('still reports a path two packages hold, one deeper in a package, an unnamed skill subdirectory and an unplaced script', async () => {
-    const report = await scan({ repoPath: path.join(EXAMPLES, 'fixture-layout-refs') });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: path.join(EXAMPLES, 'fixture-layout-refs') });
     expect(pathFindings(report.issues)).toEqual([
       'dead-ref:7 Broken file reference: pack.mjs',
       'dead-ref:9 Broken file reference: util.mjs',
@@ -52,7 +53,7 @@ describe('fixture-layout-refs (#411)', () => {
   });
 
   it('stays clean when the layout places each path', async () => {
-    const report = await scan({ repoPath: path.join(EXAMPLES, 'fixture-layout-refs-clean') });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: path.join(EXAMPLES, 'fixture-layout-refs-clean') });
     expect(pathFindings(report.issues)).toEqual([]);
   });
 });
@@ -182,7 +183,7 @@ describe('a link scanned under its own name (#411)', () => {
       } catch {
         return; // no symlink permission on this machine (Windows without developer mode)
       }
-      const report = await scan({ repoPath: repo });
+      const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: repo });
       const agents = report.filesScanned.find((f) => f.relativePath === 'AGENTS.md');
       expect(agents?.realRelativePath).toBe('docs/agent-guide.md');
       expect(pathFindings(report.issues)).toEqual([]);

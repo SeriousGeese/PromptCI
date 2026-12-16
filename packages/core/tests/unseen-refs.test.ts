@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
 import { denyListEntries, recognisedNameListEntries, sentencePathSpans } from '../src/reference-context.js';
 import { makeTempRepo, writeFile } from './ai-config-helpers.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const FIXTURE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -81,7 +82,7 @@ describe('reference-context helpers (#387)', () => {
 
 describe('fixture-unseen-refs', () => {
   it('reports only the genuinely broken references', async () => {
-    const report = await scan({ repoPath: FIXTURE });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: FIXTURE });
     const deadRefs = report.issues
       .filter((i) => i.id.startsWith('dead-ref-'))
       .map((i) => `${i.locations?.[0]?.startLine}: ${i.evidence.join(' | ')}`)
@@ -129,7 +130,7 @@ describe('declared import packages (#387)', () => {
     const repo = makeTempRepo('promptci-unseen-refs-');
     repos.push(repo);
     for (const [rel, content] of Object.entries(files)) writeFile(repo, rel, content);
-    const report = await scan({ repoPath: repo });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: repo });
     return report.issues.filter((i) => i.id.startsWith('dead-ref-')).map((i) => i.evidence[0]!).sort();
   };
   const files = {

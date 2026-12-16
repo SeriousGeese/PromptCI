@@ -241,6 +241,7 @@ value isBelowFloor
 value isKnownFileMigration
 value isMechanicalRename
 value isOnDemandFileType
+value isOptInEnabled
 value isOptInMigration
 value isOptInRecipe
 value isPriceableModel

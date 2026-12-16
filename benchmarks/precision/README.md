@@ -35,6 +35,7 @@ do not appear; finding ids, buckets and scoring are unaffected.
 | `--scoring <variants>` | Add a table of [scoring variants](#scoring-variants): `binary`, `weighted`, `weighted-scored`, or `all`. |
 | `--weights <file>` | Per-check counts for the weighted variants. Default: `weights-v0.5.1.json`. |
 | `--write-weights <file>` | Write per-check counts from this run's train sets (needs every train set in full). |
+| `--opt-in a,b` | Turn on [opt-in checks](../../Docs/cli-reference.md#checks-config-key) (`dead-ref`, `ai-config-skill-dead-ref`, `action-pin`) at their default severity, to measure a check a default scan does not run. Not with `--write-baseline` or `--write-weights`. |
 
 ## Reading the report
 

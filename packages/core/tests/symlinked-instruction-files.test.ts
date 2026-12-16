@@ -19,6 +19,7 @@ import { detectAgentPractices } from '../src/agent-practices.js';
 import { detectContextBloat } from '../src/context-bloat.js';
 import type { InstructionFile } from '../src/types.js';
 import { canSymlink, makeTempRepo, trySymlink, writeFile } from './ai-config-helpers.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const tempDirs: string[] = [];
 afterEach(() => {
@@ -93,8 +94,8 @@ describe.skipIf(!canSymlink)('symlinked instruction files (pcic-2b6.14)', () => 
     linkTo(withLink, '.cursorrules', 'AGENTS.md');
     const plain = tempRepo({ 'AGENTS.md': AGENTS });
 
-    const linked = await scan({ repoPath: withLink });
-    const baseline = await scan({ repoPath: plain });
+    const linked = await scan({ checks: DEAD_REF_CHECKS, repoPath: withLink });
+    const baseline = await scan({ checks: DEAD_REF_CHECKS, repoPath: plain });
     expect(linked.issues.map((i) => i.id)).toEqual(baseline.issues.map((i) => i.id));
     expect(linked.healthScore).toBe(baseline.healthScore);
     expect(linked.metrics.instructionFileCount).toBe(1);
@@ -107,7 +108,7 @@ describe.skipIf(!canSymlink)('symlinked instruction files (pcic-2b6.14)', () => 
   it('lists the aliases in the report inventory', async () => {
     const repo = tempRepo({ 'AGENTS.md': AGENTS });
     linkTo(repo, 'CLAUDE.md', 'AGENTS.md');
-    const report = await scan({ repoPath: repo });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: repo });
     expect(report.filesScanned.map((f) => f.relativePath).sort()).toEqual(['AGENTS.md', 'CLAUDE.md']);
     expect(generateMarkdownReport(report)).toContain('(symlink to `AGENTS.md`)');
     const json = JSON.parse(generateJsonReport(report)) as {
@@ -125,7 +126,7 @@ describe.skipIf(!canSymlink)('symlinked instruction files (pcic-2b6.14)', () => 
     const { files, aliases } = await scanFilesWithAliases({ repoPath: repo });
     expect(files.map((f) => [f.relativePath, f.fileType])).toEqual([['CLAUDE.md', 'claude']]);
     expect(aliases).toEqual([]);
-    const report = await scan({ repoPath: repo });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: repo });
     const deadRef = report.issues.find((i) => /missing-guide\.md/.test(i.evidence.join(' ')));
     expect(deadRef).toBeDefined();
     expect(deadRef!.filePaths.map((p) => path.basename(p))).toEqual(['CLAUDE.md']);
@@ -157,7 +158,7 @@ describe.skipIf(!canSymlink)('symlinked instruction files (pcic-2b6.14)', () => 
     const { files, aliases } = await scanFilesWithAliases({ repoPath: repo });
     expect(files.map((f) => f.relativePath)).toEqual(['AGENTS.md']);
     expect(aliases).toEqual([]);
-    const report = await scan({ repoPath: repo });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: repo });
     expect(report.filesScanned.map((f) => f.relativePath)).toEqual(['AGENTS.md']);
     expect(JSON.stringify(report.issues)).not.toContain('OUTSIDE-MARKER');
   });
@@ -307,12 +308,12 @@ describe('a linked directory is never scanned twice', () => {
   });
 
   it('produces the same findings as without the linked directory, and lists the alias with zeroed counts', async () => {
-    const withLink = await scan({ repoPath: junctionRepo() });
+    const withLink = await scan({ checks: DEAD_REF_CHECKS, repoPath: junctionRepo() });
     const plainRepo = tempRepo({
       'AGENTS.md': AGENTS,
       '.cursor/rules/style.md': '# Style\n\nPrefer small functions and descriptive names across the codebase.\n',
     });
-    const plain = await scan({ repoPath: plainRepo });
+    const plain = await scan({ checks: DEAD_REF_CHECKS, repoPath: plainRepo });
     expect(withLink.issues.map((i) => i.id)).toEqual(plain.issues.map((i) => i.id));
     expect(withLink.metrics.instructionFileCount).toBe(plain.metrics.instructionFileCount);
     const alias = withLink.filesScanned.find((f) => f.aliasOf !== undefined)!;

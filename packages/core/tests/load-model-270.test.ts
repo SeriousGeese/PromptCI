@@ -18,6 +18,7 @@ import { buildLoadModel, coLoaded, largestContext } from '../src/load-model.js';
 import { ruleActivation, scopesDisjoint, neverLoadedTogether } from '../src/rule-activation.js';
 import { UNSCORED_TAG } from '../src/health-score.js';
 import type { InstructionFile, PromptCiIssue } from '../src/types.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const EXAMPLES = path.resolve(__dirname, '../../../examples');
@@ -74,7 +75,7 @@ describe('#270 file typing: commands and other .claude files are on demand', () 
       '.claude/output-styles/terse.md': prose('Terse', 25_000),
       '.claude/plans/old.md': prose('Plan', 21_000),
     });
-    const report = await scan({ repoPath: root });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root });
     const types = Object.fromEntries(report.filesScanned.map((f) => [rel(root, f.path), f.fileType]));
     expect(types['.claude/commands/release.md']).toBe('command');
     expect(types['.claude/commands/ops/deploy.md']).toBe('command');
@@ -102,7 +103,7 @@ describe('#270 totals: the largest per-agent context, never every tool summed', 
       'CLAUDE.md': prose('Claude', 25_000),
       '.claude/commands/foo.md': prose('Foo', 9_000),
     });
-    const report = await scan({ repoPath: root, contextBudget: 30_000 });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root, contextBudget: 30_000 });
     expect(byTitle(report.issues, /^Total instruction context/)).toEqual([]);
     expect(report.metrics?.instructionFileCount).toBe(1);
   });
@@ -113,7 +114,7 @@ describe('#270 totals: the largest per-agent context, never every tool summed', 
       'GEMINI.md': prose('Gemini', 12_000),
       '.github/copilot-instructions.md': prose('Copilot', 12_000),
     });
-    const report = await scan({ repoPath: root, contextBudget: 30_000 });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root, contextBudget: 30_000 });
     // 36k summed would cross 30k. The largest context is Copilot's: its own file plus
     // the root CLAUDE.md it reads when there is no AGENTS.md, about 24k.
     expect(byTitle(report.issues, /^Total instruction context/)).toEqual([]);
@@ -128,7 +129,7 @@ describe('#270 totals: the largest per-agent context, never every tool summed', 
       'CLAUDE.md': '@AGENTS.md\n\n' + prose('Claude', 18_000),
       'AGENTS.md': prose('Agents', 18_000),
     });
-    const report = await scan({ repoPath: root, contextBudget: 30_000 });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root, contextBudget: 30_000 });
     const [total] = byTitle(report.issues, /^Total instruction context/);
     expect(total?.evidence[0]).toMatch(/Claude Code \(session at the repository root\) loads on every turn/);
     expect(total?.filePaths.map((p) => rel(root, p)).sort()).toEqual(['AGENTS.md', 'CLAUDE.md']);
@@ -141,7 +142,7 @@ describe("#270 Codex's 32 KiB AGENTS.md chain", () => {
     // Nested AGENTS.md files are scanned when `include` asks for them (discovery
     // reads the root one by default).
     const root = path.join(EXAMPLES, 'fixture-codex-doc-limit');
-    const report = await scan({ repoPath: root, include: ['**/AGENTS.md'] });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root, include: ['**/AGENTS.md'] });
     const [limit] = byTitle(report.issues, /Codex's default size limit/);
     expect(limit).toBeDefined();
     expect(limit!.severity).toBe('warning');
@@ -150,7 +151,7 @@ describe("#270 Codex's 32 KiB AGENTS.md chain", () => {
   });
 
   it('stays silent when every chain is under the limit', async () => {
-    const report = await scan({ repoPath: path.join(EXAMPLES, 'fixture-codex-doc-limit-clean'), include: ['**/AGENTS.md'] });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: path.join(EXAMPLES, 'fixture-codex-doc-limit-clean'), include: ['**/AGENTS.md'] });
     expect(byTitle(report.issues, /Codex's default size limit/)).toEqual([]);
   });
 });
@@ -161,7 +162,7 @@ describe('#270 co-load: conflicts between files no agent loads together are drif
       'CLAUDE.md': '# Project\n\n## State\n\nUse Redux for all client state management in this app.\n',
       '.claude/commands/migrate.md': '# Migrate\n\n## State\n\nUse Zustand for all client state management in this app.\n',
     });
-    const report = await scan({ repoPath: root });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root });
     const conflicts = report.issues.filter((i) => i.category === 'conflict');
     expect(conflicts.length).toBeGreaterThan(0);
     for (const c of conflicts) {
@@ -176,7 +177,7 @@ describe('#270 co-load: conflicts between files no agent loads together are drif
       'CLAUDE.md': '# Project\n\n## Git\n\nNever push directly to main.\n',
       '.claude/commands/hotfix.md': '# Hotfix\n\n## Git\n\nAlways push directly to main.\n',
     });
-    const report = await scan({ repoPath: root });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root });
     const conflicts = report.issues.filter((i) => i.category === 'conflict');
     expect(conflicts.length).toBeGreaterThan(0);
     for (const c of conflicts) {
@@ -190,7 +191,7 @@ describe('#270 co-load: conflicts between files no agent loads together are drif
       'CLAUDE.md': '@AGENTS.md\n\n## Git\n\nNever push directly to main.\n',
       'AGENTS.md': '# Agents\n\n## Git\n\nAlways push directly to main.\n',
     });
-    const report = await scan({ repoPath: root });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root });
     expect(report.issues.filter((i) => i.category === 'conflict').some((c) => c.severity !== 'info')).toBe(true);
   });
 
@@ -199,7 +200,7 @@ describe('#270 co-load: conflicts between files no agent loads together are drif
       'AGENTS.md': '# Agents\n\n## State\n\nUse Redux for all client state management in this app.\n',
       'AGENTS.override.md': '# Override\n\n## State\n\nUse Zustand for all client state management in this app.\n',
     });
-    const report = await scan({ repoPath: root });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root });
     const conflicts = report.issues.filter((i) => i.category === 'conflict');
     expect(conflicts.length).toBeGreaterThan(0);
     for (const c of conflicts) expect(c.severity).toBe('info');
@@ -210,7 +211,7 @@ describe('#270 co-load: conflicts between files no agent loads together are drif
       '.cursorrules': '## State\n\nUse Redux for all client state management in this app.\n',
       'GEMINI.md': '# Gemini\n\n## State\n\nUse Zustand for all client state management in this app.\n',
     });
-    const report = await scan({ repoPath: root });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root });
     const conflicts = report.issues.filter((i) => i.category === 'conflict');
     expect(conflicts.length).toBeGreaterThan(0);
     for (const c of conflicts) {
@@ -224,7 +225,7 @@ describe('#270 co-load: conflicts between files no agent loads together are drif
       'CLAUDE.md': '@AGENTS.md\n\n## State\n\nUse Redux for all client state management in this app.\n',
       'AGENTS.md': '# Agents\n\n## State\n\nUse Zustand for all client state management in this app.\n',
     });
-    const report = await scan({ repoPath: root });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root });
     const conflicts = report.issues.filter((i) => i.category === 'conflict');
     expect(conflicts.some((c) => c.severity !== 'info')).toBe(true);
   });
@@ -264,7 +265,7 @@ describe('#270 scoped rules: paths: frontmatter and overlapping globs', () => {
       'CLAUDE.md': '# Project\n\nThis project targets Node 20.\n',
       '.claude/rules/legacy.md': '---\npaths:\n  - "legacy/**"\n---\nThe legacy package targets Node 18.\n',
     });
-    const report = await scan({ repoPath: root });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root });
     const version = report.issues.find((i) => i.title.startsWith('Version conflict: Node'));
     expect(version?.recommendation).toMatch(/loaded only for some files or modes/);
   });
@@ -297,7 +298,7 @@ describe('#270 coverage: covered only if the judged agent reads it', () => {
       'CLAUDE.md': '# Project\n\nRun `pnpm test` before you say a change is done.\n',
       '.claude/commands/rotate.md': '# Rotate\n\nNever print secrets or credentials; rotate API keys monthly.\n',
     });
-    const report = await scan({ repoPath: root });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root });
     expect(report.issues.some((i) => i.id === missingContextId('missing-security-rules'))).toBe(true);
   });
 
@@ -306,7 +307,7 @@ describe('#270 coverage: covered only if the judged agent reads it', () => {
       'CLAUDE.md': '# Project\n\nRun `pnpm test` before you say a change is done.\n',
       'GEMINI.md': '# Gemini\n\nNever print secrets or credentials.\n',
     });
-    const report = await scan({ repoPath: root });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root });
     const gap = report.issues.find((i) => i.id === missingContextId('missing-security-rules'));
     expect(gap).toBeDefined();
     expect(gap!.summary).toMatch(/Judged per agent: the instruction files Claude Code loads do not cover it, while those Gemini CLI loads do/);
@@ -318,7 +319,7 @@ describe('#270 coverage: covered only if the judged agent reads it', () => {
       'CLAUDE.md': '# Project\n\nKeep handlers small.\n',
       '.claude/commands/check.md': '# Check\n\nRun go test ./... and go vet ./... before you finish.\n',
     });
-    const report = await scan({ repoPath: root, projectType: 'go' });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root, projectType: 'go' });
     expect(report.issues.some((i) => i.id === 'go-missing-testing-commands')).toBe(true);
   });
 });
@@ -335,7 +336,7 @@ describe('#270 duplicates: advice follows who loads the copies', () => {
 
   it('tells a command to drop text the agent already has instead of moving it into an always-loaded file', async () => {
     const root = tmpRepo({ 'CLAUDE.md': '# Project\n\n' + block, '.claude/commands/db.md': '# DB\n\n' + block });
-    const report = await scan({ repoPath: root });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root });
     const dup = report.issues.find((i) => i.category === 'duplicate');
     // The whole command mirrors CLAUDE.md, so this is the mirrored-files finding.
     expect(dup?.summary).toMatch(/db\.md is a command or prompt, loaded on top of the always-loaded files/);
@@ -344,7 +345,7 @@ describe('#270 duplicates: advice follows who loads the copies', () => {
 
   it('claims no per-session saving for copies two different tools read', async () => {
     const root = tmpRepo({ 'CLAUDE.md': '# Project\n\n' + block, 'GEMINI.md': '# Gemini\n\n' + block });
-    const report = await scan({ repoPath: root });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root });
     const dup = report.issues.find((i) => i.category === 'duplicate');
     expect(dup?.summary).toMatch(/No single agent loads more than one of them .*so the shared text \(about \d+ tokens\) costs no extra tokens per session/);
     expect(dup?.summary).not.toMatch(/extra tokens per session, and copies tend/);
@@ -357,7 +358,7 @@ describe('#270 cross-tool parity advice', () => {
       'AGENTS.md': '# Agents\n\n## Commands\n\nInstall dependencies with `pnpm install`.\n',
       'GEMINI.md': '# Gemini\n\n## Commands\n\nInstall dependencies with `npm install`.\n',
     });
-    const report = await scan({ repoPath: root });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root });
     const parity = report.issues.filter((i) => i.fixRecipe !== undefined && /AGENTS/.test(String(i.fixRecipe)));
     expect(parity.length).toBeGreaterThan(0);
     for (const p of parity) {
@@ -371,7 +372,7 @@ describe('#270 cross-tool parity advice', () => {
       'AGENTS.md': '# Agents\n\n## Commands\n\nInstall dependencies with `pnpm install`.\n',
       '.claude/CLAUDE.md': '# Claude\n\n## Commands\n\nInstall dependencies with `npm install`.\n',
     });
-    const parity = (await scan({ repoPath: root })).issues.filter((i) => /AGENTS/.test(String(i.fixRecipe ?? '')));
+    const parity = (await scan({ checks: DEAD_REF_CHECKS, repoPath: root })).issues.filter((i) => /AGENTS/.test(String(i.fixRecipe ?? '')));
     expect(parity.length).toBeGreaterThan(0);
     for (const p of parity) expect(p.fixRecipe).toBe('@../AGENTS.md');
   });
@@ -393,8 +394,8 @@ describe('#270 second-pass review of PR #271', () => {
     // Source paths in backticks are architecture notes in every instruction file;
     // a missing doc is a broken reference wherever it is named.
     const body = '# Tidy\n\nThe handlers live in `internal/handlers/user.go` and `cmd/server/main.go`. See `docs/setup.md`.\n';
-    const asMemory = await scan({ repoPath: tmpRepo({ 'CLAUDE.md': body }) });
-    const asCommand = await scan({ repoPath: tmpRepo({ 'CLAUDE.md': '# Project\n\nKeep handlers small.\n', '.claude/commands/tidy.md': body }) });
+    const asMemory = await scan({ checks: DEAD_REF_CHECKS, repoPath: tmpRepo({ 'CLAUDE.md': body }) });
+    const asCommand = await scan({ checks: DEAD_REF_CHECKS, repoPath: tmpRepo({ 'CLAUDE.md': '# Project\n\nKeep handlers small.\n', '.claude/commands/tidy.md': body }) });
     const broken = (issues: PromptCiIssue[]) => byTitle(issues, /^Broken .* reference/).map((i) => i.title).sort();
     expect(broken(asMemory.issues)).toEqual(['Broken file reference: setup.md']);
     expect(broken(asCommand.issues)).toEqual(broken(asMemory.issues));
@@ -407,9 +408,9 @@ describe('#270 second-pass review of PR #271', () => {
       '.claude/commands/terse.md': tagged,
       '.claude/notes/terse.md': tagged,
     });
-    expect(byTitle((await scan({ repoPath: root })).issues, /Claude-specific XML tag/)).toEqual([]);
+    expect(byTitle((await scan({ checks: DEAD_REF_CHECKS, repoPath: root })).issues, /Claude-specific XML tag/)).toEqual([]);
     const inGemini = tmpRepo({ 'GEMINI.md': tagged });
-    expect(byTitle((await scan({ repoPath: inGemini })).issues, /Claude-specific XML tag/)).toHaveLength(1);
+    expect(byTitle((await scan({ checks: DEAD_REF_CHECKS, repoPath: inGemini })).issues, /Claude-specific XML tag/)).toHaveLength(1);
   });
 
   it('keeps a per-file finding as it is when agents read different files', async () => {
@@ -417,7 +418,7 @@ describe('#270 second-pass review of PR #271', () => {
       'CLAUDE.md': '# Project\n\nRun `rm -rf data uploads` and reseed.\n',
       'GEMINI.md': '# Gemini\n\nKeep handlers small.\n',
     });
-    const issue = byTitle((await scan({ repoPath: root })).issues, /^Destructive command/)[0];
+    const issue = byTitle((await scan({ checks: DEAD_REF_CHECKS, repoPath: root })).issues, /^Destructive command/)[0];
     expect(issue).toBeDefined();
     expect(issue!.summary).not.toMatch(/Judged per agent/);
     expect(issue!.filePaths.map((p) => rel(root, p))).toEqual(['CLAUDE.md']);
@@ -429,7 +430,7 @@ describe('#270 second-pass review of PR #271', () => {
       'README.md': '# Readme\n\n## Git\n\nAlways push directly to main.\n',
       '.claude/commands/hotfix.md': '# Hotfix\n\n## Git\n\nNever push directly to main.\n',
     });
-    const commandConflicts = (await scan({ repoPath: withCommand })).issues.filter((i) => i.category === 'conflict');
+    const commandConflicts = (await scan({ checks: DEAD_REF_CHECKS, repoPath: withCommand })).issues.filter((i) => i.category === 'conflict');
     expect(commandConflicts.length).toBeGreaterThan(0);
     for (const c of commandConflicts) expect(c.severity).toBe('info');
 
@@ -437,7 +438,7 @@ describe('#270 second-pass review of PR #271', () => {
       'CLAUDE.md': '# Project\n\n## Git\n\nNever push directly to main.\n',
       'README.md': '# Readme\n\n## Git\n\nAlways push directly to main.\n',
     });
-    const memoryConflicts = (await scan({ repoPath: withMemory })).issues.filter((i) => i.category === 'conflict');
+    const memoryConflicts = (await scan({ checks: DEAD_REF_CHECKS, repoPath: withMemory })).issues.filter((i) => i.category === 'conflict');
     expect(memoryConflicts.some((c) => c.severity !== 'info')).toBe(true);
   });
 
@@ -446,7 +447,7 @@ describe('#270 second-pass review of PR #271', () => {
       'CLAUDE.md': '@.claude/commands/hotfix.md\n\n## Git\n\nNever push directly to main.\n',
       '.claude/commands/hotfix.md': '# Hotfix\n\n## Git\n\nAlways push directly to main.\n',
     });
-    const conflicts = (await scan({ repoPath: root })).issues.filter((i) => i.category === 'conflict');
+    const conflicts = (await scan({ checks: DEAD_REF_CHECKS, repoPath: root })).issues.filter((i) => i.category === 'conflict');
     // #412: a directive conflict is a warning hint at most; drift between files no agent co-loads is info.
     expect(conflicts.some((c) => c.severity === 'warning')).toBe(true);
   });
@@ -456,7 +457,7 @@ describe('#270 second-pass review of PR #271', () => {
       'rules/agent-rules.md': prose('Rules', 2_000),
       '.claude/commands/tidy.md': '# Tidy\n\n## Style\n\nBe careful and use good judgment where appropriate.\nTry to keep things clean as needed.\n',
     });
-    const report = await scan({ repoPath: root, include: ['rules/agent-rules.md', '.claude/commands/*.md'] });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root, include: ['rules/agent-rules.md', '.claude/commands/*.md'] });
     expect(report.metrics.estimatedInstructionTokens).toBeGreaterThan(0);
     expect(report.issues.some((i) => i.filePaths.some((p) => p.endsWith('tidy.md')))).toBe(true);
     expect(report.metrics.estimatedAddressableTokens).toBe(0);
@@ -477,7 +478,7 @@ describe('#270 second-pass review of PR #271', () => {
       'packages/api/AGENTS.md': exact('Api', 32_768 - 20_000),
       'packages/api/billing/AGENTS.md': prose('Billing', 400),
     });
-    const [limit] = byTitle((await scan({ repoPath: root, include: ['**/AGENTS.md'] })).issues, /Codex's default size limit/);
+    const [limit] = byTitle((await scan({ checks: DEAD_REF_CHECKS, repoPath: root, include: ['**/AGENTS.md'] })).issues, /Codex's default size limit/);
     expect(limit).toBeDefined();
     expect(limit!.summary).toMatch(/reads packages\/api\/AGENTS\.md to its end and never reads packages\/api\/billing\/AGENTS\.md\./);
     expect(limit!.evidence).toEqual(['32,768 bytes in AGENTS.md + packages/api/AGENTS.md, at 32,768']);

@@ -310,9 +310,17 @@ type CheckOverrides = Readonly<Record<string, CheckSetting>>; // key: RULE_REGIS
 or a setting is malformed. It applies the overrides to the findings before inline suppression,
 baseline matching, the health score and top fixes. `"off"` drops the findings. A severity changes
 `PromptCiIssue.severity` and nothing else: ids, tags (so scored or hint status) and wording are
-unchanged. A severity for `action-pin` also turns that opt-in check on, and `"off"` wins over
-`actionPinning: true`. With `checks` unset or `{}` the findings, score and top fixes are exactly
-what they were without it.
+unchanged. With `checks` unset or `{}` the findings, score and top fixes are exactly what they
+were without it.
+
+**Opt-in checks.** A registry entry with `optIn: true` reports nothing until `checks` gives it a
+severity: `action-pin` (also turned on by `actionPinning: true`; `"off"` wins), `dead-ref` and
+`ai-config-skill-dead-ref`. The two dead-reference checks read a path in the prose as a claim that
+the file is in this checkout; on the precision benchmark's holdout set they were right 0 of 47 and
+1 of 111 times, so a default scan leaves them out, not even in `hiddenHints`. Ask for one with, for
+example, `checks: { 'dead-ref': { severity: 'warning' } }`. `isOptInEnabled(id, input)` answers
+whether one runs, and `report.checks` counts it as applicable only then. A pull request's broken
+references (the `gate-*` findings of the instruction-change gate) are a separate check and stay on.
 
 **Security checks (#491).** A registry entry whose `categories` include `security`
 (`isSecurityCheck`) cannot be `"off"`, and a severity below its fixed `defaultSeverity` is rejected;
@@ -425,6 +433,7 @@ The MCP server (`packages/mcp`) does not pass `checks` or `asOf` yet.
 | `resolveChecks` | value | Every registry entry with its state (`CheckState`) and any severity in effect, from the overrides, the older keys and the detected agents. |
 | `summarizeChecks` | value | The `ReportChecks` for the same input. What `scan` puts in the report. |
 | `isActionPinEnabled` | value | Whether the opt-in `action-pin` check runs, given `checks` and `actionPinning`. |
+| `isOptInEnabled` | value | Whether a check runs given `checks` (and `actionPinning`): false only for an opt-in check (`RuleEntry.optIn`: `action-pin`, `dead-ref`, `ai-config-skill-dead-ref`) that is not asked for. |
 | `ResolvedCheck` | type | One row of `resolveChecks`: the rule, its state, the severity in effect with the key that set it, and its deferral if it has one. |
 | `ResolveChecksInput` | type | What `resolveChecks` and `summarizeChecks` take. |
 | `CheckState` | type | `on`, `off`, `off-by-default` or `no-agent`. |

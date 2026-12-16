@@ -15,6 +15,7 @@ import { applyFixRecipe, isRepairable } from '../src/fix-engine.js';
 import { detectDeadReferences } from '../src/dead-references.js';
 import type { InstructionFile, PromptCiIssue } from '../src/types.js';
 import { makeTempRepo, writeFile } from './ai-config-helpers.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const FIXTURE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -34,7 +35,7 @@ function repoWith(files: Record<string, string>): string {
 }
 
 async function brokenIn(repo: string): Promise<PromptCiIssue[]> {
-  const { issues } = await scan({ repoPath: repo, projectType: 'typescript' });
+  const { issues } = await scan({ checks: DEAD_REF_CHECKS, repoPath: repo, projectType: 'typescript' });
   return issues.filter((i) => i.category === 'structure' && i.title.startsWith('Broken '));
 }
 

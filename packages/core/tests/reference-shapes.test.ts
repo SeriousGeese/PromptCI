@@ -18,6 +18,7 @@ import {
   namesUnderTemplatedDir,
   runtimeRootedPaths,
 } from '../src/reference-context.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const FIXTURE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -110,7 +111,7 @@ describe('reference-context helpers', () => {
 
 describe('fixture-reference-shapes', () => {
   it('reports only the genuinely broken references', async () => {
-    const report = await scan({ repoPath: FIXTURE });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: FIXTURE });
     const deadRefs = report.issues
       .filter((i) => i.title.startsWith('Broken file reference'))
       .map((i) => i.title.replace('Broken file reference: ', ''))
@@ -147,7 +148,7 @@ describe('fixture-reference-shapes', () => {
   });
 
   it('reports only the genuinely broken commands', async () => {
-    const report = await scan({ repoPath: FIXTURE });
+    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: FIXTURE });
     const commands = report.issues
       .filter((i) => i.id.startsWith('cmd-validity-'))
       .map((i) => `${path.relative(FIXTURE, i.locations?.[0]?.filePath ?? '').replace(/\\/g, '/')}: ${i.title}`)

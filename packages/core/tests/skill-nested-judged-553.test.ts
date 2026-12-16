@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
 import { notInCheckoutReader } from '../src/non-checkout-paths.js';
 import { canSymlink, ctx, makeTempRepo, trySymlink, writeFile } from './ai-config-helpers.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TRIGGER = path.resolve(HERE, '../../../examples/fixture-skill-nested-judged');
@@ -42,7 +43,7 @@ const MEMORY = '# Notes\n\n- Run `pnpm test` before you say a change is done.\n'
 type Found = { check: string; files: string[]; evidence: string[] };
 /** Every skills and skill supply-chain finding, as `check` (the id without its hash) and repo-relative files. */
 async function skillFindings(root: string, policy: { include?: string[]; exclude?: string[] } = {}): Promise<Found[]> {
-  const report = await scan({ repoPath: root, ...policy });
+  const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root, ...policy });
   return report.issues
     .filter((i) => i.id.startsWith('ai-config-skill-') || i.id.startsWith('skill-supply-chain-'))
     .map((i) => ({

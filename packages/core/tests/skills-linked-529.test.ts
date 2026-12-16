@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
 import { detectSkills } from '../src/skills-detector.js';
 import { canSymlink, ctx, makeTempRepo, trySymlink, writeFile } from './ai-config-helpers.js';
+import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TRIGGER = path.resolve(HERE, '../../../examples/fixture-skill-linked');
@@ -56,7 +57,7 @@ function stubRepo(files: Record<string, string>, links: Record<string, string>):
 }
 
 describe('fixture-skill-linked and its clean twin (#529)', () => {
-  const skillFindings = async (root: string) => (await scan({ repoPath: root })).issues.filter((i) => i.id.startsWith('ai-config-skill-'));
+  const skillFindings = async (root: string) => (await scan({ checks: DEAD_REF_CHECKS, repoPath: root })).issues.filter((i) => i.id.startsWith('ai-config-skill-'));
 
   it('reports the missing script once, under the link name, as an unscored hint', async () => {
     const found = await skillFindings(TRIGGER);

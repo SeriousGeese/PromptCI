@@ -395,6 +395,15 @@ describe('renderReviewDiffSummary', () => {
 // Through the commands
 // ---------------------------------------------------------------------------
 
+/**
+ * Turn on the opt-in `dead-ref` check in `dir`, as a repository does, so the broken links
+ * below are reported: one warning each.
+ */
+async function optInDeadRef(dir: string): Promise<void> {
+  await fs.mkdir(path.join(dir, '.promptci'), { recursive: true });
+  await fs.writeFile(path.join(dir, '.promptci', 'config.json'), JSON.stringify({ checks: { 'dead-ref': { severity: 'warning' } } }), 'utf-8');
+}
+
 /** A CLAUDE.md with `count` broken links: one warning each, more than the cap. */
 function manyBrokenLinks(count: number): string {
   const lines = ['# Project', '', '## Files'];
@@ -448,6 +457,7 @@ describe('commands with the GitHub flags', () => {
     const sub = path.join(tmpDir, 'sub');
     await fs.mkdir(sub, { recursive: true });
     await fs.writeFile(path.join(sub, 'CLAUDE.md'), manyBrokenLinks(count), 'utf-8');
+    await optInDeadRef(sub);
     return sub;
   }
 
@@ -484,6 +494,7 @@ describe('commands with the GitHub flags', () => {
     for (const dir of [plainDir, flagsDir]) {
       await fs.mkdir(dir);
       await fs.writeFile(path.join(dir, 'CLAUDE.md'), manyBrokenLinks(14), 'utf-8');
+      await optInDeadRef(dir);
     }
 
     await runScan({ crossReferenceHints: true, scanPath: plainDir });
@@ -541,6 +552,7 @@ describe('commands with the GitHub flags', () => {
     for (const dir of [a, b]) {
       await fs.mkdir(dir);
       await fs.writeFile(path.join(dir, 'CLAUDE.md'), manyBrokenLinks(3), 'utf-8');
+      await optInDeadRef(dir);
     }
     await runScan({ crossReferenceHints: true, scanPath: a });
     await runScan({ crossReferenceHints: true, scanPath: b, githubAnnotations: true, githubSummary: true });
@@ -608,6 +620,8 @@ describe('commands with the GitHub flags', () => {
       git(['config', 'commit.gpgsign', 'false'], repo);
       // The base already has one broken link: it must not be annotated.
       await fs.writeFile(path.join(repo, 'sub', 'CLAUDE.md'), '# Project\n\n## Files\n- See [old](docs/old-missing.md).\n', 'utf-8');
+      await optInDeadRef(path.join(repo, 'sub'));
+      await optInDeadRef(repo);
       git(['add', '-A'], repo);
       git(['commit', '-m', 'base', '--no-verify'], repo);
       git(['checkout', '-b', 'feature'], repo);
