@@ -1,0 +1,113 @@
+{
+  "name": "coach",
+  "set": "fresh6",
+  "url": "https://github.com/watt-mind/coach",
+  "commit": "4d8d65c297cb326897b74553ee4766ead971b6a7",
+  "labels": [
+    {
+      "id": "duplicate-b8483519beaa",
+      "bucket": "wrong",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-d3d64f5418dd",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-a3b56b1f7bbd",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-88fd6cbe3193",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-8f2ccbffd7bf",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "within-section-dup-e77c70e50933",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "conflict-eb71adc1230e",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "conflict-01c9a50e4ea3",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "conflict-f2771132caa3",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-808018e94064",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-dd18aa1f50fd",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "missing-context-1eb9ebc3e40e",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "per-file-behavior-5cfe44bab292",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "per-file-behavioral-gap-4c7956709727",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-f9f2260bdeb8",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-mcp-unpinned-launch-47761d26ca1b",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-mcp-unpinned-launch-054600a558da",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "negative-overload-3be574799fec",
+      "bucket": "right",
+      "severityFit": "ok"
+    }
+  ]
+}

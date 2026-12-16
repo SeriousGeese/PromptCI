@@ -1,0 +1,48 @@
+{
+  "name": "orchestra",
+  "set": "fresh6",
+  "url": "https://github.com/Traves-Theberge/Orchestra",
+  "commit": "8a87faefdf4ebd6fe6870026f7c6def81f211e22",
+  "labels": [
+    {
+      "id": "loader-claude-agents-md-not-read-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-2e8d4ebf4d85",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-2d5d10cfc503",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "cmd-validity-4665feb76c17",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "per-file-behavioral-gap-42fb8cd995f3",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "ai-config-skill-large-body-d6ce9795f65d",
+      "bucket": "right",
+      "severityFit": "ok"
+    }
+  ]
+}

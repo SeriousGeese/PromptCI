@@ -1,0 +1,143 @@
+{
+  "name": "tenonadmin",
+  "set": "fresh6",
+  "url": "https://github.com/Tenon-Net/TenonAdmin",
+  "commit": "4a4ee6d51df4d0f381d300ade1fe4c536ac60219",
+  "labels": [
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-8ec9a00bfd09",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-2e5bc8ca3af7",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-b423e14c1945",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-74e8942c21fe",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-e12f59ee891a",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-e694e426ebaf",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-825748e93729",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-2491ba6b870c",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-e65f2cd25d10",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-66e8f13afb24",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-3374cd6232d6",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-fa7880057c12",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-11cf724e507b",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-75b04391af9a",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-718a8a654b72",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-ad8b0a0a3922",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-c01f27215e58",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-99a99fb56436",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-8d8b23bc9281",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-bb5f1e5e7bb9",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-fa9e69d08d19",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-missing-script-438719a1bc2b",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-missing-script-e21a67dc1d8b",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-permission-bypass-905702c9c610",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "buried-critical-8612715b603d",
+      "bucket": "right",
+      "severityFit": "ok"
+    }
+  ]
+}

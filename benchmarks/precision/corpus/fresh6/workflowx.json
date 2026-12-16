@@ -1,0 +1,88 @@
+{
+  "name": "workflowx",
+  "set": "fresh6",
+  "url": "https://github.com/TreeX-X/WorkFlowX",
+  "commit": "f74d06a6cba4b7146d55e850fea0c2f86e7561f1",
+  "labels": [
+    {
+      "id": "duplicate-08090715ac99",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "loader-claude-agents-md-not-read-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "missing-context-de4eb8572d87",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "missing-context-fb9da861bdb8",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-517bbf18c258",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-eb5d284ca0d9",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-f55e0d2944cd",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-6d8a05ae38b6",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-1b00a0d53a6c",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-4d299e868b1b",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-09db643ec7a3",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-1d31522c2aeb",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-12fe6f8750fb",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-5fd48ad32cc5",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "agent-permissions-codex-no-approval-no-sandbox-fb42ed0a86bf",
+      "bucket": "right",
+      "severityFit": "ok"
+    }
+  ]
+}
