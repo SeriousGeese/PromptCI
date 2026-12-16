@@ -16,3 +16,17 @@ The ten-file limit left other nested instruction files unread in these repositor
 The built `@promptci/core` 0.5.4 scanner reported no directive-conflict or version-conflict findings for `heldout/airflow` (`.handoffs/b-airflow.md`), so there were no reported conflict findings to judge false.
 
 **Totals:** 2 examples across 1 repository; 0 reported today. No version conflicts met the strict criterion in the files read.
+
+## Grade on the labelled train sets (#443)
+
+Measured at `d61c671` (0.5.5) with `pnpm bench:precision --offline` on the six train sets (42 repositories). The holdout set was not used.
+
+| Check | Reported today | Right | Labels ever made on train | Right |
+|---|---|---|---|---|
+| Directive conflict (`conflict`) | 11 (10 in fresh3/posthog, 1 in fresh5/firebaseui-web) | 0 | 24 | 0 |
+| Version conflict (`version-conflict`) | 1 (fresh3/posthog) | 0 | 3 | 0 |
+
+- **Precision:** 0 of 12 findings reported today are right.
+- **Recall on what a reader found:** 0 of the 2 real contradictions above are reported.
+- **Decision:** both checks are unscored hints, at warning at most. Directive conflicts already were (#412); version conflicts join them with this grade. #443's target of 10 right conflicts over 5 repositories was not met and is dropped: one repository in 42 holds a real contradiction, so these sets cannot supply it.
+- **To score either check again:** a set chosen for conflict surfaces, labelled by someone who has not worked on the detector, on which the check is about 80% right.
