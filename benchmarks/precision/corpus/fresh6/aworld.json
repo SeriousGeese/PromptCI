@@ -3,5 +3,101 @@
   "set": "fresh6",
   "url": "https://github.com/Aarav90-cpu/aWorld",
   "commit": "bb3ec10c4e563d82ffe392c38feb1ee4a33573a8",
-  "labels": []
+  "labels": [
+    {
+      "id": "missing-context-57a2b147e686",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "missing-context-941f581f3b26",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "nextjs-missing-app-router-guidance",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-11d2f09dfa22",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-ccb34ae6bed3",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-4d5e301f88d7",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-ea945e62f9ba",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-80ccc03f97e0",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-156acbc683c3",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-12c8b56bfff4",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-ae9ee1cc3591",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-8cc84b559945",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-15c57ca3fdcb",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-d0f01305f5b7",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-fb1ad8a801ac",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-45a944197935",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-97a00f6e2b18",
+      "bucket": "right",
+      "severityFit": "too_high"
+    }
+  ]
 }

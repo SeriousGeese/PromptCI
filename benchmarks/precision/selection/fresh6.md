@@ -311,7 +311,17 @@ average beside the pooled figure matters for this set.
 
 ## Labelling
 
-Done by sessions that have not worked on the detectors, were told not to read detector source or
-any holdout label file, and work from `pnpm bench:label brief`. As a holdout set, the committed
-labels keep only `id`, `bucket` and `severityFit`; the labellers' reasons and evidence are kept
-outside this repository, ready for when the set is promoted to train.
+All 526 findings are labelled, by five Claude sessions that had not worked on the detectors, were
+told not to read detector source, tests, examples or any other corpus file (fresh4 in particular),
+and worked only from `pnpm bench:label brief` and the read-only checkouts: hippocampus (223);
+digital-fte (92); vscode-sidebar-terminal and orchestra (77); sdlc-ml-harness and workflowx (67);
+tenonadmin, coach and aworld (67). As a holdout set, the committed labels keep only `id`, `bucket`
+and `severityFit`. The labellers' reasons and `path:line` evidence are kept outside this
+repository, ready for promotion to train. No label was marked unclear.
+
+Disclosures: the brief gives finding titles but not messages, so four labellers ran this
+checkout's CLI on the read-only checkouts to read the messages (output outside the checkouts). The
+session that set up the set saw the first four rows of one brief's findings table (coach) while
+checking the brief format; it did not label, and it did not read any label.
+
+`pnpm bench:label validate --set fresh6 --scan`: 9 files valid, every finding labelled.

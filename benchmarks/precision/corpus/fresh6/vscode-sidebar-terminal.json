@@ -3,5 +3,351 @@
   "set": "fresh6",
   "url": "https://github.com/s-hiraoku/vscode-sidebar-terminal",
   "commit": "8461f42c8b812c3da6cc4a68591e54a20b8fba90",
-  "labels": []
+  "labels": [
+    {
+      "id": "duplicate-2b9c879338fc",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-33e19c10ba9b",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-c0628df4ebd8",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-53c3eb2604f9",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-af21af273e45",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-c98aaf7f228f",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-c45e77fe7b58",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-4ad330bae7e8",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-73974df77bb5",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-4743f59d35fb",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-41955ff96af4",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-b653ccb38392",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-7c4d2e98e88b",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-e390c5a18f2a",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "duplicate-f59164bc0114",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-9b91b375b47b",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-573bf58a5910",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "duplicate-64409274c8df",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-051931539bbb",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-f35edba78d13",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-b0b58e6891b4",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-9bc254c0f04c",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-30938711e5a8",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-f9ec5b2f1259",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-d0735a4afec6",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-3a00425fe647",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-ecef4dbb804a",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-e8f10721005e",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-c31a1a8da47a",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-2d5d10cfc503",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-file-7b322b88fdc2",
+      "bucket": "right",
+      "severityFit": "too_high"
+    },
+    {
+      "id": "context-bloat-file-15bf5a1cea8e",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "context-bloat-total",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "stale-2a66870824bd",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "cmd-validity-d8a7e4f9b2b6",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "cmd-validity-76552b83cf83",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "cmd-validity-6246870f8683",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "cmd-validity-e71cffc5eebe",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "cmd-validity-cb87fa3e931f",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "cmd-validity-4e701423d6b1",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "manifest-js-tooling-mismatch:jest",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "vague-0d81b3d58d6f",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "vague-71f7a5d7940d",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "per-file-behavioral-gap-40fd96c1c1ad",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "canonical-ambiguous-authority-9cc5c400372c",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ci-align-b12cf14b5fc6",
+      "bucket": "off_topic",
+      "severityFit": "ok"
+    },
+    {
+      "id": "typescript-missing-typecheck-guidance",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-d20cbec9bf2d",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-72560c0a4dce",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-f864bea915be",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-04ade8fa8123",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-33fdaecdbcea",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-c5d30f15a720",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-large-body-82aae84b5cd7",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-skill-overlap-ce6a09b5ec5d",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-permission-bypass-68cf6ebac800",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-permission-bypass-c9da26d2a9ab",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-permission-bypass-6e4192db0e02",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-permission-bypass-52ea5f021a1a",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-missing-script-9b393b5d9229",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-missing-script-567469bc3160",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-permission-bypass-d3d3d03496b1",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-permission-bypass-4c823ae9327d",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-permission-bypass-42433eab160a",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "skill-supply-chain-permission-bypass-8b36eb9aa258",
+      "bucket": "right",
+      "severityFit": "ok"
+    },
+    {
+      "id": "ai-config-mcp-unpinned-launch-7917831a1453",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    },
+    {
+      "id": "buried-critical-6658f3d9b157",
+      "bucket": "wrong",
+      "severityFit": "ok"
+    }
+  ]
 }
