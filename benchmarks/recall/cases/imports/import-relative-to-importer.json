@@ -1,0 +1,25 @@
+{
+  "area": "imports",
+  "defect": "docs/guide.md imports `@testing.md`, which resolves to docs/testing.md (relative to the importing file); the file is at the repository root, so the import loads nothing.",
+  "source": {
+    "url": "https://code.claude.com/docs/en/memory",
+    "quote": "Relative paths resolve relative to the file containing the import, not the working directory. Imported files can recursively import other files, with a maximum depth of four hops."
+  },
+  "catch": {
+    "prefixes": [
+      "missing-import-",
+      "dead-ref-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n@docs/guide.md\n",
+    "docs/guide.md": "# Guide\n\nTesting rules: @testing.md\n",
+    "testing.md": "# Testing\n\nRun `npm test` before every commit.\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    "docs/guide.md": "# Guide\n\nTesting rules: @../testing.md\n"
+  }
+}

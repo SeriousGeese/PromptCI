@@ -1,0 +1,22 @@
+{
+  "area": "plugins",
+  "defect": "The plugin manifest `name` is `Deploy Tools`; a plugin name must have no spaces (use kebab-case, or put the spaced form in `displayName`).",
+  "source": {
+    "url": "https://code.claude.com/docs/en/plugins-reference",
+    "quote": "It must be non-empty, with no spaces, `@`, `:`, path separators, control characters, or bidirectional-formatting characters; use kebab-case."
+  },
+  "catch": {
+    "prefixes": [
+      "ai-config-plugin-invalid-name-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "skills/deploy/SKILL.md": "---\nname: deploy\ndescription: Deploys the service to staging. Use when the user asks to deploy.\n---\n\nRun the steps in order and report what changed.\n",
+    "README.md": "# deploy-tools\n\nA Claude Code plugin.\n",
+    ".claude-plugin/plugin.json": "{\n  \"name\": \"Deploy Tools\",\n  \"version\": \"1.0.0\"\n}\n"
+  },
+  "twin": {
+    ".claude-plugin/plugin.json": "{\n  \"name\": \"deploy-tools\",\n  \"displayName\": \"Deploy Tools\",\n  \"version\": \"1.0.0\"\n}\n"
+  }
+}

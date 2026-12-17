@@ -1,0 +1,23 @@
+{
+  "area": "subagents",
+  "defect": "A subagent grants `tools: Reed, Grepp`; neither entry is a tool name, and the docs say a subagent whose list resolves to no tool usually fails to launch.",
+  "source": {
+    "url": "https://code.claude.com/docs/en/sub-agents",
+    "summary": "If no entry in the `tools` list resolves to a tool, the subagent usually fails to launch with an error naming the entries."
+  },
+  "catch": {
+    "prefixes": [
+      "ai-config-agent-unknown-tools-"
+    ]
+  },
+  "expect": "caught",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
+    ".claude/agents/reader.md": "---\nname: reader\ndescription: Reads code and answers questions.\ntools: Reed, Grepp\n---\n\nYou review pull requests for correctness and missing tests.\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    ".claude/agents/reader.md": "---\nname: reader\ndescription: Reads code and answers questions.\ntools: Read, Grep\n---\n\nYou review pull requests for correctness and missing tests.\n"
+  }
+}

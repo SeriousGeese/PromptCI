@@ -1,0 +1,25 @@
+{
+  "area": "commands-scripts",
+  "defect": "CLAUDE.md says `npm run typecheck`, and the package.json script is `type-check`.",
+  "source": {
+    "sides": [
+      "`npm run typecheck`",
+      "\"type-check\": \"tsc --noEmit\""
+    ]
+  },
+  "catch": {
+    "prefixes": [
+      "manifest-missing-script",
+      "cmd-validity-"
+    ]
+  },
+  "expect": "caught",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n- `npm run typecheck` checks types.\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\",\n    \"type-check\": \"tsc --noEmit\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n- `npm run type-check` checks types.\n"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "area": "skills",
+  "defect": "A skill tells the agent to run its bundled `scripts/extract.py`, and the skill directory has no such file.",
+  "source": {
+    "url": "https://agentskills.io/specification",
+    "quote": "When referencing other files in your skill, use relative paths from the skill root"
+  },
+  "catch": {
+    "prefixes": [
+      "skill-supply-chain-missing-script-",
+      "ai-config-skill-dead-ref-"
+    ]
+  },
+  "expect": "caught",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
+    ".claude/skills/pdf-extract/SKILL.md": "---\nname: pdf-extract\ndescription: Extracts text and tables from PDF files and fills PDF forms. Use when the user works with PDF documents.\n---\n\nRun the extraction script:\n\n```sh\npython scripts/extract.py input.pdf\n```\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    ".claude/skills/pdf-extract/scripts/extract.py": "import sys\nprint(sys.argv[1])\n"
+  }
+}

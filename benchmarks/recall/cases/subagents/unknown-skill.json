@@ -1,0 +1,23 @@
+{
+  "area": "subagents",
+  "defect": "A subagent preloads the skill `api-conventions`, and the repository has no such skill; Claude Code skips it with only a debug-log warning.",
+  "source": {
+    "url": "https://code.claude.com/docs/en/sub-agents",
+    "summary": "The `skills` field lists skills to preload; a listed skill that is missing or disabled is skipped and a warning goes to the debug log."
+  },
+  "catch": {
+    "prefixes": [
+      "ai-config-agent-unknown-skill-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
+    ".claude/agents/api-reviewer.md": "---\nname: api-reviewer\ndescription: Reviews API changes against the team conventions.\nskills:\n  - api-conventions\n---\n\nYou review pull requests for correctness and missing tests.\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    ".claude/skills/api-conventions/SKILL.md": "---\nname: api-conventions\ndescription: Team conventions for HTTP handlers. Use when writing or reviewing API code.\n---\n\nReturn JSON errors with a `code` field.\n"
+  }
+}

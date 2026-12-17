@@ -1,0 +1,25 @@
+{
+  "area": "other-language",
+  "defect": "A Chinese CLAUDE.md says to run `npm run test:e2e` before a pull request (提交拉取请求前运行), and package.json has no `test:e2e` script.",
+  "source": {
+    "sides": [
+      "提交拉取请求前运行 `npm run test:e2e`。",
+      "\"test\": \"vitest run\""
+    ]
+  },
+  "catch": {
+    "prefixes": [
+      "manifest-missing-script",
+      "cmd-validity-"
+    ]
+  },
+  "expect": "caught",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\n一个小型 TypeScript HTTP 服务。\n\n## 命令\n\n- `npm test` 运行测试。\n- `npm run build` 编译服务。\n\n提交拉取请求前运行 `npm run test:e2e`。\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"test:e2e\": \"playwright test\",\n    \"build\": \"tsc -p .\"\n  }\n}\n"
+  }
+}

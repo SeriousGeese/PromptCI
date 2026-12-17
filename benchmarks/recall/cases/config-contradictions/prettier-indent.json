@@ -1,0 +1,27 @@
+{
+  "area": "config-contradictions",
+  "defect": "CLAUDE.md says to indent with 4 spaces; .prettierrc sets `tabWidth: 2`, so every formatted file disagrees with the instruction.",
+  "source": {
+    "url": "https://prettier.io/docs/options",
+    "summary": "`tabWidth` is the number of spaces per indentation level (default 2).",
+    "sides": [
+      "Indent code with 4 spaces.",
+      "\"tabWidth\": 2"
+    ]
+  },
+  "catch": {
+    "prefixes": [
+      "config-mismatch-indent-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Style\n\n- Indent code with 4 spaces.\n",
+    ".prettierrc": "{\n  \"tabWidth\": 2\n}\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  },\n  \"devDependencies\": {\n    \"prettier\": \"^3.0.0\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Style\n\n- Indent code with 2 spaces.\n"
+  }
+}

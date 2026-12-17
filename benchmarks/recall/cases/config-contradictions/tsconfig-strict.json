@@ -1,0 +1,27 @@
+{
+  "area": "config-contradictions",
+  "defect": "CLAUDE.md says TypeScript strict mode is on; tsconfig.json sets `strict: false`.",
+  "source": {
+    "url": "https://www.typescriptlang.org/tsconfig/#paths",
+    "summary": "The `strict` flag turns on the whole strict-mode family of checks.",
+    "sides": [
+      "TypeScript strict mode is on",
+      "\"strict\": false"
+    ]
+  },
+  "catch": {
+    "prefixes": [
+      "typescript-strictness-mismatch"
+    ]
+  },
+  "expect": "caught",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## TypeScript\n\n- TypeScript strict mode is on; do not add `any`.\n- Run `npx tsc --noEmit` to type-check.\n",
+    "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"strict\": false\n  }\n}\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  },\n  \"devDependencies\": {\n    \"typescript\": \"^5.0.0\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"strict\": true\n  }\n}\n"
+  }
+}

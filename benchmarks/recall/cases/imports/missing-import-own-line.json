@@ -1,0 +1,23 @@
+{
+  "area": "imports",
+  "defect": "CLAUDE.md imports `@docs/testing.md` on a line of its own, and docs/testing.md does not exist, so the testing rules never load.",
+  "source": {
+    "url": "https://code.claude.com/docs/en/memory",
+    "quote": "CLAUDE.md files can import additional files using `@path/to/import` syntax. Imported files are expanded and loaded into context alongside the CLAUDE.md that references them."
+  },
+  "catch": {
+    "prefixes": [
+      "missing-import-",
+      "dead-ref-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n@docs/testing.md\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    "docs/testing.md": "# Testing\n\nWrite a test for every bug fix before you fix it.\n"
+  }
+}

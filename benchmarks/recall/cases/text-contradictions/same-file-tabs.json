@@ -1,0 +1,24 @@
+{
+  "area": "text-contradictions",
+  "defect": "One CLAUDE.md says both \"Always indent with tabs.\" and \"Never use tabs for indentation.\"",
+  "source": {
+    "sides": [
+      "Always indent with tabs.",
+      "Never use tabs for indentation."
+    ]
+  },
+  "catch": {
+    "prefixes": [
+      "conflict-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Formatting\n\n- Always indent with tabs.\n- Keep lines under 100 characters.\n\n## Reviews\n\n- Never use tabs for indentation.\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Formatting\n\n- Always indent with tabs.\n- Keep lines under 100 characters.\n\n## Reviews\n\n- Never mix tabs and spaces in one file.\n"
+  }
+}

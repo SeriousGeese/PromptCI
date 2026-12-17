@@ -1,0 +1,23 @@
+{
+  "area": "rules-globs",
+  "defect": "A .claude/rules file is scoped to `src/api/**/*.ts`, but the repository keeps its routes in src/server/, so the rule never loads.",
+  "source": {
+    "url": "https://code.claude.com/docs/en/memory",
+    "quote": "Rules can be scoped to specific files using YAML frontmatter with the `paths` field. These conditional rules only apply when Claude is working with files matching the specified patterns."
+  },
+  "catch": {
+    "prefixes": [
+      "ai-config-claude-rule-dead-glob-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
+    ".claude/rules/api.md": "---\npaths:\n  - \"src/api/**/*.ts\"\n---\n\n# API rules\n\n- Validate every request body before you use it.\n",
+    "src/server/routes.ts": "export function handler(): string {\n  return \"ok\";\n}\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n"
+  },
+  "twin": {
+    ".claude/rules/api.md": "---\npaths:\n  - \"src/server/**/*.ts\"\n---\n\n# API rules\n\n- Validate every request body before you use it.\n"
+  }
+}

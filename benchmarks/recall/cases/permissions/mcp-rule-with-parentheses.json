@@ -1,0 +1,23 @@
+{
+  "area": "permissions",
+  "defect": "A deny rule `mcp__github__create_issue(repo:acme/api)` puts a specifier on an MCP tool; Claude Code skips any `mcp__` rule with parentheses, so nothing is denied.",
+  "source": {
+    "url": "https://code.claude.com/docs/en/permissions",
+    "quote": "When Claude Code loads a settings file, it skips any `mcp__` rule that has parentheses."
+  },
+  "catch": {
+    "prefixes": [
+      "ai-config-permission-malformed-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
+    ".claude/settings.json": "{\n  \"permissions\": {\n    \"deny\": [\n      \"mcp__github__create_issue(repo:acme/api)\"\n    ]\n  }\n}\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    ".claude/settings.json": "{\n  \"permissions\": {\n    \"deny\": [\n      \"mcp__github__create_issue\"\n    ]\n  }\n}\n"
+  }
+}

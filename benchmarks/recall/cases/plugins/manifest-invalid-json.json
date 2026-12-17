@@ -1,0 +1,22 @@
+{
+  "area": "plugins",
+  "defect": "The plugin manifest .claude-plugin/plugin.json has a trailing comma, so it is not valid JSON.",
+  "source": {
+    "url": "https://code.claude.com/docs/en/plugins-reference",
+    "summary": "A plugin manifest is the JSON file `.claude-plugin/plugin.json`; `claude plugin validate` fails a manifest Claude Code cannot load."
+  },
+  "catch": {
+    "prefixes": [
+      "ai-config-plugin-invalid-json-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "skills/deploy/SKILL.md": "---\nname: deploy\ndescription: Deploys the service to staging. Use when the user asks to deploy.\n---\n\nRun the steps in order and report what changed.\n",
+    "README.md": "# deploy-tools\n\nA Claude Code plugin.\n",
+    ".claude-plugin/plugin.json": "{\n  \"name\": \"deploy-tools\",\n  \"version\": \"1.0.0\",\n}\n"
+  },
+  "twin": {
+    ".claude-plugin/plugin.json": "{\n  \"name\": \"deploy-tools\",\n  \"version\": \"1.0.0\"\n}\n"
+  }
+}

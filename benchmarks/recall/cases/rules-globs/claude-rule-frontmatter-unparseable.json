@@ -1,0 +1,24 @@
+{
+  "area": "rules-globs",
+  "defect": "A .claude/rules file has an unterminated quote in its YAML frontmatter, so Claude Code ignores `paths` and loads the test-only rule in every session.",
+  "source": {
+    "url": "https://code.claude.com/docs/en/memory",
+    "quote": "If the YAML between the markers doesn't parse, Claude Code ignores the frontmatter and loads the rule as if it had no `paths`."
+  },
+  "catch": {
+    "prefixes": [
+      "ai-config-claude-rule-fm-error-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
+    ".claude/rules/tests.md": "---\npaths:\n  - \"tests/**/*.ts\n---\n\n# Test rules\n\n- Use one `describe` block per module.\n",
+    "tests/handler.test.ts": "import { handler } from \"../src/index\";\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    ".claude/rules/tests.md": "---\npaths:\n  - \"tests/**/*.ts\"\n---\n\n# Test rules\n\n- Use one `describe` block per module.\n"
+  }
+}

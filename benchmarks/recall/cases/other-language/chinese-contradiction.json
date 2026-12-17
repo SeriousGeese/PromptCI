@@ -1,0 +1,24 @@
+{
+  "area": "other-language",
+  "defect": "A Chinese CLAUDE.md says both \"always indent with tabs\" (始终使用制表符缩进) and \"do not indent with tabs\" (不要使用制表符缩进).",
+  "source": {
+    "sides": [
+      "始终使用制表符缩进。",
+      "不要使用制表符缩进。"
+    ]
+  },
+  "catch": {
+    "prefixes": [
+      "conflict-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\n一个小型 TypeScript HTTP 服务。\n\n## 命令\n\n- `npm test` 运行测试。\n- `npm run build` 编译服务。\n\n## 格式\n\n- 始终使用制表符缩进。\n- 每行不超过 100 个字符。\n\n## 审查\n\n- 不要使用制表符缩进。\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    "CLAUDE.md": "# Acme API\n\n一个小型 TypeScript HTTP 服务。\n\n## 命令\n\n- `npm test` 运行测试。\n- `npm run build` 编译服务。\n\n## 格式\n\n- 始终使用制表符缩进。\n- 每行不超过 100 个字符。\n\n## 审查\n\n- 不要在同一文件中混用制表符和空格。\n"
+  }
+}

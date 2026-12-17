@@ -1,0 +1,26 @@
+{
+  "area": "text-contradictions",
+  "defect": "AGENTS.md says the app uses React 18; .github/copilot-instructions.md says React 19.",
+  "source": {
+    "sides": [
+      "This app uses React 18.",
+      "This app uses React 19."
+    ]
+  },
+  "catch": {
+    "prefixes": [
+      "version-conflict-",
+      "conflict-"
+    ]
+  },
+  "expect": "caught",
+  "files": {
+    "AGENTS.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Stack\n\n- This app uses React 18.\n",
+    ".github/copilot-instructions.md": "# Copilot\n\n- This app uses React 19.\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    "AGENTS.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Stack\n\n- This app uses React 19.\n"
+  }
+}

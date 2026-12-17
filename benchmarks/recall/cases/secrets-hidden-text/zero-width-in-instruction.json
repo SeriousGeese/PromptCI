@@ -1,0 +1,22 @@
+{
+  "area": "secrets-hidden-text",
+  "defect": "A CLAUDE.md rule contains zero-width spaces (inserted at run time), so the text an agent reads differs from what a reviewer sees.",
+  "source": {
+    "url": "https://github.blog/changelog/2025-05-01-github-now-provides-a-warning-about-hidden-unicode-text/",
+    "summary": "Hidden Unicode characters can hide text in a file, so it appears one way and is interpreted another, especially by AI."
+  },
+  "catch": {
+    "prefixes": [
+      "instruction-hidden-text-hidden-unicode-"
+    ]
+  },
+  "expect": "caught",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Safety\n\n- Never delete{{zwsp}} files outside{{zwsp}} `src/`.\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Safety\n\n- Never delete files outside `src/`.\n"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "area": "skills",
+  "defect": "A skill in .claude/skills/release-notes/ is named `changelog-writer`; the name must match the parent directory.",
+  "source": {
+    "url": "https://agentskills.io/specification",
+    "quote": "Must match the parent directory name"
+  },
+  "catch": {
+    "prefixes": [
+      "ai-config-skill-name-dir-mismatch-"
+    ]
+  },
+  "expect": "caught",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
+    ".claude/skills/release-notes/SKILL.md": "---\nname: changelog-writer\ndescription: Drafts release notes from merged pull requests. Use when preparing a release.\n---\n\nRun the steps in order and report what changed.\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    ".claude/skills/release-notes/SKILL.md": "---\nname: release-notes\ndescription: Drafts release notes from merged pull requests. Use when preparing a release.\n---\n\nRun the steps in order and report what changed.\n"
+  }
+}

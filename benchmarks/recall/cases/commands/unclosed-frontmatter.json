@@ -1,0 +1,23 @@
+{
+  "area": "commands",
+  "defect": "A .claude/commands file opens a frontmatter block with `---` and never closes it, so its fields are not frontmatter between `---` markers.",
+  "source": {
+    "url": "https://code.claude.com/docs/en/skills",
+    "summary": "Command files take the same YAML frontmatter as skills, written between `---` markers at the top of the file."
+  },
+  "catch": {
+    "prefixes": [
+      "ai-config-command-unterminated-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
+    ".claude/commands/release.md": "---\ndescription: Tag and publish a release\nallowed-tools: Bash(git tag *)\n\nTag the release with `git tag v$ARGUMENTS` and push the tag.\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    ".claude/commands/release.md": "---\ndescription: Tag and publish a release\nallowed-tools: Bash(git tag *)\n---\n\nTag the release with `git tag v$ARGUMENTS` and push the tag.\n"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "area": "skills",
+  "defect": "A skill has no `description`, which the specification requires and which agents use to decide when to load it.",
+  "source": {
+    "url": "https://agentskills.io/specification",
+    "quote": "Max 1024 characters. Non-empty. Describes what the skill does and when to use it."
+  },
+  "catch": {
+    "prefixes": [
+      "ai-config-skill-missing-description-"
+    ]
+  },
+  "expect": "caught",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
+    ".claude/skills/db-migrate/SKILL.md": "---\nname: db-migrate\n---\n\nRun the steps in order and report what changed.\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    ".claude/skills/db-migrate/SKILL.md": "---\nname: db-migrate\ndescription: Writes and checks database migrations. Use when the schema changes.\n---\n\nRun the steps in order and report what changed.\n"
+  }
+}

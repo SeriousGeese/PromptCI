@@ -1,0 +1,27 @@
+{
+  "area": "config-contradictions",
+  "defect": "CLAUDE.md says to end every statement with a semicolon; .prettierrc sets `semi: false`, which removes them.",
+  "source": {
+    "url": "https://prettier.io/docs/options",
+    "summary": "`semi` prints semicolons at the ends of statements (default true); with false, only where ASI could fail.",
+    "sides": [
+      "End every statement with a semicolon.",
+      "\"semi\": false"
+    ]
+  },
+  "catch": {
+    "prefixes": [
+      "config-mismatch-semicolons-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Style\n\n- End every statement with a semicolon.\n",
+    ".prettierrc": "{\n  \"semi\": false\n}\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  },\n  \"devDependencies\": {\n    \"prettier\": \"^3.0.0\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Style\n\n- Do not end statements with semicolons; Prettier removes them.\n"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "area": "config-contradictions",
+  "defect": "CLAUDE.md says to use double quotes; .prettierrc sets `singleQuote: true`.",
+  "source": {
+    "url": "https://prettier.io/docs/options",
+    "summary": "`singleQuote` uses single quotes instead of double quotes (default false).",
+    "sides": [
+      "Use double quotes for strings.",
+      "\"singleQuote\": true"
+    ]
+  },
+  "catch": {
+    "prefixes": [
+      "config-mismatch-quotes-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Style\n\n- Use double quotes for strings.\n",
+    ".prettierrc": "{\n  \"singleQuote\": true\n}\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  },\n  \"devDependencies\": {\n    \"prettier\": \"^3.0.0\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Style\n\n- Use single quotes for strings.\n"
+  }
+}

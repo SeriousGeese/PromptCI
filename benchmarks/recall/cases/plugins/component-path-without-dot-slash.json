@@ -1,0 +1,23 @@
+{
+  "area": "plugins",
+  "defect": "The plugin manifest lists the agent path `agents/reviewer.md` without the required `./` prefix, which fails validation.",
+  "source": {
+    "url": "https://code.claude.com/docs/en/plugins-reference",
+    "quote": "Every component path in a manifest is relative to the plugin root and must start with `./`. A path such as `commands/foo.md` fails validation."
+  },
+  "catch": {
+    "prefixes": [
+      "ai-config-plugin-invalid-path-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "skills/deploy/SKILL.md": "---\nname: deploy\ndescription: Deploys the service to staging. Use when the user asks to deploy.\n---\n\nRun the steps in order and report what changed.\n",
+    "README.md": "# deploy-tools\n\nA Claude Code plugin.\n",
+    "agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews deployment changes.\n---\n\nYou review pull requests for correctness and missing tests.\n",
+    ".claude-plugin/plugin.json": "{\n  \"name\": \"deploy-tools\",\n  \"version\": \"1.0.0\",\n  \"agents\": [\n    \"agents/reviewer.md\"\n  ]\n}\n"
+  },
+  "twin": {
+    ".claude-plugin/plugin.json": "{\n  \"name\": \"deploy-tools\",\n  \"version\": \"1.0.0\",\n  \"agents\": [\n    \"./agents/reviewer.md\"\n  ]\n}\n"
+  }
+}
