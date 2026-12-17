@@ -84,7 +84,8 @@ function ancestors(dir: string): string[] {
 
 /** The 1-based line of the first match of `re` in `text` outside JS-style comments, or 1. */
 function lineOf(text: string, re: RegExp): number {
-  const m = re.exec(blankComments(text));
+  // JS comments, and whole-line `#` and `;` comments (YAML, TOML, INI, EditorConfig).
+  const m = re.exec(blankComments(text).replace(/^[ \t]*[#;].*$/gm, (c) => ' '.repeat(c.length)));
   if (!m) return 1;
   let line = 1;
   for (let i = 0; i < m.index; i++) if (text.charCodeAt(i) === 10) line++;
@@ -454,7 +455,8 @@ function plainOf(text: string): string {
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/^(?:[-*+]|\d+[.)])\s+/, '')
-    .replace(/[.!;:]+$/, '');
+    // Not a colon: a line that ends in one introduces what narrows it.
+    .replace(/[.!;]+$/, '');
 }
 
 const LIST_ITEM_RE = /^(\s*)(?:[-*+]|\d+[.)])\s/;
@@ -842,7 +844,7 @@ function parseEditorConfig(file: string, dir: string, raw: string): EditorFile {
 }
 
 /** Every JS and TS extension: the probes when the directory holds no source file to go by. */
-const ALL_JS_EXTENSIONS = ['js', 'jsx', 'ts', 'tsx', 'mjs', 'cjs'];
+const DEFAULT_JS_EXTENSIONS = ['js', 'ts'];
 
 /** Whether an EditorConfig section glob matches `rel` (relative to the file's directory). */
 function sectionMatches(glob: string, rel: string): boolean {
@@ -1007,7 +1009,7 @@ function checkIndent(st: Statement, tree: RepoTree): Hit | undefined {
   // EditorConfig for the directory and for every directory below it that has its own, probed with
   // the JS and TS extensions the directory holds.
   const present = [...sourceProfile(tree, index, st.dir).jsExtensions].sort();
-  const extensions = present.length > 0 ? present : ALL_JS_EXTENSIONS;
+  const extensions = present.length > 0 ? present : DEFAULT_JS_EXTENSIONS;
   const styles: Array<ConfigValue<'tab' | 'space'>> = [];
   const sizes: Array<ConfigValue<number>> = [];
   for (const d of [st.dir, ...dirsUnder(index, st.dir, (n) => n === '.editorconfig').filter((d) => d !== st.dir)]) {

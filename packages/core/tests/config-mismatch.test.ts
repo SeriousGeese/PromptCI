@@ -474,6 +474,21 @@ describe('config-mismatch: review cases (#610)', () => {
     expect(issue!.evidence).toContain('.prettierrc:3: "tabWidth": 2');
   });
 
+  it('quotes the live line of a YAML config, not a commented-out one', async () => {
+    const [issue] = await scan({ 'package.json': pkg(), '.prettierrc.yaml': '# tabWidth: 8\ntabWidth: 2\n', 'AGENTS.md': doc('Use 4-space indentation.') });
+    expect(issue!.evidence).toContain('.prettierrc.yaml:2: tabWidth: 2');
+  });
+
+  it('is quiet on a rule that a nested list narrows', async () => {
+    const md = '# Project\n\n## Conventions\n\n- Use 4-space indentation:\n  - in `*.py` files\n';
+    expect(await settings({ 'package.json': pkg(), '.prettierrc': json({ tabWidth: 2 }), 'AGENTS.md': md })).toEqual([]);
+  });
+
+  it('probes EditorConfig with .js and .ts when there are no source files', async () => {
+    const files = { 'package.json': pkg(), '.editorconfig': '[*.{js,ts}]\nindent_size = 2\n', 'AGENTS.md': doc('Use 4-space indentation.') };
+    expect(await settings(files)).toEqual(['indent']);
+  });
+
   it('reads a Prettier config that starts with a byte-order mark', async () => {
     expect(await settings({ 'package.json': pkg(), '.prettierrc': `\uFEFF${json({ tabWidth: 2 })}`, 'AGENTS.md': doc('Use 4-space indentation.') })).toEqual(['indent']);
   });
