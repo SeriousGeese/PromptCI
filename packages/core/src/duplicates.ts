@@ -1356,7 +1356,8 @@ export function detectDuplicateHeadings(files: InstructionFile[]): PromptCiIssue
         const allKeys = allSections.map((s) => `${fileIdPath(file)}:${s.startLine}`);
 
         issues.push({
-          id: clusterIssueId(allKeys),
+          // Its own check id, opt-in (train 3/19 right): `duplicate-heading-prefix-<hash>`.
+          id: clusterIssueId(allKeys).replace(/^duplicate-/, 'duplicate-heading-prefix-'),
           severity: 'info',
           tags: [UNSCORED_TAG],
           category: 'duplicate',

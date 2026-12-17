@@ -599,7 +599,8 @@ defaults.
   (worsened) until the baseline is refreshed.
 
 **Opt-in checks** report nothing until `checks` gives them a severity: `action-pin` (also
-`"actionPinning": true`), `dead-ref` and `ai-config-skill-dead-ref`. The catalog marks them
+`"actionPinning": true`), `dead-ref`, `ai-config-skill-dead-ref`, and two hints, `per-file-behavior`
+and `duplicate-heading-prefix`. The catalog marks them
 `off by default`. To run the two dead-reference checks, for an audit of stale paths:
 
 ```json
@@ -643,7 +644,8 @@ not turned off and either:
 - it reported a finding in this scan. This covers a repository that has, say, skills and no
   `CLAUDE.md`: no agent is detected, and the skill checks still ran.
 
-An opt-in check (`action-pin`, `dead-ref`, `ai-config-skill-dead-ref`) counts only when it is
+An opt-in check (`action-pin`, `dead-ref`, `ai-config-skill-dead-ref`, `per-file-behavior`,
+`duplicate-heading-prefix`) counts only when it is
 turned on.
 
 ### Security checks and deferral

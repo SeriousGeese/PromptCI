@@ -16,6 +16,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scan } from '../src/scan.js';
+import { HINT_CHECKS } from './hint-opt-in.js';
 import {
   assertValidBaseline,
   computeFingerprint,
@@ -104,9 +105,9 @@ async function expectSameFindingsAfter(
   select: (issue: PromptCiIssue) => boolean,
   count: number,
 ): Promise<PromptCiIssue[]> {
-  const before = await scan({ repoPath: root });
+  const before = await scan({ checks: HINT_CHECKS, repoPath: root });
   change();
-  const after = await scan({ repoPath: root });
+  const after = await scan({ checks: HINT_CHECKS, repoPath: root });
   const only = (report: ScanReport): ScanReport => ({ ...report, issues: report.issues.filter(select) });
   const [b, a] = [only(before), only(after)];
   expect(b.issues, 'findings before the change').toHaveLength(count);
@@ -326,7 +327,7 @@ describe('a baseline written by 0.5.3 still matches', () => {
     it(`${fixture}: nothing reads as new, and line-keyed findings match through their earlier fingerprint`, async () => {
       assertValidBaseline(baseline);
       const repoPath = path.join(EXAMPLES, fixture);
-      const report = await scan({ repoPath });
+      const report = await scan({ checks: HINT_CHECKS, repoPath });
       expect(report.issues).toHaveLength(baseline.length);
       expect(filterNewIssues(report.issues, baseline, repoPath).newIssues.map((i) => `${i.id} ${i.title}`)).toEqual([]);
 

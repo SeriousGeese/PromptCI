@@ -113,6 +113,17 @@
             }
           ]
         },
+        "duplicate-heading-prefix": {
+          "description": "One section heading is a prefix of another in the same file. Default severity: info. Off by default: give it a severity to run it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
         "within-section-dup": {
           "description": "One section restates the same point in several paragraphs. Default severity: info.",
           "anyOf": [
@@ -422,7 +433,7 @@
           ]
         },
         "per-file-behavior": {
-          "description": "One tool's instruction files hold no behavioural guidance. Default severity: info.",
+          "description": "One tool's instruction files hold no behavioural guidance. Default severity: info. Off by default: give it a severity to run it.",
           "anyOf": [
             {
               "$ref": "#/$defs/checkOff"

@@ -14,6 +14,14 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Two noisy hints are off by default.** `per-file-behavior` ("No behavioral guidance in
+  CLAUDE.md") was right 2 of 25 times on the precision train sets and 0 of 77 on the holdouts, and
+  the heading-prefix hint ("Overlapping section headings in one file") 3 of 19 times. Both are now
+  opt-in, like `dead-ref`: give one a severity in `checks` to run it. The heading-prefix hint has
+  its own check id, `duplicate-heading-prefix`, so its finding ids change from `duplicate-<hash>`
+  to `duplicate-heading-prefix-<hash>`; a baseline still matches it by fingerprint. Neither was
+  scored, so health scores do not change.
+
 - **A generator stamp that cites its source is no longer "misleading" (`auto-gen-header`).** The
   check reported every "AUTO-GENERATED — DO NOT EDIT" file longer than five lines as hand-maintained.
   A stamp that names a source the repository holds ("Source: `docs/agents/`") or a generator that
