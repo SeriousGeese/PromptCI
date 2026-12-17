@@ -66,6 +66,10 @@ const MAX_ENV_SEARCH_FILES = 20_000;
 const MAX_ENV_SEARCH_BYTES = 64 * 1024 * 1024;
 /** How far a documented variable name may be from the stated one, in single-letter edits, to be its counterpart. */
 const ENV_NEAR_MISS_EDITS = 2;
+/** EditorConfig sections matched against file names; a file with more is not read. */
+const MAX_EDITOR_SECTIONS = 100;
+/** Documented variable names compared with a stated one; past it, nothing is reported. */
+const MAX_DOCUMENTED_NAMES = 1000;
 
 // ── Small helpers ─────────────────────────────────────────────────────────────
 
@@ -161,10 +165,24 @@ function dirsUnder(index: ConfigIndex, dir: string, test: (name: string) => bool
 
 type Read = { state: 'found'; text: string } | { state: 'missing' } | { state: 'unknown' };
 
+/** A per-scan cache: each config file is read once, and each per-directory answer worked out once. */
+const memoCache = new WeakMap<RepoTree, Map<string, unknown>>();
+
+function memo<T>(tree: RepoTree, key: string, make: () => T): T {
+  let cache = memoCache.get(tree);
+  if (!cache) memoCache.set(tree, (cache = new Map()));
+  if (cache.has(key)) return cache.get(key) as T;
+  const value = make();
+  cache.set(key, value);
+  return value;
+}
+
 function readRel(tree: RepoTree, rel: string): Read {
-  const r = tree.readText(path.join(tree.root, ...rel.split('/')), { maxBytes: MAX_CONFIG_BYTES });
-  if (r.state === 'found') return { state: 'found', text: r.content };
-  return r.state === 'missing' ? { state: 'missing' } : { state: 'unknown' };
+  return memo(tree, `read:${rel}`, (): Read => {
+    const r = tree.readText(path.join(tree.root, ...rel.split('/')), { maxBytes: MAX_CONFIG_BYTES });
+    if (r.state === 'found') return { state: 'found', text: r.content };
+    return r.state === 'missing' ? { state: 'missing' } : { state: 'unknown' };
+  });
 }
 
 // ── Static literals in JS and TS configs ─────────────────────────────────────────
@@ -509,10 +527,20 @@ function languageOf(st: Statement): Lang {
 
 /**
  * An unscoped formatting rule is held against the JS settings only where JS is the only language:
- * a package.json at or above the directory and no other language's manifest at or under it (or,
- * for the root, anywhere outside fixtures, docs and vendored code).
+ * a package.json at or above the directory and no other language's manifest at, above or under
+ * it, leaving out fixtures, docs, vendored code and tool directories.
  */
+const jsOnlyCache = new WeakMap<ConfigIndex, Map<string, boolean>>();
+
 function jsOnlyScope(index: ConfigIndex, dir: string): boolean {
+  let cache = jsOnlyCache.get(index);
+  if (!cache) jsOnlyCache.set(index, (cache = new Map()));
+  let known = cache.get(dir);
+  if (known === undefined) cache.set(dir, (known = readJsOnlyScope(index, dir)));
+  return known;
+}
+
+function readJsOnlyScope(index: ConfigIndex, dir: string): boolean {
   if (!index.complete) return false;
   if (!ancestors(dir).some((d) => index.byDir.get(d)?.has('package.json'))) return false;
   for (const [d, names] of index.byDir) {
@@ -703,6 +731,10 @@ function tomlLiteral(v: TomlValue): unknown {
  * or the walk did not see the whole tree.
  */
 function governingPrettier(tree: RepoTree, index: ConfigIndex, dir: string): PrettierConfig[] | 'unknown' {
+  return memo(tree, `prettier:${dir}`, () => readGoverningPrettier(tree, index, dir));
+}
+
+function readGoverningPrettier(tree: RepoTree, index: ConfigIndex, dir: string): PrettierConfig[] | 'unknown' {
   if (!index.complete) return 'unknown';
   const out: PrettierConfig[] = [];
   for (const d of ancestors(dir)) {
@@ -737,6 +769,10 @@ function prettierValues(configs: readonly PrettierConfig[], key: PrettierKey): A
 
 /** Another formatter's config, or an ESLint config that sets this style rule, at or under `dir` or above it. */
 function otherFormatterGoverns(tree: RepoTree, index: ConfigIndex, dir: string, eslintRule: RegExp): boolean {
+  return memo(tree, `formatter:${dir}:${eslintRule.source}`, () => readOtherFormatterGoverns(tree, index, dir, eslintRule));
+}
+
+function readOtherFormatterGoverns(tree: RepoTree, index: ConfigIndex, dir: string, eslintRule: RegExp): boolean {
   const formatter = (n: string) => /^(?:biome\.jsonc?|\.?dprint\.jsonc?)$/.test(n);
   for (const [d, names] of index.byDir) {
     if (!(isAtOrUnder(d, dir) || isAtOrUnder(dir, d))) continue;
@@ -833,11 +869,16 @@ type Indent = { style?: ConfigValue<'tab' | 'space'>; size?: ConfigValue<number>
  * some files under the directory and not others).
  */
 function editorIndentAt(tree: RepoTree, index: ConfigIndex, dir: string): Indent | 'unknown' {
+  return memo(tree, `editor-indent:${dir}`, () => readEditorIndentAt(tree, index, dir));
+}
+
+function readEditorIndentAt(tree: RepoTree, index: ConfigIndex, dir: string): Indent | 'unknown' {
   const chain: EditorFile[] = [];
   for (const d of ancestors(dir)) {
     const f = editorConfigAt(tree, index, d);
     if (f === 'unknown') return 'unknown';
     if (f) {
+      if (f.sections.length > MAX_EDITOR_SECTIONS) return 'unknown';
       chain.unshift(f);
       if (f.root) break;
     }
@@ -1394,6 +1435,45 @@ function tsconfigPaths(tree: RepoTree, file: string, depth = 0): { keys: string[
   return set[0] ?? null;
 }
 
+const aliasPrefix = (key: string): string => key.replace(/\*$/, '').replace(/\/$/, '');
+
+/**
+ * Whether any config in the repository defines `alias`: a tsconfig or jsconfig `paths`, a bundler
+ * config that quotes it, a package.json `imports` map, package name or dependency scope, or a
+ * framework that brings its own aliases. True when one of them cannot be read.
+ */
+function aliasDefinedAnywhere(tree: RepoTree, index: ConfigIndex, alias: string): boolean {
+  return memo(tree, `alias:${alias}`, () => {
+    const quoted = new RegExp(`["'\`]${escapeRe(alias)}(?:["'\`]|/)`);
+    const scoped = new RegExp(`"${escapeRe(alias)}/|"(?:babel-plugin-module-resolver|babel-plugin-root-import|vite-tsconfig-paths|tsconfig-paths)"`);
+    for (const f of index.files) {
+      const name = path.posix.basename(f);
+      if (BUILTIN_ALIAS_CONFIG_RE.test(name)) return true;
+      if (/^(?:tsconfig|jsconfig).*\.json$/.test(name)) {
+        const r = readRel(tree, f);
+        if (r.state !== 'found') return true;
+        const paths = own(own(parseJsonc(r.text), 'compilerOptions'), 'paths');
+        if (paths === undefined && !/"paths"/.test(r.text)) continue;
+        if (typeof paths !== 'object' || paths === null || Object.keys(paths).some((k) => aliasPrefix(k) === alias)) return true;
+      } else if (BUNDLER_CONFIG_RE.test(name)) {
+        const r = readRel(tree, f);
+        if (r.state !== 'found' || quoted.test(r.text)) return true;
+      } else if (name === 'package.json') {
+        const r = readRel(tree, f);
+        if (r.state !== 'found') return true;
+        const pkg = parseJsonc(r.text);
+        const imports = own(pkg, 'imports');
+        if (imports !== undefined && (typeof imports !== 'object' || imports === null || Object.keys(imports).some((k) => aliasPrefix(k) === alias || k.startsWith(`${alias}/`)))) return true;
+        const pkgName = own(pkg, 'name');
+        if (typeof pkgName === 'string' && (pkgName === alias || pkgName.startsWith(`${alias}/`))) return true;
+        // A dependency in that scope, or a plugin that adds aliases.
+        if (scoped.test(r.text)) return true;
+      }
+    }
+    return false;
+  });
+}
+
 function checkImportAlias(st: Statement, tree: RepoTree, index: ConfigIndex): Hit | undefined {
   if (!ALIAS_WORD_RE.test(st.prose)) return undefined;
   if (st.sentence.directive?.polarity === 'dont' || NEGATION_RE.test(st.prose)) return undefined;
@@ -1412,35 +1492,7 @@ function checkImportAlias(st: Statement, tree: RepoTree, index: ConfigIndex): Hi
   const nearestFile = joinRel(nearestDir, index.byDir.get(nearestDir)!.has('tsconfig.json') ? 'tsconfig.json' : 'jsconfig.json');
   const nearest = tsconfigPaths(tree, nearestFile);
   if (nearest === 'unknown' || nearest === null || nearest.keys.length === 0) return undefined;
-  const prefixOf = (key: string) => key.replace(/\*$/, '').replace(/\/$/, '');
-  const defines = (keys: readonly string[]) => keys.some((k) => prefixOf(k) === alias);
-  // Defined anywhere in the repository: any tsconfig or jsconfig, a bundler config, a package.json
-  // `imports` map or package name, or a framework that brings its own aliases.
-  const quoted = new RegExp(`["'\`]${escapeRe(alias)}(?:["'\`]|/)`);
-  for (const f of index.files) {
-    const name = path.posix.basename(f);
-    if (BUILTIN_ALIAS_CONFIG_RE.test(name)) return undefined;
-    if (/^(?:tsconfig|jsconfig).*\.json$/.test(name)) {
-      const r = readRel(tree, f);
-      if (r.state !== 'found') return undefined;
-      const paths = own(own(parseJsonc(r.text), 'compilerOptions'), 'paths');
-      if (paths === undefined && !/"paths"/.test(r.text)) continue;
-      if (typeof paths !== 'object' || paths === null || defines(Object.keys(paths))) return undefined;
-    } else if (BUNDLER_CONFIG_RE.test(name)) {
-      const r = readRel(tree, f);
-      if (r.state !== 'found' || quoted.test(r.text)) return undefined;
-    } else if (name === 'package.json') {
-      const r = readRel(tree, f);
-      if (r.state !== 'found') return undefined;
-      const pkg = parseJsonc(r.text);
-      const imports = own(pkg, 'imports');
-      if (imports !== undefined && (typeof imports !== 'object' || imports === null || Object.keys(imports).some((k) => prefixOf(k) === alias || k.startsWith(`${alias}/`)))) return undefined;
-      const pkgName = own(pkg, 'name');
-      if (typeof pkgName === 'string' && (pkgName === alias || pkgName.startsWith(`${alias}/`))) return undefined;
-      // A dependency in that scope, or a plugin that adds aliases.
-      if (new RegExp(`"${escapeRe(alias)}/|"(?:babel-plugin-module-resolver|babel-plugin-root-import|vite-tsconfig-paths|tsconfig-paths)"`).test(r.text)) return undefined;
-    }
-  }
+  if (aliasDefinedAnywhere(tree, index, alias)) return undefined;
   const shown = nearest.keys.slice(0, 6).map((k) => `\`${k}\``).join(', ');
   const config: ConfigValue<unknown> = { value: nearest.keys, file: nearest.file, line: nearest.line, text: nearest.text };
   return {
@@ -1531,6 +1583,32 @@ function appearsInRepo(tree: RepoTree, name: string, skip: ReadonlySet<string>):
   return answer;
 }
 
+type EnvDoc = { file: string; raw: string; names: Map<string, number> };
+
+/**
+ * The documented names for a directory: the `.env.example`-style files at or above it. Undefined
+ * when one cannot be read, or they list more names than are compared one by one.
+ */
+function envDocs(tree: RepoTree, index: ConfigIndex, dir: string): EnvDoc[] | undefined {
+  return memo(tree, `env-docs:${dir}`, () => {
+    const docs: EnvDoc[] = [];
+    let count = 0;
+    for (const d of ancestors(dir)) {
+      for (const n of [...(index.byDir.get(d) ?? [])].sort()) {
+        if (!ENV_EXAMPLE_RE.test(n)) continue;
+        const file = joinRel(d, n);
+        const r = readRel(tree, file);
+        if (r.state !== 'found') return undefined;
+        const names = documentedNames(r.text);
+        count += names.size;
+        if (count > MAX_DOCUMENTED_NAMES) return undefined;
+        docs.push({ file, raw: r.text, names });
+      }
+    }
+    return docs;
+  });
+}
+
 function checkEnvVar(st: Statement, tree: RepoTree, index: ConfigIndex, instructionPaths: ReadonlySet<string>): Hit | undefined {
   if (!ENV_WORD_RE.test(st.prose)) return undefined;
   const names = new Set<string>();
@@ -1540,30 +1618,23 @@ function checkEnvVar(st: Statement, tree: RepoTree, index: ConfigIndex, instruct
     if (ENV_NAME_RE.test(raw) && raw.length >= 6) names.add(raw);
   }
   if (names.size === 0 || !index.complete) return undefined;
-  // The documented names: the `.env.example` files at or above the file's directory.
-  const docs: Array<{ file: string; raw: string; names: Map<string, number> }> = [];
-  for (const d of ancestors(st.dir)) {
-    for (const n of [...(index.byDir.get(d) ?? [])].sort()) {
-      if (!ENV_EXAMPLE_RE.test(n)) continue;
-      const file = joinRel(d, n);
-      const r = readRel(tree, file);
-      if (r.state !== 'found') return undefined;
-      docs.push({ file, raw: r.text, names: documentedNames(r.text) });
-    }
-  }
-  if (docs.length === 0) return undefined;
+  const docs = envDocs(tree, index, st.dir);
+  if (docs === undefined || docs.length === 0) return undefined;
   for (const name of [...names].sort()) {
-    if (docs.some((d) => d.names.has(name))) continue;
-    const near: Array<{ doc: (typeof docs)[number]; other: string }> = [];
-    for (const doc of docs) {
-      for (const other of doc.names.keys()) {
-        if (other.length >= 6 && editDistance(name, other, ENV_NEAR_MISS_EDITS) <= ENV_NEAR_MISS_EDITS) near.push({ doc, other });
+    const near = memo(tree, `env-near:${st.dir}:${name}`, () => {
+      if (docs.some((d) => d.names.has(name))) return undefined;
+      const found: Array<{ doc: EnvDoc; other: string }> = [];
+      for (const doc of docs) {
+        for (const other of doc.names.keys()) {
+          if (other.length >= 6 && editDistance(name, other, ENV_NEAR_MISS_EDITS) <= ENV_NEAR_MISS_EDITS) found.push({ doc, other });
+        }
       }
-    }
-    // One clear counterpart, not a choice between several.
-    if (new Set(near.map((n) => n.other)).size !== 1) continue;
+      // One clear counterpart, not a choice between several.
+      return new Set(found.map((n) => n.other)).size === 1 ? found[0] : undefined;
+    });
+    if (!near) continue;
     if (appearsInRepo(tree, name, instructionPaths) !== false) continue;
-    const { doc, other } = near[0]!;
+    const { doc, other } = near;
     const line = doc.names.get(other)!;
     const config: ConfigValue<unknown> = { value: other, file: doc.file, line, text: lineText(doc.raw, line) };
     return {
@@ -1606,6 +1677,7 @@ export function detectConfigMismatch(context: RepoContext): PromptCiIssue[] {
       index ??= configIndex(tree);
       const hits: Hit[] = [];
       for (const st of candidates) {
+        if (hits.length >= MAX_EVIDENCE) break;
         let hit: Hit | undefined;
         switch (setting) {
           case 'indent': hit = checkIndent(st, tree, index); break;
