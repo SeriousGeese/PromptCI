@@ -189,13 +189,15 @@ describe('skills with one description, across packages (#553)', () => {
   });
 
   it('compares a nested skill with a root skill, with one in its package, and with one in a package around it', async () => {
-    const withRoot = repo({ 'CLAUDE.md': MEMORY, '.claude/skills/release/SKILL.md': named('release'), 'a/.claude/skills/release/SKILL.md': named('release') });
+    // The two "release" skills differ in their steps: copies of one skill leave nothing to choose between.
+    const other = skill('Tag the version, then publish the notes.', 'release');
+    const withRoot = repo({ 'CLAUDE.md': MEMORY, '.claude/skills/release/SKILL.md': named('release'), 'a/.claude/skills/release/SKILL.md': other });
     expect((await skillFindings(withRoot)).map((f) => `${f.check} ${f.files.join(',')}`)).toEqual([
       `${OVERLAP} .claude/skills/release/SKILL.md,a/.claude/skills/release/SKILL.md`,
     ]);
     const samePackage = repo({ 'CLAUDE.md': MEMORY, 'a/.claude/skills/release/SKILL.md': named('release'), 'a/.agents/skills/ship/SKILL.md': named('ship') });
     expect(checks(await skillFindings(samePackage))).toEqual([OVERLAP]);
-    const around = repo({ 'CLAUDE.md': MEMORY, 'a/.claude/skills/release/SKILL.md': named('release'), 'a/web/.claude/skills/release/SKILL.md': named('release') });
+    const around = repo({ 'CLAUDE.md': MEMORY, 'a/.claude/skills/release/SKILL.md': named('release'), 'a/web/.claude/skills/release/SKILL.md': other });
     expect(checks(await skillFindings(around))).toEqual([OVERLAP]);
   });
 
