@@ -188,6 +188,17 @@ export function detectMissingImports(
     }
     return readCache.get(abs);
   };
+  // Many CLAUDE.md files can import one large file: read its mentions once per tool.
+  const mentionCache = new Map<string, ImportMention[]>();
+  const mentionsOf = (node: ImportNode, tool: ImportingTool): ImportMention[] => {
+    const key = `${tool}\0${node.filePath}`;
+    let mentions = mentionCache.get(key);
+    if (mentions === undefined) {
+      mentions = importMentions(node.content, tool);
+      mentionCache.set(key, mentions);
+    }
+    return mentions;
+  };
 
   for (const { tool, node: root } of roots) {
     const visited = new Set<string>([root.filePath]);
@@ -195,7 +206,7 @@ export function detectMissingImports(
     for (let q = 0; q < queue.length; q++) {
       const node = queue[q]!;
       if (node.depth >= MAX_IMPORT_HOPS[tool]) continue;
-      for (const mention of importMentions(node.content, tool)) {
+      for (const mention of mentionsOf(node, tool)) {
         const primary = mention.readings[0]!;
         if (!isCheckablePath(primary, mention, node.bases, tree)) continue;
         const verdicts = mention.readings.flatMap((reading) => node.bases.map((base) => ({ reading, base, verdict: judge(reading, base) })));
