@@ -1,0 +1,7 @@
+{
+  "name": "fixture-missing-import-clean",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}

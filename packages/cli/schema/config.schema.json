@@ -421,6 +421,17 @@
             }
           ]
         },
+        "missing-import": {
+          "description": "An `@` import in CLAUDE.md or GEMINI.md names a file that may not exist. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
         "agent-practice": {
           "description": "Common agent-practice guidance not found. Default severity: info.",
           "anyOf": [

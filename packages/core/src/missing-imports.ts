@@ -45,8 +45,9 @@ import * as crypto from 'node:crypto';
 import type { InstructionFile, PromptCiIssue } from './types.js';
 import { importMentions, importingToolFor } from './mirror-import.js';
 import type { ImportMention } from './mirror-import.js';
-import { incompleteCheckIssue } from './repo-tree.js';
-import type { RepoTree, UncheckedRef } from './repo-tree.js';
+import { RepoTree, incompleteCheckIssue } from './repo-tree.js';
+import type { UncheckedRef } from './repo-tree.js';
+import { textSource } from './load-model.js';
 import { createImportJudge, isUncheckedImportTarget, occurrenceKey } from './dead-references.js';
 import { isWithinRoot } from './path-containment.js';
 import { UNSCORED_TAG } from './health-score.js';
@@ -138,33 +139,41 @@ function isCheckablePath(target: string, mention: ImportMention, fromDirs: reado
  */
 export function detectMissingImports(
   files: readonly InstructionFile[],
-  tree: RepoTree,
+  repoRoot: string,
+  /** The scan's tree (`context.tree`); omitted, a filesystem-backed one over `repoRoot`. */
+  sharedTree: RepoTree | undefined,
   options: {
     aliasFiles?: readonly InstructionFile[];
     reportedByDeadRef?: ReadonlySet<string>;
     reportIncomplete?: boolean;
   } = {},
 ): PromptCiIssue[] {
+  const tree = sharedTree ?? new RepoTree(repoRoot);
   const judge = createImportJudge(tree);
   const rel = (abs: string) => tree.relative(abs);
   const scanned = new Map<string, string>();
   for (const f of files) scanned.set(path.resolve(f.path), f.content);
 
   const roots: Array<{ tool: ImportingTool; node: ImportNode }> = [];
+  // A link read under its own name (`CLAUDE.md -> AGENTS.md`) holds the real file's text: its
+  // imports are read from both directories, and reported at the real file, which names them.
+  const rootOf = (f: InstructionFile, via: string[]): ImportNode | undefined => {
+    const own = path.resolve(f.path);
+    const real = path.resolve(tree.root, textSource(f));
+    if (!isWithinRoot(tree.root, real)) return undefined;
+    const filePath = scanned.has(real) ? real : own;
+    const bases = [...new Set([path.dirname(own), path.dirname(real)])];
+    return { filePath, content: f.content, bases, depth: 0, via };
+  };
   for (const f of files) {
     const tool = importingToolFor(f.path);
-    if (tool === undefined) continue;
-    const bases = [path.dirname(path.resolve(f.path))];
-    if (f.realRelativePath !== undefined) bases.push(path.resolve(tree.root, path.posix.dirname(f.realRelativePath)));
-    roots.push({ tool, node: { filePath: path.resolve(f.path), content: f.content, bases: [...new Set(bases)], depth: 0, via: [] } });
+    const node = tool === undefined ? undefined : rootOf(f, []);
+    if (tool !== undefined && node !== undefined) roots.push({ tool, node: { ...node, filePath: path.resolve(f.path) } });
   }
   for (const alias of options.aliasFiles ?? []) {
     const tool = importingToolFor(alias.path);
-    if (tool === undefined || alias.aliasOf === undefined) continue;
-    const real = path.resolve(tree.root, alias.aliasOf);
-    if (!isWithinRoot(tree.root, real)) continue;
-    const bases = [...new Set([path.dirname(path.resolve(alias.path)), path.dirname(real)])];
-    roots.push({ tool, node: { filePath: real, content: alias.content, bases, depth: 0, via: [rel(path.resolve(alias.path))] } });
+    const node = tool === undefined ? undefined : rootOf(alias, [rel(path.resolve(alias.path))]);
+    if (tool !== undefined && node !== undefined) roots.push({ tool, node });
   }
 
   const found = new Map<string, Found>();
@@ -252,7 +261,7 @@ export function detectMissingImports(
     const dir = rel(f.bases[0]!);
     const where = dir === '.' ? 'the repository root' : `${dir}/`;
     const nested = f.via.length > 0
-      ? ` ${f.fileRel} is itself imported (${[...f.via, f.fileRel].join(' -> ')}), so ${tools} reads this import too.`
+      ? ` ${tools} reaches ${f.fileRel} through ${[...f.via, f.fileRel].join(' -> ')}, so it reads this import too.`
       : '';
     issues.push({
       id: issueId(key),
@@ -268,7 +277,7 @@ export function detectMissingImports(
       evidence: [
         ...lines.map((line) => `Import on line ${line}: @${f.written.length === 1 ? f.written[0] : f.written.join(' / @')}`),
         `Resolved from ${where}: ${f.targetRel}`,
-        ...(f.via.length > 0 ? [`Imported through: ${[...f.via, f.fileRel].join(' -> ')}`] : []),
+        ...(f.via.length > 0 ? [`Read through: ${[...f.via, f.fileRel].join(' -> ')}`] : []),
       ],
       recommendation:
         `Correct the path (it is read relative to ${f.fileRel}, not to the repository root or the working directory), ` +

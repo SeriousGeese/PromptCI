@@ -9,7 +9,6 @@ import { detectContextBloat } from './context-bloat.js';
 import { detectDependencyStaleness } from './dependency-staleness.js';
 import { detectDeadReferences } from './dead-references.js';
 import { detectMissingImports } from './missing-imports.js';
-import { treeFor } from './repo-tree.js';
 import { readPathHistory } from './git-history.js';
 import { detectDuplicatesInTree, detectDuplicateHeadings } from './duplicates.js';
 import { detectManifestConsistency } from './manifest-consistency.js';
@@ -152,7 +151,7 @@ export const DETECTORS: DetectorDefinition[] = [
           )
         : [];
       if (context.unreportedChecks?.has('missing-import')) return deadRefs;
-      const missingImports = detectMissingImports(context.files, treeFor(context), {
+      const missingImports = detectMissingImports(context.files, context.repoRoot, context.tree, {
         aliasFiles: context.aliasFiles,
         reportedByDeadRef: reported,
         // `dead-ref`'s own notice already names what could not be read.
