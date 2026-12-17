@@ -993,9 +993,11 @@ function statedIndent(st: Statement): StatedIndent | undefined {
   return undefined;
 }
 
-function checkIndent(st: Statement, tree: RepoTree, index: ConfigIndex): Hit | undefined {
+function checkIndent(st: Statement, tree: RepoTree): Hit | undefined {
   const stated = statedIndent(st);
-  if (!stated || !aboutJs(st, tree, index, NAMES_JS_RE.test(st.plain))) return undefined;
+  if (!stated) return undefined;
+  const index = configIndex(tree);
+  if (!aboutJs(st, tree, index, NAMES_JS_RE.test(st.plain))) return undefined;
   if (otherFormatterGoverns(tree, index, st.dir, /\b(?:indent|@stylistic)\b/)) return undefined;
   const prettier = governingPrettier(tree, index, st.dir);
   if (prettier === 'unknown') return undefined;
@@ -1051,7 +1053,7 @@ const QUOTE_SHAPES: Array<[RegExp, 'use' | 'avoid']> = [
   [shape(String.raw`(?:never|don't|do\s+not|avoid)\s+(?:use\s+|using\s+)?(?<q>single|double)${QUOTES}${FOR_STRINGS}`, true), 'avoid'],
 ];
 
-function checkQuotes(st: Statement, tree: RepoTree, index: ConfigIndex): Hit | undefined {
+function checkQuotes(st: Statement, tree: RepoTree): Hit | undefined {
   let stated: 'single' | 'double' | undefined;
   for (const [re, reading] of QUOTE_SHAPES) {
     const m = re.exec(st.plain);
@@ -1061,7 +1063,9 @@ function checkQuotes(st: Statement, tree: RepoTree, index: ConfigIndex): Hit | u
     stated = reading === 'use' ? q : q === 'single' ? 'double' : 'single';
     break;
   }
-  if (!stated || !aboutJs(st, tree, index, NAMES_JS_RE.test(st.plain))) return undefined;
+  if (!stated) return undefined;
+  const index = configIndex(tree);
+  if (!aboutJs(st, tree, index, NAMES_JS_RE.test(st.plain))) return undefined;
   if (otherFormatterGoverns(tree, index, st.dir, /["']?(?:quotes|@stylistic\/quotes|@stylistic\/js\/quotes)["']?\s*:|\bquotes\b/)) return undefined;
   const v = prettierBoolean(tree, index, st.dir, 'singleQuote');
   if (!v || (stated === 'single') === v.value) return undefined;
@@ -1088,9 +1092,11 @@ const SEMI_SHAPES: Array<[RegExp, boolean]> = [
   [shape(String.raw`(?:write\s+)?(?:code|statements)\s+without\s+${SEMI}|(?:the\s+)?(?:code(?:base)?|project|repo(?:sitory)?)\s+is\s+semicolon-free`, true), false],
 ];
 
-function checkSemicolons(st: Statement, tree: RepoTree, index: ConfigIndex): Hit | undefined {
+function checkSemicolons(st: Statement, tree: RepoTree): Hit | undefined {
   const stated = SEMI_SHAPES.find(([re]) => re.test(st.plain))?.[1];
-  if (stated === undefined || !aboutJs(st, tree, index, NAMES_JS_RE.test(st.plain))) return undefined;
+  if (stated === undefined) return undefined;
+  const index = configIndex(tree);
+  if (!aboutJs(st, tree, index, NAMES_JS_RE.test(st.plain))) return undefined;
   if (otherFormatterGoverns(tree, index, st.dir, /["']?(?:semi|@stylistic\/semi|@stylistic\/js\/semi)["']?\s*:|\bsemi\b/)) return undefined;
   const v = prettierBoolean(tree, index, st.dir, 'semi');
   if (!v || v.value === stated) return undefined;
@@ -1119,11 +1125,12 @@ const PORT_SHAPES: RegExp[] = [
 /** Script commands that start more than one process, or pass the work on: the port they end up on is not read. */
 const MULTI_RE = /&&|\|\||[;|&]|\b(?:concurrently|npm-run-all|run-p|run-s|turbo|nx|lerna|wireit|pnpm\s+(?:-r|--recursive|--filter|-F)|yarn\s+workspaces?|start-server-and-test)\b/;
 
-function checkDevPort(st: Statement, tree: RepoTree, index: ConfigIndex): Hit | undefined {
+function checkDevPort(st: Statement, tree: RepoTree): Hit | undefined {
   const m = PORT_SHAPES.map((re) => re.exec(st.plain)).find((x) => x !== null);
   if (!m) return undefined;
   const port = Number(m.groups!.p ?? m.groups!.u);
   if (port < 1 || port > 65535) return undefined;
+  const index = configIndex(tree);
   // The package the instruction file speaks for is the one in its own directory.
   if (!index.byDir.get(st.dir)?.has('package.json')) return undefined;
   const pkgFile = joinRel(st.dir, 'package.json');
@@ -1298,9 +1305,11 @@ function readCoverageGates(tree: RepoTree, index: ConfigIndex, dir: string, ctx:
   return gates;
 }
 
-function checkCoverage(st: Statement, tree: RepoTree, index: ConfigIndex, ctx: RepoContext): Hit | undefined {
+function checkCoverage(st: Statement, tree: RepoTree, ctx: RepoContext): Hit | undefined {
   const m = COVERAGE_SHAPES.map((re) => re.exec(st.plain)).find((x) => x !== null);
-  if (!m || !index.complete) return undefined;
+  if (!m) return undefined;
+  const index = configIndex(tree);
+  if (!index.complete) return undefined;
   const stated = Number(m.groups!.n);
   if (stated <= 0 || stated > 100) return undefined;
   const word = m.groups!.m?.toLowerCase();
@@ -1418,7 +1427,7 @@ function aliasDefinedAnywhere(tree: RepoTree, index: ConfigIndex, alias: string)
   });
 }
 
-function checkImportAlias(st: Statement, tree: RepoTree, index: ConfigIndex): Hit | undefined {
+function checkImportAlias(st: Statement, tree: RepoTree): Hit | undefined {
   if (!ALIAS_WORD_RE.test(st.prose)) return undefined;
   if (st.sentence.directive?.polarity === 'dont' || NEGATION_RE.test(st.prose)) return undefined;
   const aliases = new Set<string>();
@@ -1427,7 +1436,9 @@ function checkImportAlias(st: Statement, tree: RepoTree, index: ConfigIndex): Hi
     const m = ALIAS_SPAN_RE.exec(st.text.slice(a + 1, b - 1).trim());
     if (m) aliases.add(m[1] ?? m[2]!);
   }
-  if (aliases.size !== 1 || !index.complete) return undefined;
+  if (aliases.size !== 1) return undefined;
+  const index = configIndex(tree);
+  if (!index.complete) return undefined;
   const alias = [...aliases][0]!;
   // The nearest tsconfig or jsconfig at or above the file's directory: the config side of the claim.
   const nearestDir = ancestors(st.dir).find((d) => index.byDir.get(d)?.has('tsconfig.json') || index.byDir.get(d)?.has('jsconfig.json'));
@@ -1467,17 +1478,17 @@ export function detectConfigMismatch(context: RepoContext): PromptCiIssue[] {
     for (const setting of CONFIG_MISMATCH_SETTINGS) {
       const candidates = statements.filter((st) => (setting === 'coverage' || !st.gateCondition) && PREFILTER[setting].test(st.text));
       if (candidates.length === 0) continue;
-      const index = configIndex(tree);
+      // The configs are found by one walk of the tree, made only once a sentence has a shape (in each check).
       const hits: Hit[] = [];
       for (const st of candidates) {
         if (hits.length >= MAX_EVIDENCE) break;
         const hit =
-          setting === 'indent' ? checkIndent(st, tree, index)
-          : setting === 'quotes' ? checkQuotes(st, tree, index)
-          : setting === 'semicolons' ? checkSemicolons(st, tree, index)
-          : setting === 'dev-port' ? checkDevPort(st, tree, index)
-          : setting === 'coverage' ? checkCoverage(st, tree, index, context)
-          : checkImportAlias(st, tree, index);
+          setting === 'indent' ? checkIndent(st, tree)
+          : setting === 'quotes' ? checkQuotes(st, tree)
+          : setting === 'semicolons' ? checkSemicolons(st, tree)
+          : setting === 'dev-port' ? checkDevPort(st, tree)
+          : setting === 'coverage' ? checkCoverage(st, tree, context)
+          : checkImportAlias(st, tree);
         if (hit) hits.push(hit);
       }
       // One finding per setting per instruction file.
