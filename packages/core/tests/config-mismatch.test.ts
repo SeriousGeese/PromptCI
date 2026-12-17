@@ -500,3 +500,89 @@ describe('config-mismatch: review cases (#610)', () => {
     expect(await settings(files)).toEqual(['indent']);
   });
 });
+
+describe('config-mismatch: what surrounds the sentence (second review of #610)', () => {
+  const under = (heading: string, line: string) => `# Acme\n\n## ${heading}\n\n${line}\n`;
+  const vite = { 'package.json': json({ name: 'app', scripts: { dev: 'vite --port 3000' } }) };
+  const jest = { 'package.json': pkg({ jest: { coverageThreshold: { global: { lines: 80 } } } }) };
+  const paths = { 'package.json': pkg(), 'tsconfig.json': json({ compilerOptions: { paths: { '@/*': ['src/*'] } } }) };
+  const aliasRule = { 'AGENTS.md': doc('Import shared code through the `~/` alias.') };
+
+  it.each([
+    ['Docs site', 'The app runs on port 4000.'],
+    ['Storybook', 'The dev server runs on port 6006.'],
+    ['API', 'The dev server runs on port 4000.'],
+    ['Backend', 'The app runs on port 8000.'],
+    ['Docker', 'The app is available at http://localhost:8080.'],
+    ['End-to-end tests', 'The dev server runs on port 4173.'],
+    ['Preview', 'The app runs on port 4173.'],
+    ['Mobile', 'The app runs on port 8081.'],
+  ])('reads no port under "## %s"', async (heading, line) => {
+    expect(await settings({ ...vite, 'AGENTS.md': under(heading, line) })).toEqual([]);
+  });
+
+  it.each(['Commands', 'Getting started', 'Local development', '🚀 Quick Start', '1. Setup & Run'])('reads a port under "## %s"', async (heading) => {
+    expect(await settings({ ...vite, 'AGENTS.md': under(heading, 'The dev server runs on port 4000.') })).toEqual(['dev-port']);
+  });
+
+  it.each([
+    ['a bold label', { 'AGENTS.md': '# Acme\n\n**Storybook**\n\nThe dev server runs on port 6006.\n' }],
+    ['a rule file named for a part', { '.claude/rules/storybook.md': '# Rules\n\nThe dev server runs on port 6006.\n' }],
+    ['a rule file with a glob', { '.claude/rules/development.md': '---\npaths:\n  - "apps/docs/**"\n---\n\n# Rules\n\nThe dev server runs on port 6006.\n' }],
+  ])('reads no port under %s', async (_label, files) => {
+    expect(await settings({ ...vite, ...files })).toEqual([]);
+  });
+
+  it.each(['Python service', 'Backend', 'End-to-end', 'Documentation', 'UI package'])('reads no coverage gate under "## %s"', async (heading) => {
+    expect(await settings({ ...jest, 'AGENTS.md': under(heading, 'Coverage must be at least 90%.') })).toEqual([]);
+  });
+
+  it.each(['Testing', 'Code quality', 'Before you commit'])('reads a coverage gate under "## %s"', async (heading) => {
+    expect(await settings({ ...jest, 'AGENTS.md': under(heading, 'Coverage must be at least 90%.') })).toEqual(['coverage']);
+  });
+
+  it('is quiet on a coverage gate in a repository with another language, whose tests may have their own', async () => {
+    const rule = { 'AGENTS.md': under('Testing', 'Coverage must be at least 90%.') };
+    expect(await settings({ ...jest, 'go.mod': 'module x\n', ...rule })).toEqual([]);
+    const py = { 'pyproject.toml': '[tool.coverage.report]\nfail_under = 80\n' };
+    expect(await settings({ ...py, 'app/main.py': '', ...rule })).toEqual(['coverage']);
+    expect(await settings({ ...py, 'web/src/a.ts': '', ...rule })).toEqual([]);
+  });
+
+  it.each([
+    ['build/webpack.config.js', 'module.exports = { resolve: { alias: { "~": "src" } } };\n'],
+    ['out/vite.config.ts', 'export default {};\n'],
+    ['bin/tsconfig.json', '{}'],
+    ['vendor/x/vite.config.ts', 'export default {};\n'],
+    ['webpack.common.js', 'module.exports = { resolve: { alias: { "~": "src" } } };\n'],
+    ['electron.vite.config.ts', 'export default { renderer: { resolve: { alias: { "~": "src" } } } };\n'],
+    ['.storybook/main.ts', 'export default { viteFinal: (c) => ({ ...c, resolve: { alias: { "~": "src" } } }) };\n'],
+  ])('is quiet on an alias %s may define', async (file, body) => {
+    expect(await settings({ ...paths, ...aliasRule, [file]: body })).toEqual([]);
+  });
+
+  it('still reports an alias beside build output with no config in it', async () => {
+    expect(await settings({ ...paths, ...aliasRule, 'build/assets/index.js': 'x\n', 'bin/run.sh': 'x\n' })).toEqual(['import-alias']);
+  });
+
+  it.each(['Set up a git alias for `~` in your shell.', 'Use the `~` alias for the home directory.'])('is quiet on an alias that is not for imports: %s', async (line) => {
+    expect(await settings({ ...paths, 'AGENTS.md': doc(line) })).toEqual([]);
+  });
+
+  it('is quiet when only a directory below the file has a Prettier config', async () => {
+    expect(await settings({ 'package.json': pkg(), 'web/.prettierrc': json({ singleQuote: true }), 'AGENTS.md': doc('Use double quotes.') })).toEqual([]);
+  });
+
+  it('is quiet when ESLint passes Prettier its own options', async () => {
+    const eslint = "export default [{ rules: { 'prettier/prettier': ['error', { singleQuote: false }] } }];\n";
+    expect(await settings({ 'package.json': pkg(), '.prettierrc': json({ singleQuote: true }), 'eslint.config.js': eslint, 'AGENTS.md': doc('Use double quotes.') })).toEqual([]);
+  });
+
+  it.each(['Kubernetes manifests', 'Helm charts', 'C++ engine', 'Gameplay C# code'])('is quiet on a style rule under "## %s"', async (heading) => {
+    expect(await settings({ 'package.json': pkg(), '.prettierrc': json({ tabWidth: 2 }), 'AGENTS.md': under(heading, 'Use 4-space indentation.') })).toEqual([]);
+  });
+
+  it('is quiet on an unscoped style rule beside a Pipfile', async () => {
+    expect(await settings({ 'package.json': pkg(), Pipfile: '', '.prettierrc': json({ tabWidth: 2 }), 'AGENTS.md': doc('Use 4-space indentation.') })).toEqual([]);
+  });
+});
