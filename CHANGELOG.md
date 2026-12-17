@@ -14,6 +14,13 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+## 0.5.7
+
+Fixes from the fresh6 holdout and the train-set re-runs (#598, #601, #602, #603, #604). The
+`auto-gen-header` check is removed, generated per-tool copies of rules and skills are no longer
+reported as duplicates, and two noisy hints are opt-in. Health scores can rise where
+`auto-gen-header` fired. No supported export of `@promptci/core` was removed.
+
 - **The `auto-gen-header` check is removed.** It called a file with an "AUTO-GENERATED — DO NOT
   EDIT" stamp hand-maintained when it was longer than five lines and the stamp cited no source the
   repository holds. Stamps are almost always true: every labelled finding was wrong (0 of 15 on the
@@ -39,6 +46,13 @@ into the GitHub release notes when you publish, then move them under that versio
   its own check id, `duplicate-heading-prefix`, so its finding ids change from `duplicate-<hash>`
   to `duplicate-heading-prefix-<hash>`; a baseline still matches it by fingerprint. Neither was
   scored, so health scores do not change.
+
+- **Quoted "do not edit" stamps and C/C++ build commands are no longer misread (#598).** A "do
+  not edit" in a code span or quotation marks (the file quoting the stamp its generated outputs
+  carry), or in a later sentence of a list item that says another file is generated, is no longer
+  read as the file's own header. CMake (`cmake ..`, `cmake -B`, `cmake --build`), CTest, Meson and
+  Bazel commands now count as setup commands, so "No setup or validation commands found" stops
+  firing on C and C++ projects that list them.
 
 - **Copies of one skill no longer "share a trigger description" (`ai-config-skill-overlap`).**
   Repositories keep the same skill in each tool's folder (`.claude/skills/`, `.codex/skills/`,
