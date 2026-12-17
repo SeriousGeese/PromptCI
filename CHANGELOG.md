@@ -14,6 +14,8 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+## 0.5.8
+
 Five scanner-accuracy changes (#606, #607, #608, #609, #610): two new checks, seven checks that no
 longer cost points, and a benchmark for what the scanner misses. Health scores can rise where one of
 the seven fired. No supported export of `@promptci/core` was removed.
