@@ -876,7 +876,7 @@ export const REPO_CHECKS_PROVENANCE: readonly CheckProvenance[] = [
     appliesTo: 'all',
     sources: [],
     caveat:
-      'The env-var check reports only a near miss: a name used nowhere in the repository that is one or two letters from exactly one documented name; a different name for the same thing (DB_CONNECTION_STRING beside DATABASE_URL) is left alone.',
+      'The env-var check reports only a near miss: a name used nowhere in the repository that is one letter (two for names of 12 characters or more) from exactly one documented name; a different name for the same thing (DB_CONNECTION_STRING beside DATABASE_URL) is left alone.',
     thresholds: [
       { name: 'ANALYSED_CHARS', value: 600, unit: 'characters of a sentence read', where: 'config-mismatch.ts:ANALYSED_CHARS', source: 'unverified' },
       { name: 'MAX_EVIDENCE', value: 5, unit: 'statements quoted per finding', where: 'config-mismatch.ts:MAX_EVIDENCE', source: 'unverified' },
@@ -884,6 +884,9 @@ export const REPO_CHECKS_PROVENANCE: readonly CheckProvenance[] = [
       { name: 'MAX_LITERAL_DEPTH', value: 24, unit: 'nesting levels of a JS object literal', where: 'config-mismatch.ts:MAX_LITERAL_DEPTH', source: 'unverified' },
       { name: 'MAX_EDITOR_SECTIONS', value: 100, unit: 'EditorConfig sections', where: 'config-mismatch.ts:MAX_EDITOR_SECTIONS', source: 'unverified' },
       { name: 'ENV_NEAR_MISS_EDITS', value: 2, unit: 'single-letter edits', where: 'config-mismatch.ts:ENV_NEAR_MISS_EDITS', source: 'unverified' },
+      { name: 'ENV_SHORT_NAME', value: 12, unit: 'characters, below which one edit is the limit', where: 'config-mismatch.ts:ENV_SHORT_NAME', source: 'unverified' },
+      { name: 'MAX_ENV_NAMES_COMPARED', value: 50, unit: 'undocumented names compared per scan', where: 'config-mismatch.ts:MAX_ENV_NAMES_COMPARED', source: 'unverified' },
+      { name: 'MAX_ENV_NAMES_SEARCHED', value: 5, unit: 'names searched for across the repository per scan', where: 'config-mismatch.ts:MAX_ENV_NAMES_SEARCHED', source: 'unverified' },
       { name: 'MAX_DOCUMENTED_NAMES', value: 1000, unit: 'documented variable names', where: 'config-mismatch.ts:MAX_DOCUMENTED_NAMES', source: 'unverified' },
       { name: 'MAX_ENV_SEARCH_FILES', value: 20000, unit: 'files searched for a variable name', where: 'config-mismatch.ts:MAX_ENV_SEARCH_FILES', source: 'unverified' },
       { name: 'MAX_ENV_SEARCH_BYTES', value: 67108864, unit: 'bytes searched for a variable name', where: 'config-mismatch.ts:MAX_ENV_SEARCH_BYTES', source: 'unverified' },

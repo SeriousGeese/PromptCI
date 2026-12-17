@@ -68,6 +68,12 @@ const MAX_ENV_SEARCH_BYTES = 64 * 1024 * 1024;
 const ENV_NEAR_MISS_EDITS = 2;
 /** EditorConfig sections matched against file names; a file with more is not read. */
 const MAX_EDITOR_SECTIONS = 100;
+/** Distinct undocumented variable names compared with the documented ones per scan; past it, nothing is reported. */
+const MAX_ENV_NAMES_COMPARED = 50;
+/** Distinct variable names searched for across the repository per scan; past it, nothing is reported. */
+const MAX_ENV_NAMES_SEARCHED = 5;
+/** Below this length a documented name is a counterpart only one edit away. */
+const ENV_SHORT_NAME = 12;
 /** Documented variable names compared with a stated one; past it, nothing is reported. */
 const MAX_DOCUMENTED_NAMES = 1000;
 
@@ -421,6 +427,12 @@ type Statement = {
   /** The instruction file's directory (repo-relative; `.` for root and tool directories). */
   dir: string;
   line: number;
+  /**
+   * The sentence says what a gate does ("CI fails if coverage drops below 80%"). Only the coverage
+   * check reads such a sentence: for the others, "Lint fails if you indent with tabs" states the
+   * opposite of what it names.
+   */
+  gateCondition: boolean;
 };
 
 /**
@@ -430,11 +442,14 @@ type Statement = {
 const CONDITION_RE = /\b(?:if|unless|when|whenever|except|otherwise)\b/gi;
 const GATE_CONDITION_RE = /\b(?:fails?|failing|errors?|exits?|blocks?|breaks?|rejects?)\s+$/i;
 
-function conditional(prose: string): boolean {
+/** `other` for a condition on the rule, `gate` when every condition says what a gate does, else `none`. */
+function conditionKind(prose: string): 'none' | 'gate' | 'other' {
+  let kind: 'none' | 'gate' = 'none';
   for (const m of prose.matchAll(CONDITION_RE)) {
-    if (!GATE_CONDITION_RE.test(prose.slice(Math.max(0, m.index - 20), m.index))) return true;
+    if (!GATE_CONDITION_RE.test(prose.slice(Math.max(0, m.index - 20), m.index))) return 'other';
+    kind = 'gate';
   }
-  return false;
+  return kind;
 }
 
 /** History, hedges and goals: a sentence with one of these states no setting. */
@@ -480,8 +495,10 @@ function statementsOf(tree: RepoTree, file: InstructionFile): Statement[] {
     if (block.headingPath.some((h) => EXAMPLE_HEADING_RE.test(h))) continue;
     const text = s.text.slice(0, ANALYSED_CHARS);
     const prose = blankSpans(blankSpans(text, s.quoteSpans), s.codeSpans);
-    if (NOT_A_SETTING_RE.test(prose) || conditional(prose)) continue;
-    out.push({ file, sentence: s, text, prose, scopeText: `${block.headingPath.join(' \n ')} \n ${frontText}`, dir, line: s.startLine });
+    if (NOT_A_SETTING_RE.test(prose)) continue;
+    const kind = conditionKind(prose);
+    if (kind === 'other') continue;
+    out.push({ file, sentence: s, text, prose, scopeText: `${block.headingPath.join(' \n ')} \n ${frontText}`, dir, line: s.startLine, gateCondition: kind === 'gate' });
   }
   statementCache.set(file, out);
   return out;
@@ -604,16 +621,16 @@ function flatYaml(text: string): { values: Map<string, { raw: string; line: numb
       }
       return undefined;
     }
-    const m = /^([A-Za-z_][\w-]*)\s*:\s*(.*?)\s*(?:#.*)?$/.exec(l);
+    // Key, colon, value; a comment starts at a `#` after a space. No two runs of spaces side by side.
+    const m = /^([A-Za-z_][\w-]*)[ \t]*:(.*)$/.exec(l);
     if (!m) return undefined;
     if (m[1] === 'overrides') {
       overrides = '';
       continue;
     }
-    if (overrides !== undefined && m[1] !== 'overrides') {
-      // A key after the overrides block: still a top-level option.
-    }
-    values.set(m[1]!, { raw: m[2]!, line: i + 1 });
+    // A key after the overrides block is a top-level option again.
+    const hash = m[2]!.search(/[ \t]#/);
+    values.set(m[1]!, { raw: (hash === -1 ? m[2]! : m[2]!.slice(0, hash)).trim(), line: i + 1 });
   }
   return { values, overrides };
 }
@@ -835,7 +852,7 @@ function parseEditorConfig(file: string, dir: string, raw: string): EditorFile {
       sections.push(current);
       continue;
     }
-    const kv = /^([^=:]+?)\s*[=:]\s*(.*)$/.exec(l);
+    const kv = /^([^=:]+)[=:](.*)$/.exec(l);
     if (!kv) continue;
     const key = kv[1]!.trim().toLowerCase();
     const value = kv[2]!.trim().toLowerCase();
@@ -926,6 +943,17 @@ const TITLES: Record<ConfigSetting, string> = {
   'env-var': 'Possible environment-variable name mismatch with the documented names',
 };
 
+/** What may go wrong when an agent follows the instruction, per setting. */
+const CONSEQUENCES: Record<ConfigSetting, string> = {
+  indent: 'an agent that follows the instruction may write code the formatter then rewrites.',
+  quotes: 'an agent that follows the instruction may write code the formatter then rewrites.',
+  semicolons: 'an agent that follows the instruction may write code the formatter then rewrites.',
+  'dev-port': 'an agent may look for the dev server on a port it does not use.',
+  coverage: 'an agent may aim for a threshold the test run does not enforce.',
+  'import-alias': 'an import written through that alias may not resolve.',
+  'env-var': 'an agent may set a variable the code never reads.',
+};
+
 type Hit = { st: Statement; stated: string; config: Array<ConfigValue<unknown>>; configSays: string };
 
 function evidenceLine(st: Statement, root: string): string {
@@ -945,9 +973,7 @@ function issueFor(setting: ConfigSetting, hits: Hit[], root: string, key: Return
     severity: 'warning',
     category: 'conflict',
     title: TITLES[setting],
-    summary:
-      `An instruction states ${first.stated}, but ${first.configSays}. The two may not match: ` +
-      'an agent that follows the instruction may fight the formatter or fail a check.',
+    summary: `An instruction names ${first.stated}, but ${first.configSays}. The two may not match: ${CONSEQUENCES[setting]}`,
     filePaths: [file.path],
     locations: shown.map((h) => ({ filePath: file.path, startLine: h.st.line, endLine: h.st.sentence.endLine })),
     evidence: [...shown.map((h) => evidenceLine(h.st, root)), ...configLines],
@@ -969,6 +995,20 @@ const NUMBER_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, eight:
 
 type StatedIndent = { style: 'tab' | 'space'; size?: number };
 
+/** Verbs that state an indentation: "use", "indent with". "Never convert tabs" states none. */
+const INDENT_VERBS = new Set(['use', 'prefer', 'indent', 'format', 'write', 'keep', 'stick', 'apply', 'follow', 'adopt', 'choose']);
+
+/**
+ * How a statement reads a setting: a `do` or `dont` rule whose verb states it (one of `verbs`), a
+ * stated fact, or undefined for a rule whose verb does something else with the value ("escape
+ * double quotes", "convert tabs"), which neither states nor rules it out.
+ */
+function readingOf(st: Statement, verbs: ReadonlySet<string>): 'do' | 'dont' | 'fact' | undefined {
+  const d = st.sentence.directive;
+  if (!d) return 'fact';
+  return verbs.has(d.verb) ? d.polarity : undefined;
+}
+
 function statedIndent(st: Statement): StatedIndent | undefined {
   const p = st.prose;
   if (!INDENT_WORD_RE.test(p)) return undefined;
@@ -977,7 +1017,9 @@ function statedIndent(st: Statement): StatedIndent | undefined {
   if (sizes.size > 1) return undefined;
   const size = [...sizes][0];
   const tabs = TABS_RE.test(p);
-  const dont = st.sentence.directive?.polarity === 'dont';
+  const reading = readingOf(st, INDENT_VERBS);
+  if (reading === undefined) return undefined;
+  const dont = reading === 'dont';
   let stated: StatedIndent | undefined;
   if (size !== undefined && tabs) {
     if (SPACES_OVER_TABS_RE.test(p)) stated = { style: 'space', size };
@@ -1057,21 +1099,26 @@ const QUOTE_CONTRAST_RE = /\b(single|double)\b[^.;]{0,30}?\b(?:not|no|never|inst
 /** Quotes in something other than JS string literals: shell arguments, JSX attributes, paths, UI text. */
 const NOT_JS_STRINGS_RE = /\b(?:jsx|attributes?|shell|commands?|arguments?|args|paths?|filenames?|globs?|cli|terminal|ui|copy|labels?|text|keys?|properties|imports?\s+of\s+json|i18n|translations?|smart|curly|typographic)\b/i;
 
+/** Verbs that state a quote style: "use", "prefer". "Escape double quotes" states none. */
+const QUOTE_VERBS = new Set(['use', 'prefer', 'write', 'wrap', 'enclose', 'choose', 'pick', 'stick', 'keep']);
+
 function checkQuotes(st: Statement, tree: RepoTree, index: ConfigIndex): Hit | undefined {
   const p = st.prose;
   const kinds = new Set<string>();
   for (const m of p.matchAll(QUOTE_KIND_RE)) kinds.add(m[1]!.toLowerCase());
   if (kinds.size === 0) return undefined;
+  const reading = readingOf(st, QUOTE_VERBS);
+  if (reading === undefined) return undefined;
   let stated: string | undefined;
   if (kinds.size === 2) {
     const c = QUOTE_CONTRAST_RE.exec(p);
     if (!c || c[1]!.toLowerCase() === c[2]!.toLowerCase()) return undefined;
     stated = c[1]!.toLowerCase();
-    if (st.sentence.directive?.polarity === 'dont') return undefined;
+    if (reading === 'dont') return undefined;
   } else {
     stated = [...kinds][0]!;
-    if (st.sentence.directive?.polarity === 'dont') stated = stated === 'single' ? 'double' : 'single';
-    else if (st.sentence.role === 'description' && NEGATION_RE.test(p)) return undefined;
+    if (reading === 'dont') stated = stated === 'single' ? 'double' : 'single';
+    else if (reading === 'fact' && NEGATION_RE.test(p)) return undefined;
   }
   if (NOT_JS_STRINGS_RE.test(p) || !aboutJs(st, index)) return undefined;
   if (otherFormatterGoverns(tree, index, st.dir, /["']?(?:quotes|@stylistic\/quotes|@stylistic\/js\/quotes)["']?\s*:|\bquotes\b/)) return undefined;
@@ -1093,18 +1140,37 @@ function checkQuotes(st: Statement, tree: RepoTree, index: ConfigIndex): Hit | u
 // ── 3. Semicolons ─────────────────────────────────────────────────────────────
 
 const SEMI_RE = /\bsemi-?colons?\b/i;
-const SEMI_OFF_VERBS = new Set(['omit', 'drop', 'skip', 'remove', 'strip', 'leave', 'no']);
-const SEMI_ON_VERBS = new Set(['use', 'add', 'include', 'end', 'terminate', 'put', 'keep', 'require', 'write', 'enforce', 'append', 'always']);
+/** Verbs that take semicolons away: "omit semicolons". Ruled out ("never omit"), they state nothing clear. */
+const SEMI_OFF_VERBS = new Set(['omit', 'drop', 'skip', 'remove', 'strip']);
+/** Verbs that put semicolons in: "use", "add", "don't forget" (read as "remember"). */
+const SEMI_ON_VERBS = new Set(['use', 'add', 'include', 'end', 'terminate', 'put', 'keep', 'require', 'write', 'enforce', 'append', 'remember']);
+/**
+ * The object of a semicolon rule, unqualified: "semicolons", "no semicolons", "semicolons at the
+ * end of statements". "Unnecessary semicolons" or "semicolons as they are" is something else.
+ */
+const SEMI_OBJECT_RE =
+  /^(?:(?:no|code\s+without|statements\s+without)\s+)?(?:trailing\s+)?semi-?colons?(?:\s+(?:at\s+the\s+end\s+of\s+(?:every\s+|each\s+)?(?:statements?|lines?)|everywhere|in\s+(?:javascript|typescript|js|ts|all\s+code|code)))?$/;
+
+/** What a semicolon rule states: on, off, or undefined when it states neither clearly. */
+function statedSemicolons(st: Statement): boolean | undefined {
+  const d = st.sentence.directive;
+  if (!d) return undefined;
+  // "No semicolons." is a `dont` rule whose verb is "no".
+  if (d.verb === 'no') return d.polarity === 'dont' && /^(?:trailing\s+)?semi-?colons?$/.test(d.object) ? false : undefined;
+  if (!SEMI_OBJECT_RE.test(d.object)) return undefined;
+  const without = /^(?:no|code\s+without|statements\s+without)\s/.test(d.object);
+  if (SEMI_OFF_VERBS.has(d.verb)) return d.polarity === 'do' && !without ? false : undefined;
+  if (!SEMI_ON_VERBS.has(d.verb)) return undefined;
+  if (without) return d.polarity === 'do' ? false : undefined;
+  return d.polarity === 'do';
+}
 
 function checkSemicolons(st: Statement, tree: RepoTree, index: ConfigIndex): Hit | undefined {
   const p = st.prose;
   if (!SEMI_RE.test(p)) return undefined;
   let stated: boolean | undefined;
-  const d = st.sentence.directive;
-  if (d) {
-    if (d.verb === 'no' || d.polarity === 'dont' || SEMI_OFF_VERBS.has(d.verb) || /\b(?:without|no)\s+(?:trailing\s+)?semi-?colons?\b/i.test(p)) stated = false;
-    else if (SEMI_ON_VERBS.has(d.verb) && !NEGATION_RE.test(p)) stated = true;
-  } else if (/\bsemi-?colons?\s+(?:are|is)\s+(?:required|mandatory|always\s+used|used\s+everywhere)\b/i.test(p) && !NEGATION_RE.test(p)) stated = true;
+  if (st.sentence.directive) stated = statedSemicolons(st);
+  else if (/\bsemi-?colons?\s+(?:are|is)\s+(?:required|mandatory|always\s+used|used\s+everywhere)\b/i.test(p) && !NEGATION_RE.test(p)) stated = true;
   if (stated === undefined) return undefined;
   if (!aboutJs(st, index)) return undefined;
   if (otherFormatterGoverns(tree, index, st.dir, /["']?(?:semi|@stylistic\/semi|@stylistic\/js\/semi)["']?\s*:|\bsemi\b/)) return undefined;
@@ -1117,7 +1183,7 @@ function checkSemicolons(st: Statement, tree: RepoTree, index: ConfigIndex): Hit
   if (semi === stated) return undefined;
   return {
     st,
-    stated: stated ? 'that statements end with semicolons' : 'that statements have no semicolons',
+    stated: stated ? 'semicolons at the end of statements' : 'statements without semicolons',
     config: [values[0]!],
     configSays: `\`${values[0]!.file}\` sets \`semi: ${semi}\`, so Prettier ${semi ? 'adds' : 'removes'} them (${values[0]!.text})`,
   };
@@ -1144,6 +1210,8 @@ function checkDevPort(st: Statement, tree: RepoTree, index: ConfigIndex): Hit | 
   const port = [...ports][0]!;
   if (port < 1 || port > 65535) return undefined;
   if (OTHER_SERVICE_RE.test(st.prose)) return undefined;
+  // The sentence passes its own port ("`pnpm dev --port 4000`", "`PORT=4000 pnpm dev`"): it agrees with itself.
+  if (/(?:^|[\s`])(?:--port\b|-p[\s=]\d)|\bPORT=/.test(t)) return undefined;
   // The script the sentence names, or `dev` when it speaks of this project's dev server.
   const scripts = new Set<string>();
   for (const m of t.matchAll(SCRIPT_NAME_RE)) scripts.add(m[1]!);
@@ -1169,7 +1237,10 @@ function checkDevPort(st: Statement, tree: RepoTree, index: ConfigIndex): Hit | 
   if (words.some((w) => /^PORT=/.test(w))) return undefined;
   const bin = words.find((w) => !/^[A-Z_][A-Z0-9_]*=/.test(w));
   const binAt = bin === undefined ? -1 : words.indexOf(bin);
-  const tool = bin === 'vite' ? 'vite' : bin === 'next' && words[binAt + 1] === 'dev' ? 'next' : undefined;
+  // The dev server: `vite`, `vite dev` or `vite serve` (not `vite build` or `vite preview`), and `next dev`.
+  const sub = words[binAt + 1];
+  const viteDev = sub === undefined || sub.startsWith('-') || sub === 'dev' || sub === 'serve';
+  const tool = bin === 'vite' && viteDev ? 'vite' : bin === 'next' && sub === 'dev' ? 'next' : undefined;
   if (!tool) return undefined;
   const flags = [...cmd.matchAll(tool === 'next' ? /(?:^|\s)(?:--port|-p)(?:=|\s+)(\S+)/g : /(?:^|\s)--port(?:=|\s+)(\S+)/g)];
   if (flags.length !== 1 || !/^\d{1,5}$/.test(flags[0]![1]!)) return undefined;
@@ -1313,8 +1384,8 @@ function readCoverageGates(tree: RepoTree, index: ConfigIndex, dir: string, ctx:
   // coverage.py: the first of .coveragerc, setup.cfg, tox.ini, pyproject.toml with coverage settings.
   const pyFiles: Array<[string, (raw: string) => { value: string; line: number } | undefined | 'unknown' | 'none']> = [
     ['.coveragerc', (raw) => iniValue(raw, 'report', 'fail_under')],
-    ['setup.cfg', (raw) => (/^\s*\[coverage:/m.test(raw) ? iniValue(raw, 'coverage:report', 'fail_under') : 'none')],
-    ['tox.ini', (raw) => (/^\s*\[coverage:/m.test(raw) ? iniValue(raw, 'coverage:report', 'fail_under') : 'none')],
+    ['setup.cfg', (raw) => (/^[ \t]*\[coverage:/m.test(raw) ? iniValue(raw, 'coverage:report', 'fail_under') : 'none')],
+    ['tox.ini', (raw) => (/^[ \t]*\[coverage:/m.test(raw) ? iniValue(raw, 'coverage:report', 'fail_under') : 'none')],
     ['pyproject.toml', (raw) => {
       const toml = parseTomlSubset(raw);
       if (!toml) return /\[tool\.coverage/.test(raw) ? 'unknown' : 'none';
@@ -1323,7 +1394,7 @@ function readCoverageGates(tree: RepoTree, index: ConfigIndex, dir: string, ctx:
       const v = tomlTable(cov, 'report')?.get('fail_under');
       if (v === undefined) return undefined;
       if (typeof v === 'string' || Array.isArray(v) || v instanceof Map) return 'unknown';
-      return { value: v.scalar, line: lineOf(raw, /^\s*fail_under\s*=/m) };
+      return { value: v.scalar, line: lineOf(raw, /^[ \t]*fail_under[ \t]*=/m) };
     }],
   ];
   for (const [name, read] of pyFiles) {
@@ -1458,7 +1529,8 @@ function aliasDefinedAnywhere(tree: RepoTree, index: ConfigIndex, alias: string)
         if (typeof paths !== 'object' || paths === null || Object.keys(paths).some((k) => aliasPrefix(k) === alias)) return true;
       } else if (BUNDLER_CONFIG_RE.test(name)) {
         const r = readRel(tree, f);
-        if (r.state !== 'found' || quoted.test(r.text)) return true;
+        // Quoted (`'~'`, `"~/"`) or in a regular expression literal (`find: /^~\//`).
+        if (r.state !== 'found' || quoted.test(r.text) || r.text.includes(`${alias}\\/`)) return true;
       } else if (name === 'package.json') {
         const r = readRel(tree, f);
         if (r.state !== 'found') return true;
@@ -1533,55 +1605,55 @@ function editDistance(a: string, b: string, max: number): number {
   return prev[b.length]!;
 }
 
+/**
+ * Whether `other` is the stated `name` misspelled: one edit away below {@link ENV_SHORT_NAME}
+ * characters, two at most above it, and not a name that differs only in its digits (`NODE_1` and
+ * `NODE_2` are two variables, not one misspelled).
+ */
+function nearMiss(name: string, other: string): boolean {
+  if (name.replace(/\d/g, '') === other.replace(/\d/g, '')) return false;
+  const max = Math.min(name.length, other.length) < ENV_SHORT_NAME ? 1 : ENV_NEAR_MISS_EDITS;
+  return editDistance(name, other, max) <= max;
+}
+
 /** The names a `.env.example`-style file documents, with their lines. */
 function documentedNames(raw: string): Map<string, number> {
   const out = new Map<string, number>();
   const lines = raw.split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
-    const m = /^\s*(?:export\s+)?#?\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(lines[i]!);
+    // Optional `export` and comment mark, each followed by its own run of spaces, then `NAME=`.
+    const m = /^[ \t]*(?:export[ \t]+)?(?:#[ \t]*)?([A-Za-z_][A-Za-z0-9_]*)[ \t]*=/.exec(lines[i]!);
     if (m && !out.has(m[1]!)) out.set(m[1]!, i + 1);
   }
   return out;
 }
 
-const repoTextCache = new WeakMap<RepoTree, Map<string, boolean | 'unknown'>>();
-
 /**
  * Whether `name` appears in any file of the repository other than the instruction files: a bounded
- * read of every file. `unknown` past the bound, or when a file or directory could not be read.
+ * read of every file. `unknown` past the bound, when a file or directory could not be read, or once
+ * {@link MAX_ENV_NAMES_SEARCHED} names have been searched for in this scan.
  */
 function appearsInRepo(tree: RepoTree, name: string, skip: ReadonlySet<string>): boolean | 'unknown' {
-  let cache = repoTextCache.get(tree);
-  if (!cache) repoTextCache.set(tree, (cache = new Map()));
-  const known = cache.get(name);
-  if (known !== undefined) return known;
-  const all = walk(tree, ['**/*'], true);
-  let answer: boolean | 'unknown' = false;
-  if (!all.complete || all.entries.length > MAX_ENV_SEARCH_FILES) answer = 'unknown';
-  else {
+  return memo(tree, `env-appears:${name}`, (): boolean | 'unknown' => {
+    const searched = memo(tree, 'env-searched', () => ({ count: 0 }));
+    if (++searched.count > MAX_ENV_NAMES_SEARCHED) return 'unknown';
+    const all = memo(tree, 'env-listing', () => {
+      const found = walk(tree, ['**/*'], true);
+      return { complete: found.complete, entries: found.entries.map((e) => e.replace(/\\/g, '/')).sort() };
+    });
+    if (!all.complete || all.entries.length > MAX_ENV_SEARCH_FILES) return 'unknown';
     let bytes = 0;
-    for (const e of all.entries.sort()) {
-      const rel = e.replace(/\\/g, '/');
+    for (const rel of all.entries) {
       if (skip.has(rel)) continue;
       const r = tree.readText(path.join(tree.root, ...rel.split('/')), { maxBytes: 4 * 1024 * 1024 });
-      if (r.state === 'too-large' || r.state === 'unreadable' || r.state === 'unfetched') {
-        answer = 'unknown';
-        break;
-      }
+      if (r.state === 'too-large' || r.state === 'unreadable' || r.state === 'unfetched') return 'unknown';
       if (r.state !== 'found') continue;
       bytes += r.content.length;
-      if (bytes > MAX_ENV_SEARCH_BYTES) {
-        answer = 'unknown';
-        break;
-      }
-      if (r.content.includes(name)) {
-        answer = true;
-        break;
-      }
+      if (bytes > MAX_ENV_SEARCH_BYTES) return 'unknown';
+      if (r.content.includes(name)) return true;
     }
-  }
-  cache.set(name, answer);
-  return answer;
+    return false;
+  });
 }
 
 type EnvDoc = { file: string; raw: string; names: Map<string, number> };
@@ -1624,10 +1696,13 @@ function checkEnvVar(st: Statement, tree: RepoTree, index: ConfigIndex, instruct
   for (const name of [...names].sort()) {
     const near = memo(tree, `env-near:${st.dir}:${name}`, () => {
       if (docs.some((d) => d.names.has(name))) return undefined;
+      const compared = memo(tree, 'env-compared', () => ({ count: 0 }));
+      if (++compared.count > MAX_ENV_NAMES_COMPARED) return undefined;
       const found: Array<{ doc: EnvDoc; other: string }> = [];
       for (const doc of docs) {
         for (const other of doc.names.keys()) {
-          if (other.length >= 6 && editDistance(name, other, ENV_NEAR_MISS_EDITS) <= ENV_NEAR_MISS_EDITS) found.push({ doc, other });
+          if (other.length < 6 || !nearMiss(name, other)) continue;
+          found.push({ doc, other });
         }
       }
       // One clear counterpart, not a choice between several.
@@ -1673,7 +1748,7 @@ export function detectConfigMismatch(context: RepoContext): PromptCiIssue[] {
     const statements = statementsOf(tree, file);
     if (statements.length === 0) continue;
     for (const setting of CONFIG_MISMATCH_SETTINGS) {
-      const candidates = statements.filter((st) => PREFILTER[setting].test(st.text));
+      const candidates = statements.filter((st) => (setting === 'coverage' || !st.gateCondition) && PREFILTER[setting].test(st.text));
       if (candidates.length === 0) continue;
       index ??= configIndex(tree);
       const hits: Hit[] = [];

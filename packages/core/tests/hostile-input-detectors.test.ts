@@ -686,6 +686,21 @@ describe('config-mismatch with every config it reads present (#610)', () => {
       manyLines((i) => '- Set the ' + BT + 'DATABSE_URL' + (i % 10) + BT + ' variable.'),
       { '.env.example': manyLines((i) => 'DATABASE_URL' + i + '=') },
     ],
+    // Config files whose readers put two runs of spaces side by side.
+    ['a tox.ini and setup.cfg of blank lines', '- CI fails if line coverage drops below 95%.\n', { 'tox.ini': '\n'.repeat(SIZE * 2), 'setup.cfg': ' \n'.repeat(SIZE) }],
+    ['a pyproject.toml of blank lines before fail_under', '- CI fails if line coverage drops below 95%.\n', { 'pyproject.toml': '[tool.coverage.report]\n' + ' \n'.repeat(SIZE) + 'fail_under = 80\n' }],
+    ['an .env.example line of spaces with no "="', '- Set the ' + BT + 'DATABSE_URL' + BT + ' variable.\n', { '.env.example': 'DATABASE_URL=\n#' + ' '.repeat(SIZE * 2) + 'x\n' }],
+    ['an EditorConfig line of spaces with no "="', '- Use 4-space indentation.\n', { '.editorconfig': '[*]\na' + ' '.repeat(SIZE * 2) + 'b\n' }],
+    ['a YAML .prettierrc line of spaces', '- Use 4-space indentation.\n', { '.prettierrc': 'tabWidth: a' + ' '.repeat(SIZE * 2) + 'b\n' }],
+    // Each distinct near-miss name that the repository does use is one more search of every file.
+    [
+      'hundreds of near-miss names the source uses',
+      manyLines((i) => '- Set the ' + BT + 'SERVICE_TOKEN_' + String.fromCharCode(65 + (i % 26)) + String.fromCharCode(65 + ((i / 26) % 26 | 0)) + 'X' + BT + ' variable.'),
+      {
+        '.env.example': manyLines((i) => 'SERVICE_TOKEN_' + String.fromCharCode(65 + (i % 26)) + String.fromCharCode(65 + ((i / 26) % 26 | 0)) + '=').slice(0, 20_000),
+        ...Object.fromEntries(Array.from({ length: 200 }, (_, i) => ['src/m' + i + '.ts', 'export const a = 1;\n'.repeat(500) + 'SERVICE_TOKEN_AAX SERVICE_TOKEN_BAX\n'])),
+      },
+    ],
   ];
 
   it.each(SHAPES)('%s', async (_label, claude, extra) => {

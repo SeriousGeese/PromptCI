@@ -107,6 +107,8 @@ describe('config-mismatch: indent', () => {
     ['the rule is conditional', { '.prettierrc': json({ tabWidth: 2 }) }, 'If you touch old files, use 4-space indentation.'],
     ['the number is only in code', { '.prettierrc': json({ tabWidth: 2 }) }, 'Indentation is set by `indent: 4 spaces` in the generator.'],
     ['Biome formats the repository', { '.prettierrc': json({ tabWidth: 2 }), 'biome.json': json({ formatter: { indentWidth: 4 } }) }, 'Use 4-space indentation.'],
+    ['the verb does something else with tabs', { '.prettierrc': json({ useTabs: true }) }, 'Never convert tabs in indentation.'],
+    ['a gate is said to fail on tabs', { '.prettierrc': json({ useTabs: false }) }, 'Lint fails if you use tabs for indentation.'],
     ['ESLint sets the indent rule', { '.prettierrc': json({ tabWidth: 2 }), '.eslintrc.json': json({ rules: { indent: ['error', 4] } }) }, 'Use 4-space indentation.'],
   ])('is quiet when %s', async (_label, configs, rule) => {
     expect(await settings({ 'package.json': pkg(), ...configs, 'CLAUDE.md': doc(rule) })).toEqual([]);
@@ -159,6 +161,14 @@ describe('config-mismatch: quotes', () => {
     expect(await settings({ 'package.json': pkg(), '.prettierrc': json({ singleQuote: true }), 'CLAUDE.md': doc(rule) })).toEqual([]);
   });
 
+  it('flags a ruled-out style: "don\'t use double quotes" against singleQuote: false', async () => {
+    expect(await settings({ 'package.json': pkg(), '.prettierrc': json({ singleQuote: false }), 'CLAUDE.md': doc("Don't use double quotes.") })).toEqual(['quotes']);
+  });
+
+  it('is quiet when the verb does something else with the quotes', async () => {
+    expect(await settings({ 'package.json': pkg(), '.prettierrc': json({ singleQuote: false }), 'CLAUDE.md': doc('Never escape double quotes.') })).toEqual([]);
+  });
+
   it('is quiet when singleQuote is not set (the default is not read)', async () => {
     expect(await settings({ 'package.json': pkg(), '.prettierrc': json({ semi: true }), 'CLAUDE.md': doc('Use double quotes for strings.') })).toEqual([]);
   });
@@ -179,12 +189,31 @@ describe('config-mismatch: semicolons', () => {
   });
 
   it.each([
+    ["Don't forget semicolons."],
+    ['Never omit semicolons.'],
+  ])('reads "%s" as neither stating nor ruling out semicolons when it cannot tell', async (rule) => {
+    // "Don't forget" is read as "remember": semicolons on, against semi: false. "Never omit" is a
+    // double negative this does not resolve, so it says nothing.
+    const got = await settings({ 'package.json': pkg(), '.prettierrc': json({ semi: false }), 'CLAUDE.md': doc(rule) });
+    expect(got).toEqual(rule.startsWith("Don't") ? ['semicolons'] : []);
+  });
+
+  it.each([
     ['the values agree', 'Omit semicolons.'],
     ['the rule is about prose', 'Avoid semicolons in commit messages.'],
     ['the rule is about CSS', 'Always use semicolons in CSS.'],
     ['the rule is hedged', 'Semicolons can be omitted.'],
+    ['the object is qualified', 'Add missing semicolons where needed.'],
   ])('is quiet when %s', async (_label, rule) => {
     expect(await settings({ 'package.json': pkg(), '.prettierrc': json({ semi: false }), 'CLAUDE.md': doc(rule) })).toEqual([]);
+  });
+
+  it.each([
+    ['a double negative', 'Never omit semicolons.'],
+    ['a qualified object', 'Remove unnecessary semicolons.'],
+    ['"leave as they are"', 'Leave semicolons as they are.'],
+  ])('is quiet against semi: true for %s', async (_label, rule) => {
+    expect(await settings({ 'package.json': pkg(), '.prettierrc': json({ semi: true }), 'CLAUDE.md': doc(rule) })).toEqual([]);
   });
 });
 
@@ -209,6 +238,9 @@ describe('config-mismatch: dev-port', () => {
     ['the script is not vite or next', { dev: 'webpack serve --port 3000' }, 'The dev server runs on port 4000.'],
     ['two ports are named', { dev: 'vite --port 3000' }, 'The dev server runs on port 4000 and proxies to port 3000.'],
     ['Storybook is meant', { dev: 'vite --port 3000' }, 'The Storybook dev server runs on port 6006.'],
+    ['the sentence passes its own port flag', { dev: 'vite --port 3000' }, 'Run `pnpm dev --port 4000` to start the dev server on port 4000.'],
+    ['the sentence sets PORT', { dev: 'next dev -p 3000' }, 'Run `PORT=4000 pnpm dev`; the dev server runs on port 4000.'],
+    ['the script is vite preview', { dev: 'vite preview --port 3000' }, 'The dev server runs on port 4000.'],
   ])('is quiet when %s', async (_label, scripts, rule) => {
     expect(await settings({ 'package.json': pkg({ scripts }), 'CLAUDE.md': doc(rule) })).toEqual([]);
   });
@@ -281,6 +313,7 @@ describe('config-mismatch: import-alias', () => {
     ['the root tsconfig defines it', { 'tsconfig.json': ts({ '~/*': ['src/*'] }) }],
     ['a nested tsconfig defines it (issue #610)', { 'tsconfig.json': ts({ '@/*': ['src/*'] }), 'apps/web/tsconfig.json': ts({ '~/*': ['src/*'] }) }],
     ['a bundler config defines it (issue #610)', { 'tsconfig.json': ts({ '@/*': ['src/*'] }), 'vite.config.ts': 'export default { resolve: { alias: { "~": "/src" } } };\n' }],
+    ['a bundler config defines it as a regular expression', { 'tsconfig.json': ts({ '@/*': ['src/*'] }), 'vite.config.ts': 'export default { resolve: { alias: [{ find: /^~\\//, replacement: "/src/" }] } };\n' }],
     ['package.json imports defines it (issue #610)', { 'tsconfig.json': ts({ '@/*': ['src/*'] }), 'package.json': pkg({ imports: { '#lib/*': './src/lib/*' } }) }],
     ['a framework brings its own aliases', { 'tsconfig.json': ts({ '@/*': ['src/*'] }), 'nuxt.config.ts': 'export default defineNuxtConfig({});\n' }],
     ['the tsconfig extends a package', { 'tsconfig.json': json({ extends: '@acme/tsconfig', compilerOptions: { paths: { '@/*': ['src/*'] } } }) }],
@@ -312,7 +345,9 @@ describe('config-mismatch: env-var', () => {
     ['the name is a different word, not a near miss (issue #610 example)', { '.env.example': 'DATABASE_URL=\n' }, 'DB_CONNECTION_STRING'],
     ['the documented file lists it', { '.env.example': 'DATABASE_URL=\nDATABSE_URL=\n' }, 'DATABSE_URL'],
     ['the code reads it', { '.env.example': 'DATABASE_URL=\n', 'src/db.ts': 'export const url = process.env.DATABSE_URL;\n' }, 'DATABSE_URL'],
-    ['two documented names are near it', { '.env.example': 'DATABASE_URL=\nDATABASE_URI=\n' }, 'DATABSE_URL'],
+    ['two documented names are near it', { '.env.example': 'DATABASE_URL=\nDATABSE_URI=\n' }, 'DATABSE_URL'],
+    ['a short name is two edits away', { '.env.example': 'API_URL=\n' }, 'APP_URI'],
+    ['the names differ only in digits', { '.env.example': 'WORKER_NODE_1=\n' }, 'WORKER_NODE_2'],
     ['no .env.example exists', {}, 'DATABSE_URL'],
   ])('is quiet when %s', async (_label, configs, name) => {
     expect(await settings({ 'package.json': pkg(), ...configs, 'CLAUDE.md': doc(`Set the \`${name}\` environment variable before running tests.`) })).toEqual([]);
