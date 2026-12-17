@@ -37,7 +37,7 @@ import type { RepoContext } from './repo-context.js';
 import type { InstructionFile, PromptCiIssue } from './types.js';
 import type { RepoTree } from './repo-tree.js';
 import { treeFor } from './repo-tree.js';
-import { walk } from './dead-references.js';
+import { SUFFIX_SEARCH_IGNORED_DIRS, walk } from './dead-references.js';
 import { parseJsonc } from './dependency-staleness.js';
 import { parseTomlSubset, tomlTable } from './repo-map-formats.js';
 import type { TomlValue } from './repo-map-formats.js';
@@ -146,11 +146,26 @@ type ConfigIndex = {
 
 const indexCache = new WeakMap<RepoTree, ConfigIndex>();
 
+let indexMatcher: ((name: string) => boolean) | undefined;
+
+/** Whether a file name is one of {@link INDEX_PATTERNS}, matched on the name alone. */
+function indexNameMatcher(): (name: string) => boolean {
+  if (!indexMatcher) {
+    const exact = new Set(INDEX_PATTERNS.filter((p) => !/[*?[{]/.test(p.slice(3))).map((p) => p.slice(3)));
+    const globs = INDEX_PATTERNS.filter((p) => /[*?[{]/.test(p.slice(3))).map((p) => micromatch.matcher(p.slice(3), { dot: true }));
+    indexMatcher = (name) => exact.has(name) || globs.some((m) => m(name));
+  }
+  return indexMatcher;
+}
+
 function configIndex(tree: RepoTree): ConfigIndex {
   const known = indexCache.get(tree);
   if (known) return known;
-  const found = walk(tree, INDEX_PATTERNS, true);
-  const files = [...new Set(found.entries.map((e) => e.replace(/\\/g, '/')))].sort();
+  // One listing of the whole tree, shared with the checks that need every file, filtered by name:
+  // far cheaper than a walk that matches every entry against each pattern.
+  const found = fullListing(tree);
+  const isIndexed = indexNameMatcher();
+  const files = found.entries.filter((e) => isIndexed(path.posix.basename(e)));
   const byDir = new Map<string, Set<string>>();
   for (const f of files) {
     const dir = posixDir(f);
@@ -1655,7 +1670,7 @@ function documentedNames(raw: string): Map<string, number> {
 /** Every file and directory the repository walk lists (it leaves out dependency, VCS and output trees). */
 function fullListing(tree: RepoTree): { complete: boolean; entries: string[] } {
   return memo(tree, 'full-listing', () => {
-    const found = walk(tree, ['**/*'], false);
+    const found = walk(tree, ['**/*'], true);
     return { complete: found.complete, entries: found.entries.map((e) => e.replace(/\\/g, '/')).sort() };
   });
 }
@@ -1669,12 +1684,18 @@ const MAY_HOLD_SOURCE_DIRS = new Set(['build', 'out', 'bin', 'obj', 'target', 'L
 
 function unsearchedSourceDirs(tree: RepoTree): boolean {
   return memo(tree, 'unsearched-source-dirs', () => {
-    const all = fullListing(tree);
-    if (!all.complete || all.entries.length > MAX_ENV_SEARCH_FILES) return true;
-    for (const dir of ['.', ...all.entries]) {
-      const listing = tree.entries(dir === '.' ? tree.root : path.join(tree.root, ...dir.split('/')));
+    // The directories the walk enters, breadth-first; one it skips that may hold sources ends it.
+    const queue = [tree.root];
+    for (let next = 0; next < queue.length; next++) {
+      if (next >= MAX_ENV_SEARCH_FILES) return true;
+      const listing = tree.entries(queue[next]!);
+      if (listing === 'unreadable') return true;
       if (typeof listing === 'string') continue;
-      for (const [entryName, entry] of listing) if (MAY_HOLD_SOURCE_DIRS.has(entryName) && entry.isDirectory()) return true;
+      for (const [entryName, entry] of listing) {
+        if (!entry.isDirectory()) continue;
+        if (MAY_HOLD_SOURCE_DIRS.has(entryName)) return true;
+        if (!SUFFIX_SEARCH_IGNORED_DIRS.has(entryName)) queue.push(path.join(queue[next]!, entryName));
+      }
     }
     return false;
   });

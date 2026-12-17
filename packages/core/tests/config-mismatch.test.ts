@@ -375,7 +375,8 @@ describe('config-mismatch: env-var', () => {
     ['the code reads it', { '.env.example': 'DATABASE_URL=\n', 'src/db.ts': 'export const url = process.env.DATABSE_URL;\n' }, 'DATABSE_URL'],
     ['two documented names are near it', { '.env.example': 'DATABASE_URL=\nDATABSE_URI=\n' }, 'DATABSE_URL'],
     ['a short name is two edits away', { '.env.example': 'API_URL=\n' }, 'APP_URI'],
-    ['a bin/ script the walk skips reads it', { '.env.example': 'DATABASE_URL=\n', 'bin/start.js': 'console.log(process.env.DATABSE_URL);\n' }, 'DATABSE_URL'],
+    ['a nested vendor/ the walk skips reads it', { '.env.example': 'DATABASE_URL=\n', 'packages/db/vendor/client.js': 'process.env.DATABSE_URL;\n' }, 'DATABSE_URL'],
+    ['a bin/ script the walk skips reads it',{ '.env.example': 'DATABASE_URL=\n', 'bin/start.js': 'console.log(process.env.DATABSE_URL);\n' }, 'DATABSE_URL'],
     ['the names differ only in digits', { '.env.example': 'WORKER_NODE_1=\n' }, 'WORKER_NODE_2'],
     ['no .env.example exists', {}, 'DATABSE_URL'],
   ])('is quiet when %s', async (_label, configs, name) => {
