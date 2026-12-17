@@ -401,8 +401,18 @@ const CHECKS: PracticeCheck[] = [
 const AUTO_GENERATED_RE =
   /<!--\s*auto[- ]?generated|auto[- ]?generated|<!--\s*generated\s*(?:by\s+\w+)?|this\s+file\s+is\s+generated|generated\s+by\s+\w+/i;
 
+/** `s` without its trailing slashes; a loop, not a regex (`/\/+$/` backtracks on many slashes). */
+function trimTrailingSlashes(s: string): string {
+  let end = s.length;
+  while (end > 0 && s[end - 1] === '/') end--;
+  return s.slice(0, end);
+}
+
 /** A token in a generator header that reads as a repository path: has a slash or a file extension. */
-const HEADER_PATH_RE = /^\.?[\w.-]+(?:\/[\w.-]*)*$/;
+function isPathToken(s: string): boolean {
+  const parts = s.split('/');
+  return parts[0] !== '' && parts.every((part) => /^[\w.-]*$/.test(part));
+}
 const HEADER_EXT_RE = /\.(?:md|mdc|mdx|txt|json|jsonc|ya?ml|toml|j2|jinja2?|hbs|tmpl|tpl|template)$/i;
 
 /**
@@ -426,17 +436,24 @@ function headerCitesSource(file: InstructionFile, headerLine: number, files: Ins
     const program = ['npx', 'pnpm', 'yarn', 'npm', 'uv', 'uvx', 'python', 'python3', 'node', 'go', 'cargo'].includes(words[0]!)
       ? words.find((w, i) => i > 0 && !w.startsWith('-') && !['run', 'exec', 'dlx', '-m'].includes(w))
       : words[0];
-    if (!program || !/^[\w.-]+$/.test(program) || words.length < 2) continue;
+    if (!program) continue;
+    // A program named by its path in the repository: `node tools/agentsgen.js`, `./scripts/gen-agents.sh`.
+    if (program.includes('/')) {
+      const rel = program.startsWith('./') ? program.slice(2) : program;
+      if (tree && isPathToken(rel) && !rel.includes('..') && tree.isFile(rel)) return true;
+      continue;
+    }
+    if (!/^[\w.-]+$/.test(program) || words.length < 2) continue;
     const stem = program.replace(/\.(?:sh|py|js|mjs|ts)$/, '');
     const places = [stem, `src/${stem}`, `bin/${program}`, `scripts/${program}`, `tools/${program}`];
     if (tree && places.some((c) => tree.exists(c) || ['.sh', '.py', '.js', '.mjs', '.ts'].some((x) => !program.includes('.') && c !== stem && c !== `src/${stem}` && tree.exists(c + x)))) return true;
   }
   for (const raw of text.split(/[\s`'"()<>[\],;]+/)) {
     const token = raw.replace(/[.:!?]+$/, '').replace(/^\.\//, '');
-    if (!token || token.length > 200 || !HEADER_PATH_RE.test(token)) continue;
+    if (!token || token.length > 200 || !isPathToken(token)) continue;
     if (!token.includes('/') && !HEADER_EXT_RE.test(token)) continue;
     if (token.includes('..') || /^\.?\/*$/.test(token)) continue;
-    const candidates = [token.replace(/\/+$/, ''), path.posix.join(dir, token).replace(/\/+$/, '')];
+    const candidates = [trimTrailingSlashes(token), trimTrailingSlashes(path.posix.join(dir, token))];
     for (const c of candidates) {
       if (!c || c === self || c === '.') continue;
       if (scanned.has(c) || tree?.exists(c)) return true;

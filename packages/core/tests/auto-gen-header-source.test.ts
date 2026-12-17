@@ -67,3 +67,32 @@ describe('auto-gen-header and the source a stamp cites', () => {
     expect(await autoGen(dir)).toEqual(['AGENTS.md']);
   });
 });
+
+describe('auto-gen-header and a generator named by its path', () => {
+  it('does not report a stamp whose generator is a repository file run by path', async () => {
+    const clean = fs.readFileSync(path.join(fixture('fixture-auto-gen-header'), 'AGENTS.md'), 'utf8');
+    const dir = repo(fixture('fixture-auto-gen-header'), {
+      'AGENTS.md': clean.replace('by docs-sync - DO NOT EDIT', 'by `node tools/gen-agents.mjs` - DO NOT EDIT'),
+      'tools/gen-agents.mjs': '// writes AGENTS.md\n',
+    });
+    expect(await autoGen(dir)).toEqual([]);
+  });
+
+  it('reports it when that file is not in the repository', async () => {
+    const clean = fs.readFileSync(path.join(fixture('fixture-auto-gen-header'), 'AGENTS.md'), 'utf8');
+    const dir = repo(fixture('fixture-auto-gen-header'), {
+      'AGENTS.md': clean.replace('by docs-sync - DO NOT EDIT', 'by `./scripts/gen-agents.sh` - DO NOT EDIT'),
+    });
+    expect(await autoGen(dir)).toEqual(['AGENTS.md']);
+  });
+
+  it('stays fast on a header full of slashes', async () => {
+    const clean = fs.readFileSync(path.join(fixture('fixture-auto-gen-header'), 'AGENTS.md'), 'utf8');
+    const dir = repo(fixture('fixture-auto-gen-header'), {
+      'AGENTS.md': clean.replace('by docs-sync - DO NOT EDIT', `by docs-sync - DO NOT EDIT. Source: a${'/'.repeat(50000)}x`),
+    });
+    const started = Date.now();
+    expect(await autoGen(dir)).toEqual(['AGENTS.md']);
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
+});
