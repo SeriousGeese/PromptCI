@@ -32,8 +32,8 @@ the seven fired. No supported export of `@promptci/core` was removed.
   `quotes` and `semicolons` (Prettier), `dev-port` (the `--port` of a `vite` or `next dev` script),
   `coverage` (Jest, Vitest, coverage.py) and `import-alias` (an alias no tsconfig, bundler config or
   `imports` map defines). A sentence counts only when it plainly states the setting, and a style rule
-  only where the files it covers are JavaScript or TypeScript. The CLI lists them with
-  `--cross-reference-hints`. They are warnings, so they too can be new against a baseline.
+  only where the files it covers are JavaScript or TypeScript. The CLI lists them, and
+  `--fail-on-new` counts them, only with `--cross-reference-hints`.
 
 - **Six checks that never had a right finding are now unscored hints (#607):** `within-section-dup`,
   `destructive-command`, `security-pack-unignored-dirs`, `security-pack-inspect-reports-first`,
