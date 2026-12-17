@@ -89,7 +89,7 @@ Steps 2 to 6 are unchanged.
 
 ## How the search ran
 
-Run on 2026-12-17, after the rule (0a42c52) and the amendment (2bafd08) were committed. The 60
+Run on 2026-12-17, after the rule and the amendment were committed (the first two commits of this PR). The 60
 original strand S queries returned 3,507 repositories, 141 with three or more skill directories,
 all already examined for fresh6. The 120 size-sliced queries of the amended step 1 brought the
 pool to 6,540 repositories, 454 with three or more skill directories, 313 of them not excluded.
