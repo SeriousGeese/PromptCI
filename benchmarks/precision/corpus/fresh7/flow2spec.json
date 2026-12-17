@@ -1,0 +1,717 @@
+{
+  "name": "flow2spec",
+  "set": "fresh7",
+  "url": "https://github.com/double-coding-lab/Flow2Spec",
+  "commit": "a53c91d21ed31e7e8ee3fde774804735503b8427",
+  "labels": [
+    {
+      "id": "duplicate-fb860e5a1f85",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Cross-tool mirror: Claude Code loads only .claude/rules and Cursor only .cursor/rules, so no agent sees both copies; init distributes them by design.",
+      "evidence": [
+        ".claude/rules/f2s-implement-tech-design.md:1",
+        ".cursor/rules/f2s-implement-tech-design.mdc:1",
+        ".claude/rules/repo-dev-workflow-constraints.md:20"
+      ]
+    },
+    {
+      "id": "duplicate-5f392f97a321",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Cross-tool mirror: Claude Code loads only .claude/rules and Cursor only .cursor/rules, so no agent sees both copies; init distributes them by design.",
+      "evidence": [
+        ".claude/rules/f2s-implement-tech-design.md:73",
+        ".cursor/rules/f2s-implement-tech-design.mdc:74",
+        ".claude/rules/repo-dev-workflow-constraints.md:20"
+      ]
+    },
+    {
+      "id": "duplicate-99acb50ff7d7",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Step 2.6 (update task.md/user-todos during work) and step 5 (closing output) are distinct stages; the other copy is the per-tool Cursor mirror no Claude session loads.",
+      "evidence": [
+        ".claude/rules/f2s-implement-tech-design.md:91",
+        ".claude/rules/f2s-implement-tech-design.md:128",
+        ".cursor/rules/f2s-implement-tech-design.mdc:92"
+      ]
+    },
+    {
+      "id": "duplicate-3d7eeaff6f4f",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Cross-tool mirror: Claude Code loads only .claude/rules and Cursor only .cursor/rules, so no agent sees both copies; init distributes them by design.",
+      "evidence": [
+        ".claude/rules/f2s-implement-tech-design.md:146",
+        ".cursor/rules/f2s-implement-tech-design.mdc:147",
+        ".claude/rules/repo-dev-workflow-constraints.md:20"
+      ]
+    },
+    {
+      "id": "duplicate-d125c72dbb87",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "Within intent-routing.md the prohibitions list restates priority items 2-5 (both always loaded), though the f2s-task.md section it pairs is unrelated; high overstates it.",
+      "evidence": [
+        ".claude/rules/f2s-intent-routing.md:19",
+        ".claude/rules/f2s-intent-routing.md:20",
+        ".claude/rules/f2s-intent-routing.md:85",
+        ".claude/rules/f2s-intent-routing.md:87",
+        ".claude/rules/f2s-task.md:11"
+      ]
+    },
+    {
+      "id": "duplicate-b0544f93783a",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Cross-tool mirror: Claude Code loads only .claude/rules and Cursor only .cursor/rules, so no agent sees both copies; init distributes them by design.",
+      "evidence": [
+        ".claude/rules/f2s-knowledge-preflight.md:16",
+        ".cursor/rules/f2s-knowledge-preflight.mdc:17",
+        ".claude/rules/repo-dev-workflow-constraints.md:20"
+      ]
+    },
+    {
+      "id": "duplicate-22512d1f8acf",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Cross-tool mirror: Claude Code loads only .claude/rules and Cursor only .cursor/rules, so no agent sees both copies; init distributes them by design.",
+      "evidence": [
+        ".claude/rules/f2s-knowledge-preflight.md:36",
+        ".cursor/rules/f2s-knowledge-preflight.mdc:37",
+        ".claude/rules/repo-dev-workflow-constraints.md:20"
+      ]
+    },
+    {
+      "id": "duplicate-d93003a1003a",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Cross-tool mirror: Claude Code loads only .claude/rules and Cursor only .cursor/rules, so no agent sees both copies; init distributes them by design.",
+      "evidence": [
+        ".claude/rules/f2s-knowledge-preflight.md:46",
+        ".cursor/rules/f2s-knowledge-preflight.mdc:47",
+        ".claude/rules/repo-dev-workflow-constraints.md:20"
+      ]
+    },
+    {
+      "id": "duplicate-9838462ca34b",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Cross-tool mirror: Claude Code loads only .claude/rules and Cursor only .cursor/rules, so no agent sees both copies; init distributes them by design.",
+      "evidence": [
+        ".claude/rules/f2s-knowledge-preflight.md:60",
+        ".cursor/rules/f2s-knowledge-preflight.mdc:61",
+        ".claude/rules/repo-dev-workflow-constraints.md:20"
+      ]
+    },
+    {
+      "id": "duplicate-50418eb0944c",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Cross-tool mirror: Claude Code loads only .claude/rules and Cursor only .cursor/rules, so no agent sees both copies; init distributes them by design.",
+      "evidence": [
+        ".claude/rules/f2s-stock-docs-vs-req-docs.md:1",
+        ".cursor/rules/f2s-stock-docs-vs-req-docs.mdc:1",
+        ".claude/rules/repo-dev-workflow-constraints.md:20"
+      ]
+    },
+    {
+      "id": "duplicate-4713cf9a914c",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Cross-tool mirror: Claude Code loads only .claude/rules and Cursor only .cursor/rules, so no agent sees both copies; init distributes them by design.",
+      "evidence": [
+        ".claude/rules/f2s-stock-docs-vs-req-docs.md:10",
+        ".cursor/rules/f2s-stock-docs-vs-req-docs.mdc:11",
+        ".claude/rules/repo-dev-workflow-constraints.md:20"
+      ]
+    },
+    {
+      "id": "duplicate-ecbfc08d79ce",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "True mirror, but it is generated per tool by flow2spec init from packages/core/templates and must not be hand-edited; no agent loads both, so nothing to consolidate.",
+      "evidence": [
+        ".claude/rules/f2s-config-check.md:1",
+        ".cursor/rules/f2s-config-check.mdc:1",
+        ".claude/rules/repo-dev-workflow-constraints.md:20",
+        ".claude/rules/repo-dev-workflow-constraints.md:29"
+      ]
+    },
+    {
+      "id": "duplicate-725678287e12",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "True mirror, but it is generated per tool by flow2spec init from packages/core/templates and must not be hand-edited; no agent loads both, so nothing to consolidate.",
+      "evidence": [
+        ".claude/rules/f2s-flow2spec-unified-entry.md:1",
+        ".cursor/rules/f2s-flow2spec-unified-entry.mdc:1",
+        ".claude/rules/repo-dev-workflow-constraints.md:20",
+        ".claude/rules/repo-dev-workflow-constraints.md:29"
+      ]
+    },
+    {
+      "id": "duplicate-06ccbbfff4c4",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "True mirror, but it is generated per tool by flow2spec init from packages/core/templates and must not be hand-edited; no agent loads both, so nothing to consolidate.",
+      "evidence": [
+        ".claude/rules/f2s-intent-routing.md:1",
+        ".cursor/rules/f2s-intent-routing.mdc:1",
+        ".claude/rules/repo-dev-workflow-constraints.md:20",
+        ".claude/rules/repo-dev-workflow-constraints.md:29"
+      ]
+    },
+    {
+      "id": "duplicate-f1b11cb13f4c",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "True mirror, but it is generated per tool by flow2spec init from packages/core/templates and must not be hand-edited; no agent loads both, so nothing to consolidate.",
+      "evidence": [
+        ".claude/rules/f2s-kb-feedback-closing.md:1",
+        ".cursor/rules/f2s-kb-feedback-closing.mdc:1",
+        ".claude/rules/repo-dev-workflow-constraints.md:20",
+        ".claude/rules/repo-dev-workflow-constraints.md:29"
+      ]
+    },
+    {
+      "id": "duplicate-e10e5f004953",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "True mirror, but it is generated per tool by flow2spec init from packages/core/templates and must not be hand-edited; no agent loads both, so nothing to consolidate.",
+      "evidence": [
+        ".claude/rules/f2s-task.md:1",
+        ".cursor/rules/f2s-task.mdc:1",
+        ".claude/rules/repo-dev-workflow-constraints.md:20",
+        ".claude/rules/repo-dev-workflow-constraints.md:29"
+      ]
+    },
+    {
+      "id": "duplicate-c939ff1ec3c7",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "True mirror, but it is generated per tool by flow2spec init from packages/core/templates and must not be hand-edited; no agent loads both, so nothing to consolidate.",
+      "evidence": [
+        ".claude/rules/f2s-topic-authoring.md:1",
+        ".cursor/rules/f2s-topic-authoring.mdc:1",
+        ".claude/rules/repo-dev-workflow-constraints.md:20",
+        ".claude/rules/repo-dev-workflow-constraints.md:29"
+      ]
+    },
+    {
+      "id": "duplicate-c9a317d4c897",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "This repo-only rule is a hand-maintained three-tool mirror (not generated), so drift between copies is a real maintenance risk, though each agent loads one copy.",
+      "evidence": [
+        ".claude/rules/repo-dev-workflow-constraints.md:9",
+        ".claude/rules/repo-dev-workflow-constraints.md:22",
+        ".cursor/rules/repo-dev-workflow-constraints.mdc:5"
+      ]
+    },
+    {
+      "id": "duplicate-43f3d725b879",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The two AGENTS.md sections cover different things: on-demand Codex rule mirrors versus the SessionStart hooks; the headings only share the word Codex.",
+      "evidence": [
+        "AGENTS.md:70",
+        "AGENTS.md:84"
+      ]
+    },
+    {
+      "id": "context-bloat-file-1cab561b30a9",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Always-loaded rule of ~9-11k mostly Chinese characters (likely more tokens than the estimate); a large fixed cost every session.",
+      "evidence": [
+        ".claude/rules/f2s-flow2spec-unified-entry.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-96714acf33e1",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Always-loaded rule of ~9-11k mostly Chinese characters (likely more tokens than the estimate); a large fixed cost every session.",
+      "evidence": [
+        ".claude/rules/f2s-task.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-45759f7a1ccc",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Always-loaded rule of ~9-11k mostly Chinese characters (likely more tokens than the estimate); a large fixed cost every session.",
+      "evidence": [
+        ".claude/rules/f2s-topic-authoring.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-e7bcdf646ba3",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Always-loaded rule of ~9-11k mostly Chinese characters (likely more tokens than the estimate); a large fixed cost every session.",
+      "evidence": [
+        ".cursor/rules/f2s-flow2spec-unified-entry.mdc:3"
+      ]
+    },
+    {
+      "id": "context-bloat-file-8d480d8c6e8e",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Always-loaded rule of ~9-11k mostly Chinese characters (likely more tokens than the estimate); a large fixed cost every session.",
+      "evidence": [
+        ".cursor/rules/f2s-task.mdc:7"
+      ]
+    },
+    {
+      "id": "context-bloat-file-7c8c18e6c583",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "File is large (~8.5k chars), but the Cursor copy has alwaysApply false, so it loads only when requested for topic edits.",
+      "evidence": [
+        ".cursor/rules/f2s-topic-authoring.mdc:3"
+      ]
+    },
+    {
+      "id": "context-bloat-total",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The unscoped .claude/rules files alone total well over 40k mostly Chinese chars every session; counting AGENTS.md (Claude Code does not load it) inflates it, but the claim holds.",
+      "evidence": [
+        ".claude/rules/f2s-task.md:1",
+        ".claude/rules/f2s-flow2spec-unified-entry.md:1",
+        ".claude/rules/f2s-topic-authoring.md:1",
+        "AGENTS.md:3"
+      ]
+    },
+    {
+      "id": "cmd-validity-c42b4c6e20a5",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "This is a glob describing matcher shards, not a command; .Knowledge/matchers/ exists with many m-*.json files.",
+      "evidence": [
+        "AGENTS.md:39",
+        ".Knowledge/matchers/m-req-plan.json:1"
+      ]
+    },
+    {
+      "id": "cmd-validity-5ad345d42caf",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "This is a glob naming the Codex rule mirrors, not a command; .codex/topics/ holds the f2s-*.md files.",
+      "evidence": [
+        "AGENTS.md:66",
+        ".codex/topics/f2s-task.md:1"
+      ]
+    },
+    {
+      "id": "missing-context-57a2b147e686",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "No instruction file gives a secrets rule; keys appear only as user to-dos, while the repo publishes to npm and agents run git and shell commands.",
+      "evidence": [
+        ".claude/rules/f2s-task.md:123",
+        ".claude/rules/f2s-task.md:200",
+        "AGENTS.md:1"
+      ]
+    },
+    {
+      "id": "missing-context-fb9da861bdb8",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The packages are plain JavaScript (packages/core/lib/*.js, node scripts); TypeScript appears only in the Astro website, so TS-specific context is not what is missing.",
+      "evidence": [
+        "package.json:13",
+        "packages/core/lib/init.js:1",
+        "website/tsconfig.json:1"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The always-loaded Karpathy rule covers ask-when-unsure, scope control, code preservation, planning and verification; the scanner missed the Chinese text.",
+      "evidence": [
+        ".claude/rules/f2s-karpathy-guidelines.md:19",
+        ".claude/rules/f2s-karpathy-guidelines.md:38",
+        ".claude/rules/f2s-karpathy-guidelines.md:45",
+        ".claude/rules/f2s-karpathy-guidelines.md:56",
+        ".claude/rules/f2s-karpathy-guidelines.md:64"
+      ]
+    },
+    {
+      "id": "per-file-behavior-e142873fa36d",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Cursor already loads behavior guidance via the alwaysApply Karpathy rule, and this specialised rule is full of directives; per-file generic guidance is not needed.",
+      "evidence": [
+        ".cursor/rules/f2s-config-check.mdc:1",
+        ".cursor/rules/f2s-karpathy-guidelines.mdc:3"
+      ]
+    },
+    {
+      "id": "per-file-behavior-99254be8c90a",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Cursor already loads behavior guidance via the alwaysApply Karpathy rule, and this specialised rule is full of directives; per-file generic guidance is not needed.",
+      "evidence": [
+        ".cursor/rules/f2s-flow2spec-unified-entry.mdc:1",
+        ".cursor/rules/f2s-karpathy-guidelines.mdc:3"
+      ]
+    },
+    {
+      "id": "per-file-behavior-a2ce4d0c6a86",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Cursor already loads behavior guidance via the alwaysApply Karpathy rule, and this specialised rule is full of directives; per-file generic guidance is not needed.",
+      "evidence": [
+        ".cursor/rules/f2s-implement-tech-design.mdc:1",
+        ".cursor/rules/f2s-karpathy-guidelines.mdc:3"
+      ]
+    },
+    {
+      "id": "per-file-behavior-e06b9053f705",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Cursor already loads behavior guidance via the alwaysApply Karpathy rule, and this specialised rule is full of directives; per-file generic guidance is not needed.",
+      "evidence": [
+        ".cursor/rules/f2s-intent-routing.mdc:1",
+        ".cursor/rules/f2s-karpathy-guidelines.mdc:3"
+      ]
+    },
+    {
+      "id": "per-file-behavior-008bd7c4d1a6",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Cursor already loads behavior guidance via the alwaysApply Karpathy rule, and this specialised rule is full of directives; per-file generic guidance is not needed.",
+      "evidence": [
+        ".cursor/rules/f2s-kb-feedback-closing.mdc:1",
+        ".cursor/rules/f2s-karpathy-guidelines.mdc:3"
+      ]
+    },
+    {
+      "id": "per-file-behavior-4533de38d038",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Cursor already loads behavior guidance via the alwaysApply Karpathy rule, and this specialised rule is full of directives; per-file generic guidance is not needed.",
+      "evidence": [
+        ".cursor/rules/f2s-knowledge-preflight.mdc:1",
+        ".cursor/rules/f2s-karpathy-guidelines.mdc:3"
+      ]
+    },
+    {
+      "id": "per-file-behavior-24ae548c628d",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Cursor already loads behavior guidance via the alwaysApply Karpathy rule, and this specialised rule is full of directives; per-file generic guidance is not needed.",
+      "evidence": [
+        ".cursor/rules/f2s-stock-docs-vs-req-docs.mdc:1",
+        ".cursor/rules/f2s-karpathy-guidelines.mdc:3"
+      ]
+    },
+    {
+      "id": "per-file-behavior-261af7c69ce6",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Cursor already loads behavior guidance via the alwaysApply Karpathy rule, and this specialised rule is full of directives; per-file generic guidance is not needed.",
+      "evidence": [
+        ".cursor/rules/f2s-task.mdc:1",
+        ".cursor/rules/f2s-karpathy-guidelines.mdc:3"
+      ]
+    },
+    {
+      "id": "per-file-behavior-7188f31d62e3",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Cursor already loads behavior guidance via the alwaysApply Karpathy rule, and this specialised rule is full of directives; per-file generic guidance is not needed.",
+      "evidence": [
+        ".cursor/rules/f2s-topic-authoring.mdc:1",
+        ".cursor/rules/f2s-karpathy-guidelines.mdc:3"
+      ]
+    },
+    {
+      "id": "per-file-behavior-2b46a3206a27",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "This file is the behavior guide itself: clarify assumptions, simplicity, surgical changes and goal-driven verification.",
+      "evidence": [
+        ".cursor/rules/f2s-karpathy-guidelines.mdc:14",
+        ".cursor/rules/f2s-karpathy-guidelines.mdc:37",
+        ".cursor/rules/f2s-karpathy-guidelines.mdc:55"
+      ]
+    },
+    {
+      "id": "ci-align-b12cf14b5fc6",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "CI builds the Astro website and no instruction mentions it, so an agent editing website/ has no build check; peripheral to the core packages, so warning is high.",
+      "evidence": [
+        ".github/workflows/ci.yml:74",
+        ".github/workflows/deploy-pages.yml:45",
+        ".claude/rules/repo-dev-workflow-constraints.md:72"
+      ]
+    },
+    {
+      "id": "prompt-cache-large-table-5c677f555545",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "An 18-row intent-to-skill table sits in an always-loaded Claude rule; true and info-level, though a compact two-column map.",
+      "evidence": [
+        ".claude/rules/f2s-intent-routing.md:28"
+      ]
+    },
+    {
+      "id": "prompt-cache-large-table-8980e58553bc",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "An 18-row intent-to-skill table sits in an alwaysApply Cursor rule; true and info-level, though a compact two-column map.",
+      "evidence": [
+        ".cursor/rules/f2s-intent-routing.mdc:29"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-41f42f4ad0fb",
+      "bucket": "right",
+      "severityFit": "too_low",
+      "reason": "Stray timestamped copy of repo-dev-check reuses the skill name with an older description and steps, so the tool sees two same-named skills with diverging text.",
+      "evidence": [
+        ".codex/skills/repo-dev-check 19-45-10-880/SKILL.md:2",
+        ".codex/skills/repo-dev-check 19-45-10-880/SKILL.md:3",
+        ".codex/skills/repo-dev-check/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-name-dir-mismatch-af9c95946713",
+      "bucket": "right",
+      "severityFit": "too_low",
+      "reason": "Stray timestamped copy of repo-dev-check reuses the skill name with an older description and steps, so the tool sees two same-named skills with diverging text.",
+      "evidence": [
+        ".cursor/skills/repo-dev-check 19-45-15-720/SKILL.md:2",
+        ".cursor/skills/repo-dev-check 19-45-15-720/SKILL.md:3",
+        ".cursor/skills/repo-dev-check/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-88e0430ac4cf",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Byte-identical copies of one skill in per-tool dirs (.claude, .codex, .cursor); same skill, so no agent has to choose between competing triggers.",
+      "evidence": [
+        ".claude/skills/f2s-doc-arch/SKILL.md:3",
+        ".codex/skills/f2s-doc-arch/SKILL.md:3",
+        ".cursor/skills/f2s-doc-arch/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-4c42f0c7025a",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Byte-identical copies of one skill in per-tool dirs (.claude, .codex, .cursor); same skill, so no agent has to choose between competing triggers.",
+      "evidence": [
+        ".claude/skills/f2s-doc-final/SKILL.md:3",
+        ".codex/skills/f2s-doc-final/SKILL.md:3",
+        ".cursor/skills/f2s-doc-final/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-ec86621b4ec4",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Byte-identical copies of one skill in per-tool dirs (.claude, .codex, .cursor); same skill, so no agent has to choose between competing triggers.",
+      "evidence": [
+        ".claude/skills/f2s-doc-milestone/SKILL.md:3",
+        ".codex/skills/f2s-doc-milestone/SKILL.md:3",
+        ".cursor/skills/f2s-doc-milestone/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-0823f9923a4a",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Byte-identical copies of one skill in per-tool dirs (.claude, .codex, .cursor); same skill, so no agent has to choose between competing triggers.",
+      "evidence": [
+        ".claude/skills/f2s-doc-pdf/SKILL.md:3",
+        ".codex/skills/f2s-doc-pdf/SKILL.md:3",
+        ".cursor/skills/f2s-doc-pdf/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-c93bcb71f87a",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Byte-identical copies of one skill in per-tool dirs (.claude, .codex, .cursor); same skill, so no agent has to choose between competing triggers.",
+      "evidence": [
+        ".claude/skills/f2s-git-commit/SKILL.md:3",
+        ".codex/skills/f2s-git-commit/SKILL.md:3",
+        ".cursor/skills/f2s-git-commit/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-f2802d638504",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Byte-identical copies of one skill in per-tool dirs (.claude, .codex, .cursor); same skill, so no agent has to choose between competing triggers.",
+      "evidence": [
+        ".claude/skills/f2s-kb-add/SKILL.md:3",
+        ".codex/skills/f2s-kb-add/SKILL.md:3",
+        ".cursor/skills/f2s-kb-add/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-17f87ece7973",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Byte-identical copies of one skill in per-tool dirs (.claude, .codex, .cursor); same skill, so no agent has to choose between competing triggers.",
+      "evidence": [
+        ".claude/skills/f2s-kb-addRules/SKILL.md:3",
+        ".codex/skills/f2s-kb-addRules/SKILL.md:3",
+        ".cursor/skills/f2s-kb-addRules/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-f2b31a11973e",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Byte-identical copies of one skill in per-tool dirs (.claude, .codex, .cursor); same skill, so no agent has to choose between competing triggers.",
+      "evidence": [
+        ".claude/skills/f2s-kb-build/SKILL.md:3",
+        ".codex/skills/f2s-kb-build/SKILL.md:3",
+        ".cursor/skills/f2s-kb-build/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-dd6e944232d4",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Byte-identical copies of one skill in per-tool dirs (.claude, .codex, .cursor); same skill, so no agent has to choose between competing triggers.",
+      "evidence": [
+        ".claude/skills/f2s-kb-distill/SKILL.md:3",
+        ".codex/skills/f2s-kb-distill/SKILL.md:3",
+        ".cursor/skills/f2s-kb-distill/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-2e6773894944",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Byte-identical copies of one skill in per-tool dirs (.claude, .codex, .cursor); same skill, so no agent has to choose between competing triggers.",
+      "evidence": [
+        ".claude/skills/f2s-kb-feat/SKILL.md:3",
+        ".codex/skills/f2s-kb-feat/SKILL.md:3",
+        ".cursor/skills/f2s-kb-feat/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-35e7e207b75a",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Byte-identical copies of one skill in per-tool dirs (.claude, .codex, .cursor); same skill, so no agent has to choose between competing triggers.",
+      "evidence": [
+        ".claude/skills/f2s-kb-fix/SKILL.md:3",
+        ".codex/skills/f2s-kb-fix/SKILL.md:3",
+        ".cursor/skills/f2s-kb-fix/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-46d32ff90880",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Byte-identical copies of one skill in per-tool dirs (.claude, .codex, .cursor); same skill, so no agent has to choose between competing triggers.",
+      "evidence": [
+        ".claude/skills/f2s-kb-merge/SKILL.md:3",
+        ".codex/skills/f2s-kb-merge/SKILL.md:3",
+        ".cursor/skills/f2s-kb-merge/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-6c633d7d9c50",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Byte-identical copies of one skill in per-tool dirs (.claude, .codex, .cursor); same skill, so no agent has to choose between competing triggers.",
+      "evidence": [
+        ".claude/skills/f2s-kb-rm/SKILL.md:3",
+        ".codex/skills/f2s-kb-rm/SKILL.md:3",
+        ".cursor/skills/f2s-kb-rm/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-a4ff8e58b9c1",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Byte-identical copies of one skill in per-tool dirs (.claude, .codex, .cursor); same skill, so no agent has to choose between competing triggers.",
+      "evidence": [
+        ".claude/skills/f2s-kb-sync/SKILL.md:3",
+        ".codex/skills/f2s-kb-sync/SKILL.md:3",
+        ".cursor/skills/f2s-kb-sync/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-009de18447d3",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Byte-identical copies of one skill in per-tool dirs (.claude, .codex, .cursor); same skill, so no agent has to choose between competing triggers.",
+      "evidence": [
+        ".claude/skills/f2s-kb-upgrade/SKILL.md:3",
+        ".codex/skills/f2s-kb-upgrade/SKILL.md:3",
+        ".cursor/skills/f2s-kb-upgrade/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-f85a29f0028b",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Byte-identical copies of one skill in per-tool dirs (.claude, .codex, .cursor); same skill, so no agent has to choose between competing triggers.",
+      "evidence": [
+        ".claude/skills/f2s-req-clarify/SKILL.md:3",
+        ".codex/skills/f2s-req-clarify/SKILL.md:3",
+        ".cursor/skills/f2s-req-clarify/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-c2251f2f553c",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Byte-identical copies of one skill in per-tool dirs (.claude, .codex, .cursor); same skill, so no agent has to choose between competing triggers.",
+      "evidence": [
+        ".claude/skills/f2s-req-plan/SKILL.md:3",
+        ".codex/skills/f2s-req-plan/SKILL.md:3",
+        ".cursor/skills/f2s-req-plan/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-bb3c161dbd84",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Byte-identical copies of one skill in per-tool dirs (.claude, .codex, .cursor); same skill, so no agent has to choose between competing triggers.",
+      "evidence": [
+        ".claude/skills/f2s-req-tech/SKILL.md:3",
+        ".codex/skills/f2s-req-tech/SKILL.md:3",
+        ".cursor/skills/f2s-req-tech/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-ee09196defad",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Byte-identical copies of one skill in per-tool dirs (.claude, .codex, .cursor); same skill, so no agent has to choose between competing triggers.",
+      "evidence": [
+        ".claude/skills/repo-dev-check/SKILL.md:3",
+        ".codex/skills/repo-dev-check/SKILL.md:3",
+        ".cursor/skills/repo-dev-check 19-45-15-720/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unscanned-files-9c8a1263067f",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "html-ppt is a third-party skill (skills-lock source) shipping many JS/HTML files beyond the scan cap, so its loaded content was only partly checked.",
+      "evidence": [
+        "skills-lock.json:4",
+        ".claude/skills/html-ppt/SKILL.md:1",
+        ".claude/skills/html-ppt/assets/animations/fx-runtime.js:1"
+      ]
+    }
+  ]
+}

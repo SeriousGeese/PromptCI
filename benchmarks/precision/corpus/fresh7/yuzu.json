@@ -1,0 +1,347 @@
+{
+  "name": "yuzu",
+  "set": "fresh7",
+  "url": "https://github.com/DevNullLtd/Yuzu",
+  "commit": "5725059c3c922b321076a4cc9a5a9dddba106bc3",
+  "labels": [
+    {
+      "id": "duplicate-4ec409f72f3e",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "AGENTS.md and CLAUDE.md are deliberate twins sharing most sections, and they have already drifted (plugin count 49 vs 50).",
+      "evidence": [
+        "AGENTS.md:8",
+        "AGENTS.md:182",
+        "CLAUDE.md:167"
+      ]
+    },
+    {
+      "id": "duplicate-d9034c92b06f",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "\"Test\" covers how to run suites and the /test gate; \"Test conventions\" covers test-authoring rules; distinct topics, no overlap.",
+      "evidence": [
+        "AGENTS.md:159",
+        "AGENTS.md:245"
+      ]
+    },
+    {
+      "id": "duplicate-f454f27b547c",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "\"Test\" covers how to run suites and the /test gate; \"Test conventions\" covers test-authoring rules; distinct topics, no overlap.",
+      "evidence": [
+        "CLAUDE.md:144",
+        "CLAUDE.md:230"
+      ]
+    },
+    {
+      "id": "context-bloat-file-e954b6a1f61e",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "CLAUDE.md @-imports this ~34k-char routed-concerns table, so it loads into every Claude Code session.",
+      "evidence": [
+        "CLAUDE.md:93",
+        ".claude/routed-concerns-access-control.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-e3eeaebe7d6b",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "CLAUDE.md @-imports this ~23k-char routed-concerns table, so it loads into every Claude Code session.",
+      "evidence": [
+        "CLAUDE.md:94",
+        ".claude/routed-concerns-security-posture.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-988f197a5b84",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "CLAUDE.md @-imports this ~35k-char routed-concerns table, so it loads into every Claude Code session.",
+      "evidence": [
+        "CLAUDE.md:95",
+        ".claude/routed-concerns-software-estate.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-64fb69ea3d63",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "CLAUDE.md @-imports this ~39k-char routed-concerns table, so it loads into every Claude Code session.",
+      "evidence": [
+        "CLAUDE.md:92",
+        ".claude/routed-concerns.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "AGENTS.md is ~17.6k chars and by its own header loads into every session.",
+      "evidence": [
+        "AGENTS.md:1",
+        "AGENTS.md:5"
+      ]
+    },
+    {
+      "id": "context-bloat-file-2d5d10cfc503",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "CLAUDE.md is ~16.4k chars of always-loaded instructions, above the 8k warning threshold.",
+      "evidence": [
+        "CLAUDE.md:1",
+        "CLAUDE.md:5"
+      ]
+    },
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md is a human contributor doc that no instruction file imports; size is irrelevant to agent context.",
+      "evidence": [
+        "CONTRIBUTING.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-8ec9a00bfd09",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "README.md is a human-facing project doc that no instruction file imports; size is irrelevant to agent context.",
+      "evidence": [
+        "README.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-total",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "CLAUDE.md plus its four @-imported routed-concern tables total ~147k chars loaded on every Claude Code turn.",
+      "evidence": [
+        "CLAUDE.md:92",
+        "CLAUDE.md:95",
+        "CLAUDE.md:5"
+      ]
+    },
+    {
+      "id": "missing-context-ab871bb8d5f1",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Cited names are an OpenSSL type, a cipher env the code sets itself and a compose version default; none are setup env vars agents need listed.",
+      "evidence": [
+        "AGENTS.md:197",
+        "AGENTS.md:234"
+      ]
+    },
+    {
+      "id": "missing-context-edc230f2fe2e",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Yuzu is a C++23/Erlang/Python project with no .csproj/.sln; \"dotnet\" only appears in runtime-inventory test fixtures.",
+      "evidence": [
+        "AGENTS.md:15",
+        "tests/unit/test_runtimes_macos_dotnet_jvm.cpp:1"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "A verification loop is present: the /test skill is named the pre-commit/pre-push gate and /governance runs the gate pipeline.",
+      "evidence": [
+        "CLAUDE.md:156",
+        "CLAUDE.md:53"
+      ]
+    },
+    {
+      "id": "per-file-behavioral-gap-f26f14e8fa2b",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "README's \"Ask questions\" line describes a product feature (querying endpoints), not ask-when-unsure guidance.",
+      "evidence": [
+        "README.md:13"
+      ]
+    },
+    {
+      "id": "ci-align-93ba0ffa52ba",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The docs-site workflow runs the site diagram-linter self-test, which no instruction file mentions; narrow, only for site/docs changes.",
+      "evidence": [
+        ".github/workflows/docs-site.yml:58",
+        "AGENTS.md:159"
+      ]
+    },
+    {
+      "id": "ci-align-b12cf14b5fc6",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The docs-site workflow's npm build gate for site/ is never mentioned in instruction files; narrow, only for site/docs changes.",
+      "evidence": [
+        ".github/workflows/docs-site.yml:61",
+        "AGENTS.md:133"
+      ]
+    },
+    {
+      "id": "destructive-command-2589b84f6a02",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The rm -rf targets only the regenerable gateway/_build/test rebar3 output dir for test isolation; not a destructive risk.",
+      "evidence": [
+        ".claude/hookify.warn-rebar3-eunit-no-dir.local.md:28"
+      ]
+    },
+    {
+      "id": "security-pack-inspect-reports-first-13519c0ecbcd",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Matched text describes a plugin reading a container-runtime socket; it is not an instruction to read generated reports first.",
+      "evidence": [
+        ".claude/routed-concerns-security-posture.md:27"
+      ]
+    },
+    {
+      "id": "security-pack-inspect-reports-first-df9e4e6b31e4",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Matched text describes when a collation gate value is read in code; it is not an instruction to read generated reports first.",
+      "evidence": [
+        ".claude/routed-concerns.md:45"
+      ]
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Repo uses enrollment tokens and API tokens, but AGENTS.md (Codex) has no rule against printing or committing secrets.",
+      "evidence": [
+        "AGENTS.md:1",
+        ".claude/skills/test/SKILL.md:535"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-58a684d4b049",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "auth-and-authz SKILL.md is ~91k chars over 909 lines, far beyond the 5k-token/500-line guidance.",
+      "evidence": [
+        ".claude/skills/auth-and-authz/SKILL.md:5"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-5d8c4e6e9432",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "ci-cache SKILL.md is ~20.6k chars, just over the 5k-token guidance.",
+      "evidence": [
+        ".claude/skills/ci-cache/SKILL.md:5"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-0983ddb5d779",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "governance SKILL.md is ~136k chars over 2,100+ lines, far beyond the guidance.",
+      "evidence": [
+        ".claude/skills/governance/SKILL.md:5"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-2a384adbf474",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "ha SKILL.md is ~50k chars over ~590 lines, beyond the guidance.",
+      "evidence": [
+        ".claude/skills/ha/SKILL.md:5"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-8760dd90895c",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "release SKILL.md is ~86k chars over 527 lines, beyond the guidance.",
+      "evidence": [
+        ".claude/skills/release/SKILL.md:5"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-aec07794be91",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "test SKILL.md is ~77k chars over ~920 lines, beyond the guidance.",
+      "evidence": [
+        ".claude/skills/test/SKILL.md:5"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-b057dcb3e184",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Codex release SKILL.md is ~86k chars over 527 lines, beyond the guidance.",
+      "evidence": [
+        ".codex/skills/release/SKILL.md:5"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-4ffacfc92c9b",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The two copies live in .claude/skills and .codex/skills for different tools; no single agent sees both, so no trigger ambiguity.",
+      "evidence": [
+        ".claude/skills/auth-and-authz/SKILL.md:1",
+        ".codex/skills/auth-and-authz/SKILL.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-d09ba55160cd",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The two copies live in .claude/skills and .codex/skills for different tools; no single agent sees both, so no trigger ambiguity.",
+      "evidence": [
+        ".claude/skills/ci-cache/SKILL.md:1",
+        ".codex/skills/ci-cache/SKILL.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-bdbfd5a7f106",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The two copies live in .claude/skills and .codex/skills for different tools; no single agent sees both, so no trigger ambiguity.",
+      "evidence": [
+        ".claude/skills/gateway-eunit/SKILL.md:1",
+        ".codex/skills/gateway-eunit/SKILL.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-4c1834991038",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The two copies live in .claude/skills and .codex/skills for different tools; no single agent sees both, so no trigger ambiguity.",
+      "evidence": [
+        ".claude/skills/grill-me/SKILL.md:1",
+        ".codex/skills/grill-me/SKILL.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-c8378a405bd7",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The two copies live in .claude/skills and .codex/skills for different tools; no single agent sees both, so no trigger ambiguity.",
+      "evidence": [
+        ".claude/skills/release/SKILL.md:1",
+        ".codex/skills/release/SKILL.md:1"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-missing-script-4416a9c5f10c",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The OTA scripts are explicitly future work (stubs until PR3 lands) and perf-histograms.py is labelled a gitignored scratch tool.",
+      "evidence": [
+        ".claude/skills/test/SKILL.md:408",
+        ".claude/skills/test/SKILL.md:766"
+      ]
+    }
+  ]
+}

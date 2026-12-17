@@ -1,0 +1,58 @@
+{
+  "name": "sofa-registry",
+  "set": "fresh7",
+  "url": "https://github.com/sofastack/sofa-registry",
+  "commit": "7f694713c8663c3c2f6ea1e228cfde6661ebb344",
+  "labels": [
+    {
+      "id": "duplicate-1a3ff0ab26cb",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Testing (line 141) lists where tests live and JUnit 4; Testing Rules (line 198) is a table of test anti-patterns; different content, no overlap.",
+      "evidence": [
+        "AGENTS.md:141",
+        "AGENTS.md:198"
+      ]
+    },
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "AGENTS.md is about 8.8k chars, past the 8k threshold, but at ~2.2k tokens with tables and ASCII diagrams it is a modest load, not a warning-level problem.",
+      "evidence": [
+        "AGENTS.md:1",
+        "AGENTS.md:70"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "AGENTS.md has no rules on reporting failures, asking when unsure, reading before edits or planning; only a partial no-delete-compat-code rule at line 9.",
+      "evidence": [
+        "AGENTS.md:7",
+        "AGENTS.md:177"
+      ]
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "AGENTS.md does tell agents not to hardcode sensitive data, not to put passwords or keys in code, and not to log tokens or credentials.",
+      "evidence": [
+        "AGENTS.md:13",
+        "AGENTS.md:194",
+        "AGENTS.md:220"
+      ]
+    },
+    {
+      "id": "prompt-cache-volatile-timestamp-c16d5ea24d1d",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The Last updated date is the file's final line and changes only when the file is edited anyway, so it adds no extra prompt-cache invalidation.",
+      "evidence": [
+        "AGENTS.md:241"
+      ]
+    }
+  ]
+}

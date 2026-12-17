@@ -1,0 +1,231 @@
+{
+  "name": "dcomicreborn",
+  "set": "fresh7",
+  "url": "https://github.com/hanerx/DComicReborn",
+  "commit": "0f4501f3ee8e030f183a4de7dbd0e45ffee06fd1",
+  "labels": [
+    {
+      "id": "context-bloat-file-8ec9a00bfd09",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "README.md is a human-facing project doc that CLAUDE.md does not import; size does not affect agent context.",
+      "evidence": [
+        "README.md:1"
+      ]
+    },
+    {
+      "id": "missing-context-ab871bb8d5f1",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "The env vars are deployment and Windows build notes in the human README; the only instruction file, CLAUDE.md, names none.",
+      "evidence": [
+        "README.md:233",
+        "README.md:333"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "CLAUDE.md does state a verification loop and design-before-code rule (in Chinese), so \"7 of 7 not found\" is false.",
+      "evidence": [
+        "CLAUDE.md:8",
+        "CLAUDE.md:10"
+      ]
+    },
+    {
+      "id": "do-not-edit-30b4347fb805",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The header is a superpowers-zh installer marker scoped to its managed block, which is generated content, not a ban on editing the file.",
+      "evidence": [
+        "CLAUDE.md:1",
+        "CLAUDE.md:43"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-0a733b5ade14",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "chinese-git-workflow SKILL.md body is about 543 lines, over the 500-line guidance.",
+      "evidence": [
+        ".claude/skills/chinese-git-workflow/SKILL.md:5"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-d0bd8afb1b7a",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "writing-skills SKILL.md body is about 650 lines, over the 500-line guidance.",
+      "evidence": [
+        ".claude/skills/writing-skills/SKILL.md:5"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-4977a6d9c5e2",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Codex chinese-git-workflow SKILL.md body is about 543 lines, over the 500-line guidance.",
+      "evidence": [
+        ".codex/skills/chinese-git-workflow/SKILL.md:5"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-cbdf7d169465",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Codex writing-skills SKILL.md body is about 650 lines, over the 500-line guidance.",
+      "evidence": [
+        ".codex/skills/writing-skills/SKILL.md:5"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-535dfc587370",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The two copies sit in .claude/skills and .codex/skills for different tools; no single agent loads both, so no trigger ambiguity.",
+      "evidence": [
+        ".claude/skills/chinese-code-review/SKILL.md:3",
+        ".codex/skills/chinese-code-review/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-1d7082fa2f7c",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The two copies sit in .claude/skills and .codex/skills for different tools; no single agent loads both, so no trigger ambiguity.",
+      "evidence": [
+        ".claude/skills/chinese-commit-conventions/SKILL.md:3",
+        ".codex/skills/chinese-commit-conventions/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-2842882ba1fc",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The two copies sit in .claude/skills and .codex/skills for different tools; no single agent loads both, so no trigger ambiguity.",
+      "evidence": [
+        ".claude/skills/chinese-documentation/SKILL.md:3",
+        ".codex/skills/chinese-documentation/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-8c35d2fa26dd",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The two copies sit in .claude/skills and .codex/skills for different tools; no single agent loads both, so no trigger ambiguity.",
+      "evidence": [
+        ".claude/skills/chinese-git-workflow/SKILL.md:3",
+        ".codex/skills/chinese-git-workflow/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-5e75aa4a8a8c",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The two copies sit in .claude/skills and .codex/skills for different tools; no single agent loads both, so no trigger ambiguity.",
+      "evidence": [
+        ".claude/skills/dispatching-parallel-agents/SKILL.md:3",
+        ".codex/skills/dispatching-parallel-agents/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-7c432a5a1975",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "finishing-a-development-branch and verification-before-completion have clearly different descriptions; the rest are cross-tool copies.",
+      "evidence": [
+        ".claude/skills/finishing-a-development-branch/SKILL.md:3",
+        ".claude/skills/verification-before-completion/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-715d1cb5a4e4",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The two copies sit in .claude/skills and .codex/skills for different tools; no single agent loads both, so no trigger ambiguity.",
+      "evidence": [
+        ".claude/skills/mcp-builder/SKILL.md:3",
+        ".codex/skills/mcp-builder/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-2271c0aeb166",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "systematic-debugging and test-driven-development have different descriptions (debugging vs test-first); the rest are cross-tool copies.",
+      "evidence": [
+        ".claude/skills/systematic-debugging/SKILL.md:3",
+        ".claude/skills/test-driven-development/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-6e9c3e483784",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The two copies sit in .claude/skills and .codex/skills for different tools; no single agent loads both, so no trigger ambiguity.",
+      "evidence": [
+        ".claude/skills/using-git-worktrees/SKILL.md:3",
+        ".codex/skills/using-git-worktrees/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-a66aabd680e3",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The two copies sit in .claude/skills and .codex/skills for different tools; no single agent loads both, so no trigger ambiguity.",
+      "evidence": [
+        ".claude/skills/using-superpowers/SKILL.md:3",
+        ".codex/skills/using-superpowers/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-76d5cdb3029b",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The two copies sit in .claude/skills and .codex/skills for different tools; no single agent loads both, so no trigger ambiguity.",
+      "evidence": [
+        ".claude/skills/workflow-runner/SKILL.md:3",
+        ".codex/skills/workflow-runner/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-missing-script-37ae932ca09c",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The scripts appear inside an example Jenkinsfile for Chinese Git platforms; the skill does not tell the agent to run them.",
+      "evidence": [
+        ".claude/skills/chinese-git-workflow/SKILL.md:309",
+        ".claude/skills/chinese-git-workflow/SKILL.md:326"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-missing-script-0f5075f3eedb",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "dist/index.js is the build output of the MCP server the user would write, shown in an MCP Inspector example; not a bundled script.",
+      "evidence": [
+        ".claude/skills/mcp-builder/SKILL.md:155"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-missing-script-4e4f5166b8f5",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The scripts appear inside an example Jenkinsfile for Chinese Git platforms; the skill does not tell the agent to run them.",
+      "evidence": [
+        ".codex/skills/chinese-git-workflow/SKILL.md:309",
+        ".codex/skills/chinese-git-workflow/SKILL.md:326"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-missing-script-dd99e0492be9",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "dist/index.js is the build output of the MCP server the user would write, shown in an MCP Inspector example; not a bundled script.",
+      "evidence": [
+        ".codex/skills/mcp-builder/SKILL.md:155"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "name": "pure-borrow",
+  "set": "fresh7",
+  "url": "https://github.com/SoftwareFoundationGroupAtKyotoU/pure-borrow",
+  "commit": "dd92766d2e8153e95604b55a8d9989f9ccfc4c50",
+  "labels": [
+    {
+      "id": "context-bloat-file-37dd68363fc1",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "AGENTS.md is ~38.6k chars and CLAUDE.md is a symlink to it, so both Claude Code and Codex load it every session.",
+      "evidence": [
+        "AGENTS.md:1",
+        "CLAUDE.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-46172ce7aaea",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "AGENTS.md is 38,667 bytes and no repo Codex config raises project_doc_max_bytes, so Codex's 32 KiB default cuts off its conventions tail.",
+      "evidence": [
+        "AGENTS.md:299",
+        "AGENTS.md:330"
+      ]
+    },
+    {
+      "id": "context-bloat-total",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Claude Code loads CLAUDE.md, a symlink to the ~38.5k-char AGENTS.md, above the 30k always-loaded threshold.",
+      "evidence": [
+        "CLAUDE.md:1",
+        "AGENTS.md:1"
+      ]
+    },
+    {
+      "id": "missing-context-ab871bb8d5f1",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "OPTIONS_GHC and OPTIONS_HADDOCK are GHC pragmas and PURE_BORROW_SLOW_SCOPES is a cabal flag/CPP define, not environment variables.",
+      "evidence": [
+        "AGENTS.md:82",
+        "AGENTS.md:221",
+        "AGENTS.md:351"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "AGENTS.md mandates a verification loop (full cabal build all then cabal test before every commit), so \"7 of 7 not found\" is false.",
+      "evidence": [
+        "AGENTS.md:52",
+        "AGENTS.md:54"
+      ]
+    },
+    {
+      "id": "buried-critical-8612715b603d",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Most must-not and golden-rule lines sit in the lower half of the 365-line AGENTS.md (review and conventions sections); info style hint.",
+      "evidence": [
+        "AGENTS.md:191",
+        "AGENTS.md:304",
+        "AGENTS.md:321"
+      ]
+    }
+  ]
+}

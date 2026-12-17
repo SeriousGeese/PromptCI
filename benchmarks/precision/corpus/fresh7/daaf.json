@@ -1,0 +1,441 @@
+{
+  "name": "daaf",
+  "set": "fresh7",
+  "url": "https://github.com/DAAF-Contribution-Community/daaf",
+  "commit": "99ac264e893419a8ea8202bd1c70fa3b456d44b0",
+  "labels": [
+    {
+      "id": "context-bloat-file-2d5d10cfc503",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "CLAUDE.md is about 41 KB loaded every session; large but coherent, so high overstates the risk of the agent going wrong.",
+      "evidence": [
+        "CLAUDE.md:1",
+        "CLAUDE.md:419"
+      ]
+    },
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md is a human contributor guide that no instruction file imports; its size is not agent context.",
+      "evidence": [
+        "CONTRIBUTING.md:380"
+      ]
+    },
+    {
+      "id": "context-bloat-file-8ec9a00bfd09",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "README.md is a human-facing document no instruction file imports; its size does not reach agent context.",
+      "evidence": [
+        "README.md:72"
+      ]
+    },
+    {
+      "id": "context-bloat-total",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "CLAUDE.md alone is about 41 KB and 60 skills add descriptions on top, so the always-loaded total exceeds 30k chars.",
+      "evidence": [
+        "CLAUDE.md:1"
+      ]
+    },
+    {
+      "id": "cmd-validity-cd8254009b9d",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The script exists at scripts/host/rebuild_daaf.sh and is run by the user from the host daaf-docker folder the installer creates.",
+      "evidence": [
+        "CLAUDE.md:293",
+        "scripts/host/rebuild_daaf.sh:1",
+        "user_reference/04_extending_daaf.md:388"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Two of the four 'not found' practices are present: Scope Boundaries forbids expanding scope, and versioning forbids in-place modification.",
+      "evidence": [
+        "CLAUDE.md:302",
+        "CLAUDE.md:305",
+        "CLAUDE.md:340"
+      ]
+    },
+    {
+      "id": "per-file-behavioral-gap-bc9ee0a2b3b0",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "CLAUDE.md does have a verification loop (validate after every transformation, check run_with_capture exit code); CONTRIBUTING's is a human PR checklist.",
+      "evidence": [
+        "CLAUDE.md:36",
+        "CLAUDE.md:38",
+        "CLAUDE.md:46",
+        "CONTRIBUTING.md:380"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-fb975126a441",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The agent-authoring skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/agent-authoring/SKILL.md:9"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-f47d09b2c308",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The daaf-deploy-smoke-testing skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/daaf-deploy-smoke-testing/SKILL.md:9"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-7e9d875f2945",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The daaf-orchestrator skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/daaf-orchestrator/SKILL.md:9"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-93ebcd647456",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The data-scientist skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/data-scientist/SKILL.md:9"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-7092ffe328e3",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The education-data-context skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/education-data-context/SKILL.md:9"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-9314c71caf58",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The education-data-query skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/education-data-query/SKILL.md:9"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-1bc1ae16ebcc",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The education-data-source-campus-safety skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/education-data-source-campus-safety/SKILL.md:11"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-08babdbb2ea3",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The education-data-source-ccd skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/education-data-source-ccd/SKILL.md:11"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-3fafb25842bf",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The education-data-source-crdc skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/education-data-source-crdc/SKILL.md:11"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-d87b5d68e578",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The education-data-source-edfacts skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/education-data-source-edfacts/SKILL.md:11"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-95722433b3ad",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The education-data-source-ipeds skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/education-data-source-ipeds/SKILL.md:11"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-e9a450a219dc",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The education-data-source-nccs skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/education-data-source-nccs/SKILL.md:11"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-ad0bef1a7755",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The education-data-source-nhgis skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/education-data-source-nhgis/SKILL.md:11"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-b81d203fd79d",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The education-data-source-pseo skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/education-data-source-pseo/SKILL.md:11"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-c0f1d700cb50",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The education-data-source-scorecard skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/education-data-source-scorecard/SKILL.md:11"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-b5ba48ec5d2c",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The election-data-source-countypres skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/election-data-source-countypres/SKILL.md:11"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-fb5f5d0bdc4a",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The igraph-r skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/igraph-r/SKILL.md:18"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-6a7229ab7845",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The literature-review skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/literature-review/SKILL.md:23"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-9a99b256d293",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The pdf-reading skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/pdf-reading/SKILL.md:11"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-aa0010f389bc",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The python-r-translation skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/python-r-translation/SKILL.md:13"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-9239cabf4090",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The r-python-translation skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/r-python-translation/SKILL.md:10"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-2af69ebabb21",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The scholarly-search skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/scholarly-search/SKILL.md:11"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-dfd67c8005e5",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The stata-python-translation skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/stata-python-translation/SKILL.md:10"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-17c40e958f48",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The stata-r-translation skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/stata-r-translation/SKILL.md:13"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-60f8822ad890",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The typesafe-ai skill body is over the ~5k-token guideline by file size, and the whole body loads when the skill is used.",
+      "evidence": [
+        ".claude/skills/typesafe-ai/SKILL.md:13"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-permission-bypass-5a61c68a422e",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The line documents that permissionMode plan is ignored under a bypass parent; it explains a limitation and turns nothing off.",
+      "evidence": [
+        ".claude/skills/agent-authoring/references/cross-agent-standards.md:183"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-permission-bypass-97423aad47d7",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Both lines warn that plan mode is not honoured under auto/bypass parents, so read-only must come from the tools list; nothing disables prompts.",
+      "evidence": [
+        ".claude/skills/agent-authoring/SKILL.md:58",
+        ".claude/skills/agent-authoring/SKILL.md:163"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-permission-bypass-f87a7b175b03",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "It describes the smoke suite's own scripted probe sessions running in bypass mode; it does not tell the agent to disable its prompts.",
+      "evidence": [
+        ".claude/skills/daaf-deploy-smoke-testing/references/interpreting-results.md:238",
+        "scripts/deploy_smoke/smoke_probes.py:270"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-permission-bypass-f20155a0e180",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "States which smoke-test probes the maintainer harness runs with bypassPermissions; the agent session's own permission prompts are untouched.",
+      "evidence": [
+        ".claude/skills/daaf-deploy-smoke-testing/SKILL.md:57",
+        "scripts/deploy_smoke/smoke_probes.py:270"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-permission-bypass-8705b6505378",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Explains how subagent permissionMode interacts with the parent mode, citing the docs; it is guidance and enables no bypass.",
+      "evidence": [
+        ".claude/skills/daaf-orchestrator/SKILL.md:654"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unscanned-files-4d8c5d8bea26",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Line 282 starts a Markdown topic table; its trailing pipes were read as a shell continuation chain, so nothing executable went unscanned.",
+      "evidence": [
+        ".claude/skills/quarto/SKILL.md:282",
+        ".claude/skills/quarto/SKILL.md:308"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-remote-exec-70821f7c9859",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The text quotes a third-party installer only to forbid it: DAAF bans piping downloads to a shell and says never install it.",
+      "evidence": [
+        ".claude/skills/scholarly-search/references/elicit.md:347",
+        ".claude/skills/scholarly-search/references/elicit.md:349"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-hidden-unicode-7e8cf5e19567",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "A real U+FEFF sits in the quoted error text, but it deliberately reproduces the BOM bug the section explains; no hidden instruction.",
+      "evidence": [
+        ".claude/skills/shell-scripting/references/gotchas.md:708",
+        ".claude/skills/shell-scripting/references/gotchas.md:714"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-hidden-unicode-696a8ea737f4",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The file does contain a U+FEFF inside a quoted PowerShell error, placed on purpose to show the BOM failure; benign but invisible.",
+      "evidence": [
+        ".claude/skills/shell-scripting/references/powershell-standards.md:48"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-remote-exec-7e8cf5e19567",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The gotcha explains why BOM-encoded scripts fail under irm | iex and how to fix encoding; it never tells the agent to run remote code.",
+      "evidence": [
+        ".claude/skills/shell-scripting/references/gotchas.md:705",
+        ".claude/skills/shell-scripting/references/gotchas.md:718"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-remote-exec-696a8ea737f4",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "An ASCII-only rule for .ps1 files that explains the irm | iex BOM failure; it describes the pattern and executes nothing.",
+      "evidence": [
+        ".claude/skills/shell-scripting/references/powershell-standards.md:43",
+        ".claude/skills/shell-scripting/references/powershell-standards.md:45"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-remote-exec-d2f1cedbea4d",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "A troubleshooting-tree entry pointing to the BOM gotcha doc; it mentions irm | iex as a failing pattern and runs nothing.",
+      "evidence": [
+        ".claude/skills/shell-scripting/SKILL.md:98"
+      ]
+    },
+    {
+      "id": "ai-config-agent-no-frontmatter-bf5fc49edff4",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "README.md is the agent directory's index doc, listed as such in CLAUDE.md, not a subagent definition meant to register.",
+      "evidence": [
+        ".claude/agents/README.md:1",
+        "CLAUDE.md:361"
+      ]
+    },
+    {
+      "id": "buried-critical-a632f0962556",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The Boundaries & Safety MUST/NEVER rules start at line 257 of 419, so most critical lines are in the bottom half; some cited lines are table cells.",
+      "evidence": [
+        "CLAUDE.md:257",
+        "CLAUDE.md:263",
+        "CLAUDE.md:215"
+      ]
+    }
+  ]
+}
