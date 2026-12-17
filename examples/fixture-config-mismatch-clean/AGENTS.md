@@ -8,6 +8,8 @@ sentence below either agrees with them or is a case the config-mismatch checks m
 - Use 2-space indentation.
 - Prettier handles formatting; do not adjust quotes by hand.
 - Use double quotes in JSON files.
+- Use backticks, not double quotes, for strings with interpolation.
+- Use 4-space indentation in `*.py` files.
 - Omit semicolons.
 
 ## Imports
@@ -19,11 +21,12 @@ sentence below either agrees with them or is a case the config-mismatch checks m
 
 ## Running locally
 
-- Run `pnpm dev`; the dev server runs on port 3000.
+- The dev server runs on port 3000.
 - Postgres runs on port 5432.
-- Set the `DATABASE_URL` environment variable before you start it.
+- Requests to `/api` are proxied by the dev server to port 4000.
 
 ## Verification
 
 - Run `pnpm test` before you finish. CI fails if line coverage drops below 80%.
 - Aim for 95% coverage on new code.
+- Type coverage must be at least 95%.

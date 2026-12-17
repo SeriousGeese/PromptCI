@@ -410,17 +410,6 @@
             }
           ]
         },
-        "config-mismatch-env-var": {
-          "description": "An environment variable the repository never uses, a letter or two from a documented name. Default severity: warning.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
-            {
-              "$ref": "#/$defs/checkSeverity"
-            }
-          ]
-        },
         "dep-staleness-deprecated": {
           "description": "Instructions recommend an end-of-life package. Default severity: set per finding.",
           "anyOf": [

@@ -248,7 +248,6 @@ const ENTRIES: readonly RuleEntry[] = [
   configMismatchRule('dev-port', 'A stated dev-server port disagrees with the `--port` of the script that starts it'),
   configMismatchRule('coverage', 'A stated coverage gate disagrees with the configured coverage threshold'),
   configMismatchRule('import-alias', 'Instructions name an import alias no config in the repository defines'),
-  configMismatchRule('env-var', 'An environment variable the repository never uses, a letter or two from a documented name'),
   // dependency-staleness
   { id: 'dep-staleness-deprecated', idForm: 'hashed', detectors: ['dependency-staleness'], categories: ['stale_instruction'], defaultSeverity: 'varies', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Instructions recommend an end-of-life package' },
   { id: 'dep-staleness-missing-package', idForm: 'hashed', detectors: ['dependency-staleness'], categories: ['stale_instruction'], defaultSeverity: 'varies', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Instructions name a package no `package.json` declares' },

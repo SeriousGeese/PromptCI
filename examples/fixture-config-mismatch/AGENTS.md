@@ -7,13 +7,13 @@ sets differently, so every config-mismatch check reports once here.
 
 - Use 4-space indentation.
 - Use double quotes for strings.
-- Always use semicolons.
+- Always end statements with semicolons.
 - Import shared code through the `~/` alias.
 
 ## Running locally
 
-- Run `pnpm dev`; the dev server runs on port 4000.
-- Set the `DATABSE_URL` environment variable before you start it.
+- Run `pnpm install` once.
+- The dev server runs on port 4000.
 
 ## Verification
 

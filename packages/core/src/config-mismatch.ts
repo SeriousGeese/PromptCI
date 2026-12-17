@@ -12,22 +12,22 @@
  *    `coverage.thresholds` or a coverage.py `fail_under`.
  *  - `config-mismatch-import-alias`: an import alias that no tsconfig `paths`, bundler config or
  *    package.json `imports` in the repository defines, while the nearest tsconfig defines others.
- *  - `config-mismatch-env-var`: a variable name that appears nowhere in the repository while one
- *    name of the `.env.example` beside it differs from it by a letter or two.
  *
- * Quiet comes first. The instruction side is read through the sentence-role layer: a rule or a
- * stated fact, never an example, a question, a heading, a table cell, a quotation, a condition, a
- * hedge ("may", "usually"), history ("used to"), or a goal for new code. The config side is read
- * only where it is a static literal: JSON, YAML key-value pairs, TOML, INI, EditorConfig, and an
- * object literal in a JS or TS config. Nothing is reported when the config is computed, extends a
- * package, sets the value per glob in a way that could cover the files meant, or when two configs
- * disagree with each other. A rule about one language is held only against that language's setting
- * (and these settings are read for JavaScript and TypeScript only), and a nested instruction file
- * is held against the configs that govern its own directory.
+ * Quiet comes first. A sentence states a formatting setting, a port or a coverage gate only when
+ * the whole sentence is one of a few plain shapes ("Use 4-space indentation.", "The dev server runs
+ * on port 4000.", "Coverage must be at least 90%."), optionally narrowed to JavaScript or
+ * TypeScript. Anything else in the sentence (a file type, a path, a package, another service, a
+ * qualifier such as "for test names") leaves it unread. The sentence-role layer drops examples,
+ * questions, quotations, conditions and headings first. The config side is read only where it is a
+ * static literal: JSON, flat YAML, TOML, INI, EditorConfig, and an object literal in a JS or TS
+ * config. Nothing is reported when the config is computed, extends a package, sets the value per
+ * glob in a way that could cover the files meant, or when two configs disagree with each other.
+ * A style rule is held against the JS settings only when it names JS or TS, or when nothing around
+ * it names another language and the files it covers are JS and TS only.
  *
  * Findings say "may not match", quote both sides with file and line, and are unscored hints.
- * Deterministic and offline: no clock, no network; every walk is bounded and a walk that could not
- * see the whole tree makes the checks that need it say nothing.
+ * Deterministic and offline: no clock, no network; the one walk is bounded, and a walk that could
+ * not see the whole tree makes the checks say nothing.
  */
 
 import * as crypto from 'node:crypto';
@@ -37,7 +37,7 @@ import type { RepoContext } from './repo-context.js';
 import type { InstructionFile, PromptCiIssue } from './types.js';
 import type { RepoTree } from './repo-tree.js';
 import { treeFor } from './repo-tree.js';
-import { SUFFIX_SEARCH_IGNORED_DIRS, walk } from './dead-references.js';
+import { walk } from './dead-references.js';
 import { parseJsonc } from './dependency-staleness.js';
 import { parseTomlSubset, tomlTable } from './repo-map-formats.js';
 import type { TomlValue } from './repo-map-formats.js';
@@ -49,7 +49,7 @@ import { lineStableFingerprints } from './baseline.js';
 import { UNSCORED_TAG } from './health-score.js';
 
 /** The settings, in the order they were built (#610). */
-export const CONFIG_MISMATCH_SETTINGS = ['indent', 'quotes', 'semicolons', 'dev-port', 'coverage', 'import-alias', 'env-var'] as const;
+export const CONFIG_MISMATCH_SETTINGS = ['indent', 'quotes', 'semicolons', 'dev-port', 'coverage', 'import-alias'] as const;
 export type ConfigSetting = (typeof CONFIG_MISMATCH_SETTINGS)[number];
 
 /** Statement lines and config lines shown per finding. */
@@ -60,22 +60,8 @@ const ANALYSED_CHARS = 600;
 const MAX_CONFIG_BYTES = 256 * 1024;
 /** A JS object literal nested deeper than this is not read. */
 const MAX_LITERAL_DEPTH = 24;
-/** Files read when proving a variable name appears nowhere in the repository; past it, nothing is reported. */
-const MAX_ENV_SEARCH_FILES = 20_000;
-/** Bytes read in all when proving a variable name appears nowhere; past it, nothing is reported. */
-const MAX_ENV_SEARCH_BYTES = 64 * 1024 * 1024;
-/** How far a documented variable name may be from the stated one, in single-letter edits, to be its counterpart. */
-const ENV_NEAR_MISS_EDITS = 2;
 /** EditorConfig sections matched against file names; a file with more is not read. */
 const MAX_EDITOR_SECTIONS = 100;
-/** Distinct undocumented variable names compared with the documented ones per scan; past it, nothing is reported. */
-const MAX_ENV_NAMES_COMPARED = 50;
-/** Distinct variable names searched for across the repository per scan; past it, nothing is reported. */
-const MAX_ENV_NAMES_SEARCHED = 5;
-/** Below this length a documented name is a counterpart only one edit away. */
-const ENV_SHORT_NAME = 12;
-/** Documented variable names compared with a stated one; past it, nothing is reported. */
-const MAX_DOCUMENTED_NAMES = 1000;
 
 // ── Small helpers ─────────────────────────────────────────────────────────────
 
@@ -96,9 +82,9 @@ function ancestors(dir: string): string[] {
   return out;
 }
 
-/** The 1-based line of the first match of `re` in `text`, or 1. */
+/** The 1-based line of the first match of `re` in `text` outside JS-style comments, or 1. */
 function lineOf(text: string, re: RegExp): number {
-  const m = re.exec(text);
+  const m = re.exec(blankComments(text));
   if (!m) return 1;
   let line = 1;
   for (let i = 0; i < m.index; i++) if (text.charCodeAt(i) === 10) line++;
@@ -117,28 +103,31 @@ const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** Config and manifest file names the checks read or that change what they may say. */
 const INDEX_PATTERNS = [
-  '**/.prettierrc', '**/.prettierrc.*', '**/prettier.config.*', '**/package.json', '**/.editorconfig',
-  '**/biome.json', '**/biome.jsonc', '**/dprint.json', '**/.dprint.json', '**/dprint.jsonc', '**/.dprint.jsonc',
-  '**/deno.json', '**/deno.jsonc', '**/.eslintrc', '**/.eslintrc.*', '**/eslint.config.*',
-  '**/tsconfig*.json', '**/jsconfig*.json',
-  '**/vite.config.*', '**/vitest.config.*', '**/vitest.workspace.*', '**/jest.config.*', '**/webpack.config.*',
-  '**/rollup.config.*', '**/next.config.*', '**/nuxt.config.*', '**/.nuxtrc', '**/svelte.config.*', '**/astro.config.*',
-  '**/babel.config.*', '**/.babelrc', '**/.babelrc.*', '**/.swcrc', '**/metro.config.*', '**/rspack.config.*',
-  '**/rsbuild.config.*', '**/tsup.config.*', '**/vue.config.*', '**/quasar.config.*', '**/angular.json',
-  '**/remix.config.*', '**/react-router.config.*', '**/craco.config.*', '**/esbuild.config.*', '**/farm.config.*',
-  '**/.coveragerc', '**/.coveragerc.toml', '**/setup.cfg', '**/tox.ini', '**/pyproject.toml', '**/.nycrc', '**/.nycrc.*',
-  '**/.c8rc', '**/.c8rc.*', '**/Makefile', '**/noxfile.py', '**/karma.conf.*',
-  '**/codecov.yml', '**/codecov.yaml', '**/.codecov.yml', '**/.codecov.yaml', '**/sonar-project.properties', '**/.coveralls.yml',
-  '**/.env.example', '**/.env.sample', '**/.env.template', '**/.env.dist', '**/example.env', '**/env.example',
-  '**/.env.*.example', '**/.env.example.*',
-  '**/setup.py', '**/Cargo.toml', '**/go.mod', '**/Gemfile', '**/composer.json', '**/pom.xml', '**/build.gradle',
-  '**/build.gradle.kts', '**/Package.swift', '**/mix.exs', '**/CMakeLists.txt', '**/*.csproj', '**/*.fsproj', '**/*.sln',
+  '.prettierrc', '.prettierrc.*', 'prettier.config.*', 'package.json', '.editorconfig',
+  'biome.json', 'biome.jsonc', 'dprint.json', '.dprint.json', 'dprint.jsonc', '.dprint.jsonc',
+  'deno.json', 'deno.jsonc', '.eslintrc', '.eslintrc.*', 'eslint.config.*',
+  'tsconfig*.json', 'jsconfig*.json',
+  'vite.config.*', 'vitest.config.*', 'vitest.workspace.*', 'jest.config.*', 'webpack.config.*',
+  'rollup.config.*', 'next.config.*', 'nuxt.config.*', '.nuxtrc', 'svelte.config.*', 'astro.config.*',
+  'babel.config.*', '.babelrc', '.babelrc.*', '.swcrc', 'metro.config.*', 'rspack.config.*',
+  'rsbuild.config.*', 'tsup.config.*', 'vue.config.*', 'quasar.config.*', 'angular.json',
+  'remix.config.*', 'react-router.config.*', 'craco.config.*', 'esbuild.config.*', 'farm.config.*',
+  '.coveragerc', '.coveragerc.toml', 'setup.cfg', 'tox.ini', 'pyproject.toml', '.nycrc', '.nycrc.*',
+  '.c8rc', '.c8rc.*', 'Makefile', 'noxfile.py', 'karma.conf.*',
+  'codecov.yml', 'codecov.yaml', '.codecov.yml', '.codecov.yaml', 'sonar-project.properties', '.coveralls.yml',
+  'setup.py', 'Cargo.toml', 'go.mod', 'Gemfile', 'composer.json', 'pom.xml', 'build.gradle',
+  'build.gradle.kts', 'Package.swift', 'mix.exs', 'CMakeLists.txt', '*.csproj', '*.fsproj', '*.sln',
 ];
+const INDEX_NAMES = new Set(INDEX_PATTERNS.filter((p) => !p.includes('*')));
+const INDEX_GLOBS = INDEX_PATTERNS.filter((p) => p.includes('*')).map((p) => micromatch.matcher(p, { dot: true }));
+const isIndexed = (name: string): boolean => INDEX_NAMES.has(name) || INDEX_GLOBS.some((m) => m(name));
 
 type ConfigIndex = {
-  /** Repo-relative POSIX paths, sorted. */
+  /** Every file the walk listed, repo-relative POSIX paths, sorted. */
+  all: readonly string[];
+  /** The config and manifest files among them. */
   files: readonly string[];
-  /** By directory (`.` = root): the names found there. */
+  /** By directory (`.` = root): the config names found there. */
   byDir: ReadonlyMap<string, ReadonlySet<string>>;
   /** False when a directory could not be listed: a file may sit where the walk never looked. */
   complete: boolean;
@@ -146,26 +135,13 @@ type ConfigIndex = {
 
 const indexCache = new WeakMap<RepoTree, ConfigIndex>();
 
-let indexMatcher: ((name: string) => boolean) | undefined;
-
-/** Whether a file name is one of {@link INDEX_PATTERNS}, matched on the name alone. */
-function indexNameMatcher(): (name: string) => boolean {
-  if (!indexMatcher) {
-    const exact = new Set(INDEX_PATTERNS.filter((p) => !/[*?[{]/.test(p.slice(3))).map((p) => p.slice(3)));
-    const globs = INDEX_PATTERNS.filter((p) => /[*?[{]/.test(p.slice(3))).map((p) => micromatch.matcher(p.slice(3), { dot: true }));
-    indexMatcher = (name) => exact.has(name) || globs.some((m) => m(name));
-  }
-  return indexMatcher;
-}
-
+/** One walk of the whole tree (dependency, VCS and output trees left out), indexed by config name. */
 function configIndex(tree: RepoTree): ConfigIndex {
   const known = indexCache.get(tree);
   if (known) return known;
-  // One listing of the whole tree, shared with the checks that need every file, filtered by name:
-  // far cheaper than a walk that matches every entry against each pattern.
-  const found = fullListing(tree);
-  const isIndexed = indexNameMatcher();
-  const files = found.entries.filter((e) => isIndexed(path.posix.basename(e)));
+  const found = walk(tree, ['**/*'], true);
+  const all = found.entries.map((e) => e.replace(/\\/g, '/')).sort();
+  const files = all.filter((e) => isIndexed(path.posix.basename(e)));
   const byDir = new Map<string, Set<string>>();
   for (const f of files) {
     const dir = posixDir(f);
@@ -173,7 +149,7 @@ function configIndex(tree: RepoTree): ConfigIndex {
     if (!set) byDir.set(dir, (set = new Set()));
     set.add(path.posix.basename(f));
   }
-  const index = { files, byDir, complete: found.complete && !repoMapOf(tree).unlisted };
+  const index = { all, files, byDir, complete: found.complete && !repoMapOf(tree).unlisted };
   indexCache.set(tree, index);
   return index;
 }
@@ -202,7 +178,8 @@ function memo<T>(tree: RepoTree, key: string, make: () => T): T {
 function readRel(tree: RepoTree, rel: string): Read {
   return memo(tree, `read:${rel}`, (): Read => {
     const r = tree.readText(path.join(tree.root, ...rel.split('/')), { maxBytes: MAX_CONFIG_BYTES });
-    if (r.state === 'found') return { state: 'found', text: r.content };
+    // A byte-order mark is not part of the config.
+    if (r.state === 'found') return { state: 'found', text: r.content.replace(/^\uFEFF/, '') };
     return r.state === 'missing' ? { state: 'missing' } : { state: 'unknown' };
   });
 }
@@ -217,7 +194,8 @@ function blankComments(text: string): string {
     const c = text[i]!;
     if (c === '"' || c === "'" || c === '`') {
       i++;
-      while (i < text.length && text[i] !== c) i += text[i] === '\\' ? 2 : 1;
+      // A quote or apostrophe left open ends at the line's end, so it cannot hide a later comment.
+      while (i < text.length && text[i] !== c && (c === '`' || text[i] !== '\n')) i += text[i] === '\\' ? 2 : 1;
       i++;
     } else if (c === '/' && text[i + 1] === '/') {
       while (i < text.length && text[i] !== '\n') out[i++] = ' ';
@@ -279,10 +257,8 @@ function readLiteral(text: string, start: number): { value: LiteralOrComputed; e
             i++;
             const v = value(depth + 1);
             if (v === undefined) return undefined;
-            if (v === COMPUTED) {
-              computed = true;
-              Object.defineProperty(obj, key, { value: COMPUTED as unknown as Literal, enumerable: true, configurable: true, writable: true });
-            } else Object.defineProperty(obj, key, { value: v, enumerable: true, configurable: true, writable: true });
+            if (v === COMPUTED) computed = true;
+            Object.defineProperty(obj, key, { value: v, enumerable: true, configurable: true, writable: true });
           }
         }
         space();
@@ -316,11 +292,7 @@ function readLiteral(text: string, start: number): { value: LiteralOrComputed; e
       }
       return arr as Literal[];
     }
-    if (c === '"' || c === "'" || c === '`') {
-      const s = readString();
-      if (s === undefined) return undefined;
-      return s;
-    }
+    if (c === '"' || c === "'" || c === '`') return readString();
     const num = /^-?\d+(?:\.\d+)?(?![\w.])/.exec(text.slice(i, i + 32));
     if (num) {
       i += num[0].length;
@@ -333,7 +305,7 @@ function readLiteral(text: string, start: number): { value: LiteralOrComputed; e
     }
     return skipExpression(depth) === undefined ? undefined : COMPUTED;
   };
-  const readString = (): string | typeof COMPUTED | undefined => {
+  const readString = (): string | undefined => {
     const q = text[i]!;
     let out = '';
     i++;
@@ -354,10 +326,7 @@ function readLiteral(text: string, start: number): { value: LiteralOrComputed; e
   };
   const readKey = (): string | undefined => {
     const c = text[i];
-    if (c === '"' || c === "'") {
-      const s = readString();
-      return typeof s === 'string' ? s : undefined;
-    }
+    if (c === '"' || c === "'") return readString();
     const m = /^[A-Za-z_$][\w$]*|^\d+/.exec(text.slice(i, i + 128));
     if (!m) return undefined;
     i += m[0].length;
@@ -438,19 +407,15 @@ type Statement = {
   text: string;
   /** The text with code spans and quotations blanked, for prose matching. */
   prose: string;
-  /** Headings over the sentence and the file's front matter, for language scope. */
+  /** The sentence as one line, list marker, emphasis and final stop removed: what the shapes match. */
+  plain: string;
+  /** Headings over the sentence, the lines that introduce its list, and the file's front matter. */
   scopeText: string;
   /** The instruction file's directory (repo-relative; `.` for root and tool directories). */
   dir: string;
   line: number;
-  /**
-   * The sentence says what a gate does ("CI fails if coverage drops below 80%"). Only the coverage
-   * check reads such a sentence: for the others, "Lint fails if you indent with tabs" states the
-   * opposite of what it names.
-   */
+  /** The sentence says what a gate does ("CI fails if coverage drops below 80%"); only coverage reads it. */
   gateCondition: boolean;
-  /** The rule says when to act ("before you start it"). Only the env-var check reads such a rule. */
-  timed: boolean;
 };
 
 /**
@@ -472,12 +437,51 @@ function conditionKind(prose: string): 'none' | 'gate' | 'other' {
 
 /** History, hedges and goals: a sentence with one of these states no setting. */
 const NOT_A_SETTING_RE =
-  /\b(?:may|might|could|can|cannot|can't|usually|typically|generally|normally|often|sometimes|occasionally|optionally|perhaps|maybe|consider|e\.g|for\s+example|for\s+instance|such\s+as|used\s+to|previously|formerly|originally|no\s+longer|anymore|was|were|had|until|migrat\w*|legacy|deprecated|old|aim|aims|aiming|goal|goals|target|targets|targeting|strive|ideally|try|tries|trying|wish|hope|plan|planned|planning|todo|eventually|new\s+code|new\s+modules?|new\s+files?|new\s+features?|new\s+tests?|changed\s+code|code\s+you\s+(?:add|write|change))\b/i;
+  /\b(?:may|might|could|can|cannot|can't|usually|typically|generally|normally|often|sometimes|optionally|perhaps|maybe|consider|e\.g|for\s+example|for\s+instance|such\s+as|used\s+to|previously|formerly|originally|no\s+longer|anymore|was|were|had|until|migrat\w*|legacy|deprecated|old|aim|aims|goal|goals|target|targets|strive|ideally|try|trying|wish|hope|plan|planned|todo|eventually|new\s+code|new\s+modules?|new\s+files?|new\s+features?|new\s+tests?|changed\s+code)\b/i;
 const EXAMPLE_HEADING_RE = /\b(?:examples?|samples?|anti-?patterns?|bad|wrong|incorrect|history|changelog|migrat\w*|legacy|deprecated|faq|troubleshooting|templates?|prompts?)\b/i;
 
 function blankSpans(text: string, spans: ReadonlyArray<[number, number]>): string {
   let out = text;
   for (const [a, b] of spans) if (a < out.length) out = out.slice(0, a) + ' '.repeat(Math.min(b, out.length) - a) + out.slice(Math.min(b, out.length));
+  return out;
+}
+
+/** The sentence as one plain line: no list marker, emphasis, curly apostrophe, final stop or run of spaces. */
+function plainOf(text: string): string {
+  return text
+    .replace(/\*\*|__/g, '')
+    .replace(/[‘’]/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^(?:[-*+]|\d+[.)])\s+/, '')
+    .replace(/[.!;:]+$/, '');
+}
+
+const LIST_ITEM_RE = /^(\s*)(?:[-*+]|\d+[.)])\s/;
+
+/**
+ * The lines that introduce a list item: its parent items, and the paragraph line just above the
+ * list ("Python:", "**Python**"), up to the heading. Empty for a sentence that is not in a list.
+ */
+function leadIn(lines: readonly string[], index: number): string[] {
+  const own = LIST_ITEM_RE.exec(lines[index] ?? '');
+  if (!own) return [];
+  const out: string[] = [];
+  let indent = own[1]!.length;
+  for (let j = index - 1; j >= 0 && index - j <= 200; j--) {
+    const l = lines[j]!;
+    if (/^\s*#{1,6}\s/.test(l)) break;
+    if (l.trim() === '') continue;
+    const item = LIST_ITEM_RE.exec(l);
+    if (!item) {
+      out.push(l);
+      break;
+    }
+    if (item[1]!.length < indent) {
+      out.push(l);
+      indent = item[1]!.length;
+    }
+  }
   return out;
 }
 
@@ -501,13 +505,12 @@ function statementsOf(tree: RepoTree, file: InstructionFile): Statement[] {
   const { layer, sentences } = sentenceRoles(file.content);
   const front = layer.blocks.find((b) => b.kind === 'front-matter');
   const frontText = front ? file.content.slice(front.start, Math.min(front.end, front.start + 2000)) : '';
+  const lines = file.content.split(/\r?\n/);
   const dir = scopeDir(tree, file);
   const out: Statement[] = [];
   for (const s of sentences) {
     if (s.role !== 'directive' && s.role !== 'description') continue;
-    // A condition limits the rule to some case; "before you start" only says when to do it.
-    const condition = s.directive?.scope.condition;
-    if (condition && !/^(?:before|after)\b/i.test(condition)) continue;
+    if (s.directive?.scope.condition) continue;
     const block = layer.blocks[s.block]!;
     if (block.inBlockquote || (block.kind !== 'paragraph' && block.kind !== 'list-item')) continue;
     if (block.headingPath.some((h) => EXAMPLE_HEADING_RE.test(h))) continue;
@@ -516,84 +519,83 @@ function statementsOf(tree: RepoTree, file: InstructionFile): Statement[] {
     if (NOT_A_SETTING_RE.test(prose)) continue;
     const kind = conditionKind(prose);
     if (kind === 'other') continue;
-    out.push({ file, sentence: s, text, prose, scopeText: `${block.headingPath.join(' \n ')} \n ${frontText}`, dir, line: s.startLine, gateCondition: kind === 'gate', timed: condition !== undefined && condition !== '' });
+    const scopeText = [...block.headingPath, ...leadIn(lines, s.startLine - 1), frontText].join(' \n ');
+    out.push({ file, sentence: s, text, prose, plain: plainOf(text), scopeText, dir, line: s.startLine, gateCondition: kind === 'gate' });
   }
   statementCache.set(file, out);
   return out;
 }
 
-/** A negation in a description: "Tabs are not used" states nothing this reads cleanly. */
-const NEGATION_RE = /\b(?:not|never|no|none|nor|don't|doesn't|isn't|aren't|won't|without)\b/i;
+/**
+ * A sentence shape: the whole plain sentence, with "always", "please", "we" or "you must" in front
+ * and, for formatting, an optional narrowing to JS or TS ("in TypeScript", "for `*.ts` files") and
+ * "everywhere" at the end. `body` may hold named groups.
+ */
+const LEAD = String.raw`(?:(?:always|please|consistently|strictly|we|you\s+(?:must|should))\s+)*`;
+// Not JSX: its attributes follow Prettier's `jsxSingleQuote`, not `singleQuote`.
+const JS_WORD = String.raw`(?:javascript|typescript|js|ts|node(?:\.js)?)`;
+const JS_SCOPE = String.raw`(?:\s+(?:in|for)\s+(?:all\s+)?(?:${JS_WORD}(?:\s+(?:and|or)\s+${JS_WORD})?(?:\s+(?:code|files|sources?|source\s+files))?|(?:the\s+)?(?:code(?:base)?|source(?:\s+code|\s+files)?|project|repo(?:sitory)?)|\x60\*\.(?:[cm]?[jt]sx?|\{[cmjtsx,]+\})\x60(?:\s+files)?))?`;
+const TAIL = String.raw`(?:\s+(?:everywhere|always|throughout(?:\s+the\s+(?:code(?:base)?|project|repo(?:sitory)?))?))?`;
+
+function shape(body: string, scoped: boolean): RegExp {
+  return new RegExp(`^${LEAD}(?:${body})${scoped ? JS_SCOPE : ''}${TAIL}$`, 'i');
+}
 
 // ── Language scope (formatting settings) ───────────────────────────────────────
 
-/** JavaScript and TypeScript: the languages these formatting settings are read for. */
+/** JavaScript and TypeScript named in the scope: a heading, a lead-in line or a rule file's `globs:`. */
 const JS_LANG_RE = /\b(?:javascript|typescript|jsx|tsx|node\.?js|react|vue|svelte|angular|next\.js)\b|\bJS\b|\bTS\b|\*?\.(?:[cm]?[jt]sx?|vue|svelte)\b/i;
-/** Another language or file type, or text that is not code: a rule about it is not about the JS settings. */
-const OTHER_LANG_RE =
-  /\b(?:python|golang|rust|java|kotlin|scala|swift|ruby|php|c\+\+|cpp|c#|csharp|\.net|dotnet|elixir|erlang|haskell|lua|perl|dart|shell|bash|zsh|powershell|yaml|yml|json|jsonc|json5|toml|xml|html|css|scss|sass|less|markdown|mdx|sql|graphql|protobuf|terraform|hcl|makefile|dockerfile|nix|qml|zig|objective-c|docstrings?|commit|commits|messages?|prose|writing|sentences?|punctuation|docs|documentation|comments?|readme|changelog|titles?|headings?|templates?)\b|\*?\.(?:py|go|rs|java|kt|rb|php|cs|cpp|hpp|cc|swift|sh|ya?ml|json|toml|xml|html?|css|scss|md|mdx|sql|qml|lua|ex|exs)\b/i;
+/** Another language, file type or tool, text that is not code, or code that is not the project's own. */
+const OTHER_SCOPE_RE =
+  /\b(?:python|golang|rust|java|kotlin|scala|swift|ruby|php|c\+\+|cpp|c#|csharp|\.net|dotnet|elixir|erlang|haskell|lua|perl|dart|shell|bash|zsh|powershell|yaml|yml|json|jsonc|json5|toml|xml|html|css|scss|sass|less|markdown|mdx|sql|graphql|protobuf|terraform|hcl|makefiles?|dockerfiles?|workflows?|scripts?|nix|qml|zig|objective-c|docstrings?|commits?|messages?|prose|writing|docs|documentation|comments?|readme|changelog|generated|auto-?generated|vendor(?:ed)?|third[- ]party|biome|dprint|eslint|standard(?:js)?|black|ruff|gofmt|rustfmt|clang-format|rubocop|stylelint)\b|\*?\.(?:py|go|rs|java|kt|rb|php|cs|cpp|hpp|cc|swift|sh|ya?ml|json|toml|xml|html?|css|scss|md|mdx|sql|qml|lua|ex|exs|po)\b/i;
 /** Language names that are ordinary words in lower case: matched as written. */
-const CASED_LANG_RE = /\bGo\b|\bR\b|\bC\b(?![-+#])/;
-/** A formatter or linter other than Prettier and EditorConfig: its settings are not read here. */
-const OTHER_TOOL_RE = /\b(?:biome|dprint|deno\s+fmt|eslint|tslint|standard(?:js)?|xo|black|ruff|yapf|autopep8|gofmt|rustfmt|clang-format|ktlint|rubocop|stylelint|oxlint|oxfmt)\b/i;
+const CASED_SCOPE_RE = /\bGo\b|\bR\b|\bC\b(?![-+#])/;
 
+/** Source files of a language other than JS and TS. */
+const OTHER_SOURCE_RE = /\.(?:py|pyi|cs|fs|vb|go|rs|java|kt|kts|scala|rb|php|swift|mm?|c|h|cc|cpp|cxx|hpp|ex|exs|erl|hs|lua|dart|jl|zig|nim|clj|gd)$/i;
+const JS_SOURCE_RE = /\.([cm]?[jt]sx?)$/;
 /** Project manifests of languages other than JS. */
-const OTHER_MANIFESTS = new Set([
-  'pyproject.toml', 'setup.py', 'setup.cfg', 'Cargo.toml', 'go.mod', 'Gemfile', 'composer.json', 'pom.xml', 'build.gradle',
-  'build.gradle.kts', 'Package.swift', 'mix.exs', 'CMakeLists.txt',
-]);
-const OTHER_MANIFEST_EXT_RE = /\.(?:csproj|fsproj|sln)$/i;
-/** Directories whose projects are not the repository's own (fixtures, docs, vendored code). */
-const NOT_THE_PROJECT_RE = /^(?:fixtures?|__fixtures__|testdata|test-data|test_data|docs?|documentation|examples?|samples?|vendor(?:ed)?|third[-_]?party|thirdparty)$/i;
+const OTHER_MANIFEST_RE = /^(?:pyproject\.toml|setup\.py|setup\.cfg|Cargo\.toml|go\.mod|Gemfile|composer\.json|pom\.xml|build\.gradle(?:\.kts)?|Package\.swift|mix\.exs|CMakeLists\.txt|.+\.(?:csproj|fsproj|sln))$/;
+/** Directories whose files are not the project's own (fixtures, docs, vendored code) or belong to a tool. */
+const NOT_THE_PROJECT_RE = /^(?:\..+|fixtures?|__fixtures__|testdata|test-data|test_data|docs?|documentation|examples?|samples?|vendor(?:ed)?|third[-_]?party|thirdparty)$/i;
 
-type Lang = 'js' | 'other' | 'unscoped';
+type SourceProfile = {
+  /** A package.json at or above the directory, and no other language's sources or manifests on its path. */
+  jsOnly: boolean;
+  /** The JS and TS extensions present under the directory. */
+  jsExtensions: Set<string>;
+};
 
-/** The language a statement is about: JS/TS, another one, or none named. */
-function languageOf(st: Statement): Lang {
-  const own = st.prose;
-  if (OTHER_TOOL_RE.test(own) || OTHER_TOOL_RE.test(st.scopeText)) return 'other';
-  if (OTHER_LANG_RE.test(own) || CASED_LANG_RE.test(own)) return 'other';
-  if (JS_LANG_RE.test(own)) return 'js';
-  // The headings and front matter (a rule file's `globs:`) say what the section is about.
-  if (OTHER_LANG_RE.test(st.scopeText) || CASED_LANG_RE.test(st.scopeText)) return 'other';
-  if (JS_LANG_RE.test(st.scopeText)) return 'js';
-  return 'unscoped';
+/** What the files under `dir` are, leaving out fixtures, docs, vendored code and tool directories. */
+function sourceProfile(tree: RepoTree, index: ConfigIndex, dir: string): SourceProfile {
+  return memo(tree, `profile:${dir}`, () => {
+    const jsExtensions = new Set<string>();
+    let other = !index.complete || !ancestors(dir).some((d) => index.byDir.get(d)?.has('package.json'));
+    for (const d of ancestors(dir)) if ([...(index.byDir.get(d) ?? [])].some((n) => OTHER_MANIFEST_RE.test(n))) other = true;
+    for (const f of index.all) {
+      if (!isAtOrUnder(posixDir(f), dir)) continue;
+      const below = dir === '.' ? f : f.slice(dir.length + 1);
+      if (below.split('/').slice(0, -1).some((seg) => NOT_THE_PROJECT_RE.test(seg))) continue;
+      const name = path.posix.basename(f);
+      if (OTHER_SOURCE_RE.test(name) || OTHER_MANIFEST_RE.test(name)) other = true;
+      const js = JS_SOURCE_RE.exec(name);
+      if (js) jsExtensions.add(js[1]!);
+    }
+    return { jsOnly: !other, jsExtensions };
+  });
 }
 
 /**
- * An unscoped formatting rule is held against the JS settings only where JS is the only language:
- * a package.json at or above the directory and no other language's manifest at, above or under
- * it, leaving out fixtures, docs, vendored code and tool directories.
+ * Whether a formatting rule is about JS files: it names JS or TS itself, or nothing around it names
+ * another language and the files it covers are JS and TS only.
  */
-const jsOnlyCache = new WeakMap<ConfigIndex, Map<string, boolean>>();
-
-function jsOnlyScope(index: ConfigIndex, dir: string): boolean {
-  let cache = jsOnlyCache.get(index);
-  if (!cache) jsOnlyCache.set(index, (cache = new Map()));
-  let known = cache.get(dir);
-  if (known === undefined) cache.set(dir, (known = readJsOnlyScope(index, dir)));
-  return known;
+function aboutJs(st: Statement, tree: RepoTree, index: ConfigIndex, namesJs: boolean): boolean {
+  if (OTHER_SCOPE_RE.test(st.scopeText) || CASED_SCOPE_RE.test(st.scopeText)) return false;
+  if (namesJs || JS_LANG_RE.test(st.scopeText)) return true;
+  return sourceProfile(tree, index, st.dir).jsOnly;
 }
 
-function readJsOnlyScope(index: ConfigIndex, dir: string): boolean {
-  if (!index.complete) return false;
-  if (!ancestors(dir).some((d) => index.byDir.get(d)?.has('package.json'))) return false;
-  for (const [d, names] of index.byDir) {
-    const onPath = isAtOrUnder(d, dir) || isAtOrUnder(dir, d);
-    if (!onPath) continue;
-    if (d !== '.' && d.split('/').some((seg) => NOT_THE_PROJECT_RE.test(seg) || seg.startsWith('.'))) continue;
-    if ([...names].some((n) => OTHER_MANIFESTS.has(n) || OTHER_MANIFEST_EXT_RE.test(n))) return false;
-  }
-  return true;
-}
-
-/** Whether a formatting statement is about JS files this directory's configs govern. */
-function aboutJs(st: Statement, index: ConfigIndex): boolean {
-  const lang = languageOf(st);
-  if (lang === 'other') return false;
-  if (lang === 'js') return true;
-  return jsOnlyScope(index, st.dir);
-}
+const NAMES_JS_RE = new RegExp(`\\b${JS_WORD}\\b|\\*\\.[cm]?[jt]sx?`, 'i');
 
 // ── The config side: Prettier, EditorConfig, and formatters this does not read ─────────────────
 
@@ -625,30 +627,25 @@ type PrettierConfig =
 const PRETTIER_KEYS: readonly PrettierKey[] = ['tabWidth', 'useTabs', 'singleQuote', 'semi'];
 
 /** A flat YAML mapping (`key: value` at the left margin); undefined when it holds more than this reads. */
-function flatYaml(text: string): { values: Map<string, { raw: string; line: number }>; overrides: string | undefined } | undefined {
-  const values = new Map<string, { raw: string; line: number }>();
-  const lines = text.split(/\r?\n/);
+function flatYaml(text: string): { values: Map<string, string>; overrides: string | undefined } | undefined {
+  const values = new Map<string, string>();
   let overrides: string | undefined;
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i]!;
+  for (const l of text.split(/\r?\n/)) {
     if (/^\s*(?:#.*)?$/.test(l) || l.trim() === '---') continue;
     if (/^\s/.test(l)) {
-      if (overrides !== undefined) {
-        overrides += `${l}\n`;
-        continue;
-      }
-      return undefined;
+      if (overrides === undefined) return undefined;
+      overrides += `${l}\n`;
+      continue;
     }
-    // Key, colon, value; a comment starts at a `#` after a space. No two runs of spaces side by side.
+    // Key, colon, value; a comment starts at a `#` after a space.
     const m = /^([A-Za-z_][\w-]*)[ \t]*:(.*)$/.exec(l);
     if (!m) return undefined;
     if (m[1] === 'overrides') {
       overrides = '';
       continue;
     }
-    // A key after the overrides block is a top-level option again.
     const hash = m[2]!.search(/[ \t]#/);
-    values.set(m[1]!, { raw: (hash === -1 ? m[2]! : m[2]!.slice(0, hash)).trim(), line: i + 1 });
+    values.set(m[1]!, (hash === -1 ? m[2]! : m[2]!.slice(0, hash)).trim());
   }
   return { values, overrides };
 }
@@ -661,36 +658,22 @@ function yamlScalar(raw: string): unknown {
   return raw === '' ? undefined : raw;
 }
 
-const prettierCache = new WeakMap<RepoTree, Map<string, PrettierConfig | null>>();
-
 /** The Prettier config one directory holds, or null when it holds none. */
 function prettierConfigAt(tree: RepoTree, index: ConfigIndex, dir: string): PrettierConfig | null {
-  let cache = prettierCache.get(tree);
-  if (!cache) prettierCache.set(tree, (cache = new Map()));
-  if (cache.has(dir)) return cache.get(dir)!;
-  const names = index.byDir.get(dir);
-  let result: PrettierConfig | null = null;
-  for (const name of PRETTIER_NAMES) {
-    if (!names?.has(name)) continue;
-    const file = joinRel(dir, name);
-    const read = readRel(tree, file);
-    if (read.state === 'missing') continue;
-    if (read.state === 'unknown') {
-      result = { state: 'unknown', file };
-      break;
+  return memo(tree, `prettier-at:${dir}`, () => {
+    const names = index.byDir.get(dir);
+    for (const name of PRETTIER_NAMES) {
+      if (!names?.has(name)) continue;
+      const file = joinRel(dir, name);
+      const read = readRel(tree, file);
+      if (read.state === 'missing') continue;
+      if (read.state === 'unknown') return { state: 'unknown', file } as const;
+      if (name !== 'package.json') return parsePrettier(file, name, read.text);
+      const cfg = own(parseJsonc(read.text), 'prettier');
+      if (cfg !== undefined) return fromObject(file, read.text, cfg);
     }
-    if (name === 'package.json') {
-      const pkg = parseJsonc(read.text);
-      const cfg = own(pkg, 'prettier');
-      if (cfg === undefined) continue;
-      result = fromObject(file, read.text, cfg);
-      break;
-    }
-    result = parsePrettier(file, name, read.text);
-    break;
-  }
-  cache.set(dir, result);
-  return result;
+    return null;
+  });
 }
 
 function fromObject(file: string, raw: string, obj: unknown): PrettierConfig {
@@ -728,13 +711,11 @@ function parsePrettier(file: string, name: string, raw: string): PrettierConfig 
   }
   if (name.endsWith('.toml')) {
     const toml = parseTomlSubset(raw);
-    if (!toml) return { state: 'unknown', file };
+    if (!toml || toml.has('overrides')) return { state: 'unknown', file };
     const obj: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     for (const [k, v] of toml) obj[k] = tomlLiteral(v);
-    if (toml.has('overrides')) return { state: 'unknown', file };
     return fromObject(file, raw, obj);
   }
-  // trimStart also drops a byte-order mark.
   const trimmed = raw.trimStart();
   if (trimmed.startsWith('{') || trimmed.startsWith('"') || name.endsWith('.json') || name.endsWith('.json5')) {
     const parsed = parseJsonc(raw);
@@ -744,7 +725,7 @@ function parsePrettier(file: string, name: string, raw: string): PrettierConfig 
   const yaml = flatYaml(raw);
   if (!yaml) return { state: 'unknown', file };
   const obj: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-  for (const [k, v] of yaml.values) obj[k] = yamlScalar(v.raw);
+  for (const [k, v] of yaml.values) obj[k] = yamlScalar(v);
   const cfg = fromObject(file, raw, obj);
   if (cfg.state === 'read' && yaml.overrides !== undefined) {
     for (const key of PRETTIER_KEYS) if (new RegExp(`\\b${key}\\b`).test(yaml.overrides)) cfg.overridden.add(key);
@@ -767,25 +748,17 @@ function tomlLiteral(v: TomlValue): unknown {
  * or the walk did not see the whole tree.
  */
 function governingPrettier(tree: RepoTree, index: ConfigIndex, dir: string): PrettierConfig[] | 'unknown' {
-  return memo(tree, `prettier:${dir}`, () => readGoverningPrettier(tree, index, dir));
-}
-
-function readGoverningPrettier(tree: RepoTree, index: ConfigIndex, dir: string): PrettierConfig[] | 'unknown' {
-  if (!index.complete) return 'unknown';
-  const out: PrettierConfig[] = [];
-  for (const d of ancestors(dir)) {
-    const c = prettierConfigAt(tree, index, d);
-    if (c) {
-      out.push(c);
-      break;
+  return memo(tree, `prettier:${dir}`, () => {
+    if (!index.complete) return 'unknown' as const;
+    const out: PrettierConfig[] = [];
+    const nearest = ancestors(dir).map((d) => prettierConfigAt(tree, index, d)).find((c) => c !== null);
+    if (nearest) out.push(nearest);
+    for (const d of dirsUnder(index, dir, (n) => PRETTIER_NAMES.includes(n))) {
+      const c = d === dir ? null : prettierConfigAt(tree, index, d);
+      if (c) out.push(c);
     }
-  }
-  const below = dirsUnder(index, dir, (n) => PRETTIER_NAMES.includes(n)).filter((d) => d !== dir);
-  for (const d of below) {
-    const c = prettierConfigAt(tree, index, d);
-    if (c) out.push(c);
-  }
-  return out.some((c) => c.state === 'unknown') ? 'unknown' : out;
+    return out.some((c) => c.state === 'unknown') ? ('unknown' as const) : out;
+  });
 }
 
 /**
@@ -805,33 +778,27 @@ function prettierValues(configs: readonly PrettierConfig[], key: PrettierKey): A
 
 /** Another formatter's config, or an ESLint config that sets this style rule, at or under `dir` or above it. */
 function otherFormatterGoverns(tree: RepoTree, index: ConfigIndex, dir: string, eslintRule: RegExp): boolean {
-  return memo(tree, `formatter:${dir}:${eslintRule.source}`, () => readOtherFormatterGoverns(tree, index, dir, eslintRule));
-}
-
-function readOtherFormatterGoverns(tree: RepoTree, index: ConfigIndex, dir: string, eslintRule: RegExp): boolean {
-  const formatter = (n: string) => /^(?:biome\.jsonc?|\.?dprint\.jsonc?)$/.test(n);
-  for (const [d, names] of index.byDir) {
-    if (!(isAtOrUnder(d, dir) || isAtOrUnder(dir, d))) continue;
-    for (const n of names) {
-      if (formatter(n)) return true;
-      if (/^deno\.jsonc?$/.test(n)) {
-        const r = readRel(tree, joinRel(d, n));
-        if (r.state !== 'found' || /"fmt"\s*:/.test(r.text)) return true;
-      }
-      if (/^(?:\.eslintrc(?:\..+)?|eslint\.config\..+)$/.test(n)) {
-        const r = readRel(tree, joinRel(d, n));
-        if (r.state !== 'found' || eslintRule.test(r.text)) return true;
-      }
-      if (n === 'package.json') {
-        const r = readRel(tree, joinRel(d, n));
-        if (r.state !== 'found') return true;
-        // `standard` and `xo` decide quotes, semicolons and indentation themselves; an eslintConfig key may set the rule.
-        if (/"(?:standard|xo|ts-standard|@biomejs\/biome|dprint)"\s*:/.test(r.text)) return true;
-        if (/"eslintConfig"\s*:/.test(r.text) && eslintRule.test(r.text)) return true;
+  return memo(tree, `formatter:${dir}:${eslintRule.source}`, () => {
+    for (const [d, names] of index.byDir) {
+      if (!(isAtOrUnder(d, dir) || isAtOrUnder(dir, d))) continue;
+      for (const n of names) {
+        if (/^(?:biome\.jsonc?|\.?dprint\.jsonc?)$/.test(n)) return true;
+        const reads = /^deno\.jsonc?$/.test(n) ? /"fmt"\s*:/ : /^(?:\.eslintrc(?:\..+)?|eslint\.config\..+)$/.test(n) ? eslintRule : undefined;
+        if (reads) {
+          const r = readRel(tree, joinRel(d, n));
+          if (r.state !== 'found' || reads.test(r.text)) return true;
+        }
+        if (n === 'package.json') {
+          const r = readRel(tree, joinRel(d, n));
+          if (r.state !== 'found') return true;
+          // `standard` and `xo` decide quotes, semicolons and indentation themselves; an eslintConfig key may set the rule.
+          if (/"(?:standard|xo|ts-standard|@biomejs\/biome|dprint)"\s*:/.test(r.text)) return true;
+          if (/"eslintConfig"\s*:/.test(r.text) && eslintRule.test(r.text)) return true;
+        }
       }
     }
-  }
-  return false;
+    return false;
+  });
 }
 
 // EditorConfig.
@@ -839,21 +806,12 @@ function readOtherFormatterGoverns(tree: RepoTree, index: ConfigIndex, dir: stri
 type EditorSection = { glob: string; pairs: Map<string, { value: string; line: number }> };
 type EditorFile = { file: string; dir: string; root: boolean; sections: EditorSection[]; raw: string };
 
-const editorCache = new WeakMap<RepoTree, Map<string, EditorFile | 'unknown' | null>>();
-
 function editorConfigAt(tree: RepoTree, index: ConfigIndex, dir: string): EditorFile | 'unknown' | null {
-  let cache = editorCache.get(tree);
-  if (!cache) editorCache.set(tree, (cache = new Map()));
-  if (cache.has(dir)) return cache.get(dir)!;
-  let result: EditorFile | 'unknown' | null = null;
-  if (index.byDir.get(dir)?.has('.editorconfig')) {
-    const file = joinRel(dir, '.editorconfig');
-    const r = readRel(tree, file);
-    if (r.state === 'unknown') result = 'unknown';
-    else if (r.state === 'found') result = parseEditorConfig(file, dir, r.text);
-  }
-  cache.set(dir, result);
-  return result;
+  if (!index.byDir.get(dir)?.has('.editorconfig')) return null;
+  const file = joinRel(dir, '.editorconfig');
+  const r = readRel(tree, file);
+  if (r.state === 'unknown') return 'unknown';
+  return r.state === 'found' ? parseEditorConfig(file, dir, r.text) : null;
 }
 
 function parseEditorConfig(file: string, dir: string, raw: string): EditorFile {
@@ -883,8 +841,8 @@ function parseEditorConfig(file: string, dir: string, raw: string): EditorFile {
   return { file, dir, root, sections, raw };
 }
 
-/** The probe files an indentation rule for JS is about. */
-const JS_PROBES = ['x.js', 'x.jsx', 'x.ts', 'x.tsx', 'x.mjs', 'x.cjs'];
+/** Every JS and TS extension: the probes when the directory holds no source file to go by. */
+const ALL_JS_EXTENSIONS = ['js', 'jsx', 'ts', 'tsx', 'mjs', 'cjs'];
 
 /** Whether an EditorConfig section glob matches `rel` (relative to the file's directory). */
 function sectionMatches(glob: string, rel: string): boolean {
@@ -899,54 +857,50 @@ function sectionMatches(glob: string, rel: string): boolean {
 type Indent = { style?: ConfigValue<'tab' | 'space'>; size?: ConfigValue<number> };
 
 /**
- * The indentation EditorConfig gives JS files directly in `dir`: the files from the farthest to the
- * nearest (closer files and later sections win), stopping above a `root = true`. `unknown` when a
- * file cannot be read, the probes disagree, or a section with a path sets indentation (it covers
- * some files under the directory and not others).
+ * The indentation EditorConfig gives the JS and TS files directly in `dir` (one probe per extension
+ * present under it): the files from the farthest to the nearest (closer files and later sections
+ * win), stopping above a `root = true`. `unknown` when a file cannot be read, the probes disagree,
+ * or a section with a path sets indentation (it covers some files under the directory and not others).
  */
-function editorIndentAt(tree: RepoTree, index: ConfigIndex, dir: string): Indent | 'unknown' {
-  return memo(tree, `editor-indent:${dir}`, () => readEditorIndentAt(tree, index, dir));
-}
-
-function readEditorIndentAt(tree: RepoTree, index: ConfigIndex, dir: string): Indent | 'unknown' {
-  const chain: EditorFile[] = [];
-  for (const d of ancestors(dir)) {
-    const f = editorConfigAt(tree, index, d);
-    if (f === 'unknown') return 'unknown';
-    if (f) {
-      if (f.sections.length > MAX_EDITOR_SECTIONS) return 'unknown';
-      chain.unshift(f);
-      if (f.root) break;
-    }
-  }
-  let agreed: Indent | undefined;
-  for (const probe of JS_PROBES) {
-    const got: Indent = {};
-    for (const f of chain) {
-      const rel = path.posix.relative(f.dir === '.' ? '' : f.dir, joinRel(dir, probe)) || probe;
-      for (const s of f.sections) {
-        const setsIndent = s.pairs.has('indent_style') || s.pairs.has('indent_size') || s.pairs.has('tab_width');
-        if (setsIndent && s.glob.includes('/')) return 'unknown';
-        if (!sectionMatches(s.glob, rel)) continue;
-        const style = s.pairs.get('indent_style');
-        if (style) {
-          if (style.value === 'unset') delete got.style;
-          else if (style.value === 'tab' || style.value === 'space') got.style = { value: style.value, file: f.file, line: style.line, text: lineText(f.raw, style.line) };
-          else return 'unknown';
-        }
-        const size = s.pairs.get('indent_size');
-        if (size) {
-          if (size.value === 'unset') delete got.size;
-          else if (/^\d+$/.test(size.value)) got.size = { value: Number(size.value), file: f.file, line: size.line, text: lineText(f.raw, size.line) };
-          else return 'unknown';
-        }
+function editorIndentAt(tree: RepoTree, index: ConfigIndex, dir: string, extensions: readonly string[]): Indent | 'unknown' {
+  return memo(tree, `editor-indent:${dir}:${extensions.join(',')}`, (): Indent | 'unknown' => {
+    const chain: EditorFile[] = [];
+    for (const d of ancestors(dir)) {
+      const f = editorConfigAt(tree, index, d);
+      if (f === 'unknown') return 'unknown';
+      if (f) {
+        if (f.sections.length > MAX_EDITOR_SECTIONS) return 'unknown';
+        chain.unshift(f);
+        if (f.root) break;
       }
     }
-    const key = `${got.style?.value}/${got.size?.value}`;
-    if (agreed === undefined) agreed = got;
-    else if (`${agreed.style?.value}/${agreed.size?.value}` !== key) return 'unknown';
-  }
-  return agreed ?? {};
+    let agreed: Indent | undefined;
+    for (const ext of extensions) {
+      const got: Indent = {};
+      for (const f of chain) {
+        const rel = path.posix.relative(f.dir === '.' ? '' : f.dir, joinRel(dir, `x.${ext}`));
+        for (const s of f.sections) {
+          if ((s.pairs.has('indent_style') || s.pairs.has('indent_size') || s.pairs.has('tab_width')) && s.glob.includes('/')) return 'unknown';
+          if (!sectionMatches(s.glob, rel)) continue;
+          const style = s.pairs.get('indent_style');
+          if (style) {
+            if (style.value === 'unset') delete got.style;
+            else if (style.value === 'tab' || style.value === 'space') got.style = { value: style.value, file: f.file, line: style.line, text: lineText(f.raw, style.line) };
+            else return 'unknown';
+          }
+          const size = s.pairs.get('indent_size');
+          if (size) {
+            if (size.value === 'unset') delete got.size;
+            else if (/^\d+$/.test(size.value)) got.size = { value: Number(size.value), file: f.file, line: size.line, text: lineText(f.raw, size.line) };
+            else return 'unknown';
+          }
+        }
+      }
+      if (agreed === undefined) agreed = got;
+      else if (`${agreed.style?.value}/${agreed.size?.value}` !== `${got.style?.value}/${got.size?.value}`) return 'unknown';
+    }
+    return agreed ?? {};
+  });
 }
 
 // ── Findings ───────────────────────────────────────────────────────────────────
@@ -958,7 +912,6 @@ const TITLES: Record<ConfigSetting, string> = {
   'dev-port': 'Possible dev-server port mismatch with the repository config',
   coverage: 'Possible coverage-threshold mismatch with the repository config',
   'import-alias': 'Possible import-alias mismatch with the repository config',
-  'env-var': 'Possible environment-variable name mismatch with the documented names',
 };
 
 /** What may go wrong when an agent follows the instruction, per setting. */
@@ -969,21 +922,15 @@ const CONSEQUENCES: Record<ConfigSetting, string> = {
   'dev-port': 'an agent may look for the dev server on a port it does not use.',
   coverage: 'an agent may aim for a threshold the test run does not enforce.',
   'import-alias': 'an import written through that alias may not resolve.',
-  'env-var': 'an agent may set a variable the code never reads.',
 };
 
 type Hit = { st: Statement; stated: string; config: Array<ConfigValue<unknown>>; configSays: string };
 
-function evidenceLine(st: Statement, root: string): string {
-  const rel = (st.file.relativePath ?? path.relative(root, st.file.path)).replace(/\\/g, '/');
-  return `${rel}:${st.line}: ${lineText(st.file.content, st.line)}`;
-}
-
 function issueFor(setting: ConfigSetting, hits: Hit[], root: string, key: ReturnType<typeof lineStableFingerprints>): PromptCiIssue {
   const file = hits[0]!.st.file;
-  const shown = hits.slice(0, MAX_EVIDENCE);
+  const rel = (file.relativePath ?? path.relative(root, file.path)).replace(/\\/g, '/');
   const configs = new Map<string, ConfigValue<unknown>>();
-  for (const h of shown) for (const c of h.config) configs.set(`${c.file}:${c.line}`, c);
+  for (const h of hits) for (const c of h.config) configs.set(`${c.file}:${c.line}`, c);
   const configLines = [...configs.values()].slice(0, MAX_EVIDENCE).map((c) => `${c.file}:${c.line}: ${c.text}`);
   const first = hits[0]!;
   return {
@@ -993,100 +940,76 @@ function issueFor(setting: ConfigSetting, hits: Hit[], root: string, key: Return
     title: TITLES[setting],
     summary: `An instruction names ${first.stated}, but ${first.configSays}. The two may not match: ${CONSEQUENCES[setting]}`,
     filePaths: [file.path],
-    locations: shown.map((h) => ({ filePath: file.path, startLine: h.st.line, endLine: h.st.sentence.endLine })),
-    evidence: [...shown.map((h) => evidenceLine(h.st, root)), ...configLines],
-    ...key(`config-mismatch-${setting}`, [fileIdPath(file)], [...configLines.map((l) => l.replace(/^[^:]*:\d+: /, '')), ...shown.map((h) => h.st.text)]),
+    locations: hits.map((h) => ({ filePath: file.path, startLine: h.st.line, endLine: h.st.sentence.endLine })),
+    evidence: [...hits.map((h) => `${rel}:${h.st.line}: ${lineText(file.content, h.st.line)}`), ...configLines],
+    ...key(`config-mismatch-${setting}`, [fileIdPath(file)], [...configLines.map((l) => l.replace(/^[^:]*:\d+: /, '')), ...hits.map((h) => h.st.text)]),
     recommendation: 'Make the instruction match the config, or change the config if the instruction is right.',
     confidence: 0.6,
     tags: [UNSCORED_TAG],
   };
 }
 
+/** A single literal boolean the governing Prettier configs agree on for `key`, or undefined. */
+function prettierBoolean(tree: RepoTree, index: ConfigIndex, dir: string, key: PrettierKey): ConfigValue<boolean> | undefined {
+  const prettier = governingPrettier(tree, index, dir);
+  if (prettier === 'unknown') return undefined;
+  const values = prettierValues(prettier, key);
+  if (values === 'unknown' || values.length === 0) return undefined;
+  if (values.some((v) => typeof v.value !== 'boolean') || new Set(values.map((v) => v.value)).size > 1) return undefined;
+  return values[0] as ConfigValue<boolean>;
+}
+
 // ── 1. Indentation ──────────────────────────────────────────────────────────────
 
-const INDENT_WORD_RE = /\bindent(?:ation|ed|ing|s)?\b/i;
-const SPACES_RE = /\b(\d{1,2}|two|three|four|eight)[- ]?spaces?\b/gi;
-const TABS_RE = /\btabs?\b/i;
-const SPACES_OVER_TABS_RE = /\bspaces?\b[^.;]{0,30}?\b(?:not|no|never|instead\s+of|rather\s+than|over)\s+(?:hard\s+)?tabs?\b/i;
-const TABS_OVER_SPACES_RE = /\btabs?\b[^.;]{0,30}?\b(?:not|no|never|instead\s+of|rather\s+than|over)\s+spaces?\b/i;
+const N = String.raw`(?<n>\d|two|three|four|eight)`;
+const NO_TABS = String.raw`(?:,?\s+(?:and\s+)?(?:not|no|never)\s+tabs)?`;
+const SUBJECT = String.raw`(?:all\s+)?(?:the\s+)?(?:code(?:base)?|project|repo(?:sitory)?|source(?:\s+code)?|${JS_WORD}(?:\s+code)?)`;
 const NUMBER_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, eight: 8 };
 
 type StatedIndent = { style: 'tab' | 'space'; size?: number };
 
-const LOCAL_INDENT_RE = /\b(?:continuation|wrapped|nested|lists?|bullets?|hanging|align\w*|sub-?items?|sub-?lists?|line\s+breaks?)\b/i;
-
-/** Verbs that state an indentation: "use", "indent with". "Never convert tabs" states none. */
-const INDENT_VERBS = new Set(['use', 'prefer', 'indent', 'format', 'write', 'keep', 'stick', 'apply', 'follow', 'adopt', 'choose']);
-
-/**
- * How a statement reads a setting: a `do` or `dont` rule whose verb states it (one of `verbs`), a
- * stated fact, or undefined for a rule whose verb does something else with the value ("escape
- * double quotes", "convert tabs"), which neither states nor rules it out.
- */
-function readingOf(st: Statement, verbs: ReadonlySet<string>): 'do' | 'dont' | 'fact' | undefined {
-  const d = st.sentence.directive;
-  if (!d) return 'fact';
-  return verbs.has(d.verb) ? d.polarity : undefined;
-}
+/** The indentation shapes, each with what it states. */
+const INDENT_SHAPES: Array<[RegExp, StatedIndent['style']]> = [
+  [shape(String.raw`(?:use|prefer)\s+${N}[- ]spaces?\s+indent(?:ation|s)?${NO_TABS}`, true), 'space'],
+  [shape(String.raw`(?:use|prefer)\s+${N}\s+spaces\s+(?:for|per)\s+(?:indentation|each\s+(?:indentation\s+)?level|indentation\s+level)${NO_TABS}`, true), 'space'],
+  [shape(String.raw`indent\s+(?:with|using)\s+${N}\s+spaces${NO_TABS}`, true), 'space'],
+  [shape(String.raw`(?:${SUBJECT}\s+)?(?:is|are)\s+indented\s+(?:with|using)\s+${N}\s+spaces`, false), 'space'],
+  [shape(String.raw`${SUBJECT}\s+uses?\s+${N}[- ]spaces?\s+indent(?:ation|s)?`, false), 'space'],
+  [shape(String.raw`indent(?:ation)?(?:\s+width)?(?:\s+is|:)\s+${N}(?:[- ]spaces?)?`, true), 'space'],
+  [shape(String.raw`(?:use|prefer)\s+tabs(?:\s+for\s+indentation)?(?:,?\s+not\s+spaces)?`, true), 'tab'],
+  [shape(String.raw`indent\s+with\s+tabs|indentation(?:\s+is|:)\s+tabs|${SUBJECT}\s+(?:uses?\s+tabs(?:\s+for\s+indentation)?|is\s+indented\s+with\s+tabs)`, true), 'tab'],
+  [shape(String.raw`(?:use\s+|indent\s+with\s+)?spaces,?\s+not\s+tabs(?:\s+for\s+indentation)?|(?:never|don't|do\s+not)\s+use\s+tabs(?:\s+for\s+indentation)?|no\s+tabs`, true), 'space'],
+];
 
 function statedIndent(st: Statement): StatedIndent | undefined {
-  const p = st.prose;
-  if (!INDENT_WORD_RE.test(p)) return undefined;
-  const sizes = new Set<number>();
-  for (const m of p.matchAll(SPACES_RE)) sizes.add(NUMBER_WORDS[m[1]!.toLowerCase()] ?? Number(m[1]));
-  if (sizes.size > 1) return undefined;
-  const size = [...sizes][0];
-  const tabs = TABS_RE.test(p);
-  // A rule about some lines only (continuation lines, nested bullets, alignment) is not the width.
-  if (LOCAL_INDENT_RE.test(p)) return undefined;
-  const reading = readingOf(st, INDENT_VERBS);
-  if (reading === undefined) return undefined;
-  const dont = reading === 'dont';
-  // "Don't use tabs" rules tabs out; "don't use tabs inside strings" is about something else.
-  if (dont && !/^(?:with\s+)?(?:hard\s+)?tabs?(?:\s+(?:for|in)\s+indentation)?$/.test(st.sentence.directive!.object)) return undefined;
-  let stated: StatedIndent | undefined;
-  if (size !== undefined && tabs) {
-    if (SPACES_OVER_TABS_RE.test(p)) stated = { style: 'space', size };
-    else if (TABS_OVER_SPACES_RE.test(p)) return undefined; // "tabs, not 4 spaces": the number is what is ruled out.
-    else return undefined;
-    return dont ? undefined : stated;
-  }
-  if (size !== undefined) {
-    if (dont || (st.sentence.role === 'description' && NEGATION_RE.test(p))) return undefined;
-    if (size < 1 || size > 8) return undefined;
-    return { style: 'space', size };
-  }
-  if (tabs) {
-    if (/\bspaces?\b/i.test(p)) {
-      if (SPACES_OVER_TABS_RE.test(p)) return dont ? undefined : { style: 'space' };
-      if (TABS_OVER_SPACES_RE.test(p)) return dont ? undefined : { style: 'tab' };
-      return undefined;
-    }
-    if (st.sentence.role === 'description' && NEGATION_RE.test(p)) return undefined;
-    return dont ? { style: 'space' } : { style: 'tab' };
+  for (const [re, style] of INDENT_SHAPES) {
+    const m = re.exec(st.plain);
+    if (!m) continue;
+    const n = m.groups?.n?.toLowerCase();
+    if (n === undefined) return { style };
+    const size = NUMBER_WORDS[n] ?? Number(n);
+    return size >= 1 && size <= 8 ? { style, size } : undefined;
   }
   return undefined;
 }
 
-function describeIndent(s: StatedIndent): string {
-  return s.style === 'tab' ? 'indentation with tabs' : s.size ? `${s.size}-space indentation` : 'indentation with spaces, not tabs';
-}
-
 function checkIndent(st: Statement, tree: RepoTree, index: ConfigIndex): Hit | undefined {
   const stated = statedIndent(st);
-  if (!stated || !aboutJs(st, index)) return undefined;
+  if (!stated || !aboutJs(st, tree, index, NAMES_JS_RE.test(st.plain))) return undefined;
   if (otherFormatterGoverns(tree, index, st.dir, /\b(?:indent|@stylistic)\b/)) return undefined;
   const prettier = governingPrettier(tree, index, st.dir);
   if (prettier === 'unknown') return undefined;
   const tabWidth = prettierValues(prettier, 'tabWidth');
   const useTabs = prettierValues(prettier, 'useTabs');
   if (tabWidth === 'unknown' || useTabs === 'unknown') return undefined;
-  // EditorConfig for the directory and for every directory below it that has its own.
-  const editorDirs = [st.dir, ...dirsUnder(index, st.dir, (n) => n === '.editorconfig').filter((d) => d !== st.dir)];
+  // EditorConfig for the directory and for every directory below it that has its own, probed with
+  // the JS and TS extensions the directory holds.
+  const present = [...sourceProfile(tree, index, st.dir).jsExtensions].sort();
+  const extensions = present.length > 0 ? present : ALL_JS_EXTENSIONS;
   const styles: Array<ConfigValue<'tab' | 'space'>> = [];
   const sizes: Array<ConfigValue<number>> = [];
-  for (const d of editorDirs) {
-    const e = editorIndentAt(tree, index, d);
+  for (const d of [st.dir, ...dirsUnder(index, st.dir, (n) => n === '.editorconfig').filter((d) => d !== st.dir)]) {
+    const e = editorIndentAt(tree, index, d, extensions);
     if (e === 'unknown') return undefined;
     if (e.style) styles.push(e.style);
     if (e.size) sizes.push(e.size);
@@ -1103,225 +1026,165 @@ function checkIndent(st: Statement, tree: RepoTree, index: ConfigIndex): Hit | u
   if (new Set(styles.map((s) => s.value)).size > 1 || new Set(sizes.map((s) => s.value)).size > 1) return undefined;
   const style = styles[0];
   const size = sizes[0];
+  const said = stated.style === 'tab' ? 'indentation with tabs' : stated.size ? `${stated.size}-space indentation` : 'indentation with spaces, not tabs';
   if (stated.style === 'tab') {
-    if (style?.value !== 'space') return undefined;
-    return { st, stated: describeIndent(stated), config: [style], configSays: `\`${style.file}\` indents with spaces (${style.text})` };
+    return style?.value === 'space' ? { st, stated: said, config: [style], configSays: `\`${style.file}\` indents with spaces (${style.text})` } : undefined;
   }
-  if (style?.value === 'tab') {
-    return { st, stated: describeIndent(stated), config: [style], configSays: `\`${style.file}\` indents with tabs (${style.text})` };
-  }
+  if (style?.value === 'tab') return { st, stated: said, config: [style], configSays: `\`${style.file}\` indents with tabs (${style.text})` };
   if (stated.size !== undefined && size && size.value !== stated.size) {
-    return { st, stated: describeIndent(stated), config: [size, ...(style ? [style] : [])], configSays: `\`${size.file}\` sets an indentation width of ${size.value} (${size.text})` };
+    return { st, stated: said, config: [size, ...(style ? [style] : [])], configSays: `\`${size.file}\` sets an indentation width of ${size.value} (${size.text})` };
   }
   return undefined;
 }
 
 // ── 2. Quotes ──────────────────────────────────────────────────────────────────
 
-const QUOTE_KIND_RE = /\b(single|double)(?:[- ]quot(?:es?|ed|ing|ation\s+marks?)|\s+quotation\s+marks?)\b/gi;
-const QUOTE_CONTRAST_RE = /\b(single|double)\b[^.;]{0,30}?\b(?:not|no|never|instead\s+of|rather\s+than|over)\s+(single|double)\b/i;
-/** Quotes in something other than JS string literals: shell arguments, JSX attributes, paths, UI text. */
-const NOT_JS_STRINGS_RE = /\b(?:jsx|attributes?|shell|commands?|arguments?|args|paths?|filenames?|globs?|cli|terminal|ui|copy|labels?|text|keys?|properties|imports?\s+of\s+json|i18n|translations?|smart|curly|typographic)\b/i;
+const QUOTES = String.raw`[- ]quot(?:es|ation\s+marks)`;
+const FOR_STRINGS = String.raw`(?:\s+for\s+(?:all\s+)?(?:strings?|string\s+literals))?`;
 
-/** Verbs that state a quote style: "use", "prefer". "Escape double quotes" states none. */
-const QUOTE_VERBS = new Set(['use', 'prefer', 'write', 'wrap', 'enclose', 'choose', 'pick', 'stick', 'keep']);
+/** The quote shapes: the kind they name, and whether the sentence rules it out. */
+const QUOTE_SHAPES: Array<[RegExp, 'use' | 'avoid']> = [
+  [shape(String.raw`(?:use|prefer)\s+(?<q>single|double)${QUOTES}${FOR_STRINGS}(?:,?\s+not\s+(?<o>single|double)(?:${QUOTES})?)?`, true), 'use'],
+  [shape(String.raw`(?:use|prefer)\s+(?<q>single|double)${QUOTES}\s+(?:over|instead\s+of|rather\s+than)\s+(?<o>single|double)${QUOTES}${FOR_STRINGS}`, true), 'use'],
+  [shape(String.raw`(?:all\s+)?(?:strings?|string\s+literals)\s+(?:use|are)\s+(?<q>single|double)(?:${QUOTES}|-quoted)`, true), 'use'],
+  [shape(String.raw`quote\s+style(?:\s+is|:)\s+(?<q>single|double)(?:${QUOTES})?`, true), 'use'],
+  [shape(String.raw`(?:never|don't|do\s+not|avoid)\s+(?:use\s+|using\s+)?(?<q>single|double)${QUOTES}${FOR_STRINGS}`, true), 'avoid'],
+];
 
 function checkQuotes(st: Statement, tree: RepoTree, index: ConfigIndex): Hit | undefined {
-  const p = st.prose;
-  const kinds = new Set<string>();
-  for (const m of p.matchAll(QUOTE_KIND_RE)) kinds.add(m[1]!.toLowerCase());
-  if (kinds.size === 0) return undefined;
-  const reading = readingOf(st, QUOTE_VERBS);
-  if (reading === undefined) return undefined;
-  let stated: string | undefined;
-  if (kinds.size === 2) {
-    const c = QUOTE_CONTRAST_RE.exec(p);
-    if (!c || c[1]!.toLowerCase() === c[2]!.toLowerCase()) return undefined;
-    stated = c[1]!.toLowerCase();
-    if (reading === 'dont') return undefined;
-  } else {
-    stated = [...kinds][0]!;
-    if (reading === 'dont') {
-      // "Don't use double quotes" rules them out; "don't use double quotes inside templates" does not.
-      if (!/^(?:single|double)[- ]quot(?:es|ation\s+marks)$/.test(st.sentence.directive!.object)) return undefined;
-      stated = stated === 'single' ? 'double' : 'single';
-    }
-    else if (reading === 'fact' && NEGATION_RE.test(p)) return undefined;
+  let stated: 'single' | 'double' | undefined;
+  for (const [re, reading] of QUOTE_SHAPES) {
+    const m = re.exec(st.plain);
+    if (!m) continue;
+    const q = m.groups!.q!.toLowerCase() as 'single' | 'double';
+    if (m.groups?.o && m.groups.o.toLowerCase() === q) return undefined;
+    stated = reading === 'use' ? q : q === 'single' ? 'double' : 'single';
+    break;
   }
-  if (NOT_JS_STRINGS_RE.test(p) || !aboutJs(st, index)) return undefined;
+  if (!stated || !aboutJs(st, tree, index, NAMES_JS_RE.test(st.plain))) return undefined;
   if (otherFormatterGoverns(tree, index, st.dir, /["']?(?:quotes|@stylistic\/quotes|@stylistic\/js\/quotes)["']?\s*:|\bquotes\b/)) return undefined;
-  const prettier = governingPrettier(tree, index, st.dir);
-  if (prettier === 'unknown') return undefined;
-  const values = prettierValues(prettier, 'singleQuote');
-  if (values === 'unknown' || values.length === 0) return undefined;
-  if (values.some((v) => typeof v.value !== 'boolean') || new Set(values.map((v) => v.value)).size > 1) return undefined;
-  const single = values[0]!.value === true;
-  if ((stated === 'single') === single) return undefined;
+  const v = prettierBoolean(tree, index, st.dir, 'singleQuote');
+  if (!v || (stated === 'single') === v.value) return undefined;
   return {
     st,
     stated: `${stated} quotes`,
-    config: [values[0]!],
-    configSays: `\`${values[0]!.file}\` sets \`singleQuote: ${single}\`, so Prettier writes ${single ? 'single' : 'double'} quotes (${values[0]!.text})`,
+    config: [v],
+    configSays: `\`${v.file}\` sets \`singleQuote: ${v.value}\`, so Prettier writes ${v.value ? 'single' : 'double'} quotes (${v.text})`,
   };
 }
 
 // ── 3. Semicolons ─────────────────────────────────────────────────────────────
 
-const SEMI_RE = /\bsemi-?colons?\b/i;
-/** Verbs that take semicolons away: "omit semicolons". Ruled out ("never omit"), they state nothing clear. */
-const SEMI_OFF_VERBS = new Set(['omit', 'drop', 'skip', 'remove', 'strip']);
-/** Verbs that put semicolons in: "use", "add", "don't forget" (read as "remember"). */
-const SEMI_ON_VERBS = new Set(['use', 'add', 'include', 'end', 'terminate', 'put', 'keep', 'require', 'write', 'enforce', 'append', 'remember']);
-/**
- * The object of a semicolon rule, unqualified: "semicolons", "no semicolons", "semicolons at the
- * end of statements". "Unnecessary semicolons" or "semicolons as they are" is something else.
- */
-const SEMI_OBJECT_RE =
-  /^(?:(?:no|code\s+without|statements\s+without)\s+)?(?:trailing\s+)?semi-?colons?(?:\s+(?:at\s+the\s+end\s+of\s+(?:every\s+|each\s+)?(?:statements?|lines?)|everywhere|in\s+(?:javascript|typescript|js|ts|all\s+code|code)))?$/;
+const SEMI = String.raw`(?:trailing\s+)?semi-?colons?`;
+const STATEMENTS = String.raw`(?:every\s+|each\s+|all\s+)?(?:statements?|lines?)`;
 
-/** What a semicolon rule states: on, off, or undefined when it states neither clearly. */
-function statedSemicolons(st: Statement): boolean | undefined {
-  const d = st.sentence.directive;
-  if (!d) return undefined;
-  // "No semicolons." is a `dont` rule whose verb is "no".
-  if (d.verb === 'no') return d.polarity === 'dont' && /^(?:trailing\s+)?semi-?colons?$/.test(d.object) ? false : undefined;
-  if (!SEMI_OBJECT_RE.test(d.object)) return undefined;
-  const without = /^(?:no|code\s+without|statements\s+without)\s/.test(d.object);
-  if (SEMI_OFF_VERBS.has(d.verb)) return d.polarity === 'do' && !without ? false : undefined;
-  if (!SEMI_ON_VERBS.has(d.verb)) return undefined;
-  if (without) return d.polarity === 'do' ? false : undefined;
-  return d.polarity === 'do';
-}
+/** The semicolon shapes, each with whether it puts them in. */
+const SEMI_SHAPES: Array<[RegExp, boolean]> = [
+  [shape(String.raw`(?:use|add|include|keep|require|write|remember|don't\s+forget|do\s+not\s+forget)\s+${SEMI}(?:\s+at\s+the\s+end\s+of\s+${STATEMENTS})?`, true), true],
+  [shape(String.raw`(?:end|terminate)\s+${STATEMENTS}\s+with\s+(?:a\s+)?${SEMI}`, true), true],
+  [shape(String.raw`${STATEMENTS}\s+(?:must|should)\s+end\s+with\s+(?:a\s+)?${SEMI}`, true), true],
+  [shape(String.raw`${SEMI}\s+are\s+(?:required|mandatory)`, true), true],
+  [shape(String.raw`(?:no|omit|drop|avoid|prefer\s+no|never\s+use|don't\s+use|do\s+not\s+use)\s+${SEMI}`, true), false],
+  [shape(String.raw`(?:write\s+)?(?:code|statements)\s+without\s+${SEMI}|(?:the\s+)?(?:code(?:base)?|project|repo(?:sitory)?)\s+is\s+semicolon-free`, true), false],
+];
 
 function checkSemicolons(st: Statement, tree: RepoTree, index: ConfigIndex): Hit | undefined {
-  const p = st.prose;
-  if (!SEMI_RE.test(p)) return undefined;
-  let stated: boolean | undefined;
-  if (st.sentence.directive) stated = statedSemicolons(st);
-  else if (/\bsemi-?colons?\s+(?:are|is)\s+(?:required|mandatory|always\s+used|used\s+everywhere)\b/i.test(p) && !NEGATION_RE.test(p)) stated = true;
-  if (stated === undefined) return undefined;
-  if (!aboutJs(st, index)) return undefined;
+  const stated = SEMI_SHAPES.find(([re]) => re.test(st.plain))?.[1];
+  if (stated === undefined || !aboutJs(st, tree, index, NAMES_JS_RE.test(st.plain))) return undefined;
   if (otherFormatterGoverns(tree, index, st.dir, /["']?(?:semi|@stylistic\/semi|@stylistic\/js\/semi)["']?\s*:|\bsemi\b/)) return undefined;
-  const prettier = governingPrettier(tree, index, st.dir);
-  if (prettier === 'unknown') return undefined;
-  const values = prettierValues(prettier, 'semi');
-  if (values === 'unknown' || values.length === 0) return undefined;
-  if (values.some((v) => typeof v.value !== 'boolean') || new Set(values.map((v) => v.value)).size > 1) return undefined;
-  const semi = values[0]!.value === true;
-  if (semi === stated) return undefined;
+  const v = prettierBoolean(tree, index, st.dir, 'semi');
+  if (!v || v.value === stated) return undefined;
   return {
     st,
     stated: stated ? 'semicolons at the end of statements' : 'statements without semicolons',
-    config: [values[0]!],
-    configSays: `\`${values[0]!.file}\` sets \`semi: ${semi}\`, so Prettier ${semi ? 'adds' : 'removes'} them (${values[0]!.text})`,
+    config: [v],
+    configSays: `\`${v.file}\` sets \`semi: ${v.value}\`, so Prettier ${v.value ? 'adds' : 'removes'} them (${v.text})`,
   };
 }
 
 // ── 4. Dev-server port ────────────────────────────────────────────────────────
 
-const PORT_RE = /\b(?:port\s*`?|(?:localhost|127\.0\.0\.1|0\.0\.0\.0):)(\d{2,5})\b/gi;
-const DEV_SERVER_RE = /\b(\S+\s+)?(\S+\s+)?(?:dev|development)\s+server\b/i;
-/** Words that may stand before "dev server" when it is this project's own. */
-const OWN_SERVER_WORDS = new Set(['the', 'our', 'local', 'this', 'a', 'its', 'app', "app's", "project's", 'vite', 'next.js', 'next', 'start', 'starts', 'run', 'runs', 'launch', 'launches', 'open', 'opens']);
-/** Another service: a port named beside one of these is not the dev server's. */
-const OTHER_SERVICE_RE =
-  /\b(?:database|db|postgres(?:ql)?|mysql|mariadb|redis|mongo(?:db)?|sqlite|elastic\w*|kafka|rabbitmq|api|backend|back-end|server-side|storybook|docs|documentation|mintlify|docusaurus|proxy|mock|emulator|worker|mcp|grpc|websocket|ws|sidecar|debugger|inspector|devtools|engine|admin|dashboard|metrics|prometheus|grafana|jaeger|minio|s3|smtp|mail\w*|ollama|llm|docker|container|tunnel|ngrok|preview|e2e|playwright|cypress|test\w*|hmr|livereload)\b/i;
-const SCRIPT_NAME_RE = /`(?:pnpm|yarn|bun|npm)\s+(?:run\s+)?([\w:-]+)`/g;
+const PORT = String.raw`(?:port\s+\x60?(?<p>\d{2,5})\x60?|\x60?https?://(?:localhost|127\.0\.0\.1|0\.0\.0\.0):(?<u>\d{2,5})/?\x60?)`;
+const DEV_SCRIPT = String.raw`\x60(?:pnpm|npm|yarn|bun)\s+(?:run\s+)?dev\x60`;
+const SERVER = String.raw`(?:the\s+)?(?:local\s+)?(?:dev(?:elopment)?\s+server|app)`;
+const SERVES = String.raw`(?:starts|serves|runs)\s+(?:${SERVER}\s+)?(?:locally\s+)?(?:on|at)\s+${PORT}`;
+
+/** The shapes that tie a port to this project's dev server or its `dev` script. */
+const PORT_SHAPES: RegExp[] = [
+  shape(String.raw`${SERVER}\s+(?:runs|listens|starts|is(?:\s+(?:served|running|available))?)(?:\s+locally)?\s+(?:on|at)\s+${PORT}(?:\s+by\s+default)?`, false),
+  shape(String.raw`(?:start|run|launch)\s+the\s+dev(?:elopment)?\s+server\s+\((?:on\s+)?${PORT}\)`, false),
+  shape(String.raw`(?:run\s+)?${DEV_SCRIPT},?\s+(?:and|then)\s+open\s+${PORT}`, false),
+  shape(String.raw`(?:use\s+)?${DEV_SCRIPT}(?:,?\s+which)?\s+${SERVES}`, false),
+];
 /** Script commands that start more than one process, or pass the work on: the port they end up on is not read. */
 const MULTI_RE = /&&|\|\||[;|&]|\b(?:concurrently|npm-run-all|run-p|run-s|turbo|nx|lerna|wireit|pnpm\s+(?:-r|--recursive|--filter|-F)|yarn\s+workspaces?|start-server-and-test)\b/;
 
 function checkDevPort(st: Statement, tree: RepoTree, index: ConfigIndex): Hit | undefined {
-  const t = st.text;
-  const ports = new Set<number>();
-  for (const m of t.matchAll(PORT_RE)) ports.add(Number(m[1]));
-  if (ports.size !== 1) return undefined;
-  const port = [...ports][0]!;
+  const m = PORT_SHAPES.map((re) => re.exec(st.plain)).find((x) => x !== null);
+  if (!m) return undefined;
+  const port = Number(m.groups!.p ?? m.groups!.u);
   if (port < 1 || port > 65535) return undefined;
-  if (OTHER_SERVICE_RE.test(st.prose)) return undefined;
-  // The sentence passes its own port ("`pnpm dev --port 4000`", "`PORT=4000 pnpm dev`"): it agrees with itself.
-  if (/(?:^|[\s`])(?:--port\b|-p[\s=]\d)|\bPORT=/.test(t)) return undefined;
-  // The script the sentence names, or `dev` when it speaks of this project's dev server.
-  const scripts = new Set<string>();
-  for (const m of t.matchAll(SCRIPT_NAME_RE)) scripts.add(m[1]!);
-  let script: string | undefined;
-  if (scripts.size === 1) script = [...scripts][0]!;
-  else if (scripts.size === 0) {
-    const ds = DEV_SERVER_RE.exec(st.prose);
-    if (!ds) return undefined;
-    const before = [ds[1], ds[2]].filter((w): w is string => w !== undefined).map((w) => w.trim().toLowerCase());
-    if (before.length > 0 && !OWN_SERVER_WORDS.has(before[before.length - 1]!)) return undefined;
-    script = 'dev';
-  } else return undefined;
-  // The package the instruction file speaks for: the nearest package.json at or above its directory.
-  const pkgDir = ancestors(st.dir).find((d) => index.byDir.get(d)?.has('package.json'));
-  if (pkgDir === undefined) return undefined;
-  const pkgFile = joinRel(pkgDir, 'package.json');
+  // The package the instruction file speaks for is the one in its own directory.
+  if (!index.byDir.get(st.dir)?.has('package.json')) return undefined;
+  const pkgFile = joinRel(st.dir, 'package.json');
   const read = readRel(tree, pkgFile);
   if (read.state !== 'found') return undefined;
-  const scriptsObj = own(parseJsonc(read.text), 'scripts');
-  const cmd = own(scriptsObj, script);
+  const cmd = own(own(parseJsonc(read.text), 'scripts'), 'dev');
   if (typeof cmd !== 'string' || MULTI_RE.test(cmd)) return undefined;
   const words = cmd.trim().split(/\s+/);
   if (words.some((w) => /^PORT=/.test(w))) return undefined;
-  const bin = words.find((w) => !/^[A-Z_][A-Z0-9_]*=/.test(w));
-  const binAt = bin === undefined ? -1 : words.indexOf(bin);
+  const binAt = words.findIndex((w) => !/^[A-Z_][A-Z0-9_]*=/.test(w));
+  const bin = words[binAt];
   // The dev server: `vite`, `vite dev` or `vite serve` (not `vite build` or `vite preview`), and `next dev`.
   const sub = words[binAt + 1];
-  const viteDev = sub === undefined || sub.startsWith('-') || sub === 'dev' || sub === 'serve';
-  const tool = bin === 'vite' && viteDev ? 'vite' : bin === 'next' && sub === 'dev' ? 'next' : undefined;
+  const tool = bin === 'vite' && (sub === undefined || sub.startsWith('-') || sub === 'dev' || sub === 'serve') ? 'vite' : bin === 'next' && sub === 'dev' ? 'next' : undefined;
   if (!tool) return undefined;
   const flags = [...cmd.matchAll(tool === 'next' ? /(?:^|\s)(?:--port|-p)(?:=|\s+)(\S+)/g : /(?:^|\s)--port(?:=|\s+)(\S+)/g)];
   if (flags.length !== 1 || !/^\d{1,5}$/.test(flags[0]![1]!)) return undefined;
   const configured = Number(flags[0]![1]);
   if (configured === port) return undefined;
   // A port in the Vite config too: which one wins is not documented, so two configs may disagree.
-  if (tool === 'vite') {
-    for (const n of index.byDir.get(pkgDir) ?? []) {
-      if (!/^vite\.config\./.test(n)) continue;
-      const r = readRel(tree, joinRel(pkgDir, n));
-      if (r.state !== 'found' || /\bport\s*:/.test(r.text)) return undefined;
-    }
+  for (const n of index.byDir.get(st.dir) ?? []) {
+    if (!/^vite\.config\./.test(n)) continue;
+    const r = readRel(tree, joinRel(st.dir, n));
+    if (r.state !== 'found' || /\bport\s*:/.test(r.text)) return undefined;
   }
-  const line = lineOf(read.text, new RegExp(`"${escapeRe(script)}"\\s*:`));
+  const line = lineOf(read.text, /"dev"\s*:/);
   const config: ConfigValue<unknown> = { value: configured, file: pkgFile, line, text: lineText(read.text, line) };
-  return { st, stated: `port ${port} for the dev server`, config: [config], configSays: `the \`${script}\` script in \`${pkgFile}\` starts it on port ${configured} (${config.text})` };
+  return { st, stated: `port ${port} for the dev server`, config: [config], configSays: `the \`dev\` script in \`${pkgFile}\` starts it on port ${configured} (${config.text})` };
 }
 
 // ── 5. Coverage threshold ──────────────────────────────────────────────────────
 
-const PERCENT_RE = /(\d{1,3}(?:\.\d+)?)\s*%/g;
-const COVERAGE_RE = /\bcoverage\b/i;
-/** The number is the gate: CI or the test run fails below it. */
-const GATE_RE = /\b(?:fail|fails|failing|failed|gate|gates|gated|threshold|thresholds|enforce[sd]?|enforcing|minimum|at\s+least|required|requires?|must|blocks?|ci)\b/i;
-const METRIC_RE = /\b(lines?|statements?|branch(?:es)?|functions?)\b(?=[^.;]{0,12}\bcoverage\b)|\bcoverage\b[^.;]{0,12}\bfor\s+(lines?|statements?|branch(?:es)?|functions?)\b/i;
-type Metric = 'lines' | 'statements' | 'branches' | 'functions';
-const METRIC_NOUN: Record<Metric, string> = { lines: 'line', statements: 'statement', branches: 'branch', functions: 'function' };
+const COV = String.raw`(?:(?<m>line|statement|branch|function)s?\s+|(?:test|code|unit[- ]test)\s+)?coverage`;
+const PCT = String.raw`(?<n>\d{1,3}(?:\.\d+)?)\s*%`;
+const ABOVE = String.raw`(?:at\s+least|above|over|>=?)`;
 
-function metricOf(word: string | undefined): Metric | undefined {
-  if (word === undefined) return undefined;
-  if (word.startsWith('line')) return 'lines';
-  if (word.startsWith('statement')) return 'statements';
-  if (word.startsWith('branch')) return 'branches';
-  return word.startsWith('function') ? 'functions' : undefined;
-}
+/** The shapes of a coverage gate for the whole test run: no path, package, language or other kind of coverage. */
+const COVERAGE_SHAPES: RegExp[] = [
+  shape(String.raw`(?:the\s+)?${COV}\s+(?:must|should|has\s+to|needs\s+to)\s+(?:be|stay|remain)\s+${ABOVE}\s+${PCT}`, false),
+  shape(String.raw`(?:the\s+)?(?:minimum\s+)?${COV}(?:\s+(?:threshold|gate|minimum))?(?:\s+is|:)\s+(?:at\s+least\s+)?${PCT}`, false),
+  shape(String.raw`(?:ci|the\s+build|the\s+test\s+run|tests?|jest|vitest)\s+(?:fails?|errors?)\s+(?:if|when)\s+${COV}\s+(?:drops|falls|is)\s+(?:below|under)\s+${PCT}`, false),
+  shape(String.raw`(?:ci|the\s+build|the\s+test\s+run)\s+(?:enforces|requires)\s+(?:at\s+least\s+)?${PCT}\s+${COV}`, false),
+  shape(String.raw`keep\s+${COV}\s+(?:at\s+or\s+above|above|at\s+least|over)\s+${PCT}(?:;?\s+the\s+(?:gate|build|ci)\s+fails\s+below\s+it)?`, false),
+  shape(String.raw`maintain\s+(?:at\s+least\s+)?${PCT}\s+${COV}`, false),
+  shape(String.raw`(?:at\s+least\s+)?${PCT}\s+${COV}\s+is\s+(?:required|enforced)`, false),
+];
+type Metric = 'lines' | 'statements' | 'branches' | 'functions';
 const ALL_METRICS: readonly Metric[] = ['lines', 'statements', 'branches', 'functions'];
+const METRIC_NOUN: Record<Metric, string> = { lines: 'line', statements: 'statement', branches: 'branch', functions: 'function' };
 
 type CoverageGate = { metrics: Map<Metric, ConfigValue<number>> } | { total: ConfigValue<number> } | 'unknown';
 
 /** A Jest `coverageThreshold` or Vitest `thresholds` object: its global numbers, or unknown. */
 function thresholdObject(obj: unknown, file: string, raw: string, line: number, jest: boolean): CoverageGate {
   if (typeof obj !== 'object' || obj === null || Array.isArray(obj) || isComputed(obj)) return 'unknown';
-  const metrics = new Map<Metric, ConfigValue<number>>();
+  // Jest: paths and globs beside `global` may cover the files meant. Vitest: `perFile`, `autoUpdate`,
+  // `100` or glob keys change what the numbers mean.
+  if (Object.keys(obj).some((k) => (jest ? k !== 'global' : !(ALL_METRICS as readonly string[]).includes(k)))) return 'unknown';
   const global = jest ? own(obj, 'global') : obj;
-  if (jest) {
-    // Paths and globs beside `global`: per-glob thresholds may cover the files meant.
-    if (Object.keys(obj).some((k) => k !== 'global')) return 'unknown';
-  } else {
-    for (const k of Object.keys(obj)) {
-      if (!['lines', 'statements', 'branches', 'functions', 'perFile'].includes(k)) return 'unknown';
-    }
-  }
   if (typeof global !== 'object' || global === null || isComputed(global)) return 'unknown';
+  const metrics = new Map<Metric, ConfigValue<number>>();
   for (const m of ALL_METRICS) {
     const v = own(global, m);
     if (v === undefined) continue;
@@ -1344,8 +1207,7 @@ function iniValue(raw: string, section: string, key: string): { value: string; l
       inSection = sec[1]!.trim() === section;
       continue;
     }
-    if (!inSection) continue;
-    const kv = /^([\w-]+)\s*[=:]\s*(.*)$/.exec(l);
+    const kv = inSection ? /^([\w-]+)\s*[=:]\s*(.*)$/.exec(l) : null;
     if (kv && kv[1] === key) {
       if (found) return 'unknown';
       found = { value: kv[2]!.trim(), line: i + 1 };
@@ -1354,38 +1216,25 @@ function iniValue(raw: string, section: string, key: string): { value: string; l
   return found;
 }
 
-const gateCache = new WeakMap<RepoTree, Map<string, CoverageGate[] | 'unknown'>>();
-
 /** Every coverage gate configured for the package at `dir`, by tool. Read once per directory. */
 function coverageGates(tree: RepoTree, index: ConfigIndex, dir: string, ctx: RepoContext): CoverageGate[] | 'unknown' {
-  let cache = gateCache.get(tree);
-  if (!cache) gateCache.set(tree, (cache = new Map()));
-  const known = cache.get(dir);
-  if (known) return known;
-  const gates = readCoverageGates(tree, index, dir, ctx);
-  cache.set(dir, gates);
-  return gates;
+  return memo(tree, `coverage:${dir}`, () => readCoverageGates(tree, index, dir, ctx));
 }
 
 function readCoverageGates(tree: RepoTree, index: ConfigIndex, dir: string, ctx: RepoContext): CoverageGate[] | 'unknown' {
   const gates: CoverageGate[] = [];
   const names = index.byDir.get(dir) ?? new Set<string>();
-  for (const n of names) {
-    if (/^\.nycrc|^\.c8rc|^karma\.conf\.|^\.coveragerc\.toml$/.test(n)) return 'unknown';
-  }
-  // Jest: package.json `jest`, or a jest.config.* file.
+  // nyc, c8, Karma and workspace projects keep thresholds this does not read.
+  if ([...names].some((n) => /^\.nycrc|^\.c8rc|^karma\.conf\.|^\.coveragerc\.toml$|^vitest\.workspace\./.test(n))) return 'unknown';
   if (names.has('package.json')) {
     const r = readRel(tree, joinRel(dir, 'package.json'));
     if (r.state !== 'found') return 'unknown';
     const pkg = parseJsonc(r.text);
-    // nyc and c8 read their own thresholds from these keys.
     if (own(pkg, 'nyc') !== undefined || own(pkg, 'c8') !== undefined) return 'unknown';
     const jest = own(pkg, 'jest');
-    if (jest !== undefined) {
-      const ct = own(jest, 'coverageThreshold');
-      if (typeof jest === 'string') return 'unknown';
-      if (ct !== undefined) gates.push(thresholdObject(ct, joinRel(dir, 'package.json'), r.text, lineOf(r.text, /"coverageThreshold"/), true));
-    }
+    if (typeof jest === 'string') return 'unknown';
+    const ct = own(jest, 'coverageThreshold');
+    if (ct !== undefined) gates.push(thresholdObject(ct, joinRel(dir, 'package.json'), r.text, lineOf(r.text, /"coverageThreshold"/), true));
     // A threshold passed on the command line in a script.
     for (const cmd of Object.values((own(pkg, 'scripts') ?? {}) as Record<string, unknown>)) {
       if (typeof cmd === 'string' && /--coverage[.-]thresholds?|--coverageThreshold|--cov-fail-under|--fail-under|--check-coverage/.test(cmd)) return 'unknown';
@@ -1403,13 +1252,11 @@ function readCoverageGates(tree: RepoTree, index: ConfigIndex, dir: string, ctx:
       if (ct !== undefined) gates.push(thresholdObject(ct, file, r.text, lineOf(r.text, /"coverageThreshold"/), true));
       continue;
     }
+    if (vitestFile && /\b(?:autoUpdate|projects|workspace)\b/.test(r.text)) return 'unknown';
     const occurrences = keyedObjects(r.text, jestFile ? 'coverageThreshold' : 'thresholds');
     if (occurrences.length > 1) return 'unknown';
-    if (occurrences.length === 1) {
-      const o = occurrences[0]!;
-      gates.push(o.value === undefined ? 'unknown' : thresholdObject(o.value, file, r.text, o.line, jestFile));
-    }
-    if (vitestFile && /\bautoUpdate\b/.test(r.text)) return 'unknown';
+    const o = occurrences[0];
+    if (o) gates.push(o.value === undefined ? 'unknown' : thresholdObject(o.value, file, r.text, o.line, jestFile));
   }
   // coverage.py: the first of .coveragerc, setup.cfg, tox.ini, pyproject.toml with coverage settings.
   const pyFiles: Array<[string, (raw: string) => { value: string; line: number } | undefined | 'unknown' | 'none']> = [
@@ -1452,30 +1299,22 @@ function readCoverageGates(tree: RepoTree, index: ConfigIndex, dir: string, ctx:
 }
 
 function checkCoverage(st: Statement, tree: RepoTree, index: ConfigIndex, ctx: RepoContext): Hit | undefined {
-  const p = st.prose;
-  if (!COVERAGE_RE.test(p) || !GATE_RE.test(p)) return undefined;
-  // A gate on the change (patch, diff, new lines) or one a hosted service enforces is not the test run's.
-  if (/\b(?:patch|diff|codecov|coveralls|sonar\w*|new\s+lines?|changed\s+lines?|per[-\s]file)\b/i.test(p)) return undefined;
+  const m = COVERAGE_SHAPES.map((re) => re.exec(st.plain)).find((x) => x !== null);
+  if (!m || !index.complete) return undefined;
+  const stated = Number(m.groups!.n);
+  if (stated <= 0 || stated > 100) return undefined;
+  const word = m.groups!.m?.toLowerCase();
+  const metric = word === undefined ? undefined : ALL_METRICS.find((x) => x.startsWith(word));
   // A hosted coverage service in the repository may hold the gate the sentence means.
   if (index.files.some((f) => /^(?:\.?codecov\.ya?ml|sonar-project\.properties|\.coveralls\.yml)$/.test(path.posix.basename(f)))) return undefined;
-  const numbers = [...p.matchAll(PERCENT_RE)];
-  if (numbers.length !== 1) return undefined;
-  const stated = Number(numbers[0]![1]);
-  if (stated <= 0 || stated > 100) return undefined;
-  // The number belongs to coverage: within a few words of it.
-  const at = numbers[0]!.index;
-  if (!COVERAGE_RE.test(p.slice(Math.max(0, at - 50), at + 50))) return undefined;
-  if (st.sentence.directive?.polarity === 'dont' || (st.sentence.role === 'description' && /\b(?:not|never|no)\b/i.test(p))) return undefined;
-  const metricWord = METRIC_RE.exec(p);
-  const metric = metricOf((metricWord?.[1] ?? metricWord?.[2])?.toLowerCase());
-  if (!index.complete) return undefined;
   // The gates of the package the file speaks for (the nearest directory with one), and of every package below it.
-  const dirs = [
-    ancestors(st.dir).find((d) => { const g = coverageGates(tree, index, d, ctx); return g === 'unknown' || g.length > 0; }),
-    ...[...index.byDir.keys()].filter((d) => d !== st.dir && isAtOrUnder(d, st.dir)),
-  ].filter((d): d is string => d !== undefined);
+  const nearest = ancestors(st.dir).find((d) => {
+    const g = coverageGates(tree, index, d, ctx);
+    return g === 'unknown' || g.length > 0;
+  });
+  const dirs = new Set([...(nearest === undefined ? [] : [nearest]), ...[...index.byDir.keys()].filter((d) => d !== st.dir && isAtOrUnder(d, st.dir))]);
   const found: Array<ConfigValue<number>> = [];
-  for (const d of [...new Set(dirs)]) {
+  for (const d of dirs) {
     const gates = coverageGates(tree, index, d, ctx);
     if (gates === 'unknown') return undefined;
     for (const g of gates) {
@@ -1487,13 +1326,10 @@ function checkCoverage(st: Statement, tree: RepoTree, index: ConfigIndex, ctx: R
       } else if (metric) {
         const v = g.metrics.get(metric);
         if (v) found.push(v);
-      } else {
-        found.push(...g.metrics.values());
-      }
+      } else found.push(...g.metrics.values());
     }
   }
-  if (found.length === 0 || new Set(found.map((f) => f.value)).size > 1) return undefined;
-  if (found[0]!.value === stated) return undefined;
+  if (found.length === 0 || new Set(found.map((f) => f.value)).size > 1 || found[0]!.value === stated) return undefined;
   return {
     st,
     stated: `a ${metric ? `${METRIC_NOUN[metric]} ` : ''}coverage gate of ${stated}%`,
@@ -1506,12 +1342,15 @@ function checkCoverage(st: Statement, tree: RepoTree, index: ConfigIndex, ctx: R
 
 const ALIAS_SPAN_RE = /^([@~#][\w-]*)\/(?:\*)?$|^([@~#])$/;
 const ALIAS_WORD_RE = /\balias(?:es|ed)?\b|\bimport(?:s|ed|ing)?\b[^.;]{0,40}\b(?:through|via|from|with|using)\b/i;
+const NEGATION_RE = /\b(?:not|never|no|none|nor|don't|doesn't|isn't|aren't|won't|without)\b/i;
 /** Frameworks and plugins that define aliases themselves, outside any config this reads. */
 const BUILTIN_ALIAS_CONFIG_RE = /^(?:nuxt\.config\.|\.nuxtrc$|svelte\.config\.|vue\.config\.|quasar\.config\.|angular\.json$|astro\.config\.)/;
 const BUNDLER_CONFIG_RE = /^(?:vite|vitest|webpack|rollup|next|babel|metro|rspack|rsbuild|tsup|remix|react-router|craco|esbuild|farm|jest)\.config\.|^\.babelrc|^\.swcrc$/;
 
+type TsPaths = { keys: string[]; line: number; file: string; text: string };
+
 /** The `paths` keys a tsconfig resolves, following relative `extends`; unknown when a base is a package. */
-function tsconfigPaths(tree: RepoTree, file: string, depth = 0): { keys: string[]; line: number; file: string; text: string } | null | 'unknown' {
+function tsconfigPaths(tree: RepoTree, file: string, depth = 0): TsPaths | null | 'unknown' {
   if (depth > 5) return 'unknown';
   const r = readRel(tree, file);
   if (r.state !== 'found') return 'unknown';
@@ -1519,29 +1358,25 @@ function tsconfigPaths(tree: RepoTree, file: string, depth = 0): { keys: string[
   if (typeof parsed !== 'object' || parsed === null) return 'unknown';
   const paths = own(own(parsed, 'compilerOptions'), 'paths');
   const ext = own(parsed, 'extends');
-  const bases = ext === undefined ? [] : Array.isArray(ext) ? ext : [ext];
-  const baseResults: Array<{ keys: string[]; line: number; file: string; text: string } | null> = [];
-  for (const b of bases) {
+  const bases: TsPaths[] = [];
+  for (const b of ext === undefined ? [] : Array.isArray(ext) ? ext : [ext]) {
     if (typeof b !== 'string' || !/^\.{1,2}\//.test(b)) return 'unknown';
     const joined = path.posix.normalize(path.posix.join(posixDir(file), b));
     if (joined.startsWith('..')) return 'unknown';
     const res = tsconfigPaths(tree, /\.json$/i.test(joined) ? joined : `${joined}.json`, depth + 1);
     if (res === 'unknown') return 'unknown';
-    baseResults.push(res);
+    if (res) bases.push(res);
   }
-  if (paths !== undefined) {
-    if (typeof paths !== 'object' || paths === null || Array.isArray(paths)) return 'unknown';
-    // Whether paths merge across `extends` is not documented: a base that sets them too is unknown.
-    if (baseResults.some((b) => b !== null)) return 'unknown';
-    const line = lineOf(r.text, /"paths"\s*:/);
-    return { keys: Object.keys(paths), line, file, text: lineText(r.text, line) };
-  }
-  const set = baseResults.filter((b) => b !== null);
-  if (set.length > 1) return 'unknown';
-  return set[0] ?? null;
+  if (paths === undefined) return bases.length > 1 ? 'unknown' : (bases[0] ?? null);
+  // Whether paths merge across `extends` is not documented: a base that sets them too is unknown.
+  if (typeof paths !== 'object' || paths === null || Array.isArray(paths) || bases.length > 0) return 'unknown';
+  const line = lineOf(r.text, /"paths"\s*:/);
+  return { keys: Object.keys(paths), line, file, text: lineText(r.text, line) };
 }
 
-const aliasPrefix = (key: string): string => key.replace(/\*$/, '').replace(/\/$/, '');
+/** Whether a `paths` or `imports` key defines `alias`: `~/*`, or a longer key under it (`~/components/*`). */
+const definesAlias = (keys: readonly string[], alias: string): boolean =>
+  keys.some((k) => k.replace(/\*$/, '').replace(/\/$/, '') === alias || k.startsWith(`${alias}/`));
 
 /**
  * Whether any config in the repository defines `alias`: a tsconfig or jsconfig `paths`, a bundler
@@ -1553,28 +1388,24 @@ function aliasDefinedAnywhere(tree: RepoTree, index: ConfigIndex, alias: string)
     // Quoted, optionally anchored (Jest moduleNameMapper `'^~/(.*)$'`).
     const quoted = new RegExp(`["'\`]\\^?${escapeRe(alias)}(?:["'\`]|/)`);
     const scoped = new RegExp(`"${escapeRe(alias)}/|"(?:babel-plugin-module-resolver|babel-plugin-root-import|vite-tsconfig-paths|tsconfig-paths)"`);
-    // A config in a directory the walk never enters could define it.
-    if (unsearchedSourceDirs(tree)) return true;
     for (const f of index.files) {
       const name = path.posix.basename(f);
       if (BUILTIN_ALIAS_CONFIG_RE.test(name)) return true;
-      if (/^(?:tsconfig|jsconfig).*\.json$/.test(name)) {
-        const r = readRel(tree, f);
-        if (r.state !== 'found') return true;
+      const tsconfig = /^(?:tsconfig|jsconfig).*\.json$/.test(name);
+      if (!tsconfig && !BUNDLER_CONFIG_RE.test(name) && name !== 'package.json') continue;
+      const r = readRel(tree, f);
+      if (r.state !== 'found') return true;
+      if (tsconfig) {
         const paths = own(own(parseJsonc(r.text), 'compilerOptions'), 'paths');
         if (paths === undefined && !/"paths"/.test(r.text)) continue;
-        // `~/*`, or a longer key under it (`~/components/*`), defines the alias.
-        if (typeof paths !== 'object' || paths === null || Object.keys(paths).some((k) => aliasPrefix(k) === alias || k.startsWith(`${alias}/`))) return true;
-      } else if (BUNDLER_CONFIG_RE.test(name)) {
-        const r = readRel(tree, f);
+        if (typeof paths !== 'object' || paths === null || definesAlias(Object.keys(paths), alias)) return true;
+      } else if (name !== 'package.json') {
         // Quoted (`'~'`, `"~/"`) or in a regular expression literal (`find: /^~\//`).
-        if (r.state !== 'found' || quoted.test(r.text) || r.text.includes(`${alias}\\/`)) return true;
-      } else if (name === 'package.json') {
-        const r = readRel(tree, f);
-        if (r.state !== 'found') return true;
+        if (quoted.test(r.text) || r.text.includes(`${alias}\\/`)) return true;
+      } else {
         const pkg = parseJsonc(r.text);
         const imports = own(pkg, 'imports');
-        if (imports !== undefined && (typeof imports !== 'object' || imports === null || Object.keys(imports).some((k) => aliasPrefix(k) === alias || k.startsWith(`${alias}/`)))) return true;
+        if (imports !== undefined && (typeof imports !== 'object' || imports === null || definesAlias(Object.keys(imports), alias))) return true;
         const pkgName = own(pkg, 'name');
         if (typeof pkgName === 'string' && (pkgName === alias || pkgName.startsWith(`${alias}/`))) return true;
         // A dependency in that scope, a plugin that adds aliases, or a mapping such as a Jest
@@ -1595,215 +1426,33 @@ function checkImportAlias(st: Statement, tree: RepoTree, index: ConfigIndex): Hi
     const m = ALIAS_SPAN_RE.exec(st.text.slice(a + 1, b - 1).trim());
     if (m) aliases.add(m[1] ?? m[2]!);
   }
-  if (aliases.size !== 1) return undefined;
+  if (aliases.size !== 1 || !index.complete) return undefined;
   const alias = [...aliases][0]!;
-  if (!index.complete) return undefined;
   // The nearest tsconfig or jsconfig at or above the file's directory: the config side of the claim.
   const nearestDir = ancestors(st.dir).find((d) => index.byDir.get(d)?.has('tsconfig.json') || index.byDir.get(d)?.has('jsconfig.json'));
   if (nearestDir === undefined) return undefined;
-  const nearestFile = joinRel(nearestDir, index.byDir.get(nearestDir)!.has('tsconfig.json') ? 'tsconfig.json' : 'jsconfig.json');
-  const nearest = tsconfigPaths(tree, nearestFile);
+  const nearest = tsconfigPaths(tree, joinRel(nearestDir, index.byDir.get(nearestDir)!.has('tsconfig.json') ? 'tsconfig.json' : 'jsconfig.json'));
   if (nearest === 'unknown' || nearest === null || nearest.keys.length === 0) return undefined;
   if (aliasDefinedAnywhere(tree, index, alias)) return undefined;
   const shown = nearest.keys.slice(0, 6).map((k) => `\`${k}\``).join(', ');
-  const config: ConfigValue<unknown> = { value: nearest.keys, file: nearest.file, line: nearest.line, text: nearest.text };
   return {
     st,
     stated: `the \`${alias}/\` import alias`,
-    config: [config],
+    config: [{ value: nearest.keys, file: nearest.file, line: nearest.line, text: nearest.text }],
     configSays: `\`${nearest.file}\` \`paths\` defines ${shown}${nearest.keys.length > 6 ? ', ...' : ''}, and no config in the repository defines \`${alias}/\``,
   };
-}
-
-// ── 7. Environment variable names ───────────────────────────────────────────────
-
-const ENV_NAME_RE = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/;
-const ENV_WORD_RE = /\b(?:env|environment|variables?|vars?|export|\.env)\b/i;
-const ENV_EXAMPLE_RE = /^(?:\.env\.example|\.env\.sample|\.env\.template|\.env\.dist|example\.env|env\.example|\.env\.[\w-]+\.example|\.env\.example\.[\w-]+)$/;
-
-/** Single-letter edits (insert, delete, substitute, swap two neighbours) from `a` to `b`, or more than `max`. */
-function editDistance(a: string, b: string, max: number): number {
-  if (Math.abs(a.length - b.length) > max) return max + 1;
-  const prev2 = new Array<number>(b.length + 1).fill(0);
-  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const cur = new Array<number>(b.length + 1).fill(0);
-    cur[0] = i;
-    let best = cur[0];
-    for (let j = 1; j <= b.length; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      let v = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + cost);
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2]! + 1);
-      cur[j] = v;
-      best = Math.min(best, v);
-    }
-    if (best > max) return max + 1;
-    for (let j = 0; j <= b.length; j++) prev2[j] = prev[j]!;
-    prev = cur;
-  }
-  return prev[b.length]!;
-}
-
-/**
- * Whether `other` is the stated `name` misspelled: one edit away below {@link ENV_SHORT_NAME}
- * characters, two at most above it, and not a name that differs only in its digits (`NODE_1` and
- * `NODE_2` are two variables, not one misspelled).
- */
-function nearMiss(name: string, other: string): boolean {
-  if (name.replace(/\d/g, '') === other.replace(/\d/g, '')) return false;
-  const max = Math.min(name.length, other.length) < ENV_SHORT_NAME ? 1 : ENV_NEAR_MISS_EDITS;
-  return editDistance(name, other, max) <= max;
-}
-
-/** The names a `.env.example`-style file documents, with their lines. */
-function documentedNames(raw: string): Map<string, number> {
-  const out = new Map<string, number>();
-  const lines = raw.split(/\r?\n/);
-  for (let i = 0; i < lines.length; i++) {
-    // Optional `export` and comment mark, each followed by its own run of spaces, then `NAME=`.
-    const m = /^[ \t]*(?:export[ \t]+)?(?:#[ \t]*)?([A-Za-z_][A-Za-z0-9_]*)[ \t]*=/.exec(lines[i]!);
-    if (m && !out.has(m[1]!)) out.set(m[1]!, i + 1);
-  }
-  return out;
-}
-
-/** Every file the repository walk lists (it leaves out dependency, VCS and output trees). */
-function fullListing(tree: RepoTree): { complete: boolean; entries: string[] } {
-  return memo(tree, 'full-listing', () => {
-    const found = walk(tree, ['**/*'], true);
-    return { complete: found.complete, entries: found.entries.map((e) => e.replace(/\\/g, '/')).sort() };
-  });
-}
-
-/**
- * Directories the repository walk never enters that can hold the project's own files: `bin/`
- * scripts, a `build/` or `out/` of sources, `vendor/`, a Unity `Library/`. A name or an alias proven
- * absent everywhere else may live there, so a check that needs "absent everywhere" says nothing.
- */
-const MAY_HOLD_SOURCE_DIRS = new Set(['build', 'out', 'bin', 'obj', 'target', 'Library', 'Temp', 'Logs', 'vendor', 'worktrees', '.worktrees']);
-
-function unsearchedSourceDirs(tree: RepoTree): boolean {
-  return memo(tree, 'unsearched-source-dirs', () => {
-    // The directories the walk enters, breadth-first; one it skips that may hold sources ends it.
-    const queue = [tree.root];
-    for (let next = 0; next < queue.length; next++) {
-      if (next >= MAX_ENV_SEARCH_FILES) return true;
-      const listing = tree.entries(queue[next]!);
-      if (listing === 'unreadable') return true;
-      if (typeof listing === 'string') continue;
-      for (const [entryName, entry] of listing) {
-        if (!entry.isDirectory()) continue;
-        if (MAY_HOLD_SOURCE_DIRS.has(entryName)) return true;
-        if (!SUFFIX_SEARCH_IGNORED_DIRS.has(entryName)) queue.push(path.join(queue[next]!, entryName));
-      }
-    }
-    return false;
-  });
-}
-
-/**
- * Whether `name` appears in any file of the repository other than the instruction files: a bounded
- * read of every file. `unknown` past the bound, when a file or directory could not be read, or once
- * {@link MAX_ENV_NAMES_SEARCHED} names have been searched for in this scan.
- */
-function appearsInRepo(tree: RepoTree, name: string, skip: ReadonlySet<string>): boolean | 'unknown' {
-  return memo(tree, `env-appears:${name}`, (): boolean | 'unknown' => {
-    const searched = memo(tree, 'env-searched', () => ({ count: 0 }));
-    if (++searched.count > MAX_ENV_NAMES_SEARCHED) return 'unknown';
-    const all = fullListing(tree);
-    if (!all.complete || all.entries.length > MAX_ENV_SEARCH_FILES || unsearchedSourceDirs(tree)) return 'unknown';
-    let bytes = 0;
-    for (const rel of all.entries) {
-      if (skip.has(rel)) continue;
-      const r = tree.readText(path.join(tree.root, ...rel.split('/')), { maxBytes: 4 * 1024 * 1024 });
-      if (r.state === 'too-large' || r.state === 'unreadable' || r.state === 'unfetched') return 'unknown';
-      if (r.state !== 'found') continue;
-      bytes += r.content.length;
-      if (bytes > MAX_ENV_SEARCH_BYTES) return 'unknown';
-      if (r.content.includes(name)) return true;
-    }
-    return false;
-  });
-}
-
-type EnvDoc = { file: string; raw: string; names: Map<string, number> };
-
-/**
- * The documented names for a directory: the `.env.example`-style files at or above it. Undefined
- * when one cannot be read, or they list more names than are compared one by one.
- */
-function envDocs(tree: RepoTree, index: ConfigIndex, dir: string): EnvDoc[] | undefined {
-  return memo(tree, `env-docs:${dir}`, () => {
-    const docs: EnvDoc[] = [];
-    let count = 0;
-    for (const d of ancestors(dir)) {
-      for (const n of [...(index.byDir.get(d) ?? [])].sort()) {
-        if (!ENV_EXAMPLE_RE.test(n)) continue;
-        const file = joinRel(d, n);
-        const r = readRel(tree, file);
-        if (r.state !== 'found') return undefined;
-        const names = documentedNames(r.text);
-        count += names.size;
-        if (count > MAX_DOCUMENTED_NAMES) return undefined;
-        docs.push({ file, raw: r.text, names });
-      }
-    }
-    return docs;
-  });
-}
-
-function checkEnvVar(st: Statement, tree: RepoTree, index: ConfigIndex, instructionPaths: ReadonlySet<string>): Hit | undefined {
-  if (!ENV_WORD_RE.test(st.prose)) return undefined;
-  const names = new Set<string>();
-  for (const [a, b] of st.sentence.codeSpans) {
-    if (b > st.text.length) continue;
-    const raw = st.text.slice(a + 1, b - 1).trim().replace(/^\$\{?|\}$/g, '').replace(/=.*$/, '');
-    if (ENV_NAME_RE.test(raw) && raw.length >= 6) names.add(raw);
-  }
-  if (names.size === 0 || !index.complete) return undefined;
-  const docs = envDocs(tree, index, st.dir);
-  if (docs === undefined || docs.length === 0) return undefined;
-  for (const name of [...names].sort()) {
-    const near = memo(tree, `env-near:${st.dir}:${name}`, () => {
-      if (docs.some((d) => d.names.has(name))) return undefined;
-      const compared = memo(tree, 'env-compared', () => ({ count: 0 }));
-      if (++compared.count > MAX_ENV_NAMES_COMPARED) return undefined;
-      const found: Array<{ doc: EnvDoc; other: string }> = [];
-      for (const doc of docs) {
-        for (const other of doc.names.keys()) {
-          if (other.length < 6 || !nearMiss(name, other)) continue;
-          found.push({ doc, other });
-        }
-      }
-      // One clear counterpart, not a choice between several.
-      return new Set(found.map((n) => n.other)).size === 1 ? found[0] : undefined;
-    });
-    if (!near) continue;
-    if (appearsInRepo(tree, name, instructionPaths) !== false) continue;
-    const { doc, other } = near;
-    const line = doc.names.get(other)!;
-    const config: ConfigValue<unknown> = { value: other, file: doc.file, line, text: lineText(doc.raw, line) };
-    return {
-      st,
-      stated: `the environment variable \`${name}\``,
-      config: [config],
-      configSays: `no file in the repository uses that name, and \`${doc.file}\` documents \`${other}\` (${config.text})`,
-    };
-  }
-  return undefined;
 }
 
 // ── Detector ───────────────────────────────────────────────────────────────────
 
 /** Cheap tests that a sentence could state each setting, before any config is read. */
 const PREFILTER: Record<ConfigSetting, RegExp> = {
-  indent: /\bindent/i,
+  indent: /\b(?:indent|tabs?\b)/i,
   quotes: /\b(?:single|double)\b/i,
-  semicolons: SEMI_RE,
+  semicolons: /\bsemi-?colon/i,
   'dev-port': /\bport\b|(?:localhost|127\.0\.0\.1|0\.0\.0\.0):\d/i,
-  coverage: COVERAGE_RE,
+  coverage: /\bcoverage\b/i,
   'import-alias': /\balias|\bimport/i,
-  'env-var': /`\$?\{?[A-Z][A-Z0-9]*_[A-Z0-9_]+/,
 };
 
 export function detectConfigMismatch(context: RepoContext): PromptCiIssue[] {
@@ -1811,31 +1460,23 @@ export function detectConfigMismatch(context: RepoContext): PromptCiIssue[] {
   if (files.length === 0) return [];
   const tree = treeFor(context);
   const key = lineStableFingerprints();
-  const instructionPaths = new Set(files.map((f) => (f.relativePath ?? tree.relative(f.path)).replace(/\\/g, '/')));
   const issues: PromptCiIssue[] = [];
-  let index: ConfigIndex | undefined;
   for (const file of files) {
     const statements = statementsOf(tree, file);
-    if (statements.length === 0) continue;
     for (const setting of CONFIG_MISMATCH_SETTINGS) {
-      const candidates = statements.filter(
-        (st) => (setting === 'coverage' || !st.gateCondition) && (setting === 'env-var' || !st.timed) && PREFILTER[setting].test(st.text),
-      );
+      const candidates = statements.filter((st) => (setting === 'coverage' || !st.gateCondition) && PREFILTER[setting].test(st.text));
       if (candidates.length === 0) continue;
-      index ??= configIndex(tree);
+      const index = configIndex(tree);
       const hits: Hit[] = [];
       for (const st of candidates) {
         if (hits.length >= MAX_EVIDENCE) break;
-        let hit: Hit | undefined;
-        switch (setting) {
-          case 'indent': hit = checkIndent(st, tree, index); break;
-          case 'quotes': hit = checkQuotes(st, tree, index); break;
-          case 'semicolons': hit = checkSemicolons(st, tree, index); break;
-          case 'dev-port': hit = checkDevPort(st, tree, index); break;
-          case 'coverage': hit = checkCoverage(st, tree, index, context); break;
-          case 'import-alias': hit = checkImportAlias(st, tree, index); break;
-          case 'env-var': hit = checkEnvVar(st, tree, index, instructionPaths); break;
-        }
+        const hit =
+          setting === 'indent' ? checkIndent(st, tree, index)
+          : setting === 'quotes' ? checkQuotes(st, tree, index)
+          : setting === 'semicolons' ? checkSemicolons(st, tree, index)
+          : setting === 'dev-port' ? checkDevPort(st, tree, index)
+          : setting === 'coverage' ? checkCoverage(st, tree, index, context)
+          : checkImportAlias(st, tree, index);
         if (hit) hits.push(hit);
       }
       // One finding per setting per instruction file.

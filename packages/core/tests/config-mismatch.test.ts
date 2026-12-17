@@ -58,7 +58,7 @@ describe('config-mismatch: finding shape', () => {
     const issues = await scan({
       'package.json': pkg(),
       '.prettierrc': json({ tabWidth: 2 }),
-      'AGENTS.md': doc('Use 4-space indentation.', 'Indent with four spaces in every module.'),
+      'AGENTS.md': doc('Use 4-space indentation.', 'We indent with four spaces.'),
     });
     expect(issues).toHaveLength(1);
     expect(issues[0]!.evidence.filter((e) => e.startsWith('AGENTS.md'))).toHaveLength(2);
@@ -231,8 +231,8 @@ describe('config-mismatch: dev-port', () => {
     expect(issues[0]!.evidence.some((e) => e.startsWith('package.json:') && e.includes('vite --port 3000'))).toBe(true);
   });
 
-  it('flags a named script on next dev -p', async () => {
-    expect(await settings({ 'package.json': pkg({ scripts: { dev: 'next dev -p 3001' } }), 'CLAUDE.md': doc('Run `pnpm dev`; the app opens at http://localhost:3000.') })).toEqual(['dev-port']);
+  it('flags the dev script on next dev -p', async () => {
+    expect(await settings({ 'package.json': pkg({ scripts: { dev: 'next dev -p 3001' } }), 'CLAUDE.md': doc('Run `pnpm dev` and open http://localhost:3000.') })).toEqual(['dev-port']);
   });
 
   it.each([
@@ -346,7 +346,6 @@ describe('config-mismatch: import-alias', () => {
   it.each([
     ['tsconfig paths has longer keys under it', { 'tsconfig.json': ts({ '~/components/*': ['src/components/*'], '@/*': ['src/*'] }) }],
     ['a Jest moduleNameMapper anchors it', { 'tsconfig.json': ts({ '@/*': ['src/*'] }), 'jest.config.js': "module.exports = { moduleNameMapper: { '^~/(.*)$': '<rootDir>/src/$1' } };\n" }],
-    ['a bin/ directory the walk skips could define it', { 'tsconfig.json': ts({ '@/*': ['src/*'] }), 'bin/tsconfig.json': ts({ '~/*': ['../src/*'] }) }],
   ])('is quiet when %s', async (_label, configs) => {
     expect(await settings({ 'package.json': pkg(), ...configs, 'CLAUDE.md': doc('Import shared code through the `~/` alias.') })).toEqual([]);
   });
@@ -361,38 +360,117 @@ describe('config-mismatch: import-alias', () => {
   });
 });
 
-describe('config-mismatch: env-var', () => {
-  it('flags a name the repository never uses next to a near-miss documented name', async () => {
-    const files = { 'package.json': pkg(), '.env.example': 'DATABASE_URL=\nAPI_KEY=\n', 'CLAUDE.md': doc('Set the `DATABSE_URL` environment variable before running tests.') };
-    const issues = await scan(files);
-    expect(issues.map((i) => i.id.replace(/-[0-9a-f]{12}$/, ''))).toEqual(['config-mismatch-env-var']);
-    expect(issues[0]!.evidence).toContain('.env.example:1: DATABASE_URL=');
-  });
-
-  it.each([
-    ['the name is a different word, not a near miss (issue #610 example)', { '.env.example': 'DATABASE_URL=\n' }, 'DB_CONNECTION_STRING'],
-    ['the documented file lists it', { '.env.example': 'DATABASE_URL=\nDATABSE_URL=\n' }, 'DATABSE_URL'],
-    ['the code reads it', { '.env.example': 'DATABASE_URL=\n', 'src/db.ts': 'export const url = process.env.DATABSE_URL;\n' }, 'DATABSE_URL'],
-    ['two documented names are near it', { '.env.example': 'DATABASE_URL=\nDATABSE_URI=\n' }, 'DATABSE_URL'],
-    ['a short name is two edits away', { '.env.example': 'API_URL=\n' }, 'APP_URI'],
-    ['a nested vendor/ the walk skips reads it', { '.env.example': 'DATABASE_URL=\n', 'packages/db/vendor/client.js': 'process.env.DATABSE_URL;\n' }, 'DATABSE_URL'],
-    ['a bin/ script the walk skips reads it',{ '.env.example': 'DATABASE_URL=\n', 'bin/start.js': 'console.log(process.env.DATABSE_URL);\n' }, 'DATABSE_URL'],
-    ['the names differ only in digits', { '.env.example': 'WORKER_NODE_1=\n' }, 'WORKER_NODE_2'],
-    ['no .env.example exists', {}, 'DATABSE_URL'],
-  ])('is quiet when %s', async (_label, configs, name) => {
-    expect(await settings({ 'package.json': pkg(), ...configs, 'CLAUDE.md': doc(`Set the \`${name}\` environment variable before running tests.`) })).toEqual([]);
-  });
-});
-
 describe('config-mismatch: fixtures', () => {
   it('flags every setting in examples/fixture-config-mismatch', async () => {
     const issues = detectConfigMismatch(await buildRepoContext({ repoPath: path.join(EXAMPLES, 'fixture-config-mismatch') }));
     expect(issues.map((i) => /^config-mismatch-(.+)-[0-9a-f]{12}$/.exec(i.id)![1]).sort()).toEqual(
-      ['coverage', 'dev-port', 'env-var', 'import-alias', 'indent', 'quotes', 'semicolons'],
+      ['coverage', 'dev-port', 'import-alias', 'indent', 'quotes', 'semicolons'],
     );
   });
 
   it('is quiet on the should-NOT cases in examples/fixture-config-mismatch-clean', async () => {
     expect(detectConfigMismatch(await buildRepoContext({ repoPath: path.join(EXAMPLES, 'fixture-config-mismatch-clean') }))).toEqual([]);
+  });
+});
+
+// Cases from the independent review of #610: each was wrong before the second pass.
+describe('config-mismatch: review cases (#610)', () => {
+  const style = { 'package.json': pkg(), '.prettierrc': json({ tabWidth: 2, singleQuote: true, semi: false }) };
+
+  it.each([
+    'Always end statements with semicolons.',
+    'Terminate every statement with a semicolon.',
+    'Every statement must end with a semicolon.',
+    'We use semicolons.',
+  ])('reports "%s" against semi: false', async (rule) => {
+    expect(await settings({ ...style, 'AGENTS.md': doc(rule) })).toEqual(['semicolons']);
+  });
+
+  it.each([
+    'Use 4-space indentation in `*.py` files.',
+    '`.github/workflows/*.yml` use 4-space indentation.',
+    '`pyproject.toml` uses 4-space indentation.',
+    '`package.json` is indented with 4 spaces by npm.',
+    'Makefiles use tabs for indentation.',
+    'Dockerfiles use 4-space indentation.',
+    'Workflows use 4-space indentation.',
+    'Generated files under `src/gen/` use 4-space indentation.',
+    'Use double quotes in locale `.json` and `.po` files.',
+    'Use backticks, not double quotes, for strings with interpolation.',
+    'Use template literals instead of double quotes.',
+    'Use double quotes in JSX.',
+  ])('is quiet on "%s"', async (rule) => {
+    expect(await settings({ ...style, 'AGENTS.md': doc(rule) })).toEqual([]);
+  });
+
+  it.each([
+    ['a parent bullet', '# P\n\n## Style\n\n- Python\n  - Use 4-space indentation.\n  - Use double quotes.\n'],
+    ['a bold line', '# P\n\n## Style\n\n**Python**\n\n- Use 4-space indentation.\n- Use double quotes.\n'],
+    ['a "Python:" line above the list', '# P\n\n## Style\n\nPython:\n\n- Use 4-space indentation.\n- Use double quotes.\n'],
+    ['a generated-code heading', '# P\n\n## Generated code\n\n- Use 4-space indentation.\n'],
+    ['a vendored-code heading', '# P\n\n## Vendored code\n\n- Use 4-space indentation.\n'],
+  ])('is quiet when %s names another language or code', async (_label, md) => {
+    expect(await settings({ ...style, 'AGENTS.md': md })).toEqual([]);
+  });
+
+  it.each([
+    ['Python sources', { 'app/main.py': 'print(1)\n' }],
+    ['C# sources', { 'src/Program.cs': 'class P {}\n' }],
+    ['a Python manifest', { 'pyproject.toml': '[project]\nname = "x"\n' }],
+  ])('is quiet on an unscoped style rule in a repository with %s', async (_label, extra) => {
+    expect(await settings({ ...style, ...extra, 'AGENTS.md': doc('Use 4-space indentation.', 'Use double quotes.') })).toEqual([]);
+  });
+
+  it('holds an unscoped style rule in a repository of JS and TS sources', async () => {
+    expect(await settings({ ...style, 'src/a.ts': 'export {};\n', 'src/b.js': '', 'AGENTS.md': doc('Use 4-space indentation.') })).toEqual(['indent']);
+  });
+
+  const jestGate = { 'package.json': pkg({ jest: { coverageThreshold: { global: { lines: 80 } } } }) };
+  it.each([
+    'Type coverage must be at least 90%.',
+    'API documentation coverage must be at least 90%.',
+    'E2E coverage of critical flows must be at least 90%.',
+    'Every file needs at least 90% coverage.',
+    '`src/billing/` must keep 100% coverage.',
+    'The `web` package must keep at least 90% coverage.',
+    'Python coverage must be at least 90%.',
+    'CI must pass; the last coverage report showed 85%.',
+  ])('is quiet on "%s"', async (rule) => {
+    expect(await settings({ ...jestGate, 'AGENTS.md': doc(rule) })).toEqual([]);
+  });
+
+  it.each([
+    'Coverage must be at least 90%.',
+    'Line coverage must be at least 90%.',
+    'CI fails if test coverage drops below 90%.',
+  ])('reports "%s" against a line gate of 80%%', async (rule) => {
+    expect(await settings({ ...jestGate, 'AGENTS.md': doc(rule) })).toEqual(['coverage']);
+  });
+
+  const devPkg = { 'package.json': json({ name: 'app', scripts: { dev: 'vite --port 3000' } }) };
+  it.each([
+    'Run `pnpm dev` and the Supabase studio is at http://localhost:54323.',
+    'The `api` dev server listens on port 4000.',
+    'Requests to `/api` are proxied by the dev server to port 4000.',
+  ])('is quiet on "%s"', async (rule) => {
+    expect(await settings({ ...devPkg, 'AGENTS.md': doc(rule) })).toEqual([]);
+  });
+
+  it('is quiet when a nested instruction file has no package of its own', async () => {
+    expect(await settings({ ...devPkg, 'apps/web/AGENTS.md': doc('The dev server runs on port 4000.') })).toEqual([]);
+  });
+
+  it('quotes the live config line, not a commented-out one', async () => {
+    const [issue] = await scan({ 'package.json': pkg(), '.prettierrc': '{\n  // was "tabWidth": 8\n  "tabWidth": 2\n}\n', 'AGENTS.md': doc('Use 4-space indentation.') });
+    expect(issue!.evidence).toContain('.prettierrc:3: "tabWidth": 2');
+  });
+
+  it('reads a Prettier config that starts with a byte-order mark', async () => {
+    expect(await settings({ 'package.json': pkg(), '.prettierrc': `\uFEFF${json({ tabWidth: 2 })}`, 'AGENTS.md': doc('Use 4-space indentation.') })).toEqual(['indent']);
+  });
+
+  it('reads an EditorConfig [*.{js,ts}] section for a repository of only those files', async () => {
+    const files = { 'package.json': pkg(), '.editorconfig': '[*.{js,ts}]\nindent_style = space\nindent_size = 2\n', 'src/a.ts': '', 'src/b.js': '', 'AGENTS.md': doc('Use 4-space indentation.') };
+    expect(await settings(files)).toEqual(['indent']);
   });
 });

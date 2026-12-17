@@ -656,7 +656,6 @@ describe('config-mismatch with every config it reads present (#610)', () => {
     writeFile(root, '.prettierrc', '{ "tabWidth": 2, "singleQuote": true, "semi": false }\n');
     writeFile(root, '.editorconfig', 'root = true\n\n[*]\nindent_style = space\nindent_size = 2\n');
     writeFile(root, 'tsconfig.json', '{ "compilerOptions": { "paths": { "@/*": ["src/*"] } } }\n');
-    writeFile(root, '.env.example', 'DATABASE_URL=\nAPI_TOKEN=\n');
     writeFile(root, 'src/index.ts', 'export {}\n');
     writeFile(root, 'package.json', JSON.stringify({ name: 'x', scripts: { dev: 'vite --port 3000' }, jest: { coverageThreshold: { global: { lines: 80 } } } }));
     for (const [rel, body] of Object.entries(extra)) writeFile(root, rel, body);
@@ -674,33 +673,25 @@ describe('config-mismatch with every config it reads present (#610)', () => {
     ['lines of distinct coverage gates', manyLines((i) => '- CI fails if line coverage drops below ' + (i % 100) + '%.')],
     ['one line of "coverage 9% must "', oneLine('coverage 9% must ')],
     ['lines of distinct aliases', manyLines((i) => '- Import through the ' + BT + '~a' + i + '/' + BT + ' alias.')],
-    ['lines of near-miss variables', manyLines((i) => '- Set the ' + BT + 'DATABSE_UR' + String.fromCharCode(65 + (i % 26)) + BT + ' environment variable.')],
-    ['one line of code spans of variable names', oneLine(BT + 'DATABSE_URL' + BT + ' env ')],
+    // Sentence shapes: a long lead of "always", and near matches that fail only at the end.
+    ['one line of "always " before a rule', oneLine('always ') + 'use 4-space indentation.\n'],
+    ['lines of near shapes', manyLines((i) => '- Always use 4-space indentation in JavaScript and TypeScript code ' + 'and '.repeat(i % 50) + 'x.')],
+    ['lines of port and coverage near shapes', manyLines((i) => (i % 2 ? '- The local dev server runs locally on port 4000 by default ' : '- Keep line coverage at or above 90% the gate fails below it ') + i + '.')],
+    [
+      'thousands of source files in several languages',
+      '- Use 4-space indentation.\n',
+      Object.fromEntries(Array.from({ length: 3_000 }, (_, i) => ['src/d' + (i % 50) + '/f' + i + (i % 3 ? '.ts' : '.py'), ''])),
+    ],
     ['a config of deeply nested braces', '- Use 4-space indentation.\n', { 'prettier.config.js': 'module.exports = ' + '{a:'.repeat(20_000) + '1' + '}'.repeat(20_000) + ';\n' }],
     ['a config of one long unclosed string', '- Use 4-space indentation.\n', { 'prettier.config.js': 'module.exports = { tabWidth: "' + 'x'.repeat(SIZE) + '\n' }],
     ['a config of thousands of spreads', '- Use 4-space indentation.\n', { 'prettier.config.js': 'module.exports = {' + '...a,'.repeat(SIZE / 5) + '};\n' }],
     ['an EditorConfig of thousands of sections', '- Use 4-space indentation.\n', { '.editorconfig': manyLines((i) => '[*.{js,ts' + i + '}]\nindent_size = ' + (i % 8)) }],
     ['a vitest config of thousands of thresholds keys', '- CI fails if line coverage drops below 95%.\n', { 'vitest.config.ts': 'export default {' + manyLines((i) => 'thresholds: { lines: ' + (i % 100) + ' },') + '};\n' }],
-    [
-      'an .env.example of thousands of near names',
-      manyLines((i) => '- Set the ' + BT + 'DATABSE_URL' + (i % 10) + BT + ' variable.'),
-      { '.env.example': manyLines((i) => 'DATABASE_URL' + i + '=') },
-    ],
     // Config files whose readers put two runs of spaces side by side.
     ['a tox.ini and setup.cfg of blank lines', '- CI fails if line coverage drops below 95%.\n', { 'tox.ini': '\n'.repeat(SIZE * 2), 'setup.cfg': ' \n'.repeat(SIZE) }],
     ['a pyproject.toml of blank lines before fail_under', '- CI fails if line coverage drops below 95%.\n', { 'pyproject.toml': '[tool.coverage.report]\n' + ' \n'.repeat(SIZE) + 'fail_under = 80\n' }],
-    ['an .env.example line of spaces with no "="', '- Set the ' + BT + 'DATABSE_URL' + BT + ' variable.\n', { '.env.example': 'DATABASE_URL=\n#' + ' '.repeat(SIZE * 2) + 'x\n' }],
     ['an EditorConfig line of spaces with no "="', '- Use 4-space indentation.\n', { '.editorconfig': '[*]\na' + ' '.repeat(SIZE * 2) + 'b\n' }],
     ['a YAML .prettierrc line of spaces', '- Use 4-space indentation.\n', { '.prettierrc': 'tabWidth: a' + ' '.repeat(SIZE * 2) + 'b\n' }],
-    // Each distinct near-miss name that the repository does use is one more search of every file.
-    [
-      'hundreds of near-miss names the source uses',
-      manyLines((i) => '- Set the ' + BT + 'SERVICE_TOKEN_' + String.fromCharCode(65 + (i % 26)) + String.fromCharCode(65 + ((i / 26) % 26 | 0)) + 'X' + BT + ' variable.'),
-      {
-        '.env.example': manyLines((i) => 'SERVICE_TOKEN_' + String.fromCharCode(65 + (i % 26)) + String.fromCharCode(65 + ((i / 26) % 26 | 0)) + '=').slice(0, 20_000),
-        ...Object.fromEntries(Array.from({ length: 200 }, (_, i) => ['src/m' + i + '.ts', 'export const a = 1;\n'.repeat(500) + 'SERVICE_TOKEN_AAX SERVICE_TOKEN_BAX\n'])),
-      },
-    ],
   ];
 
   it.each(SHAPES)('%s', async (_label, claude, extra) => {
@@ -710,7 +701,7 @@ describe('config-mismatch with every config it reads present (#610)', () => {
     const issues = detector.run(context);
     expect(performance.now() - start).toBeLessThan(DETECTOR_BUDGET_MS);
     // One finding per setting per file, however many statements trigger it.
-    expect(issues.length).toBeLessThanOrEqual(7);
+    expect(issues.length).toBeLessThanOrEqual(6);
     for (const issue of issues) expect(issue.evidence.length).toBeLessThanOrEqual(10);
   }, 120_000);
 });

@@ -1108,7 +1108,7 @@ function underOutputDir(ref: string): boolean {
 }
 
 /** Trees never searched for an abbreviated path (dependencies, VCS, worktrees, engine caches). */
-export const SUFFIX_SEARCH_IGNORED_DIRS: ReadonlySet<string> = new Set([
+const SUFFIX_SEARCH_IGNORED_DIRS: ReadonlySet<string> = new Set([
   ...OUTPUT_DIRS, '.git', 'worktrees', '.worktrees', 'Library', 'Temp', 'Logs', 'vendor',
   '.venv', 'venv', '__pycache__', 'Pods', '.gradle', '.cache', '.idea',
 ]);

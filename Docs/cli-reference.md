@@ -959,7 +959,9 @@ command validity, dead references (in instruction files and in skills; both are 
 [opt-in](#checks-config-key), so a default scan does not run them at all), a skill script that may
 not exist, the manifest checks (package manager, script, Node.js version, tooling), dependency
 staleness, a "do not edit" header on a human-maintained instruction file (`do-not-edit`), prose
-pointers, CI alignment, and
+pointers, CI alignment, the config-mismatch checks (a stated indentation, quote style, semicolon
+use, dev-server port, coverage gate or import alias that the repository's own config sets
+differently), and
 the framework-pack checks
 that compare a stated version or setting with the project's own. This holds for every command
 and for library callers.
