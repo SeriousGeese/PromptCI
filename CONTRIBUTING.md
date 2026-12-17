@@ -153,6 +153,9 @@ Detector changes shift results for every user, so they carry extra requirements.
 4. **Check for noise.** Run `pnpm bench:precision`
    ([how](benchmarks/precision/README.md)) and put the per-set numbers in the PR's Detector
    impact section. Never tune on a holdout set. A noisy rule is worse than no rule.
+   Removing or narrowing a check also needs `pnpm bench:recall`
+   ([how](benchmarks/recall/README.md)), the seeded-defect catch rate; a check that now catches a
+   known miss updates its case with `pnpm bench:recall --update`.
 5. **Reuse the canonical types.** `PromptCiIssue`, `IssueCategory`, and `IssueSeverity` live in
    `packages/core/src/types.ts`. Do not redefine them locally.
 6. **Register the check.** Every finding id has one entry in the rule registry
