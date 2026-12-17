@@ -615,6 +615,10 @@ they were tuned on. They are the most frequent findings, so a default scan leave
 one is about 80% right on repositories it was not tuned on. `"off"` is accepted and says what the
 default does. `review-diff`'s broken references (a file the change deletes or renames that an
 instruction file still names) are a separate check, with the change as its evidence, and stay on.
+So does `missing-import`: an `@path` import in a CLAUDE.md or GEMINI.md (or a file one imports, to
+the depth the tool documents) whose target does not exist, which the tool loads into every session.
+With `dead-ref` on as well, an import `dead-ref` reports keeps its `dead-ref` finding (id and fix
+edit unchanged) and `missing-import` reports only the rest, so one missing import is one finding.
 
 Three ids each stand for several checks that share one finding-id shape. They are turned off or
 given a severity together:
