@@ -3,7 +3,9 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import * as crypto from 'node:crypto';
 import * as path from 'node:path';
+import { UNSCORED_TAG } from '../src/health-score.js';
 import { detectMissingContext } from '../src/missing-context.js';
 import { scan } from '../src/scan.js';
 import type { InstructionFile } from '../src/types.js';
@@ -92,6 +94,95 @@ describe('detectMissingContext — BUG-007 credential surface check', () => {
     expect(
       issues.some((i) => i.title.toLowerCase().includes('credential') && i.title.toLowerCase().includes('scope')),
     ).toBe(false);
+  });
+});
+
+// ── #608: a credential section documents a credential the project uses ───────
+
+describe('detectMissingContext — #608 credential section needs a documented credential', () => {
+  const surface = (content: string, filePath?: string) =>
+    detectMissingContext([makeFile(content, filePath)], 'unknown').filter((i) =>
+      i.title.startsWith('Credential section missing'),
+    );
+
+  it('is silent on the plain prohibition from the issue', () => {
+    expect(surface('Never commit secrets. Do not hardcode API keys or tokens.')).toEqual([]);
+  });
+
+  it.each([
+    ['a never rule', 'Never log access tokens.'],
+    ['an avoid rule', 'Avoid putting API keys in the client bundle.'],
+    ['a description of the product', '# Architecture\n\nThe app supports OAuth login.'],
+    ['a heading alone', '# API keys and OAuth tokens\n\nRun pnpm test before committing.'],
+    ['a fenced example', 'Run pnpm test.\n\n```sh\n# store the GitHub token in the keychain\n```\n'],
+    ['a labelled example', 'Example: Store the GitHub token in the keychain.'],
+    [
+      'a table of variables',
+      '| Variable | Purpose |\n| --- | --- |\n| `GITHUB_TOKEN` | the api key for the GitHub API |\n',
+    ],
+    [
+      'the rule as a list under Security',
+      '## Security\n\n- Never commit secrets.\n- Do not hardcode API keys or tokens.\n- Never print access tokens.\n',
+    ],
+  ])('is silent on %s', (_name, content) => {
+    expect(surface(content)).toEqual([]);
+  });
+
+  it('is silent when a prohibition is in one file and a scope mention in another', () => {
+    const files = [
+      makeFile('Do not hardcode API keys.', '/repo/CLAUDE.md'),
+      makeFile('Scopes are listed in the wiki.', '/repo/AGENTS.md'),
+    ];
+    expect(detectMissingContext(files, 'unknown').filter((i) => i.title.startsWith('Credential section'))).toEqual([]);
+  });
+
+  it('still reports a stored token with nothing about scope, validation or expiry, naming the line', () => {
+    const found = surface(
+      '# Setup\n\nRun pnpm test.\n\nStore the GitHub token in the system keychain.\n',
+      '/repo/CLAUDE.md',
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]!.locations).toEqual([{ filePath: '/repo/CLAUDE.md', startLine: 5, endLine: 5 }]);
+    expect(found[0]!.filePaths).toEqual(['/repo/CLAUDE.md']);
+    expect(found[0]!.tags).toContain(UNSCORED_TAG);
+  });
+
+  it('still reports how a token is created, where it is read from, and a list item under Security', () => {
+    expect(surface('Create an API key in the dashboard, then export it as `SERVICE_KEY`.')).toHaveLength(1);
+    expect(surface('## Security\n\n- Store the GitHub token in the system keychain.\n')).toHaveLength(1);
+    expect(surface('The deploy job requires a personal access token.')).toHaveLength(1);
+  });
+
+  it('keeps the finding id', () => {
+    const [found] = surface('Store the GitHub token in the system keychain.');
+    const hash = crypto.createHash('sha1').update('missing-credential-surface').digest('hex').slice(0, 12);
+    expect(found!.id).toBe(`missing-context-${hash}`);
+  });
+
+  it('is silent when scopes or expiry are documented', () => {
+    expect(surface('Store the GitHub token in the system keychain. It needs the `repo` scope.')).toEqual([]);
+    expect(surface('Store the GitHub token in the system keychain. Tokens expire after 90 days.')).toEqual([]);
+  });
+
+  it('is not slow on a long line of credential words', () => {
+    const started = Date.now();
+    surface('api key oauth token '.repeat(5000));
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+});
+
+describe('fixture-credential-section and its clean twin', () => {
+  const run = async (name: string) =>
+    (await scan({ repoPath: path.resolve(__dirname, '../../../examples', name) })).issues.filter((i) =>
+      i.title.startsWith('Credential section missing'),
+    );
+  it('reports a token whose storage is documented with no scope or expiry', async () => {
+    const found = await run('fixture-credential-section');
+    expect(found).toHaveLength(1);
+    expect(found[0]!.locations[0]!.filePath).toMatch(/AGENTS\.md$/);
+  });
+  it('stays silent on the plain "do not hardcode API keys" rule', async () => {
+    expect(await run('fixture-credential-section-clean')).toEqual([]);
   });
 });
 

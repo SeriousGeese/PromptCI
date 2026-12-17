@@ -16,6 +16,7 @@ import type { InstructionFile, ProjectType, PromptCiIssue } from './types.js';
 import { fencedBlockContents, stripCodeBlocks } from './markdown-fences.js';
 import { measurementFingerprint } from './baseline.js';
 import { UNSCORED_TAG } from './health-score.js';
+import { sentenceRoles, type RoledSentence } from './sentence-roles.js';
 
 const PROJECT_TYPE_RULES: Record<
   Exclude<ProjectType, 'auto' | 'unknown'>,
@@ -204,18 +205,61 @@ function checkSetupCommands(files: InstructionFile[]): PromptCiIssue | null {
  * surface (token scopes, validation, expiry/rotation).
  *
  * Fires when:
- *   1. At least one instruction file mentions credential/token/OAuth handling
- *      (indicating there IS a credentials section)
- *   2. But none of the files document scopes, token validation, or expiry handling
+ *   1. A sentence documents a credential the project uses (see below), and
+ *   2. none of the files document scopes, token validation, or expiry handling
  *
  * This catches the pattern from GraftCLI: Security/Credentials sections that tell
  * agents WHERE tokens are stored but not what scopes they need or how they expire.
+ *
+ * #608: a mention of a credential is not a credential section. "Do not hardcode API
+ * keys or tokens" documents no credential, so there is no scope or expiry to state, and
+ * the file that says it is the better one. A sentence counts when it is a statement or
+ * a rule to follow (not a prohibition, a heading, a table cell, an example, a question or
+ * a pointer), names a credential, and says how it is obtained, where it is stored, or
+ * which one a task needs. Every sentence is judged on its own, in its own file. Fenced
+ * code never reaches the sentence layer as prose. With no labelled right example of the
+ * finding, it is an unscored hint.
  */
-const CREDENTIAL_SECTION_PATTERNS = [
+const CREDENTIAL_TERMS = [
   /\b(?:oauth|api\s*key|access\s*token|bearer\s*token|personal\s*access\s*token|github\s+token|gitlab\s+token)/i,
   /\bPAT\b/,
-  /\b(?:store[sd]?\s+(?:in|to)\s+(?:keychain|config|file)|credential\s+storage|token\s+storage)/i,
 ];
+
+/** How a credential is obtained, where it is kept, or which one a task needs. */
+const CREDENTIAL_DOCUMENTING_CUES = [
+  /\b(?:creat(?:e|es|ed|ing)|generat(?:e|es|ed|ing)|obtain(?:s|ed|ing)?|issu(?:e|es|ed|ing)|request(?:s|ed|ing)?|mint(?:s|ed)?|provision(?:s|ed|ing)?|fetch(?:es|ed)?|get|gets)\b/i,
+  /\b(?:stor(?:e|es|ed|ing|age)|sav(?:e|es|ed|ing)|keep|kept|persist(?:s|ed)?|keychain|vault|secret\s+manager|env(?:ironment)?\s+var(?:iable)?s?|\.env\b|config(?:uration)?\s+file|export(?:s|ed)?|set|(?:read|loaded?|found|comes?|injected)\s+(?:from|in))\b/i,
+  /\b(?:need|needs|require|requires|required|expect|expects)\b/i,
+];
+
+/** A negation anywhere in the sentence: it says where a credential must not be, not where it is. */
+const NEGATION = /\b(?:never|not|no|without|nor|cannot|avoid)\b|n['’]t\b/i;
+
+/** Roles that make no statement of their own about the project's credentials. */
+const NO_CREDENTIAL_CLAIM_ROLES = new Set(['heading', 'table-cell', 'example', 'question', 'reference']);
+
+/** A sentence's text with link text and quotations blanked, so a quoted sample is not read as a claim. */
+function claimText(s: RoledSentence): string {
+  const spans = [...s.linkSpans, ...s.quoteSpans].sort((x, y) => x[0] - y[0]);
+  let out = '';
+  let at = 0;
+  for (const [start, end] of spans) {
+    const from = Math.max(start, at);
+    if (end <= from) continue;
+    out += s.text.slice(at, from) + ' '.repeat(end - from);
+    at = end;
+  }
+  return out + s.text.slice(at);
+}
+
+function documentsCredential(s: RoledSentence): boolean {
+  if (NO_CREDENTIAL_CLAIM_ROLES.has(s.role) || s.directive?.polarity === 'dont') return false;
+  const text = claimText(s);
+  if (NEGATION.test(text)) return false;
+  return (
+    CREDENTIAL_TERMS.some((p) => p.test(text)) && CREDENTIAL_DOCUMENTING_CUES.some((p) => p.test(text))
+  );
+}
 
 const CREDENTIAL_SURFACE_PATTERNS = [
   // Token scopes / permissions documented
@@ -228,17 +272,24 @@ const CREDENTIAL_SURFACE_PATTERNS = [
 ];
 
 function checkCredentialSurface(files: InstructionFile[]): PromptCiIssue | null {
+  const documenting: Array<{ file: InstructionFile; sentence: RoledSentence }> = [];
+  for (const file of files) {
+    for (const sentence of sentenceRoles(file.content).sentences) {
+      if (documentsCredential(sentence)) documenting.push({ file, sentence });
+    }
+  }
+  if (documenting.length === 0) return null;
+
   const combined = files.map((f) => f.content).join('\n');
-
-  const hasCredentialSection = CREDENTIAL_SECTION_PATTERNS.some((p) => p.test(combined));
-  if (!hasCredentialSection) return null;
-
   const hasSurfaceDoc = CREDENTIAL_SURFACE_PATTERNS.some((p) => p.test(combined));
   if (hasSurfaceDoc) return null;
 
+  const first = documenting[0]!;
   return {
     id: issueId('missing-credential-surface'),
     severity: 'warning',
+    // A hint: no labelled finding of this check was ever right, so it costs no score.
+    tags: [UNSCORED_TAG],
     category: 'missing_context',
     title: 'Credential section missing scope/validation/expiry documentation',
     summary:
@@ -246,9 +297,13 @@ function checkCredentialSurface(files: InstructionFile[]): PromptCiIssue | null 
       'required token scopes, how tokens are validated on first use, or how token ' +
       'expiry and rotation are handled. Agents cannot safely handle auth edge cases ' +
       'without this information.',
-    filePaths: files.map((f) => f.path),
-    locations: [],
-    evidence: ['Credential/token handling found, but no mention of scopes, validation, or expiry.'],
+    filePaths: [...new Set(documenting.map((d) => d.file.path))],
+    locations: [
+      { filePath: first.file.path, startLine: first.sentence.startLine, endLine: first.sentence.endLine },
+    ],
+    evidence: [
+      'Credential/token handling found, but no mention of scopes, validation, or expiry.',
+    ],
     recommendation:
       'Add documentation covering: (1) which OAuth scopes or API permissions are required, ' +
       '(2) how tokens are validated on first use or after rotation, ' +
