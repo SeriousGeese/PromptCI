@@ -517,27 +517,32 @@ describe('config-mismatch: what surrounds the sentence (second review of #610)',
     ['End-to-end tests', 'The dev server runs on port 4173.'],
     ['Preview', 'The app runs on port 4173.'],
     ['Mobile', 'The app runs on port 8081.'],
+    ['Server', 'The dev server runs on port 4000.'],
+    ['App', 'The app runs on port 5000.'],
+    ['Build', 'The app runs on port 4173.'],
+    ['Workflows', 'The dev server runs on port 4000.'],
   ])('reads no port under "## %s"', async (heading, line) => {
     expect(await settings({ ...vite, 'AGENTS.md': under(heading, line) })).toEqual([]);
   });
 
-  it.each(['Commands', 'Getting started', 'Local development', '🚀 Quick Start', '1. Setup & Run'])('reads a port under "## %s"', async (heading) => {
+  it.each(['Commands', 'Getting started', 'Local development', '🚀 Quick Start', '1. Setup & Run', 'Dev server', 'Running the app'])('reads a port under "## %s"', async (heading) => {
     expect(await settings({ ...vite, 'AGENTS.md': under(heading, 'The dev server runs on port 4000.') })).toEqual(['dev-port']);
   });
 
   it.each([
     ['a bold label', { 'AGENTS.md': '# Acme\n\n**Storybook**\n\nThe dev server runs on port 6006.\n' }],
     ['a rule file named for a part', { '.claude/rules/storybook.md': '# Rules\n\nThe dev server runs on port 6006.\n' }],
+    ['a rule file described as about a part', { '.cursor/rules/development.mdc': '---\ndescription: Docs site dev server\nalwaysApply: true\n---\n\n# Rules\n\nThe dev server runs on port 6006.\n' }],
     ['a rule file with a glob', { '.claude/rules/development.md': '---\npaths:\n  - "apps/docs/**"\n---\n\n# Rules\n\nThe dev server runs on port 6006.\n' }],
   ])('reads no port under %s', async (_label, files) => {
     expect(await settings({ ...vite, ...files })).toEqual([]);
   });
 
-  it.each(['Python service', 'Backend', 'End-to-end', 'Documentation', 'UI package'])('reads no coverage gate under "## %s"', async (heading) => {
+  it.each(['Python service', 'Backend', 'End-to-end', 'Documentation', 'UI package', 'Integration tests', 'Server'])('reads no coverage gate under "## %s"', async (heading) => {
     expect(await settings({ ...jest, 'AGENTS.md': under(heading, 'Coverage must be at least 90%.') })).toEqual([]);
   });
 
-  it.each(['Testing', 'Code quality', 'Before you commit'])('reads a coverage gate under "## %s"', async (heading) => {
+  it.each(['Testing', 'Code quality', 'Before you commit', 'Build and test', 'Continuous integration'])('reads a coverage gate under "## %s"', async (heading) => {
     expect(await settings({ ...jest, 'AGENTS.md': under(heading, 'Coverage must be at least 90%.') })).toEqual(['coverage']);
   });
 
