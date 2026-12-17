@@ -14,8 +14,11 @@ import {
   isCaught,
   loadCases,
   makeRunRoot,
+  matchingFindings,
   materialize,
   mismatches,
+  prefixRegistry,
+  renderMarkdown,
   serializeCase,
   summarize,
   updateCaseFile,
@@ -47,7 +50,7 @@ describe('recall benchmark cases', () => {
     for (const c of cases) {
       const raw = fs.readFileSync(c.file, 'utf8');
       expect(raw, c.id).not.toMatch(/AKIA[A-Z0-9]{16}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_/);
-      expect(raw, c.id).not.toMatch(/[​-‏‪-‮⁠-⁤﻿]|[\u{E0000}-\u{E007F}]/u);
+      expect(raw, c.id).not.toMatch(/[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]|[\u{E0000}-\u{E007F}]/u);
     }
   });
 
@@ -65,7 +68,7 @@ describe('recall benchmark helpers', () => {
     expect(a).toBe(expandPlaceholders('x/one', 'k={{fake:aws-access-key-id}} t={{fake:github-pat}}'));
     expect(a).toMatch(/^k=AKIA[A-Z2-7]{16} t=ghp_[A-Za-z0-9]{36}$/);
     expect(expandPlaceholders('x/two', '{{fake:aws-access-key-id}}')).not.toBe(a.slice(2, 22));
-    expect(expandPlaceholders('x', 'a{{zwsp}}b')).toBe('a​b');
+    expect(expandPlaceholders('x', 'a{{zwsp}}b')).toBe('a\u200Bb');
     expect(expandPlaceholders('x', '{{tags:Hi}}')).toBe('\u{E0048}\u{E0069}');
     expect(() => expandPlaceholders('x', '{{fake:nope}}')).toThrow(/unknown placeholder/);
   });
@@ -124,19 +127,74 @@ describe('recall benchmark helpers', () => {
       const file = path.join(dir, 'case.json');
       const raw = { area: 'mcp', defect: 'd', source: { url: 'https://example.com' }, catch: { prefixes: ['x-'] }, expect: 'known-miss', files: { a: 'a' }, twin: { a: 'b' } };
       fs.writeFileSync(file, serializeCase(raw));
-      expect(updateCaseFile(file, { outcome: 'scored', twin: [{ id: 'x-1' }] })).toEqual(['expect: known-miss -> caught']);
-      expect(updateCaseFile(file, { outcome: 'scored', twin: [] })).toEqual([]);
+      expect(updateCaseFile(file, { outcome: 'scored', twin: [{ id: 'x-1' }] })).toEqual({ changes: ['expect: known-miss -> caught'], refused: null });
+      expect(updateCaseFile(file, { outcome: 'scored', twin: [] })).toEqual({ changes: [], refused: null });
       const after = JSON.parse(fs.readFileSync(file, 'utf8'));
       expect(after.expect).toBe('caught');
       expect(after.twinExpect).toBeUndefined();
       fs.writeFileSync(file, serializeCase({ ...raw, twinExpect: 'known-false-alarm', twinNote: 'n' }));
-      expect(updateCaseFile(file, { outcome: 'missed', twin: [] })).toEqual(['twinExpect: known-false-alarm -> clean']);
+      expect(updateCaseFile(file, { outcome: 'missed', twin: [] }).changes).toEqual(['twinExpect: known-false-alarm -> clean']);
       expect(JSON.parse(fs.readFileSync(file, 'utf8')).twinExpect).toBeUndefined();
-      fs.writeFileSync(file, serializeCase({ ...raw, expect: 'caught' }));
-      expect(updateCaseFile(file, { outcome: 'missed', twin: [] })).toEqual(['expect: caught -> known-miss']);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('--update refuses a caught -> known-miss regression unless it is accepted', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promptci-recall-update-'));
+    try {
+      const file = path.join(dir, 'case.json');
+      const committed = serializeCase({ area: 'mcp', defect: 'd', source: { url: 'https://example.com' }, catch: { prefixes: ['x-'] }, expect: 'caught', files: { a: 'a' }, twin: { a: 'b' } });
+      fs.writeFileSync(file, committed);
+      const refused = updateCaseFile(file, { outcome: 'missed', twin: [] });
+      expect(refused.changes).toEqual([]);
+      expect(refused.refused).toMatch(/regression.*--accept-regressions/);
+      expect(fs.readFileSync(file, 'utf8')).toBe(committed);
+      expect(updateCaseFile(file, { outcome: 'opt-in', twin: [] }).refused).toMatch(/regression/);
+      expect(updateCaseFile(file, { outcome: 'missed', twin: [] }, { acceptRegressions: true })).toEqual({
+        changes: ['expect: caught -> known-miss'],
+        refused: null,
+      });
+      expect(JSON.parse(fs.readFileSync(file, 'utf8')).expect).toBe('known-miss');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('splits catch prefixes by whether the registry has a check for them', () => {
+    const fake = { RULE_REGISTRY: [{ id: 'cmd-validity' }, { id: 'manifest-missing-script' }, { id: 'instruction-hidden-text-hidden-unicode' }] };
+    expect(prefixRegistry(fake, ['cmd-validity-', 'manifest-missing-script', 'instruction-hidden-text-', 'missing-import-', 'cmd-'])).toEqual({
+      registered: ['cmd-validity-', 'manifest-missing-script', 'instruction-hidden-text-', 'cmd-'],
+      unregistered: ['missing-import-'],
+    });
+    // Every prefix the real registry lacks is reported, so a guessed id is visible.
+    const real = prefixRegistry(api, ['cmd-validity-', 'no-such-check-ever-']);
+    expect(real).toEqual({ registered: ['cmd-validity-'], unregistered: ['no-such-check-ever-'] });
+  });
+
+  it('only counts a finding on the case file when catch.file is set', () => {
+    const issues = [{ id: 'x-1', filePaths: ['/tmp/r/seeded/repo/other.md'] }, { id: 'x-2', locations: [{ filePath: '/tmp/r/seeded/repo/.mcp.json' }] }];
+    const c = { catch: { prefixes: ['x-'] } };
+    expect(matchingFindings(c, issues).map((f) => f.id)).toEqual(['x-1', 'x-2']);
+    expect(matchingFindings({ catch: { ...c.catch, file: '.mcp.json' } }, issues).map((f) => f.id)).toEqual(['x-2']);
+    expect(matchingFindings({ catch: { ...c.catch, file: 'CLAUDE.md' } }, issues)).toEqual([]);
+  });
+
+  it('reports the CLI-visible count and splits misses by whether a check exists', () => {
+    const row = (over) => ({ area: 'mcp', twin: [], seeded: [], optInOnly: [], twinExpect: 'clean', checkExists: true, unregisteredPrefixes: [], ...over });
+    const results = [
+      row({ id: 'mcp/a', outcome: 'scored', expect: 'caught', seeded: [{ id: 'x-1' }] }),
+      row({ id: 'mcp/b', outcome: 'hint', expect: 'caught', seeded: [{ id: 'x-2' }], cliHidden: true }),
+      row({ id: 'mcp/c', outcome: 'missed', expect: 'known-miss', defect: 'exists' }),
+      row({ id: 'mcp/d', outcome: 'missed', expect: 'known-miss', defect: 'none', checkExists: false, unregisteredPrefixes: ['guess-'] }),
+    ];
+    expect(summarize(results).overall).toMatchObject({ caught: 2, cliShown: 1, missed: 2, missedCheckExists: 1, missedNoCheck: 1 });
+    const md = renderMarkdown({ core: 'test', results });
+    expect(md).toContain('the CLI shows 1 of 4 (25%)');
+    expect(md).toContain('| mcp | 4 | 2 (50%) | 1 (25%) |');
+    expect(md).toMatch(/## Missed: a check exists but missed it\n\n- `mcp\/c`/);
+    expect(md).toMatch(/## Missed: no such check yet\n\n- `mcp\/d`/);
+    expect(md).toContain('- `guess-`: `mcp/d`');
   });
 
   it('says in the README that a seeded rate is not field recall', () => {

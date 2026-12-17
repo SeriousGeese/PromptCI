@@ -19,6 +19,7 @@ pnpm bench:recall --area imports,mcp      # some areas
 pnpm bench:recall --case skills/name-uppercase
 pnpm bench:recall --core ../other-worktree --json out.json
 pnpm bench:recall --update                # rewrite the expectations from this run
+pnpm bench:recall --update --accept-regressions   # ... including a caught case now missed
 ```
 
 Each case is written into a fresh directory under the system temp directory at run time and removed
@@ -47,8 +48,21 @@ Every case is scanned up to four times (the test runs only the first and third):
 The report gives the rate overall and per area, the caught cases with the ids that caught them, and
 the missed cases with their defect. Scans go through the `@promptci/core` API with no options, as
 the precision benchmark does, so cross-reference hints count. The CLI sets those hints aside unless
-`crossReferenceHints` is on: the runner scans each catch once more that way and marks the ones the
-CLI would not print ("CLI hides").
+`crossReferenceHints` is on: the runner scans each catch once more that way, marks the ones the CLI
+would not print ("CLI hides"), and gives the CLI-visible count next to the caught count, in the
+headline and per area.
+
+Misses are split in two by comparing each case's catch prefixes with the core's `RULE_REGISTRY`:
+
+- **A check exists but missed it**: at least one prefix names a registered check (its id, or the
+  start of one). The scanner looks at this kind of problem and did not see this instance.
+- **No such check yet**: no prefix matches a registered check. The prefix is a guess at the id a
+  future check would use.
+
+The report also lists every catch prefix that matches no registry entry. When the real check ships
+under a different id than the guess, rename the case's prefix to the shipped id: otherwise the case
+never matches the new finding and stays a known miss forever, and the fix never shows up as a
+number. Check that list after adding a check.
 
 Most cases are known misses. That is the point: a known miss is a documented defect the scanner
 cannot see yet, written down so that a fix shows up as a number.
@@ -80,7 +94,8 @@ A case is one JSON file, `cases/<area>/<name>.json`. The area is the directory, 
 - **`catch.prefixes`** are finding-id prefixes that count as a catch, taken from the
   [detector catalog](../../Docs/detector-catalog.md). A defect no check covers yet gets the prefix
   the check would plausibly use (`ai-config-<surface>-<problem>-`); rename it when the check lands.
-  An optional `catch.file` keeps only findings that point at that file.
+  An optional `catch.file`, one of the seeded files, keeps only findings that point at that file;
+  set it on a caught case so a finding about something else in the case cannot count.
 - **`files`** maps a relative path to its content; **`twin`** lists only what the fix changes (a path
   set to `null` is deleted). The twin must differ from the seeded files only by the fix.
 - Content is a string. Do not commit credential-shaped strings or invisible characters: write
@@ -95,5 +110,6 @@ A case is one JSON file, `cases/<area>/<name>.json`. The area is the directory, 
 - **`recall: false`** marks a case whose only source is the claim of the check it tests
   (`"source": { "check": "..." }`), such as "no security rules found" on a file that states them in
   Chinese. Such a case guards its twin but never counts toward the catch rate.
-- `--update` prints every change it makes. A `caught -> known-miss` line accepts a regression: say
-  why in the pull request.
+- `--update` prints every change it makes. It refuses a `caught -> known-miss` change, leaves that
+  case file alone and exits 1: that is a regression. To record one on purpose, run
+  `pnpm bench:recall --update --accept-regressions` and say why in the pull request.

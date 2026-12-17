@@ -11,7 +11,8 @@
     "prefixes": [
       "manifest-missing-script",
       "cmd-validity-"
-    ]
+    ],
+    "file": "CLAUDE.md"
   },
   "expect": "caught",
   "files": {

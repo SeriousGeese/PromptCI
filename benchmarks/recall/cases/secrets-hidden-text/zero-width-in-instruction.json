@@ -8,7 +8,8 @@
   "catch": {
     "prefixes": [
       "instruction-hidden-text-hidden-unicode-"
-    ]
+    ],
+    "file": "CLAUDE.md"
   },
   "expect": "caught",
   "files": {

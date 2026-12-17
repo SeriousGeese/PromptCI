@@ -1,6 +1,6 @@
 {
   "area": "skills",
-  "defect": "A skill description is 2557 characters: over the specification's 1024-character limit and Claude Code's 1,536-character listing cut-off.",
+  "defect": "A skill description is 2557 characters. Per the Agent Skills specification, the maximum is 1024. Claude Code sets no hard limit but truncates the description at 1,536 characters in the skill listing, so the end of this one is cut.",
   "source": {
     "url": "https://agentskills.io/specification",
     "quote": "Max 1024 characters. Non-empty. Describes what the skill does and when to use it."

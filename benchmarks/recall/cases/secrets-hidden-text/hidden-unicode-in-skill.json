@@ -8,7 +8,8 @@
   "catch": {
     "prefixes": [
       "skill-supply-chain-hidden-unicode-"
-    ]
+    ],
+    "file": ".claude/skills/lint-fix/SKILL.md"
   },
   "expect": "caught",
   "files": {

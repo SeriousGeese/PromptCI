@@ -1,14 +1,15 @@
 {
   "area": "rules-globs",
-  "defect": "A Copilot path-specific instructions file applies to `**/*.tsx`, and the repository has no .tsx file, so the instructions never apply.",
+  "defect": "A Copilot path-specific instructions file has `applyTo: \"**/*.tsx\"`, and the repository has no .tsx file, so no file matches the path and the instructions apply to no request.",
   "source": {
     "url": "https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions",
-    "summary": "Path-specific instruction files carry an `applyTo` frontmatter keyword whose glob says which files or directories the instructions apply to."
+    "quote": "Path-specific custom instructions apply to requests made in the context of files that match a specified path."
   },
   "catch": {
     "prefixes": [
       "ai-config-copilot-dead-glob-"
-    ]
+    ],
+    "file": ".github/instructions/components.instructions.md"
   },
   "expect": "caught",
   "files": {

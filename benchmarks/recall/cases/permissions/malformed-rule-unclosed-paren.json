@@ -1,9 +1,9 @@
 {
   "area": "permissions",
-  "defect": "An allow rule `Bash(npm run test *` has no closing parenthesis, so it is neither `Tool` nor `Tool(specifier)` and is skipped.",
+  "defect": "An allow rule `Bash(npm run test *` has no closing parenthesis; the settings docs say a rule must end at the closing `)`, and a malformed rule is skipped.",
   "source": {
-    "url": "https://code.claude.com/docs/en/permissions",
-    "quote": "Permission rules follow the format `Tool` or `Tool(specifier)`."
+    "url": "https://code.claude.com/docs/en/settings",
+    "quote": "Rules take the form Tool or Tool(content) and must end at the closing \")\""
   },
   "catch": {
     "prefixes": [

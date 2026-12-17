@@ -1,14 +1,15 @@
 {
   "area": "hooks-settings",
-  "defect": "A PostToolUse hook runs `bash .claude/hooks/format.sh`, and the script is not in the repository.",
+  "defect": "A PostToolUse hook runs `bash .claude/hooks/format.sh`, and the script is not in the repository, so the hook fails every time it fires, which the hooks reference counts as a hook failure.",
   "source": {
     "url": "https://code.claude.com/docs/en/hooks",
-    "summary": "A command hook runs its `command` when the event fires; the command here names a script file the repository does not contain."
+    "quote": "a command hook fails to start, for example because the script or executable doesn't exist"
   },
   "catch": {
     "prefixes": [
       "ai-config-hook-missing-script-"
-    ]
+    ],
+    "file": ".claude/settings.json"
   },
   "expect": "caught",
   "files": {

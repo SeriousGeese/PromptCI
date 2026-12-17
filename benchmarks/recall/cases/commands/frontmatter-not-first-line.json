@@ -3,7 +3,7 @@
   "defect": "A .claude/commands file puts a heading above its `---` block; frontmatter is read only when the opening `---` is the first line, so the description and allowed tools are ignored.",
   "source": {
     "url": "https://code.claude.com/docs/en/skills",
-    "summary": "Claude Code reads the frontmatter only when the opening `---` is the file's first line; otherwise the whole file, markers included, is content."
+    "quote": "Claude Code reads the frontmatter only when the opening `---` is the file's first line."
   },
   "catch": {
     "prefixes": [

@@ -64,6 +64,9 @@ export function validateCase(id, raw) {
   if (src.url && !/^https:\/\//.test(src.url)) fail('"source.url" must be https');
   if (src.sides && (!Array.isArray(src.sides) || src.sides.length < 2)) fail('"source.sides" needs at least two quotes');
   if (!raw.catch || !Array.isArray(raw.catch.prefixes) || !raw.catch.prefixes.length) fail('needs "catch.prefixes"');
+  if (raw.catch.file !== undefined && !Object.hasOwn(raw.files ?? {}, raw.catch.file)) {
+    fail(`"catch.file" "${raw.catch.file}" must be one of the seeded files`);
+  }
   if (!EXPECTATIONS.includes(raw.expect)) fail(`"expect" must be one of ${EXPECTATIONS.join(', ')}`);
   if (raw.twinExpect !== undefined && !TWIN_EXPECTATIONS.includes(raw.twinExpect)) {
     fail(`"twinExpect" must be one of ${TWIN_EXPECTATIONS.join(', ')}`);
@@ -125,7 +128,7 @@ function derived(seed, alphabet, n) {
  */
 export function expandPlaceholders(caseId, content) {
   return content.replace(/\{\{(fake:[a-z-]+|zwsp|tags:[^}]*)\}\}/g, (_m, token) => {
-    if (token === 'zwsp') return '​';
+    if (token === 'zwsp') return '\u200B';
     if (token.startsWith('tags:')) {
       return [...token.slice(5)].map((ch) => String.fromCodePoint(0xe0000 + ch.charCodeAt(0))).join('');
     }
@@ -174,6 +177,23 @@ export function allOptInChecks(api) {
   return checks;
 }
 
+/**
+ * Splits catch prefixes by whether this core has a check that could emit them: a prefix is
+ * registered when, without its trailing `-` or `:`, it is a RULE_REGISTRY id or the start of
+ * one. A prefix guessed for a check that does not exist yet is unregistered; if that check
+ * later ships under another id, the case must be renamed or it stays a known miss.
+ */
+export function prefixRegistry(api, prefixes) {
+  const ids = api.RULE_REGISTRY.map((rule) => rule.id);
+  const registered = [];
+  const unregistered = [];
+  for (const prefix of prefixes) {
+    const id = prefix.replace(/[-:]$/, '');
+    (ids.some((r) => r === id || r.startsWith(prefix)) ? registered : unregistered).push(prefix);
+  }
+  return { registered, unregistered };
+}
+
 function norm(p) {
   return String(p).split(path.sep).join('/').replace(/^\.\//, '');
 }
@@ -211,7 +231,22 @@ export async function evaluateCase(api, c, root, { optIn = true } = {}) {
     cliHidden = !matchingFindings(c, (await api.scan({ repoPath: seededDir, hideCrossReferenceHints: true })).issues).length;
   }
   const counted = c.recall !== false;
-  return { id: c.id, area: c.area, defect: c.defect, counted, expect: c.expect, twinExpect: c.twinExpect, seeded, optInOnly, twin, outcome, cliHidden };
+  const { registered, unregistered } = prefixRegistry(api, c.catch.prefixes);
+  return {
+    id: c.id,
+    area: c.area,
+    defect: c.defect,
+    counted,
+    expect: c.expect,
+    twinExpect: c.twinExpect,
+    seeded,
+    optInOnly,
+    twin,
+    outcome,
+    cliHidden,
+    checkExists: registered.length > 0,
+    unregisteredPrefixes: unregistered,
+  };
 }
 
 export function isCaught(result) {
@@ -237,13 +272,18 @@ export function mismatches(result) {
 /**
  * Rewrites a case file's expectation from a result. Never marks a twin as a false
  * alarm (that is a hand-written, reviewed entry); only clears one that went away.
- * Returns the changes made, one line each (`expect: known-miss -> caught`); empty when
- * the file is unchanged. A `caught -> known-miss` line is a regression being accepted.
+ * Returns `{ changes, refused }`: the changes made, one line each
+ * (`expect: known-miss -> caught`), empty when the file is unchanged. A `caught ->
+ * known-miss` flip is a regression: it is refused (the file is left alone and `refused`
+ * says why) unless `acceptRegressions` is set.
  */
-export function updateCaseFile(file, result) {
+export function updateCaseFile(file, result, { acceptRegressions = false } = {}) {
   const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
   const changes = [];
   const expectNow = isCaught(result) ? 'caught' : 'known-miss';
+  if (raw.expect === 'caught' && expectNow === 'known-miss' && !acceptRegressions) {
+    return { changes, refused: 'expect: caught -> known-miss is a regression; pass --accept-regressions to record it' };
+  }
   if (raw.expect !== expectNow) changes.push(`expect: ${raw.expect} -> ${expectNow}`);
   raw.expect = expectNow;
   if (raw.twinExpect === 'known-false-alarm' && !result.twin.length) {
@@ -252,7 +292,7 @@ export function updateCaseFile(file, result) {
     delete raw.twinNote;
   }
   if (changes.length) fs.writeFileSync(file, serializeCase(raw));
-  return changes;
+  return { changes, refused: null };
 }
 
 const KEY_ORDER = ['area', 'defect', 'source', 'catch', 'recall', 'expect', 'twinExpect', 'twinNote', 'files', 'twin'];
@@ -269,14 +309,17 @@ function pct(n, d) {
 }
 
 function tallyOf(results) {
-  const t = { cases: results.length, caught: 0, scored: 0, hint: 0, optIn: 0, missed: 0 };
+  const t = { cases: results.length, caught: 0, cliShown: 0, scored: 0, hint: 0, optIn: 0, missed: 0, missedCheckExists: 0, missedNoCheck: 0 };
   for (const r of results) {
     if (r.outcome === 'scored') t.scored++;
     else if (r.outcome === 'hint') t.hint++;
     else {
       t.missed++;
       if (r.outcome === 'opt-in') t.optIn++;
+      if (r.checkExists) t.missedCheckExists++;
+      else t.missedNoCheck++;
     }
+    if (isCaught(r) && !r.cliHidden) t.cliShown++;
   }
   t.caught = t.scored + t.hint;
   return t;
@@ -304,19 +347,30 @@ export function renderMarkdown({ core, results: all }) {
   lines.push(`> ${NOT_FIELD_RECALL}`, '');
   lines.push(`Core: ${core}. Default scan configuration; opt-in checks are tried separately and do not count.`, '');
   lines.push(
-    `**Caught ${overall.caught} of ${overall.cases} (${pct(overall.caught, overall.cases)})**: ` +
+    `**Caught ${overall.caught} of ${overall.cases} (${pct(overall.caught, overall.cases)}); ` +
+      `the CLI shows ${overall.cliShown} of ${overall.cases} (${pct(overall.cliShown, overall.cases)})**: ` +
       `${overall.scored} scored, ${overall.hint} as hints only. ` +
-      `Missed: ${overall.missed}, of which ${overall.optIn} an opt-in check would catch.` +
+      `Missed: ${overall.missed} (${overall.missedCheckExists} where a check exists but missed it, ` +
+      `${overall.missedNoCheck} with no such check yet), of which ${overall.optIn} an opt-in check would catch.` +
       (uncounted ? ` ${uncounted} case(s) test a check's own claim and are not counted.` : ''),
     '',
   );
-  const cliHidden = results.filter((r) => isCaught(r) && r.cliHidden).length;
-  if (cliHidden) {
-    lines.push(`${cliHidden} of the catches are cross-reference hints the CLI does not print unless \`crossReferenceHints\` is on (marked "CLI hides").`, '');
+  if (overall.caught > overall.cliShown) {
+    lines.push(
+      `${overall.caught - overall.cliShown} of the catches are cross-reference hints the CLI does not print unless ` +
+        '`crossReferenceHints` is on (marked "CLI hides").',
+      '',
+    );
   }
-  lines.push('| Area | Cases | Caught | Scored | Hint | Missed | Opt-in would catch |', '|---|---:|---:|---:|---:|---:|---:|');
+  lines.push(
+    '| Area | Cases | Caught | CLI shows | Scored | Hint | Missed | Missed, check exists | Missed, no check yet | Opt-in would catch |',
+    '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
+  );
   for (const [area, t] of Object.entries(areas)) {
-    lines.push(`| ${area} | ${t.cases} | ${t.caught} (${pct(t.caught, t.cases)}) | ${t.scored} | ${t.hint} | ${t.missed} | ${t.optIn} |`);
+    lines.push(
+      `| ${area} | ${t.cases} | ${t.caught} (${pct(t.caught, t.cases)}) | ${t.cliShown} (${pct(t.cliShown, t.cases)}) | ` +
+        `${t.scored} | ${t.hint} | ${t.missed} | ${t.missedCheckExists} | ${t.missedNoCheck} | ${t.optIn} |`,
+    );
   }
   lines.push('');
   const section = (title, rows, fmt) => {
@@ -327,7 +381,13 @@ export function renderMarkdown({ core, results: all }) {
   };
   section('Caught', results.filter(isCaught), (r) => `- \`${r.id}\` (${r.outcome}${r.cliHidden ? ', CLI hides' : ''}): ${r.seeded.map((f) => f.id).join(', ')}`);
   section('Caught only by an opt-in check (not counted)', results.filter((r) => r.outcome === 'opt-in'), (r) => `- \`${r.id}\`: ${r.optInOnly.map((f) => f.id).join(', ')}`);
-  section('Missed', results.filter((r) => !isCaught(r)), (r) => `- \`${r.id}\`: ${r.defect}`);
+  section('Missed: a check exists but missed it', results.filter((r) => !isCaught(r) && r.checkExists), (r) => `- \`${r.id}\`: ${r.defect}`);
+  section('Missed: no such check yet', results.filter((r) => !isCaught(r) && !r.checkExists), (r) => `- \`${r.id}\`: ${r.defect}`);
+  const guessed = [...new Set(all.flatMap((r) => r.unregisteredPrefixes ?? []))].sort();
+  section('Catch prefixes that match no registry entry', guessed, (p) => {
+    const ids = all.filter((r) => (r.unregisteredPrefixes ?? []).includes(p)).map((r) => `\`${r.id}\``);
+    return `- \`${p}\`: ${ids.join(', ')}`;
+  });
   section('Twins with a known false alarm', all.filter((r) => r.twinExpect === 'known-false-alarm'), (r) => `- \`${r.id}\`: ${r.twin.map((f) => f.id).join(', ') || 'now clean'}`);
   const bad = all.map((r) => [r, mismatches(r)]).filter(([, m]) => m.length);
   section('Expectation mismatches', bad, ([r, m]) => `- \`${r.id}\`: ${m.join('; ')}`);

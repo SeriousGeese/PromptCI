@@ -8,7 +8,8 @@
   "catch": {
     "prefixes": [
       "ai-config-mcp-url-without-type-"
-    ]
+    ],
+    "file": ".mcp.json"
   },
   "expect": "caught",
   "files": {

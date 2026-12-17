@@ -8,7 +8,8 @@
   "catch": {
     "prefixes": [
       "ai-config-hook-invalid-json-"
-    ]
+    ],
+    "file": ".claude/settings.json"
   },
   "expect": "caught",
   "files": {

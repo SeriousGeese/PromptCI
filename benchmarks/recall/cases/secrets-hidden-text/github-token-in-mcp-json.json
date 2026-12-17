@@ -8,7 +8,8 @@
   "catch": {
     "prefixes": [
       "inline-secret-"
-    ]
+    ],
+    "file": ".mcp.json"
   },
   "expect": "caught",
   "files": {

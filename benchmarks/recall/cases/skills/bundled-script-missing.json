@@ -9,7 +9,8 @@
     "prefixes": [
       "skill-supply-chain-missing-script-",
       "ai-config-skill-dead-ref-"
-    ]
+    ],
+    "file": ".claude/skills/pdf-extract/SKILL.md"
   },
   "expect": "caught",
   "files": {

@@ -3,12 +3,13 @@
 // built @promptci/core and report how many the scanner catches. See benchmarks/recall/README.md.
 //
 //   pnpm bench:recall [--area a,b] [--case <area/name>,...] [--core <worktree|dist dir|index.js>]
-//                     [--json <file>] [--update] [--keep]
+//                     [--json <file>] [--update [--accept-regressions]] [--keep]
 //
 // Each case is written into a fresh temp directory at run time (never into this
 // repository), scanned under default configuration, scanned again with every opt-in
 // check on (shown, not counted), and its clean twin is scanned too. Exit 1 when a
-// result disagrees with the committed expectation; --update rewrites the expectations.
+// result disagrees with the committed expectation; --update rewrites the expectations
+// but refuses a caught -> known-miss regression unless --accept-regressions is given.
 // Offline and deterministic.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -43,10 +44,12 @@ function parseArgs(argv) {
     else if (a === '--core') opts.core = val();
     else if (a === '--json') opts.json = val();
     else if (a === '--update') opts.update = true;
+    else if (a === '--accept-regressions') opts.acceptRegressions = true;
     else if (a === '--keep') opts.keep = true;
     else if (a === '-h' || a === '--help') opts.help = true;
     else throw new Error(`unknown option ${a}`);
   }
+  if (opts.acceptRegressions && !opts.update) throw new Error('--accept-regressions only goes with --update');
   for (const area of opts.areas ?? []) if (!AREAS.includes(area)) throw new Error(`unknown area ${area} (${AREAS.join(', ')})`);
   return opts;
 }
@@ -54,7 +57,7 @@ function parseArgs(argv) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) {
-    process.stdout.write(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 12).join('\n') + '\n');
+    process.stdout.write(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 13).join('\n') + '\n');
     return 0;
   }
   const all = loadCases(BENCH);
@@ -85,17 +88,25 @@ async function main() {
 
   if (opts.update) {
     let changed = 0;
+    let refused = 0;
     for (const r of results) {
-      const changes = updateCaseFile(cases.find((c) => c.id === r.id).file, r);
+      const { changes, refused: why } = updateCaseFile(cases.find((c) => c.id === r.id).file, r, {
+        acceptRegressions: opts.acceptRegressions,
+      });
+      if (why) {
+        refused++;
+        process.stderr.write(`--update: ${r.id}: refused: ${why}\n`);
+        continue;
+      }
       if (!changes.length) continue;
       changed++;
-      // A `caught -> known-miss` flip accepts a regression: it is printed so a reviewer sees it.
+      // A `caught -> known-miss` flip (only with --accept-regressions) is printed so a reviewer sees it.
       process.stderr.write(`--update: ${r.id}: ${changes.join('; ')}\n`);
     }
-    process.stderr.write(`--update: ${changed} case file(s) rewritten\n`);
-    // A reported clean twin is never blessed by --update: it stays a failure.
+    process.stderr.write(`--update: ${changed} case file(s) rewritten${refused ? `, ${refused} regression(s) refused` : ''}\n`);
+    // A reported clean twin is never blessed by --update, and a refused regression is not recorded: both fail.
     const left = results.filter((r) => r.twinExpect === 'clean' && r.twin.length);
-    return left.length ? 1 : 0;
+    return left.length || refused ? 1 : 0;
   }
   return results.some((r) => mismatches(r).length) ? 1 : 0;
 }

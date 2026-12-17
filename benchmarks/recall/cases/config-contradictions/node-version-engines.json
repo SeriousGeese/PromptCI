@@ -10,7 +10,8 @@
   "catch": {
     "prefixes": [
       "manifest-node-version-mismatch"
-    ]
+    ],
+    "file": "CLAUDE.md"
   },
   "expect": "caught",
   "files": {

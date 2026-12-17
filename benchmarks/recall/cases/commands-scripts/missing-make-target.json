@@ -10,7 +10,8 @@
   "catch": {
     "prefixes": [
       "cmd-validity-"
-    ]
+    ],
+    "file": "CLAUDE.md"
   },
   "expect": "caught",
   "files": {

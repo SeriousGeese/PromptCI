@@ -1,6 +1,6 @@
 {
   "area": "skills",
-  "defect": "A skill in .claude/skills/release-notes/ is named `changelog-writer`; the name must match the parent directory.",
+  "defect": "A skill in .claude/skills/release-notes/ is named `changelog-writer`. Per the Agent Skills specification, the name must match the parent directory. Claude Code tolerates it: its skills page makes `name` optional (defaulting to the directory name) and uses it as the command name.",
   "source": {
     "url": "https://agentskills.io/specification",
     "quote": "Must match the parent directory name"
@@ -8,7 +8,8 @@
   "catch": {
     "prefixes": [
       "ai-config-skill-name-dir-mismatch-"
-    ]
+    ],
+    "file": ".claude/skills/release-notes/SKILL.md"
   },
   "expect": "caught",
   "files": {

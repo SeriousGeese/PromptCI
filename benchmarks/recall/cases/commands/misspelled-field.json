@@ -1,19 +1,19 @@
 {
   "area": "commands",
-  "defect": "A .claude/commands file opens a frontmatter block with `---` and never closes it, so its fields are not frontmatter between `---` markers.",
+  "defect": "A .claude/commands file sets `allowed_tools` (underscore) instead of `allowed-tools`; Claude Code ignores a field it does not recognise without an error, so the tools are not pre-approved.",
   "source": {
     "url": "https://code.claude.com/docs/en/skills",
-    "summary": "Command files take the same YAML frontmatter as skills, written between `---` markers at the top of the file."
+    "quote": "A field name must match the table exactly, hyphens included: Claude Code ignores a field it doesn't recognize without reporting an error."
   },
   "catch": {
     "prefixes": [
-      "ai-config-command-unterminated-"
+      "ai-config-command-unknown-field-"
     ]
   },
   "expect": "known-miss",
   "files": {
     "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
-    ".claude/commands/release.md": "---\ndescription: Tag and publish a release\nallowed-tools: Bash(git tag *)\n\nTag the release with `git tag v$ARGUMENTS` and push the tag.\n",
+    ".claude/commands/release.md": "---\ndescription: Tag and publish a release\nallowed_tools: Bash(git tag *)\n---\n\nTag the release with `git tag v$ARGUMENTS` and push the tag.\n",
     "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
     "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
   },

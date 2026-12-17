@@ -1,6 +1,6 @@
 {
   "area": "config-contradictions",
-  "defect": "CLAUDE.md says to set `DB_CONNECTION_STRING`; .env.example, the list of variables the app reads, names `DATABASE_URL`.",
+  "defect": "CLAUDE.md says to set `DB_CONNECTION_STRING`; .env.example names `DATABASE_URL` and no `DB_CONNECTION_STRING`.",
   "source": {
     "sides": [
       "Set `DB_CONNECTION_STRING` in `.env` before you start the server.",

@@ -2,7 +2,7 @@
   "area": "config-contradictions",
   "defect": "CLAUDE.md says TypeScript strict mode is on; tsconfig.json sets `strict: false`.",
   "source": {
-    "url": "https://www.typescriptlang.org/tsconfig/#paths",
+    "url": "https://www.typescriptlang.org/tsconfig/#strict",
     "summary": "The `strict` flag turns on the whole strict-mode family of checks.",
     "sides": [
       "TypeScript strict mode is on",
@@ -12,7 +12,8 @@
   "catch": {
     "prefixes": [
       "typescript-strictness-mismatch"
-    ]
+    ],
+    "file": "CLAUDE.md"
   },
   "expect": "caught",
   "files": {

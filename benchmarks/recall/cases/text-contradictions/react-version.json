@@ -11,7 +11,8 @@
     "prefixes": [
       "version-conflict-",
       "conflict-"
-    ]
+    ],
+    "file": "AGENTS.md"
   },
   "expect": "caught",
   "files": {

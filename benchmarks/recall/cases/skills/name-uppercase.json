@@ -1,6 +1,6 @@
 {
   "area": "skills",
-  "defect": "A skill is named `PDF-Processing`; skill names may contain only lowercase letters, digits and hyphens.",
+  "defect": "A skill is named `PDF-Processing`. Per the Agent Skills specification, a name may contain only lowercase letters, digits and hyphens. Claude Code's skills page states no such rule for `name`.",
   "source": {
     "url": "https://agentskills.io/specification",
     "quote": "May only contain unicode lowercase alphanumeric characters (`a-z`, `0-9`) and hyphens (`-`)"
