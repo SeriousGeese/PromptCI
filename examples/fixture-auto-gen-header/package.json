@@ -1,5 +1,0 @@
-{
-  "name": "fixture-auto-gen-header",
-  "private": true,
-  "scripts": { "test": "node --test", "lint": "eslint ." }
-}

@@ -476,17 +476,6 @@
             }
           ]
         },
-        "auto-gen-header": {
-          "description": "A misleading auto-generated header on a human-maintained instruction file. Default severity: warning.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
-            {
-              "$ref": "#/$defs/checkSeverity"
-            }
-          ]
-        },
         "claude-xml-tag": {
           "description": "A Claude-specific XML tag in a file that is not Claude's. Default severity: warning.",
           "anyOf": [

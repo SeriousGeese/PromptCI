@@ -56,6 +56,13 @@ const VAGUE_CHECK_ID = 'vague';
 
 const RULE_IDS: ReadonlySet<string> = new Set(RULE_REGISTRY.map((rule) => rule.id));
 
+/**
+ * Check ids that once existed and were removed. A config that still names one (most likely to
+ * turn it "off") keeps working: the key is accepted and ignored, since the check reports nothing.
+ * `auto-gen-header` was removed in 0.5.7: every labelled finding was wrong.
+ */
+export const RETIRED_CHECK_IDS: ReadonlySet<string> = new Set(['auto-gen-header']);
+
 /** #491: the longest a deferral may run, in days after the scan date. */
 export const MAX_DEFERRAL_DAYS = 90;
 /** #491: from this many days before a deferral ends, the reports say how many days are left. */
@@ -179,6 +186,7 @@ export function parseCheckOverrides(raw: unknown, label = 'checks', asOf?: strin
   if (asOf !== undefined && !isScanDate(asOf)) throw new Error(`asOf must be a calendar date written YYYY-MM-DD (UTC), not ${JSON.stringify(asOf)}`);
   const overrides: Record<string, CheckSetting> = {};
   for (const [key, value] of Object.entries(raw)) {
+    if (RETIRED_CHECK_IDS.has(key)) continue;
     if (!RULE_IDS.has(key)) throw new Error(unknownIdMessage(label, key));
     const rule = RULE_REGISTRY.find((entry) => entry.id === key)!;
     const security = isSecurityCheck(rule);

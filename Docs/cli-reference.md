@@ -958,8 +958,8 @@ They are the conflict, version-conflict and competing-technology checks, outdate
 command validity, dead references (in instruction files and in skills; both are also
 [opt-in](#checks-config-key), so a default scan does not run them at all), a skill script that may
 not exist, the manifest checks (package manager, script, Node.js version, tooling), dependency
-staleness, a "do not edit" header on a human-maintained instruction file (`do-not-edit`; the
-generated-file header check `auto-gen-header` stays scored), prose pointers, CI alignment, and
+staleness, a "do not edit" header on a human-maintained instruction file (`do-not-edit`), prose
+pointers, CI alignment, and
 the framework-pack checks
 that compare a stated version or setting with the project's own. This holds for every command
 and for library callers.
