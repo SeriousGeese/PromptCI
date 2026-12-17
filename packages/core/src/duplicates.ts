@@ -23,6 +23,9 @@ export { sameSectionText } from './same-text.js';
 import { importRecipeTarget, isImportOnlySection } from './mirror-import.js';
 import { agentList, agentsReading, alwaysLoadedFiles, buildLoadModel, coLoaded, scopedApart } from './load-model.js';
 import type { LoadModel } from './load-model.js';
+import type { RepoTree } from './repo-tree.js';
+import { indexTemplates, renderedFromTemplate, withoutFrontMatter } from './template-sources.js';
+import type { TemplateIndex } from './template-sources.js';
 import { isOnDemandFileType } from './types.js';
 import { UNSCORED_TAG } from './health-score.js';
 import { lineStableFingerprints } from './baseline.js';
@@ -297,8 +300,13 @@ function clusterIssueId(keys: string[]): string {
  * - Exact normalised match → severity "high", confidence 0.95
  * - Jaccard ≥ 0.80         → severity "warning", confidence 0.75
  */
-export function detectDuplicates(files: InstructionFile[], model: LoadModel = buildLoadModel(files)): PromptCiIssue[] {
+export function detectDuplicates(
+  files: InstructionFile[],
+  model: LoadModel = buildLoadModel(files),
+  tree?: RepoTree,
+): PromptCiIssue[] {
   const fileByPath = new Map(files.map((f) => [f.path, f] as const));
+  const rendered = renderedCopies(fileByPath, model, tree);
   const alwaysLoaded = alwaysLoadedFiles(model);
   // Flatten eligible sections.
   // Use the lower within-file threshold here; the cross-file threshold is
@@ -489,6 +497,7 @@ export function detectDuplicates(files: InstructionFile[], model: LoadModel = bu
     if (absorbedKeys.has(keys[0]!)) continue;
 
     const sections = keys.map((k) => sectionByKey.get(k)!);
+    if (rendered(sections)) continue;
     const severity = clusterSeverity.get(root) ?? 'warning';
     const confidence = clusterConfidence.get(root) ?? 0.75;
 
@@ -608,10 +617,50 @@ export function detectDuplicates(files: InstructionFile[], model: LoadModel = bu
   }
 
   for (const [group, groupClusters] of [...absorbed].sort((a, b) => a[0] - b[0])) {
+    if (rendered(groupClusters.flat().map((k) => sectionByKey.get(k)!))) continue;
     issues.push(mirrorIssue(mirrors.groups[group]!, groupClusters, sectionByKey, mirrors, model, fileByPath));
   }
 
   return issues;
+}
+
+// ── Copies rendered from an in-repo template ─────────────────────────────────
+
+/**
+ * A judge for clusters of copies that the repository's own generator wrote (see
+ * template-sources.ts): at least two files, no agent loads two of them together, and each
+ * copy is rendered: a template file with the copy's stem holds most of its sections. Such copies are not
+ * reported: the text is kept in one place already, the template, and each tool reads one copy.
+ * Without a tree (a hand-built call) nothing is judged rendered.
+ */
+function renderedCopies(
+  fileByPath: ReadonlyMap<string, InstructionFile>,
+  model: LoadModel,
+  tree: RepoTree | undefined,
+): (sections: readonly InstructionSection[]) => boolean {
+  if (tree === undefined) return () => false;
+  let templates: TemplateIndex | undefined;
+  const cache = new Map<string, string | null>();
+  const fileRendered = new Map<string, boolean>();
+  const isRendered = (file: InstructionFile): boolean => {
+    let known = fileRendered.get(file.path);
+    if (known === undefined) {
+      templates ??= indexTemplates(tree);
+      const texts = file.sections.map((s) => normalizeSection(withoutFrontMatter(s.text))).filter((t) => t.length >= WITHIN_FILE_MIN_SECTION_LENGTH);
+      known = templates.size > 0 && renderedFromTemplate(tree, templates, fileIdPath(file), texts, normalizeSection, cache);
+      fileRendered.set(file.path, known);
+    }
+    return known;
+  };
+  return (sections) => {
+    const paths = [...new Set(sections.map((s) => s.filePath))];
+    if (paths.length < 2) return false;
+    const members = paths.map((p) => fileByPath.get(p));
+    if (members.some((f) => f === undefined)) return false;
+    const known = members as InstructionFile[];
+    if (known.some((a, i) => known.slice(i + 1).some((b) => coLoaded(model, a, b)))) return false;
+    return known.every(isRendered);
+  };
 }
 
 // ── Mirrored instruction files (pcic-1ik0.5) ─────────────────────────────────

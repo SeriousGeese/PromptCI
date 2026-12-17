@@ -58,7 +58,7 @@ export type DetectorDefinition = {
 export const DETECTORS: DetectorDefinition[] = [
   {
     id: 'duplicates',
-    run: (context) => detectDuplicates(context.files, loadModelOf(context)),
+    run: (context) => detectDuplicates(context.files, loadModelOf(context), context.tree),
   },
   {
     id: 'duplicate-headings',
