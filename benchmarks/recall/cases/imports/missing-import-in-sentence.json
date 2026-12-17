@@ -11,7 +11,7 @@
       "dead-ref-"
     ]
   },
-  "expect": "known-miss",
+  "expect": "caught",
   "files": {
     "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\nFollow the naming and layout rules in @docs/style.md whenever you add a module.\n",
     "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",

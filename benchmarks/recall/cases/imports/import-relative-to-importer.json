@@ -11,7 +11,7 @@
       "dead-ref-"
     ]
   },
-  "expect": "known-miss",
+  "expect": "caught",
   "files": {
     "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n@docs/guide.md\n",
     "docs/guide.md": "# Guide\n\nTesting rules: @testing.md\n",
