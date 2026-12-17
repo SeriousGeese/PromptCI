@@ -71,6 +71,22 @@ Written before the search is run.
    is dropped for that reason and recorded; none is dropped or added because of what the scan
    reports.
 
+## Amendment to step 1 (before any candidate was examined)
+
+Step 1 as written returned 3,507 repositories, 141 of them with hits in three or more skill
+directories, and every one of the 141 was already examined for fresh6 (the code search reaches
+only the first 1,000 hits of a query, so the same queries return the same population). Strand S
+had no candidates. Nothing was read from any repository at that point beyond its name in the
+search results. Step 1 is therefore widened by slicing each query by file size, which reaches
+past the 1,000-hit cap without choosing by content:
+
+1. (amended) For each of the six paths, run `filename:SKILL.md path:<path> size:<range>` for the
+   ranges `300..1500`, `1501..4000`, `4001..8000` and `>8000`, pages 1 to 5. Pool the hits with
+   those of the original step 1, and keep the repositories with hits for at least three different
+   skill directories.
+
+Steps 2 to 6 are unchanged.
+
 ## How the search ran
 
 Not run yet.
