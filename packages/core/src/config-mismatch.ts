@@ -57,6 +57,8 @@ export type ConfigSetting = (typeof CONFIG_MISMATCH_SETTINGS)[number];
 const MAX_EVIDENCE = 5;
 /** Only the start of a sentence is read: a rule states itself early, and a long run of text is a pasted paragraph. */
 const ANALYSED_CHARS = 600;
+/** Characters read of each heading, lead-in line and front matter around a sentence. */
+const MAX_SCOPE_CHARS = 2000;
 /** Config files larger than this are not read. */
 const MAX_CONFIG_BYTES = 256 * 1024;
 /** A JS object literal nested deeper than this is not read. */
@@ -415,7 +417,7 @@ type Statement = {
   plain: string;
   /** Headings over the sentence, the lines that introduce its list, and the file's front matter. */
   scopeText: string;
-  /** What narrows the sentence, one label each: the file's name, its headings (not the title), its lead-in lines. */
+  /** What narrows the sentence, one label each: the file's name and description, its headings (not the title), its lead-in lines. */
   labels: string[];
   /** The instruction file's directory (repo-relative; `.` for root and tool directories). */
   dir: string;
@@ -522,6 +524,7 @@ function statementsOf(tree: RepoTree, file: InstructionFile): Statement[] {
   const dir = scopeDir(tree, file);
   const name = path.posix.basename((file.relativePath ?? tree.relative(file.path)).replace(/\\/g, '/')).replace(/(?:\.instructions)?\.mdc?$/i, '');
   const title = layer.blocks.find((b) => b.kind === 'heading' && b.headingLevel > 0);
+  const about = /^description[ \t]*:[ \t]*(\S.*)$/m.exec(frontText)?.[1];
   const narrowed = /^(?:globs|paths|applyTo)[ \t]*:(?![ \t]*["']?\*\*(?:\/\*)?["']?[ \t]*\r?$)(?:[ \t]*[^\s]|[ \t]*\r?\n[ \t]*-)/m.test(frontText);
   const out: Statement[] = [];
   for (const s of sentences) {
@@ -536,10 +539,10 @@ function statementsOf(tree: RepoTree, file: InstructionFile): Statement[] {
     const kind = conditionKind(prose);
     if (kind === 'other') continue;
     const above = leadIn(lines, s.startLine - 1);
-    const scopeText = [...block.headingPath, ...above, frontText].join(' \n ');
+    const scopeText = [...block.headingPath, ...above, frontText].map((t) => t.slice(0, MAX_SCOPE_CHARS)).join(' \n ');
     // The first heading is the document's title when it is an H1: a project's name narrows nothing.
     const headings = title?.headingLevel === 1 && block.headingPath[0] === title.text ? block.headingPath.slice(1) : block.headingPath;
-    const labels = [name, ...headings, ...above, ...(narrowed ? ['globs'] : [])];
+    const labels = [name, ...headings, ...above, ...(about === undefined ? [] : [about]), ...(narrowed ? ['globs'] : [])];
     out.push({ file, sentence: s, text, prose, plain: plainOf(text), scopeText, labels, dir, line: s.startLine, gateCondition: kind === 'gate' });
   }
   statementCache.set(file, out);
@@ -553,21 +556,26 @@ function statementsOf(tree: RepoTree, file: InstructionFile): Statement[] {
  */
 const GENERIC_LABEL_WORDS = new Set((
   'a an and the for of to in on with your our this these how it is you we must should follow before after when ' +
-  'project repo repository app application codebase agents agent claude gemini copilot cursorrules windsurfrules clinerules readme contributing ' +
+  'project repo repository codebase agents agent claude gemini copilot cursorrules windsurfrules clinerules readme contributing ' +
   'instructions instruction guide guides guidelines guideline rules rule conventions convention standards standard practices practice best ' +
   'development dev develop developing developer local locally environment setup set up getting started start starting quick quickstart install installation ' +
-  'run running commands command common useful key main basic essential scripts script server servers port ports workflow workflows build building ' +
+  'run running commands command common useful key main basic essential port ports ' +
   'overview general about tech stack architecture working notes note important info information details usage tooling tools configuration config settings ' +
   'code coding style quality checks check requirements requirement'
 ).split(' '));
 const COVERAGE_LABEL_WORDS = new Set([...GENERIC_LABEL_WORDS, ...(
-  'test tests testing unit coverage threshold thresholds gate gates ci pull request requests pr prs commit commits committing ' +
-  'verification verify validation policy expectations strategy definition done pre push pushing merge merging continuous integration'
+  'build building script scripts workflow workflows test tests testing unit coverage threshold thresholds gate gates ci pull request requests pr prs commit commits committing ' +
+  'verification verify validation policy expectations strategy definition done pre push pushing merge merging'
 ).split(' ')]);
+
+/** Phrases whose words would name a part of the repository on their own ("Server", "App", "Integration tests"). */
+const GENERIC_PHRASE_RE = /\b(?:(?:dev(?:elopment)?|local)\s+servers?|(?:run|start|launch)(?:ning|ing)?\s+the\s+app(?:lication)?|continuous\s+integration)\b/gi;
+/** A label longer than this is prose, not a label. */
+const MAX_LABEL = 200;
 
 /** Whether nothing around the sentence names a part of the repository: every label holds only `words`. */
 const unscoped = (st: Statement, words: ReadonlySet<string>): boolean =>
-  st.labels.every((l) => (l.toLowerCase().match(/[\p{L}][\p{L}'+#]*/gu) ?? []).every((w) => words.has(w)));
+  st.labels.every((l) => l.length <= MAX_LABEL && (l.replace(GENERIC_PHRASE_RE, ' ').toLowerCase().match(/[\p{L}][\p{L}'+#]*/gu) ?? []).every((w) => words.has(w)));
 
 /**
  * A sentence shape: the whole plain sentence, with "always", "please", "we" or "you must" in front
