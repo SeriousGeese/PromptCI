@@ -51,6 +51,18 @@ import { detectEffectiveContext } from './effective-context.js';
 const isInstructionType = (type: FileType): boolean => INSTRUCTION_FILE_TYPES.has(type);
 const instructionFiles = (context: RepoContext) => withTypeAliases(context.files, context.aliasFiles, isInstructionType);
 
+/** #609: package names this repository declares or holds: an `@scope/pkg/...` path is inside one of them. */
+function declaredPackageNames(context: RepoContext): Set<string> {
+  const names = new Set<string>();
+  const pkg = context.packageJson;
+  for (const deps of [pkg.dependencies, pkg.devDependencies, pkg.peerDependencies]) for (const name of Object.keys(deps ?? {})) names.add(name);
+  for (const ws of context.workspaces ?? []) {
+    if (ws.name) names.add(ws.name);
+    for (const name of ws.dependencies) names.add(name);
+  }
+  return names;
+}
+
 export type DetectorDefinition = {
   id: string;
   run: (context: RepoContext) => PromptCiIssue[];
@@ -156,6 +168,7 @@ export const DETECTORS: DetectorDefinition[] = [
         reportedByDeadRef: reported,
         // `dead-ref`'s own notice already names what could not be read.
         reportIncomplete: !deadRefOn,
+        packageNames: declaredPackageNames(context),
       });
       return [...deadRefs, ...missingImports];
     },

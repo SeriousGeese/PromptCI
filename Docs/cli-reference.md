@@ -617,6 +617,10 @@ default does. `review-diff`'s broken references (a file the change deletes or re
 instruction file still names) are a separate check, with the change as its evidence, and stay on.
 So does `missing-import`: an `@path` import in a CLAUDE.md or GEMINI.md (or a file one imports, to
 the depth the tool documents) whose target does not exist, which the tool loads into every session.
+It does not cover imports in an AGENTS.md that Claude Code reads directly, in `CLAUDE.local.md`
+or in `.claude/rules`, or a Gemini CLI import inside a sentence (its docs describe imports on
+lines of their own). A source or config path (`.ts`, `.json`, `.sh`) is checked only on a line of
+its own, and a path inside a package (`node_modules/`, a declared dependency) not at all.
 With `dead-ref` on as well, an import `dead-ref` reports keeps its `dead-ref` finding (id and fix
 edit unchanged) and `missing-import` reports only the rest, so one missing import is one finding.
 

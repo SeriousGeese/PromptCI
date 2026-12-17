@@ -15,15 +15,27 @@
  * indented code or an HTML comment, a quoted or backslash-separated path.
  *
  * A path must look like a file to be checked: its last segment ends in a known
- * extension. Inline in a sentence that is an instruction-file extension (`.md`,
- * `.mdc`, `.mdx`, `.txt`), or a source or config extension on a path whose first
- * directory exists here, so `@scope/package`, `@username`, `@decorator`,
- * `@media`, an e-mail address and a scoped package's `@scope/pkg/dist/x.js` are
- * never read as imports.
+ * extension. Inline in a sentence that is an instruction-file extension only
+ * (`.md`, `.mdc`, `.mdx`, `.txt`); a source or config path (`.ts`, `.json`,
+ * `.sh`, ...) only on a line of imports, because inline it is as often a
+ * tsconfig alias (`@app/utils.ts`), a scoped package (`@types/node/index.d.ts`)
+ * or a chat-style mention. So `@scope/package`, `@username`, `@decorator`,
+ * `@media` and an e-mail address are never read as imports.
+ *
+ * A path inside a package is not an import target of this repository, and is not
+ * checked: one under `node_modules/`; one whose first two segments name a
+ * package the repository declares or holds (`@acme/widget/CHANGELOG.md`); a
+ * package's standard file (README, CHANGELOG, LICENSE, CONTRIBUTING, MIGRATION)
+ * under a first directory that is not here (`@octokit/rest/README.md`); and a
+ * source or config path of three or more segments whose first two do not name a
+ * directory here, read as `@scope/pkg/file` (`@types/node/index.d.ts` beside a
+ * `types/` folder). `@docs/missing.md` with no `docs/` folder is still reported.
  *
  * A target is judged as the dead-reference check judges an import line
  * (`createImportJudge`): from the importing file's directory only, inside the
- * scan root, exact case, and silent when it is gitignored, absolute, a home
+ * scan root, exact case (a target that exists with other letter case is
+ * reported, the same on every platform, and the finding names the file as it is
+ * spelled: a case-sensitive file system does not find it), and silent when it is gitignored, absolute, a home
  * (`~/`) or run-time path, a placeholder, a credential file, a personal
  * `*.local.md` file, outside the repository, or under a directory the scan could
  * not read. A link the tree resolves is followed like any other path. A link
@@ -32,9 +44,14 @@
  *
  * Imports of imports: an imported Markdown file the scan can read is read in
  * turn, and a missing target in it is reported at the file that names it, down
- * to the depth the tool documents. A file already visited from the same
- * starting file is not read again, so a cycle ends. A file the scan cannot read
- * (unfetched in a hosted scan, unreadable, too large) is not followed.
+ * to the depth the tool documents. A file the scan cannot read (unfetched in a
+ * hosted scan, unreadable, too large) is not followed.
+ *
+ * Cost: many CLAUDE.md files often share one graph of imported files. Each
+ * reading is judged once per directory it is read from, each file's mentions are
+ * read once per tool, and a file already read for a tool at a depth no deeper is
+ * not read again from any starting file, since what it reaches within the hop
+ * limit is already covered. That also ends a cycle.
  *
  * With `dead-ref` also on, an occurrence that check reports is left to it, so
  * one missing import is one finding (see `detectors.ts`).
@@ -74,6 +91,8 @@ const FOLLOWED_EXTENSIONS: ReadonlySet<string> = new Set(['.md', '.mdc', '.mdx']
 const CODE_EXTENSIONS: ReadonlySet<string> = new Set([
   '.ts', '.js', '.mjs', '.cjs', '.tsx', '.jsx', '.json', '.yml', '.yaml', '.toml', '.sh', '.py', '.cs', '.go', '.rs',
 ]);
+/** A package's standard files: under a first directory that is not here, the path is inside a package. */
+const PACKAGE_FILE_RE = /^(?:readme|changelog|license|licence|contributing|migration)(?:\.[a-z]+)?$/i;
 /** Characters a checked path may hold. Anything else (`<>{}*?$%#:|"`) is a placeholder, pattern, URL or other syntax. */
 const PATH_CHARS_RE = /^[\p{L}\p{N}_./ ()+-]+$/u;
 /** A personal file each developer keeps out of the repository (`CLAUDE.local.md`). */
@@ -99,6 +118,8 @@ type Found = {
   targetRel: string;
   lines: number[];
   written: string[];
+  /** Each written form with trailing punctuation dropped: what the tool reads. */
+  shown: string[];
   tools: Set<ImportingTool>;
   via: string[];
   bases: string[];
@@ -108,24 +129,62 @@ function issueId(key: string): string {
   return `missing-import-${crypto.createHash('sha1').update(`missing-import:${key}`).digest('hex').slice(0, 12)}`;
 }
 
+/** Whether `rel`, read from any of `fromDirs`, names a directory of this tree. */
+function isTreeDir(rel: string, fromDirs: readonly string[], tree: RepoTree): boolean {
+  return fromDirs.some((dir) => {
+    const abs = path.resolve(dir, rel);
+    return isWithinRoot(tree.root, abs) && tree.isDir(abs);
+  });
+}
+
 /** Whether a reading of an import is a path this check judges (see the module comment). */
-function isCheckablePath(target: string, mention: ImportMention, fromDirs: readonly string[], tree: RepoTree): boolean {
+function isCheckablePath(
+  target: string,
+  mention: ImportMention,
+  fromDirs: readonly string[],
+  tree: RepoTree,
+  packageNames: ReadonlySet<string>,
+): boolean {
   if (!PATH_CHARS_RE.test(target) || target.startsWith('/') || isUncheckedImportTarget(target)) return false;
   const segments = target.split('/').filter((s) => s !== '' && s !== '.');
   const last = segments[segments.length - 1];
   if (last === undefined || last === '..' || PERSONAL_FILE_RE.test(last)) return false;
   const ext = path.extname(last).toLowerCase();
-  if (INSTRUCTION_EXTENSIONS.has(ext)) return true;
-  if (!CODE_EXTENSIONS.has(ext)) return false;
-  if (mention.ownLine) return true;
-  // Inline, a source or config path must name part of this tree: its first directory exists.
-  const firstDir = segments.findIndex((s) => s !== '..');
-  if (firstDir === -1 || firstDir === segments.length - 1) return false;
-  const anchor = segments.slice(0, firstDir + 1).join('/');
-  return fromDirs.some((dir) => {
-    const abs = path.resolve(dir, anchor);
-    return isWithinRoot(tree.root, abs) && tree.isDir(abs);
-  });
+  const code = CODE_EXTENSIONS.has(ext);
+  if (!INSTRUCTION_EXTENSIONS.has(ext) && !(code && mention.ownLine)) return false;
+  // A path written as relative (`./`, `../`) is a path, never a package's.
+  if (target.startsWith('./') || target.startsWith('../')) return true;
+  // Inside a package: under node_modules, or under a package the repository declares or holds.
+  if (segments[0] === 'node_modules') return false;
+  if (segments.length >= 3 && packageNames.has(`@${segments[0]}/${segments[1]}`)) return false;
+  if (segments.length >= 2 && PACKAGE_FILE_RE.test(last) && !isTreeDir(segments[0]!, fromDirs, tree)) return false;
+  // A source or config path read as `@scope/pkg/file`: its first two segments are not a directory here.
+  if (code && segments.length >= 3 && !isTreeDir(`${segments[0]}/${segments[1]}`, fromDirs, tree)) return false;
+  return true;
+}
+
+/**
+ * The repo-relative path `abs` names when letter case is ignored, when that
+ * differs from how it is written (`docs/Guide.md` for `docs/guide.md`). Read
+ * from the tree's exact-case listings, so every platform gives the same answer.
+ */
+function spelledAs(tree: RepoTree, abs: string): string | undefined {
+  if (!isWithinRoot(tree.root, abs)) return undefined;
+  let dir = tree.root;
+  let changed = false;
+  for (const part of path.relative(tree.root, abs).split(path.sep).filter((p) => p !== '')) {
+    const entries = tree.entries(dir);
+    if (typeof entries === 'string') return undefined;
+    let name: string | undefined = entries.has(part) ? part : undefined;
+    if (name === undefined) {
+      const lower = part.toLowerCase();
+      name = [...entries.keys()].filter((n) => n.toLowerCase() === lower).sort()[0];
+      if (name === undefined) return undefined;
+      changed = true;
+    }
+    dir = path.join(dir, name);
+  }
+  return changed ? tree.relative(dir) : undefined;
 }
 
 /**
@@ -146,10 +205,24 @@ export function detectMissingImports(
     aliasFiles?: readonly InstructionFile[];
     reportedByDeadRef?: ReadonlySet<string>;
     reportIncomplete?: boolean;
+    /** Package names the repository declares or holds (dependencies, workspace packages). */
+    packageNames?: ReadonlySet<string>;
   } = {},
 ): PromptCiIssue[] {
   const tree = sharedTree ?? new RepoTree(repoRoot);
-  const judge = createImportJudge(tree);
+  const judgeOnce = createImportJudge(tree);
+  // Many starting files read the same paths from the same directories: judge each once per scan.
+  const verdictCache = new Map<string, ReturnType<typeof judgeOnce>>();
+  const judge = (reading: string, base: string): ReturnType<typeof judgeOnce> => {
+    const key = `${reading}\0${base}`;
+    let verdict = verdictCache.get(key);
+    if (verdict === undefined) {
+      verdict = judgeOnce(reading, base);
+      verdictCache.set(key, verdict);
+    }
+    return verdict;
+  };
+  const packageNames = options.packageNames ?? new Set<string>();
   const rel = (abs: string) => tree.relative(abs);
   const scanned = new Map<string, string>();
   for (const f of files) scanned.set(path.resolve(f.path), f.content);
@@ -200,15 +273,21 @@ export function detectMissingImports(
     return mentions;
   };
 
+  // The shallowest depth each file was read at, per tool and the directories it is read from, over
+  // every starting file: reached again no shallower, it can reach nothing new within the hop limit.
+  const readAt = new Map<string, number>();
+  const readKey = (tool: ImportingTool, node: Pick<ImportNode, 'filePath' | 'bases'>): string =>
+    [tool, node.filePath, ...node.bases].join('\0');
+
   for (const { tool, node: root } of roots) {
-    const visited = new Set<string>([root.filePath]);
+    readAt.set(readKey(tool, root), 0);
     const queue: ImportNode[] = [root];
     for (let q = 0; q < queue.length; q++) {
       const node = queue[q]!;
       if (node.depth >= MAX_IMPORT_HOPS[tool]) continue;
       for (const mention of mentionsOf(node, tool)) {
         const primary = mention.readings[0]!;
-        if (!isCheckablePath(primary, mention, node.bases, tree)) continue;
+        if (!isCheckablePath(primary, mention, node.bases, tree, packageNames)) continue;
         const verdicts = mention.readings.flatMap((reading) => node.bases.map((base) => ({ reading, base, verdict: judge(reading, base) })));
         if (verdicts.some((v) => v.verdict === 'resolves')) {
           // Read the imported file in turn, when it is Markdown the scan holds or can read.
@@ -218,17 +297,15 @@ export function detectMissingImports(
             if (!isWithinRoot(tree.root, abs)) continue;
             const at = tree.lookup(abs);
             if (at.state !== 'found' || at.isDir) continue;
-            if (visited.has(abs)) break;
-            visited.add(abs);
+            const next = { filePath: abs, bases: [...new Set([path.dirname(abs), path.dirname(at.path)])] };
+            const depth = node.depth + 1;
+            const key = readKey(tool, next);
+            const seen = readAt.get(key);
+            if (seen !== undefined && seen <= depth) break;
             const content = contentOf(abs);
             if (content === undefined) break;
-            queue.push({
-              filePath: abs,
-              content,
-              bases: [...new Set([path.dirname(abs), path.dirname(at.path)])],
-              depth: node.depth + 1,
-              via: [...node.via, rel(node.filePath)],
-            });
+            readAt.set(key, depth);
+            queue.push({ ...next, content, depth, via: [...node.via, rel(node.filePath)] });
             break;
           }
           continue;
@@ -253,12 +330,14 @@ export function detectMissingImports(
           targetRel,
           lines: [],
           written: [],
+          shown: [],
           tools: new Set<ImportingTool>(),
           via: node.via,
           bases: node.bases,
         };
         if (!entry.lines.includes(mention.line)) entry.lines.push(mention.line);
         if (!entry.written.includes(mention.written)) entry.written.push(mention.written);
+        if (!entry.shown.includes(primary)) entry.shown.push(primary);
         entry.tools.add(tool);
         found.set(key, entry);
       }
@@ -271,6 +350,8 @@ export function detectMissingImports(
     const tools = [...f.tools].sort().map((t) => TOOL_NAME[t]).join(' and ');
     const dir = rel(f.bases[0]!);
     const where = dir === '.' ? 'the repository root' : `${dir}/`;
+    const actual = spelledAs(tree, path.resolve(f.bases[0]!, f.shown[0]!));
+    const caseNote = actual === undefined ? '' : ` It exists as ${actual}; on a case-sensitive file system it is not found.`;
     const nested = f.via.length > 0
       ? ` ${tools} reaches ${f.fileRel} through ${[...f.via, f.fileRel].join(' -> ')}, so it reads this import too.`
       : '';
@@ -278,10 +359,10 @@ export function detectMissingImports(
       id: issueId(key),
       severity: 'warning',
       category: 'structure',
-      title: `Import target may not exist: @${f.written[0]}`,
+      title: `Import target may not exist: @${f.shown[0]}`,
       summary:
-        `${f.fileRel} imports "@${f.written[0]}" (line ${lines.join(', ')}), which ${tools} reads from ${where}: ` +
-        `"${f.targetRel}" does not appear to exist there. An imported file is loaded into context with the file that ` +
+        `${f.fileRel} imports "@${f.shown[0]}" (line ${lines.join(', ')}), which ${tools} reads from ${where}: ` +
+        `"${f.targetRel}" does not appear to exist there.${caseNote} An imported file is loaded into context with the file that ` +
         `imports it, so the instructions it was meant to add are possibly missing from every session.${nested}`,
       filePaths: [f.filePath],
       locations: [{ filePath: f.filePath, startLine: lines[0]! }],
@@ -289,10 +370,14 @@ export function detectMissingImports(
         ...lines.map((line) => `Import on line ${line}: @${f.written.length === 1 ? f.written[0] : f.written.join(' / @')}`),
         `Resolved from ${where}: ${f.targetRel}`,
         ...(f.via.length > 0 ? [`Read through: ${[...f.via, f.fileRel].join(' -> ')}`] : []),
+        ...(actual === undefined ? [] : [`Exists with other letter case: ${actual}`]),
       ],
       recommendation:
-        `Correct the path (it is read relative to ${f.fileRel}, not to the repository root or the working directory), ` +
-        'restore the file it names, or remove the import.',
+        actual === undefined
+          ? `Correct the path (it is read relative to ${f.fileRel}, not to the repository root or the working directory), ` +
+            'restore the file it names, or remove the import.'
+          : `Write the path in the file's own letter case: it exists as ${actual}; on a case-sensitive file system ` +
+            `"${f.targetRel}" is not found. Or rename the file to match.`,
       confidence: 0.85,
       // #609: an unscored hint until the benchmark holds enough right examples to score it.
       tags: [UNSCORED_TAG],

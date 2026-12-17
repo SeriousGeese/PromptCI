@@ -304,3 +304,94 @@ describe('hostile input', () => {
     }
   });
 });
+
+describe('review of #609: source paths, package paths, cost, letter case and punctuation', () => {
+  const SRC_TREE = {
+    'package.json': '{"name":"x"}',
+    'app/page.tsx': 'x',
+    'lib/db.ts': 'x',
+    'types/index.ts': 'x',
+    'scripts/build.sh': 'x',
+    'config/app.json': '{}',
+  };
+
+  it('an inline source or config path is never checked, even when its first directory exists', async () => {
+    for (const line of [
+      'Path alias @app/utils.ts resolves via tsconfig paths',
+      'Types: @types/node/index.d.ts and @types/react/index.d.ts',
+      'Use @lib/auth.ts for sessions',
+      'Run @scripts/deploy.sh to ship',
+      'Config in @config/prod.json',
+    ]) {
+      const repo = repoWith({ ...SRC_TREE, 'CLAUDE.md': `# P\n\n${line}\n` });
+      expect(await missingImports(repo), line).toEqual([]);
+    }
+  });
+
+  it('on a line of its own a source path is checked, but not one read as @scope/pkg/file', async () => {
+    const repo = repoWith({ ...SRC_TREE, 'CLAUDE.md': '# P\n\n@types/node/index.d.ts\n\n@lib/auth.ts\n\n@scripts/deploy.sh\n' });
+    expect(where(repo, await missingImports(repo))).toEqual(['CLAUDE.md:5 -> lib/auth.ts', 'CLAUDE.md:7 -> scripts/deploy.sh']);
+  });
+
+  it('a path inside a package is silent; a missing docs/ file is still reported', async () => {
+    const repo = repoWith({
+      'package.json': JSON.stringify({ name: 'x', dependencies: { '@acme/widget': '^1.0.0' } }),
+      'packages/ui/package.json': JSON.stringify({ name: '@x/ui' }),
+      'pnpm-workspace.yaml': 'packages:\n  - packages/*\n',
+      'CLAUDE.md': [
+        '# P',
+        '',
+        'See @acme/widget/CHANGELOG.md for the release notes.',
+        'The @octokit/rest/README.md file explains it.',
+        'Read @node_modules/x/README.md first.',
+        'Read @x/ui/guide.md for the components.',
+        '',
+        '@acme/widget/docs/usage.md',
+        '',
+        'See @docs/missing.md for the rules.',
+        '',
+      ].join('\n'),
+    });
+    expect(where(repo, await missingImports(repo))).toEqual(['CLAUDE.md:10 -> docs/missing.md']);
+  });
+
+  it('a standard package file under a directory that is here is still checked', async () => {
+    const repo = repoWith({ 'tools/x.md': '', 'CLAUDE.md': '# P\n\nSee @tools/README.md for the tools.\n' });
+    expect(where(repo, await missingImports(repo))).toEqual(['CLAUDE.md:3 -> tools/README.md']);
+  });
+
+  it('a target that exists with other letter case is reported, and the finding says how it is spelled', async () => {
+    const repo = repoWith({ 'docs/guide.md': '# G\n', 'CLAUDE.md': '# P\n\n@docs/Guide.md\n' });
+    const issues = await missingImports(repo);
+    expect(where(repo, issues)).toEqual(['CLAUDE.md:3 -> docs/Guide.md']);
+    expect(issues[0]!.summary).toContain('It exists as docs/guide.md; on a case-sensitive file system it is not found.');
+    expect(issues[0]!.recommendation).toContain('it exists as docs/guide.md');
+    expect(issues[0]!.evidence).toContain('Exists with other letter case: docs/guide.md');
+  });
+
+  it('the title gives the path the tool reads, without trailing punctuation', async () => {
+    const repo = repoWith({ 'docs/x.md': '', 'CLAUDE.md': '# P\n\nSee @docs/missing.md.\n' });
+    const issues = await missingImports(repo);
+    expect(issues.map((i) => i.title)).toEqual(['Import target may not exist: @docs/missing.md']);
+  });
+
+  it('many CLAUDE.md files sharing one import graph cost one walk of it', async () => {
+    // 150 starting files, each importing all 40 files of layer 0; each layer imports all of the
+    // next; layer 2 (three hops down) names 10 missing files each.
+    const W = 40;
+    const files: Record<string, string> = {};
+    for (let l = 0; l < 3; l++) {
+      for (let i = 0; i < W; i++) {
+        const lines = l < 2 ? Array.from({ length: W }, (_, j) => `@l${l + 1}_${j}.md`) : Array.from({ length: 10 }, (_, j) => `@gone${i}_${j}.md`);
+        files[`shared/l${l}_${i}.md`] = lines.join('\n') + '\n';
+      }
+    }
+    for (let r = 0; r < 150; r++) files[`pkg${r}/CLAUDE.md`] = Array.from({ length: W }, (_, j) => `@../shared/l0_${j}.md`).join('\n') + '\n';
+    const repo = repoWith(files);
+    const context = await buildRepoContext({ repoPath: repo });
+    const started = performance.now();
+    const issues = detectMissingImports(context.files, context.repoRoot, context.tree);
+    expect(performance.now() - started).toBeLessThan(3000);
+    expect(issues).toHaveLength(W * 10);
+  }, 60_000);
+});
