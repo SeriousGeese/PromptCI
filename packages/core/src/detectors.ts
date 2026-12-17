@@ -8,6 +8,8 @@ import { detectCommandValidity } from './command-validity.js';
 import { detectContextBloat } from './context-bloat.js';
 import { detectDependencyStaleness } from './dependency-staleness.js';
 import { detectDeadReferences } from './dead-references.js';
+import { detectMissingImports } from './missing-imports.js';
+import { treeFor } from './repo-tree.js';
 import { readPathHistory } from './git-history.js';
 import { detectDuplicatesInTree, detectDuplicateHeadings } from './duplicates.js';
 import { detectManifestConsistency } from './manifest-consistency.js';
@@ -131,17 +133,33 @@ export const DETECTORS: DetectorDefinition[] = [
   },
   {
     id: 'dead-references',
-    // Off by default (`dead-ref` is an opt-in check, see check-overrides.ts): it
-    // emits nothing else, so a scan that drops its findings skips the work.
-    run: (context) =>
-      context.unreportedChecks?.has('dead-ref') ? [] : detectDeadReferences(
-        context.files,
-        context.repoRoot,
-        context.tree,
-        context.workspaces,
-        // #398: opt-out (`gitHistory: false`), and never for a hand-built context.
-        context.gitHistory === true ? () => readPathHistory(context.repoRoot) : undefined,
-      ),
+    // `dead-ref` is off by default (an opt-in check, see check-overrides.ts), so a
+    // scan that drops its findings skips that work. `missing-import` (#609) is on
+    // by default. With both on, an import `dead-ref` reports is left to it: one
+    // missing import is one finding, and `dead-ref`'s id and fix edit stay as before.
+    run: (context) => {
+      const reported = new Set<string>();
+      const deadRefOn = !context.unreportedChecks?.has('dead-ref');
+      const deadRefs = deadRefOn
+        ? detectDeadReferences(
+            context.files,
+            context.repoRoot,
+            context.tree,
+            context.workspaces,
+            // #398: opt-out (`gitHistory: false`), and never for a hand-built context.
+            context.gitHistory === true ? () => readPathHistory(context.repoRoot) : undefined,
+            reported,
+          )
+        : [];
+      if (context.unreportedChecks?.has('missing-import')) return deadRefs;
+      const missingImports = detectMissingImports(context.files, treeFor(context), {
+        aliasFiles: context.aliasFiles,
+        reportedByDeadRef: reported,
+        // `dead-ref`'s own notice already names what could not be read.
+        reportIncomplete: !deadRefOn,
+      });
+      return [...deadRefs, ...missingImports];
+    },
   },
   {
     id: 'agent-practices',

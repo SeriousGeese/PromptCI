@@ -180,6 +180,130 @@ export function liveImportLines(content: string): Array<{ line: number; target: 
   return out;
 }
 
+/** One `@path` a tool reads as an import, as {@link importMentions} finds it. */
+export type ImportMention = {
+  /** 1-based line number. */
+  line: number;
+  /** The path as written after the `@`, with `\ ` read as a space. */
+  written: string;
+  /**
+   * The readings of `written` that could be the path: itself and, when it ends in
+   * punctuation, the same text without it (`@docs/a.md.` at the end of a sentence).
+   * The docs do not say where a path ends besides a space, so a caller treats the
+   * import as missing only when every reading is.
+   */
+  readings: string[];
+  /** The line holds nothing but `@` imports. */
+  ownLine: boolean;
+};
+
+/** Punctuation a sentence can put after a path: `see @docs/a.md.`, `(@docs/a.md)`. */
+const TRAILING_PUNCTUATION = new Set(['.', ',', ';', ':', '!', '?', ')', ']', '}']);
+
+/**
+ * The line with every Markdown code span blanked out (same length), or
+ * `undefined` when a backtick run is left unclosed on the line: a span may then
+ * run across lines, and nothing on such a line is read as an import. Linear: a
+ * run is closed by the next run of the same length, found through one pointer
+ * per length.
+ */
+export function blankCodeSpans(line: string): string | undefined {
+  const runs: Array<{ at: number; len: number }> = [];
+  for (let i = 0; i < line.length; ) {
+    if (line[i] !== '`') {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < line.length && line[j] === '`') j++;
+    runs.push({ at: i, len: j - i });
+    i = j;
+  }
+  if (runs.length === 0) return line;
+  const byLen = new Map<number, number[]>();
+  runs.forEach((r, k) => {
+    const list = byLen.get(r.len);
+    if (list) list.push(k);
+    else byLen.set(r.len, [k]);
+  });
+  const next = new Map<number, number>();
+  const out = line.split('');
+  for (let k = 0; k < runs.length; ) {
+    const run = runs[k]!;
+    const list = byLen.get(run.len)!;
+    let p = next.get(run.len) ?? 0;
+    while (p < list.length && list[p]! <= k) p++;
+    next.set(run.len, p);
+    if (p >= list.length) return undefined;
+    const close = runs[list[p]!]!;
+    for (let x = run.at; x < close.at + close.len; x++) out[x] = ' ';
+    k = list[p]! + 1;
+  }
+  return out.join('');
+}
+
+/**
+ * The `@path` imports a tool reads in an instruction file, by its documented
+ * syntax. Lines {@link liveLines} rules out (fences, HTML comments and blocks),
+ * indented code, code spans, and a line with an unclosed code span are never
+ * read. A path ends at the first space; `\ ` is an escaped space (Claude Code).
+ *
+ * - `claude-code`: an `@` at the start of a line or after whitespace begins an
+ *   import anywhere in the text, inline in a sentence or in a list item
+ *   (code.claude.com/docs/en/memory). The docs say nothing about other text
+ *   before the `@` (`(@x.md)`, `user@x.md`), so those are not read.
+ * - `gemini-cli`: its docs show imports on lines of their own, several to a line
+ *   (`@./header.md @./content.md`), and say nothing about one inside a sentence,
+ *   so only a line made of `@` imports is read.
+ *
+ * Text that is quoted (`@"x.md"`, not imported per the Claude docs), holds a
+ * second `@`, or a backslash other than an escaped space, is not returned.
+ * Whether a path is a file path at all is the caller's question.
+ */
+export function importMentions(content: string, tool: 'claude-code' | 'gemini-cli'): ImportMention[] {
+  const lines = content.split(/\r?\n/);
+  const live = liveLines(content);
+  const out: ImportMention[] = [];
+  lines.forEach((raw, i) => {
+    if (!live[i] || /^(?: {4,}|\t)\S/.test(raw) || !raw.includes('@')) return;
+    const line = blankCodeSpans(raw);
+    if (line === undefined) return;
+    const tokens: Array<{ at: number; written: string; escaped: boolean }> = [];
+    for (let at = line.indexOf('@'); at !== -1; at = line.indexOf('@', at + 1)) {
+      // `raw`, not the blanked line: text right after a code span is not after whitespace.
+      if (at > 0 && !/\s/.test(raw[at - 1]!)) continue;
+      let written = '';
+      let escaped = false;
+      let j = at + 1;
+      for (; j < line.length; j++) {
+        const c = line[j]!;
+        if (c === '\\' && line[j + 1] === ' ') {
+          written += ' ';
+          escaped = true;
+          j++;
+          continue;
+        }
+        if (/\s/.test(c)) break;
+        written += c;
+      }
+      tokens.push({ at, written, escaped });
+      at = j - 1;
+    }
+    if (tokens.length === 0) return;
+    const ownLine = line.trim().split(/\s+/).every((t) => t.startsWith('@'));
+    if (tool === 'gemini-cli' && (!ownLine || tokens.some((t) => t.escaped))) return;
+    for (const { written } of tokens) {
+      if (written === '' || /^["']/.test(written) || written.includes('@') || written.includes('\\')) continue;
+      let end = written.length;
+      while (end > 0 && TRAILING_PUNCTUATION.has(written[end - 1]!)) end--;
+      const stripped = written.slice(0, end);
+      const readings = stripped === '' ? [] : stripped === written ? [written] : [stripped, written];
+      if (readings.length > 0) out.push({ line: i + 1, written, readings, ownLine });
+    }
+  });
+  return out;
+}
+
 /** Import targets on live lines of their own (outside fences and HTML comments), normalised. */
 export function importTargets(content: string): string[] {
   return liveImportLines(content).map((l) => l.target);

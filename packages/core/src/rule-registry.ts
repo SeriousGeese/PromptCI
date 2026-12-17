@@ -236,6 +236,7 @@ const ENTRIES: readonly RuleEntry[] = [
   { id: 'vague', idForm: 'hashed', detectors: ['vague-guidance'], categories: ['vague_guidance'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'Guidance too generic to act on' },
   // dead-references
   { id: 'dead-ref', idForm: 'hashed', detectors: ['dead-references'], categories: ['structure'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', optIn: true, title: 'A referenced local file or directory may not exist' },
+  { id: 'missing-import', idForm: 'hashed', detectors: ['dead-references'], categories: ['structure'], defaultSeverity: 'warning', scoring: 'hint', agents: ['claude-code', 'gemini-cli'], title: 'An `@` import in CLAUDE.md or GEMINI.md names a file that may not exist' },
   // agent-practices
   { id: 'agent-practice', idForm: 'hashed', detectors: ['agent-practices'], categories: ['agent_practices'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'Common agent-practice guidance not found' },
   { id: 'per-file-behavior', idForm: 'hashed', detectors: ['agent-practices'], categories: ['agent_practices'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', optIn: true, title: 'One tool\'s instruction files hold no behavioural guidance' },
