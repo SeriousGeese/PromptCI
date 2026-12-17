@@ -23,7 +23,8 @@
  * config. Nothing is reported when the config is computed, extends a package, sets the value per
  * glob in a way that could cover the files meant, or when two configs disagree with each other.
  * A style rule is held against the JS settings only when it names JS or TS, or when nothing around
- * it names another language and the files it covers are JS and TS only.
+ * it names another language and the files it covers are JS and TS only. A port or a coverage gate is
+ * read only under headings that name no part of the repository ("Commands", not "Storybook").
  *
  * Findings say "may not match", quote both sides with file and line, and are unscored hints.
  * Deterministic and offline: no clock, no network; the one walk is bounded, and a walk that could
@@ -62,6 +63,8 @@ const MAX_CONFIG_BYTES = 256 * 1024;
 const MAX_LITERAL_DEPTH = 24;
 /** EditorConfig sections matched against file names; a file with more is not read. */
 const MAX_EDITOR_SECTIONS = 100;
+/** Entries read in directories the walk leaves out, looking for a build config. */
+const MAX_UNWALKED_ENTRIES = 5000;
 
 // ── Small helpers ─────────────────────────────────────────────────────────────
 
@@ -116,7 +119,7 @@ const INDEX_PATTERNS = [
   '.coveragerc', '.coveragerc.toml', 'setup.cfg', 'tox.ini', 'pyproject.toml', '.nycrc', '.nycrc.*',
   '.c8rc', '.c8rc.*', 'Makefile', 'noxfile.py', 'karma.conf.*',
   'codecov.yml', 'codecov.yaml', '.codecov.yml', '.codecov.yaml', 'sonar-project.properties', '.coveralls.yml',
-  'setup.py', 'Cargo.toml', 'go.mod', 'Gemfile', 'composer.json', 'pom.xml', 'build.gradle',
+  'setup.py', 'Pipfile', 'requirements.txt', 'Cargo.toml', 'go.mod', 'Gemfile', 'composer.json', 'pom.xml', 'build.gradle',
   'build.gradle.kts', 'Package.swift', 'mix.exs', 'CMakeLists.txt', '*.csproj', '*.fsproj', '*.sln',
 ];
 const INDEX_NAMES = new Set(INDEX_PATTERNS.filter((p) => !p.includes('*')));
@@ -412,6 +415,8 @@ type Statement = {
   plain: string;
   /** Headings over the sentence, the lines that introduce its list, and the file's front matter. */
   scopeText: string;
+  /** What narrows the sentence, one label each: the file's name, its headings (not the title), its lead-in lines. */
+  labels: string[];
   /** The instruction file's directory (repo-relative; `.` for root and tool directories). */
   dir: string;
   line: number;
@@ -463,11 +468,17 @@ const LIST_ITEM_RE = /^(\s*)(?:[-*+]|\d+[.)])\s/;
 
 /**
  * The lines that introduce a list item: its parent items, and the paragraph line just above the
- * list ("Python:", "**Python**"), up to the heading. Empty for a sentence that is not in a list.
+ * list ("Python:", "**Python**"), up to the heading. For a sentence outside a list, the line above
+ * its paragraph when that line is a label: all bold, or ending in a colon.
  */
 function leadIn(lines: readonly string[], index: number): string[] {
   const own = LIST_ITEM_RE.exec(lines[index] ?? '');
-  if (!own) return [];
+  if (!own) {
+    let j = index - 1;
+    while (j >= 0 && lines[j]!.trim() === '') j--;
+    const above = j >= 0 ? lines[j]!.trim() : '';
+    return /^(?:\*\*|__)[^*_]+(?:\*\*|__):?$/.test(above) || /^[^#|`].*:$/.test(above) ? [above] : [];
+  }
   const out: string[] = [];
   let indent = own[1]!.length;
   for (let j = index - 1; j >= 0 && index - j <= 200; j--) {
@@ -509,6 +520,9 @@ function statementsOf(tree: RepoTree, file: InstructionFile): Statement[] {
   const frontText = front ? file.content.slice(front.start, Math.min(front.end, front.start + 2000)) : '';
   const lines = file.content.split(/\r?\n/);
   const dir = scopeDir(tree, file);
+  const name = path.posix.basename((file.relativePath ?? tree.relative(file.path)).replace(/\\/g, '/')).replace(/(?:\.instructions)?\.mdc?$/i, '');
+  const title = layer.blocks.find((b) => b.kind === 'heading' && b.headingLevel > 0);
+  const narrowed = /^(?:globs|paths|applyTo)[ \t]*:(?![ \t]*["']?\*\*(?:\/\*)?["']?[ \t]*\r?$)(?:[ \t]*[^\s]|[ \t]*\r?\n[ \t]*-)/m.test(frontText);
   const out: Statement[] = [];
   for (const s of sentences) {
     if (s.role !== 'directive' && s.role !== 'description') continue;
@@ -521,12 +535,39 @@ function statementsOf(tree: RepoTree, file: InstructionFile): Statement[] {
     if (NOT_A_SETTING_RE.test(prose)) continue;
     const kind = conditionKind(prose);
     if (kind === 'other') continue;
-    const scopeText = [...block.headingPath, ...leadIn(lines, s.startLine - 1), frontText].join(' \n ');
-    out.push({ file, sentence: s, text, prose, plain: plainOf(text), scopeText, dir, line: s.startLine, gateCondition: kind === 'gate' });
+    const above = leadIn(lines, s.startLine - 1);
+    const scopeText = [...block.headingPath, ...above, frontText].join(' \n ');
+    // The first heading is the document's title when it is an H1: a project's name narrows nothing.
+    const headings = title?.headingLevel === 1 && block.headingPath[0] === title.text ? block.headingPath.slice(1) : block.headingPath;
+    const labels = [name, ...headings, ...above, ...(narrowed ? ['globs'] : [])];
+    out.push({ file, sentence: s, text, prose, plain: plainOf(text), scopeText, labels, dir, line: s.startLine, gateCondition: kind === 'gate' });
   }
   statementCache.set(file, out);
   return out;
 }
+
+/**
+ * Words a heading, lead-in or rule-file name can hold without narrowing what is under it. Any other
+ * word ("Storybook", "API", "Mobile", "Python service") may name a part of the repository with its
+ * own port or coverage gate, so a sentence under it is not held against the root setting.
+ */
+const GENERIC_LABEL_WORDS = new Set((
+  'a an and the for of to in on with your our this these how it is you we must should follow before after when ' +
+  'project repo repository app application codebase agents agent claude gemini copilot cursorrules windsurfrules clinerules readme contributing ' +
+  'instructions instruction guide guides guidelines guideline rules rule conventions convention standards standard practices practice best ' +
+  'development dev develop developing developer local locally environment setup set up getting started start starting quick quickstart install installation ' +
+  'run running commands command common useful key main basic essential scripts script server servers port ports workflow workflows build building ' +
+  'overview general about tech stack architecture working notes note important info information details usage tooling tools configuration config settings ' +
+  'code coding style quality checks check requirements requirement'
+).split(' '));
+const COVERAGE_LABEL_WORDS = new Set([...GENERIC_LABEL_WORDS, ...(
+  'test tests testing unit coverage threshold thresholds gate gates ci pull request requests pr prs commit commits committing ' +
+  'verification verify validation policy expectations strategy definition done pre push pushing merge merging continuous integration'
+).split(' ')]);
+
+/** Whether nothing around the sentence names a part of the repository: every label holds only `words`. */
+const unscoped = (st: Statement, words: ReadonlySet<string>): boolean =>
+  st.labels.every((l) => (l.toLowerCase().match(/[\p{L}][\p{L}'+#]*/gu) ?? []).every((w) => words.has(w)));
 
 /**
  * A sentence shape: the whole plain sentence, with "always", "please", "we" or "you must" in front
@@ -549,7 +590,7 @@ function shape(body: string, scoped: boolean): RegExp {
 const JS_LANG_RE = /\b(?:javascript|typescript|jsx|tsx|node\.?js|react|vue|svelte|angular|next\.js)\b|\bJS\b|\bTS\b|\*?\.(?:[cm]?[jt]sx?|vue|svelte)\b/i;
 /** Another language, file type or tool, text that is not code, or code that is not the project's own. */
 const OTHER_SCOPE_RE =
-  /\b(?:python|golang|rust|java|kotlin|scala|swift|ruby|php|c\+\+|cpp|c#|csharp|\.net|dotnet|elixir|erlang|haskell|lua|perl|dart|shell|bash|zsh|powershell|yaml|yml|json|jsonc|json5|toml|xml|html|css|scss|sass|less|markdown|mdx|sql|graphql|protobuf|terraform|hcl|makefiles?|dockerfiles?|workflows?|scripts?|nix|qml|zig|objective-c|docstrings?|commits?|messages?|prose|writing|docs|documentation|comments?|readme|changelog|generated|auto-?generated|vendor(?:ed)?|third[- ]party|biome|dprint|eslint|standard(?:js)?|black|ruff|gofmt|rustfmt|clang-format|rubocop|stylelint)\b|\*?\.(?:py|go|rs|java|kt|rb|php|cs|cpp|hpp|cc|swift|sh|ya?ml|json|toml|xml|html?|css|scss|md|mdx|sql|qml|lua|ex|exs|po)\b/i;
+  /\b(?:python|golang|rust|java|kotlin|scala|swift|ruby|php|cpp|csharp|\.net|dotnet|elixir|erlang|haskell|lua|perl|dart|shell|bash|zsh|powershell|yaml|yml|json|jsonc|json5|toml|xml|html|css|scss|sass|less|markdown|mdx|sql|graphql|protobuf|terraform|hcl|makefiles?|dockerfiles?|workflows?|scripts?|nix|qml|zig|objective-c|docstrings?|commits?|messages?|prose|writing|docs|documentation|comments?|readme|changelog|generated|auto-?generated|vendor(?:ed)?|third[- ]party|biome|dprint|eslint|standard(?:js)?|black|ruff|gofmt|rustfmt|clang-format|rubocop|stylelint|kubernetes|helm|manifests?|charts?)\b|\bc(?:\+\+|#)|\*?\.(?:py|go|rs|java|kt|rb|php|cs|cpp|hpp|cc|swift|sh|ya?ml|json|toml|xml|html?|css|scss|md|mdx|sql|qml|lua|ex|exs|po)\b/i;
 /** Language names that are ordinary words in lower case: matched as written. */
 const CASED_SCOPE_RE = /\bGo\b|\bR\b|\bC\b(?![-+#])/;
 
@@ -557,13 +598,16 @@ const CASED_SCOPE_RE = /\bGo\b|\bR\b|\bC\b(?![-+#])/;
 const OTHER_SOURCE_RE = /\.(?:py|pyi|cs|fs|vb|go|rs|java|kt|kts|scala|rb|php|swift|mm?|c|h|cc|cpp|cxx|hpp|ex|exs|erl|hs|lua|dart|jl|zig|nim|clj|gd)$/i;
 const JS_SOURCE_RE = /\.([cm]?[jt]sx?)$/;
 /** Project manifests of languages other than JS. */
-const OTHER_MANIFEST_RE = /^(?:pyproject\.toml|setup\.py|setup\.cfg|Cargo\.toml|go\.mod|Gemfile|composer\.json|pom\.xml|build\.gradle(?:\.kts)?|Package\.swift|mix\.exs|CMakeLists\.txt|.+\.(?:csproj|fsproj|sln))$/;
+const OTHER_MANIFEST_RE = /^(?:pyproject\.toml|setup\.py|setup\.cfg|Pipfile|requirements\.txt|Cargo\.toml|go\.mod|Gemfile|composer\.json|pom\.xml|build\.gradle(?:\.kts)?|Package\.swift|mix\.exs|CMakeLists\.txt|.+\.(?:csproj|fsproj|sln))$/;
+const PYTHON_RE = /\.pyi?$|^(?:pyproject\.toml|setup\.py|setup\.cfg|Pipfile|requirements\.txt)$/;
 /** Directories whose files are not the project's own (fixtures, docs, vendored code) or belong to a tool. */
 const NOT_THE_PROJECT_RE = /^(?:\..+|fixtures?|__fixtures__|testdata|test-data|test_data|docs?|documentation|examples?|samples?|vendor(?:ed)?|third[-_]?party|thirdparty)$/i;
 
 type SourceProfile = {
   /** A package.json at or above the directory, and no other language's sources or manifests on its path. */
   jsOnly: boolean;
+  /** No package.json at or above the directory and no sources or manifests but Python's. */
+  pyOnly: boolean;
   /** The JS and TS extensions present under the directory. */
   jsExtensions: Set<string>;
 };
@@ -572,18 +616,24 @@ type SourceProfile = {
 function sourceProfile(tree: RepoTree, index: ConfigIndex, dir: string): SourceProfile {
   return memo(tree, `profile:${dir}`, () => {
     const jsExtensions = new Set<string>();
-    let other = !index.complete || !ancestors(dir).some((d) => index.byDir.get(d)?.has('package.json'));
-    for (const d of ancestors(dir)) if ([...(index.byDir.get(d) ?? [])].some((n) => OTHER_MANIFEST_RE.test(n))) other = true;
+    const manifest = ancestors(dir).some((d) => index.byDir.get(d)?.has('package.json'));
+    let python = false;
+    let other = !index.complete;
+    const note = (name: string): void => {
+      if (PYTHON_RE.test(name)) python = true;
+      else if (OTHER_SOURCE_RE.test(name) || OTHER_MANIFEST_RE.test(name)) other = true;
+    };
+    for (const d of ancestors(dir)) for (const n of index.byDir.get(d) ?? []) note(n);
     for (const f of index.all) {
       if (!isAtOrUnder(posixDir(f), dir)) continue;
       const below = dir === '.' ? f : f.slice(dir.length + 1);
       if (below.split('/').slice(0, -1).some((seg) => NOT_THE_PROJECT_RE.test(seg))) continue;
       const name = path.posix.basename(f);
-      if (OTHER_SOURCE_RE.test(name) || OTHER_MANIFEST_RE.test(name)) other = true;
+      note(name);
       const js = JS_SOURCE_RE.exec(name);
       if (js) jsExtensions.add(js[1]!);
     }
-    return { jsOnly: !other, jsExtensions };
+    return { jsOnly: manifest && !python && !other, pyOnly: !manifest && !other && jsExtensions.size === 0, jsExtensions };
   });
 }
 
@@ -754,7 +804,9 @@ function governingPrettier(tree: RepoTree, index: ConfigIndex, dir: string): Pre
     if (!index.complete) return 'unknown' as const;
     const out: PrettierConfig[] = [];
     const nearest = ancestors(dir).map((d) => prettierConfigAt(tree, index, d)).find((c) => c !== null);
-    if (nearest) out.push(nearest);
+    // Only configs below: they govern their own parts, and nothing says the sentence means one of them.
+    if (!nearest) return out;
+    out.push(nearest);
     for (const d of dirsUnder(index, dir, (n) => PRETTIER_NAMES.includes(n))) {
       const c = d === dir ? null : prettierConfigAt(tree, index, d);
       if (c) out.push(c);
@@ -778,6 +830,9 @@ function prettierValues(configs: readonly PrettierConfig[], key: PrettierKey): A
   return out;
 }
 
+/** `prettier/prettier` with a list value: its second entry can override the Prettier config. */
+const ESLINT_PRETTIER_RE = /prettier\/prettier["']?\s*:\s*\[/;
+
 /** Another formatter's config, or an ESLint config that sets this style rule, at or under `dir` or above it. */
 function otherFormatterGoverns(tree: RepoTree, index: ConfigIndex, dir: string, eslintRule: RegExp): boolean {
   return memo(tree, `formatter:${dir}:${eslintRule.source}`, () => {
@@ -788,14 +843,14 @@ function otherFormatterGoverns(tree: RepoTree, index: ConfigIndex, dir: string, 
         const reads = /^deno\.jsonc?$/.test(n) ? /"fmt"\s*:/ : /^(?:\.eslintrc(?:\..+)?|eslint\.config\..+)$/.test(n) ? eslintRule : undefined;
         if (reads) {
           const r = readRel(tree, joinRel(d, n));
-          if (r.state !== 'found' || reads.test(r.text)) return true;
+          if (r.state !== 'found' || reads.test(r.text) || ESLINT_PRETTIER_RE.test(r.text)) return true;
         }
         if (n === 'package.json') {
           const r = readRel(tree, joinRel(d, n));
           if (r.state !== 'found') return true;
           // `standard` and `xo` decide quotes, semicolons and indentation themselves; an eslintConfig key may set the rule.
           if (/"(?:standard|xo|ts-standard|@biomejs\/biome|dprint)"\s*:/.test(r.text)) return true;
-          if (/"eslintConfig"\s*:/.test(r.text) && eslintRule.test(r.text)) return true;
+          if (/"eslintConfig"\s*:/.test(r.text) && (eslintRule.test(r.text) || ESLINT_PRETTIER_RE.test(r.text))) return true;
         }
       }
     }
@@ -1131,7 +1186,7 @@ function checkDevPort(st: Statement, tree: RepoTree): Hit | undefined {
   const m = PORT_SHAPES.map((re) => re.exec(st.plain)).find((x) => x !== null);
   if (!m) return undefined;
   const port = Number(m.groups!.p ?? m.groups!.u);
-  if (port < 1 || port > 65535) return undefined;
+  if (port < 1 || port > 65535 || !unscoped(st, GENERIC_LABEL_WORDS)) return undefined;
   const index = configIndex(tree);
   // The package the instruction file speaks for is the one in its own directory.
   if (!index.byDir.get(st.dir)?.has('package.json')) return undefined;
@@ -1313,7 +1368,7 @@ function checkCoverage(st: Statement, tree: RepoTree, ctx: RepoContext): Hit | u
   const index = configIndex(tree);
   if (!index.complete) return undefined;
   const stated = Number(m.groups!.n);
-  if (stated <= 0 || stated > 100) return undefined;
+  if (stated <= 0 || stated > 100 || !unscoped(st, COVERAGE_LABEL_WORDS)) return undefined;
   const word = m.groups!.m?.toLowerCase();
   const metric = word === undefined ? undefined : ALL_METRICS.find((x) => x.startsWith(word));
   // A hosted coverage service in the repository may hold the gate the sentence means.
@@ -1324,6 +1379,7 @@ function checkCoverage(st: Statement, tree: RepoTree, ctx: RepoContext): Hit | u
     return g === 'unknown' || g.length > 0;
   });
   const dirs = new Set([...(nearest === undefined ? [] : [nearest]), ...[...index.byDir.keys()].filter((d) => d !== st.dir && isAtOrUnder(d, st.dir))]);
+  const profile = sourceProfile(tree, index, st.dir);
   const found: Array<ConfigValue<number>> = [];
   for (const d of dirs) {
     const gates = coverageGates(tree, index, d, ctx);
@@ -1332,8 +1388,11 @@ function checkCoverage(st: Statement, tree: RepoTree, ctx: RepoContext): Hit | u
       if (g === 'unknown') return undefined;
       if ('total' in g) {
         // coverage.py's fail_under is one total, so only an unqualified or line rule is held against it.
-        if (metric !== undefined && metric !== 'lines') return undefined;
+        if ((metric !== undefined && metric !== 'lines') || !profile.pyOnly) return undefined;
         found.push(g.total);
+      } else if (!profile.jsOnly) {
+        // Another language's tests may have a gate of their own.
+        return undefined;
       } else if (metric) {
         const v = g.metrics.get(metric);
         if (v) found.push(v);
@@ -1354,10 +1413,16 @@ function checkCoverage(st: Statement, tree: RepoTree, ctx: RepoContext): Hit | u
 const ALIAS_SPAN_RE = /^([@~#][\w-]*)\/(?:\*)?$|^([@~#])$/;
 /** The sentence calls it an alias: "imported from `@acme/`" may name an npm scope. */
 const ALIAS_WORD_RE = /\balias(?:es|ed)?\b/i;
+/** And says it is for imports: a shell or git alias is not. */
+const IMPORT_WORD_RE = /\bimport(?:s|ed|ing)?\b|\bpath\s+alias/i;
 const NEGATION_RE = /\b(?:not|never|no|none|nor|don't|doesn't|isn't|aren't|won't|without)\b/i;
 /** Frameworks and plugins that define aliases themselves, outside any config this reads. */
 const BUILTIN_ALIAS_CONFIG_RE = /^(?:nuxt\.config\.|\.nuxtrc$|svelte\.config\.|vue\.config\.|quasar\.config\.|angular\.json$|astro\.config\.)/;
-const BUNDLER_CONFIG_RE = /^(?:vite|vitest|webpack|rollup|next|babel|metro|rspack|rsbuild|tsup|remix|react-router|craco|esbuild|farm|jest)\.config\.|^\.babelrc|^\.swcrc$/;
+/** Files that can define an alias for a bundler, test runner or Storybook: any JS or TS file named for a config. */
+const BUNDLER_CONFIG_RE = /(?:^|\/)(?:[^/]*(?:config|webpack)[^/]*\.[cm]?[jt]s|\.storybook\/[^/]+\.[cm]?[jt]sx?|\.babelrc[^/]*|\.swcrc)$/i;
+const TSCONFIG_RE = /^(?:tsconfig|jsconfig).*\.json$/;
+/** Directories the repository walk never enters that can still hold a project's own build config. */
+const UNWALKED_DIRS = ['build', 'out', 'bin', 'obj', 'target', 'vendor'];
 
 type TsPaths = { keys: string[]; line: number; file: string; text: string };
 
@@ -1400,11 +1465,11 @@ function aliasDefinedAnywhere(tree: RepoTree, index: ConfigIndex, alias: string)
     // Quoted, optionally anchored (Jest moduleNameMapper `'^~/(.*)$'`).
     const quoted = new RegExp(`["'\`]\\^?${escapeRe(alias)}(?:["'\`]|/)`);
     const scoped = new RegExp(`"${escapeRe(alias)}/|"(?:babel-plugin-module-resolver|babel-plugin-root-import|vite-tsconfig-paths|tsconfig-paths)"`);
-    for (const f of index.files) {
+    for (const f of index.all) {
       const name = path.posix.basename(f);
       if (BUILTIN_ALIAS_CONFIG_RE.test(name)) return true;
-      const tsconfig = /^(?:tsconfig|jsconfig).*\.json$/.test(name);
-      if (!tsconfig && !BUNDLER_CONFIG_RE.test(name) && name !== 'package.json') continue;
+      const tsconfig = TSCONFIG_RE.test(name);
+      if (!tsconfig && !BUNDLER_CONFIG_RE.test(f) && name !== 'package.json') continue;
       const r = readRel(tree, f);
       if (r.state !== 'found') return true;
       if (tsconfig) {
@@ -1425,12 +1490,34 @@ function aliasDefinedAnywhere(tree: RepoTree, index: ConfigIndex, alias: string)
         if (scoped.test(r.text) || quoted.test(r.text)) return true;
       }
     }
-    return false;
+    return configInUnwalkedDir(tree, index);
   });
 }
 
+/** Whether a directory the walk leaves out (`build/webpack.config.js`) holds a config that could define an alias. */
+function configInUnwalkedDir(tree: RepoTree, index: ConfigIndex): boolean {
+  const walked = new Set(['.']);
+  for (const f of index.all) for (const d of ancestors(posixDir(f))) walked.add(d);
+  const queue = [...walked].flatMap((d) => UNWALKED_DIRS.map((n) => ({ dir: joinRel(d, n), depth: 0 })));
+  let seen = 0;
+  for (let i = 0; i < queue.length; i++) {
+    const { dir, depth } = queue[i]!;
+    const listing = tree.entries(path.join(tree.root, ...dir.split('/')));
+    if (listing === 'unreadable') return true;
+    if (typeof listing === 'string') continue;
+    for (const [name, entry] of listing) {
+      // Too much to look through: it may hold one.
+      if (++seen > MAX_UNWALKED_ENTRIES) return true;
+      if (entry.isDirectory()) {
+        if (depth < 2 && name !== 'node_modules') queue.push({ dir: joinRel(dir, name), depth: depth + 1 });
+      } else if (TSCONFIG_RE.test(name) || BUNDLER_CONFIG_RE.test(name)) return true;
+    }
+  }
+  return false;
+}
+
 function checkImportAlias(st: Statement, tree: RepoTree): Hit | undefined {
-  if (!ALIAS_WORD_RE.test(st.prose)) return undefined;
+  if (!ALIAS_WORD_RE.test(st.prose) || !IMPORT_WORD_RE.test(`${st.prose} ${st.scopeText}`)) return undefined;
   if (st.sentence.directive?.polarity === 'dont' || NEGATION_RE.test(st.prose)) return undefined;
   const aliases = new Set<string>();
   for (const [a, b] of st.sentence.codeSpans) {
