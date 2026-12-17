@@ -300,11 +300,16 @@ function clusterIssueId(keys: string[]): string {
  * - Exact normalised match → severity "high", confidence 0.95
  * - Jaccard ≥ 0.80         → severity "warning", confidence 0.75
  */
-export function detectDuplicates(
-  files: InstructionFile[],
-  model: LoadModel = buildLoadModel(files),
-  tree?: RepoTree,
-): PromptCiIssue[] {
+export function detectDuplicates(files: InstructionFile[], model: LoadModel = buildLoadModel(files)): PromptCiIssue[] {
+  return detectDuplicatesInTree(files, model, undefined);
+}
+
+/**
+ * {@link detectDuplicates} with the scan's repository tree, which lets it tell per-tool copies
+ * rendered from an in-repo template (see template-sources.ts). The scanner's entry point; not
+ * part of the package's exports.
+ */
+export function detectDuplicatesInTree(files: InstructionFile[], model: LoadModel, tree: RepoTree | undefined): PromptCiIssue[] {
   const fileByPath = new Map(files.map((f) => [f.path, f] as const));
   const rendered = renderedCopies(fileByPath, model, tree);
   const alwaysLoaded = alwaysLoadedFiles(model);

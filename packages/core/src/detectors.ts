@@ -9,7 +9,7 @@ import { detectContextBloat } from './context-bloat.js';
 import { detectDependencyStaleness } from './dependency-staleness.js';
 import { detectDeadReferences } from './dead-references.js';
 import { readPathHistory } from './git-history.js';
-import { detectDuplicates, detectDuplicateHeadings } from './duplicates.js';
+import { detectDuplicatesInTree, detectDuplicateHeadings } from './duplicates.js';
 import { detectManifestConsistency } from './manifest-consistency.js';
 import { checkCopilotTopicSilences, detectMissingContext } from './missing-context.js';
 import { detectStaleInstructions } from './stale-instructions.js';
@@ -58,7 +58,7 @@ export type DetectorDefinition = {
 export const DETECTORS: DetectorDefinition[] = [
   {
     id: 'duplicates',
-    run: (context) => detectDuplicates(context.files, loadModelOf(context), context.tree),
+    run: (context) => detectDuplicatesInTree(context.files, loadModelOf(context), context.tree),
   },
   {
     id: 'duplicate-headings',
