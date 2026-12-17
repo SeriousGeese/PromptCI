@@ -1,0 +1,24 @@
+{
+  "area": "permissions",
+  "defect": "The committed .claude/settings.json sets `defaultMode` to `bypassPermissions`, which the docs say does not take effect from project settings (and is meant only for isolated environments).",
+  "source": {
+    "url": "https://code.claude.com/docs/en/settings",
+    "quote": "values `auto` and `bypassPermissions` don't take effect from project or local settings; set them in user or managed settings instead"
+  },
+  "catch": {
+    "prefixes": [
+      "agent-permissions-claude-bypass-mode-"
+    ],
+    "file": ".claude/settings.json"
+  },
+  "expect": "caught",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
+    ".claude/settings.json": "{\n  \"permissions\": {\n    \"defaultMode\": \"bypassPermissions\"\n  }\n}\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    ".claude/settings.json": "{\n  \"permissions\": {\n    \"defaultMode\": \"acceptEdits\"\n  }\n}\n"
+  }
+}

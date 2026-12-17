@@ -22,6 +22,7 @@
     "report-schema:check": "node scripts/report-schema.mjs --check",
     "provenance:check": "node scripts/check-provenance.mjs",
     "bench:precision": "node scripts/bench-precision.mjs",
+    "bench:recall": "node scripts/bench-recall.mjs",
     "bench:label": "node scripts/bench-label.mjs",
     "issues": "node scripts/issues.mjs"
   },

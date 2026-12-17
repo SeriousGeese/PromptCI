@@ -1,0 +1,26 @@
+{
+  "area": "commands-scripts",
+  "defect": "CLAUDE.md tells the agent to run `make lint`, and the Makefile has no `lint` target.",
+  "source": {
+    "sides": [
+      "Run `make lint` before committing.",
+      "build:\n\tgo build ./..."
+    ]
+  },
+  "catch": {
+    "prefixes": [
+      "cmd-validity-"
+    ],
+    "file": "CLAUDE.md"
+  },
+  "expect": "caught",
+  "files": {
+    "CLAUDE.md": "# Acme CLI\n\nA Go command-line tool.\n\n## Commands\n\n- `make build` builds the binary.\n- `make test` runs the tests.\n\nRun `make lint` before committing.\n",
+    "Makefile": "build:\n\tgo build ./...\n\ntest:\n\tgo test ./...\n",
+    "go.mod": "module example.com/acme\n\ngo 1.22\n",
+    "main.go": "package main\n\nfunc main() {}\n"
+  },
+  "twin": {
+    "Makefile": "build:\n\tgo build ./...\n\ntest:\n\tgo test ./...\n\nlint:\n\tgo vet ./...\n"
+  }
+}

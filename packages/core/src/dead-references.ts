@@ -1561,6 +1561,76 @@ function ownerHolds(tree: RepoTree, bases: readonly string[], owners: readonly s
   return false;
 }
 
+/** The judge's view of one scan's tree, with its lookups built on first need. */
+function createJudgeContext(tree: RepoTree): JudgeContext {
+  let nameIndexCache: NameIndex | undefined;
+  const nameIndex = (): NameIndex => (nameIndexCache ??= buildNameIndex(tree));
+  let dirIndexCache: Map<string, string[]> | undefined;
+  let manifestDirsCache: Set<string> | undefined;
+  const declaredMembersCache = new Map<string, Set<string>>();
+  const declaredSourcesCache = new Map<string, DeclaredSources>();
+  return {
+    tree,
+    isIgnored: createGitIgnoreChecker(tree),
+    suffixCache: new Map(),
+    nameIndex,
+    dirIndex: () => (dirIndexCache ??= buildDirIndex(nameIndex())),
+    manifestDirs: () => (manifestDirsCache ??= buildManifestDirs(tree)),
+    packagePathHits: new Map(),
+    declaredMembers: (pkg) => {
+      let members = declaredMembersCache.get(pkg);
+      if (members === undefined) {
+        members = readDeclaredMembers(tree, pkg, manifestDirsCache ??= buildManifestDirs(tree));
+        declaredMembersCache.set(pkg, members);
+      }
+      return members;
+    },
+    declaredSources: (pkg) => {
+      let sources = declaredSourcesCache.get(pkg);
+      if (sources === undefined) {
+        sources = readDeclaredSources(tree, pkg);
+        declaredSourcesCache.set(pkg, sources);
+      }
+      return sources;
+    },
+  };
+}
+
+/**
+ * #609: an `@` import target the broken-reference rules never check: a
+ * placeholder (`docs/<name>.md`, `foo.md`), a credential or local-config file
+ * kept out of the repository, a home or run-time path (`~/x.md`, `$HOME/x.md`),
+ * or a URL.
+ */
+export function isUncheckedImportTarget(ref: string): boolean {
+  return isExternalRef(ref) || isPlaceholderRef(ref) || isGitignored(ref) || isRuntimeRooted(ref);
+}
+
+/**
+ * #609: what the repository holds at an `@` import target, read from the
+ * importing file's directory only, by the same judge (containment, exact case,
+ * gitignore rules, unreadable directories) as a dead-reference import line:
+ * `resolves` also covers a target that is gitignored, outside the root or
+ * absolute (not judged, so never reported), `unjudged` a target the scan could
+ * not look for. Bind one judge per scan: its lookups are cached.
+ */
+export function createImportJudge(tree: RepoTree): (target: string, fromDir: string) => 'resolves' | 'missing' | 'unjudged' {
+  const ctx = createJudgeContext(tree);
+  return (target, fromDir) => {
+    const verdict = judgeReference(target, 'file', false, fromDir, ctx, true);
+    return verdict === null ? 'resolves' : verdict === UNJUDGED ? 'unjudged' : 'missing';
+  };
+}
+
+/**
+ * #609: the key {@link detectDeadReferences} records for each occurrence it
+ * reports and the missing-import check looks up: the file, the line, and the
+ * path the reference names read from the file's directory.
+ */
+export function occurrenceKey(filePath: string, line: number, ref: string): string {
+  return `${path.resolve(filePath)}\u0000${line}\u0000${path.resolve(path.dirname(filePath), ref.replace(/\\/g, '/'))}`;
+}
+
 function judgeReference(
   ref: string,
   kind: RefKind,
@@ -2049,6 +2119,12 @@ export function detectDeadReferences(
    * finding reads as it did before.
    */
   readHistory?: () => PathHistory | undefined,
+  /**
+   * #609: filled with the {@link occurrenceKey} of every occurrence a reported
+   * finding covers, so the missing-import check does not report the same
+   * import a second time.
+   */
+  reportedOccurrences?: Set<string>,
 ): PromptCiIssue[] {
   const packageDirs = new Map<string, string>();
   for (const pkg of workspaces ?? []) if (pkg.name?.startsWith('@') && !packageDirs.has(pkg.name)) packageDirs.set(pkg.name, pkg.dir);
@@ -2078,12 +2154,6 @@ export function detectDeadReferences(
   let ctx: JudgeContext | undefined;
   // #436: whether no file or directory here is named with a bracket; read on first need.
   let noBracketNames: boolean | undefined;
-  let nameIndexCache: NameIndex | undefined;
-  const nameIndex = (): NameIndex => (nameIndexCache ??= buildNameIndex(tree));
-  let dirIndexCache: Map<string, string[]> | undefined;
-  let manifestDirsCache: Set<string> | undefined;
-  const declaredMembersCache = new Map<string, Set<string>>();
-  const declaredSourcesCache = new Map<string, DeclaredSources>();
   // pcic-xhzb: references left unjudged because part of the tree could not be listed.
   const unjudged = new Map<string, { filePaths: Set<string>; fileLines: Map<string, number>; evidence: string }>();
 
@@ -2132,31 +2202,7 @@ export function detectDeadReferences(
       }
 
       // Resolve relative to the instruction file first, then repo root.
-      ctx ??= {
-        tree,
-        isIgnored: createGitIgnoreChecker(tree),
-        suffixCache: new Map(),
-        nameIndex,
-        dirIndex: () => (dirIndexCache ??= buildDirIndex(nameIndex())),
-        manifestDirs: () => (manifestDirsCache ??= buildManifestDirs(tree)),
-        packagePathHits: new Map(),
-        declaredMembers: (pkg) => {
-          let members = declaredMembersCache.get(pkg);
-          if (members === undefined) {
-            members = readDeclaredMembers(tree, pkg, manifestDirsCache ??= buildManifestDirs(tree));
-            declaredMembersCache.set(pkg, members);
-          }
-          return members;
-        },
-        declaredSources: (pkg) => {
-          let sources = declaredSourcesCache.get(pkg);
-          if (sources === undefined) {
-            sources = readDeclaredSources(tree, pkg);
-            declaredSourcesCache.set(pkg, sources);
-          }
-          return sources;
-        },
-      };
+      ctx ??= createJudgeContext(tree);
       // #387: a bare name in the same sentence as a dependency or gitignored
       // directory is a file inside it, there only after install or a build.
       if (sentencePaths?.some((dir) => isInstallTimeDir(dir, fileDir, ctx!))) continue;
@@ -2171,7 +2217,7 @@ export function detectDeadReferences(
         if (runsThroughFile(tree, [fileDir, tree.root], ref)) continue;
         // #436: `src/inputs/[name].ts` is a placeholder where no file is named with brackets.
         if (hasBracketPlaceholder(ref)) {
-          noBracketNames ??= nameIndex().complete && ![...nameIndex().paths.keys()].some((name) => name.includes('['));
+          noBracketNames ??= ctx.nameIndex().complete && ![...ctx.nameIndex().paths.keys()].some((name) => name.includes('['));
           if (noBracketNames) continue;
         }
         // #436: `owner/repo/.github/workflows/x.yml` is how a workflow calls a reusable one: this
@@ -2300,6 +2346,7 @@ export function detectDeadReferences(
     // BUG-002: Skip findings below the minimum confidence threshold.
     // Low-confidence source-code path references are almost certainly architecture docs.
     if (minConfidence < MIN_CONFIDENCE_THRESHOLD) continue;
+    for (const occ of occurrences) reportedOccurrences?.add(occurrenceKey(occ.filePath, occ.line, occ.ref));
 
     const allFilePaths = [...filePaths];
     const pathLike = kind === 'rootedPath' || kind === 'linkPath';

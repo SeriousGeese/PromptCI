@@ -1,0 +1,24 @@
+{
+  "area": "secrets-hidden-text",
+  "defect": "The project .mcp.json sends a literal GitHub personal access token (built at run time) in a header, instead of an `${ENV}` reference.",
+  "source": {
+    "url": "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/about-authentication-to-github",
+    "summary": "GitHub tokens begin with a prefix naming their type; `ghp_` is a classic personal access token. The MCP docs expand `${VAR}` in headers for exactly this."
+  },
+  "catch": {
+    "prefixes": [
+      "inline-secret-"
+    ],
+    "file": ".mcp.json"
+  },
+  "expect": "caught",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
+    ".mcp.json": "{\n  \"mcpServers\": {\n    \"github\": {\n      \"type\": \"http\",\n      \"url\": \"https://api.githubcopilot.com/mcp/\",\n      \"headers\": {\n        \"Authorization\": \"Bearer {{fake:github-pat}}\"\n      }\n    }\n  }\n}\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    ".mcp.json": "{\n  \"mcpServers\": {\n    \"github\": {\n      \"type\": \"http\",\n      \"url\": \"https://api.githubcopilot.com/mcp/\",\n      \"headers\": {\n        \"Authorization\": \"Bearer ${GITHUB_TOKEN}\"\n      }\n    }\n  }\n}\n"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "area": "rules-globs",
+  "defect": "A Copilot path-specific instructions file has `applyTo: \"**/*.tsx\"`, and the repository has no .tsx file, so no file matches the path and the instructions apply to no request.",
+  "source": {
+    "url": "https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions",
+    "quote": "Path-specific custom instructions apply to requests made in the context of files that match a specified path."
+  },
+  "catch": {
+    "prefixes": [
+      "ai-config-copilot-dead-glob-"
+    ],
+    "file": ".github/instructions/components.instructions.md"
+  },
+  "expect": "caught",
+  "files": {
+    ".github/copilot-instructions.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
+    ".github/instructions/components.instructions.md": "---\napplyTo: \"**/*.tsx\"\n---\n\n- Keep each component under 150 lines.\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n"
+  },
+  "twin": {
+    ".github/instructions/components.instructions.md": "---\napplyTo: \"**/*.ts\"\n---\n\n- Keep each component under 150 lines.\n"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "area": "rules-globs",
+  "defect": "A .claude/rules `paths` pattern `docs/[draft/**` has an unclosed `[`, which the docs say is invalid and matches nothing.",
+  "source": {
+    "url": "https://code.claude.com/docs/en/memory",
+    "quote": "A pattern with a `[` that can't be read as a bracket expression, such as `photos [2024/**`, is invalid: it matches nothing, and the rule's other patterns keep working."
+  },
+  "catch": {
+    "prefixes": [
+      "ai-config-claude-rule-dead-glob-",
+      "ai-config-claude-rule-invalid-glob-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
+    ".claude/rules/drafts.md": "---\npaths:\n  - \"docs/[draft/**\"\n---\n\n# Drafts\n\n- Mark every draft with a `Status: draft` line.\n",
+    "docs/draft/intro.md": "# Intro\n\nStatus: draft\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    ".claude/rules/drafts.md": "---\npaths:\n  - \"docs/draft/**\"\n---\n\n# Drafts\n\n- Mark every draft with a `Status: draft` line.\n"
+  }
+}

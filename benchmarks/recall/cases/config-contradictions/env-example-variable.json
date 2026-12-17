@@ -1,0 +1,25 @@
+{
+  "area": "config-contradictions",
+  "defect": "CLAUDE.md says to set `DB_CONNECTION_STRING`; .env.example names `DATABASE_URL` and no `DB_CONNECTION_STRING`.",
+  "source": {
+    "sides": [
+      "Set `DB_CONNECTION_STRING` in `.env` before you start the server.",
+      "DATABASE_URL="
+    ]
+  },
+  "catch": {
+    "prefixes": [
+      "config-mismatch-env-var-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Environment\n\n- Set `DB_CONNECTION_STRING` in `.env` before you start the server.\n",
+    ".env.example": "DATABASE_URL=\nPORT=3000\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Environment\n\n- Set `DATABASE_URL` in `.env` before you start the server.\n"
+  }
+}

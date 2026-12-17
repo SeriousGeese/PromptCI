@@ -1,0 +1,23 @@
+{
+  "area": "permissions",
+  "defect": "A deny rule `Shell(rm -rf *)` names a tool that does not exist (the shell tool is `Bash`), so the destructive command is not denied.",
+  "source": {
+    "url": "https://code.claude.com/docs/en/tools-reference",
+    "quote": "The tool names are the exact strings you use in permission rules, subagent tool lists, and hook matchers."
+  },
+  "catch": {
+    "prefixes": [
+      "ai-config-permission-unknown-tool-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
+    ".claude/settings.json": "{\n  \"permissions\": {\n    \"deny\": [\n      \"Shell(rm -rf *)\"\n    ]\n  }\n}\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    ".claude/settings.json": "{\n  \"permissions\": {\n    \"deny\": [\n      \"Bash(rm -rf *)\"\n    ]\n  }\n}\n"
+  }
+}

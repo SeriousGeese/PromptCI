@@ -1,0 +1,23 @@
+{
+  "area": "permissions",
+  "defect": "An allow rule `Bash(npm run lint) --fix` has text after the closing parenthesis, the shape the settings docs show being skipped as malformed.",
+  "source": {
+    "url": "https://code.claude.com/docs/en/settings",
+    "quote": "Invalid permission rule \"Bash(ls) x\" was skipped: Malformed Tool(content) rule. Rules take the form Tool or Tool(content) and must end at the closing \")\""
+  },
+  "catch": {
+    "prefixes": [
+      "ai-config-permission-malformed-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
+    ".claude/settings.json": "{\n  \"permissions\": {\n    \"allow\": [\n      \"Bash(npm run lint) --fix\"\n    ]\n  }\n}\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\",\n    \"lint\": \"eslint .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    ".claude/settings.json": "{\n  \"permissions\": {\n    \"allow\": [\n      \"Bash(npm run lint --fix)\"\n    ]\n  }\n}\n"
+  }
+}

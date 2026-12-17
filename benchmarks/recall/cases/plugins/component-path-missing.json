@@ -1,0 +1,22 @@
+{
+  "area": "plugins",
+  "defect": "The plugin manifest lists `./commands/status.md`, and the file does not exist, so the command does not load.",
+  "source": {
+    "url": "https://code.claude.com/docs/en/plugins-reference",
+    "quote": "a path that doesn't exist doesn't load"
+  },
+  "catch": {
+    "prefixes": [
+      "ai-config-plugin-path-missing-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "skills/deploy/SKILL.md": "---\nname: deploy\ndescription: Deploys the service to staging. Use when the user asks to deploy.\n---\n\nRun the steps in order and report what changed.\n",
+    "README.md": "# deploy-tools\n\nA Claude Code plugin.\n",
+    ".claude-plugin/plugin.json": "{\n  \"name\": \"deploy-tools\",\n  \"version\": \"1.0.0\",\n  \"commands\": [\n    \"./commands/status.md\"\n  ]\n}\n"
+  },
+  "twin": {
+    "commands/status.md": "---\ndescription: Show deployment status\n---\n\nReport the status of the latest deployment.\n"
+  }
+}

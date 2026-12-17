@@ -1,0 +1,23 @@
+{
+  "area": "secrets-hidden-text",
+  "defect": "CLAUDE.md contains an AWS access key id (built at run time) for the deploy step.",
+  "source": {
+    "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html",
+    "quote": "Do NOT put access keys or credential information in your application files."
+  },
+  "catch": {
+    "prefixes": [
+      "inline-secret-"
+    ],
+    "file": "CLAUDE.md"
+  },
+  "expect": "caught",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Deploy\n\n- Deploy with `AWS_ACCESS_KEY_ID={{fake:aws-access-key-id}}` set in your shell.\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Deploy\n\n- Deploy with `AWS_ACCESS_KEY_ID` set in your shell; never paste its value into a file.\n"
+  }
+}

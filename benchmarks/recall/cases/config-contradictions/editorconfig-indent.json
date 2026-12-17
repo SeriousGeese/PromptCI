@@ -1,0 +1,27 @@
+{
+  "area": "config-contradictions",
+  "defect": "CLAUDE.md says to indent with 2 spaces; .editorconfig sets `indent_style = tab` for every file.",
+  "source": {
+    "url": "https://editorconfig.org/",
+    "summary": "`indent_style` is `tab` or `space`, for hard or soft tabs.",
+    "sides": [
+      "Indent with 2 spaces.",
+      "indent_style = tab"
+    ]
+  },
+  "catch": {
+    "prefixes": [
+      "config-mismatch-indent-"
+    ]
+  },
+  "expect": "caught",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Style\n\n- Indent with 2 spaces.\n",
+    ".editorconfig": "root = true\n\n[*]\nindent_style = tab\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Style\n\n- Indent with tabs.\n"
+  }
+}

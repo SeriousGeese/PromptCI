@@ -8,9 +8,11 @@ import { detectCommandValidity } from './command-validity.js';
 import { detectContextBloat } from './context-bloat.js';
 import { detectDependencyStaleness } from './dependency-staleness.js';
 import { detectDeadReferences } from './dead-references.js';
+import { detectMissingImports } from './missing-imports.js';
 import { readPathHistory } from './git-history.js';
 import { detectDuplicatesInTree, detectDuplicateHeadings } from './duplicates.js';
 import { detectManifestConsistency } from './manifest-consistency.js';
+import { detectConfigMismatch } from './config-mismatch.js';
 import { checkCopilotTopicSilences, detectMissingContext } from './missing-context.js';
 import { detectStaleInstructions } from './stale-instructions.js';
 import { detectVagueGuidance } from './vague-guidance.js';
@@ -49,6 +51,18 @@ import { detectEffectiveContext } from './effective-context.js';
  */
 const isInstructionType = (type: FileType): boolean => INSTRUCTION_FILE_TYPES.has(type);
 const instructionFiles = (context: RepoContext) => withTypeAliases(context.files, context.aliasFiles, isInstructionType);
+
+/** #609: package names this repository declares or holds: an `@scope/pkg/...` path is inside one of them. */
+function declaredPackageNames(context: RepoContext): Set<string> {
+  const names = new Set<string>();
+  const pkg = context.packageJson;
+  for (const deps of [pkg.dependencies, pkg.devDependencies, pkg.peerDependencies]) for (const name of Object.keys(deps ?? {})) names.add(name);
+  for (const ws of context.workspaces ?? []) {
+    if (ws.name) names.add(ws.name);
+    for (const name of ws.dependencies) names.add(name);
+  }
+  return names;
+}
 
 export type DetectorDefinition = {
   id: string;
@@ -118,6 +132,11 @@ export const DETECTORS: DetectorDefinition[] = [
     run: (context) => detectManifestConsistency(context),
   },
   {
+    // #610: a setting an instruction states that the repository's own config sets differently.
+    id: 'config-mismatch',
+    run: (context) => detectConfigMismatch(context),
+  },
+  {
     id: 'dependency-staleness',
     run: (context) => detectDependencyStaleness({ ...context, files: instructionFiles(context) }),
   },
@@ -131,17 +150,34 @@ export const DETECTORS: DetectorDefinition[] = [
   },
   {
     id: 'dead-references',
-    // Off by default (`dead-ref` is an opt-in check, see check-overrides.ts): it
-    // emits nothing else, so a scan that drops its findings skips the work.
-    run: (context) =>
-      context.unreportedChecks?.has('dead-ref') ? [] : detectDeadReferences(
-        context.files,
-        context.repoRoot,
-        context.tree,
-        context.workspaces,
-        // #398: opt-out (`gitHistory: false`), and never for a hand-built context.
-        context.gitHistory === true ? () => readPathHistory(context.repoRoot) : undefined,
-      ),
+    // `dead-ref` is off by default (an opt-in check, see check-overrides.ts), so a
+    // scan that drops its findings skips that work. `missing-import` (#609) is on
+    // by default. With both on, an import `dead-ref` reports is left to it: one
+    // missing import is one finding, and `dead-ref`'s id and fix edit stay as before.
+    run: (context) => {
+      const reported = new Set<string>();
+      const deadRefOn = !context.unreportedChecks?.has('dead-ref');
+      const deadRefs = deadRefOn
+        ? detectDeadReferences(
+            context.files,
+            context.repoRoot,
+            context.tree,
+            context.workspaces,
+            // #398: opt-out (`gitHistory: false`), and never for a hand-built context.
+            context.gitHistory === true ? () => readPathHistory(context.repoRoot) : undefined,
+            reported,
+          )
+        : [];
+      if (context.unreportedChecks?.has('missing-import')) return deadRefs;
+      const missingImports = detectMissingImports(context.files, context.repoRoot, context.tree, {
+        aliasFiles: context.aliasFiles,
+        reportedByDeadRef: reported,
+        // `dead-ref`'s own notice already names what could not be read.
+        reportIncomplete: !deadRefOn,
+        packageNames: declaredPackageNames(context),
+      });
+      return [...deadRefs, ...missingImports];
+    },
   },
   {
     id: 'agent-practices',
@@ -247,7 +283,7 @@ export const DETECTORS: DetectorDefinition[] = [
 const PROSE_DETECTORS = new Set([
   'duplicates', 'duplicate-headings', 'within-section-dedup', 'conflicts', 'version-conflicts',
   'competing-tech-conflicts', 'stale-instructions', 'command-validity', 'missing-context',
-  'manifest-consistency', 'dependency-staleness', 'vague-guidance', 'dead-references',
+  'manifest-consistency', 'config-mismatch', 'dependency-staleness', 'vague-guidance', 'dead-references',
   'agent-practices', 'canonical-owner', 'cross-tool-parity', 'ci-alignment', 'framework-packs',
   'prompt-cache-friendliness', 'negative-instructions', 'buried-critical',
 ]);

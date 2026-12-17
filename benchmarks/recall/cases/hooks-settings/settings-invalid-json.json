@@ -1,0 +1,24 @@
+{
+  "area": "hooks-settings",
+  "defect": "The shared settings file has a trailing comma, so it is not strict JSON and Claude Code reports a Settings Error instead of loading it.",
+  "source": {
+    "url": "https://code.claude.com/docs/en/settings",
+    "quote": "Settings files are strict JSON: a `//` comment or a trailing comma is a syntax error"
+  },
+  "catch": {
+    "prefixes": [
+      "ai-config-hook-invalid-json-"
+    ],
+    "file": ".claude/settings.json"
+  },
+  "expect": "caught",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
+    ".claude/settings.json": "{\n  \"permissions\": {\n    \"allow\": [\n      \"Bash(npm test)\",\n    ]\n  }\n}\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    ".claude/settings.json": "{\n  \"permissions\": {\n    \"allow\": [\n      \"Bash(npm test)\"\n    ]\n  }\n}\n"
+  }
+}

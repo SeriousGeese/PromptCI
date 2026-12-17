@@ -151,6 +151,21 @@ function packCrossReferenceRule(id: string, category: IssueCategory, defaultSeve
   return { ...packRule(id, category, defaultSeverity, title), scoring: 'hint', evidenceType: 'cross-reference' };
 }
 
+/** A config-mismatch check (#610): an instruction against a setting of the repository's own config. */
+function configMismatchRule(setting: string, title: string): RuleEntry {
+  return {
+    id: `config-mismatch-${setting}`,
+    idForm: 'hashed',
+    detectors: ['config-mismatch'],
+    categories: ['conflict'],
+    defaultSeverity: 'warning',
+    scoring: 'hint',
+    evidenceType: 'cross-reference',
+    agents: 'all',
+    title,
+  };
+}
+
 /** A hint the prompt-cache check reports per file. */
 function promptCacheRule(kind: string, title: string): RuleEntry {
   return {
@@ -188,7 +203,7 @@ const ENTRIES: readonly RuleEntry[] = [
   { id: 'duplicate', idForm: 'hashed', detectors: ['duplicates', 'duplicate-headings'], categories: ['duplicate'], defaultSeverity: 'varies', scoring: 'varies', agents: 'all', title: 'Duplicate or near-duplicate sections, mirrored files, and a heading repeated in one file' },
   { id: 'duplicate-heading-prefix', idForm: 'hashed', detectors: ['duplicate-headings'], categories: ['duplicate'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', optIn: true, title: 'One section heading is a prefix of another in the same file' },
   // within-section-dedup
-  { id: 'within-section-dup', idForm: 'hashed', detectors: ['within-section-dedup'], categories: ['duplicate'], defaultSeverity: 'info', scoring: 'scored', agents: 'all', title: 'One section restates the same point in several paragraphs' },
+  { id: 'within-section-dup', idForm: 'hashed', detectors: ['within-section-dedup'], categories: ['duplicate'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'One section restates the same point in several paragraphs' },
   // conflicts
   { id: 'conflict', idForm: 'hashed', detectors: ['conflicts'], categories: ['conflict'], defaultSeverity: 'varies', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Possible contradictory directives' },
   // version-conflicts
@@ -213,7 +228,7 @@ const ENTRIES: readonly RuleEntry[] = [
   { id: 'missing-context', idForm: 'hashed', detectors: ['missing-context'], categories: ['missing_context'], defaultSeverity: 'varies', scoring: 'varies', agents: 'all', title: 'Setup, security, environment or project-type guidance not found',
     covers: [
       'No setup or validation commands',
-      'A credential section with no scope, validation or expiry guidance',
+      'A documented credential (how it is obtained, where it is kept, which one a task needs) with no scope, validation or expiry guidance, an unscored hint',
       'No security or secret-handling rules',
       'No secret-rotation or incident-response guidance in a security-sensitive project',
       'Environment variables referenced with no list of them',
@@ -226,6 +241,13 @@ const ENTRIES: readonly RuleEntry[] = [
   { id: 'manifest-missing-script', idForm: 'keyed', detectors: ['manifest-consistency'], categories: ['stale_instruction'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Instructions name a package script the manifest does not define' },
   { id: 'manifest-node-version-mismatch', idForm: 'keyed', detectors: ['manifest-consistency'], categories: ['stale_instruction'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'A stated Node.js version disagrees with `engines.node`' },
   { id: 'manifest-js-tooling-mismatch', idForm: 'keyed', detectors: ['manifest-consistency'], categories: ['conflict'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Instructions name a JavaScript tool the manifest does not install' },
+  // config-mismatch (#610): one id per setting, each an unscored hint until measured.
+  configMismatchRule('indent', 'A stated indentation disagrees with Prettier or EditorConfig'),
+  configMismatchRule('quotes', 'A stated quote style disagrees with Prettier `singleQuote`'),
+  configMismatchRule('semicolons', 'Stated semicolon use disagrees with Prettier `semi`'),
+  configMismatchRule('dev-port', 'A stated dev-server port disagrees with the `--port` of the script that starts it'),
+  configMismatchRule('coverage', 'A stated coverage gate disagrees with the configured coverage threshold'),
+  configMismatchRule('import-alias', 'Instructions name an import alias no config in the repository defines'),
   // dependency-staleness
   { id: 'dep-staleness-deprecated', idForm: 'hashed', detectors: ['dependency-staleness'], categories: ['stale_instruction'], defaultSeverity: 'varies', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Instructions recommend an end-of-life package' },
   { id: 'dep-staleness-missing-package', idForm: 'hashed', detectors: ['dependency-staleness'], categories: ['stale_instruction'], defaultSeverity: 'varies', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Instructions name a package no `package.json` declares' },
@@ -236,6 +258,7 @@ const ENTRIES: readonly RuleEntry[] = [
   { id: 'vague', idForm: 'hashed', detectors: ['vague-guidance'], categories: ['vague_guidance'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'Guidance too generic to act on' },
   // dead-references
   { id: 'dead-ref', idForm: 'hashed', detectors: ['dead-references'], categories: ['structure'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', optIn: true, title: 'A referenced local file or directory may not exist' },
+  { id: 'missing-import', idForm: 'hashed', detectors: ['dead-references'], categories: ['structure'], defaultSeverity: 'warning', scoring: 'hint', agents: ['claude-code', 'gemini-cli'], title: 'An `@` import in CLAUDE.md or GEMINI.md names a file that may not exist' },
   // agent-practices
   { id: 'agent-practice', idForm: 'hashed', detectors: ['agent-practices'], categories: ['agent_practices'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'Common agent-practice guidance not found' },
   { id: 'per-file-behavior', idForm: 'hashed', detectors: ['agent-practices'], categories: ['agent_practices'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', optIn: true, title: 'One tool\'s instruction files hold no behavioural guidance' },
@@ -266,15 +289,15 @@ const ENTRIES: readonly RuleEntry[] = [
       'No data-boundary guidance for uploads',
       'No safeguard for generated `.promptci/` reports',
     ] },
-  { id: 'destructive-command', idForm: 'hashed', detectors: ['security-pack'], categories: ['security'], defaultSeverity: 'varies', scoring: 'varies', agents: 'all', title: 'A destructive command is documented without a safeguard' },
+  { id: 'destructive-command', idForm: 'hashed', detectors: ['security-pack'], categories: ['security'], defaultSeverity: 'varies', scoring: 'hint', agents: 'all', title: 'A destructive command is documented without a safeguard' },
   { id: 'security-pack-no-promptci-gitignore', idForm: 'exact', detectors: ['security-pack'], categories: ['security'], defaultSeverity: 'info', scoring: 'scored', agents: 'all', title: '`.promptci/` output is not ignored by git' },
-  { id: 'security-pack-unignored-dirs', idForm: 'exact', detectors: ['security-pack'], categories: ['context_bloat'], defaultSeverity: 'warning', scoring: 'scored', agents: 'all', title: 'Build, output or coverage directories are not ignored' },
+  { id: 'security-pack-unignored-dirs', idForm: 'exact', detectors: ['security-pack'], categories: ['context_bloat'], defaultSeverity: 'warning', scoring: 'hint', agents: 'all', title: 'Build, output or coverage directories are not ignored' },
   { id: 'security-pack-broad-include', idForm: 'exact', detectors: ['security-pack'], categories: ['context_bloat'], defaultSeverity: 'warning', scoring: 'scored', agents: 'all', title: 'A broad include pattern that scans generated directories' },
-  { id: 'security-pack-inspect-reports-first', idForm: 'hashed', detectors: ['security-pack'], categories: ['context_bloat'], defaultSeverity: 'info', scoring: 'scored', agents: 'all', title: 'An instruction that prioritizes generated reports over source docs' },
+  { id: 'security-pack-inspect-reports-first', idForm: 'hashed', detectors: ['security-pack'], categories: ['context_bloat'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'An instruction that prioritizes generated reports over source docs' },
   // action-pinning (off by default)
   { id: 'action-pin', idForm: 'hashed', detectors: ['action-pinning'], categories: ['security'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', optIn: true, title: 'GitHub Actions in one workflow are not pinned to a commit SHA' },
   // framework-packs
-  packRule('nextjs-missing-app-router-guidance', 'structure', 'warning', 'Next.js app router in use with no guidance for it'),
+  { ...packRule('nextjs-missing-app-router-guidance', 'structure', 'warning', 'Next.js app router in use with no guidance for it'), scoring: 'hint' },
   packCrossReferenceRule('nextjs-stale-pages-router-guidance', 'stale_instruction', 'warning', 'Pages-router guidance in an app-router Next.js project'),
   packRule('python-missing-pytest-guidance', 'structure', 'info', 'pytest is configured with no guidance on running it'),
   packRule('python-multiple-env-managers', 'conflict', 'warning', 'Instructions name more than one Python environment manager'),
@@ -315,7 +338,7 @@ const ENTRIES: readonly RuleEntry[] = [
   // skill-supply-chain
   skillSupplyChainRule('remote-exec', 'Skill may download and execute remote code'),
   skillSupplyChainRule('encoded-exec', 'Skill may decode and execute an encoded payload'),
-  skillSupplyChainRule('remote-eval', 'Skill may evaluate code fetched at run time'),
+  { ...skillSupplyChainRule('remote-eval', 'Skill may evaluate code fetched at run time'), scoring: 'hint' },
   skillSupplyChainRule('dynamic-eval', 'Skill may evaluate dynamically built code'),
   skillSupplyChainRule('credential-exfil', 'Skill may read credentials and send them out'),
   skillSupplyChainRule('exfil-instruction', 'Skill text may instruct the agent to send data out'),

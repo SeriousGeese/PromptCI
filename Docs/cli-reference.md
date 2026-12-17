@@ -615,13 +615,21 @@ they were tuned on. They are the most frequent findings, so a default scan leave
 one is about 80% right on repositories it was not tuned on. `"off"` is accepted and says what the
 default does. `review-diff`'s broken references (a file the change deletes or renames that an
 instruction file still names) are a separate check, with the change as its evidence, and stay on.
+So does `missing-import`: an `@path` import in a CLAUDE.md or GEMINI.md (or a file one imports, to
+the depth the tool documents) whose target does not exist, which the tool loads into every session.
+It does not cover imports in an AGENTS.md that Claude Code reads directly, in `CLAUDE.local.md`
+or in `.claude/rules`, or a Gemini CLI import inside a sentence (its docs describe imports on
+lines of their own). A source or config path (`.ts`, `.json`, `.sh`) is checked only on a line of
+its own, and a path inside a package (`node_modules/`, a declared dependency) not at all.
+With `dead-ref` on as well, an import `dead-ref` reports keeps its `dead-ref` finding (id and fix
+edit unchanged) and `missing-import` reports only the rest, so one missing import is one finding.
 
 Three ids each stand for several checks that share one finding-id shape. They are turned off or
 given a severity together:
 
 | Id | What it covers |
 | --- | --- |
-| `missing-context` | 7 checks: no setup or validation commands; a credential section with no scope, validation or expiry guidance; no security or secret-handling rules; no secret-rotation or incident-response guidance in a security-sensitive project; environment variables referenced with no list of them; a topic the other instruction files cover that the Copilot instructions do not; no guidance specific to the detected project type. |
+| `missing-context` | 7 checks: no setup or validation commands; a documented credential (how it is obtained, where it is kept, which one a task needs) with no scope, validation or expiry guidance, an unscored hint that skips prohibitions such as "never hardcode API keys"; no security or secret-handling rules; no secret-rotation or incident-response guidance in a security-sensitive project; environment variables referenced with no list of them; a topic the other instruction files cover that the Copilot instructions do not; no guidance specific to the detected project type. |
 | `ci-align` | 4 checks: a task CI runs that no instruction file includes; instructions using a different package manager than CI; a script the instructions name that neither CI nor the manifest defines; a service the CI tests need that no instruction file mentions. |
 | `security-pack` | 4 checks: no instruction against committing or printing secrets; no safeguard for a Supabase service-role key; no data-boundary guidance for uploads; no safeguard for generated `.promptci/` reports. |
 
@@ -959,7 +967,9 @@ command validity, dead references (in instruction files and in skills; both are 
 [opt-in](#checks-config-key), so a default scan does not run them at all), a skill script that may
 not exist, the manifest checks (package manager, script, Node.js version, tooling), dependency
 staleness, a "do not edit" header on a human-maintained instruction file (`do-not-edit`), prose
-pointers, CI alignment, and
+pointers, CI alignment, the config-mismatch checks (a stated indentation, quote style, semicolon
+use, dev-server port, coverage gate or import alias that the repository's own config sets
+differently), and
 the framework-pack checks
 that compare a stated version or setting with the project's own. This holds for every command
 and for library callers.
@@ -1333,6 +1343,24 @@ may reference outdated content"). On repositories they were not tuned on, they w
 [opt-in checks](#checks-config-key). A check counts toward the score once it is about 80% right on
 repositories it was not tuned on. Their findings stay at `warning` or below, so `--fail-on high`
 does not fail on them; `--fail-on warning` and `--fail-on-new warning` still do.
+
+Six more checks are hints because no finding of theirs was right on any labelled set (#607). They
+are still reported, with the same ids, severities, fix edits and `autoApplySafe`; only the health
+score no longer counts them:
+
+| Check | What it reports |
+|---|---|
+| `within-section-dup` | One section restates the same point in several paragraphs |
+| `destructive-command` | A destructive command is documented without a safeguard (before this, only the ones in command or prompt files were unscored) |
+| `security-pack-unignored-dirs` | Build, output or coverage directories are not ignored. Its id and evidence lines are unchanged, because the hosted fix recipe reads them |
+| `security-pack-inspect-reports-first` | An instruction that prioritizes generated reports over source docs |
+| `nextjs-missing-app-router-guidance` | Next.js App Router in use with no guidance for it |
+| `skill-supply-chain-remote-eval` | A skill may evaluate code fetched at run time |
+
+The two security checks keep their severity: `--fail-on` and `--fail-on-new` read the severity of a
+finding, not its score, so an unscored `skill-supply-chain-remote-eval` finding at `high` still
+fails `--fail-on high`, as it did when it was scored. Only the health score changed. A check goes
+back to scored once one of its findings is right on a labelled set.
 
 Checks that compare what the instructions say with the repository are hints too, and `scan` sets
 them aside by default: see [Cross-reference hints](#cross-reference-hints).

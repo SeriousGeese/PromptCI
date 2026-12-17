@@ -1,0 +1,8 @@
+{
+  "name": "fixture-missing-import",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "lint": "prettier --check ."
+  }
+}

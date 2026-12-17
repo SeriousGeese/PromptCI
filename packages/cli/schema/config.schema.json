@@ -279,7 +279,7 @@
           ]
         },
         "missing-context": {
-          "description": "Setup, security, environment or project-type guidance not found. Covers: No setup or validation commands; A credential section with no scope, validation or expiry guidance; No security or secret-handling rules; No secret-rotation or incident-response guidance in a security-sensitive project; Environment variables referenced with no list of them; A topic the other instruction files cover that the Copilot instructions do not; No guidance specific to the detected project type. Default severity: set per finding.",
+          "description": "Setup, security, environment or project-type guidance not found. Covers: No setup or validation commands; A documented credential (how it is obtained, where it is kept, which one a task needs) with no scope, validation or expiry guidance, an unscored hint; No security or secret-handling rules; No secret-rotation or incident-response guidance in a security-sensitive project; Environment variables referenced with no list of them; A topic the other instruction files cover that the Copilot instructions do not; No guidance specific to the detected project type. Default severity: set per finding.",
           "anyOf": [
             {
               "$ref": "#/$defs/checkOff"
@@ -335,6 +335,72 @@
         },
         "manifest-js-tooling-mismatch": {
           "description": "Instructions name a JavaScript tool the manifest does not install. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "config-mismatch-indent": {
+          "description": "A stated indentation disagrees with Prettier or EditorConfig. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "config-mismatch-quotes": {
+          "description": "A stated quote style disagrees with Prettier `singleQuote`. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "config-mismatch-semicolons": {
+          "description": "Stated semicolon use disagrees with Prettier `semi`. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "config-mismatch-dev-port": {
+          "description": "A stated dev-server port disagrees with the `--port` of the script that starts it. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "config-mismatch-coverage": {
+          "description": "A stated coverage gate disagrees with the configured coverage threshold. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "config-mismatch-import-alias": {
+          "description": "Instructions name an import alias no config in the repository defines. Default severity: warning.",
           "anyOf": [
             {
               "$ref": "#/$defs/checkOff"
@@ -412,6 +478,17 @@
         },
         "dead-ref": {
           "description": "A referenced local file or directory may not exist. Default severity: warning. Off by default: give it a severity to run it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "missing-import": {
+          "description": "An `@` import in CLAUDE.md or GEMINI.md names a file that may not exist. Default severity: warning.",
           "anyOf": [
             {
               "$ref": "#/$defs/checkOff"

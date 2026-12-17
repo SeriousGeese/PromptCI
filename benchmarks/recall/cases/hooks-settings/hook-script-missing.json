@@ -1,0 +1,24 @@
+{
+  "area": "hooks-settings",
+  "defect": "A PostToolUse hook runs `bash .claude/hooks/format.sh`, and the script is not in the repository, so the hook fails every time it fires, which the hooks reference counts as a hook failure.",
+  "source": {
+    "url": "https://code.claude.com/docs/en/hooks",
+    "quote": "a command hook fails to start, for example because the script or executable doesn't exist"
+  },
+  "catch": {
+    "prefixes": [
+      "ai-config-hook-missing-script-"
+    ],
+    "file": ".claude/settings.json"
+  },
+  "expect": "caught",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
+    ".claude/settings.json": "{\n  \"hooks\": {\n    \"PostToolUse\": [\n      {\n        \"matcher\": \"Edit|Write\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"bash .claude/hooks/format.sh\"\n          }\n        ]\n      }\n    ]\n  }\n}\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    ".claude/hooks/format.sh": "#!/usr/bin/env bash\nnpx prettier --write .\n"
+  }
+}

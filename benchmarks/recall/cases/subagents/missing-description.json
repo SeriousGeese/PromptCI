@@ -1,0 +1,24 @@
+{
+  "area": "subagents",
+  "defect": "A subagent file has a `name` but no `description`, so Claude Code skips the file.",
+  "source": {
+    "url": "https://code.claude.com/docs/en/sub-agents",
+    "summary": "Only `name` and `description` are required; a file with a name but no description is skipped and the reason goes to the debug log."
+  },
+  "catch": {
+    "prefixes": [
+      "ai-config-agent-missing-description-"
+    ],
+    "file": ".claude/agents/reviewer.md"
+  },
+  "expect": "caught",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
+    ".claude/agents/reviewer.md": "---\nname: reviewer\n---\n\nYou review pull requests for correctness and missing tests.\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    ".claude/agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews diffs for bugs and missing tests.\n---\n\nYou review pull requests for correctness and missing tests.\n"
+  }
+}

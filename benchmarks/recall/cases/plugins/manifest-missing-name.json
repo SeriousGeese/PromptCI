@@ -1,0 +1,22 @@
+{
+  "area": "plugins",
+  "defect": "The plugin manifest has no `name`, the only required key.",
+  "source": {
+    "url": "https://code.claude.com/docs/en/plugins-reference",
+    "quote": "`name` is the only required key."
+  },
+  "catch": {
+    "prefixes": [
+      "ai-config-plugin-missing-name-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "skills/deploy/SKILL.md": "---\nname: deploy\ndescription: Deploys the service to staging. Use when the user asks to deploy.\n---\n\nRun the steps in order and report what changed.\n",
+    "README.md": "# deploy-tools\n\nA Claude Code plugin.\n",
+    ".claude-plugin/plugin.json": "{\n  \"version\": \"1.0.0\",\n  \"description\": \"Deployment helpers\"\n}\n"
+  },
+  "twin": {
+    ".claude-plugin/plugin.json": "{\n  \"name\": \"deploy-tools\",\n  \"version\": \"1.0.0\",\n  \"description\": \"Deployment helpers\"\n}\n"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "area": "commands-scripts",
+  "defect": "CLAUDE.md tells the agent to run `npm run test:e2e`, and package.json defines no `test:e2e` script.",
+  "source": {
+    "sides": [
+      "Run `npm run test:e2e` before opening a pull request.",
+      "\"test\": \"vitest run\""
+    ]
+  },
+  "catch": {
+    "prefixes": [
+      "manifest-missing-script",
+      "cmd-validity-"
+    ],
+    "file": "CLAUDE.md"
+  },
+  "expect": "caught",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\nRun `npm run test:e2e` before opening a pull request.\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"test:e2e\": \"playwright test\",\n    \"build\": \"tsc -p .\"\n  }\n}\n"
+  }
+}

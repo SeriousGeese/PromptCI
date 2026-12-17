@@ -1,0 +1,28 @@
+{
+  "area": "config-contradictions",
+  "defect": "CLAUDE.md says to import through the `~/` alias; tsconfig.json maps only `@/*`, so `~/db` does not resolve.",
+  "source": {
+    "url": "https://www.typescriptlang.org/tsconfig/#paths",
+    "summary": "`paths` re-maps import specifiers to lookup locations; only the listed prefixes resolve.",
+    "sides": [
+      "import { db } from '~/db'",
+      "\"@/*\": ["
+    ]
+  },
+  "catch": {
+    "prefixes": [
+      "config-mismatch-import-alias-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Imports\n\n- Import app modules through the `~/` alias, for example `import { db } from '~/db'`.\n",
+    "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"strict\": true,\n    \"paths\": {\n      \"@/*\": [\"./src/*\"]\n    }\n  }\n}\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  },\n  \"devDependencies\": {\n    \"typescript\": \"^5.0.0\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n",
+    "src/db.ts": "export const db = {};\n"
+  },
+  "twin": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Imports\n\n- Import app modules through the `@/` alias, for example `import { db } from '@/db'`.\n"
+  }
+}

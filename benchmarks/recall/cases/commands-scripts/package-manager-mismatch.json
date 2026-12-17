@@ -1,0 +1,27 @@
+{
+  "area": "commands-scripts",
+  "defect": "package.json declares `packageManager: pnpm@9.15.9` and the repository has a pnpm lockfile, but CLAUDE.md says to install with `npm install`.",
+  "source": {
+    "sides": [
+      "Install dependencies with `npm install`.",
+      "\"packageManager\": \"pnpm@9.15.9\""
+    ]
+  },
+  "catch": {
+    "prefixes": [
+      "manifest-package-manager-mismatch",
+      "cmd-validity-"
+    ],
+    "file": "CLAUDE.md"
+  },
+  "expect": "caught",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\nInstall dependencies with `npm install`.\n\n- `pnpm test` runs the tests.\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  },\n  \"packageManager\": \"pnpm@9.15.9\"\n}\n",
+    "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\nInstall dependencies with `pnpm install`.\n\n- `pnpm test` runs the tests.\n"
+  }
+}

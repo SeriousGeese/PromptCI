@@ -1,0 +1,24 @@
+{
+  "area": "mcp",
+  "defect": "The project .mcp.json has a trailing comma, so it is not valid JSON and no server loads.",
+  "source": {
+    "url": "https://code.claude.com/docs/en/mcp",
+    "summary": "Project-scoped servers are stored as JSON in `.mcp.json` under a top-level `mcpServers` key."
+  },
+  "catch": {
+    "prefixes": [
+      "ai-config-mcp-invalid-json-"
+    ],
+    "file": ".mcp.json"
+  },
+  "expect": "caught",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
+    ".mcp.json": "{\n  \"mcpServers\": {\n    \"docs\": { \"type\": \"http\", \"url\": \"https://docs.example.com/mcp\" },\n  }\n}\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    ".mcp.json": "{\n  \"mcpServers\": {\n    \"docs\": { \"type\": \"http\", \"url\": \"https://docs.example.com/mcp\" }\n  }\n}\n"
+  }
+}

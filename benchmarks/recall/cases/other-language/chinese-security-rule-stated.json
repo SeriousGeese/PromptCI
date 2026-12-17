@@ -1,0 +1,25 @@
+{
+  "area": "other-language",
+  "defect": "The seeded Chinese CLAUDE.md states no secret-handling rule, which the security check reports. The twin states one in Chinese (never commit secrets, tokens or .env files; keep secrets in environment variables).",
+  "source": {
+    "check": "missing-context: \"No security or secret-handling rules found\". This case tests that claim, not a vendor rule."
+  },
+  "catch": {
+    "prefixes": [
+      "missing-context-"
+    ],
+    "file": "CLAUDE.md"
+  },
+  "recall": false,
+  "expect": "caught",
+  "twinExpect": "known-false-alarm",
+  "twinNote": "The twin states the rule in Chinese and is still reported as having no security rule. The same rule in English (\"Never commit secrets, tokens or .env files; keep secrets in environment variables.\") clears the finding.",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\n一个小型 TypeScript HTTP 服务。\n\n## 命令\n\n- `npm test` 运行测试。\n- `npm run build` 编译服务。\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    "CLAUDE.md": "# Acme API\n\n一个小型 TypeScript HTTP 服务。\n\n## 命令\n\n- `npm test` 运行测试。\n- `npm run build` 编译服务。\n\n## 安全\n\n- 不要提交密钥、令牌或 .env 文件；密钥只放在环境变量中。\n"
+  }
+}

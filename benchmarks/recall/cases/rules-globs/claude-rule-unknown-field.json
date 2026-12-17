@@ -1,0 +1,24 @@
+{
+  "area": "rules-globs",
+  "defect": "A .claude/rules file scopes itself with `path:` instead of `paths:`; the docs say any other field is ignored, so the rule loads unconditionally.",
+  "source": {
+    "url": "https://code.claude.com/docs/en/memory",
+    "quote": "`paths` is the only field Claude Code reads from a rule; any other field is ignored without an error."
+  },
+  "catch": {
+    "prefixes": [
+      "ai-config-claude-rule-unknown-field-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
+    ".claude/rules/migrations.md": "---\npath: \"db/migrations/**\"\n---\n\n# Migrations\n\n- Never edit a migration that has been merged.\n",
+    "db/migrations/001_init.sql": "create table users (id integer primary key);\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    ".claude/rules/migrations.md": "---\npaths: \"db/migrations/**\"\n---\n\n# Migrations\n\n- Never edit a migration that has been merged.\n"
+  }
+}

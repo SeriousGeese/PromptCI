@@ -1,0 +1,25 @@
+{
+  "area": "config-contradictions",
+  "defect": "CLAUDE.md says to use Node.js 18; package.json requires `engines.node >=22`.",
+  "source": {
+    "sides": [
+      "Use Node.js 18.",
+      "\"node\": \">=22\""
+    ]
+  },
+  "catch": {
+    "prefixes": [
+      "manifest-node-version-mismatch"
+    ],
+    "file": "CLAUDE.md"
+  },
+  "expect": "caught",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Runtime\n\n- Use Node.js 18.\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  },\n  \"engines\": {\n    \"node\": \">=22\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Runtime\n\n- Use Node.js 22.\n"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "area": "text-contradictions",
+  "defect": "CLAUDE.md says \"Write tests with Jest.\" and later \"All tests use Vitest; do not add Jest.\"",
+  "source": {
+    "sides": [
+      "Write tests with Jest.",
+      "All tests use Vitest; do not add Jest."
+    ]
+  },
+  "catch": {
+    "prefixes": [
+      "competing-tech-",
+      "conflict-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Testing\n\n- Write tests with Jest.\n\n## Dependencies\n\n- All tests use Vitest; do not add Jest.\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n## Testing\n\n- Write tests with Vitest.\n\n## Dependencies\n\n- All tests use Vitest; do not add Jest.\n"
+  }
+}

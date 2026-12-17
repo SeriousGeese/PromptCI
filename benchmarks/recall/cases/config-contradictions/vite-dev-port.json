@@ -1,0 +1,27 @@
+{
+  "area": "config-contradictions",
+  "defect": "CLAUDE.md says the dev server runs at http://localhost:5173; vite.config.ts sets `server.port` to 3000.",
+  "source": {
+    "url": "https://vite.dev/config/server-options",
+    "summary": "`server.port` sets the dev server port (default 5173).",
+    "sides": [
+      "The dev server runs at http://localhost:5173.",
+      "port: 3000"
+    ]
+  },
+  "catch": {
+    "prefixes": [
+      "config-mismatch-dev-port-"
+    ]
+  },
+  "expect": "known-miss",
+  "files": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n`npm run dev` starts the app. The dev server runs at http://localhost:5173.\n",
+    "vite.config.ts": "import { defineConfig } from 'vite';\n\nexport default defineConfig({\n  server: { port: 3000 },\n});\n",
+    "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"dev\": \"vite\",\n    \"build\": \"vite build\",\n    \"test\": \"vitest run\"\n  },\n  \"devDependencies\": {\n    \"vite\": \"^6.0.0\",\n    \"vitest\": \"^3.0.0\"\n  }\n}\n",
+    "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
+  },
+  "twin": {
+    "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n\n`npm run dev` starts the app. The dev server runs at http://localhost:3000.\n"
+  }
+}
