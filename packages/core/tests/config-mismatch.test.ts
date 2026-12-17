@@ -587,6 +587,15 @@ describe('config-mismatch: what surrounds the sentence (second review of #610)',
     expect(await settings({ 'package.json': pkg(), '.prettierrc': json({ tabWidth: 2 }), 'AGENTS.md': under(heading, 'Use 4-space indentation.') })).toEqual([]);
   });
 
+  it.each([
+    ['Prettier', { '.prettierrc': json({ singleQuote: true }), 'web/package.json': '{ "prettier": { "singleQuote": false }, ', 'web/AGENTS.md': doc('Use double quotes.') }],
+    ['a coverage gate in another file', { 'package.json': '{ "jest": { "coverageThreshold": ', 'jest.config.js': 'module.exports = { coverageThreshold: { global: { lines: 80 } } };\n', 'AGENTS.md': doc('Coverage must be at least 90%.') }],
+    ['a coverage gate in a malformed jest.config.json', { 'jest.config.json': '{ "coverageThreshold": ', 'vitest.config.ts': 'export default { test: { coverage: { thresholds: { lines: 80 } } } };\n', 'AGENTS.md': doc('Coverage must be at least 90%.') }],
+    ['a dev port', { 'package.json': '{ "scripts": { "dev": "vite --port 3000" }, ', 'AGENTS.md': doc('The dev server runs on port 4000.') }],
+  ])('is quiet when a malformed JSON config may set it: %s', async (_label, files) => {
+    expect(await settings({ 'package.json': pkg(), ...files })).toEqual([]);
+  });
+
   it('is quiet on an unscoped style rule beside a Pipfile', async () => {
     expect(await settings({ 'package.json': pkg(), Pipfile: '', '.prettierrc': json({ tabWidth: 2 }), 'AGENTS.md': doc('Use 4-space indentation.') })).toEqual([]);
   });

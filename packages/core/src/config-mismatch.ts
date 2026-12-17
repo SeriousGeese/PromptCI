@@ -729,7 +729,10 @@ function prettierConfigAt(tree: RepoTree, index: ConfigIndex, dir: string): Pret
       if (read.state === 'missing') continue;
       if (read.state === 'unknown') return { state: 'unknown', file } as const;
       if (name !== 'package.json') return parsePrettier(file, name, read.text);
-      const cfg = own(parseJsonc(read.text), 'prettier');
+      const pkg = parseJsonc(read.text);
+      // Malformed: it may hold a `prettier` key, so a config further up must not speak for it.
+      if (pkg === undefined) return { state: 'unknown', file } as const;
+      const cfg = own(pkg, 'prettier');
       if (cfg !== undefined) return fromObject(file, read.text, cfg);
     }
     return null;
@@ -1302,6 +1305,7 @@ function readCoverageGates(tree: RepoTree, index: ConfigIndex, dir: string, ctx:
     const r = readRel(tree, joinRel(dir, 'package.json'));
     if (r.state !== 'found') return 'unknown';
     const pkg = parseJsonc(r.text);
+    if (pkg === undefined) return 'unknown';
     if (own(pkg, 'nyc') !== undefined || own(pkg, 'c8') !== undefined) return 'unknown';
     const jest = own(pkg, 'jest');
     if (typeof jest === 'string') return 'unknown';
@@ -1320,7 +1324,9 @@ function readCoverageGates(tree: RepoTree, index: ConfigIndex, dir: string, ctx:
     const r = readRel(tree, file);
     if (r.state !== 'found') return 'unknown';
     if (n.endsWith('.json')) {
-      const ct = own(parseJsonc(r.text), 'coverageThreshold');
+      const config = parseJsonc(r.text);
+      if (config === undefined) return 'unknown';
+      const ct = own(config, 'coverageThreshold');
       if (ct !== undefined) gates.push(thresholdObject(ct, file, r.text, lineOf(r.text, /"coverageThreshold"/), true));
       continue;
     }
