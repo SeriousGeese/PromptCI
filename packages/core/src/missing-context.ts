@@ -258,6 +258,9 @@ const NEED_OBJECT = new RegExp(`\\b(?:need|needs|require|requires|required|expec
 /** A product or service as the subject ("The API requires a bearer token") describes the product, not a task. */
 const PRODUCT_SUBJECT = /\b(?:api|server|service|endpoint|backend|gateway|app|application|route|client|library|sdk)\b/i;
 
+/** A condition before the need: "If a test needs an API key, mock it" states no need. */
+const CONDITION_LEAD = /\b(?:if|when|whenever|unless)\b/i;
+
 /** A prohibition clause anywhere in the sentence. */
 const NEGATION = /\b(?:never|not|no|without|nor|cannot|avoid|out\s+of)\b|n['’]t\b/i;
 
@@ -298,7 +301,8 @@ function documentsCredential(s: RoledSentence, headings: string[]): boolean {
   if (bare) return false;
   // The sentence names no store: it must say how a credential is obtained or which one a task needs.
   const needed = NEED_OBJECT.exec(text);
-  if (needed && !PRODUCT_SUBJECT.test(text.slice(0, needed.index))) return true;
+  const beforeNeed = needed ? text.slice(0, needed.index) : '';
+  if (needed && !PRODUCT_SUBJECT.test(beforeNeed) && !CONDITION_LEAD.test(beforeNeed)) return true;
   // A rule or step may say how a credential is obtained; a plain statement ("The server issues an access
   // token") describes the product.
   return s.role !== 'description' && ACQUIRE_OBJECT.test(text);

@@ -173,6 +173,7 @@ describe('detectMissingContext — #608 credential section needs a documented cr
     'Request a review before touching the OAuth code.',
     'Ask before you create a new OAuth app.',
     'The API requires a bearer token on every request.',
+    'If a test needs an API key, mock it.',
     'The server issues an access token after OAuth login.',
     'The CLI gets an API key from the user.',
     'Tokens are not stored in the repository, and the API key is never written to disk.',
