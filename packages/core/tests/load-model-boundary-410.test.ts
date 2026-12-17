@@ -43,6 +43,7 @@ const MIGRATED = [
   'instruction-hidden-text.ts',
   'manifest-consistency.ts',
   'missing-context.ts',
+  'missing-imports.ts',
   'negative-instructions.ts',
   'prompt-cache.ts',
   'rule-activation-detector.ts',

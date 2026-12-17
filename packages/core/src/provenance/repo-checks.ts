@@ -657,6 +657,43 @@ export const REPO_CHECKS_PROVENANCE: readonly CheckProvenance[] = [
     lastVerified: { date: '2026-11-15', by: 'agent run 2026-11-15 (issue #204)' },
   },
   {
+    id: 'dead-references/missing-import',
+    detector: 'dead-references',
+    title: 'A missing @ import target loads nothing',
+    kind: 'tool-fact',
+    claim:
+      'Claude Code loads the file an @path names anywhere in a CLAUDE.md outside code spans and fenced code (a path ending at the first unescaped space, read relative to the importing file, imports nesting four hops), and Gemini CLI loads one on an @ line of GEMINI.md (relative to the importing file, five levels by default), so an import whose target is absent adds none of the instructions it was meant to.',
+    appliesTo: ['claude-code', 'gemini-cli'],
+    sources: [
+      src(
+        'https://code.claude.com/docs/en/memory',
+        'Claude Code memory and CLAUDE.md (imports)',
+        'supports',
+        'Says imported files are expanded into context with the CLAUDE.md that references them, relative paths resolve from the file containing the import, imports nest to a maximum depth of four hops, a backslash escapes a space and the path otherwise ends at the first space, a quoted path is not imported, code spans and fenced code blocks are skipped, and shows @README.md inline in a sentence and @docs/git-instructions.md in a list item.',
+        '2026-12-17',
+      ),
+      src(
+        'https://geminicli.com/docs/reference/memport/',
+        'Gemini CLI docs: Memory Import Processor',
+        'supports',
+        'Documents @./file.md, @../file.md and absolute imports resolved from the importing file\'s directory, several imports on one line, imports in code blocks and inline code ignored, a default maximum import depth of 5 levels, circular imports detected, and a missing file failing with an error comment in place of the content; it does not say whether an @path inside a sentence is imported.',
+        '2026-12-17',
+      ),
+    ],
+    thresholds: [
+      {
+        name: 'MAX_IMPORT_HOPS',
+        value: 4,
+        unit: 'import hops below the starting file, for both tools (the shallower reading of Gemini CLI\'s "5 levels")',
+        where: 'missing-imports.ts:MAX_IMPORT_HOPS',
+        source: 'unverified',
+      },
+    ],
+    caveat:
+      'The Gemini CLI page carries a banner (read 2026-12-17) that Antigravity CLI replaced Gemini CLI for unpaid-tier and Google One users on 2026-06-18; a claim about gemini-cli may not hold for the replacement. Neither page says what ends a path besides a space or what may come before the @, so the check reads only an @ at the start of a line or after whitespace and treats an import as missing only when the path is missing with and without trailing punctuation.',
+    lastVerified: { date: '2026-12-17', by: 'agent run 2026-12-17 (issue #609)' },
+  },
+  {
     id: 'dead-references/gitignore-matching',
     detector: 'dead-references',
     title: 'Gitignored paths are expected to be absent',
