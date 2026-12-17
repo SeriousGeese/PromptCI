@@ -137,6 +137,9 @@ function skillStructureIssues(
 type ParsedSkill = {
   filePath: string;
   description: string;
+  /** The skill's name (frontmatter `name`, else its directory) and its whole text, line endings evened out. */
+  name: string;
+  text: string;
 };
 
 function id(kind: string, filePath: string, extra = ''): string {
@@ -147,7 +150,9 @@ function normalizeDescription(text: string): string {
   return text
     .toLowerCase()
     .replace(/[`*_~]/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
+    // Letters and digits of every script: a description in Chinese or Japanese is not reduced to its
+    // ASCII fragments (two different Chinese descriptions that both name `f2s-doc` are not identical).
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 }
 
@@ -711,7 +716,10 @@ export function detectSkills(context: RepoContext): PromptCiIssue[] {
       }));
     }
 
-    if (description) parsed.push({ filePath, description });
+    if (description) {
+      const text = content.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trimEnd();
+      parsed.push({ filePath, description, name: name || dirName, text });
+    }
   }
 
   // Overlapping / duplicate trigger descriptions across skills.
@@ -752,6 +760,10 @@ function detectOverlappingDescriptions(skills: ParsedSkill[]): PromptCiIssue[] {
     // beside each other never meet; each meets the root's skills and those of a package it is in.
     const together = group.filter((skill) => group.some((other) => other !== skill && listedTogether(skill.filePath, other.filePath)));
     if (together.length < 2) continue;
+    // Copies of one skill (same name, same text), as a repository keeps for each tool's own skill
+    // folder, leave nothing to choose between: whichever copy is invoked does the same thing.
+    const variants = new Set(together.map((skill) => `${skill.name}\u0000${skill.text}`));
+    if (variants.size < 2) continue;
     const sorted = [...together].sort((a, b) => a.filePath.localeCompare(b.filePath));
     const paths = sorted.map((s) => s.filePath);
     issues.push(base({
