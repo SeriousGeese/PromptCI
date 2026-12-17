@@ -13,6 +13,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
+import { HINT_CHECKS } from './hint-opt-in.js';
 import type { ScanReport } from '../src/types.js';
 import { makeTempRepo, writeFile } from './ai-config-helpers.js';
 
@@ -65,17 +66,17 @@ const CONTRIBUTING = '# Contributing\n\nPreserve existing code: only change what
 describe('#410: a CLAUDE.md that is AGENTS.md is not judged apart from it', () => {
   it('reports no per-file gap for a CLAUDE.md link stub when another file has a rule AGENTS.md lacks (openai-agents-python)', async () => {
     const repo = repoWith({ 'AGENTS.md': AGENTS, 'CONTRIBUTING.md': CONTRIBUTING }, { 'CLAUDE.md': 'AGENTS.md' });
-    expect(perFile(await scan({ repoPath: repo }))).toEqual([]);
+    expect(perFile(await scan({ checks: HINT_CHECKS, repoPath: repo }))).toEqual([]);
   });
 
   it('reports no per-file gap for a CLAUDE.md copied word for word from AGENTS.md (elysia)', async () => {
     const repo = repoWith({ 'AGENTS.md': AGENTS, 'CLAUDE.md': AGENTS, 'CONTRIBUTING.md': CONTRIBUTING });
-    expect(perFile(await scan({ repoPath: repo }))).toEqual([]);
+    expect(perFile(await scan({ checks: HINT_CHECKS, repoPath: repo }))).toEqual([]);
   });
 
   it('still reports the gap on a root CLAUDE.md with its own text', async () => {
     const repo = repoWith({ 'AGENTS.md': `${AGENTS}${CONTRIBUTING}`, 'CLAUDE.md': AGENTS });
-    expect(perFile(await scan({ repoPath: repo }))).toEqual([
+    expect(perFile(await scan({ checks: HINT_CHECKS, repoPath: repo }))).toEqual([
       ['per-file-behavioral-gap', 'Missing critical guidance "code preservation" in CLAUDE.md'],
     ]);
   });
@@ -85,14 +86,14 @@ describe('#410: copies between tool files are not shared AGENTS.md text', () => 
   it('still reports a GEMINI.md copied word for word from a CLAUDE.md when only CONTRIBUTING.md has rules', async () => {
     const plain = '# Notes\n\nUse React function components.\n';
     const repo = repoWith({ 'CLAUDE.md': plain, 'GEMINI.md': plain, 'CONTRIBUTING.md': `${AGENTS}${CONTRIBUTING}` });
-    const titles = perFile(await scan({ repoPath: repo })).map(([, title]) => title);
+    const titles = perFile(await scan({ checks: HINT_CHECKS, repoPath: repo })).map(([, title]) => title);
     expect(titles).toEqual(expect.arrayContaining(['No behavioral guidance in CLAUDE.md', 'No behavioral guidance in GEMINI.md']));
   });
 });
 
 describe('#410: a file is judged with the files its agent reads with it', () => {
   it('reports a nested CLAUDE.md with no guidance when Claude reads nothing else there (must still report)', async () => {
-    const report = await scan({ repoPath: copyFixture('fixture-per-file-load-set') });
+    const report = await scan({ checks: HINT_CHECKS, repoPath: copyFixture('fixture-per-file-load-set') });
     expect(perFile(report)).toEqual([['per-file-behavior', 'No behavioral guidance in packages/web/CLAUDE.md']]);
     // The fingerprint keeps the 0.4.17 wording, so a baseline written then still matches.
     expect(report.issues.find((i) => i.id.startsWith('per-file-behavior-'))!.fingerprintBasis).toEqual({
@@ -102,7 +103,7 @@ describe('#410: a file is judged with the files its agent reads with it', () => 
   });
 
   it('stays clean when the root CLAUDE.md imports AGENTS.md and Copilot reads AGENTS.md (must stay clean)', async () => {
-    expect(perFile(await scan({ repoPath: copyFixture('fixture-per-file-load-set-clean') }))).toEqual([]);
+    expect(perFile(await scan({ checks: HINT_CHECKS, repoPath: copyFixture('fixture-per-file-load-set-clean') }))).toEqual([]);
   });
 
   it('still reports a rule neither copilot-instructions.md nor the AGENTS.md Copilot reads with it states', async () => {
@@ -111,7 +112,7 @@ describe('#410: a file is judged with the files its agent reads with it', () => 
       '.github/copilot-instructions.md': '# Copilot\n\nRun `pnpm test` before you say a change is done.\n',
       'CONTRIBUTING.md': CONTRIBUTING,
     });
-    expect(perFile(await scan({ repoPath: repo }))).toContainEqual([
+    expect(perFile(await scan({ checks: HINT_CHECKS, repoPath: repo }))).toContainEqual([
       'per-file-behavioral-gap',
       'Missing critical guidance "code preservation" in .github/copilot-instructions.md',
     ]);
@@ -123,7 +124,7 @@ describe('#410: a file is judged with the files its agent reads with it', () => 
       '.github/copilot-instructions.md': '# Copilot\n\nUse React function components.\n',
       'CONTRIBUTING.md': CONTRIBUTING,
     });
-    expect(perFile(await scan({ repoPath: repo }))).toEqual([]);
+    expect(perFile(await scan({ checks: HINT_CHECKS, repoPath: repo }))).toEqual([]);
   });
 
   it('reports a rule the root CLAUDE.md lacks once, on the root, not again on each nested CLAUDE.md', async () => {
@@ -133,7 +134,7 @@ describe('#410: a file is judged with the files its agent reads with it', () => 
       'packages/a/CLAUDE.md': '# A\n\nUse React function components.\n',
       'packages/b/CLAUDE.md': '# B\n\nRun `pnpm test` in this package before you say a change is done.\n',
     });
-    expect(perFile(await scan({ repoPath: repo }))).toEqual([
+    expect(perFile(await scan({ checks: HINT_CHECKS, repoPath: repo }))).toEqual([
       ['per-file-behavioral-gap', 'Missing critical guidance "code preservation" in CLAUDE.md'],
     ]);
   });

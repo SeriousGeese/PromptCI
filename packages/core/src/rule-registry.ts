@@ -186,6 +186,7 @@ function ruleActivationRule(kind: string, agent: AgentId, title: string, default
 const ENTRIES: readonly RuleEntry[] = [
   // duplicates, duplicate-headings: both build `duplicate-<hash>` from the sections involved.
   { id: 'duplicate', idForm: 'hashed', detectors: ['duplicates', 'duplicate-headings'], categories: ['duplicate'], defaultSeverity: 'varies', scoring: 'varies', agents: 'all', title: 'Duplicate or near-duplicate sections, mirrored files, and a heading repeated in one file' },
+  { id: 'duplicate-heading-prefix', idForm: 'hashed', detectors: ['duplicate-headings'], categories: ['duplicate'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', optIn: true, title: 'One section heading is a prefix of another in the same file' },
   // within-section-dedup
   { id: 'within-section-dup', idForm: 'hashed', detectors: ['within-section-dedup'], categories: ['duplicate'], defaultSeverity: 'info', scoring: 'scored', agents: 'all', title: 'One section restates the same point in several paragraphs' },
   // conflicts
@@ -237,7 +238,7 @@ const ENTRIES: readonly RuleEntry[] = [
   { id: 'dead-ref', idForm: 'hashed', detectors: ['dead-references'], categories: ['structure'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', optIn: true, title: 'A referenced local file or directory may not exist' },
   // agent-practices
   { id: 'agent-practice', idForm: 'hashed', detectors: ['agent-practices'], categories: ['agent_practices'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'Common agent-practice guidance not found' },
-  { id: 'per-file-behavior', idForm: 'hashed', detectors: ['agent-practices'], categories: ['agent_practices'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'One tool\'s instruction files hold no behavioural guidance' },
+  { id: 'per-file-behavior', idForm: 'hashed', detectors: ['agent-practices'], categories: ['agent_practices'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', optIn: true, title: 'One tool\'s instruction files hold no behavioural guidance' },
   { id: 'per-file-behavioral-gap', idForm: 'hashed', detectors: ['agent-practices'], categories: ['agent_practices'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'One tool-specific file lacks a practice the other files state' },
   { id: 'copilot-agent-behavior', idForm: 'hashed', detectors: ['agent-practices'], categories: ['structure'], defaultSeverity: 'warning', scoring: 'scored', agents: ['copilot'], title: 'General or agent-behaviour guidance placed only in Copilot instructions' },
   { id: 'do-not-edit', idForm: 'hashed', detectors: ['agent-practices'], categories: ['agent_practices'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'A "do not edit" header on a human-maintained instruction file' },

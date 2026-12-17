@@ -67,7 +67,7 @@ Provenance for each detector's claims lives in [check-provenance.md](check-prove
 
 ## Checks
 
-One row per entry of the rule registry, `RULE_REGISTRY` in [`packages/core/src/rule-registry.ts`](../packages/core/src/rule-registry.ts) (158 checks), in registry order. It is the one source for these facts; this table is generated from it.
+One row per entry of the rule registry, `RULE_REGISTRY` in [`packages/core/src/rule-registry.ts`](../packages/core/src/rule-registry.ts) (159 checks), in registry order. It is the one source for these facts; this table is generated from it.
 
 - **Finding id**: the `id` a finding carries in the JSON report. `<hash>` is 12 hex digits that identify what the finding is about; `<key>` is readable text such as a custom rule's id. Where a detector hashes the specific check into the id, one row stands for every check that shares the shape.
 - **Default severity**: the severity every finding of the check has under default configuration, or `varies` when the check sets it per finding.
@@ -79,6 +79,7 @@ The `suppression` detector is the scan's own check of `promptci-ignore` annotati
 | Finding id | What it reports | Detector | Categories | Default severity | Scoring | Agents |
 | --- | --- | --- | --- | --- | --- | --- |
 | `duplicate-<hash>` | Duplicate or near-duplicate sections, mirrored files, and a heading repeated in one file | `duplicates`, `duplicate-headings` | `duplicate` | varies | varies | all |
+| `duplicate-heading-prefix-<hash>` | One section heading is a prefix of another in the same file | `duplicate-headings` | `duplicate` | info | hint, off by default | all |
 | `within-section-dup-<hash>` | One section restates the same point in several paragraphs | `within-section-dedup` | `duplicate` | info | scored | all |
 | `conflict-<hash>` | Possible contradictory directives | `conflicts` | `conflict` | varies | hint (cross-reference) | all |
 | `version-conflict-<hash>` | Instruction files name different versions of one framework or runtime | `version-conflicts` | `conflict` | varies | hint (cross-reference) | all |
@@ -107,7 +108,7 @@ The `suppression` detector is the scan's own check of `promptci-ignore` annotati
 | `vague-<hash>` | Guidance too generic to act on | `vague-guidance` | `vague_guidance` | info | hint | all |
 | `dead-ref-<hash>` | A referenced local file or directory may not exist | `dead-references` | `structure` | warning | hint (cross-reference), off by default | all |
 | `agent-practice-<hash>` | Common agent-practice guidance not found | `agent-practices` | `agent_practices` | info | hint | all |
-| `per-file-behavior-<hash>` | One tool's instruction files hold no behavioural guidance | `agent-practices` | `agent_practices` | info | hint | all |
+| `per-file-behavior-<hash>` | One tool's instruction files hold no behavioural guidance | `agent-practices` | `agent_practices` | info | hint, off by default | all |
 | `per-file-behavioral-gap-<hash>` | One tool-specific file lacks a practice the other files state | `agent-practices` | `agent_practices` | info | hint | all |
 | `copilot-agent-behavior-<hash>` | General or agent-behaviour guidance placed only in Copilot instructions | `agent-practices` | `structure` | warning | scored | `copilot` |
 | `do-not-edit-<hash>` | A "do not edit" header on a human-maintained instruction file | `agent-practices` | `agent_practices` | warning | hint (cross-reference) | all |

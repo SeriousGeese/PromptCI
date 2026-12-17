@@ -14,6 +14,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { scan } from '../src/scan.js';
+import { HINT_CHECKS } from './hint-opt-in.js';
 
 const fixture = (name: string) => path.resolve(__dirname, '../../../examples', name);
 const read = (name: string, rel: string) => fs.readFileSync(path.join(fixture(name), rel), 'utf8');
@@ -36,7 +37,7 @@ function repo(files: Record<string, string>, from?: string): string {
 }
 
 async function duplicates(dir: string) {
-  const report = await scan({ repoPath: dir });
+  const report = await scan({ checks: HINT_CHECKS, repoPath: dir });
   return report.issues
     .filter((i) => i.category === 'duplicate')
     .map((i) => ({

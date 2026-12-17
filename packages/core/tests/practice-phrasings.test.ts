@@ -11,6 +11,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
+import { HINT_CHECKS } from './hint-opt-in.js';
 import { scanFiles } from '../src/scanner.js';
 import { detectAgentPractices, detectMissingPractices, MISSING_PRACTICES_ISSUE_ID } from '../src/agent-practices.js';
 import { hasExactCase } from '../src/exact-case.js';
@@ -40,7 +41,7 @@ function notFound(content: string): string[] {
 describe('examples/fixture-practice-phrasings-clean', () => {
   it('finds every practice, counts the Security item, and does not read tools.md as TOOLS.md', async () => {
     const repoPath = path.join(EXAMPLES, 'fixture-practice-phrasings-clean');
-    const report = await scan({ repoPath });
+    const report = await scan({ checks: HINT_CHECKS, repoPath });
     expect(report.issues.find((i) => i.id === MISSING_PRACTICES_ISSUE_ID)?.evidence).toBeUndefined();
     expect(report.issues.map((i) => i.title)).not.toContain(NO_SECURITY);
     const scanned = (await scanFiles({ repoPath })).map((f) => f.relativePath);
@@ -51,7 +52,7 @@ describe('examples/fixture-practice-phrasings-clean', () => {
 describe('examples/fixture-practice-phrasings', () => {
   it('still reports each near miss, and still reads an upper-case TOOLS.md', async () => {
     const repoPath = path.join(EXAMPLES, 'fixture-practice-phrasings');
-    const report = await scan({ repoPath });
+    const report = await scan({ checks: HINT_CHECKS, repoPath });
     const practices = report.issues.find((i) => i.id === MISSING_PRACTICES_ISSUE_ID);
     expect(practices?.evidence.filter((e) => e.startsWith('Not found: '))).toEqual([
       'Not found: verification loop',
@@ -208,7 +209,7 @@ describe('#403: scope and verification said in other words', () => {
 
 describe('examples/fixture-practice-wording-clean and fixture-practice-wording (#403)', () => {
   const perFile = async (name: string) =>
-    (await scan({ repoPath: path.join(EXAMPLES, name) })).issues.filter((i) => /^per-file-/.test(i.id)).map((i) => i.title);
+    (await scan({ checks: HINT_CHECKS, repoPath: path.join(EXAMPLES, name) })).issues.filter((i) => /^per-file-/.test(i.id)).map((i) => i.title);
 
   it('reports no per-file gap for a CLAUDE.md that states its rules in plain language', async () => {
     expect(await perFile('fixture-practice-wording-clean')).toEqual([]);

@@ -10,6 +10,7 @@ import { describe, it, expect } from 'vitest';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scan } from '../src/scan.js';
+import { HINT_CHECKS } from './hint-opt-in.js';
 import { buildRepoContext } from '../src/repo-context.js';
 import { detectDeadReferences } from '../src/dead-references.js';
 import { detectAgentPractices } from '../src/agent-practices.js';
@@ -22,7 +23,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (name: string) => path.resolve(__dirname, '../../../examples', name);
 
 const brokenRefs = async (name: string) =>
-  (await scan({ checks: DEAD_REF_CHECKS, repoPath: fixture(name) })).issues.filter((i) => i.title.startsWith('Broken file reference'));
+  (await scan({ checks: { ...DEAD_REF_CHECKS, ...HINT_CHECKS }, repoPath: fixture(name) })).issues.filter((i) => i.title.startsWith('Broken file reference'));
 
 describe('dead-references: @ imports (#204)', () => {
   it('fixture-at-ref-spans-clean: `@AGENTS.md`, `@../AGENTS.md` and a resolving import line report nothing', async () => {
@@ -48,10 +49,10 @@ describe('dead-references: @ imports (#204)', () => {
 
 describe('agent-practices: an @ import of a file outside the scanned set (#205)', () => {
   const noGuidance = async (name: string) =>
-    (await scan({ checks: DEAD_REF_CHECKS, repoPath: fixture(name) })).issues.filter((i) => i.title === 'No behavioral guidance in CLAUDE.md');
+    (await scan({ checks: { ...DEAD_REF_CHECKS, ...HINT_CHECKS }, repoPath: fixture(name) })).issues.filter((i) => i.title === 'No behavioral guidance in CLAUDE.md');
 
   it('fixture-import-unscanned-clean: CLAUDE.md imports an AGENTS.md the scan excludes, so nothing is reported', async () => {
-    const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: fixture('fixture-import-unscanned-clean') });
+    const report = await scan({ checks: { ...DEAD_REF_CHECKS, ...HINT_CHECKS }, repoPath: fixture('fixture-import-unscanned-clean') });
     expect(report.issues.filter((i) => i.title === 'No behavioral guidance in CLAUDE.md')).toEqual([]);
     expect(report.issues.filter((i) => i.title.startsWith('Broken'))).toEqual([]);
     expect(report.issues.filter((i) => i.id.startsWith('unread-import'))).toEqual([]);

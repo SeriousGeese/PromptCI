@@ -9,20 +9,21 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
+import { HINT_CHECKS } from './hint-opt-in.js';
 
 const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples');
 const HEURISTIC = /^(?:duplicate|stale|vague|missing-context|ci-align)-/;
 
 describe('examples/fixture-heuristic-hints-clean', () => {
   it('reports none of the misread shapes', async () => {
-    const report = await scan({ repoPath: path.join(EXAMPLES, 'fixture-heuristic-hints-clean') });
+    const report = await scan({ checks: HINT_CHECKS, repoPath: path.join(EXAMPLES, 'fixture-heuristic-hints-clean') });
     expect(report.issues.filter((i) => HEURISTIC.test(i.id)).map((i) => i.title)).toEqual([]);
   });
 });
 
 describe('examples/fixture-heuristic-hints', () => {
   it('still reports each near miss', async () => {
-    const report = await scan({ repoPath: path.join(EXAMPLES, 'fixture-heuristic-hints') });
+    const report = await scan({ checks: HINT_CHECKS, repoPath: path.join(EXAMPLES, 'fixture-heuristic-hints') });
     const found = (title: string) => report.issues.find((i) => i.title === title);
 
     // Pointer sections that link to the same page are still near-duplicates.
