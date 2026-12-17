@@ -172,6 +172,7 @@ import type { LineStructure } from './command-context.js';
 import { directoryContext } from './dir-context.js';
 import { CREDENTIAL_VENDOR_DOMAINS_TABLE } from './data-tables.js';
 import { AGENT_IDS } from './load-model.js';
+import { UNSCORED_TAG } from './health-score.js';
 
 /** First entry of every finding's `tags`. */
 export const SKILL_SUPPLY_CHAIN_TAG = 'skill-supply-chain';
@@ -2466,7 +2467,9 @@ function buildIssue(
     // pcic-k1t3.13: only a finding with no high-severity hit carries edits (see hiddenUnicodeEdits).
     ...(fixEdits !== undefined && top.severity !== 'high' ? { autoApplySafe: true, fixEdits } : {}),
     confidence: top.confidence,
-    tags: [SKILL_SUPPLY_CHAIN_TAG, rule],
+    // #607: no labelled remote-eval finding was ever right, so it is a hint until one is: it still
+    // reports at high severity, and `--fail-on` reads that severity, not the health score.
+    tags: rule === 'remote-eval' ? [SKILL_SUPPLY_CHAIN_TAG, rule, UNSCORED_TAG] : [SKILL_SUPPLY_CHAIN_TAG, rule],
   };
 }
 

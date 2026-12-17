@@ -80,7 +80,7 @@ The `suppression` detector is the scan's own check of `promptci-ignore` annotati
 | --- | --- | --- | --- | --- | --- | --- |
 | `duplicate-<hash>` | Duplicate or near-duplicate sections, mirrored files, and a heading repeated in one file | `duplicates`, `duplicate-headings` | `duplicate` | varies | varies | all |
 | `duplicate-heading-prefix-<hash>` | One section heading is a prefix of another in the same file | `duplicate-headings` | `duplicate` | info | hint, off by default | all |
-| `within-section-dup-<hash>` | One section restates the same point in several paragraphs | `within-section-dedup` | `duplicate` | info | scored | all |
+| `within-section-dup-<hash>` | One section restates the same point in several paragraphs | `within-section-dedup` | `duplicate` | info | hint | all |
 | `conflict-<hash>` | Possible contradictory directives | `conflicts` | `conflict` | varies | hint (cross-reference) | all |
 | `version-conflict-<hash>` | Instruction files name different versions of one framework or runtime | `version-conflicts` | `conflict` | varies | hint (cross-reference) | all |
 | `competing-tech-<hash>` | Instruction files recommend mutually exclusive technologies | `competing-tech-conflicts` | `conflict` | varies | hint (cross-reference) | all |
@@ -120,13 +120,13 @@ The `suppression` detector is the scan's own check of `promptci-ignore` annotati
 | `cross-tool-parity-<hash>` | Instruction files for different tools have drifted apart | `cross-tool-parity` | `conflict` | info | hint | all |
 | `ci-align-<hash>` | Instructions disagree with, or do not mention, what CI runs | `ci-alignment` | `conflict`, `missing_context`, `stale_instruction` | varies | hint (cross-reference) | all |
 | `security-pack-<hash>` | A secret-handling, service-role, upload or report safeguard is not stated | `security-pack` | `security` | varies | scored | all |
-| `destructive-command-<hash>` | A destructive command is documented without a safeguard | `security-pack` | `security` | varies | varies | all |
+| `destructive-command-<hash>` | A destructive command is documented without a safeguard | `security-pack` | `security` | varies | hint | all |
 | `security-pack-no-promptci-gitignore` | `.promptci/` output is not ignored by git | `security-pack` | `security` | info | scored | all |
-| `security-pack-unignored-dirs` | Build, output or coverage directories are not ignored | `security-pack` | `context_bloat` | warning | scored | all |
+| `security-pack-unignored-dirs` | Build, output or coverage directories are not ignored | `security-pack` | `context_bloat` | warning | hint | all |
 | `security-pack-broad-include` | A broad include pattern that scans generated directories | `security-pack` | `context_bloat` | warning | scored | all |
-| `security-pack-inspect-reports-first-<hash>` | An instruction that prioritizes generated reports over source docs | `security-pack` | `context_bloat` | info | scored | all |
+| `security-pack-inspect-reports-first-<hash>` | An instruction that prioritizes generated reports over source docs | `security-pack` | `context_bloat` | info | hint | all |
 | `action-pin-<hash>` | GitHub Actions in one workflow are not pinned to a commit SHA | `action-pinning` | `security` | info | hint, off by default | all |
-| `nextjs-missing-app-router-guidance` | Next.js app router in use with no guidance for it | `framework-packs` | `structure` | warning | scored | all |
+| `nextjs-missing-app-router-guidance` | Next.js app router in use with no guidance for it | `framework-packs` | `structure` | warning | hint | all |
 | `nextjs-stale-pages-router-guidance` | Pages-router guidance in an app-router Next.js project | `framework-packs` | `stale_instruction` | warning | hint (cross-reference) | all |
 | `python-missing-pytest-guidance` | pytest is configured with no guidance on running it | `framework-packs` | `structure` | info | scored | all |
 | `python-multiple-env-managers` | Instructions name more than one Python environment manager | `framework-packs` | `conflict` | warning | scored | all |
@@ -166,7 +166,7 @@ The `suppression` detector is the scan's own check of `promptci-ignore` annotati
 | `ai-config-skill-overlap-<hash>` | Several skills share the same trigger description | `ai-config-skills` | `ai_config` | info | hint | `claude-code`, `codex` |
 | `skill-supply-chain-remote-exec-<hash>` | Skill may download and execute remote code | `skill-supply-chain` | `security` | varies | scored | `claude-code`, `codex` |
 | `skill-supply-chain-encoded-exec-<hash>` | Skill may decode and execute an encoded payload | `skill-supply-chain` | `security` | varies | scored | `claude-code`, `codex` |
-| `skill-supply-chain-remote-eval-<hash>` | Skill may evaluate code fetched at run time | `skill-supply-chain` | `security` | varies | scored | `claude-code`, `codex` |
+| `skill-supply-chain-remote-eval-<hash>` | Skill may evaluate code fetched at run time | `skill-supply-chain` | `security` | varies | hint | `claude-code`, `codex` |
 | `skill-supply-chain-dynamic-eval-<hash>` | Skill may evaluate dynamically built code | `skill-supply-chain` | `security` | varies | scored | `claude-code`, `codex` |
 | `skill-supply-chain-credential-exfil-<hash>` | Skill may read credentials and send them out | `skill-supply-chain` | `security` | varies | scored | `claude-code`, `codex` |
 | `skill-supply-chain-exfil-instruction-<hash>` | Skill text may instruct the agent to send data out | `skill-supply-chain` | `security` | varies | scored | `claude-code`, `codex` |

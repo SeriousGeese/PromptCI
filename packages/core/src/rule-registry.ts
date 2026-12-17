@@ -188,7 +188,7 @@ const ENTRIES: readonly RuleEntry[] = [
   { id: 'duplicate', idForm: 'hashed', detectors: ['duplicates', 'duplicate-headings'], categories: ['duplicate'], defaultSeverity: 'varies', scoring: 'varies', agents: 'all', title: 'Duplicate or near-duplicate sections, mirrored files, and a heading repeated in one file' },
   { id: 'duplicate-heading-prefix', idForm: 'hashed', detectors: ['duplicate-headings'], categories: ['duplicate'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', optIn: true, title: 'One section heading is a prefix of another in the same file' },
   // within-section-dedup
-  { id: 'within-section-dup', idForm: 'hashed', detectors: ['within-section-dedup'], categories: ['duplicate'], defaultSeverity: 'info', scoring: 'scored', agents: 'all', title: 'One section restates the same point in several paragraphs' },
+  { id: 'within-section-dup', idForm: 'hashed', detectors: ['within-section-dedup'], categories: ['duplicate'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'One section restates the same point in several paragraphs' },
   // conflicts
   { id: 'conflict', idForm: 'hashed', detectors: ['conflicts'], categories: ['conflict'], defaultSeverity: 'varies', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Possible contradictory directives' },
   // version-conflicts
@@ -266,15 +266,15 @@ const ENTRIES: readonly RuleEntry[] = [
       'No data-boundary guidance for uploads',
       'No safeguard for generated `.promptci/` reports',
     ] },
-  { id: 'destructive-command', idForm: 'hashed', detectors: ['security-pack'], categories: ['security'], defaultSeverity: 'varies', scoring: 'varies', agents: 'all', title: 'A destructive command is documented without a safeguard' },
+  { id: 'destructive-command', idForm: 'hashed', detectors: ['security-pack'], categories: ['security'], defaultSeverity: 'varies', scoring: 'hint', agents: 'all', title: 'A destructive command is documented without a safeguard' },
   { id: 'security-pack-no-promptci-gitignore', idForm: 'exact', detectors: ['security-pack'], categories: ['security'], defaultSeverity: 'info', scoring: 'scored', agents: 'all', title: '`.promptci/` output is not ignored by git' },
-  { id: 'security-pack-unignored-dirs', idForm: 'exact', detectors: ['security-pack'], categories: ['context_bloat'], defaultSeverity: 'warning', scoring: 'scored', agents: 'all', title: 'Build, output or coverage directories are not ignored' },
+  { id: 'security-pack-unignored-dirs', idForm: 'exact', detectors: ['security-pack'], categories: ['context_bloat'], defaultSeverity: 'warning', scoring: 'hint', agents: 'all', title: 'Build, output or coverage directories are not ignored' },
   { id: 'security-pack-broad-include', idForm: 'exact', detectors: ['security-pack'], categories: ['context_bloat'], defaultSeverity: 'warning', scoring: 'scored', agents: 'all', title: 'A broad include pattern that scans generated directories' },
-  { id: 'security-pack-inspect-reports-first', idForm: 'hashed', detectors: ['security-pack'], categories: ['context_bloat'], defaultSeverity: 'info', scoring: 'scored', agents: 'all', title: 'An instruction that prioritizes generated reports over source docs' },
+  { id: 'security-pack-inspect-reports-first', idForm: 'hashed', detectors: ['security-pack'], categories: ['context_bloat'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'An instruction that prioritizes generated reports over source docs' },
   // action-pinning (off by default)
   { id: 'action-pin', idForm: 'hashed', detectors: ['action-pinning'], categories: ['security'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', optIn: true, title: 'GitHub Actions in one workflow are not pinned to a commit SHA' },
   // framework-packs
-  packRule('nextjs-missing-app-router-guidance', 'structure', 'warning', 'Next.js app router in use with no guidance for it'),
+  { ...packRule('nextjs-missing-app-router-guidance', 'structure', 'warning', 'Next.js app router in use with no guidance for it'), scoring: 'hint' },
   packCrossReferenceRule('nextjs-stale-pages-router-guidance', 'stale_instruction', 'warning', 'Pages-router guidance in an app-router Next.js project'),
   packRule('python-missing-pytest-guidance', 'structure', 'info', 'pytest is configured with no guidance on running it'),
   packRule('python-multiple-env-managers', 'conflict', 'warning', 'Instructions name more than one Python environment manager'),
@@ -315,7 +315,7 @@ const ENTRIES: readonly RuleEntry[] = [
   // skill-supply-chain
   skillSupplyChainRule('remote-exec', 'Skill may download and execute remote code'),
   skillSupplyChainRule('encoded-exec', 'Skill may decode and execute an encoded payload'),
-  skillSupplyChainRule('remote-eval', 'Skill may evaluate code fetched at run time'),
+  { ...skillSupplyChainRule('remote-eval', 'Skill may evaluate code fetched at run time'), scoring: 'hint' },
   skillSupplyChainRule('dynamic-eval', 'Skill may evaluate dynamically built code'),
   skillSupplyChainRule('credential-exfil', 'Skill may read credentials and send them out'),
   skillSupplyChainRule('exfil-instruction', 'Skill text may instruct the agent to send data out'),

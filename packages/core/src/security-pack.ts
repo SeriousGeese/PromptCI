@@ -366,11 +366,20 @@ function contentsOf(tree: Tree, dir: string): { files: number; dotfiles: number;
  * bundler emits `.js` and `.d.ts`, and setuptools copies `.py` into `build/lib`.
  */
 const COMPILED_SOURCE_RE = /\.(?:rs|go|c|h|cc|cpp|cxx|hpp|hh|java|kt|kts|scala|swift|zig|cs|fs|m|mm)$/i;
+/**
+ * #607: application packaging resources a person writes and a packager reads, which no build
+ * writes back into the directory it reads them from: macOS property lists and entitlements, icons
+ * and installer scripts (electron-builder's `build/` holds exactly these). Counted with
+ * {@link COMPILED_SOURCE_RE}, in `build/` only: a `dist/favicon.ico` is as likely a copied asset of the
+ * output as a hand-written one.
+ */
+const PACKAGING_RESOURCE_RE = /\.(?:plist|entitlements|icns|ico|nsh|nsi|desktop)$/i;
 
 /**
  * #560: true when the directory holds files and every one of them, at any
- * depth, is compiled-language source ({@link COMPILED_SOURCE_RE}): a `build/`
- * of Rust modules beside `build.rs`, not generated output. Build output that
+ * depth, is compiled-language source ({@link COMPILED_SOURCE_RE}) or, #607, a
+ * packaging resource ({@link PACKAGING_RESOURCE_RE}): a `build/` of Rust
+ * modules beside `build.rs`, not generated output. Build output that
  * carries generated source carries other files too (objects, classes,
  * manifests, caches), and one such file keeps the directory reported.
  * Placeholders (`.gitkeep`) are not counted. A directory that cannot be listed,
@@ -389,7 +398,7 @@ function holdsOnlyCompiledSource(tree: Tree, dir: string): boolean {
         continue;
       }
       if (PLACEHOLDER_NAMES.has(entry.name)) continue;
-      if (++seen > BIN_WALK_MAX_FILES || !COMPILED_SOURCE_RE.test(entry.name)) return false;
+      if (++seen > BIN_WALK_MAX_FILES || !(COMPILED_SOURCE_RE.test(entry.name) || (dir === 'build' && PACKAGING_RESOURCE_RE.test(entry.name)))) return false;
     }
     return true;
   };
@@ -673,9 +682,9 @@ function namesSecretTheAgentHolds(contents: readonly string[]): boolean {
  * "subresources". Exported for the test that holds each regex to its parts.
  */
 export const READ_REPORTS_FIRST_RE =
-  /(?<!\b(?:a|an|the|each|every|any|this|that|per|no)[ \t])\bread\s+.*report.*\s+before\s+.*\b(source|docs|code)/i;
+  /(?<!\b(?:a|an|the|each|every|any|this|that|per|no)[ \t]|\b(?:is|are|was|were|be|been|being|has|have|had)[ \t](?:\w+ly[ \t])?)\bread\s+(?!\s*(?:access|permissions?|only|rights?)\b).*report.*\s+before\s+.*\b(source|docs|code)/i;
 export const READ_REPORTS_FIRST_PARTS = [
-  /(?<!\b(?:a|an|the|each|every|any|this|that|per|no)[ \t])\bread\s+/i,
+  /(?<!\b(?:a|an|the|each|every|any|this|that|per|no)[ \t]|\b(?:is|are|was|were|be|been|being|has|have|had)[ \t](?:\w+ly[ \t])?)\bread\s+(?!\s*(?:access|permissions?|only|rights?)\b)/i,
   /report/i,
   { afterSpace: /before\s+/i },
   /\b(source|docs|code)/i,
@@ -840,7 +849,8 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
           issues.push({
             id: destructiveCommandIssueId(fileIdPath(file), cmd.name),
             severity: onDemand ? 'info' : 'warning',
-            ...(onDemand ? { tags: [UNSCORED_TAG] } : {}),
+            // #607: no labelled finding of this check was ever right (a command or prompt file already was a hint).
+            tags: [UNSCORED_TAG],
             category: 'security',
             title: `Destructive command "${cmd.name}" without safety language`,
             summary:
@@ -1045,6 +1055,8 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
       // #212: and not when a reported directory holds tracked files: the recipe is then not the complete fix.
       autoApplySafe: tree.inventory?.complete !== false && trackedCounts.size === 0 && unverifiedEcosystemDirs.size === 0,
       confidence: 0.8,
+      // #607: no labelled finding of this check was ever right, so it is a hint until one is.
+      tags: [UNSCORED_TAG],
     });
   }
 
@@ -1135,6 +1147,8 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
             'Update the instruction so the agent reads source files and configuration first, and links to generated ' +
             'reports rather than relying on them.',
           confidence: 0.7,
+          // #607: no labelled finding of this check was ever right, so it is a hint until one is.
+          tags: [UNSCORED_TAG],
         });
         break; // one issue per file
       }
