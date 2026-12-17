@@ -150,7 +150,22 @@ describe('detectMissingContext — #608 credential section needs a documented cr
   it('still reports how a token is created, where it is read from, and a list item under Security', () => {
     expect(surface('Create an API key in the dashboard, then export it as `SERVICE_KEY`.')).toHaveLength(1);
     expect(surface('## Security\n\n- Store the GitHub token in the system keychain.\n')).toHaveLength(1);
-    expect(surface('The deploy job requires a personal access token.')).toHaveLength(1);
+    expect(surface('Create a personal access token for the deploy job.')).toHaveLength(1);
+    expect(surface('Add your API keys to `.env`.')).toHaveLength(1);
+  });
+
+  it('still reports a rule that names where a token must not go, and a heading-scoped statement', () => {
+    expect(surface('Store the GitHub token in the system keychain, not in `.env`.')).toHaveLength(1);
+    expect(surface('## Credentials\n\nTokens are stored in config.yaml.\n')).toHaveLength(1);
+  });
+
+  it.each([
+    'The API requires a bearer token on every request.',
+    'The server issues an access token after OAuth login.',
+    'The CLI gets an API key from the user.',
+    'Tokens are not stored in the repository, and the API key is never written to disk.',
+  ])('is silent on a statement of product behaviour: %s', (content) => {
+    expect(surface(content)).toEqual([]);
   });
 
   it('keeps the finding id', () => {

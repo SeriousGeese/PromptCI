@@ -223,17 +223,25 @@ function checkSetupCommands(files: InstructionFile[]): PromptCiIssue | null {
 const CREDENTIAL_TERMS = [
   /\b(?:oauth|api\s*key|access\s*token|bearer\s*token|personal\s*access\s*token|github\s+token|gitlab\s+token)/i,
   /\bPAT\b/,
+  /\b(?:credential|token)\s+storage\b/i,
 ];
 
-/** How a credential is obtained, where it is kept, or which one a task needs. */
-const CREDENTIAL_DOCUMENTING_CUES = [
+/** A bare "token" or "credentials" names a credential only under a heading that is about credentials. */
+const BARE_CREDENTIAL_WORDS = /\b(?:tokens?|credentials?)\b/i;
+const CREDENTIAL_HEADING = /\b(?:credentials?|authentication|auth|tokens?|api\s*keys?|oauth|secrets?)\b/i;
+
+/** Where a credential is kept: a statement of the project, however it is phrased. */
+const STORAGE_CUES =
+  /\.env\b|\b(?:stor(?:e|es|ed|ing|age)|sav(?:e|es|ed|ing)|keep|kept|persist(?:s|ed)?|keychain|vault|secret\s+manager|env(?:ironment)?\s+var(?:iable)?s?|config(?:uration)?\s+file|export(?:s|ed)?|set|(?:read|loaded?|found|comes?|injected)\s+(?:from|in))\b/i;
+
+/** How a credential is obtained, or which one a task needs: said as a rule or a step, not as product behaviour. */
+const ACQUIRE_CUES = [
   /\b(?:creat(?:e|es|ed|ing)|generat(?:e|es|ed|ing)|obtain(?:s|ed|ing)?|issu(?:e|es|ed|ing)|request(?:s|ed|ing)?|mint(?:s|ed)?|provision(?:s|ed|ing)?|fetch(?:es|ed)?|get|gets)\b/i,
-  /\b(?:stor(?:e|es|ed|ing|age)|sav(?:e|es|ed|ing)|keep|kept|persist(?:s|ed)?|keychain|vault|secret\s+manager|env(?:ironment)?\s+var(?:iable)?s?|\.env\b|config(?:uration)?\s+file|export(?:s|ed)?|set|(?:read|loaded?|found|comes?|injected)\s+(?:from|in))\b/i,
   /\b(?:need|needs|require|requires|required|expect|expects)\b/i,
 ];
 
-/** A negation anywhere in the sentence: it says where a credential must not be, not where it is. */
-const NEGATION = /\b(?:never|not|no|without|nor|cannot|avoid)\b|n['’]t\b/i;
+/** A negation in a description: it says where a credential is not, or what never happens. */
+const NEGATION = /\b(?:never|not|no|without|nor|cannot)\b|n['’]t\b/i;
 
 /** Roles that make no statement of their own about the project's credentials. */
 const NO_CREDENTIAL_CLAIM_ROLES = new Set(['heading', 'table-cell', 'example', 'question', 'reference']);
@@ -252,13 +260,18 @@ function claimText(s: RoledSentence): string {
   return out + s.text.slice(at);
 }
 
-function documentsCredential(s: RoledSentence): boolean {
+function documentsCredential(s: RoledSentence, headings: string[]): boolean {
   if (NO_CREDENTIAL_CLAIM_ROLES.has(s.role) || s.directive?.polarity === 'dont') return false;
   const text = claimText(s);
-  if (NEGATION.test(text)) return false;
-  return (
-    CREDENTIAL_TERMS.some((p) => p.test(text)) && CREDENTIAL_DOCUMENTING_CUES.some((p) => p.test(text))
-  );
+  const names =
+    CREDENTIAL_TERMS.some((p) => p.test(text)) ||
+    (BARE_CREDENTIAL_WORDS.test(text) && headings.some((h) => CREDENTIAL_HEADING.test(h)));
+  if (!names) return false;
+  // A rule or step ("Store the token in the keychain") may say how a credential is obtained or kept.
+  // A plain statement ("The API requires a bearer token") may describe the product, so it counts only
+  // when it says where the credential is kept, and not when it denies it.
+  if (s.role === 'description') return !NEGATION.test(text) && STORAGE_CUES.test(text);
+  return STORAGE_CUES.test(text) || ACQUIRE_CUES.some((p) => p.test(text));
 }
 
 const CREDENTIAL_SURFACE_PATTERNS = [
@@ -274,8 +287,11 @@ const CREDENTIAL_SURFACE_PATTERNS = [
 function checkCredentialSurface(files: InstructionFile[]): PromptCiIssue | null {
   const documenting: Array<{ file: InstructionFile; sentence: RoledSentence }> = [];
   for (const file of files) {
-    for (const sentence of sentenceRoles(file.content).sentences) {
-      if (documentsCredential(sentence)) documenting.push({ file, sentence });
+    const roles = sentenceRoles(file.content);
+    for (const sentence of roles.sentences) {
+      if (documentsCredential(sentence, roles.layer.blocks[sentence.block]!.headingPath)) {
+        documenting.push({ file, sentence });
+      }
     }
   }
   if (documenting.length === 0) return null;
@@ -297,7 +313,7 @@ function checkCredentialSurface(files: InstructionFile[]): PromptCiIssue | null 
       'required token scopes, how tokens are validated on first use, or how token ' +
       'expiry and rotation are handled. Agents cannot safely handle auth edge cases ' +
       'without this information.',
-    filePaths: [...new Set(documenting.map((d) => d.file.path))],
+    filePaths: files.map((f) => f.path),
     locations: [
       { filePath: first.file.path, startLine: first.sentence.startLine, endLine: first.sentence.endLine },
     ],
