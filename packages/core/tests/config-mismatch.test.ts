@@ -87,6 +87,10 @@ describe('config-mismatch: indent', () => {
     expect(await settings({ 'package.json': pkg(), '.prettierrc': json({ useTabs: false }), 'CLAUDE.md': doc('Indent with tabs.') })).toEqual(['indent']);
   });
 
+  it('flags "Indent code with 4 spaces." against tabWidth', async () => {
+    expect(await settings({ 'package.json': pkg(), '.prettierrc': json({ tabWidth: 2 }), 'CLAUDE.md': doc('Indent code with 4 spaces.') })).toEqual(['indent']);
+  });
+
   it('flags spaces-not-tabs against useTabs: true', async () => {
     expect(await settings({ 'package.json': pkg(), '.prettierrc': json({ useTabs: true }), 'CLAUDE.md': doc('Indent with spaces, not tabs.') })).toEqual(['indent']);
   });
@@ -348,6 +352,11 @@ describe('config-mismatch: import-alias', () => {
     ['a Jest moduleNameMapper anchors it', { 'tsconfig.json': ts({ '@/*': ['src/*'] }), 'jest.config.js': "module.exports = { moduleNameMapper: { '^~/(.*)$': '<rootDir>/src/$1' } };\n" }],
   ])('is quiet when %s', async (_label, configs) => {
     expect(await settings({ 'package.json': pkg(), ...configs, 'CLAUDE.md': doc('Import shared code through the `~/` alias.') })).toEqual([]);
+  });
+
+  it('is quiet when the sentence does not call it an alias', async () => {
+    const files = { 'package.json': pkg(), 'tsconfig.json': ts({ '@/*': ['src/*'] }), 'CLAUDE.md': doc('Packages are imported from `@acme/` scope.') };
+    expect(await settings(files)).toEqual([]);
   });
 
   it('is quiet for an npm scope the repository depends on', async () => {

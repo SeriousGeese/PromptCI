@@ -972,7 +972,7 @@ type StatedIndent = { style: 'tab' | 'space'; size?: number };
 const INDENT_SHAPES: Array<[RegExp, StatedIndent['style']]> = [
   [shape(String.raw`(?:use|prefer)\s+${N}[- ]spaces?\s+indent(?:ation|s)?${NO_TABS}`, true), 'space'],
   [shape(String.raw`(?:use|prefer)\s+${N}\s+spaces\s+(?:for|per)\s+(?:indentation|each\s+(?:indentation\s+)?level|indentation\s+level)${NO_TABS}`, true), 'space'],
-  [shape(String.raw`indent\s+(?:with|using)\s+${N}\s+spaces${NO_TABS}`, true), 'space'],
+  [shape(String.raw`indent(?:\s+(?:all\s+)?code)?\s+(?:with|using)\s+${N}\s+spaces${NO_TABS}`, true), 'space'],
   [shape(String.raw`(?:${SUBJECT}\s+)?(?:is|are)\s+indented\s+(?:with|using)\s+${N}\s+spaces`, false), 'space'],
   [shape(String.raw`${SUBJECT}\s+uses?\s+${N}[- ]spaces?\s+indent(?:ation|s)?`, false), 'space'],
   [shape(String.raw`indent(?:ation)?(?:\s+width)?(?:\s+is|:)\s+${N}(?:[- ]spaces?)?`, true), 'space'],
@@ -1341,7 +1341,8 @@ function checkCoverage(st: Statement, tree: RepoTree, index: ConfigIndex, ctx: R
 // ── 6. Import alias ─────────────────────────────────────────────────────────────
 
 const ALIAS_SPAN_RE = /^([@~#][\w-]*)\/(?:\*)?$|^([@~#])$/;
-const ALIAS_WORD_RE = /\balias(?:es|ed)?\b|\bimport(?:s|ed|ing)?\b[^.;]{0,40}\b(?:through|via|from|with|using)\b/i;
+/** The sentence calls it an alias: "imported from `@acme/`" may name an npm scope. */
+const ALIAS_WORD_RE = /\balias(?:es|ed)?\b/i;
 const NEGATION_RE = /\b(?:not|never|no|none|nor|don't|doesn't|isn't|aren't|won't|without)\b/i;
 /** Frameworks and plugins that define aliases themselves, outside any config this reads. */
 const BUILTIN_ALIAS_CONFIG_RE = /^(?:nuxt\.config\.|\.nuxtrc$|svelte\.config\.|vue\.config\.|quasar\.config\.|angular\.json$|astro\.config\.)/;
@@ -1452,7 +1453,7 @@ const PREFILTER: Record<ConfigSetting, RegExp> = {
   semicolons: /\bsemi-?colon/i,
   'dev-port': /\bport\b|(?:localhost|127\.0\.0\.1|0\.0\.0\.0):\d/i,
   coverage: /\bcoverage\b/i,
-  'import-alias': /\balias|\bimport/i,
+  'import-alias': /\balias/i,
 };
 
 export function detectConfigMismatch(context: RepoContext): PromptCiIssue[] {
