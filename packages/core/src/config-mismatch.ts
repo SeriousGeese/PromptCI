@@ -1667,7 +1667,7 @@ function documentedNames(raw: string): Map<string, number> {
   return out;
 }
 
-/** Every file and directory the repository walk lists (it leaves out dependency, VCS and output trees). */
+/** Every file the repository walk lists (it leaves out dependency, VCS and output trees). */
 function fullListing(tree: RepoTree): { complete: boolean; entries: string[] } {
   return memo(tree, 'full-listing', () => {
     const found = walk(tree, ['**/*'], true);
