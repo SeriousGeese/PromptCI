@@ -599,8 +599,8 @@ defaults.
   (worsened) until the baseline is refreshed.
 
 **Opt-in checks** report nothing until `checks` gives them a severity: `action-pin` (also
-`"actionPinning": true`), `dead-ref`, `ai-config-skill-dead-ref`, and two hints, `per-file-behavior`
-and `duplicate-heading-prefix`. The catalog marks them
+`"actionPinning": true`), `dead-ref`, `ai-config-skill-dead-ref`, and three hints, `per-file-behavior`,
+`duplicate-heading-prefix` and `auto-gen-header`. The catalog marks them
 `off by default`. To run the two dead-reference checks, for an audit of stale paths:
 
 ```json
@@ -645,7 +645,7 @@ not turned off and either:
   `CLAUDE.md`: no agent is detected, and the skill checks still ran.
 
 An opt-in check (`action-pin`, `dead-ref`, `ai-config-skill-dead-ref`, `per-file-behavior`,
-`duplicate-heading-prefix`) counts only when it is
+`duplicate-heading-prefix`, `auto-gen-header`) counts only when it is
 turned on.
 
 ### Security checks and deferral
@@ -958,8 +958,9 @@ They are the conflict, version-conflict and competing-technology checks, outdate
 command validity, dead references (in instruction files and in skills; both are also
 [opt-in](#checks-config-key), so a default scan does not run them at all), a skill script that may
 not exist, the manifest checks (package manager, script, Node.js version, tooling), dependency
-staleness, a "do not edit" header on a human-maintained instruction file (`do-not-edit`; the
-generated-file header check `auto-gen-header` stays scored), prose pointers, CI alignment, and
+staleness, a "do not edit" header on a human-maintained instruction file (`do-not-edit`), a
+generated-file header that names a source not in the repository (`auto-gen-header`, also
+[opt-in](#checks-config-key)), prose pointers, CI alignment, and
 the framework-pack checks
 that compare a stated version or setting with the project's own. This holds for every command
 and for library callers.

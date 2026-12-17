@@ -477,7 +477,7 @@
           ]
         },
         "auto-gen-header": {
-          "description": "A misleading auto-generated header on a human-maintained instruction file. Default severity: warning.",
+          "description": "An auto-generated header that names a source or generator not in the repository. Default severity: warning. Off by default: give it a severity to run it.",
           "anyOf": [
             {
               "$ref": "#/$defs/checkOff"

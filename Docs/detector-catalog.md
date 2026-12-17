@@ -112,7 +112,7 @@ The `suppression` detector is the scan's own check of `promptci-ignore` annotati
 | `per-file-behavioral-gap-<hash>` | One tool-specific file lacks a practice the other files state | `agent-practices` | `agent_practices` | info | hint | all |
 | `copilot-agent-behavior-<hash>` | General or agent-behaviour guidance placed only in Copilot instructions | `agent-practices` | `structure` | warning | scored | `copilot` |
 | `do-not-edit-<hash>` | A "do not edit" header on a human-maintained instruction file | `agent-practices` | `agent_practices` | warning | hint (cross-reference) | all |
-| `auto-gen-header-<hash>` | A misleading auto-generated header on a human-maintained instruction file | `agent-practices` | `agent_practices` | warning | scored | all |
+| `auto-gen-header-<hash>` | An auto-generated header that names a source or generator not in the repository | `agent-practices` | `agent_practices` | warning | hint (cross-reference), off by default | all |
 | `claude-xml-tag-<hash>` | A Claude-specific XML tag in a file that is not Claude's | `agent-practices` | `structure` | warning | scored | all |
 | `prose-pointer-<hash>` | A CLAUDE.md points at AGENTS.md in words, not with an import | `agent-practices` | `agent_practices` | info | hint (cross-reference) | `claude-code` |
 | `unread-import-<hash>` | An imported file the scan could not read, so its guidance was not checked | `agent-practices` | `agent_practices` | info | hint | `claude-code` |
