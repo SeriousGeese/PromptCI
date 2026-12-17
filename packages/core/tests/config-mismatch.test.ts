@@ -108,6 +108,10 @@ describe('config-mismatch: indent', () => {
     ['the number is only in code', { '.prettierrc': json({ tabWidth: 2 }) }, 'Indentation is set by `indent: 4 spaces` in the generator.'],
     ['Biome formats the repository', { '.prettierrc': json({ tabWidth: 2 }), 'biome.json': json({ formatter: { indentWidth: 4 } }) }, 'Use 4-space indentation.'],
     ['the verb does something else with tabs', { '.prettierrc': json({ useTabs: true }) }, 'Never convert tabs in indentation.'],
+    ['the rule is about continuation lines', { '.prettierrc': json({ tabWidth: 2 }) }, 'Indent continuation lines with 4 spaces.'],
+    ['the rule is about nested bullets', { '.prettierrc': json({ tabWidth: 2 }) }, 'Use 4-space indentation for nested bullets.'],
+    ['a ruled-out object is qualified', { '.prettierrc': json({ useTabs: true }) }, "Don't use tabs inside string literals in indentation helpers."],
+    ['the rule says when to act', { '.prettierrc': json({ tabWidth: 2 }) }, 'Before you commit, use 4-space indentation.'],
     ['a gate is said to fail on tabs', { '.prettierrc': json({ useTabs: false }) }, 'Lint fails if you use tabs for indentation.'],
     ['ESLint sets the indent rule', { '.prettierrc': json({ tabWidth: 2 }), '.eslintrc.json': json({ rules: { indent: ['error', 4] } }) }, 'Use 4-space indentation.'],
   ])('is quiet when %s', async (_label, configs, rule) => {
@@ -165,8 +169,11 @@ describe('config-mismatch: quotes', () => {
     expect(await settings({ 'package.json': pkg(), '.prettierrc': json({ singleQuote: false }), 'CLAUDE.md': doc("Don't use double quotes.") })).toEqual(['quotes']);
   });
 
-  it('is quiet when the verb does something else with the quotes', async () => {
-    expect(await settings({ 'package.json': pkg(), '.prettierrc': json({ singleQuote: false }), 'CLAUDE.md': doc('Never escape double quotes.') })).toEqual([]);
+  it.each([
+    ['the verb does something else with the quotes', 'Never escape double quotes.'],
+    ['a ruled-out object is qualified', "Don't use double quotes inside template literals."],
+  ])('is quiet when %s', async (_label, rule) => {
+    expect(await settings({ 'package.json': pkg(), '.prettierrc': json({ singleQuote: false }), 'CLAUDE.md': doc(rule) })).toEqual([]);
   });
 
   it('is quiet when singleQuote is not set (the default is not read)', async () => {
@@ -285,6 +292,19 @@ describe('config-mismatch: coverage', () => {
     expect(await settings(files)).toEqual([]);
   });
 
+  it.each([
+    ['Codecov holds a gate', { 'codecov.yml': 'coverage:\n  status:\n    project:\n      default:\n        target: 95%\n' }, 'CI fails if line coverage drops below 95%.'],
+    ['the gate is on the patch', {}, 'CI fails if patch line coverage drops below 95%.'],
+  ])('is quiet when %s', async (_label, extra, rule) => {
+    const files = { 'package.json': pkg({ jest: { coverageThreshold: { global: { lines: 80 } } } }), ...extra, 'CLAUDE.md': doc(rule) };
+    expect(await settings(files)).toEqual([]);
+  });
+
+  it('is quiet when package.json configures nyc', async () => {
+    const files = { 'package.json': pkg({ nyc: { 'check-coverage': true, lines: 95 }, jest: { coverageThreshold: { global: { lines: 80 } } } }), 'CLAUDE.md': doc('CI fails if line coverage drops below 95%.') };
+    expect(await settings(files)).toEqual([]);
+  });
+
   it('is quiet when a threshold is negative (a count, not a percentage)', async () => {
     const files = { 'package.json': pkg({ jest: { coverageThreshold: { global: { lines: -10 } } } }), 'CLAUDE.md': doc('CI fails if line coverage drops below 95%.') };
     expect(await settings(files)).toEqual([]);
@@ -323,6 +343,14 @@ describe('config-mismatch: import-alias', () => {
     expect(await settings({ 'package.json': pkg(), ...configs, 'CLAUDE.md': doc(`Import shared code through the \`${alias}\` alias.`) })).toEqual([]);
   });
 
+  it.each([
+    ['tsconfig paths has longer keys under it', { 'tsconfig.json': ts({ '~/components/*': ['src/components/*'], '@/*': ['src/*'] }) }],
+    ['a Jest moduleNameMapper anchors it', { 'tsconfig.json': ts({ '@/*': ['src/*'] }), 'jest.config.js': "module.exports = { moduleNameMapper: { '^~/(.*)$': '<rootDir>/src/$1' } };\n" }],
+    ['a bin/ directory the walk skips could define it', { 'tsconfig.json': ts({ '@/*': ['src/*'] }), 'bin/tsconfig.json': ts({ '~/*': ['../src/*'] }) }],
+  ])('is quiet when %s', async (_label, configs) => {
+    expect(await settings({ 'package.json': pkg(), ...configs, 'CLAUDE.md': doc('Import shared code through the `~/` alias.') })).toEqual([]);
+  });
+
   it('is quiet for an npm scope the repository depends on', async () => {
     const files = { 'package.json': pkg({ dependencies: { '@acme/ui': '1.0.0' } }), 'tsconfig.json': ts({ '@/*': ['src/*'] }), 'CLAUDE.md': doc('Import components through the `@acme/` alias.') };
     expect(await settings(files)).toEqual([]);
@@ -347,6 +375,7 @@ describe('config-mismatch: env-var', () => {
     ['the code reads it', { '.env.example': 'DATABASE_URL=\n', 'src/db.ts': 'export const url = process.env.DATABSE_URL;\n' }, 'DATABSE_URL'],
     ['two documented names are near it', { '.env.example': 'DATABASE_URL=\nDATABSE_URI=\n' }, 'DATABSE_URL'],
     ['a short name is two edits away', { '.env.example': 'API_URL=\n' }, 'APP_URI'],
+    ['a bin/ script the walk skips reads it', { '.env.example': 'DATABASE_URL=\n', 'bin/start.js': 'console.log(process.env.DATABSE_URL);\n' }, 'DATABSE_URL'],
     ['the names differ only in digits', { '.env.example': 'WORKER_NODE_1=\n' }, 'WORKER_NODE_2'],
     ['no .env.example exists', {}, 'DATABSE_URL'],
   ])('is quiet when %s', async (_label, configs, name) => {

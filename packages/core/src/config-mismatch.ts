@@ -128,6 +128,7 @@ const INDEX_PATTERNS = [
   '**/remix.config.*', '**/react-router.config.*', '**/craco.config.*', '**/esbuild.config.*', '**/farm.config.*',
   '**/.coveragerc', '**/.coveragerc.toml', '**/setup.cfg', '**/tox.ini', '**/pyproject.toml', '**/.nycrc', '**/.nycrc.*',
   '**/.c8rc', '**/.c8rc.*', '**/Makefile', '**/noxfile.py', '**/karma.conf.*',
+  '**/codecov.yml', '**/codecov.yaml', '**/.codecov.yml', '**/.codecov.yaml', '**/sonar-project.properties', '**/.coveralls.yml',
   '**/.env.example', '**/.env.sample', '**/.env.template', '**/.env.dist', '**/example.env', '**/env.example',
   '**/.env.*.example', '**/.env.example.*',
   '**/setup.py', '**/Cargo.toml', '**/go.mod', '**/Gemfile', '**/composer.json', '**/pom.xml', '**/build.gradle',
@@ -433,6 +434,8 @@ type Statement = {
    * opposite of what it names.
    */
   gateCondition: boolean;
+  /** The rule says when to act ("before you start it"). Only the env-var check reads such a rule. */
+  timed: boolean;
 };
 
 /**
@@ -498,7 +501,7 @@ function statementsOf(tree: RepoTree, file: InstructionFile): Statement[] {
     if (NOT_A_SETTING_RE.test(prose)) continue;
     const kind = conditionKind(prose);
     if (kind === 'other') continue;
-    out.push({ file, sentence: s, text, prose, scopeText: `${block.headingPath.join(' \n ')} \n ${frontText}`, dir, line: s.startLine, gateCondition: kind === 'gate' });
+    out.push({ file, sentence: s, text, prose, scopeText: `${block.headingPath.join(' \n ')} \n ${frontText}`, dir, line: s.startLine, gateCondition: kind === 'gate', timed: condition !== undefined && condition !== '' });
   }
   statementCache.set(file, out);
   return out;
@@ -995,6 +998,8 @@ const NUMBER_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, eight:
 
 type StatedIndent = { style: 'tab' | 'space'; size?: number };
 
+const LOCAL_INDENT_RE = /\b(?:continuation|wrapped|nested|lists?|bullets?|hanging|align\w*|sub-?items?|sub-?lists?|line\s+breaks?)\b/i;
+
 /** Verbs that state an indentation: "use", "indent with". "Never convert tabs" states none. */
 const INDENT_VERBS = new Set(['use', 'prefer', 'indent', 'format', 'write', 'keep', 'stick', 'apply', 'follow', 'adopt', 'choose']);
 
@@ -1017,9 +1022,13 @@ function statedIndent(st: Statement): StatedIndent | undefined {
   if (sizes.size > 1) return undefined;
   const size = [...sizes][0];
   const tabs = TABS_RE.test(p);
+  // A rule about some lines only (continuation lines, nested bullets, alignment) is not the width.
+  if (LOCAL_INDENT_RE.test(p)) return undefined;
   const reading = readingOf(st, INDENT_VERBS);
   if (reading === undefined) return undefined;
   const dont = reading === 'dont';
+  // "Don't use tabs" rules tabs out; "don't use tabs inside strings" is about something else.
+  if (dont && !/^(?:with\s+)?(?:hard\s+)?tabs?(?:\s+(?:for|in)\s+indentation)?$/.test(st.sentence.directive!.object)) return undefined;
   let stated: StatedIndent | undefined;
   if (size !== undefined && tabs) {
     if (SPACES_OVER_TABS_RE.test(p)) stated = { style: 'space', size };
@@ -1117,7 +1126,11 @@ function checkQuotes(st: Statement, tree: RepoTree, index: ConfigIndex): Hit | u
     if (reading === 'dont') return undefined;
   } else {
     stated = [...kinds][0]!;
-    if (reading === 'dont') stated = stated === 'single' ? 'double' : 'single';
+    if (reading === 'dont') {
+      // "Don't use double quotes" rules them out; "don't use double quotes inside templates" does not.
+      if (!/^(?:single|double)[- ]quot(?:es|ation\s+marks)$/.test(st.sentence.directive!.object)) return undefined;
+      stated = stated === 'single' ? 'double' : 'single';
+    }
     else if (reading === 'fact' && NEGATION_RE.test(p)) return undefined;
   }
   if (NOT_JS_STRINGS_RE.test(p) || !aboutJs(st, index)) return undefined;
@@ -1350,6 +1363,8 @@ function readCoverageGates(tree: RepoTree, index: ConfigIndex, dir: string, ctx:
     const r = readRel(tree, joinRel(dir, 'package.json'));
     if (r.state !== 'found') return 'unknown';
     const pkg = parseJsonc(r.text);
+    // nyc and c8 read their own thresholds from these keys.
+    if (own(pkg, 'nyc') !== undefined || own(pkg, 'c8') !== undefined) return 'unknown';
     const jest = own(pkg, 'jest');
     if (jest !== undefined) {
       const ct = own(jest, 'coverageThreshold');
@@ -1424,6 +1439,10 @@ function readCoverageGates(tree: RepoTree, index: ConfigIndex, dir: string, ctx:
 function checkCoverage(st: Statement, tree: RepoTree, index: ConfigIndex, ctx: RepoContext): Hit | undefined {
   const p = st.prose;
   if (!COVERAGE_RE.test(p) || !GATE_RE.test(p)) return undefined;
+  // A gate on the change (patch, diff, new lines) or one a hosted service enforces is not the test run's.
+  if (/\b(?:patch|diff|codecov|coveralls|sonar\w*|new\s+lines?|changed\s+lines?|per[-\s]file)\b/i.test(p)) return undefined;
+  // A hosted coverage service in the repository may hold the gate the sentence means.
+  if (index.files.some((f) => /^(?:\.?codecov\.ya?ml|sonar-project\.properties|\.coveralls\.yml)$/.test(path.posix.basename(f)))) return undefined;
   const numbers = [...p.matchAll(PERCENT_RE)];
   if (numbers.length !== 1) return undefined;
   const stated = Number(numbers[0]![1]);
@@ -1516,8 +1535,11 @@ const aliasPrefix = (key: string): string => key.replace(/\*$/, '').replace(/\/$
  */
 function aliasDefinedAnywhere(tree: RepoTree, index: ConfigIndex, alias: string): boolean {
   return memo(tree, `alias:${alias}`, () => {
-    const quoted = new RegExp(`["'\`]${escapeRe(alias)}(?:["'\`]|/)`);
+    // Quoted, optionally anchored (Jest moduleNameMapper `'^~/(.*)$'`).
+    const quoted = new RegExp(`["'\`]\\^?${escapeRe(alias)}(?:["'\`]|/)`);
     const scoped = new RegExp(`"${escapeRe(alias)}/|"(?:babel-plugin-module-resolver|babel-plugin-root-import|vite-tsconfig-paths|tsconfig-paths)"`);
+    // A config in a directory the walk never enters could define it.
+    if (unsearchedSourceDirs(tree)) return true;
     for (const f of index.files) {
       const name = path.posix.basename(f);
       if (BUILTIN_ALIAS_CONFIG_RE.test(name)) return true;
@@ -1526,7 +1548,8 @@ function aliasDefinedAnywhere(tree: RepoTree, index: ConfigIndex, alias: string)
         if (r.state !== 'found') return true;
         const paths = own(own(parseJsonc(r.text), 'compilerOptions'), 'paths');
         if (paths === undefined && !/"paths"/.test(r.text)) continue;
-        if (typeof paths !== 'object' || paths === null || Object.keys(paths).some((k) => aliasPrefix(k) === alias)) return true;
+        // `~/*`, or a longer key under it (`~/components/*`), defines the alias.
+        if (typeof paths !== 'object' || paths === null || Object.keys(paths).some((k) => aliasPrefix(k) === alias || k.startsWith(`${alias}/`))) return true;
       } else if (BUNDLER_CONFIG_RE.test(name)) {
         const r = readRel(tree, f);
         // Quoted (`'~'`, `"~/"`) or in a regular expression literal (`find: /^~\//`).
@@ -1539,8 +1562,9 @@ function aliasDefinedAnywhere(tree: RepoTree, index: ConfigIndex, alias: string)
         if (imports !== undefined && (typeof imports !== 'object' || imports === null || Object.keys(imports).some((k) => aliasPrefix(k) === alias || k.startsWith(`${alias}/`)))) return true;
         const pkgName = own(pkg, 'name');
         if (typeof pkgName === 'string' && (pkgName === alias || pkgName.startsWith(`${alias}/`))) return true;
-        // A dependency in that scope, or a plugin that adds aliases.
-        if (scoped.test(r.text)) return true;
+        // A dependency in that scope, a plugin that adds aliases, or a mapping such as a Jest
+        // `moduleNameMapper` key in the manifest.
+        if (scoped.test(r.text) || quoted.test(r.text)) return true;
       }
     }
     return false;
@@ -1628,6 +1652,34 @@ function documentedNames(raw: string): Map<string, number> {
   return out;
 }
 
+/** Every file and directory the repository walk lists (it leaves out dependency, VCS and output trees). */
+function fullListing(tree: RepoTree): { complete: boolean; entries: string[] } {
+  return memo(tree, 'full-listing', () => {
+    const found = walk(tree, ['**/*'], false);
+    return { complete: found.complete, entries: found.entries.map((e) => e.replace(/\\/g, '/')).sort() };
+  });
+}
+
+/**
+ * Directories the repository walk never enters that can hold the project's own files: `bin/`
+ * scripts, a `build/` or `out/` of sources, `vendor/`, a Unity `Library/`. A name or an alias proven
+ * absent everywhere else may live there, so a check that needs "absent everywhere" says nothing.
+ */
+const MAY_HOLD_SOURCE_DIRS = new Set(['build', 'out', 'bin', 'obj', 'target', 'Library', 'Temp', 'Logs', 'vendor', 'worktrees', '.worktrees']);
+
+function unsearchedSourceDirs(tree: RepoTree): boolean {
+  return memo(tree, 'unsearched-source-dirs', () => {
+    const all = fullListing(tree);
+    if (!all.complete || all.entries.length > MAX_ENV_SEARCH_FILES) return true;
+    for (const dir of ['.', ...all.entries]) {
+      const listing = tree.entries(dir === '.' ? tree.root : path.join(tree.root, ...dir.split('/')));
+      if (typeof listing === 'string') continue;
+      for (const [entryName, entry] of listing) if (MAY_HOLD_SOURCE_DIRS.has(entryName) && entry.isDirectory()) return true;
+    }
+    return false;
+  });
+}
+
 /**
  * Whether `name` appears in any file of the repository other than the instruction files: a bounded
  * read of every file. `unknown` past the bound, when a file or directory could not be read, or once
@@ -1637,11 +1689,8 @@ function appearsInRepo(tree: RepoTree, name: string, skip: ReadonlySet<string>):
   return memo(tree, `env-appears:${name}`, (): boolean | 'unknown' => {
     const searched = memo(tree, 'env-searched', () => ({ count: 0 }));
     if (++searched.count > MAX_ENV_NAMES_SEARCHED) return 'unknown';
-    const all = memo(tree, 'env-listing', () => {
-      const found = walk(tree, ['**/*'], true);
-      return { complete: found.complete, entries: found.entries.map((e) => e.replace(/\\/g, '/')).sort() };
-    });
-    if (!all.complete || all.entries.length > MAX_ENV_SEARCH_FILES) return 'unknown';
+    const all = fullListing(tree);
+    if (!all.complete || all.entries.length > MAX_ENV_SEARCH_FILES || unsearchedSourceDirs(tree)) return 'unknown';
     let bytes = 0;
     for (const rel of all.entries) {
       if (skip.has(rel)) continue;
@@ -1748,7 +1797,9 @@ export function detectConfigMismatch(context: RepoContext): PromptCiIssue[] {
     const statements = statementsOf(tree, file);
     if (statements.length === 0) continue;
     for (const setting of CONFIG_MISMATCH_SETTINGS) {
-      const candidates = statements.filter((st) => (setting === 'coverage' || !st.gateCondition) && PREFILTER[setting].test(st.text));
+      const candidates = statements.filter(
+        (st) => (setting === 'coverage' || !st.gateCondition) && (setting === 'env-var' || !st.timed) && PREFILTER[setting].test(st.text),
+      );
       if (candidates.length === 0) continue;
       index ??= configIndex(tree);
       const hits: Hit[] = [];
