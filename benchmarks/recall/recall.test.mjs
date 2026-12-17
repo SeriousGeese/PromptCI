@@ -162,37 +162,54 @@ describe('recall benchmark helpers', () => {
   });
 
   it('splits catch prefixes by whether the registry has a check for them', () => {
-    const fake = { RULE_REGISTRY: [{ id: 'cmd-validity' }, { id: 'manifest-missing-script' }, { id: 'instruction-hidden-text-hidden-unicode' }] };
-    expect(prefixRegistry(fake, ['cmd-validity-', 'manifest-missing-script', 'instruction-hidden-text-', 'missing-import-', 'cmd-'])).toEqual({
+    const fake = {
+      RULE_REGISTRY: [
+        { id: 'cmd-validity' },
+        { id: 'manifest-missing-script' },
+        { id: 'instruction-hidden-text-hidden-unicode' },
+        { id: 'dead-ref', optIn: true },
+      ],
+    };
+    expect(prefixRegistry(fake, ['cmd-validity-', 'manifest-missing-script', 'instruction-hidden-text-', 'dead-ref-', 'missing-import-', 'cmd-'])).toEqual({
       registered: ['cmd-validity-', 'manifest-missing-script', 'instruction-hidden-text-', 'cmd-'],
+      optIn: ['dead-ref-'],
       unregistered: ['missing-import-'],
     });
-    // Every prefix the real registry lacks is reported, so a guessed id is visible.
-    const real = prefixRegistry(api, ['cmd-validity-', 'no-such-check-ever-']);
-    expect(real).toEqual({ registered: ['cmd-validity-'], unregistered: ['no-such-check-ever-'] });
+    // Against the real registry: a default-on check, an opt-in one, and a guess.
+    expect(prefixRegistry(api, ['cmd-validity-', 'dead-ref-', 'no-such-check-ever-'])).toEqual({
+      registered: ['cmd-validity-'],
+      optIn: ['dead-ref-'],
+      unregistered: ['no-such-check-ever-'],
+    });
   });
 
-  it('only counts a finding on the case file when catch.file is set', () => {
+  it('only counts a seeded finding on the case file when catch.file is set', () => {
     const issues = [{ id: 'x-1', filePaths: ['/tmp/r/seeded/repo/other.md'] }, { id: 'x-2', locations: [{ filePath: '/tmp/r/seeded/repo/.mcp.json' }] }];
     const c = { catch: { prefixes: ['x-'] } };
     expect(matchingFindings(c, issues).map((f) => f.id)).toEqual(['x-1', 'x-2']);
     expect(matchingFindings({ catch: { ...c.catch, file: '.mcp.json' } }, issues).map((f) => f.id)).toEqual(['x-2']);
     expect(matchingFindings({ catch: { ...c.catch, file: 'CLAUDE.md' } }, issues)).toEqual([]);
+    // The twin is checked on every file: a catch-prefix finding anywhere is a false alarm.
+    expect(matchingFindings({ catch: { ...c.catch, file: 'CLAUDE.md' } }, issues, { anyFile: true }).map((f) => f.id)).toEqual(['x-1', 'x-2']);
+    const base = { area: 'mcp', defect: 'd', source: { url: 'https://example.com' }, expect: 'known-miss', files: { 'a.md': 'a' }, twin: { 'a.md': 'b' } };
+    expect(() => validateCase('mcp/x', { ...base, catch: { prefixes: ['x-'], file: 'b.md' } })).toThrow(/one of the seeded files/);
   });
 
-  it('reports the CLI-visible count and splits misses by whether a check exists', () => {
-    const row = (over) => ({ area: 'mcp', twin: [], seeded: [], optInOnly: [], twinExpect: 'clean', checkExists: true, unregisteredPrefixes: [], ...over });
+  it('reports the CLI-visible count and splits misses by the check that covers them', () => {
+    const row = (over) => ({ area: 'mcp', twin: [], seeded: [], optInOnly: [], twinExpect: 'clean', check: 'default', unregisteredPrefixes: [], ...over });
     const results = [
       row({ id: 'mcp/a', outcome: 'scored', expect: 'caught', seeded: [{ id: 'x-1' }] }),
       row({ id: 'mcp/b', outcome: 'hint', expect: 'caught', seeded: [{ id: 'x-2' }], cliHidden: true }),
       row({ id: 'mcp/c', outcome: 'missed', expect: 'known-miss', defect: 'exists' }),
-      row({ id: 'mcp/d', outcome: 'missed', expect: 'known-miss', defect: 'none', checkExists: false, unregisteredPrefixes: ['guess-'] }),
+      row({ id: 'mcp/d', outcome: 'missed', expect: 'known-miss', defect: 'none', check: 'none', unregisteredPrefixes: ['guess-'] }),
+      row({ id: 'mcp/e', outcome: 'opt-in', expect: 'known-miss', defect: 'opt', check: 'opt-in', optInOnly: [{ id: 'dead-ref-1' }] }),
     ];
-    expect(summarize(results).overall).toMatchObject({ caught: 2, cliShown: 1, missed: 2, missedCheckExists: 1, missedNoCheck: 1 });
+    expect(summarize(results).overall).toMatchObject({ caught: 2, cliShown: 1, missed: 3, missedCheckExists: 1, missedOptInCheck: 1, missedNoCheck: 1, optIn: 1 });
     const md = renderMarkdown({ core: 'test', results });
-    expect(md).toContain('the CLI shows 1 of 4 (25%)');
-    expect(md).toContain('| mcp | 4 | 2 (50%) | 1 (25%) |');
-    expect(md).toMatch(/## Missed: a check exists but missed it\n\n- `mcp\/c`/);
+    expect(md).toContain('the CLI shows 1 of 5 (20%)');
+    expect(md).toContain('| mcp | 5 | 2 (40%) | 1 (20%) |');
+    expect(md).toMatch(/## Missed: a default check exists but missed it\n\n- `mcp\/c`/);
+    expect(md).toMatch(/## Missed: only an opt-in check covers it\n\n- `mcp\/e`/);
     expect(md).toMatch(/## Missed: no such check yet\n\n- `mcp\/d`/);
     expect(md).toContain('- `guess-`: `mcp/d`');
   });

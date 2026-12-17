@@ -52,10 +52,13 @@ the precision benchmark does, so cross-reference hints count. The CLI sets those
 would not print ("CLI hides"), and gives the CLI-visible count next to the caught count, in the
 headline and per area.
 
-Misses are split in two by comparing each case's catch prefixes with the core's `RULE_REGISTRY`:
+Misses are split in three by comparing each case's catch prefixes with the core's `RULE_REGISTRY`
+(a prefix matches an entry when it is that id, or the start of it):
 
-- **A check exists but missed it**: at least one prefix names a registered check (its id, or the
-  start of one). The scanner looks at this kind of problem and did not see this instance.
+- **A default check exists but missed it**: a prefix matches a check that is on by default. The
+  scanner looks at this kind of problem and did not see this instance.
+- **Only an opt-in check covers it**: the prefixes match only opt-in checks, which a default scan
+  does not run. The opt-in scan in step 2 says whether turning them on would catch it.
 - **No such check yet**: no prefix matches a registered check. The prefix is a guess at the id a
   future check would use.
 
@@ -94,8 +97,9 @@ A case is one JSON file, `cases/<area>/<name>.json`. The area is the directory, 
 - **`catch.prefixes`** are finding-id prefixes that count as a catch, taken from the
   [detector catalog](../../Docs/detector-catalog.md). A defect no check covers yet gets the prefix
   the check would plausibly use (`ai-config-<surface>-<problem>-`); rename it when the check lands.
-  An optional `catch.file`, one of the seeded files, keeps only findings that point at that file;
-  set it on a caught case so a finding about something else in the case cannot count.
+  An optional `catch.file`, one of the seeded files, keeps only seeded findings that point at that
+  file; set it on a caught case so a finding about something else in the case cannot count. The
+  twin is checked on every file regardless.
 - **`files`** maps a relative path to its content; **`twin`** lists only what the fix changes (a path
   set to `null` is deleted). The twin must differ from the seeded files only by the fix.
 - Content is a string. Do not commit credential-shaped strings or invisible characters: write

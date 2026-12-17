@@ -178,32 +178,43 @@ export function allOptInChecks(api) {
 }
 
 /**
- * Splits catch prefixes by whether this core has a check that could emit them: a prefix is
- * registered when, without its trailing `-` or `:`, it is a RULE_REGISTRY id or the start of
- * one. A prefix guessed for a check that does not exist yet is unregistered; if that check
+ * Splits catch prefixes by the check that could emit them. A prefix matches a RULE_REGISTRY
+ * entry when, without its trailing `-` or `:`, it is that id, or it starts that id. It is
+ * `registered` when a default-on check matches, `optIn` when only opt-in checks match, and
+ * `unregistered` when none does: a guess at a check that does not exist yet. If that check
  * later ships under another id, the case must be renamed or it stays a known miss.
  */
 export function prefixRegistry(api, prefixes) {
-  const ids = api.RULE_REGISTRY.map((rule) => rule.id);
-  const registered = [];
-  const unregistered = [];
+  const out = { registered: [], optIn: [], unregistered: [] };
   for (const prefix of prefixes) {
     const id = prefix.replace(/[-:]$/, '');
-    (ids.some((r) => r === id || r.startsWith(prefix)) ? registered : unregistered).push(prefix);
+    const rules = api.RULE_REGISTRY.filter((rule) => rule.id === id || rule.id.startsWith(prefix));
+    if (rules.some((rule) => rule.optIn !== true)) out.registered.push(prefix);
+    else if (rules.length) out.optIn.push(prefix);
+    else out.unregistered.push(prefix);
   }
-  return { registered, unregistered };
+  return out;
+}
+
+/** How a missed case stands against the registry: a default-on check, only an opt-in one, or none. */
+function checkStatus({ registered, optIn }) {
+  if (registered.length) return 'default';
+  return optIn.length ? 'opt-in' : 'none';
 }
 
 function norm(p) {
   return String(p).split(path.sep).join('/').replace(/^\.\//, '');
 }
 
-/** The findings of `report` that count as this case's catch. */
-export function matchingFindings(c, issues) {
+/**
+ * The findings that count as this case's catch. `anyFile` drops the `catch.file` filter: the
+ * twin is checked that way, so a catch-prefix finding on any file of the twin is a false alarm.
+ */
+export function matchingFindings(c, issues, { anyFile = false } = {}) {
   return issues
     .filter((issue) => c.catch.prefixes.some((prefix) => issue.id.startsWith(prefix)))
     .filter((issue) => {
-      if (!c.catch.file) return true;
+      if (anyFile || !c.catch.file) return true;
       const files = [...(issue.filePaths ?? []), ...(issue.locations ?? []).map((l) => l.filePath)].map(norm);
       return files.some((f) => f === c.catch.file || f.endsWith(`/${c.catch.file}`));
     })
@@ -218,7 +229,7 @@ export async function evaluateCase(api, c, root, { optIn = true } = {}) {
   const seededDir = materialize(c, 'seeded', root);
   const twinDir = materialize(c, 'twin', root);
   const seeded = matchingFindings(c, (await api.scan({ repoPath: seededDir })).issues);
-  const twin = matchingFindings(c, (await api.scan({ repoPath: twinDir })).issues);
+  const twin = matchingFindings(c, (await api.scan({ repoPath: twinDir })).issues, { anyFile: true });
   let optInOnly = [];
   if (optIn && !seeded.length) {
     const withOptIn = matchingFindings(c, (await api.scan({ repoPath: seededDir, checks: allOptInChecks(api) })).issues);
@@ -231,7 +242,7 @@ export async function evaluateCase(api, c, root, { optIn = true } = {}) {
     cliHidden = !matchingFindings(c, (await api.scan({ repoPath: seededDir, hideCrossReferenceHints: true })).issues).length;
   }
   const counted = c.recall !== false;
-  const { registered, unregistered } = prefixRegistry(api, c.catch.prefixes);
+  const registry = prefixRegistry(api, c.catch.prefixes);
   return {
     id: c.id,
     area: c.area,
@@ -244,8 +255,8 @@ export async function evaluateCase(api, c, root, { optIn = true } = {}) {
     twin,
     outcome,
     cliHidden,
-    checkExists: registered.length > 0,
-    unregisteredPrefixes: unregistered,
+    check: checkStatus(registry),
+    unregisteredPrefixes: registry.unregistered,
   };
 }
 
@@ -309,14 +320,26 @@ function pct(n, d) {
 }
 
 function tallyOf(results) {
-  const t = { cases: results.length, caught: 0, cliShown: 0, scored: 0, hint: 0, optIn: 0, missed: 0, missedCheckExists: 0, missedNoCheck: 0 };
+  const t = {
+    cases: results.length,
+    caught: 0,
+    cliShown: 0,
+    scored: 0,
+    hint: 0,
+    optIn: 0,
+    missed: 0,
+    missedCheckExists: 0,
+    missedOptInCheck: 0,
+    missedNoCheck: 0,
+  };
   for (const r of results) {
     if (r.outcome === 'scored') t.scored++;
     else if (r.outcome === 'hint') t.hint++;
     else {
       t.missed++;
       if (r.outcome === 'opt-in') t.optIn++;
-      if (r.checkExists) t.missedCheckExists++;
+      if (r.check === 'default') t.missedCheckExists++;
+      else if (r.check === 'opt-in') t.missedOptInCheck++;
       else t.missedNoCheck++;
     }
     if (isCaught(r) && !r.cliHidden) t.cliShown++;
@@ -350,8 +373,9 @@ export function renderMarkdown({ core, results: all }) {
     `**Caught ${overall.caught} of ${overall.cases} (${pct(overall.caught, overall.cases)}); ` +
       `the CLI shows ${overall.cliShown} of ${overall.cases} (${pct(overall.cliShown, overall.cases)})**: ` +
       `${overall.scored} scored, ${overall.hint} as hints only. ` +
-      `Missed: ${overall.missed} (${overall.missedCheckExists} where a check exists but missed it, ` +
-      `${overall.missedNoCheck} with no such check yet), of which ${overall.optIn} an opt-in check would catch.` +
+      `Missed: ${overall.missed} (${overall.missedCheckExists} where a default check exists but missed it, ` +
+      `${overall.missedOptInCheck} that only an opt-in check covers, ${overall.missedNoCheck} with no such check yet); ` +
+      `an opt-in check would catch ${overall.optIn} of them.` +
       (uncounted ? ` ${uncounted} case(s) test a check's own claim and are not counted.` : ''),
     '',
   );
@@ -363,13 +387,13 @@ export function renderMarkdown({ core, results: all }) {
     );
   }
   lines.push(
-    '| Area | Cases | Caught | CLI shows | Scored | Hint | Missed | Missed, check exists | Missed, no check yet | Opt-in would catch |',
-    '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
+    '| Area | Cases | Caught | CLI shows | Scored | Hint | Missed | Missed, default check exists | Missed, opt-in check only | Missed, no check yet | Opt-in would catch |',
+    '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
   );
   for (const [area, t] of Object.entries(areas)) {
     lines.push(
       `| ${area} | ${t.cases} | ${t.caught} (${pct(t.caught, t.cases)}) | ${t.cliShown} (${pct(t.cliShown, t.cases)}) | ` +
-        `${t.scored} | ${t.hint} | ${t.missed} | ${t.missedCheckExists} | ${t.missedNoCheck} | ${t.optIn} |`,
+        `${t.scored} | ${t.hint} | ${t.missed} | ${t.missedCheckExists} | ${t.missedOptInCheck} | ${t.missedNoCheck} | ${t.optIn} |`,
     );
   }
   lines.push('');
@@ -381,8 +405,10 @@ export function renderMarkdown({ core, results: all }) {
   };
   section('Caught', results.filter(isCaught), (r) => `- \`${r.id}\` (${r.outcome}${r.cliHidden ? ', CLI hides' : ''}): ${r.seeded.map((f) => f.id).join(', ')}`);
   section('Caught only by an opt-in check (not counted)', results.filter((r) => r.outcome === 'opt-in'), (r) => `- \`${r.id}\`: ${r.optInOnly.map((f) => f.id).join(', ')}`);
-  section('Missed: a check exists but missed it', results.filter((r) => !isCaught(r) && r.checkExists), (r) => `- \`${r.id}\`: ${r.defect}`);
-  section('Missed: no such check yet', results.filter((r) => !isCaught(r) && !r.checkExists), (r) => `- \`${r.id}\`: ${r.defect}`);
+  const missed = (check) => results.filter((r) => !isCaught(r) && (r.check ?? 'none') === check);
+  section('Missed: a default check exists but missed it', missed('default'), (r) => `- \`${r.id}\`: ${r.defect}`);
+  section('Missed: only an opt-in check covers it', missed('opt-in'), (r) => `- \`${r.id}\`: ${r.defect}`);
+  section('Missed: no such check yet', missed('none'), (r) => `- \`${r.id}\`: ${r.defect}`);
   const guessed = [...new Set(all.flatMap((r) => r.unregisteredPrefixes ?? []))].sort();
   section('Catch prefixes that match no registry entry', guessed, (p) => {
     const ids = all.filter((r) => (r.unregisteredPrefixes ?? []).includes(p)).map((r) => `\`${r.id}\``);

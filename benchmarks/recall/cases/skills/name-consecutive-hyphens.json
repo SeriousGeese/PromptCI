@@ -1,6 +1,6 @@
 {
   "area": "skills",
-  "defect": "A skill is named `pdf--tools`. Per the Agent Skills specification, a name must not contain consecutive hyphens. Claude Code's skills page states no such rule for `name`.",
+  "defect": "A skill is named `pdf--tools`. Per the Agent Skills specification, a name must not contain consecutive hyphens. Claude Code's skills page has no lowercase or hyphen rule for `name`, only a list of characters it refuses.",
   "source": {
     "url": "https://agentskills.io/specification",
     "quote": "Must not contain consecutive hyphens (`--`)"
