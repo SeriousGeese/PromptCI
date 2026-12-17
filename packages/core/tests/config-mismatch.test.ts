@@ -452,6 +452,8 @@ describe('config-mismatch: review cases (#610)', () => {
     'Coverage must be at least 90%.',
     'Line coverage must be at least 90%.',
     'CI fails if test coverage drops below 90%.',
+    'Keep line coverage above 90%; the gate fails below it.',
+    'Keep line coverage at or above 90%; CI fails below that.',
   ])('reports "%s" against a line gate of 80%%', async (rule) => {
     expect(await settings({ ...jestGate, 'AGENTS.md': doc(rule) })).toEqual(['coverage']);
   });

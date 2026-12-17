@@ -1175,7 +1175,7 @@ const COVERAGE_SHAPES: RegExp[] = [
   shape(String.raw`(?:the\s+)?(?:minimum\s+)?${COV}(?:\s+(?:threshold|gate|minimum))?(?:\s+is|:)\s+(?:at\s+least\s+)?${PCT}`, false),
   shape(String.raw`(?:ci|the\s+build|the\s+test\s+run|tests?|jest|vitest)\s+(?:fails?|errors?)\s+(?:if|when)\s+${COV}\s+(?:drops|falls|is)\s+(?:below|under)\s+${PCT}`, false),
   shape(String.raw`(?:ci|the\s+build|the\s+test\s+run)\s+(?:enforces|requires)\s+(?:at\s+least\s+)?${PCT}\s+${COV}`, false),
-  shape(String.raw`keep\s+${COV}\s+(?:at\s+or\s+above|above|at\s+least|over)\s+${PCT}(?:;?\s+the\s+(?:gate|build|ci)\s+fails\s+below\s+it)?`, false),
+  shape(String.raw`keep\s+${COV}\s+(?:at\s+or\s+above|above|at\s+least|over)\s+${PCT}(?:[;,]?\s+(?:the\s+)?(?:gate|build|ci)\s+fails\s+below\s+(?:it|that))?`, false),
   shape(String.raw`maintain\s+(?:at\s+least\s+)?${PCT}\s+${COV}`, false),
   shape(String.raw`(?:at\s+least\s+)?${PCT}\s+${COV}\s+is\s+(?:required|enforced)`, false),
 ];

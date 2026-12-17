@@ -14,6 +14,48 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+Five scanner-accuracy changes (#606, #607, #608, #609, #610): two new checks, seven checks that no
+longer cost points, and a benchmark for what the scanner misses. Health scores can rise where one of
+the seven fired. No supported export of `@promptci/core` was removed.
+
+- **New check `missing-import` (#609).** On by default, warning, unscored hint. It reports an
+  `@path` import in CLAUDE.md or GEMINI.md, or in a file one imports (to the documented depth),
+  whose target does not exist; a target that exists only with other letter case is named. Package
+  names, handles, e-mail addresses, home and absolute paths, gitignored and `*.local.md` files,
+  paths inside a package, text in code, and source or config paths inside a sentence are not read as
+  imports. With the opt-in `dead-ref` check on, an import it reports keeps its `dead-ref` finding, so
+  one missing import is one finding. A repository with an existing baseline can see new findings
+  under `--fail-on-new warning`.
+
+- **New checks `config-mismatch-*` (#610).** Unscored cross-reference hints for an instruction that
+  states a setting the repository's own config sets differently: `indent` (Prettier, EditorConfig),
+  `quotes` and `semicolons` (Prettier), `dev-port` (the `--port` of a `vite` or `next dev` script),
+  `coverage` (Jest, Vitest, coverage.py) and `import-alias` (an alias no tsconfig, bundler config or
+  `imports` map defines). A sentence counts only when it plainly states the setting, and a style rule
+  only where the files it covers are JavaScript or TypeScript. The CLI lists them with
+  `--cross-reference-hints`. They are warnings, so they too can be new against a baseline.
+
+- **Six checks that never had a right finding are now unscored hints (#607):** `within-section-dup`,
+  `destructive-command`, `security-pack-unignored-dirs`, `security-pack-inspect-reports-first`,
+  `nextjs-missing-app-router-guidance` and `skill-supply-chain-remote-eval`. Ids, severities and
+  fixes are unchanged, and `--fail-on` still fails on a high `remote-eval` finding. Four of them also
+  misread less: code inside a fence, and paragraphs labelled Incorrect/Correct or Option A/B, are not
+  repeated prose; a passive or perfect "read", or "read access", is not an instruction to read reports
+  first; a `build/` that holds only packaging resources is not generated output; and "RSC",
+  `"use client"` and skill guidance count as App Router guidance.
+
+- **`missing-context` no longer reads "Do not hardcode API keys" as a credential section (#608).** A
+  credential counts only when a sentence documents one: how it is obtained, where it is stored, or
+  which one a task needs. Prohibitions, examples, headings, table cells and code are ignored. The
+  finding names the file and line, is now an unscored hint, and keeps its id, so existing ignores
+  still apply.
+
+- **`pnpm bench:recall` measures what the scanner misses (#606).** 64 repositories with one seeded
+  defect each, over 14 areas. 0.5.7 caught 26 (41%) and the CLI showed 17 (27%); this version catches
+  34 (53%) and shows 20 (31%). `--update` refreshes the expectations and refuses a regression without
+  `--accept-regressions`. The cases are written by hand, so the rate says which kinds of defect have a
+  check, not how often the scanner is right or wrong on real repositories.
+
 ## 0.5.7
 
 Fixes from the fresh6 holdout and the train-set re-runs (#598, #601, #602, #603, #604). The
