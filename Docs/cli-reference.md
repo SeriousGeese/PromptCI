@@ -1334,6 +1334,24 @@ may reference outdated content"). On repositories they were not tuned on, they w
 repositories it was not tuned on. Their findings stay at `warning` or below, so `--fail-on high`
 does not fail on them; `--fail-on warning` and `--fail-on-new warning` still do.
 
+Six more checks are hints because no finding of theirs was right on any labelled set (#607). They
+are still reported, with the same ids, severities, fix edits and `autoApplySafe`; only the health
+score no longer counts them:
+
+| Check | What it reports |
+|---|---|
+| `within-section-dup` | One section restates the same point in several paragraphs |
+| `destructive-command` | A destructive command is documented without a safeguard (before this, only the ones in command or prompt files were unscored) |
+| `security-pack-unignored-dirs` | Build, output or coverage directories are not ignored. Its id and evidence lines are unchanged, because the hosted fix recipe reads them |
+| `security-pack-inspect-reports-first` | An instruction that prioritizes generated reports over source docs |
+| `nextjs-missing-app-router-guidance` | Next.js App Router in use with no guidance for it |
+| `skill-supply-chain-remote-eval` | A skill may evaluate code fetched at run time |
+
+The two security checks keep their severity: `--fail-on` and `--fail-on-new` read the severity of a
+finding, not its score, so an unscored `skill-supply-chain-remote-eval` finding at `high` still
+fails `--fail-on high`, as it did when it was scored. Only the health score changed. A check goes
+back to scored once one of its findings is right on a labelled set.
+
 Checks that compare what the instructions say with the repository are hints too, and `scan` sets
 them aside by default: see [Cross-reference hints](#cross-reference-hints).
 

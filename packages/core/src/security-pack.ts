@@ -366,11 +366,19 @@ function contentsOf(tree: Tree, dir: string): { files: number; dotfiles: number;
  * bundler emits `.js` and `.d.ts`, and setuptools copies `.py` into `build/lib`.
  */
 const COMPILED_SOURCE_RE = /\.(?:rs|go|c|h|cc|cpp|cxx|hpp|hh|java|kt|kts|scala|swift|zig|cs|fs|m|mm)$/i;
+/**
+ * #607: application packaging resources a person writes and a packager reads, which no build
+ * writes back into the directory it reads them from: macOS property lists and entitlements, icons
+ * and installer scripts (electron-builder's `build/` holds exactly these). Counted with
+ * {@link COMPILED_SOURCE_RE}: a directory of those kinds only is hand-written.
+ */
+const PACKAGING_RESOURCE_RE = /\.(?:plist|entitlements|icns|ico|nsh|nsi|desktop)$/i;
 
 /**
  * #560: true when the directory holds files and every one of them, at any
- * depth, is compiled-language source ({@link COMPILED_SOURCE_RE}): a `build/`
- * of Rust modules beside `build.rs`, not generated output. Build output that
+ * depth, is compiled-language source ({@link COMPILED_SOURCE_RE}) or, #607, a
+ * packaging resource ({@link PACKAGING_RESOURCE_RE}): a `build/` of Rust
+ * modules beside `build.rs`, not generated output. Build output that
  * carries generated source carries other files too (objects, classes,
  * manifests, caches), and one such file keeps the directory reported.
  * Placeholders (`.gitkeep`) are not counted. A directory that cannot be listed,
@@ -389,7 +397,7 @@ function holdsOnlyCompiledSource(tree: Tree, dir: string): boolean {
         continue;
       }
       if (PLACEHOLDER_NAMES.has(entry.name)) continue;
-      if (++seen > BIN_WALK_MAX_FILES || !COMPILED_SOURCE_RE.test(entry.name)) return false;
+      if (++seen > BIN_WALK_MAX_FILES || !(COMPILED_SOURCE_RE.test(entry.name) || PACKAGING_RESOURCE_RE.test(entry.name))) return false;
     }
     return true;
   };
@@ -683,6 +691,37 @@ export const READ_REPORTS_FIRST_PARTS = [
 export const INSPECT_REPORTS_FIRST_RE = /inspect\s+.*report.*\s+before\s+.*\b(source|docs|code)/i;
 export const INSPECT_REPORTS_FIRST_PARTS = [/inspect\s+/i, /report/i, { afterSpace: /before\s+/i }, /\b(source|docs|code)/i] as const;
 
+/** #607: the longest sentence the read-reports-first instruction is looked for in; a longer run is prose about a design, not one instruction. */
+const REPORTS_FIRST_SENTENCE_MAX_CHARS = 300;
+/** Where a sentence ends: terminal punctuation or `;` before a space, a table cell border, or a line break. */
+const SENTENCE_BREAK_RE = /(?<=[.!?;])[ \t]+|[|\n\r\u2028\u2029]+/;
+/**
+ * What may stand before the verb of an instruction in its sentence: nothing but markup, or an adverb,
+ * modal or "you" ("Always read", "You should read", "Please read"), or a lead-in clause that ends at a
+ * comma, colon or bracket ("Before you start, read"). "The gate is read from" has a subject before the
+ * verb, so it is a description of where a value is read, not an instruction.
+ */
+const IMPERATIVE_LEAD_RE =
+  /^(?:[^\p{L}\p{N}]*|.*[,:(\u2014][\s*_"']*)(?:(?:always|first|please|then|and|also|you|we|must|should|need\s+to|needs\s+to|have\s+to|to|do|make\s+sure\s+to|be\s+sure\s+to|remember\s+to|agents?|claude)\s+)*$/iu;
+
+/**
+ * The sentence of `content` that tells the agent to read or inspect generated reports before the
+ * source, or undefined. Each pattern is a linear matcher over one sentence at a time (so a long
+ * paragraph is judged clause by clause), and the match must start where an instruction starts.
+ */
+function reportsFirstSentence(content: string, find: LocatingMatcher): string | undefined {
+  for (const sentence of content.split(SENTENCE_BREAK_RE)) {
+    if (sentence.length > REPORTS_FIRST_SENTENCE_MAX_CHARS) continue;
+    for (let from = 0, tries = 0; from < sentence.length && tries++ < 8; ) {
+      const at = find.firstIndex(sentence.slice(from));
+      if (at < 0) break;
+      if (IMPERATIVE_LEAD_RE.test(sentence.slice(0, from + at))) return sentence;
+      from += at + 1;
+    }
+  }
+  return undefined;
+}
+
 export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
   const { files, repoRoot } = context;
   if (files.length === 0) return [];
@@ -840,7 +879,8 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
           issues.push({
             id: destructiveCommandIssueId(fileIdPath(file), cmd.name),
             severity: onDemand ? 'info' : 'warning',
-            ...(onDemand ? { tags: [UNSCORED_TAG] } : {}),
+            // #607: no labelled finding of this check was ever right (a command or prompt file already was a hint).
+            tags: [UNSCORED_TAG],
             category: 'security',
             title: `Destructive command "${cmd.name}" without safety language`,
             summary:
@@ -1045,6 +1085,8 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
       // #212: and not when a reported directory holds tracked files: the recipe is then not the complete fix.
       autoApplySafe: tree.inventory?.complete !== false && trackedCounts.size === 0 && unverifiedEcosystemDirs.size === 0,
       confidence: 0.8,
+      // #607: no labelled finding of this check was ever right, so it is a hint until one is.
+      tags: [UNSCORED_TAG],
     });
   }
 
@@ -1097,7 +1139,7 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
     // matched instruction text instead of the regex source.
     // pcic-1ik0.25: each regex is searched by its linear matcher (`find`); the regex itself only runs
     // where that found a match, to quote it.
-    const inspectBeforePatterns: Array<{ re: RegExp; find: LocatingMatcher; label: string }> = [
+    const inspectBeforePatterns: Array<{ re: RegExp; find: LocatingMatcher; label: string; instruction?: true }> = [
       { re: /read\s+.*\.promptci\s+before/i, find: inOrderOnOneLine(/read\s+/i, /\.promptci\s+before/i), label: 'Instruction to read .promptci reports first' },
       { re: /inspect\s+.*\.promptci\s+before/i, find: inOrderOnOneLine(/inspect\s+/i, /\.promptci\s+before/i), label: 'Instruction to inspect .promptci reports first' },
       { re: /check\s+.*\.promptci\s+before/i, find: inOrderOnOneLine(/check\s+/i, /\.promptci\s+before/i), label: 'Instruction to check .promptci reports first' },
@@ -1107,16 +1149,20 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
         re: READ_REPORTS_FIRST_RE,
         find: inOrderOnOneLine(...READ_REPORTS_FIRST_PARTS),
         label: 'Instruction to read generated reports before source',
+        instruction: true,
       },
       {
         re: INSPECT_REPORTS_FIRST_RE,
         find: inOrderOnOneLine(...INSPECT_REPORTS_FIRST_PARTS),
         label: 'Instruction to inspect generated reports before source',
+        instruction: true,
       },
     ];
 
     for (const pat of inspectBeforePatterns) {
-      if (pat.find.test(file.content)) {
+      // #607: the two generated-reports patterns must hold in one sentence that starts as an instruction.
+      const quoted = pat.instruction ? reportsFirstSentence(file.content, pat.find) : pat.find.test(file.content) ? file.content : undefined;
+      if (quoted !== undefined) {
         issues.push({
           // SP1 / B3: was a constant id inside this per-file loop — the
           // `break` below only exits the pattern loop, not the file loop, so
@@ -1130,11 +1176,13 @@ export function detectSecurityPack(context: RepoContext): PromptCiIssue[] {
             `generated reports before source files, which can cause circular or outdated guidance ingestion.`,
           filePaths: [file.path],
           locations: [],
-          evidence: [matchEvidence(file.content, pat.re, pat.label, 120, pat.find)],
+          evidence: [matchEvidence(quoted, pat.re, pat.label, 120, pat.find)],
           recommendation:
             'Update the instruction so the agent reads source files and configuration first, and links to generated ' +
             'reports rather than relying on them.',
           confidence: 0.7,
+          // #607: no labelled finding of this check was ever right, so it is a hint until one is.
+          tags: [UNSCORED_TAG],
         });
         break; // one issue per file
       }

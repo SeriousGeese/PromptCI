@@ -18,6 +18,7 @@ import { INSTRUCTION_FILE_TYPES } from './types.js';
 import { snippet } from './evidence.js';
 import { lineStableFingerprints } from './baseline.js';
 import { fileIdPath } from './finding-id.js';
+import { UNSCORED_TAG } from './health-score.js';
 
 /** Persistent, always-loaded instruction files this detector applies to. */
 const TARGET_FILE_TYPES = INSTRUCTION_FILE_TYPES;
@@ -33,7 +34,23 @@ type Paragraph = {
   text: string;
   startLine: number;
   tokens: Set<string>;
+  /** The paragraph opens with a label that sets it against another ("Incorrect:", "Correct (loads once)", "Option B"). */
+  labelled: boolean;
 };
+
+/**
+ * #607: a paragraph that opens by naming what it is a contrast to. Two such paragraphs
+ * are a deliberate pair (a bad and a good example, alternative templates), not a point
+ * restated. The label must be followed by punctuation or a bracket, so a sentence that
+ * merely starts with "Good" or "After" is not one.
+ */
+const CONTRAST_LABEL_RE =
+  /^(?:incorrect|correct|bad|good|wrong|right|before|after|avoid|prefer|option\s+\w{1,12}|alternative(?:\s+\w{1,12})?|variant(?:\s+\w{1,12})?)(?:\s+(?:example|approach|pattern|way|version|output|template))?\s*(?:[:(\u2013\u2014-]|$)/i;
+
+function opensWithContrastLabel(text: string): boolean {
+  const first = text.split('\n', 1)[0] ?? '';
+  return CONTRAST_LABEL_RE.test(first.replace(/^[\s>*_#`-]+/, '').replace(/^\d+[.)]\s+/, ''));
+}
 
 /** Normalise paragraph text for comparison: lowercase, strip markdown, collapse ws. */
 export function normalizeParagraph(text: string): string {
@@ -63,7 +80,9 @@ function jaccard(a: Set<string>, b: Set<string>): number {
  * Split a section into paragraphs (blank-line separated), tracking each
  * paragraph's 1-based number and its start line within the file. Code-fence
  * paragraphs are skipped entirely — a repeated code block is the concern of the
- * duplicate-section detector, not prose dedup.
+ * duplicate-section detector, not prose dedup. #607: that includes the chunks of a
+ * fenced block that a blank line inside the fence cuts off, which carry no fence
+ * marker of their own.
  */
 function splitParagraphs(section: InstructionSection): Paragraph[] {
   const lines = section.text.split('\n');
@@ -71,27 +90,40 @@ function splitParagraphs(section: InstructionSection): Paragraph[] {
   let current: string[] = [];
   let currentStart = section.startLine;
   let paragraphNumber = 0;
+  let fence: string | undefined;
+  let currentIsCode = false;
 
   const flush = () => {
     if (current.length === 0) return;
     paragraphNumber++;
     const text = current.join('\n');
-    if (!text.includes('```') && !text.includes('~~~')) {
+    if (!currentIsCode && !text.includes('```') && !text.includes('~~~')) {
       const norm = normalizeParagraph(text);
       const tokens = tokenize(norm);
       if (norm.length >= MIN_PARAGRAPH_CHARS && tokens.size >= MIN_PARAGRAPH_TOKENS) {
-        paragraphs.push({ number: paragraphNumber, text, startLine: currentStart, tokens });
+        paragraphs.push({ number: paragraphNumber, text, startLine: currentStart, tokens, labelled: opensWithContrastLabel(text) });
       }
     }
     current = [];
+    currentIsCode = false;
   };
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? '';
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (fence === undefined && marker !== undefined) fence = marker;
+    else if (fence !== undefined && marker !== undefined && marker[0] === fence[0] && marker.length >= fence.length) {
+      fence = undefined;
+      currentIsCode = true; // the closing line
+    }
+    const inCode = fence !== undefined;
     if (line.trim() === '') {
+      // A blank line cuts a paragraph even inside a fence; the chunk after it is still code.
       flush();
+      currentIsCode = inCode;
     } else {
       if (current.length === 0) currentStart = section.startLine + i;
+      if (inCode) currentIsCode = true;
       current.push(line);
     }
   }
@@ -130,6 +162,8 @@ export function detectWithinSectionDedup(files: InstructionFile[]): PromptCiIssu
 
       for (let i = 0; i < paragraphs.length; i++) {
         for (let j = i + 1; j < paragraphs.length; j++) {
+          // #607: an Incorrect / Correct pair, or alternative templates, are set against each other on purpose.
+          if (paragraphs[i]!.labelled && paragraphs[j]!.labelled) continue;
           const sim = jaccard(paragraphs[i]!.tokens, paragraphs[j]!.tokens);
           if (sim >= PARAGRAPH_JACCARD_THRESHOLD) {
             pairCount++;
@@ -166,6 +200,8 @@ export function detectWithinSectionDedup(files: InstructionFile[]): PromptCiIssu
           'Merge the near-duplicate paragraphs into one clear statement. If both are ' +
           'intentional (e.g. a summary and a detailed version), make the distinction explicit.',
         confidence: 0.5,
+        // #607: no labelled finding of this check was ever right, so it is a hint until one is.
+        tags: [UNSCORED_TAG],
         ...stableKey('within-section-dup', [fileIdPath(file)], [heading, best.a.text, best.b.text]),
       });
     }

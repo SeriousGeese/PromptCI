@@ -1,6 +1,10 @@
 import type { RepoContext } from '../repo-context.js';
 import type { PromptCiIssue } from '../types.js';
 import { treeFor } from '../repo-tree.js';
+import { UNSCORED_TAG } from '../health-score.js';
+
+const APP_ROUTER_GUIDANCE_RE =
+  /app router|(?:server|client)(?:\s+(?:and|or|&|\/)\s+(?:server|client))?\s+components?|\brsc\b|["'`]use (?:client|server)["'`]/i;
 
 export function detectNextJs(context: RepoContext): PromptCiIssue[] {
   const issues: PromptCiIssue[] = [];
@@ -23,11 +27,9 @@ export function detectNextJs(context: RepoContext): PromptCiIssue[] {
 
   // Check for missing App Router guidance
   if (hasAppDir) {
-    const hasAppRouterGuidance = files.some(file => 
-      file.content.toLowerCase().includes('app router') || 
-      file.content.toLowerCase().includes('server component') ||
-      file.content.toLowerCase().includes('client component')
-    );
+    // #607: "server and client components", "RSC" and the `"use client"` directive are App Router
+    // guidance too, not only the three spellings the check began with.
+    const hasAppRouterGuidance = files.some(file => APP_ROUTER_GUIDANCE_RE.test(file.content));
 
     if (!hasAppRouterGuidance) {
       issues.push({
@@ -41,6 +43,8 @@ export function detectNextJs(context: RepoContext): PromptCiIssue[] {
         evidence: ['App directory detected, but no "App Router" or "Server/Client Component" mention in instructions.'],
         recommendation: 'Add guidance for Next.js App Router, specifically regarding Server and Client Component usage.',
         confidence: 0.9,
+        // #607: no labelled finding of this check was ever right, so it is a hint until one is.
+        tags: [UNSCORED_TAG],
       });
     }
   }
