@@ -14,6 +14,16 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Per-tool rule copies a generator renders are no longer duplicates (`duplicate`).** A
+  repository that ships its own rule generator (an `init` that writes `templates/rules/x.md` into
+  `.claude/rules/x.md` and `.cursor/rules/x.mdc`) commits the rendered copies too, and each was
+  reported as a duplicate of the others, often at `high`. Copies that no agent loads together are
+  now left alone when a file with the same stem under a `template/` or `templates/` directory of the
+  repository holds at least 80% of each copy's sections (front matter aside). A hand-kept mirror
+  with no template, and copies one agent loads together, are still reported. On the precision
+  train sets this removes 16 of 20 wrong content-duplicate findings and no right one. A hosted scan
+  that has file names but not file contents cannot read the template, so it reports as before.
+
 - **Two noisy hints are off by default.** `per-file-behavior` ("No behavioral guidance in
   CLAUDE.md") was right 2 of 25 times on the precision train sets and 0 of 77 on the holdouts, and
   the heading-prefix hint ("Overlapping section headings in one file") 3 of 19 times. Both are now
