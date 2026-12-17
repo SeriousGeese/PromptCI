@@ -2585,23 +2585,8 @@ function checkExec(doc: SkillDoc, logical: Logical[], commands: Logical[], add: 
   return consumed;
 }
 
-/**
- * #607: a line that is only a comment in the script's language: `#` for shell, Python, Ruby and
- * PowerShell, `//` for JavaScript. A trailing comment after code is not looked for, and
- * a language with no comment syntax known here (`other`) has no comment lines.
- */
-function isWholeLineComment(lang: Lang, line: string): boolean {
-  const t = line.trimStart();
-  // Not `/*`: a minified bundle opens with a banner comment on the line that holds its code.
-  if (lang === 'js') return t.startsWith('//');
-  if (lang === 'sh' || lang === 'py' || lang === 'rb' || lang === 'ps') return t.startsWith('#');
-  return false;
-}
-
 function firstLineMatching(doc: SkillDoc, re: RegExp): { line: number; index: number } | undefined {
   for (const i of doc.active) {
-    // #607: a call named only in a comment is not made (`# curl "$url"` explaining what a helper wraps).
-    if (isWholeLineComment(doc.lang, doc.lines[i]!)) continue;
     const m = findFirst(re, doc.lines[i]!);
     if (m) return { line: i + 1, index: m.index };
   }
@@ -3363,61 +3348,8 @@ function literalOnlyEvals(doc: SkillDoc, evalHits: ReadonlyArray<{ line: number;
   return out;
 }
 
-/**
- * #607: the end of a string literal that opens at `at` (a single or double quote, or a backtick with
- * no `${` in it), on this line, or -1. A backslash escapes the next character.
- */
-function literalEnd(text: string, at: number): number {
-  const quote = text[at];
-  if (quote !== '"' && quote !== "'" && quote !== '`') return -1;
-  for (let j = at + 1; j < text.length; j++) {
-    const c = text[j]!;
-    if (c === '\\') j++;
-    else if (c === quote) return j;
-    else if (quote === '`' && c === '$' && text[j + 1] === '{') return -1;
-  }
-  return -1;
-}
-
-const JS_EVAL_AGAIN_RE = /(?<![.\w$])eval\s{0,5}\(|\bnew\s{1,5}Function\b|\bvm\./;
-const PY_EVAL_AGAIN_RE = /(?<![.\w])(?:exec|eval)\s{0,5}\(/;
-
-/**
- * #607: the lines whose `eval(...)`, `new Function(...)` or Python `exec(...)` / `eval(...)` is
- * handed string literals and nothing else (`new Function("return this")`, `eval('1 + 1')`), so
- * what it runs is the text written in the call. A variable, a concatenation (`"a" + code`), a
- * template with `${}`, a call or any other argument keeps the hit: the text may have been fetched
- * or built elsewhere. Another evaluation later on the same line keeps the line.
- */
-function literalArgumentEvals(doc: SkillDoc, evalHits: ReadonlyArray<{ line: number; index: number }>): Set<number> {
-  const out = new Set<number>();
-  if (doc.lang !== 'js' && doc.lang !== 'py') return out;
-  const head = doc.lang === 'js' ? /^(?:eval|new\s{1,5}Function)\s{0,5}\(/ : /^(?:eval|exec)\s{0,5}\(/;
-  const again = doc.lang === 'js' ? JS_EVAL_AGAIN_RE : PY_EVAL_AGAIN_RE;
-  for (const h of evalHits) {
-    const text = doc.lines[h.line - 1]!;
-    if (text.length > MAX_JOINED_CHARS) continue;
-    const opening = head.exec(text.slice(h.index, h.index + 40));
-    if (!opening) continue;
-    let at = h.index + opening[0].length;
-    let args = 0;
-    for (;;) {
-      while (text[at] === ' ' || text[at] === '\t') at++;
-      const end = literalEnd(text, at);
-      if (end < 0 || ++args > 8) { args = -1; break; }
-      at = end + 1;
-      while (text[at] === ' ' || text[at] === '\t') at++;
-      if (text[at] === ',') { at++; continue; }
-      if (text[at] !== ')') args = -1;
-      break;
-    }
-    // Python takes one literal: a second argument is a namespace, which could hold anything.
-    if (args < 1 || (doc.lang === 'py' && args > 1)) continue;
-    if (again.test(text.slice(at + 1))) continue;
-    out.add(h.line);
-  }
-  return out;
-}
+/** Script languages whose line comments start with `#`. */
+const HASH_COMMENT_LANGS: ReadonlySet<Lang> = new Set<Lang>(['sh', 'py', 'rb', 'ps']);
 
 /** Command or process substitution inside a literal: text the eval would run that the literal does not show. */
 const SH_LITERAL_SUBSTITUTION_RE = /\$\(|\x60|[<>]\(/;
@@ -3589,8 +3521,8 @@ function checkScript(doc: SkillDoc, consumed: Set<number>, add: Add): void {
       continue;
     }
     if (evalHits.length + loadHits.length >= MAX_HITS_PER_RULE_FILE) continue;
-    // A whole-line comment is never run: `# Avoid eval here because values come from curl output.`
-    if (isWholeLineComment(doc.lang, text)) continue;
+    // A whole-line `#` comment is never run: `# Avoid eval here because values come from curl output.`
+    if (HASH_COMMENT_LANGS.has(doc.lang) && text.trimStart().startsWith('#')) continue;
     const ev = evalPatterns.map((re) => findFirst(re, text)).find(Boolean);
     if (ev) { evalHits.push({ line, index: ev.index }); continue; }
     const ld = loadPatterns.map((re) => findFirst(re, text)).find(Boolean);
@@ -3601,11 +3533,6 @@ function checkScript(doc: SkillDoc, consumed: Set<number>, add: Add): void {
   if (doc.lang === 'sh' && evalHits.length > 0) {
     const fixed = fixedLiteralEvals(doc, evalHits);
     for (let k = evalHits.length - 1; k >= 0; k--) if (fixed.has(evalHits[k]!.line)) evalHits.splice(k, 1);
-  }
-  // #607: the same for a JavaScript or Python eval handed string literals only.
-  if ((doc.lang === 'js' || doc.lang === 'py') && evalHits.length > 0) {
-    const literal = literalArgumentEvals(doc, evalHits);
-    for (let k = evalHits.length - 1; k >= 0; k--) if (literal.has(evalHits[k]!.line)) evalHits.splice(k, 1);
   }
 
   if (network && (evalHits.length > 0 || loadHits.length > 0)) {

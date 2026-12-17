@@ -19,6 +19,7 @@ import { snippet } from './evidence.js';
 import { lineStableFingerprints } from './baseline.js';
 import { fileIdPath } from './finding-id.js';
 import { UNSCORED_TAG } from './health-score.js';
+import { scanFencedLines } from './markdown-fences.js';
 
 /** Persistent, always-loaded instruction files this detector applies to. */
 const TARGET_FILE_TYPES = INSTRUCTION_FILE_TYPES;
@@ -34,22 +35,24 @@ type Paragraph = {
   text: string;
   startLine: number;
   tokens: Set<string>;
-  /** The paragraph opens with a label that sets it against another ("Incorrect:", "Correct (loads once)", "Option B"). */
-  labelled: boolean;
+  /** The label the paragraph opens with ("incorrect", "option b"), when it has one. */
+  label: string | undefined;
 };
 
 /**
- * #607: a paragraph that opens by naming what it is a contrast to. Two such paragraphs
- * are a deliberate pair (a bad and a good example, alternative templates), not a point
- * restated. The label must be followed by punctuation or a bracket, so a sentence that
- * merely starts with "Good" or "After" is not one.
+ * #607: a paragraph that opens with a label naming what it is set against ("Incorrect:", "Option B:",
+ * "**Before**"). Two paragraphs with DIFFERENT labels are a deliberate pair (a bad and a good example,
+ * alternative templates), not a point restated; two with the same label (two "Avoid:" paragraphs) are
+ * still a repeat. The label must be the whole opening, ended by a colon or the end of the line, so
+ * "Good-quality code", "Right-click" and "After - we ship" are prose.
  */
 const CONTRAST_LABEL_RE =
-  /^(?:incorrect|correct|bad|good|wrong|right|before|after|avoid|prefer|option\s+\w{1,12}|alternative(?:\s+\w{1,12})?|variant(?:\s+\w{1,12})?)(?:\s+(?:example|approach|pattern|way|version|output|template))?\s*(?:[:(\u2013\u2014-]|$)/i;
+  /^(incorrect|correct|bad|good|wrong|right|before|after|avoid|prefer|option\s+\w{1,12}|alternative(?:\s+\w{1,12})?|variant(?:\s+\w{1,12})?)(?:\s+(?:example|approach|pattern|way|version|output|template))?[*_]*\s*(?::|$)/i;
 
-function opensWithContrastLabel(text: string): boolean {
+function contrastLabel(text: string): string | undefined {
   const first = text.split('\n', 1)[0] ?? '';
-  return CONTRAST_LABEL_RE.test(first.replace(/^[\s>*_#`-]+/, '').replace(/^\d+[.)]\s+/, ''));
+  const m = CONTRAST_LABEL_RE.exec(first.replace(/^[\s>*_#`-]+/, '').replace(/^\d+[.)]\s+/, ''));
+  return m ? m[1]!.toLowerCase().replace(/\s+/g, ' ') : undefined;
 }
 
 /** Normalise paragraph text for comparison: lowercase, strip markdown, collapse ws. */
@@ -85,12 +88,13 @@ function jaccard(a: Set<string>, b: Set<string>): number {
  * marker of their own.
  */
 function splitParagraphs(section: InstructionSection): Paragraph[] {
-  const lines = section.text.split('\n');
+  // The shared scanner decides what is inside a fence, so a blank line in a fenced block, an info
+  // string on a closing line and the rest of CommonMark's rules are read the same way everywhere.
+  const fenced = scanFencedLines(section.text);
   const paragraphs: Paragraph[] = [];
   let current: string[] = [];
   let currentStart = section.startLine;
   let paragraphNumber = 0;
-  let fence: string | undefined;
   let currentIsCode = false;
 
   const flush = () => {
@@ -101,29 +105,22 @@ function splitParagraphs(section: InstructionSection): Paragraph[] {
       const norm = normalizeParagraph(text);
       const tokens = tokenize(norm);
       if (norm.length >= MIN_PARAGRAPH_CHARS && tokens.size >= MIN_PARAGRAPH_TOKENS) {
-        paragraphs.push({ number: paragraphNumber, text, startLine: currentStart, tokens, labelled: opensWithContrastLabel(text) });
+        paragraphs.push({ number: paragraphNumber, text, startLine: currentStart, tokens, label: contrastLabel(text) });
       }
     }
     current = [];
     currentIsCode = false;
   };
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? '';
-    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
-    if (fence === undefined && marker !== undefined) fence = marker;
-    else if (fence !== undefined && marker !== undefined && marker[0] === fence[0] && marker.length >= fence.length) {
-      fence = undefined;
-      currentIsCode = true; // the closing line
-    }
-    const inCode = fence !== undefined;
+  for (let i = 0; i < fenced.length; i++) {
+    const { text: line, inFence } = fenced[i]!;
     if (line.trim() === '') {
       // A blank line cuts a paragraph even inside a fence; the chunk after it is still code.
       flush();
-      currentIsCode = inCode;
+      currentIsCode = inFence;
     } else {
       if (current.length === 0) currentStart = section.startLine + i;
-      if (inCode) currentIsCode = true;
+      if (inFence) currentIsCode = true;
       current.push(line);
     }
   }
@@ -163,7 +160,9 @@ export function detectWithinSectionDedup(files: InstructionFile[]): PromptCiIssu
       for (let i = 0; i < paragraphs.length; i++) {
         for (let j = i + 1; j < paragraphs.length; j++) {
           // #607: an Incorrect / Correct pair, or alternative templates, are set against each other on purpose.
-          if (paragraphs[i]!.labelled && paragraphs[j]!.labelled) continue;
+          const a = paragraphs[i]!.label;
+          const b = paragraphs[j]!.label;
+          if (a !== undefined && b !== undefined && a !== b) continue;
           const sim = jaccard(paragraphs[i]!.tokens, paragraphs[j]!.tokens);
           if (sim >= PARAGRAPH_JACCARD_THRESHOLD) {
             pairCount++;
