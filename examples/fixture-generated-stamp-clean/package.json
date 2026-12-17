@@ -1,5 +1,5 @@
 {
-  "name": "fixture-auto-gen-header",
+  "name": "fixture-generated-stamp-clean",
   "private": true,
   "scripts": { "test": "node --test", "lint": "eslint ." }
 }

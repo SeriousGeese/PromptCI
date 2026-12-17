@@ -476,17 +476,6 @@
             }
           ]
         },
-        "auto-gen-header": {
-          "description": "An auto-generated header that names a source or generator not in the repository. Default severity: warning. Off by default: give it a severity to run it.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/checkOff"
-            },
-            {
-              "$ref": "#/$defs/checkSeverity"
-            }
-          ]
-        },
         "claude-xml-tag": {
           "description": "A Claude-specific XML tag in a file that is not Claude's. Default severity: warning.",
           "anyOf": [

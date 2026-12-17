@@ -172,9 +172,9 @@ describe('resolveChecks and summarizeChecks', () => {
   });
 
   it('counts applicable checks as: about every agent or a detected one, less those turned off', () => {
-    // `action-pin`, `dead-ref` and three noisy hints are about every agent but off unless asked for.
+    // `action-pin`, `dead-ref` and two noisy hints are about every agent but off unless asked for.
     const optIn = RULE_REGISTRY.filter((rule) => rule.optIn === true && rule.agents === 'all').map((rule) => rule.id);
-    expect(optIn).toEqual(['duplicate-heading-prefix', 'dead-ref', 'per-file-behavior', 'auto-gen-header', 'action-pin']);
+    expect(optIn).toEqual(['duplicate-heading-prefix', 'dead-ref', 'per-file-behavior', 'action-pin']);
     const forAll = RULE_REGISTRY.filter((rule) => rule.agents === 'all').length - optIn.length;
     expect(summarizeChecks({ agents: [] }).applicable).toBe(forAll);
     expect(summarizeChecks({ agents: [], checks: { vague: 'off', stale: 'off' } }).applicable).toBe(forAll - 2);
@@ -229,7 +229,7 @@ describe('resolveChecks and summarizeChecks', () => {
     }
     // A check that is not opt-in is always on as far as isOptInEnabled goes.
     expect(isOptInEnabled('vague', {})).toBe(true);
-    expect(RULE_REGISTRY.filter((rule) => rule.optIn === true).map((rule) => rule.id)).toEqual(['duplicate-heading-prefix', 'dead-ref', 'per-file-behavior', 'auto-gen-header', 'action-pin', 'ai-config-skill-dead-ref']);
+    expect(RULE_REGISTRY.filter((rule) => rule.optIn === true).map((rule) => rule.id)).toEqual(['duplicate-heading-prefix', 'dead-ref', 'per-file-behavior', 'action-pin', 'ai-config-skill-dead-ref']);
   });
 
   it('shows the older vagueGuidanceSeverity key as a severity for vague, unless checks sets one', () => {
@@ -359,10 +359,9 @@ describe('scan with checks (examples/fixture-check-overrides)', () => {
   });
 
   it('lists the checks a scan will drop, so a detector can skip them', () => {
-    expect([...unreportedChecks({})].sort()).toEqual(['action-pin', 'ai-config-skill-dead-ref', 'auto-gen-header', 'dead-ref', 'duplicate-heading-prefix', 'per-file-behavior']);
+    expect([...unreportedChecks({})].sort()).toEqual(['action-pin', 'ai-config-skill-dead-ref', 'dead-ref', 'duplicate-heading-prefix', 'per-file-behavior']);
     expect([...unreportedChecks({ actionPinning: true, checks: { vague: 'off', 'dead-ref': { severity: 'info' } } })].sort()).toEqual([
       'ai-config-skill-dead-ref',
-      'auto-gen-header',
       'duplicate-heading-prefix',
       'per-file-behavior',
       'vague',
