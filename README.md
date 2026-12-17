@@ -158,7 +158,7 @@ config:
 
 ```yaml
   - repo: https://github.com/SeriousGeese/PromptCI
-    rev: v0.5.6
+    rev: v0.5.7
     hooks:
       - id: promptci
 ```
