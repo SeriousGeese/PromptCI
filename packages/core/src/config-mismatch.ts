@@ -699,7 +699,8 @@ function parsePrettier(file: string, name: string, raw: string): PrettierConfig 
     if (toml.has('overrides')) return { state: 'unknown', file };
     return fromObject(file, raw, obj);
   }
-  const trimmed = raw.replace(/^﻿/, '').trimStart();
+  // trimStart also drops a byte-order mark.
+  const trimmed = raw.trimStart();
   if (trimmed.startsWith('{') || trimmed.startsWith('"') || name.endsWith('.json') || name.endsWith('.json5')) {
     const parsed = parseJsonc(raw);
     return parsed === undefined ? { state: 'unknown', file } : fromObject(file, raw, parsed);

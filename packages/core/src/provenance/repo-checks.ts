@@ -609,6 +609,94 @@ const TS_NOEMIT = src(
   'Says noEmit stops the compiler producing output files and leaves TypeScript for editor integration and type checking.',
 );
 
+// #610: config-mismatch. Read 2026-12-17 by an agent run for issue #610.
+const CONFIG_MISMATCH_READ_ON = '2026-12-17';
+const CONFIG_MISMATCH_VERIFIED = { date: CONFIG_MISMATCH_READ_ON, by: 'agent run 2026-12-17 (issue #610), pending human review' } as const;
+const PRETTIER_OPTIONS = src(
+  'https://prettier.io/docs/options',
+  'Prettier options',
+  'supports',
+  'Lists tabWidth, useTabs, semi and singleQuote with their defaults, says JSX quotes ignore singleQuote, and maps EditorConfig indent_style to useTabs and indent_size or tab_width to tabWidth unless overridden.',
+  CONFIG_MISMATCH_READ_ON,
+);
+const PRETTIER_CONFIGURATION = src(
+  'https://prettier.io/docs/configuration',
+  'Prettier configuration file',
+  'supports',
+  'Lists the configuration files in order of precedence starting with the package.json prettier key, says the file is resolved starting from the formatted file and searching up the tree, describes overrides with files and options, and says .editorconfig is overridden by .prettierrc.',
+  CONFIG_MISMATCH_READ_ON,
+);
+const EDITORCONFIG_SPEC = src(
+  'https://spec.editorconfig.org/',
+  'EditorConfig specification',
+  'supports',
+  'Defines indent_style as tab or space and indent_size as a number or tab, says a later section and a closer file win, root = true stops the search, unset removes a value, and a glob with a slash is relative to the file directory.',
+  CONFIG_MISMATCH_READ_ON,
+);
+const VITE_CLI = src(
+  'https://vite.dev/guide/cli',
+  'Vite command line interface',
+  'supports',
+  'Lists vite, vite dev and vite serve as the dev server command and --port <port> as its port option.',
+  CONFIG_MISMATCH_READ_ON,
+);
+const VITE_SERVER_PORT = src(
+  'https://vite.dev/config/server-options',
+  'Vite server options, server.port',
+  'context',
+  'Says server.port defaults to 5173 and Vite tries the next free port when it is in use, and does not say whether the --port flag or the config wins.',
+  CONFIG_MISMATCH_READ_ON,
+);
+const NEXT_CLI = src(
+  'https://nextjs.org/docs/app/api-reference/cli/next',
+  'Next.js CLI reference',
+  'supports',
+  'Lists -p or --port as the next dev port option with a default of 3000, and says the PORT environment variable is read but cannot be set in .env.',
+  CONFIG_MISMATCH_READ_ON,
+);
+const JEST_COVERAGE_THRESHOLD = src(
+  'https://jestjs.io/docs/configuration',
+  'Jest configuration, coverageThreshold',
+  'supports',
+  'Says coverageThreshold.global sets branches, functions, lines and statements, that Jest fails when a threshold is not met, that a positive number is a minimum percentage and a negative one the maximum number of uncovered items, and that glob or path keys set thresholds per file.',
+  CONFIG_MISMATCH_READ_ON,
+);
+const VITEST_THRESHOLDS = src(
+  'https://vitest.dev/config/coverage',
+  'Vitest coverage options, coverage.thresholds',
+  'supports',
+  'Lists lines, functions, branches and statements thresholds with perFile, autoUpdate and glob-pattern keys, and says a negative number is the maximum number of uncovered items.',
+  CONFIG_MISMATCH_READ_ON,
+);
+const COVERAGE_PY_FAIL_UNDER = src(
+  'https://coverage.readthedocs.io/en/latest/config.html',
+  'coverage.py configuration reference',
+  'supports',
+  'Says [report] fail_under makes the run exit with status 2 when the total is under it, and that coverage.py reads the first of .coveragerc, .coveragerc.toml, setup.cfg, tox.ini and pyproject.toml that holds coverage settings.',
+  CONFIG_MISMATCH_READ_ON,
+);
+const TS_PATHS = src(
+  'https://www.typescriptlang.org/tsconfig/#paths',
+  'TypeScript tsconfig reference, paths',
+  'supports',
+  'Says paths re-maps import specifiers to other locations.',
+  CONFIG_MISMATCH_READ_ON,
+);
+const TS_EXTENDS_PATHS = src(
+  'https://www.typescriptlang.org/tsconfig/#extends',
+  'TypeScript tsconfig reference, extends',
+  'context',
+  'Says the base config is loaded first and the inheriting one overrides it, and does not say whether paths merge across extends.',
+  CONFIG_MISMATCH_READ_ON,
+);
+const NODE_SUBPATH_IMPORTS = src(
+  'https://nodejs.org/api/packages.html#subpath-imports',
+  'Node.js packages, subpath imports',
+  'supports',
+  'Says package.json imports entries define private mappings that must start with #.',
+  CONFIG_MISMATCH_READ_ON,
+);
+
 export const REPO_CHECKS_PROVENANCE: readonly CheckProvenance[] = [
   // ── dead-references ─────────────────────────────────────────────────────────
   {
@@ -775,6 +863,79 @@ export const REPO_CHECKS_PROVENANCE: readonly CheckProvenance[] = [
     appliesTo: 'n/a',
     sources: [POETRY_PYPROJECT, PYPA_PYPROJECT],
     lastVerified: VERIFIED,
+  },
+
+  // ── config-mismatch (#610) ──────────────────────────────────────────────────
+  {
+    id: 'config-mismatch',
+    detector: 'config-mismatch',
+    title: 'Instructions agree with the settings the repository config sets',
+    kind: 'repo-fact',
+    claim:
+      'An instruction file that states an indentation, quote style, semicolon use, dev-server port, coverage threshold, import alias or environment variable name that the repository config sets to a different literal value, or never defines, disagrees with the repository.',
+    appliesTo: 'all',
+    sources: [],
+    caveat:
+      'The env-var check reports only a near miss: a name used nowhere in the repository that is one or two letters from exactly one documented name; a different name for the same thing (DB_CONNECTION_STRING beside DATABASE_URL) is left alone.',
+    thresholds: [
+      { name: 'ANALYSED_CHARS', value: 600, unit: 'characters of a sentence read', where: 'config-mismatch.ts:ANALYSED_CHARS', source: 'unverified' },
+      { name: 'MAX_EVIDENCE', value: 5, unit: 'statements quoted per finding', where: 'config-mismatch.ts:MAX_EVIDENCE', source: 'unverified' },
+      { name: 'MAX_CONFIG_BYTES', value: 262144, unit: 'bytes per config file read', where: 'config-mismatch.ts:MAX_CONFIG_BYTES', source: 'unverified' },
+      { name: 'MAX_LITERAL_DEPTH', value: 24, unit: 'nesting levels of a JS object literal', where: 'config-mismatch.ts:MAX_LITERAL_DEPTH', source: 'unverified' },
+      { name: 'MAX_EDITOR_SECTIONS', value: 100, unit: 'EditorConfig sections', where: 'config-mismatch.ts:MAX_EDITOR_SECTIONS', source: 'unverified' },
+      { name: 'ENV_NEAR_MISS_EDITS', value: 2, unit: 'single-letter edits', where: 'config-mismatch.ts:ENV_NEAR_MISS_EDITS', source: 'unverified' },
+      { name: 'MAX_DOCUMENTED_NAMES', value: 1000, unit: 'documented variable names', where: 'config-mismatch.ts:MAX_DOCUMENTED_NAMES', source: 'unverified' },
+      { name: 'MAX_ENV_SEARCH_FILES', value: 20000, unit: 'files searched for a variable name', where: 'config-mismatch.ts:MAX_ENV_SEARCH_FILES', source: 'unverified' },
+      { name: 'MAX_ENV_SEARCH_BYTES', value: 67108864, unit: 'bytes searched for a variable name', where: 'config-mismatch.ts:MAX_ENV_SEARCH_BYTES', source: 'unverified' },
+    ],
+    lastVerified: CONFIG_MISMATCH_VERIFIED,
+  },
+  {
+    id: 'config-mismatch/formatting',
+    detector: 'config-mismatch',
+    title: 'Prettier and EditorConfig indentation, quote and semicolon settings',
+    kind: 'tool-fact',
+    claim:
+      'Prettier takes tabWidth, useTabs, singleQuote and semi from the configuration file it finds searching up from the formatted file, may set them per glob through overrides, and maps EditorConfig indent_style and indent_size onto useTabs and tabWidth unless its own configuration overrides them.',
+    appliesTo: 'n/a',
+    sources: [PRETTIER_OPTIONS, PRETTIER_CONFIGURATION, EDITORCONFIG_SPEC],
+    lastVerified: CONFIG_MISMATCH_VERIFIED,
+  },
+  {
+    id: 'config-mismatch/dev-port',
+    detector: 'config-mismatch',
+    title: 'The port a vite or next dev script starts the dev server on',
+    kind: 'tool-fact',
+    claim: 'The vite dev command takes the dev-server port from its --port option and next dev from its -p or --port option.',
+    appliesTo: 'n/a',
+    sources: [VITE_CLI, VITE_SERVER_PORT, NEXT_CLI],
+    caveat:
+      'Neither page says whether a --port flag or a Vite config server.port wins when both are set, so the check says nothing when the Vite config sets a port too.',
+    lastVerified: CONFIG_MISMATCH_VERIFIED,
+  },
+  {
+    id: 'config-mismatch/coverage',
+    detector: 'config-mismatch',
+    title: 'Coverage thresholds in Jest, Vitest and coverage.py',
+    kind: 'tool-fact',
+    claim:
+      'Jest coverageThreshold.global, Vitest coverage.thresholds and coverage.py fail_under each set a minimum coverage percentage that fails the run when it is not met, and a negative Jest or Vitest number is a count of uncovered items instead.',
+    appliesTo: 'n/a',
+    sources: [JEST_COVERAGE_THRESHOLD, VITEST_THRESHOLDS, COVERAGE_PY_FAIL_UNDER],
+    lastVerified: CONFIG_MISMATCH_VERIFIED,
+  },
+  {
+    id: 'config-mismatch/import-alias',
+    detector: 'config-mismatch',
+    title: 'Import aliases in tsconfig paths and package.json imports',
+    kind: 'tool-fact',
+    claim:
+      'A tsconfig paths entry re-maps an import specifier to a location, and a package.json imports entry defines a private import specifier that starts with #.',
+    appliesTo: 'n/a',
+    sources: [TS_PATHS, TS_EXTENDS_PATHS, NODE_SUBPATH_IMPORTS],
+    caveat:
+      'The TypeScript extends page does not say whether paths merge across extends, so the check says nothing when more than one config in an extends chain sets paths.',
+    lastVerified: CONFIG_MISMATCH_VERIFIED,
   },
 
   // ── dependency-staleness ────────────────────────────────────────────────────

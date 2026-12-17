@@ -344,6 +344,83 @@
             }
           ]
         },
+        "config-mismatch-indent": {
+          "description": "A stated indentation disagrees with Prettier or EditorConfig. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "config-mismatch-quotes": {
+          "description": "A stated quote style disagrees with Prettier `singleQuote`. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "config-mismatch-semicolons": {
+          "description": "Stated semicolon use disagrees with Prettier `semi`. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "config-mismatch-dev-port": {
+          "description": "A stated dev-server port disagrees with the `--port` of the script that starts it. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "config-mismatch-coverage": {
+          "description": "A stated coverage gate disagrees with the configured coverage threshold. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "config-mismatch-import-alias": {
+          "description": "Instructions name an import alias no config in the repository defines. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "config-mismatch-env-var": {
+          "description": "An environment variable the repository never uses, a letter or two from a documented name. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
         "dep-staleness-deprecated": {
           "description": "Instructions recommend an end-of-life package. Default severity: set per finding.",
           "anyOf": [
