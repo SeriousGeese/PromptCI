@@ -220,35 +220,58 @@ function checkSetupCommands(files: InstructionFile[]): PromptCiIssue | null {
  * code never reaches the sentence layer as prose. With no labelled right example of the
  * finding, it is an unscored hint.
  */
+/** Credentials the check knows by name. Plural forms ("API keys") name credentials in general. */
 const CREDENTIAL_TERMS = [
   /\b(?:oauth|api\s*key|access\s*token|bearer\s*token|personal\s*access\s*token|github\s+token|gitlab\s+token)/i,
   /\bPAT\b/,
   /\b(?:credential|token)\s+storage\b/i,
 ];
 
+/** One specific credential: a singular name ("the GitHub token", "the deploy API key"), not credentials in general. */
+const SPECIFIC_CREDENTIAL =
+  /\b(?:api\s*key|access\s*token|bearer\s*token|github\s+token|gitlab\s+token|oauth\s+(?:token|secret|client\s+secret))\b|\bPAT\b/i;
+
+/** A credential a person can create or be asked for. Bare "OAuth" is a protocol, not a credential. */
+const ACQUIRABLE =
+  '(?:api\\s*keys?|access\\s*tokens?|bearer\\s*tokens?|github\\s+tokens?|gitlab\\s+tokens?|oauth\\s+(?:tokens?|secrets?|credentials?))\\b';
+
 /** A bare "token" or "credentials" names a credential only under a heading that is about credentials. */
 const BARE_CREDENTIAL_WORDS = /\b(?:tokens?|credentials?)\b/i;
-const CREDENTIAL_HEADING = /\b(?:credentials?|authentication|auth|tokens?|api\s*keys?|oauth|secrets?)\b/i;
+const CREDENTIAL_HEADING = /\b(?:credentials?|authentication|auth)\b/i;
 
-/** Where a credential is kept: a statement of the project, however it is phrased. */
-const STORAGE_CUES =
-  /\.env\b|\b(?:stor(?:e|es|ed|ing|age)|sav(?:e|es|ed|ing)|keep|kept|persist(?:s|ed)?|keychain|vault|secret\s+manager|env(?:ironment)?\s+var(?:iable)?s?|config(?:uration)?\s+file|export(?:s|ed)?|set|(?:read|loaded?|found|comes?|injected)\s+(?:from|in))\b/i;
+/** A place a credential is kept. A bare verb ("keep", "set", "store") names none. */
+const CREDENTIAL_STORE =
+  /\.env\b|\b(?:keychain|keyring|vault|secrets?\s+manager|password\s+manager|1password|bitwarden|lastpass|env(?:ironment)?\s+var(?:iable)?s?|(?:config(?:uration)?|credentials?)\s+file|config\.(?:ya?ml|json|toml|ini))\b/i;
 
-/** How a credential is obtained, or which one a task needs: said as a rule or a step, not as product behaviour. */
-const ACQUIRE_CUES = [
-  /\b(?:creat(?:e|es|ed|ing)|generat(?:e|es|ed|ing)|obtain(?:s|ed|ing)?|issu(?:e|es|ed|ing)|request(?:s|ed|ing)?|mint(?:s|ed)?|provision(?:s|ed|ing)?|fetch(?:es|ed)?|get|gets)\b/i,
-  /\b(?:need|needs|require|requires|required|expect|expects)\b/i,
-];
+/** Words that end a verb's object phrase: "Get approval before changing the OAuth flow". */
+const PHRASE_BREAK = '(?:before|after|for|to|in|on|of|with|from|when|that|if|and|or|about|by|at|as|until|while)';
+const OBJECT_GAP = `(?:\\s+(?!${PHRASE_BREAK}\\b)[\\w'-]+){0,3}\\s+`;
 
-/** A negation in a description: it says where a credential is not, or what never happens. */
-const NEGATION = /\b(?:never|not|no|without|nor|cannot)\b|n['’]t\b/i;
+/** An acquisition verb that takes the credential as its object ("Create an API key"). */
+const ACQUIRE_OBJECT = new RegExp(
+  `\\b(?:create|creates|created|creating|generate|generates|generated|generating|obtain|obtains|obtained|issue|issues|issued|mint|mints|minted|provision|provisions|provisioned|get|gets|fetch|fetches|fetched|request|requests|requested)${OBJECT_GAP}${ACQUIRABLE}`,
+  'i',
+);
+
+/** "You need an OpenAI API key": which credential a task needs. */
+const NEED_OBJECT = new RegExp(`\\b(?:need|needs|require|requires|required|expect|expects)${OBJECT_GAP}${ACQUIRABLE}`, 'i');
+/** A product or service as the subject ("The API requires a bearer token") describes the product, not a task. */
+const PRODUCT_SUBJECT = /\b(?:api|server|service|endpoint|backend|gateway|app|application|route|client|library|sdk)\b/i;
+
+/** A prohibition clause anywhere in the sentence. */
+const NEGATION = /\b(?:never|not|no|without|nor|cannot|avoid|out\s+of)\b|n['’]t\b/i;
 
 /** Roles that make no statement of their own about the project's credentials. */
-const NO_CREDENTIAL_CLAIM_ROLES = new Set(['heading', 'table-cell', 'example', 'question', 'reference']);
+const NO_CREDENTIAL_CLAIM_ROLES = new Set(['heading', 'table-cell', 'example', 'question']);
 
-/** A sentence's text with link text and quotations blanked, so a quoted sample is not read as a claim. */
+/** Longest sentence read: a single huge line cannot make the patterns slow. */
+const MAX_SENTENCE_CHARS = 2000;
+
+/** A sentence's text with quotations and bare URLs blanked. Link text stays: "[personal access token](...)". */
 function claimText(s: RoledSentence): string {
-  const spans = [...s.linkSpans, ...s.quoteSpans].sort((x, y) => x[0] - y[0]);
+  const spans: Array<[number, number]> = [...s.quoteSpans];
+  for (const [start, end] of s.linkSpans) if (/^https?:\/\//i.test(s.text.slice(start, end))) spans.push([start, end]);
+  spans.sort((x, y) => x[0] - y[0]);
   let out = '';
   let at = 0;
   for (const [start, end] of spans) {
@@ -257,21 +280,28 @@ function claimText(s: RoledSentence): string {
     out += s.text.slice(at, from) + ' '.repeat(end - from);
     at = end;
   }
-  return out + s.text.slice(at);
+  return (out + s.text.slice(at)).slice(0, MAX_SENTENCE_CHARS);
 }
 
 function documentsCredential(s: RoledSentence, headings: string[]): boolean {
   if (NO_CREDENTIAL_CLAIM_ROLES.has(s.role) || s.directive?.polarity === 'dont') return false;
   const text = claimText(s);
-  const names =
-    CREDENTIAL_TERMS.some((p) => p.test(text)) ||
-    (BARE_CREDENTIAL_WORDS.test(text) && headings.some((h) => CREDENTIAL_HEADING.test(h)));
-  if (!names) return false;
-  // A rule or step ("Store the token in the keychain") may say how a credential is obtained or kept.
-  // A plain statement ("The API requires a bearer token") may describe the product, so it counts only
-  // when it says where the credential is kept, and not when it denies it.
-  if (s.role === 'description') return !NEGATION.test(text) && STORAGE_CUES.test(text);
-  return STORAGE_CUES.test(text) || ACQUIRE_CUES.some((p) => p.test(text));
+  const named = CREDENTIAL_TERMS.some((p) => p.test(text));
+  const underCredentialHeading = headings.some((h) => CREDENTIAL_HEADING.test(h));
+  const bare = !named && underCredentialHeading && BARE_CREDENTIAL_WORDS.test(text);
+  if (!named && !bare) return false;
+  // A sentence that holds a prohibition clause documents a credential only when it names one specific
+  // credential ("The GitHub token is stored in the keychain, never in the repo"), not credentials in general.
+  if (NEGATION.test(text) && !SPECIFIC_CREDENTIAL.test(text)) return false;
+
+  if (CREDENTIAL_STORE.test(text)) return true;
+  if (bare) return false;
+  // The sentence names no store: it must say how a credential is obtained or which one a task needs.
+  const needed = NEED_OBJECT.exec(text);
+  if (needed && !PRODUCT_SUBJECT.test(text.slice(0, needed.index))) return true;
+  // A rule or step may say how a credential is obtained; a plain statement ("The server issues an access
+  // token") describes the product.
+  return s.role !== 'description' && ACQUIRE_OBJECT.test(text);
 }
 
 const CREDENTIAL_SURFACE_PATTERNS = [
@@ -312,11 +342,12 @@ function checkCredentialSurface(files: InstructionFile[]): PromptCiIssue | null 
       'Instruction files describe credential or token storage but do not document ' +
       'required token scopes, how tokens are validated on first use, or how token ' +
       'expiry and rotation are handled. Agents cannot safely handle auth edge cases ' +
-      'without this information.',
+      'without this information. ' +
+      `A credential is documented at ${first.file.relativePath ?? first.file.path}:${first.sentence.startLine}.`,
     filePaths: files.map((f) => f.path),
-    locations: [
-      { filePath: first.file.path, startLine: first.sentence.startLine, endLine: first.sentence.endLine },
-    ],
+    // Empty: a located finding is only hidden by an ignore that overlaps its lines; this one keeps
+    // answering to any `promptci-ignore: missing_context` in the files it lists.
+    locations: [],
     evidence: [
       'Credential/token handling found, but no mention of scopes, validation, or expiry.',
     ],

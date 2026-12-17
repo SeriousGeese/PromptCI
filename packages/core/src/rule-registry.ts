@@ -213,7 +213,7 @@ const ENTRIES: readonly RuleEntry[] = [
   { id: 'missing-context', idForm: 'hashed', detectors: ['missing-context'], categories: ['missing_context'], defaultSeverity: 'varies', scoring: 'varies', agents: 'all', title: 'Setup, security, environment or project-type guidance not found',
     covers: [
       'No setup or validation commands',
-      'A documented credential (how it is obtained, where it is kept, which one a task needs) with no scope, validation or expiry guidance; an unscored hint',
+      'A documented credential (how it is obtained, where it is kept, which one a task needs) with no scope, validation or expiry guidance, an unscored hint',
       'No security or secret-handling rules',
       'No secret-rotation or incident-response guidance in a security-sensitive project',
       'Environment variables referenced with no list of them',

@@ -621,7 +621,7 @@ given a severity together:
 
 | Id | What it covers |
 | --- | --- |
-| `missing-context` | 7 checks: no setup or validation commands; a credential section with no scope, validation or expiry guidance; no security or secret-handling rules; no secret-rotation or incident-response guidance in a security-sensitive project; environment variables referenced with no list of them; a topic the other instruction files cover that the Copilot instructions do not; no guidance specific to the detected project type. |
+| `missing-context` | 7 checks: no setup or validation commands; a documented credential (how it is obtained, where it is kept, which one a task needs) with no scope, validation or expiry guidance, an unscored hint that skips prohibitions such as "never hardcode API keys"; no security or secret-handling rules; no secret-rotation or incident-response guidance in a security-sensitive project; environment variables referenced with no list of them; a topic the other instruction files cover that the Copilot instructions do not; no guidance specific to the detected project type. |
 | `ci-align` | 4 checks: a task CI runs that no instruction file includes; instructions using a different package manager than CI; a script the instructions name that neither CI nor the manifest defines; a service the CI tests need that no instruction file mentions. |
 | `security-pack` | 4 checks: no instruction against committing or printing secrets; no safeguard for a Supabase service-role key; no data-boundary guidance for uploads; no safeguard for generated `.promptci/` reports. |
 

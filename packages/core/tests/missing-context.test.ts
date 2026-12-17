@@ -2,10 +2,13 @@
  * Tests for the missing-context detector, including BUG-007 fix.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
+import * as fs from 'node:fs';
 import * as crypto from 'node:crypto';
 import * as path from 'node:path';
 import { UNSCORED_TAG } from '../src/health-score.js';
+import { computeFingerprint } from '../src/baseline.js';
+import { makeTempRepo, writeFile } from './ai-config-helpers.js';
 import { detectMissingContext } from '../src/missing-context.js';
 import { scan } from '../src/scan.js';
 import type { InstructionFile } from '../src/types.js';
@@ -128,50 +131,91 @@ describe('detectMissingContext — #608 credential section needs a documented cr
     expect(surface(content)).toEqual([]);
   });
 
-  it('is silent when a prohibition is in one file and a scope mention in another', () => {
+  it('is silent when a prohibition is in one file and nothing documents a credential in the other', () => {
     const files = [
       makeFile('Do not hardcode API keys.', '/repo/CLAUDE.md'),
-      makeFile('Scopes are listed in the wiki.', '/repo/AGENTS.md'),
+      makeFile('Run pnpm test before committing.', '/repo/AGENTS.md'),
     ];
     expect(detectMissingContext(files, 'unknown').filter((i) => i.title.startsWith('Credential section'))).toEqual([]);
   });
 
-  it('still reports a stored token with nothing about scope, validation or expiry, naming the line', () => {
-    const found = surface(
-      '# Setup\n\nRun pnpm test.\n\nStore the GitHub token in the system keychain.\n',
-      '/repo/CLAUDE.md',
-    );
-    expect(found).toHaveLength(1);
-    expect(found[0]!.locations).toEqual([{ filePath: '/repo/CLAUDE.md', startLine: 5, endLine: 5 }]);
-    expect(found[0]!.filePaths).toEqual(['/repo/CLAUDE.md']);
-    expect(found[0]!.tags).toContain(UNSCORED_TAG);
+  it('judges each file on its own: a scope in one file silences a credential documented in the other', () => {
+    const files = [
+      makeFile('Store the GitHub token in the system keychain.', '/repo/CLAUDE.md'),
+      makeFile('The token needs the `repo` scope.', '/repo/AGENTS.md'),
+    ];
+    expect(detectMissingContext(files, 'unknown').filter((i) => i.title.startsWith('Credential section'))).toEqual([]);
   });
 
-  it('still reports how a token is created, where it is read from, and a list item under Security', () => {
-    expect(surface('Create an API key in the dashboard, then export it as `SERVICE_KEY`.')).toHaveLength(1);
-    expect(surface('## Security\n\n- Store the GitHub token in the system keychain.\n')).toHaveLength(1);
-    expect(surface('Create a personal access token for the deploy job.')).toHaveLength(1);
-    expect(surface('Add your API keys to `.env`.')).toHaveLength(1);
-  });
-
-  it('still reports a rule that names where a token must not go, and a heading-scoped statement', () => {
-    expect(surface('Store the GitHub token in the system keychain, not in `.env`.')).toHaveLength(1);
-    expect(surface('## Credentials\n\nTokens are stored in config.yaml.\n')).toHaveLength(1);
-  });
-
+  // Generic verbs and a bare "token" under a heading are not a credential section.
   it.each([
+    ['## Token budget\n\nKeep responses under 4000 tokens.\n'],
+    ['## Design tokens\n\nDesign tokens are stored in tokens.css.\n'],
+    ['## Authentication\n\nThe app stores session tokens in Redis.\n'],
+    ['## Secrets\n\nNever print tokens. Keep tokens out of logs.\n'],
+    ['## Secrets\n\nNever commit credentials. Keep credentials out of logs.\n'],
+    ['## Tokens\n\nThe token is set.\n'],
+  ])('is silent on a bare token under a heading: %j', (content) => {
+    expect(surface(content)).toEqual([]);
+  });
+
+  // A prohibition phrased positively, and a verb whose object is not a credential.
+  it.each([
+    'Keep API keys out of the repo.',
+    'Keep API keys out of source control.',
+    'Keep API keys secret.',
+    'Keep access tokens out of logs.',
+    'Store API keys in environment variables, never in code.',
+    'Secrets such as API keys must be kept in env vars and never committed.',
+    'Check that no access token is set in code.',
+    'Set up OAuth login for the admin panel.',
+    'Get approval before changing the OAuth flow.',
+    'Request a review before touching the OAuth code.',
+    'Ask before you create a new OAuth app.',
     'The API requires a bearer token on every request.',
     'The server issues an access token after OAuth login.',
     'The CLI gets an API key from the user.',
     'Tokens are not stored in the repository, and the API key is never written to disk.',
-  ])('is silent on a statement of product behaviour: %s', (content) => {
+  ])('is silent on: %s', (content) => {
     expect(surface(content)).toEqual([]);
   });
 
-  it('keeps the finding id', () => {
+  it('still reports a stored token with nothing about scope, validation or expiry, naming the line', () => {
+    const file = makeFile(
+      '# Setup\n\nRun pnpm test.\n\nStore the GitHub token in the system keychain.\n',
+      '/repo/CLAUDE.md',
+    );
+    file.relativePath = 'CLAUDE.md';
+    const found = detectMissingContext([file], 'unknown').filter((i) => i.title.startsWith('Credential section missing'));
+    expect(found).toHaveLength(1);
+    // No `locations`: an ignore anywhere in the files it lists must keep hiding it.
+    expect(found[0]!.locations).toEqual([]);
+    expect(found[0]!.summary).toContain('CLAUDE.md:5');
+    expect(found[0]!.filePaths).toEqual(['/repo/CLAUDE.md']);
+    expect(found[0]!.tags).toContain(UNSCORED_TAG);
+  });
+
+  it.each([
+    'Create an API key in the dashboard, then export it as `SERVICE_KEY`.',
+    '## Security\n\n- Store the GitHub token in the system keychain.\n',
+    'Create a personal access token for the deploy job.',
+    'Create a [personal access token](https://github.com/settings/tokens).',
+    'Add your API keys to `.env`.',
+    'Store the GitHub token in the system keychain, not in `.env`.',
+    'The GitHub token is stored in the keychain, never in the repo.',
+    'The deploy API key is kept in 1Password, not in `.env`.',
+    'You need an OpenAI API key to run the integration tests.',
+    'The integration tests need an OpenAI API key.',
+    '## Credentials\n\nTokens are stored in config.yaml.\n',
+  ])('still reports: %j', (content) => {
+    expect(surface(content)).toHaveLength(1);
+  });
+
+  it('keeps the finding id, title and evidence', () => {
     const [found] = surface('Store the GitHub token in the system keychain.');
     const hash = crypto.createHash('sha1').update('missing-credential-surface').digest('hex').slice(0, 12);
     expect(found!.id).toBe(`missing-context-${hash}`);
+    expect(found!.evidence).toEqual(['Credential/token handling found, but no mention of scopes, validation, or expiry.']);
   });
 
   it('is silent when scopes or expiry are documented', () => {
@@ -179,10 +223,58 @@ describe('detectMissingContext — #608 credential section needs a documented cr
     expect(surface('Store the GitHub token in the system keychain. Tokens expire after 90 days.')).toEqual([]);
   });
 
-  it('is not slow on a long line of credential words', () => {
-    const started = Date.now();
-    surface('api key oauth token '.repeat(5000));
-    expect(Date.now() - started).toBeLessThan(2000);
+  it('is not slow on a long line that reaches every pattern', () => {
+    const cases = [
+      '## Credentials\n\n' + 'api key oauth token create an get need keychain '.repeat(5000),
+      'Create ' + 'a new fresh '.repeat(20000) + 'API key',
+      'The token is stored in ' + 'config file '.repeat(20000),
+    ];
+    for (const content of cases) {
+      const started = Date.now();
+      surface(content);
+      expect(Date.now() - started).toBeLessThan(2000);
+    }
+  });
+});
+
+describe('#608 credential finding and promptci-ignore', () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const IGNORE = '<!-- promptci-ignore: missing_context\n     reason: Token handling is documented in the wiki. -->\n';
+  const RULE = 'Run `npm test`.\n\nStore the GitHub token in the system keychain.\n';
+  const credentialIssues = async (files: Record<string, string>) => {
+    const dir = makeTempRepo();
+    dirs.push(dir);
+    for (const [name, text] of Object.entries(files)) writeFile(dir, name, text);
+    const report = await scan({ repoPath: dir });
+    return report.issues.filter((i) => i.title.startsWith('Credential section missing'));
+  };
+
+  it('is reported without an ignore', async () => {
+    expect(await credentialIssues({ 'AGENTS.md': RULE })).toHaveLength(1);
+  });
+
+  it('is hidden by an ignore at the top of the same file', async () => {
+    expect(await credentialIssues({ 'AGENTS.md': IGNORE + RULE })).toEqual([]);
+  });
+
+  it('is hidden by an ignore in another file it lists', async () => {
+    expect(await credentialIssues({ 'AGENTS.md': RULE, 'CLAUDE.md': IGNORE + 'Run `npm test`.\n' })).toEqual([]);
+  });
+
+  it('does not put the summary or the line into the fingerprint', async () => {
+    const dir = makeTempRepo();
+    dirs.push(dir);
+    const issueOf = async () =>
+      (await scan({ repoPath: dir })).issues.find((i) => i.title.startsWith('Credential section missing'))!;
+    writeFile(dir, 'AGENTS.md', RULE);
+    const a = await issueOf();
+    writeFile(dir, 'AGENTS.md', '# Project\n\n\n' + RULE);
+    const b = await issueOf();
+    expect(a.summary).not.toBe(b.summary);
+    expect(computeFingerprint(a, dir)).toBe(computeFingerprint(b, dir));
   });
 });
 
@@ -194,7 +286,7 @@ describe('fixture-credential-section and its clean twin', () => {
   it('reports a token whose storage is documented with no scope or expiry', async () => {
     const found = await run('fixture-credential-section');
     expect(found).toHaveLength(1);
-    expect(found[0]!.locations[0]!.filePath).toMatch(/AGENTS\.md$/);
+    expect(found[0]!.summary).toContain('AGENTS.md:');
   });
   it('stays silent on the plain "do not hardcode API keys" rule', async () => {
     expect(await run('fixture-credential-section-clean')).toEqual([]);
