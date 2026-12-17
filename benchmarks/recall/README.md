@@ -32,7 +32,7 @@ known miss is now caught but still listed as one.
 
 ## Reading the number
 
-Every case is scanned three times:
+Every case is scanned up to four times (the test runs only the first and third):
 
 1. **Seeded, default configuration.** A finding whose id starts with one of the case's catch
    prefixes is a catch. It is **scored** if at least one such finding counts toward the health
@@ -41,11 +41,14 @@ Every case is scanned three times:
    "Caught only by an opt-in check" and counts as a **miss**: a default scan does not report it.
 3. **Clean twin, default configuration.** The same files with only the defect fixed. Any finding with
    a catch prefix here is a false alarm and fails the test.
+4. **Seeded, cross-reference hints set aside** (only when step 1 caught it), as the CLI scans by
+   default. See below.
 
 The report gives the rate overall and per area, the caught cases with the ids that caught them, and
 the missed cases with their defect. Scans go through the `@promptci/core` API with no options, as
-the precision benchmark does: cross-reference hints are included, although the CLI hides them unless
-`crossReferenceHints` is set.
+the precision benchmark does, so cross-reference hints count. The CLI sets those hints aside unless
+`crossReferenceHints` is on: the runner scans each catch once more that way and marks the ones the
+CLI would not print ("CLI hides").
 
 Most cases are known misses. That is the point: a known miss is a documented defect the scanner
 cannot see yet, written down so that a fix shows up as a number.
@@ -89,3 +92,8 @@ A case is one JSON file, `cases/<area>/<name>.json`. The area is the directory, 
 - **`twinExpect: "known-false-alarm"`** (with a `twinNote`) records a twin the scanner reports
   although the defect is fixed, for instance a rule written in another language. Only a person sets
   it: `--update` never marks a twin as a false alarm, and clears the entry once the twin is clean.
+- **`recall: false`** marks a case whose only source is the claim of the check it tests
+  (`"source": { "check": "..." }`), such as "no security rules found" on a file that states them in
+  Chinese. Such a case guards its twin but never counts toward the catch rate.
+- `--update` prints every change it makes. A `caught -> known-miss` line accepts a regression: say
+  why in the pull request.

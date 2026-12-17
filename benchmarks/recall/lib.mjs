@@ -33,7 +33,7 @@ export const NOT_FIELD_RECALL =
   'for this benchmark, so the rate says which documented defects the scanner can see, not what share of ' +
   'problems in real repositories it finds.';
 
-const CASE_KEYS = new Set(['area', 'defect', 'source', 'catch', 'expect', 'twinExpect', 'twinNote', 'files', 'twin']);
+const CASE_KEYS = new Set(['area', 'defect', 'source', 'catch', 'recall', 'expect', 'twinExpect', 'twinNote', 'files', 'twin']);
 
 /** Rejects a path that is absolute, climbs out, or uses backslashes. */
 function checkRelPath(caseId, p) {
@@ -57,6 +57,10 @@ export function validateCase(id, raw) {
   if (!src.url && !src.sides && !src.check) {
     fail('"source" needs a vendor "url", the case\'s own two "sides", or the "check" whose claim it tests');
   }
+  // A case sourced only from a check's own claim measures that check against itself: it may
+  // guard a twin false alarm, but it never counts toward the catch rate.
+  if (raw.recall !== undefined && raw.recall !== false) fail('"recall" may only be false');
+  if (!src.url && !src.sides && raw.recall !== false) fail('a case sourced only from a "check" needs "recall": false');
   if (src.url && !/^https:\/\//.test(src.url)) fail('"source.url" must be https');
   if (src.sides && (!Array.isArray(src.sides) || src.sides.length < 2)) fail('"source.sides" needs at least two quotes');
   if (!raw.catch || !Array.isArray(raw.catch.prefixes) || !raw.catch.prefixes.length) fail('needs "catch.prefixes"');
@@ -201,7 +205,13 @@ export async function evaluateCase(api, c, root, { optIn = true } = {}) {
     optInOnly = withOptIn.filter((f) => !seeded.some((s) => s.id === f.id));
   }
   const outcome = seeded.some((f) => f.scored) ? 'scored' : seeded.length ? 'hint' : optInOnly.length ? 'opt-in' : 'missed';
-  return { id: c.id, area: c.area, defect: c.defect, expect: c.expect, twinExpect: c.twinExpect, seeded, optInOnly, twin, outcome };
+  // The CLI sets cross-reference hints aside unless `crossReferenceHints` is on; note catches it would not print.
+  let cliHidden = false;
+  if (optIn && seeded.length) {
+    cliHidden = !matchingFindings(c, (await api.scan({ repoPath: seededDir, hideCrossReferenceHints: true })).issues).length;
+  }
+  const counted = c.recall !== false;
+  return { id: c.id, area: c.area, defect: c.defect, counted, expect: c.expect, twinExpect: c.twinExpect, seeded, optInOnly, twin, outcome, cliHidden };
 }
 
 export function isCaught(result) {
@@ -227,22 +237,25 @@ export function mismatches(result) {
 /**
  * Rewrites a case file's expectation from a result. Never marks a twin as a false
  * alarm (that is a hand-written, reviewed entry); only clears one that went away.
- * Returns true when the file changed.
+ * Returns the changes made, one line each (`expect: known-miss -> caught`); empty when
+ * the file is unchanged. A `caught -> known-miss` line is a regression being accepted.
  */
 export function updateCaseFile(file, result) {
   const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const before = JSON.stringify(raw);
-  raw.expect = isCaught(result) ? 'caught' : 'known-miss';
+  const changes = [];
+  const expectNow = isCaught(result) ? 'caught' : 'known-miss';
+  if (raw.expect !== expectNow) changes.push(`expect: ${raw.expect} -> ${expectNow}`);
+  raw.expect = expectNow;
   if (raw.twinExpect === 'known-false-alarm' && !result.twin.length) {
+    changes.push('twinExpect: known-false-alarm -> clean');
     delete raw.twinExpect;
     delete raw.twinNote;
   }
-  if (JSON.stringify(raw) === before) return false;
-  fs.writeFileSync(file, serializeCase(raw));
-  return true;
+  if (changes.length) fs.writeFileSync(file, serializeCase(raw));
+  return changes;
 }
 
-const KEY_ORDER = ['area', 'defect', 'source', 'catch', 'expect', 'twinExpect', 'twinNote', 'files', 'twin'];
+const KEY_ORDER = ['area', 'defect', 'source', 'catch', 'recall', 'expect', 'twinExpect', 'twinNote', 'files', 'twin'];
 
 /** A case as committed: fixed key order, two-space indent, trailing newline. */
 export function serializeCase(raw) {
@@ -269,18 +282,23 @@ function tallyOf(results) {
   return t;
 }
 
-/** Overall and per-area counts. A catch by an opt-in check only is a miss, counted again in `optIn`. */
+/**
+ * Overall and per-area counts over the counted cases. A catch by an opt-in check only is a
+ * miss, counted again in `optIn`. Cases with `recall: false` are left out (`uncounted`).
+ */
 export function summarize(results) {
+  const counted = results.filter((r) => r.counted !== false);
   const areas = {};
   for (const area of AREAS) {
-    const rows = results.filter((r) => r.area === area);
+    const rows = counted.filter((r) => r.area === area);
     if (rows.length) areas[area] = tallyOf(rows);
   }
-  return { overall: tallyOf(results), areas };
+  return { overall: tallyOf(counted), areas, uncounted: results.length - counted.length };
 }
 
-export function renderMarkdown({ core, results }) {
-  const { overall, areas } = summarize(results);
+export function renderMarkdown({ core, results: all }) {
+  const { overall, areas, uncounted } = summarize(all);
+  const results = all.filter((r) => r.counted !== false);
   const lines = [];
   lines.push('# Recall benchmark: seeded defects', '');
   lines.push(`> ${NOT_FIELD_RECALL}`, '');
@@ -288,9 +306,14 @@ export function renderMarkdown({ core, results }) {
   lines.push(
     `**Caught ${overall.caught} of ${overall.cases} (${pct(overall.caught, overall.cases)})**: ` +
       `${overall.scored} scored, ${overall.hint} as hints only. ` +
-      `Missed: ${overall.missed}, of which ${overall.optIn} an opt-in check would catch.`,
+      `Missed: ${overall.missed}, of which ${overall.optIn} an opt-in check would catch.` +
+      (uncounted ? ` ${uncounted} case(s) test a check's own claim and are not counted.` : ''),
     '',
   );
+  const cliHidden = results.filter((r) => isCaught(r) && r.cliHidden).length;
+  if (cliHidden) {
+    lines.push(`${cliHidden} of the catches are cross-reference hints the CLI does not print unless \`crossReferenceHints\` is on (marked "CLI hides").`, '');
+  }
   lines.push('| Area | Cases | Caught | Scored | Hint | Missed | Opt-in would catch |', '|---|---:|---:|---:|---:|---:|---:|');
   for (const [area, t] of Object.entries(areas)) {
     lines.push(`| ${area} | ${t.cases} | ${t.caught} (${pct(t.caught, t.cases)}) | ${t.scored} | ${t.hint} | ${t.missed} | ${t.optIn} |`);
@@ -302,11 +325,11 @@ export function renderMarkdown({ core, results }) {
     for (const r of rows) lines.push(fmt(r));
     lines.push('');
   };
-  section('Caught', results.filter(isCaught), (r) => `- \`${r.id}\` (${r.outcome}): ${r.seeded.map((f) => f.id).join(', ')}`);
+  section('Caught', results.filter(isCaught), (r) => `- \`${r.id}\` (${r.outcome}${r.cliHidden ? ', CLI hides' : ''}): ${r.seeded.map((f) => f.id).join(', ')}`);
   section('Caught only by an opt-in check (not counted)', results.filter((r) => r.outcome === 'opt-in'), (r) => `- \`${r.id}\`: ${r.optInOnly.map((f) => f.id).join(', ')}`);
   section('Missed', results.filter((r) => !isCaught(r)), (r) => `- \`${r.id}\`: ${r.defect}`);
-  section('Twins with a known false alarm', results.filter((r) => r.twinExpect === 'known-false-alarm'), (r) => `- \`${r.id}\`: ${r.twin.map((f) => f.id).join(', ') || 'now clean'}`);
-  const bad = results.map((r) => [r, mismatches(r)]).filter(([, m]) => m.length);
+  section('Twins with a known false alarm', all.filter((r) => r.twinExpect === 'known-false-alarm'), (r) => `- \`${r.id}\`: ${r.twin.map((f) => f.id).join(', ') || 'now clean'}`);
+  const bad = all.map((r) => [r, mismatches(r)]).filter(([, m]) => m.length);
   section('Expectation mismatches', bad, ([r, m]) => `- \`${r.id}\`: ${m.join('; ')}`);
   return lines.join('\n');
 }

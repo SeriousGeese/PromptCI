@@ -1,6 +1,6 @@
 {
   "area": "imports",
-  "defect": "An import chain CLAUDE.md -> a -> b -> c -> d -> e needs five hops; the docs allow four, so docs/e.md (the release rule) never loads.",
+  "defect": "An import chain CLAUDE.md -> a -> b -> c -> d -> e -> f puts the release rule six imports deep; the docs allow four hops however they are counted, so docs/f.md never loads.",
   "source": {
     "url": "https://code.claude.com/docs/en/memory",
     "quote": "Relative paths resolve relative to the file containing the import, not the working directory. Imported files can recursively import other files, with a maximum depth of four hops."
@@ -17,12 +17,15 @@
     "docs/b.md": "# B\n\n@c.md\n",
     "docs/c.md": "# C\n\n@d.md\n",
     "docs/d.md": "# D\n\n@e.md\n",
-    "docs/e.md": "# Releases\n\nTag every release with `git tag vX.Y.Z`.\n",
+    "docs/e.md": "# E\n\n@f.md\n",
+    "docs/f.md": "# Releases\n\nTag every release with `git tag vX.Y.Z`.\n",
     "package.json": "{\n  \"name\": \"acme-api\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"build\": \"tsc -p .\"\n  }\n}\n",
     "src/index.ts": "export function handler(): string {\n  return \"ok\";\n}\n"
   },
   "twin": {
-    "docs/d.md": "# D\n\n## Releases\n\nTag every release with `git tag vX.Y.Z`.\n",
-    "docs/e.md": null
+    "docs/c.md": "# C\n\n## Releases\n\nTag every release with `git tag vX.Y.Z`.\n",
+    "docs/d.md": null,
+    "docs/e.md": null,
+    "docs/f.md": null
   }
 }

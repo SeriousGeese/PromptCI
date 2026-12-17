@@ -105,9 +105,17 @@ describe('recall benchmark helpers', () => {
       { area: 'imports', outcome: 'hint' },
       { area: 'imports', outcome: 'opt-in' },
       { area: 'mcp', outcome: 'missed' },
+      { area: 'mcp', outcome: 'scored', counted: false },
     ]);
     expect(s.overall).toMatchObject({ cases: 4, caught: 2, scored: 1, hint: 1, missed: 2, optIn: 1 });
     expect(s.areas.mcp).toMatchObject({ cases: 1, caught: 0, missed: 1 });
+    expect(s.uncounted).toBe(1);
+  });
+
+  it('never counts a case sourced only from the check it tests', () => {
+    const base = { area: 'imports', defect: 'd', catch: { prefixes: ['x-'] }, expect: 'known-miss', files: { a: 'a' }, twin: { a: 'b' } };
+    expect(() => validateCase('imports/x', { ...base, source: { check: 'x: says so' } })).toThrow(/"recall": false/);
+    expect(validateCase('imports/x', { ...base, source: { check: 'x: says so' }, recall: false }).recall).toBe(false);
   });
 
   it('--update flips the expectation but never blesses a reported twin', () => {
@@ -116,13 +124,16 @@ describe('recall benchmark helpers', () => {
       const file = path.join(dir, 'case.json');
       const raw = { area: 'mcp', defect: 'd', source: { url: 'https://example.com' }, catch: { prefixes: ['x-'] }, expect: 'known-miss', files: { a: 'a' }, twin: { a: 'b' } };
       fs.writeFileSync(file, serializeCase(raw));
-      expect(updateCaseFile(file, { outcome: 'scored', twin: [{ id: 'x-1' }] })).toBe(true);
+      expect(updateCaseFile(file, { outcome: 'scored', twin: [{ id: 'x-1' }] })).toEqual(['expect: known-miss -> caught']);
+      expect(updateCaseFile(file, { outcome: 'scored', twin: [] })).toEqual([]);
       const after = JSON.parse(fs.readFileSync(file, 'utf8'));
       expect(after.expect).toBe('caught');
       expect(after.twinExpect).toBeUndefined();
       fs.writeFileSync(file, serializeCase({ ...raw, twinExpect: 'known-false-alarm', twinNote: 'n' }));
-      updateCaseFile(file, { outcome: 'missed', twin: [] });
+      expect(updateCaseFile(file, { outcome: 'missed', twin: [] })).toEqual(['twinExpect: known-false-alarm -> clean']);
       expect(JSON.parse(fs.readFileSync(file, 'utf8')).twinExpect).toBeUndefined();
+      fs.writeFileSync(file, serializeCase({ ...raw, expect: 'caught' }));
+      expect(updateCaseFile(file, { outcome: 'missed', twin: [] })).toEqual(['expect: caught -> known-miss']);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

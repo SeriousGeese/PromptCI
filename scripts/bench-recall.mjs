@@ -85,7 +85,13 @@ async function main() {
 
   if (opts.update) {
     let changed = 0;
-    for (const r of results) if (updateCaseFile(cases.find((c) => c.id === r.id).file, r)) changed++;
+    for (const r of results) {
+      const changes = updateCaseFile(cases.find((c) => c.id === r.id).file, r);
+      if (!changes.length) continue;
+      changed++;
+      // A `caught -> known-miss` flip accepts a regression: it is printed so a reviewer sees it.
+      process.stderr.write(`--update: ${r.id}: ${changes.join('; ')}\n`);
+    }
     process.stderr.write(`--update: ${changed} case file(s) rewritten\n`);
     // A reported clean twin is never blessed by --update: it stays a failure.
     const left = results.filter((r) => r.twinExpect === 'clean' && r.twin.length);
