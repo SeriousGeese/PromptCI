@@ -641,3 +641,67 @@ describe('checkMissingScripts on one long line of commands (pcic-1ik0.26)', () =
     expect(performance.now() - start).toBeLessThan(DETECTOR_BUDGET_MS);
   });
 });
+
+describe('config-mismatch with every config it reads present (#610)', () => {
+  const roots: string[] = [];
+  afterAll(() => {
+    for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  /** A repository with each config the check compares against, so every reader runs. */
+  function configRepo(claude: string, extra: Record<string, string> = {}): string {
+    const root = makeTempRepo('promptci-hostile-config-');
+    roots.push(root);
+    writeFile(root, 'CLAUDE.md', claude);
+    writeFile(root, '.prettierrc', '{ "tabWidth": 2, "singleQuote": true, "semi": false }\n');
+    writeFile(root, '.editorconfig', 'root = true\n\n[*]\nindent_style = space\nindent_size = 2\n');
+    writeFile(root, 'tsconfig.json', '{ "compilerOptions": { "paths": { "@/*": ["src/*"] } } }\n');
+    writeFile(root, 'src/index.ts', 'export {}\n');
+    writeFile(root, 'package.json', JSON.stringify({ name: 'x', scripts: { dev: 'vite --port 3000' }, jest: { coverageThreshold: { global: { lines: 80 } } } }));
+    for (const [rel, body] of Object.entries(extra)) writeFile(root, rel, body);
+    return root;
+  }
+
+  const SHAPES: Array<[label: string, claude: string, extra?: Record<string, string>]> = [
+    ['one line of "Use 4-space indentation, not tabs. "', oneLine('Use 4-space indentation, not tabs. ')],
+    ['one line of "indent spaces tabs not " with no stop', oneLine('indent spaces tabs not ')],
+    ['lines of distinct indentation rules', manyLines((i) => '- Use ' + (i % 9) + '-space indentation.')],
+    ['lines of quote rules', manyLines((i) => '- Use ' + (i % 2 ? 'single' : 'double') + ' quotes, not ' + (i % 2 ? 'double' : 'single') + ' quotes.')],
+    ['lines of semicolon rules', manyLines((i) => (i % 2 ? '- Always use semicolons.' : '- Omit semicolons.'))],
+    ['lines of distinct dev-server ports', manyLines((i) => '- The dev server runs on port ' + (1000 + i) + '.')],
+    ['one line of "localhost:" with no port', oneLine('localhost:')],
+    ['lines of distinct coverage gates', manyLines((i) => '- CI fails if line coverage drops below ' + (i % 100) + '%.')],
+    ['one line of "coverage 9% must "', oneLine('coverage 9% must ')],
+    ['lines of distinct aliases', manyLines((i) => '- Import through the ' + BT + '~a' + i + '/' + BT + ' alias.')],
+    // Sentence shapes: a long lead of "always", and near matches that fail only at the end.
+    ['one line of "always " before a rule', oneLine('always ') + 'use 4-space indentation.\n'],
+    ['lines of near shapes', manyLines((i) => '- Always use 4-space indentation in JavaScript and TypeScript code ' + 'and '.repeat(i % 50) + 'x.')],
+    ['lines of port and coverage near shapes', manyLines((i) => (i % 2 ? '- The local dev server runs locally on port 4000 by default ' : '- Keep line coverage at or above 90% the gate fails below it ') + i + '.')],
+    [
+      'thousands of source files in several languages',
+      '- Use 4-space indentation.\n',
+      Object.fromEntries(Array.from({ length: 3_000 }, (_, i) => ['src/d' + (i % 50) + '/f' + i + (i % 3 ? '.ts' : '.py'), ''])),
+    ],
+    ['a config of deeply nested braces', '- Use 4-space indentation.\n', { 'prettier.config.js': 'module.exports = ' + '{a:'.repeat(20_000) + '1' + '}'.repeat(20_000) + ';\n' }],
+    ['a config of one long unclosed string', '- Use 4-space indentation.\n', { 'prettier.config.js': 'module.exports = { tabWidth: "' + 'x'.repeat(SIZE) + '\n' }],
+    ['a config of thousands of spreads', '- Use 4-space indentation.\n', { 'prettier.config.js': 'module.exports = {' + '...a,'.repeat(SIZE / 5) + '};\n' }],
+    ['an EditorConfig of thousands of sections', '- Use 4-space indentation.\n', { '.editorconfig': manyLines((i) => '[*.{js,ts' + i + '}]\nindent_size = ' + (i % 8)) }],
+    ['a vitest config of thousands of thresholds keys', '- CI fails if line coverage drops below 95%.\n', { 'vitest.config.ts': 'export default {' + manyLines((i) => 'thresholds: { lines: ' + (i % 100) + ' },') + '};\n' }],
+    // Config files whose readers put two runs of spaces side by side.
+    ['a tox.ini and setup.cfg of blank lines', '- CI fails if line coverage drops below 95%.\n', { 'tox.ini': '\n'.repeat(SIZE * 2), 'setup.cfg': ' \n'.repeat(SIZE) }],
+    ['a pyproject.toml of blank lines before fail_under', '- CI fails if line coverage drops below 95%.\n', { 'pyproject.toml': '[tool.coverage.report]\n' + ' \n'.repeat(SIZE) + 'fail_under = 80\n' }],
+    ['an EditorConfig line of spaces with no "="', '- Use 4-space indentation.\n', { '.editorconfig': '[*]\na' + ' '.repeat(SIZE * 2) + 'b\n' }],
+    ['a YAML .prettierrc line of spaces', '- Use 4-space indentation.\n', { '.prettierrc': 'tabWidth: a' + ' '.repeat(SIZE * 2) + 'b\n' }],
+  ];
+
+  it.each(SHAPES)('%s', async (_label, claude, extra) => {
+    const context = await buildRepoContext({ repoPath: configRepo(claude, extra) });
+    const detector = DETECTORS.find((d) => d.id === 'config-mismatch')!;
+    const start = performance.now();
+    const issues = detector.run(context);
+    expect(performance.now() - start).toBeLessThan(DETECTOR_BUDGET_MS);
+    // One finding per setting per file, however many statements trigger it.
+    expect(issues.length).toBeLessThanOrEqual(6);
+    for (const issue of issues) expect(issue.evidence.length).toBeLessThanOrEqual(10);
+  }, 120_000);
+});

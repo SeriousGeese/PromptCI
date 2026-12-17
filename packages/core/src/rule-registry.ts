@@ -151,6 +151,21 @@ function packCrossReferenceRule(id: string, category: IssueCategory, defaultSeve
   return { ...packRule(id, category, defaultSeverity, title), scoring: 'hint', evidenceType: 'cross-reference' };
 }
 
+/** A config-mismatch check (#610): an instruction against a setting of the repository's own config. */
+function configMismatchRule(setting: string, title: string): RuleEntry {
+  return {
+    id: `config-mismatch-${setting}`,
+    idForm: 'hashed',
+    detectors: ['config-mismatch'],
+    categories: ['conflict'],
+    defaultSeverity: 'warning',
+    scoring: 'hint',
+    evidenceType: 'cross-reference',
+    agents: 'all',
+    title,
+  };
+}
+
 /** A hint the prompt-cache check reports per file. */
 function promptCacheRule(kind: string, title: string): RuleEntry {
   return {
@@ -226,6 +241,13 @@ const ENTRIES: readonly RuleEntry[] = [
   { id: 'manifest-missing-script', idForm: 'keyed', detectors: ['manifest-consistency'], categories: ['stale_instruction'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Instructions name a package script the manifest does not define' },
   { id: 'manifest-node-version-mismatch', idForm: 'keyed', detectors: ['manifest-consistency'], categories: ['stale_instruction'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'A stated Node.js version disagrees with `engines.node`' },
   { id: 'manifest-js-tooling-mismatch', idForm: 'keyed', detectors: ['manifest-consistency'], categories: ['conflict'], defaultSeverity: 'warning', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Instructions name a JavaScript tool the manifest does not install' },
+  // config-mismatch (#610): one id per setting, each an unscored hint until measured.
+  configMismatchRule('indent', 'A stated indentation disagrees with Prettier or EditorConfig'),
+  configMismatchRule('quotes', 'A stated quote style disagrees with Prettier `singleQuote`'),
+  configMismatchRule('semicolons', 'Stated semicolon use disagrees with Prettier `semi`'),
+  configMismatchRule('dev-port', 'A stated dev-server port disagrees with the `--port` of the script that starts it'),
+  configMismatchRule('coverage', 'A stated coverage gate disagrees with the configured coverage threshold'),
+  configMismatchRule('import-alias', 'Instructions name an import alias no config in the repository defines'),
   // dependency-staleness
   { id: 'dep-staleness-deprecated', idForm: 'hashed', detectors: ['dependency-staleness'], categories: ['stale_instruction'], defaultSeverity: 'varies', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Instructions recommend an end-of-life package' },
   { id: 'dep-staleness-missing-package', idForm: 'hashed', detectors: ['dependency-staleness'], categories: ['stale_instruction'], defaultSeverity: 'varies', scoring: 'hint', evidenceType: 'cross-reference', agents: 'all', title: 'Instructions name a package no `package.json` declares' },

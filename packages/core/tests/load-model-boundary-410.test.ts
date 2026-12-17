@@ -26,6 +26,7 @@ const MIGRATED = [
   'canonical-owner.ts',
   'ci-alignment.ts',
   'command-validity.ts',
+  'config-mismatch.ts',
   'conflicts.ts',
   'context-bloat.ts',
   'copilot-instructions-detector.ts',

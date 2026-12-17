@@ -12,6 +12,7 @@ import { detectMissingImports } from './missing-imports.js';
 import { readPathHistory } from './git-history.js';
 import { detectDuplicatesInTree, detectDuplicateHeadings } from './duplicates.js';
 import { detectManifestConsistency } from './manifest-consistency.js';
+import { detectConfigMismatch } from './config-mismatch.js';
 import { checkCopilotTopicSilences, detectMissingContext } from './missing-context.js';
 import { detectStaleInstructions } from './stale-instructions.js';
 import { detectVagueGuidance } from './vague-guidance.js';
@@ -129,6 +130,11 @@ export const DETECTORS: DetectorDefinition[] = [
   {
     id: 'manifest-consistency',
     run: (context) => detectManifestConsistency(context),
+  },
+  {
+    // #610: a setting an instruction states that the repository's own config sets differently.
+    id: 'config-mismatch',
+    run: (context) => detectConfigMismatch(context),
   },
   {
     id: 'dependency-staleness',
@@ -277,7 +283,7 @@ export const DETECTORS: DetectorDefinition[] = [
 const PROSE_DETECTORS = new Set([
   'duplicates', 'duplicate-headings', 'within-section-dedup', 'conflicts', 'version-conflicts',
   'competing-tech-conflicts', 'stale-instructions', 'command-validity', 'missing-context',
-  'manifest-consistency', 'dependency-staleness', 'vague-guidance', 'dead-references',
+  'manifest-consistency', 'config-mismatch', 'dependency-staleness', 'vague-guidance', 'dead-references',
   'agent-practices', 'canonical-owner', 'cross-tool-parity', 'ci-alignment', 'framework-packs',
   'prompt-cache-friendliness', 'negative-instructions', 'buried-critical',
 ]);
