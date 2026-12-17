@@ -292,3 +292,10 @@ Every repository examined, in the order examined (star order).
 | bernstein | H | sipyourdrink-ltd/bernstein | Python | Apache-2.0 | 163 MB | header in .cursor/rules/architecture.mdc, .cursor/rules/build-test.mdc, .cursor/rules/directory-context.mdc (+9) | `898d01753002` |
 | sofa-registry | H | sofastack/sofa-registry | Java | Apache-2.0 | 10 MB | header in AGENTS.md | `7f694713c866` |
 | cachebox | H | awolverp/cachebox | Rust | MIT | 5 MB | header in AGENTS.md | `e1ac345681df` |
+
+## Dropped after labelling
+
+- **sdd-lite** (zekiriabd/SDD_Lite): on 2026-12-17, the day after it was pinned and labelled, the
+  repository was no longer reachable (deleted or made private), so its pinned commit can't be
+  cloned and the benchmark can't run it. It was dropped for that reason alone, and no repository
+  replaces it. fresh7 keeps 11 repositories, with 288 labelled findings as of core 0.5.6.
