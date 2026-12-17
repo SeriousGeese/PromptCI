@@ -3,5 +3,585 @@
   "set": "fresh7",
   "url": "https://github.com/hyecompany/ararat-web",
   "commit": "518678bd71ccc3d925af60e4a3219ea0d94b02f4",
-  "labels": []
+  "labels": [
+    {
+      "id": "duplicate-7ff922394ac9",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Only the shared vendor preamble (version, date, note for agents) matches; the two skill reference docs cover different subjects.",
+      "evidence": [
+        ".claude/skills/vercel-composition-patterns/AGENTS.md:1",
+        ".claude/skills/vercel-react-best-practices/AGENTS.md:1"
+      ]
+    },
+    {
+      "id": "within-section-dup-03c0cb209cba",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The two provider snippets illustrate different providers sharing one UI interface, an intentional contrast, not repetition.",
+      "evidence": [
+        ".claude/skills/vercel-composition-patterns/AGENTS.md:307",
+        ".claude/skills/vercel-composition-patterns/AGENTS.md:349"
+      ]
+    },
+    {
+      "id": "within-section-dup-e4542142d245",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Both paragraphs are deliberate Incorrect/Correct (or variant) code examples contrasting each other, not a restated point.",
+      "evidence": [
+        ".claude/skills/vercel-react-best-practices/AGENTS.md:889",
+        ".claude/skills/vercel-react-best-practices/AGENTS.md:914"
+      ]
+    },
+    {
+      "id": "within-section-dup-3d0bd410ee83",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Both paragraphs are deliberate Incorrect/Correct (or variant) code examples contrasting each other, not a restated point.",
+      "evidence": [
+        ".claude/skills/vercel-react-best-practices/AGENTS.md:1241",
+        ".claude/skills/vercel-react-best-practices/AGENTS.md:1263"
+      ]
+    },
+    {
+      "id": "within-section-dup-d3a1931aec95",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Both paragraphs are deliberate Incorrect/Correct (or variant) code examples contrasting each other, not a restated point.",
+      "evidence": [
+        ".claude/skills/vercel-react-best-practices/AGENTS.md:2071",
+        ".claude/skills/vercel-react-best-practices/AGENTS.md:2092"
+      ]
+    },
+    {
+      "id": "within-section-dup-d59d6c493593",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Two loops in one example: one finds the latest item, the other finds both oldest and newest; different illustrations, not repetition.",
+      "evidence": [
+        ".claude/skills/vercel-react-best-practices/AGENTS.md:3458",
+        ".claude/skills/vercel-react-best-practices/AGENTS.md:3473"
+      ]
+    },
+    {
+      "id": "within-section-dup-5f8e68eff2fb",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Both paragraphs are deliberate Incorrect/Correct (or variant) code examples contrasting each other, not a restated point.",
+      "evidence": [
+        ".claude/skills/vercel-react-best-practices/AGENTS.md:3590",
+        ".claude/skills/vercel-react-best-practices/AGENTS.md:3613"
+      ]
+    },
+    {
+      "id": "context-bloat-file-cc2096324894",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "This is a skill reference read on demand (SKILL.md points to it), not an always-loaded instruction file; nothing imports it, like its sibling rated as reference.",
+      "evidence": [
+        ".claude/skills/vercel-composition-patterns/AGENTS.md:1",
+        ".claude/skills/vercel-composition-patterns/SKILL.md:89"
+      ]
+    },
+    {
+      "id": "context-bloat-file-e253ab7c8955",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The react-best-practices reference is about 109k chars and is read on demand when the skill points to it, as the finding says.",
+      "evidence": [
+        ".claude/skills/vercel-react-best-practices/AGENTS.md:1",
+        ".claude/skills/vercel-react-best-practices/SKILL.md:148"
+      ]
+    },
+    {
+      "id": "missing-context-57a2b147e686",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Root AGENTS.md (what CLAUDE.md imports) has no security or secret-handling rule; only generic server-action auth advice sits in an on-demand skill reference.",
+      "evidence": [
+        "AGENTS.md:9",
+        "CLAUDE.md:1",
+        ".claude/skills/vercel-react-best-practices/AGENTS.md:635"
+      ]
+    },
+    {
+      "id": "missing-context-941f581f3b26",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Root AGENTS.md, which Codex loads, is explicitly Next.js-specific: read the Next docs in node_modules and call next-devtools init first.",
+      "evidence": [
+        "AGENTS.md:3",
+        "AGENTS.md:11"
+      ]
+    },
+    {
+      "id": "manifest-98df4c7a0a83",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The doc targets React 19 and only mentions React 18 to say skip the section if on 18 or earlier; it never claims the project uses 18.",
+      "evidence": [
+        ".claude/skills/vercel-composition-patterns/AGENTS.md:906",
+        ".claude/skills/vercel-composition-patterns/AGENTS.md:900",
+        "package.json:82"
+      ]
+    },
+    {
+      "id": "dep-staleness-missing-package-819e35717641",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Appears only in a generic Vercel reference example snippet, not a claim this repo uses the package.",
+      "evidence": [
+        ".claude/skills/vercel-react-best-practices/AGENTS.md:843"
+      ]
+    },
+    {
+      "id": "dep-staleness-missing-package-b639b18d1cb4",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Appears only in a generic Vercel reference example snippet, not a claim this repo uses the package.",
+      "evidence": [
+        ".claude/skills/vercel-react-best-practices/AGENTS.md:1339"
+      ]
+    },
+    {
+      "id": "dep-staleness-missing-package-ca0a02342f9b",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Appears only in a generic Vercel reference example snippet, not a claim this repo uses the package.",
+      "evidence": [
+        ".claude/skills/vercel-react-best-practices/AGENTS.md:239"
+      ]
+    },
+    {
+      "id": "dep-staleness-missing-package-cd995dfd8270",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Appears only in a generic Vercel reference example snippet, not a claim this repo uses the package.",
+      "evidence": [
+        ".claude/skills/vercel-react-best-practices/AGENTS.md:514"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Root AGENTS.md lists commands and project rules but has no rule on verifying changes, reporting failures, asking, scope, preserving code or planning.",
+      "evidence": [
+        "AGENTS.md:28",
+        "AGENTS.md:34"
+      ]
+    },
+    {
+      "id": "nextjs-missing-app-router-guidance",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The cited react-best-practices reference discusses Server and client components, and the next-best-practices skill covers RSC boundaries.",
+      "evidence": [
+        ".claude/skills/vercel-react-best-practices/AGENTS.md:790",
+        ".claude/skills/next-best-practices/SKILL.md:21"
+      ]
+    },
+    {
+      "id": "typescript-missing-typecheck-guidance",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Root AGENTS.md, loaded by Codex and Claude, documents bun run typecheck (tsc --noEmit) and the ci script that runs it.",
+      "evidence": [
+        "AGENTS.md:31",
+        "AGENTS.md:32"
+      ]
+    },
+    {
+      "id": "ai-config-skill-missing-name-4695461c41cd",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "True that name is missing, but this is the upstream repo's own dev skill nested inside a vendored skill; no agent discovers it from this repo's root.",
+      "evidence": [
+        ".agents/skills/next-browser/.claude/skills/synthesize-transcript/SKILL.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-5d64678e747c",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "next-browser SKILL.md is 829 lines (~29k chars), well above the 500-line/5k-token guidance, and loads whole on use.",
+      "evidence": [
+        ".agents/skills/next-browser/SKILL.md:8"
+      ]
+    },
+    {
+      "id": "ai-config-skill-missing-name-4e231ea0801f",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "True that name is missing, but this is the upstream repo's own dev skill nested inside a vendored skill; no agent discovers it from this repo's root.",
+      "evidence": [
+        ".claude/skills/next-browser/.claude/skills/synthesize-transcript/SKILL.md:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-8fabb5d8b38a",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "next-browser SKILL.md is 829 lines (~29k chars), well above the 500-line/5k-token guidance, and loads whole on use.",
+      "evidence": [
+        ".claude/skills/next-browser/SKILL.md:8"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-9081fa6c505f",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "gh-cli SKILL.md body runs about 2,180 lines (~43k chars), far above the spec's recommendation.",
+      "evidence": [
+        ".cursor/skills/gh-cli/SKILL.md:5"
+      ]
+    },
+    {
+      "id": "ai-config-skill-large-body-5aa8c9858909",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "gh-cli SKILL.md body runs about 2,180 lines (~43k chars), far above the spec's recommendation.",
+      "evidence": [
+        ".gemini/skills/gh-cli/SKILL.md:5"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-e40b94a14e1d",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Identical mirror of one installed skill (skills-lock.json) in each agent's skill dir; same name and content, so no agent can pick a wrong skill.",
+      "evidence": [
+        ".agents/skills/building-components/SKILL.md:1",
+        ".claude/skills/building-components/SKILL.md:1",
+        "skills-lock.json:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-a27fb534328b",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Identical mirror of one installed skill (skills-lock.json) in each agent's skill dir; same name and content, so no agent can pick a wrong skill.",
+      "evidence": [
+        ".agents/skills/next-best-practices/SKILL.md:1",
+        ".claude/skills/next-best-practices/SKILL.md:1",
+        "skills-lock.json:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-1ee2a33e2bd2",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Identical mirror of one installed skill (skills-lock.json) in each agent's skill dir; same name and content, so no agent can pick a wrong skill.",
+      "evidence": [
+        ".agents/skills/next-browser/SKILL.md:1",
+        ".claude/skills/next-browser/SKILL.md:1",
+        "skills-lock.json:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-50b9eec230cd",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Identical mirror of one installed skill (skills-lock.json) in each agent's skill dir; same name and content, so no agent can pick a wrong skill.",
+      "evidence": [
+        ".agents/skills/shadcn/SKILL.md:1",
+        ".claude/skills/shadcn/SKILL.md:1",
+        "skills-lock.json:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-23bee28063d0",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Identical mirror of one installed skill (skills-lock.json) in each agent's skill dir; same name and content, so no agent can pick a wrong skill.",
+      "evidence": [
+        ".agents/skills/vercel-composition-patterns/SKILL.md:1",
+        ".claude/skills/vercel-composition-patterns/SKILL.md:1",
+        "skills-lock.json:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-354e7aa92632",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Identical mirror of one installed skill (skills-lock.json) in each agent's skill dir; same name and content, so no agent can pick a wrong skill.",
+      "evidence": [
+        ".agents/skills/vercel-react-best-practices/SKILL.md:1",
+        ".claude/skills/vercel-react-best-practices/SKILL.md:1",
+        "skills-lock.json:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-5e69d6e1d72f",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Identical mirror of one installed skill (skills-lock.json) in each agent's skill dir; same name and content, so no agent can pick a wrong skill.",
+      "evidence": [
+        ".agents/skills/web-design-guidelines/SKILL.md:1",
+        ".claude/skills/web-design-guidelines/SKILL.md:1",
+        "skills-lock.json:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-8056ca57e8ba",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Same gh-cli skill copied for Cursor and for Gemini; each tool loads only its own dir, and the copies are identical, so there is no choice to confuse.",
+      "evidence": [
+        ".cursor/skills/gh-cli/SKILL.md:2",
+        ".gemini/skills/gh-cli/SKILL.md:2"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-d52f15fef72a",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "These are sample install lines in advice on writing component docs for end users, with placeholder URLs; not commands the agent is told to run.",
+      "evidence": [
+        ".agents/skills/building-components/references/docs.mdx:49",
+        ".agents/skills/building-components/references/marketplaces.mdx:29"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-cf762b8e06bc",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "your-registry-cli is a placeholder in documentation-writing advice, not a real package an agent would run.",
+      "evidence": [
+        ".agents/skills/building-components/references/docs.mdx:61"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-2ee2f859195c",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The skill tells the agent to run Next codemods at @latest; true, but a one-off migration step using Next's documented invocation.",
+      "evidence": [
+        ".agents/skills/next-best-practices/async-patterns.md:86",
+        ".agents/skills/next-best-practices/file-conventions.md:136"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-df4b9c7dfebb",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "create-sst@latest is an illustrative alternative-hosting example in a self-hosting overview, not a step for this static-export app.",
+      "evidence": [
+        ".agents/skills/next-best-practices/self-hosting.md:314",
+        "next.config.ts:4"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-hidden-unicode-35e11efa36b3",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The only control chars are ESC bytes of ANSI colour codes in a minified React DevTools bundle; no bidi or tag characters, nothing an agent reads.",
+      "evidence": [
+        ".agents/skills/next-browser/extensions/react-devtools-chrome/build/installHook.js:1"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-remote-eval-3a0eef4bffe7",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "new Function runs a constant embedded C++ demangler string and the XHR is emscripten's file reader in the DevTools bundle; no fetched code is evaluated.",
+      "evidence": [
+        ".agents/skills/next-browser/extensions/react-devtools-chrome/build/importFile.worker.worker.js:1"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-16fa371c8c8b",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The skill tells the agent to upgrade the global next-browser CLI to @latest, so what runs can change unreviewed.",
+      "evidence": [
+        ".agents/skills/next-browser/SKILL.md:17"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-d5d5f6f43ff1",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The shadcn skill says to always run the CLI as shadcn@latest, so every agent run pulls an unpinned package.",
+      "evidence": [
+        ".agents/skills/shadcn/cli.md:5"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-1e499ad5d0b1",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "These are sample install lines in advice on writing component docs for end users, with placeholder URLs; not commands the agent is told to run.",
+      "evidence": [
+        ".claude/skills/building-components/references/docs.mdx:49",
+        ".claude/skills/building-components/references/marketplaces.mdx:29"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-8a517bd169d5",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "your-registry-cli is a placeholder in documentation-writing advice, not a real package an agent would run.",
+      "evidence": [
+        ".claude/skills/building-components/references/docs.mdx:61"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-7d59ca7dcc14",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The skill tells the agent to run Next codemods at @latest; true, but a one-off migration step using Next's documented invocation.",
+      "evidence": [
+        ".claude/skills/next-best-practices/async-patterns.md:86",
+        ".claude/skills/next-best-practices/file-conventions.md:136"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-0674165766c2",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "create-sst@latest is an illustrative alternative-hosting example in a self-hosting overview, not a step for this static-export app.",
+      "evidence": [
+        ".claude/skills/next-best-practices/self-hosting.md:314",
+        "next.config.ts:4"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-hidden-unicode-041fb1533bfd",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The only control chars are ESC bytes of ANSI colour codes in a minified React DevTools bundle; no bidi or tag characters, nothing an agent reads.",
+      "evidence": [
+        ".claude/skills/next-browser/extensions/react-devtools-chrome/build/installHook.js:1"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-remote-eval-ee4e19a29553",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "new Function runs a constant embedded C++ demangler string and the XHR is emscripten's file reader in the DevTools bundle; no fetched code is evaluated.",
+      "evidence": [
+        ".claude/skills/next-browser/extensions/react-devtools-chrome/build/importFile.worker.worker.js:1"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-2bdd3a958ed4",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The skill tells the agent to upgrade the global next-browser CLI to @latest, so what runs can change unreviewed.",
+      "evidence": [
+        ".claude/skills/next-browser/SKILL.md:17"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-b0ddb5e866eb",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The shadcn skill says to always run the CLI as shadcn@latest, so every agent run pulls an unpinned package.",
+      "evidence": [
+        ".claude/skills/shadcn/cli.md:5"
+      ]
+    },
+    {
+      "id": "skill-supply-chain-unpinned-remote-dep-af1aafbf99e8",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The find-docs skill tells the agent to install or npx ctx7@latest, an unpinned remote CLI.",
+      "evidence": [
+        ".codex/skills/find-docs/SKILL.md:27",
+        ".codex/skills/find-docs/SKILL.md:33"
+      ]
+    },
+    {
+      "id": "ai-config-mcp-unpinned-launch-11d920f532bd",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Server next-devtools is launched via npx at @latest on every session, so an unreviewed release runs automatically.",
+      "evidence": [
+        ".mcp.json:5"
+      ]
+    },
+    {
+      "id": "ai-config-mcp-unpinned-launch-934056255b82",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Server shadcn is launched via npx at @latest on every session, so an unreviewed release runs automatically.",
+      "evidence": [
+        ".mcp.json:9"
+      ]
+    },
+    {
+      "id": "ai-config-mcp-unpinned-launch-8cceddde320d",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Server next-devtools is launched via npx at @latest on every session, so an unreviewed release runs automatically.",
+      "evidence": [
+        ".cursor/mcp.json:5"
+      ]
+    },
+    {
+      "id": "ai-config-mcp-unpinned-launch-64e2b06c8b5b",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Server shadcn is launched via npx at @latest on every session, so an unreviewed release runs automatically.",
+      "evidence": [
+        ".cursor/mcp.json:9"
+      ]
+    },
+    {
+      "id": "ai-config-mcp-unpinned-launch-29c1d2bd3368",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Server next-devtools is launched via npx at @latest on every session, so an unreviewed release runs automatically.",
+      "evidence": [
+        ".vscode/mcp.json:8"
+      ]
+    },
+    {
+      "id": "ai-config-mcp-unpinned-launch-aa803ec13a5b",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Server shadcn is launched via npx at @latest on every session, so an unreviewed release runs automatically.",
+      "evidence": [
+        ".vscode/mcp.json:15"
+      ]
+    },
+    {
+      "id": "ai-config-mcp-unpinned-launch-f534e46bcc74",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Server next-devtools is launched via npx at @latest on every session, so an unreviewed release runs automatically.",
+      "evidence": [
+        ".gemini/settings.json:13"
+      ]
+    },
+    {
+      "id": "ai-config-mcp-unpinned-launch-f9676dea0d6c",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Server shadcn is launched via npx at @latest on every session, so an unreviewed release runs automatically.",
+      "evidence": [
+        ".gemini/settings.json:19"
+      ]
+    },
+    {
+      "id": "ai-config-mcp-unpinned-launch-ac2a1dfd6018",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Server next-devtools is launched via npx at @latest on every session, so an unreviewed release runs automatically.",
+      "evidence": [
+        ".codex/config.toml:7"
+      ]
+    },
+    {
+      "id": "ai-config-mcp-unpinned-launch-7be2d48b20d2",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "Server shadcn is launched via npx at @latest on every session, so an unreviewed release runs automatically.",
+      "evidence": [
+        ".codex/config.toml:23"
+      ]
+    }
+  ]
 }

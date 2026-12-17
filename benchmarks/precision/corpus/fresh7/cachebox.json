@@ -3,5 +3,49 @@
   "set": "fresh7",
   "url": "https://github.com/awolverp/cachebox",
   "commit": "e1ac345681df8ba127c5d74db0900d814a316162",
-  "labels": []
+  "labels": [
+    {
+      "id": "stale-cc2c383b89b6",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The 2024 is the Rust edition, which Cargo.toml pins to 2024; it is a current language edition, not an outdated year reference.",
+      "evidence": [
+        "AGENTS.md:40",
+        "Cargo.toml:4"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The verification-loop item is present: the working rules tell the agent to rebuild with maturin and run pytest after a behavior change, so the list of absent practices is not accurate.",
+      "evidence": [
+        "AGENTS.md:8",
+        "AGENTS.md:7"
+      ]
+    },
+    {
+      "id": "rust-missing-verification-commands",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "AGENTS.md lists no cargo command, yet CI runs cargo test (and Miri) with --no-default-features --lib on PRs; an agent editing src/hashbrown would not know to run it.",
+      "evidence": [
+        "AGENTS.md:26",
+        "AGENTS.md:22",
+        "AGENTS.md:42",
+        ".github/workflows/rust-test.yml:34"
+      ]
+    },
+    {
+      "id": "negative-overload-f5b5be78928d",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Negatives are a minority of AGENTS.md (mostly layout, commands, style) and each names a concrete target such as build output or lockfiles; not an overload.",
+      "evidence": [
+        "AGENTS.md:7",
+        "AGENTS.md:9",
+        "AGENTS.md:15"
+      ]
+    }
+  ]
 }

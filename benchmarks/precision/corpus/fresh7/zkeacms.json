@@ -3,5 +3,38 @@
   "set": "fresh7",
   "url": "https://github.com/SeriaWei/ZKEACMS",
   "commit": "fdccabc82c1b8cd9ec0766331b146f6f09826770",
-  "labels": []
+  "labels": [
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "No honesty, ask-when-unsure, read-before-edit or plan-first rule; the only verification line is a weak \"verify if possible\", not a done-gate loop.",
+      "evidence": [
+        "AGENTS.md:50",
+        "AGENTS.md:55",
+        "test/End-To-End/AGENTS.md:10"
+      ]
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "E2E .env.example holds admin credentials and neither AGENTS.md says not to print or commit them; only local test creds, so warning is high.",
+      "evidence": [
+        "test/End-To-End/.env.example:5",
+        "test/End-To-End/AGENTS.md:17",
+        "AGENTS.md:50"
+      ]
+    },
+    {
+      "id": "ai-config-mcp-unpinned-launch-63f782f3152e",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The VS Code MCP config starts the playwright server via npx with the moving @latest tag, so each session may run a different release.",
+      "evidence": [
+        ".vscode/mcp.json:5",
+        ".vscode/mcp.json:7"
+      ]
+    }
+  ]
 }

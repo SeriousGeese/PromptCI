@@ -3,5 +3,347 @@
   "set": "fresh7",
   "url": "https://github.com/sipyourdrink-ltd/bernstein",
   "commit": "898d017530029c7e7635b148709b8ed30958d194",
-  "labels": []
+  "labels": [
+    {
+      "id": "duplicate-0afd5b01c59f",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The section is copied into AGENTS.md, CLAUDE.md, Copilot and Cursor files; it is generated and CI-verified, so drift risk is low, though Cursor/Copilot load two copies.",
+      "evidence": [
+        ".cursor/rules/architecture.mdc:1",
+        "AGENTS.md:59",
+        ".github/copilot-instructions.md:59",
+        ".github/workflows/docs-drift.yml:6"
+      ]
+    },
+    {
+      "id": "duplicate-26fbd985c8c4",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The section is copied into AGENTS.md, CLAUDE.md, Copilot and Cursor files; it is generated and CI-verified, so drift risk is low, though Cursor/Copilot load two copies.",
+      "evidence": [
+        ".cursor/rules/build-test.mdc:1",
+        "AGENTS.md:40",
+        ".github/copilot-instructions.md:40",
+        ".github/workflows/docs-drift.yml:6"
+      ]
+    },
+    {
+      "id": "duplicate-325cc664ebf9",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The section is copied into AGENTS.md, CLAUDE.md, Copilot and Cursor files; it is generated and CI-verified, so drift risk is low, though Cursor/Copilot load two copies.",
+      "evidence": [
+        ".cursor/rules/directory-context.mdc:1",
+        "AGENTS.md:26",
+        ".github/copilot-instructions.md:26",
+        ".github/workflows/docs-drift.yml:6"
+      ]
+    },
+    {
+      "id": "duplicate-0e631e2cccd1",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The section is copied into AGENTS.md, CLAUDE.md, Copilot and Cursor files; it is generated and CI-verified, so drift risk is low, though Cursor/Copilot load two copies.",
+      "evidence": [
+        ".cursor/rules/documentation-duty.mdc:1",
+        "AGENTS.md:99",
+        ".github/copilot-instructions.md:99",
+        ".github/workflows/docs-drift.yml:6"
+      ]
+    },
+    {
+      "id": "duplicate-a93420192387",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The section is copied into AGENTS.md, CLAUDE.md, Copilot and Cursor files; it is generated and CI-verified, so drift risk is low, though Cursor/Copilot load two copies.",
+      "evidence": [
+        ".cursor/rules/module-map.mdc:1",
+        "AGENTS.md:8",
+        ".github/copilot-instructions.md:8",
+        ".github/workflows/docs-drift.yml:6"
+      ]
+    },
+    {
+      "id": "duplicate-8af4755bb6bd",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The section is copied into AGENTS.md, CLAUDE.md, Copilot and Cursor files; it is generated and CI-verified, so drift risk is low, though Cursor/Copilot load two copies.",
+      "evidence": [
+        ".cursor/rules/review-guidelines.mdc:1",
+        "AGENTS.md:111",
+        ".github/copilot-instructions.md:111",
+        ".github/workflows/docs-drift.yml:6"
+      ]
+    },
+    {
+      "id": "duplicate-d7178f1d302d",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The section is copied into AGENTS.md, CLAUDE.md, Copilot and Cursor files; it is generated and CI-verified, so drift risk is low, though Cursor/Copilot load two copies.",
+      "evidence": [
+        ".cursor/rules/roles.mdc:1",
+        "AGENTS.md:76",
+        ".github/copilot-instructions.md:76",
+        ".github/workflows/docs-drift.yml:6"
+      ]
+    },
+    {
+      "id": "duplicate-e6844f8bd86a",
+      "bucket": "right",
+      "severityFit": "too_high",
+      "reason": "The section is copied into AGENTS.md, CLAUDE.md, Copilot and Cursor files; it is generated and CI-verified, so drift risk is low, though Cursor/Copilot load two copies.",
+      "evidence": [
+        ".cursor/rules/setup.mdc:1",
+        "AGENTS.md:53",
+        ".github/copilot-instructions.md:53",
+        ".github/workflows/docs-drift.yml:6"
+      ]
+    },
+    {
+      "id": "context-bloat-file-3f454a98e586",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "CONTRIBUTING.md is a human contributor guide that no instruction file imports, so its size is not agent context.",
+      "evidence": [
+        "CONTRIBUTING.md:1"
+      ]
+    },
+    {
+      "id": "context-bloat-file-8ec9a00bfd09",
+      "bucket": "off_topic",
+      "severityFit": "ok",
+      "reason": "README.md is a human-facing document no instruction file imports; its length does not reach agent context.",
+      "evidence": [
+        "README.md:1"
+      ]
+    },
+    {
+      "id": "missing-context-c1fbb98b2eea",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Key mentions are module descriptions in the security subtree file (dev context, not ops), and the 'covered' match is audit-log rotation, not key rotation.",
+      "evidence": [
+        "src/bernstein/core/security/AGENTS.md:9",
+        "src/bernstein/core/security/AGENTS.md:17"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "AGENTS.md and the generated mirrors give build, review and docs rules but no ask-when-unsure, read-before-edit, scope or planning guidance.",
+      "evidence": [
+        "AGENTS.md:40",
+        "AGENTS.md:111",
+        "AGENTS.md:126"
+      ]
+    },
+    {
+      "id": "auto-gen-header-a54940c92eab",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The header is accurate: the repo's agents-md generator writes this file and CI checks it with agents-md verify, so hand edits would be overwritten.",
+      "evidence": [
+        ".cursor/rules/architecture.mdc:6",
+        "src/bernstein/core/knowledge/agents_md_generator.py:289",
+        "docs/agents-md.md:33",
+        ".github/workflows/docs-drift.yml:6"
+      ]
+    },
+    {
+      "id": "auto-gen-header-16653948b9a0",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The header is accurate: the repo's agents-md generator writes this file and CI checks it with agents-md verify, so hand edits would be overwritten.",
+      "evidence": [
+        ".cursor/rules/build-test.mdc:6",
+        "src/bernstein/core/knowledge/agents_md_generator.py:289",
+        "docs/agents-md.md:33",
+        ".github/workflows/docs-drift.yml:6"
+      ]
+    },
+    {
+      "id": "auto-gen-header-b3de68670619",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The header is accurate: the repo's agents-md generator writes this file and CI checks it with agents-md verify, so hand edits would be overwritten.",
+      "evidence": [
+        ".cursor/rules/directory-context.mdc:7",
+        "src/bernstein/core/knowledge/agents_md_generator.py:289",
+        "docs/agents-md.md:33",
+        ".github/workflows/docs-drift.yml:6"
+      ]
+    },
+    {
+      "id": "auto-gen-header-588098afcbf6",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The header is accurate: the repo's agents-md generator writes this file and CI checks it with agents-md verify, so hand edits would be overwritten.",
+      "evidence": [
+        ".cursor/rules/documentation-duty.mdc:6",
+        "src/bernstein/core/knowledge/agents_md_generator.py:289",
+        "docs/agents-md.md:33",
+        ".github/workflows/docs-drift.yml:6"
+      ]
+    },
+    {
+      "id": "auto-gen-header-de9535805a11",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The header is accurate: the repo's agents-md generator writes this file and CI checks it with agents-md verify, so hand edits would be overwritten.",
+      "evidence": [
+        ".cursor/rules/git-workflow.mdc:6",
+        "src/bernstein/core/knowledge/agents_md_generator.py:289",
+        "docs/agents-md.md:33",
+        ".github/workflows/docs-drift.yml:6"
+      ]
+    },
+    {
+      "id": "auto-gen-header-ffc7dbb730c4",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The header is accurate: the repo's agents-md generator writes this file and CI checks it with agents-md verify, so hand edits would be overwritten.",
+      "evidence": [
+        ".cursor/rules/module-map.mdc:7",
+        "src/bernstein/core/knowledge/agents_md_generator.py:289",
+        "docs/agents-md.md:33",
+        ".github/workflows/docs-drift.yml:6"
+      ]
+    },
+    {
+      "id": "auto-gen-header-ce4ae3b5c26b",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The header is accurate: the repo's agents-md generator writes this file and CI checks it with agents-md verify, so hand edits would be overwritten.",
+      "evidence": [
+        ".cursor/rules/overview.mdc:6",
+        "src/bernstein/core/knowledge/agents_md_generator.py:289",
+        "docs/agents-md.md:33",
+        ".github/workflows/docs-drift.yml:6"
+      ]
+    },
+    {
+      "id": "auto-gen-header-1e1d5abcde59",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The header is accurate: the repo's agents-md generator writes this file and CI checks it with agents-md verify, so hand edits would be overwritten.",
+      "evidence": [
+        ".cursor/rules/review-guidelines.mdc:6",
+        "src/bernstein/core/knowledge/agents_md_generator.py:289",
+        "docs/agents-md.md:33",
+        ".github/workflows/docs-drift.yml:6"
+      ]
+    },
+    {
+      "id": "auto-gen-header-4521c9e09b83",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The header is accurate: the repo's agents-md generator writes this file and CI checks it with agents-md verify, so hand edits would be overwritten.",
+      "evidence": [
+        ".cursor/rules/roles.mdc:7",
+        "src/bernstein/core/knowledge/agents_md_generator.py:289",
+        "docs/agents-md.md:33",
+        ".github/workflows/docs-drift.yml:6"
+      ]
+    },
+    {
+      "id": "auto-gen-header-4a5268f1e0b7",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The header is accurate: the repo's agents-md generator writes this file and CI checks it with agents-md verify, so hand edits would be overwritten.",
+      "evidence": [
+        ".cursor/rules/setup.mdc:6",
+        "src/bernstein/core/knowledge/agents_md_generator.py:289",
+        "docs/agents-md.md:33",
+        ".github/workflows/docs-drift.yml:6"
+      ]
+    },
+    {
+      "id": "auto-gen-header-ba71c80077ed",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The header is accurate: the repo's agents-md generator writes this file and CI checks it with agents-md verify, so hand edits would be overwritten.",
+      "evidence": [
+        ".github/copilot-instructions.md:2",
+        "src/bernstein/core/knowledge/agents_md_generator.py:289",
+        "docs/agents-md.md:33",
+        ".github/workflows/docs-drift.yml:6"
+      ]
+    },
+    {
+      "id": "auto-gen-header-6483a0bd6414",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The header is accurate: the repo's agents-md generator writes this file and CI checks it with agents-md verify, so hand edits would be overwritten.",
+      "evidence": [
+        "AGENTS.md:2",
+        "src/bernstein/core/knowledge/agents_md_generator.py:289",
+        "docs/agents-md.md:33",
+        ".github/workflows/docs-drift.yml:6"
+      ]
+    },
+    {
+      "id": "auto-gen-header-90cb16bd179e",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "The header is accurate: the repo's agents-md generator writes this file and CI checks it with agents-md verify, so hand edits would be overwritten.",
+      "evidence": [
+        "CLAUDE.md:2",
+        "src/bernstein/core/knowledge/agents_md_generator.py:289",
+        "docs/agents-md.md:33",
+        ".github/workflows/docs-drift.yml:6"
+      ]
+    },
+    {
+      "id": "ci-align-93ba0ffa52ba",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "Instructions do tell agents to run tests (run_tests.py, make test); the npm test runs belong to the separate web/ and packages/vscode subprojects.",
+      "evidence": [
+        "AGENTS.md:44",
+        "AGENTS.md:47",
+        ".github/workflows/publish-extension.yml:94",
+        ".github/workflows/webui-regression.yml:54"
+      ]
+    },
+    {
+      "id": "ci-align-b12cf14b5fc6",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "CI fails when the committed web bundle differs from npm run build, yet no instruction file tells agents to rebuild web/ after changes.",
+      "evidence": [
+        ".github/workflows/spa-bundle-freshness.yml:114",
+        "AGENTS.md:40"
+      ]
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "wrong",
+      "severityFit": "too_high",
+      "reason": "AGENTS.md (mirrored in CLAUDE.md and the others) already says no keys, tokens or personal data in code, fixtures or logs.",
+      "evidence": [
+        "AGENTS.md:122",
+        "CLAUDE.md:122"
+      ]
+    },
+    {
+      "id": "prompt-cache-large-table-45e2610f5ff7",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The adapters AGENTS.md has a 16-row key-files table; true as an info-level context-cost hint for agents working in that subtree.",
+      "evidence": [
+        "src/bernstein/adapters/AGENTS.md:7"
+      ]
+    },
+    {
+      "id": "prompt-cache-large-table-5a7d87d2c40b",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The cli AGENTS.md has a 16-row key-files table; true as an info-level context-cost hint for agents working in that subtree.",
+      "evidence": [
+        "src/bernstein/cli/AGENTS.md:7"
+      ]
+    }
+  ]
 }

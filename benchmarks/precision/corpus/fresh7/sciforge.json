@@ -3,5 +3,108 @@
   "set": "fresh7",
   "url": "https://github.com/AGI4Sci/SciForge",
   "commit": "2418cd391836dfeb4fa78c1acddd40f416cc96de",
-  "labels": []
+  "labels": [
+    {
+      "id": "within-section-dup-a4501f8a7145",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The two blocks are deliberate alternative output templates (specs synced vs no delta specs) that differ in the Specs line.",
+      "evidence": [
+        ".claude/commands/opsx/archive.md:95",
+        ".claude/commands/opsx/archive.md:108"
+      ]
+    },
+    {
+      "id": "agent-practice-4ee6c50ec915",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "Scope control is present: AGENTS.md tells agents to prefer the smallest design and avoid speculative abstraction; the opsx propose flow plans first.",
+      "evidence": [
+        "AGENTS.md:18",
+        ".claude/commands/opsx/propose.md:1"
+      ]
+    },
+    {
+      "id": "security-pack-aa30439c4463",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The repo uses API keys (MINERU_API_KEY, .env.example files) but no always-loaded instruction file says never to print or commit secrets.",
+      "evidence": [
+        "AGENTS.md:1",
+        ".codex/skills/mineru/SKILL.md:12",
+        "docs/AGENTS.md:66"
+      ]
+    },
+    {
+      "id": "security-pack-unignored-dirs",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "build/ is electron-builder's tracked resources dir holding entitlements plists, not generated output; ignoring it would drop source files.",
+      "evidence": [
+        "build/entitlements.mac.plist:1",
+        ".gitignore:1"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-4b69f7a9ad4e",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The .claude, .codex and .cursor copies are byte-identical mirrors of one OpenSpec skill for different tools; picking any copy gives the same behaviour.",
+      "evidence": [
+        ".claude/skills/openspec-apply-change/SKILL.md:3",
+        ".cursor/skills/openspec-apply-change/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-a389e12831d9",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The .claude, .codex and .cursor copies are byte-identical mirrors of one OpenSpec skill for different tools; picking any copy gives the same behaviour.",
+      "evidence": [
+        ".claude/skills/openspec-archive-change/SKILL.md:3",
+        ".cursor/skills/openspec-archive-change/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-ce6a57e9a9ce",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The .claude, .codex and .cursor copies are byte-identical mirrors of one OpenSpec skill for different tools; picking any copy gives the same behaviour.",
+      "evidence": [
+        ".claude/skills/openspec-explore/SKILL.md:3",
+        ".cursor/skills/openspec-explore/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "ai-config-skill-overlap-41b3dc88bb3c",
+      "bucket": "wrong",
+      "severityFit": "ok",
+      "reason": "The .claude, .codex and .cursor copies are byte-identical mirrors of one OpenSpec skill for different tools; picking any copy gives the same behaviour.",
+      "evidence": [
+        ".claude/skills/openspec-propose/SKILL.md:3",
+        ".cursor/skills/openspec-propose/SKILL.md:3"
+      ]
+    },
+    {
+      "id": "negative-overload-15c36c9f985b",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "docs/AGENTS.md has a whole Forbidden Paths list and many must-not rules, so a ~46% prohibition share is plausible; info only.",
+      "evidence": [
+        "docs/AGENTS.md:26",
+        "docs/AGENTS.md:70",
+        "docs/AGENTS.md:72"
+      ]
+    },
+    {
+      "id": "buried-critical-ba18e9a29603",
+      "bucket": "right",
+      "severityFit": "ok",
+      "reason": "The only never/IMPORTANT constraint in propose.md sits at lines 96-99 of a 106-line command file; true as an info style hint.",
+      "evidence": [
+        ".claude/commands/opsx/propose.md:96",
+        ".claude/commands/opsx/propose.md:99"
+      ]
+    }
+  ]
 }
