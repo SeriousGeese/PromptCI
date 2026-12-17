@@ -241,6 +241,20 @@ describe('nextjs-missing-app-router-guidance: other ways to give the guidance (#
     expect(await missing(body)).toBe(0);
   });
 
+  const skill = (body: string) => ({
+    '.claude/skills/next-best-practices/SKILL.md': `---\nname: next-best-practices\ndescription: Next.js best practices used when the user works on pages or routes.\n---\n\n${body}\n`,
+  });
+
+  it('is quiet when a skill covers server and client components', async () => {
+    const found = await issuesOf({ ...agents('Be kind.'), ...project, ...skill('## RSC Boundaries\n\nDetect invalid React Server Component patterns.') }, 'nextjs-missing-app-router-guidance');
+    expect(found).toEqual([]);
+  });
+
+  it('still reports when the skill is about something else', async () => {
+    const found = await issuesOf({ ...agents('Be kind.'), ...project, ...skill('## Images\n\nUse the image component for pictures.') }, 'nextjs-missing-app-router-guidance');
+    expect(found).toHaveLength(1);
+  });
+
   it.each([
     'Keep the code tidy.',
     'Servers and clients talk over HTTP.',

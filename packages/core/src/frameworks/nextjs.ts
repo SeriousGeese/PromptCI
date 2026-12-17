@@ -29,7 +29,8 @@ export function detectNextJs(context: RepoContext): PromptCiIssue[] {
   if (hasAppDir) {
     // #607: "server and client components", "RSC" and the `"use client"` directive are App Router
     // guidance too, not only the three spellings the check began with.
-    const hasAppRouterGuidance = files.some(file => APP_ROUTER_GUIDANCE_RE.test(file.content));
+    // A skill that covers them is guidance the agent loads when it works on that code.
+    const hasAppRouterGuidance = [...files, ...(context.onDemandFiles ?? [])].some(file => APP_ROUTER_GUIDANCE_RE.test(file.content));
 
     if (!hasAppRouterGuidance) {
       issues.push({
