@@ -213,7 +213,7 @@ jobs:
       - name: Run PR review and auto-fix
         id: review
         if: ${{ steps.key.outputs.missing != 'true' && steps.resolve.outputs.skip != 'true' && steps.checkout.outputs.skip != 'true' }}
-        uses: SeriousGeese/ci-tooling/actions/pr-review@808c0a87aa0a91cb06eee1959b9aa59dc6ae18fb # main @ 2026-12-07
+        uses: SeriousGeese/ci-tooling/actions/pr-review@39abcc32dee35a5db538604bd02fb95a92d3d20f # main @ 2026-12-07
         with:
           pr-number: ${{ env.PR_NUMBER }}
           pr-head-ref: ${{ steps.resolve.outputs.head_ref }}
