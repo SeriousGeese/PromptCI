@@ -1,6 +1,6 @@
 {
   "table": "claude-code-tools",
-  "description": "Tool names a Claude Code subagent's `tools` field may list (subagents-detector). \"current\" names have a row in the Claude Code tools reference (code.claude.com/docs/en/tools-reference). \"legacy\" names were used by older releases (`Task` is a documented alias of `Agent`) and still appear in real configs, so they are accepted silently.",
+  "description": "Tool names a Claude Code subagent's `tools` field, a permission rule or a hook matcher may use (claude-tools.ts). \"current\" names have a row in the Claude Code tools reference (code.claude.com/docs/en/tools-reference). \"legacy\" names were used by older releases or have been removed (`Task` is a documented alias of `Agent`) and still appear in real configs, so they are accepted silently.",
   "entries": [
     {
       "name": "Agent",
@@ -16,6 +16,10 @@
     },
     {
       "name": "Bash",
+      "status": "current"
+    },
+    {
+      "name": "CodeHost",
       "status": "current"
     },
     {
@@ -67,11 +71,27 @@
       "status": "current"
     },
     {
+      "name": "ListConnectors",
+      "status": "current"
+    },
+    {
       "name": "ListMcpResourcesTool",
       "status": "current"
     },
     {
+      "name": "ListPlugins",
+      "status": "current"
+    },
+    {
+      "name": "ListSkills",
+      "status": "current"
+    },
+    {
       "name": "LSP",
+      "status": "current"
+    },
+    {
+      "name": "McpEvents",
       "status": "current"
     },
     {
@@ -87,6 +107,10 @@
       "status": "current"
     },
     {
+      "name": "propose_skills",
+      "status": "current"
+    },
+    {
       "name": "PushNotification",
       "status": "current"
     },
@@ -99,7 +123,15 @@
       "status": "current"
     },
     {
+      "name": "ReadNotifications",
+      "status": "current"
+    },
+    {
       "name": "RemoteTrigger",
+      "status": "current"
+    },
+    {
+      "name": "REPL",
       "status": "current"
     },
     {
@@ -111,7 +143,15 @@
       "status": "current"
     },
     {
-      "name": "SendFeedback",
+      "name": "SearchMcpRegistry",
+      "status": "current"
+    },
+    {
+      "name": "SearchPlugins",
+      "status": "current"
+    },
+    {
+      "name": "SearchSkills",
       "status": "current"
     },
     {
@@ -135,6 +175,18 @@
       "status": "current"
     },
     {
+      "name": "SuggestConnectors",
+      "status": "current"
+    },
+    {
+      "name": "SuggestPluginInstall",
+      "status": "current"
+    },
+    {
+      "name": "SuggestSkills",
+      "status": "current"
+    },
+    {
       "name": "TaskCreate",
       "status": "current"
     },
@@ -144,10 +196,6 @@
     },
     {
       "name": "TaskList",
-      "status": "current"
-    },
-    {
-      "name": "TaskOutput",
       "status": "current"
     },
     {
@@ -216,6 +264,14 @@
     },
     {
       "name": "SlashCommand",
+      "status": "legacy"
+    },
+    {
+      "name": "SendFeedback",
+      "status": "legacy"
+    },
+    {
+      "name": "TaskOutput",
       "status": "legacy"
     }
   ]

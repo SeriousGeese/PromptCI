@@ -29,7 +29,7 @@ import { treeFor } from './repo-tree.js';
 import { walk } from './dead-references.js';
 import { collectCiPackageManagers } from './ci-alignment.js';
 import { UNSCORED_TAG } from './health-score.js';
-import { negationTester, placedPackageManagerHits } from './package-manager-hits.js';
+import { negationTester, placedPackageManagerHits, rtkListingTester } from './package-manager-hits.js';
 import type { RepoTree } from './repo-tree.js';
 import { MAX_RECIPE_EDITS, packageManagerSwapEdits, pipToPoetryEdits, versionMentionEdits } from './manifest-fix-edits.js';
 import { forwardExec, forwardIndexOf, lineNumberIndex, lineStartIndex } from './linear-text.js';
@@ -1048,7 +1048,9 @@ function isToolNegationOrHistoryContext(content: string, matchIndex: number, too
  *
  * Skips negation contexts ("do not use Jest") and migration-history prose
  * ("migrated from Jest to Vitest") to avoid false positives on correct
- * advisory guidance.
+ * advisory guidance. A tool that any workspace package installs is in use: a
+ * monorepo may run Jest at the root and Vitest in its packages. A line in the
+ * tool list RTK writes into every repository (`rtk vitest`) is no claim either.
  */
 function checkJsToolingMismatch(context: RepoContext): PromptCiIssue[] {
   const { packageJson, files } = context;
@@ -1063,7 +1065,10 @@ function checkJsToolingMismatch(context: RepoContext): PromptCiIssue[] {
   ];
 
   for (const tool of toolPairs) {
-    if (!deps[tool.package]) {
+    // A truncated workspace list cannot say that no package installs it.
+    const installed = Boolean(deps[tool.package]) || context.workspacesTruncated === true ||
+      (context.workspaces ?? []).some((ws) => ws.dependencies.includes(tool.package));
+    if (!installed) {
       // Tool is NOT in dependencies. Check if any alternative IS.
       const usedAlt = tool.alternatives.find((alt) => deps[alt]);
       if (usedAlt) {
@@ -1072,7 +1077,9 @@ function checkJsToolingMismatch(context: RepoContext): PromptCiIssue[] {
         const offendingFiles = files.filter((f) => {
           let match: RegExpExecArray | null;
           const re = new RegExp(toolRe.source, toolRe.flags);
+          const rtkListing = rtkListingTester(f.content);
           while ((match = re.exec(f.content)) !== null) {
+            if (rtkListing(match.index, match[0].length)) continue;
             if (!isToolNegationOrHistoryContext(f.content, match.index, tool.name)) {
               return true; // At least one positive mention found
             }

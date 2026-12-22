@@ -349,7 +349,7 @@ const ENTRIES: readonly RuleEntry[] = [
   skillSupplyChainRule('hidden-html-comment', 'Instruction-like text in an HTML comment in a skill'),
   skillSupplyChainRule('hidden-html-element', 'Instruction-like text in a hidden HTML element in a skill'),
   skillSupplyChainRule('encoded-blob', 'A large encoded blob in a skill'),
-  skillSupplyChainRule('unpinned-remote-dep', 'Skill depends on a remote resource with no pinned version'),
+  { ...skillSupplyChainRule('unpinned-remote-dep', 'Skill depends on a remote resource with no pinned version'), scoring: 'varies' },
   { ...skillSupplyChainRule('missing-script', 'Skill runs a bundled script that may not exist', 'ai_config'), scoring: 'hint', evidenceType: 'cross-reference' },
   skillSupplyChainRule('unscanned-files', 'Part of a skill could not be scanned'),
   // ai-config-subagents
@@ -365,6 +365,11 @@ const ENTRIES: readonly RuleEntry[] = [
   { id: 'ai-config-hook-unquoted-project-dir', idForm: 'hashed', detectors: ['ai-config-hooks-settings'], categories: ['ai_config'], defaultSeverity: 'info', scoring: 'scored', agents: ['claude-code'], title: 'A hook uses `$CLAUDE_PROJECT_DIR` unquoted' },
   { id: 'ai-config-hook-exec-unbraced-project-dir', idForm: 'hashed', detectors: ['ai-config-hooks-settings'], categories: ['ai_config'], defaultSeverity: 'info', scoring: 'scored', agents: ['claude-code'], title: 'An exec-form hook uses `$CLAUDE_PROJECT_DIR` without braces' },
   { id: 'ai-config-hook-missing-script', idForm: 'hashed', detectors: ['ai-config-hooks-settings'], categories: ['ai_config'], defaultSeverity: 'warning', scoring: 'scored', agents: ['claude-code'], title: 'A hook runs a script that does not exist' },
+  { id: 'ai-config-hook-unknown-event', idForm: 'hashed', detectors: ['ai-config-hooks-settings'], categories: ['ai_config'], defaultSeverity: 'warning', scoring: 'hint', agents: ['claude-code'], title: 'A hook is registered under an unknown event' },
+  { id: 'ai-config-hook-unknown-type', idForm: 'hashed', detectors: ['ai-config-hooks-settings'], categories: ['ai_config'], defaultSeverity: 'warning', scoring: 'hint', agents: ['claude-code'], title: 'A hook handler has an unknown `type`' },
+  { id: 'ai-config-hook-unknown-matcher', idForm: 'hashed', detectors: ['ai-config-hooks-settings'], categories: ['ai_config'], defaultSeverity: 'warning', scoring: 'hint', agents: ['claude-code'], title: 'A hook matcher names no Claude Code tool' },
+  { id: 'ai-config-permission-malformed', idForm: 'hashed', detectors: ['ai-config-hooks-settings'], categories: ['ai_config'], defaultSeverity: 'warning', scoring: 'hint', agents: ['claude-code'], title: 'A permission rule Claude Code cannot read' },
+  { id: 'ai-config-permission-unknown-tool', idForm: 'hashed', detectors: ['ai-config-hooks-settings'], categories: ['ai_config'], defaultSeverity: 'warning', scoring: 'hint', agents: ['claude-code'], title: 'A permission rule names an unknown tool' },
   // ai-config-mcp
   { id: 'ai-config-mcp-invalid-json', idForm: 'hashed', detectors: ['ai-config-mcp'], categories: ['ai_config'], defaultSeverity: 'high', scoring: 'scored', agents: ['claude-code'], title: '`.mcp.json` is not valid JSON' },
   { id: 'ai-config-mcp-duplicate-name', idForm: 'hashed', detectors: ['ai-config-mcp'], categories: ['ai_config'], defaultSeverity: 'warning', scoring: 'scored', agents: ['claude-code'], title: 'Duplicate MCP server name' },
@@ -398,6 +403,10 @@ const ENTRIES: readonly RuleEntry[] = [
   ruleActivationRule('kiro-filematch-without-pattern', 'kiro', 'Kiro fileMatch steering file names no files'),
   ruleActivationRule('kiro-auto-missing-fields', 'kiro', 'Kiro auto steering file lacks a required field'),
   ruleActivationRule('kiro-file-ref-missing', 'kiro', 'Kiro `#[[file:...]]` reference to a missing file'),
+  { id: 'ai-config-claude-rule-dead-glob', idForm: 'hashed', detectors: ['ai-config-rule-activation'], categories: ['ai_config'], defaultSeverity: 'warning', scoring: 'hint', agents: ['claude-code'], title: 'Claude Code rule `paths` match no files' },
+  { id: 'ai-config-claude-rule-invalid-glob', idForm: 'hashed', detectors: ['ai-config-rule-activation'], categories: ['ai_config'], defaultSeverity: 'warning', scoring: 'hint', agents: ['claude-code'], title: 'Claude Code rule has an invalid `paths` pattern' },
+  { id: 'ai-config-claude-rule-unknown-field', idForm: 'hashed', detectors: ['ai-config-rule-activation'], categories: ['ai_config'], defaultSeverity: 'warning', scoring: 'hint', agents: ['claude-code'], title: 'Claude Code rule is scoped by a field Claude Code does not read' },
+  { id: 'ai-config-claude-rule-fm-error', idForm: 'hashed', detectors: ['ai-config-rule-activation'], categories: ['ai_config'], defaultSeverity: 'warning', scoring: 'hint', agents: ['claude-code'], title: 'Claude Code rule frontmatter does not parse' },
   // inline-secrets
   { id: 'inline-secret', idForm: 'hashed', detectors: ['inline-secrets'], categories: ['security'], defaultSeverity: 'high', scoring: 'scored', agents: 'all', title: 'A credential-shaped string in an instruction or agent config file' },
   // instruction-hidden-text: severity is set per match, as in the skill scan.

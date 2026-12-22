@@ -14,6 +14,57 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+## 0.5.9
+
+Fewer wrong findings from the skill security checks and the version, package-manager and test-tool
+checks, and nine new unscored hints for Claude Code settings and rule files that may have no effect.
+Health scores can rise where one of the wrong findings fired. No finding id changed, and no
+supported export of `@promptci/core` was removed.
+
+- **Skill security checks no longer report what a skill only talks about.** On the precision train
+  sets this removes 13 wrong scored findings and no right one.
+  - `skill-supply-chain-permission-bypass`: the mode name `bypassPermissions` in prose or a code
+    comment counts when it is set as a value (`--permission-mode bypassPermissions`) or the sentence
+    tells the reader to use it, not in "ignored under auto, bypassPermissions or acceptEdits". Flags
+    such as `--dangerously-skip-permissions` are always reported.
+  - `skill-supply-chain-remote-exec`: a pipe to a shell in prose with no address near it ("when run
+    via `irm URL | iex`, ...", ``curl -sL …/install.sh | bash``) counts only when the sentence tells
+    the reader to run it. Any match with an address, and any in a code block, is still reported.
+  - `skill-supply-chain-unpinned-remote-dep`: a made-up package (`your-registry-cli@latest`) is
+    skipped. A dependency that stands only in examples (an argument the reader fills in, or a block
+    introduced by "for example" or "e.g.") is still reported, as an unscored hint.
+
+- **"Since Laravel 11, ..." is a fact about a release, not the version in use.** The version conflict
+  and version mismatch checks skip it; "Since Node 18 is our runtime, ..." still counts.
+
+- **The command list RTK writes into CLAUDE.md is not read as this repository's commands.** `rtk npm
+  run <script>` no longer makes a pnpm repository look like an npm one, nor `rtk vitest` a Jest one.
+  `rtk npm run build` written elsewhere in the file still counts.
+
+- **A test tool installed in any workspace package is in use.** `manifest-js-tooling-mismatch` read
+  only the root `package.json`, so a monorepo with Jest at the root and Vitest in its packages was
+  told that Vitest is not used.
+
+- **New unscored hints for Claude Code settings and rule files that may have no effect.** Claude Code
+  skips an entry it cannot read without stopping, so these are easy to miss. A repository with an
+  existing baseline can see new findings under `--fail-on-new warning`.
+  - Permission rules: `ai-config-permission-malformed` (`Bash(npm run lint) --fix`, an unclosed `(`,
+    parentheses on an `mcp__` rule, an allow rule such as `mcp__*`) and
+    `ai-config-permission-unknown-tool` (`Shell(rm -rf *)`; the tool is `Bash`).
+  - Hooks: `ai-config-hook-unknown-event`, `ai-config-hook-unknown-type` and
+    `ai-config-hook-unknown-matcher`.
+  - `.claude/rules` files: `ai-config-claude-rule-dead-glob` (no file matches any `paths` pattern),
+    `ai-config-claude-rule-invalid-glob` (an unclosed `[`), `ai-config-claude-rule-unknown-field`
+    (scoped with `globs` or `path` instead of `paths`) and `ai-config-claude-rule-fm-error` (an
+    unclosed quote).
+
+  The seeded recall benchmark goes from 34 to 45 of 64 caught, and the CLI shows 31 instead of 20.
+  None of the nine fires on the precision train sets, so how often they are right on real
+  repositories is not measured yet.
+
+- **The Claude Code tool list matches the tools reference of 2026-12-22**: 14 tools added. The removed
+  `SendFeedback` and `TaskOutput` are still accepted.
+
 ## 0.5.8
 
 Five scanner-accuracy changes (#606, #607, #608, #609, #610): two new checks, seven checks that no

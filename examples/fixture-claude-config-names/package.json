@@ -1,0 +1,5 @@
+{
+  "name": "config-names",
+  "private": true,
+  "scripts": { "lint": "node --check src/server/routes.js" }
+}

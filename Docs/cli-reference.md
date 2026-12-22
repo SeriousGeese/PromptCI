@@ -432,7 +432,7 @@ local files and makes no network request; adding the snippet is up to you.
 
 ```yaml
   - repo: https://github.com/SeriousGeese/PromptCI
-    rev: v0.5.8
+    rev: v0.5.9
     hooks:
       - id: promptci
 ```
@@ -443,7 +443,7 @@ later), so nothing has to be installed in your project. The hook carries its own
 **Husky.** Add to `.husky/pre-commit`:
 
 ```sh
-npx --yes @promptci/cli@0.5.8 review-diff --working-tree --fail-on-regression --only-if-staged
+npx --yes @promptci/cli@0.5.9 review-diff --working-tree --fail-on-regression --only-if-staged
 ```
 
 **Lefthook.** Add to `lefthook.yml`:
@@ -452,7 +452,7 @@ npx --yes @promptci/cli@0.5.8 review-diff --working-tree --fail-on-regression --
 pre-commit:
   commands:
     promptci:
-      run: npx --yes @promptci/cli@0.5.8 review-diff --working-tree --fail-on-regression --only-if-staged
+      run: npx --yes @promptci/cli@0.5.9 review-diff --working-tree --fail-on-regression --only-if-staged
 ```
 
 **Plain git hook.** Save as `.git/hooks/pre-commit` (or the `pre-commit` file in your
@@ -460,7 +460,7 @@ pre-commit:
 
 ```sh
 #!/bin/sh
-npx --yes @promptci/cli@0.5.8 review-diff --working-tree --fail-on-regression --only-if-staged
+npx --yes @promptci/cli@0.5.9 review-diff --working-tree --fail-on-regression --only-if-staged
 ```
 
 Things to know:
@@ -661,7 +661,9 @@ turned on.
 `skill-supply-chain-unpinned-remote-dep` reports one finding for each unpinned remote dependency
 within a skill. If the same dependency appears in several skill files, the finding lists every
 file and line in its locations and evidence. The same dependency in another skill is a separate
-finding.
+finding. When every place it stands in is an example (an argument the reader fills in, such as
+`https://example.com/r/<name>`, or a block introduced by "for example" or "e.g."), the finding is
+[unscored](#unscored-findings).
 
 A **security check** is one whose category in [detector-catalog.md](detector-catalog.md#checks) is
 `security`: `inline-secret`, `security-pack`, `destructive-command`, the `agent-permissions-*`,
@@ -1361,6 +1363,22 @@ The two security checks keep their severity: `--fail-on` and `--fail-on-new` rea
 finding, not its score, so an unscored `skill-supply-chain-remote-eval` finding at `high` still
 fails `--fail-on high`, as it did when it was scored. Only the health score changed. A check goes
 back to scored once one of its findings is right on a labelled set.
+
+Nine checks for Claude Code files are hints because no labelled repository has a finding of theirs
+yet, so their precision is not measured. Each reports an entry that Claude Code may skip or ignore
+without stopping:
+
+| Check | What it reports |
+|---|---|
+| `ai-config-permission-malformed` | A permission rule in `.claude/settings.json` that is not `Tool` or `Tool(specifier)`, has parentheses on an `mcp__` name, or allows a tool-name `*` without a literal `mcp__<server>__` |
+| `ai-config-permission-unknown-tool` | A permission rule for a tool the Claude Code tools reference does not list. A name with `_` or `*` is not judged |
+| `ai-config-hook-unknown-event` | Hooks registered under a name that is not a hook event |
+| `ai-config-hook-unknown-type` | A hook handler whose `type` is not command, http, mcp_tool, prompt or agent |
+| `ai-config-hook-unknown-matcher` | A matcher on a tool event that names no Claude Code tool. A regular expression is not judged |
+| `ai-config-claude-rule-dead-glob` | A `.claude/rules` file none of whose `paths` patterns match a file. Patterns for ignored files and build output are not judged |
+| `ai-config-claude-rule-invalid-glob` | A `paths` pattern with a `[` that is never closed |
+| `ai-config-claude-rule-unknown-field` | A rule scoped with `globs`, `path` or another field, and no `paths` |
+| `ai-config-claude-rule-fm-error` | A rule whose frontmatter has a quote or bracket that is never closed, so its `paths` is dropped |
 
 Checks that compare what the instructions say with the repository are hints too, and `scan` sets
 them aside by default: see [Cross-reference hints](#cross-reference-hints).

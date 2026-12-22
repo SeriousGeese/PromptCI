@@ -111,6 +111,32 @@ function installsGlobally(content: string, from: number): boolean {
   return /(?:^|\s)(?:-g|--global)(?=\s|$|=)/.test(rest);
 }
 
+const RTK_BLOCK_OPEN = '<!-- rtk-instructions';
+const RTK_BLOCK_CLOSE = '<!-- /rtk-instructions -->';
+
+/**
+ * Is the command at `index` one RTK (Rust Token Killer, a wrapper that shortens command output) lists
+ * for itself? `rtk init` writes the same `<!-- rtk-instructions -->` block into every repository's
+ * CLAUDE.md, with a line for each tool it can wrap (`rtk npm run <script>`, `rtk jest`,
+ * `rtk vitest`) whatever the project uses. Outside that block `rtk npm run build` is a command
+ * someone wrote for this repository, and counts, unless its argument is a slot (`rtk npm run <script>`).
+ */
+export function rtkListingTester(content: string): (index: number, length: number) => boolean {
+  if (!/\brtk\s/.test(content)) return () => false;
+  const blocks: Array<[number, number]> = [];
+  for (let at = content.indexOf(RTK_BLOCK_OPEN); at !== -1; at = content.indexOf(RTK_BLOCK_OPEN, at + 1)) {
+    const close = content.indexOf(RTK_BLOCK_CLOSE, at);
+    if (close === -1) break;
+    blocks.push([at, close]);
+    at = close;
+  }
+  return (index, length) => {
+    if (!/(?:^|[^\w-])rtk[ \t]{1,8}$/.test(content.slice(Math.max(0, index - 12), index))) return false;
+    return blocks.some(([open, close]) => index > open && index < close) ||
+      /^[ \t]{1,8}<[\w -]{1,40}>/.test(content.slice(index + length, index + length + 60));
+  };
+}
+
 /**
  * Every command-like mention in `content` of a package manager other than `preferred` that counts
  * against it. `own` (from {@link ownPackageNames}) leaves out installs of this repository's own packages.
@@ -124,6 +150,7 @@ export function packageManagerHits(
 ): PackageManagerHit[] {
   const hits: PackageManagerHit[] = [];
   const negated = negationTester(content);
+  const rtkListing = rtkListingTester(content);
   const installsPnpm = lineTester(content, (line) => /\bnpm\s+(?:install|i)\s+-g\s+pnpm\b/i.test(line));
   for (const name of MANAGERS) {
     if (name === preferred) continue;
@@ -132,6 +159,7 @@ export function packageManagerHits(
     let match: RegExpExecArray | null;
     while ((match = re.exec(content)) !== null) {
       if (preferred === 'pnpm' && installsPnpm(match.index)) continue;
+      if (rtkListing(match.index, match[0].length)) continue;
       const verb = match[1]!.toLowerCase();
       const installs = verb === 'install' || verb === 'add' || verb === 'i';
       if (installs && installsOnlyOwnPackages(content, match.index + match[0].length, own)) continue;
