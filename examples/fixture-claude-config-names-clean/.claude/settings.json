@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run lint --fix)",
+      "Edit(./Finance (2024)/**)",
+      "mcp__puppeteer__*",
+      "Cd(~/code/**)"
+    ],
+    "deny": [
+      "Bash(rm -rf *)",
+      "mcp__github__create_issue",
+      "Agent(model:opus)",
+      "TaskOutput",
+      "*"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      { "matcher": "startup", "hooks": [{ "type": "command", "command": "npm run lint" }] }
+    ],
+    "PreToolUse": [
+      { "matcher": "Bash", "hooks": [{ "type": "prompt", "prompt": "Is this safe?" }] },
+      { "matcher": "mcp__memory__.*", "hooks": [{ "type": "command", "command": "npm run lint" }] },
+      { "matcher": "Shell.*", "hooks": [{ "type": "command", "command": "npm run lint" }] }
+    ],
+    "PostToolUse": [
+      { "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "npm run lint" }] },
+      { "hooks": [{ "type": "http", "url": "http://localhost:8080/hook" }] }
+    ]
+  }
+}

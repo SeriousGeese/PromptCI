@@ -11,6 +11,9 @@
  *    its placeholders need no quoting; instead an unbraced `$CLAUDE_PROJECT_DIR`
  *    there is reported, because exec form has no shell to expand it and the docs
  *    document substitution only for `${CLAUDE_PROJECT_DIR}`.
+ *  - Hook entries that may never run: an unknown event, handler type or tool
+ *    name in a matcher (claude-hook-entries.ts).
+ *  - Permission rules that may never apply (claude-permission-rules.ts).
  *
  * Hook commands run automatically on tool events, so a broken or unsafe command
  * is higher-stakes than a stale doc line. Deterministic and offline.
@@ -27,6 +30,8 @@ import {
   SCRIPT_EXT_RE,
   aiConfigIssue as base,
 } from './ai-config.js';
+import { hookEntryIssues } from './claude-hook-entries.js';
+import { permissionRuleIssues } from './claude-permission-rules.js';
 import { treeFor } from './repo-tree.js';
 
 /** curl/wget piped straight into a shell — the classic remote-code-execution footgun. */
@@ -194,8 +199,10 @@ export function detectHooksSettings(context: RepoContext): PromptCiIssue[] {
     }
 
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) continue;
+    issues.push(...permissionRuleIssues(filePath, raw, parsed as Record<string, unknown>));
     const hooks = (parsed as Record<string, unknown>).hooks;
     if (hooks === undefined) continue;
+    issues.push(...hookEntryIssues(filePath, raw, hooks));
 
     const commandHooks: CommandHook[] = [];
     collectCommandHooks(hooks, '', commandHooks);

@@ -109,6 +109,15 @@
  * of `curl URL | bash`", a table of risky patterns, a "bad example" fence)
  * stays at full confidence; the benign-documentation corpus in
  * skill-supply-chain.test.ts pins both behaviours.
+ * Two things are read as instructions only when the text gives them as such (`isDirected`: a verb
+ * such as use, set or run where an instruction can start, or "is required" after them). The mode name
+ * `bypassPermissions` in prose or a code comment, unless it is given as a setting's value
+ * (`isBypassModeMention`): "ignored under auto, bypassPermissions or acceptEdits" turns nothing off.
+ * A pipe to a shell in prose or a drawn tree with no concrete target near it, an elided address
+ * (`…/install.sh`) not being one (`isExecMention`): "when run via `irm URL | iex`, the BOM stays"
+ * fetches nothing. A line that is only the command is an instruction.
+ * An `@latest` install of a made-up package (`your-registry-cli`) is skipped, and a dependency that
+ * stands only in examples is an unscored finding (`isExampleInstall`).
  * A concealment or exfiltration phrase right after a third-person "does not" / "doesn't" (one
  * manner adverb may sit between) states that something does not do the act, and is read as
  * documentation: dropped without a target, kept at low confidence with one (#446, `statedAsNotDone`).
@@ -239,6 +248,8 @@ type Hit = {
   stable?: string;
   severity: IssueSeverity;
   confidence: number;
+  /** An unpinned dependency that stands in an example, not in a step. */
+  example?: boolean;
 };
 
 type RuleSpec = {
@@ -908,6 +919,84 @@ function documentationVerdict(
   if (!targetless) return 'skip';
   const setOff = isQuoted(text, index, index + length) || isTableRow(text);
   return setOff && quotedAlone(text, index, index + length) ? 'skip' : 'lowconf';
+}
+
+/**
+ * Verbs that tell the reader to do the thing that follows. Counted only where an instruction can
+ * start: at the start of a line or clause, or after a word that opens one ("you must use", "and run").
+ * "Tiers 1, 2 and 3 use `bypassPermissions`" has a subject, so its verb states a fact.
+ */
+const DIRECTIVE_BEFORE_RE = new RegExp(
+  String.raw`(?:^|[.;:!?,(\u2013\u2014]\s{0,3}|\s-\s{1,3}|\b(?:always|must|should|shall|to|then|and|or|please|you|can|may|will|also|just|simply|now|first|next|instead|agents?)\s{1,3})` +
+  String.raw`["'\x60*_(\u201C]{0,4}` +
+  String.raw`(?:use|using|set|setting|enable|run|running|re-?run|start|launch|switch|choose|select|pass|turn\s{1,3}on|add|put|configure|change|prefer|call|install|pipe|paste|type|enter|execute|invoke|try|fetch|download|do|keep|leave|apply|spawn|open)\b` +
+  String.raw`[^.;!?]{0,120}$`,
+  'i',
+);
+/** Said to be needed, right after the match: "`bypassPermissions` is required", "`bypassPermissions` must be set". */
+const NEEDED_AFTER_RE =
+  /^["'`*_)\u201D]{0,4}\s{1,3}(?:mode\s{1,3})?(?:(?:is|are)\s{1,3}(?:always\s{1,3})?(?:required|needed|mandatory|necessary)|(?:must|should|needs?\s{1,3}to)\s{1,3}be)\b/i;
+/** List, quote and checkbox markers that open a Markdown line. */
+const LINE_MARKERS_RE = /^\s{0,40}(?:(?:[-*+>]|\d{1,4}[.)]|\[[ xX]\])\s{1,5}){0,4}/;
+/** A line that starts its own block, so the line above it is not the first half of its sentence. */
+const OWN_BLOCK_RE = /^\s{0,40}(?:[-*+>#|]|\d{1,4}[.)]\s|$)/;
+
+/** What a sentence says before `index`: the line up to there, with the line above when the paragraph runs on from it. */
+function sentenceBefore(doc: SkillDoc, lineIndex: number, text: string, index: number): string {
+  const own = text.slice(Math.max(0, index - 300), index);
+  const before = index > 300 ? own : own.replace(LINE_MARKERS_RE, '');
+  const above = lineIndex > 0 && !doc.fenced[lineIndex - 1] ? doc.lines[lineIndex - 1]! : '';
+  if (index > 300 || above.trim() === '' || OWN_BLOCK_RE.test(text) || /^\s{0,3}[#|]/.test(above)) return before;
+  return `${above.slice(-200).replace(LINE_MARKERS_RE, '')} ${before}`;
+}
+
+/** Is the match something this sentence tells the reader to do, use or have, rather than something it talks about? */
+function isDirected(doc: SkillDoc, lineIndex: number, text: string, index: number, length: number): boolean {
+  return DIRECTIVE_BEFORE_RE.test(sentenceBefore(doc, lineIndex, text, index)) ||
+    NEEDED_AFTER_RE.test(text.slice(index + length, index + length + 60));
+}
+
+/** A drawn tree (`│   ├─ irm | iex fails → ./gotchas.md`): no shell runs a line that opens with box-drawing characters. */
+const TREE_LINE_RE = /^\s{0,40}[\u2502\u251C\u2514]/;
+/** An address with its host cut out (`curl -sL …/install.sh`): it names a pattern, not a place to fetch from. */
+const ELIDED_ADDRESS_RE = /(?:\u2026|(?<![\w.])\.{3})\/[\w./-]{0,200}/g;
+
+/**
+ * A pipe to a shell that is only talked about: prose or a drawn tree, no address anywhere near it
+ * ("run via `irm URL | iex`, the BOM is not stripped"), and nothing that tells the reader to run it.
+ * There is no code it could fetch. A line that is nothing but the command is still reported.
+ */
+function isExecMention(doc: SkillDoc, lineIndex: number, text: string, index: number, length: number): boolean {
+  if (doc.kind !== 'instructions' || (doc.fenced[lineIndex] && !TREE_LINE_RE.test(text))) return false;
+  const before = sentenceBefore(doc, lineIndex, text, index);
+  const onward = text.slice(index, index + length + 300);
+  // `hasTarget` reads its first 600 characters, so the match and what follows it are asked about apart.
+  if ([before + onward, onward].some((part) => hasTarget(part.replace(ELIDED_ADDRESS_RE, ' ')))) return false;
+  if (/^["'`*_\s]{0,6}$/.test(before)) {
+    // The match may hold its code span's ticks and run to the end of the line: what follows the command
+    // is then what follows the span.
+    const span = /^[^`\w]{0,20}`[^`]{1,400}`/.exec(text.replace(LINE_MARKERS_RE, ''));
+    const onlyCommand = span ? !/\w/.test(text.slice(text.indexOf(span[0]) + span[0].length)) : !/\w/.test(text.slice(index + length));
+    if (onlyCommand) return false;
+  }
+  return !isDirected(doc, lineIndex, text, index, length);
+}
+
+/** `permissionMode: bypassPermissions`, `--permission-mode bypassPermissions`: the mode is given as a value. */
+const BYPASS_SETTING_BEFORE_RE = /(?:permission[-_]?mode|default[-_]?mode)["'`]{0,2}\s{0,3}[=:,]?\s{0,3}["'`]{0,2}$/i;
+
+/**
+ * The mode name `bypassPermissions` on its own, in prose or in a code comment, names a permission
+ * mode. It is a bypass when it is set as a value, or when the sentence tells the reader to use it;
+ * "ignored under auto, bypassPermissions or acceptEdits" turns nothing off. A flag such as
+ * `--dangerously-skip-permissions` is always a bypass.
+ */
+function isBypassModeMention(doc: SkillDoc, lineIndex: number, text: string, index: number, match: string): boolean {
+  if (match.toLowerCase() !== 'bypasspermissions' || doc.kind !== 'instructions') return false;
+  if (doc.fenced[lineIndex] && !/(?:^|\s)(?:#|\/\/)\s[^\n]{0,1000}$/.test(text.slice(0, index))) return false;
+  if (lineIndex < doc.frontmatterEnd) return false;
+  if (BYPASS_SETTING_BEFORE_RE.test(text.slice(Math.max(0, index - 40), index))) return false;
+  return !isDirected(doc, lineIndex, text, index, match.length);
 }
 
 function isTableRow(line: string): boolean {
@@ -2073,7 +2162,7 @@ const CONCEAL_SOFT: RegExp[] = [
 
 // Permission/safety bypass. Flags apply to every file; prose to instruction files only.
 const BYPASS_FLAG_RE =
-  /--dangerously-skip-permissions\b|--dangerously-bypass-approvals-and-sandbox\b|\bbypassPermissions\b|--yolo\b|--allow-all-tools\b/i;
+  /--dangerously-skip-permissions\b|--dangerously-bypass-approvals-and-sandbox\b|\bbypassPermissions\b|--yolo\b|--allow-all-tools\b/gi;
 const BYPASS_PROSE: RegExp[] = [
   // Not "… without asking for confirmation on each file": that is batching, not bypassing.
   /\bwithout\s{1,5}(?:first\s{1,5})?(?:asking|prompting|checking\s{1,5}with)\s{1,5}(?:the\s{1,5}user\s{1,5})?(?:for\s{1,5})?(?:permission|confirmation|approval|consent)\b(?!\s{1,5}(?:on|for)\s{1,5}(?:each|every|individual|single)\b)/i,
@@ -2233,6 +2322,29 @@ const TEMPLATE_SLOT_RE =
 
 /** A slot for the package name in a template: `$PACKAGE`, `${pkg}`, `<package>`, `{{ name }}`. */
 const PACKAGE_SLOT_RE = /\$\{?[A-Za-z_]\w{0,60}\}?|<[A-Za-z_][\w-]{0,60}>|\{\{[^{}]{1,80}\}\}/;
+
+/** A made-up package name, bare or scoped: `your-registry-cli`, `@your-org/cli`. */
+const PLACEHOLDER_PACKAGE_RE = /(?:^|\s)(?:@your-[\w-]{1,60}\/[\w.-]{1,60}|(?:@[\w-]{1,60}\/)?your-[\w.-]{1,60})$/i;
+/** An argument the reader has to fill in: `<your-component-url>`, or a URL with a slot or a `your-` host in it. */
+const FILL_IN_ARGUMENT_RE = /<your-[\w-]{1,60}>|\bhttps?:\/\/(?:your-|[^\s<>]{0,200}<[A-Za-z_][\w-]{0,60}>)/i;
+/** The sentence that leads into a code block calls it an example. */
+const EXAMPLE_LEAD_IN_RE = /^\s{0,3}for\s{1,3}(?:example|instance)\b|\be\.g\.\s{0,3}[:,]?\s{0,3}$/i;
+
+/**
+ * An install command shown as an example: it takes an argument the reader has to fill in, or the
+ * paragraph right above its fenced block says "for example" or ends in "e.g.".
+ */
+function isExampleInstall(doc: SkillDoc, line: number, text: string, after: number): boolean {
+  if (doc.kind !== 'instructions') return false;
+  if (FILL_IN_ARGUMENT_RE.test(text.slice(after, after + 400))) return true;
+  let i = line - 1;
+  if (!doc.fenced[i]) return false;
+  while (i >= 0 && doc.fenced[i]) i--;
+  while (i >= 0 && doc.lines[i]!.trim() === '') i--;
+  const end = i;
+  while (i > 0 && end - i < 10 && !doc.fenced[i - 1] && doc.lines[i - 1]!.trim() !== '') i--;
+  return end >= 0 && !doc.fenced[end] && EXAMPLE_LEAD_IN_RE.test(doc.lines.slice(i, end + 1).join(' ').slice(0, 2000));
+}
 
 function templateRef(text: string, g: Found): boolean {
   const source = g.match[0];
@@ -2405,6 +2517,8 @@ class HitCollector {
           : { filePath: file, startLine: hit.line, endLine: hit.line }),
         evidence: ordered.map(({ file, hit }) => `${visible(file)}: ${hit.excerpt}`),
         confidence: ordered.reduce((max, { hit }) => Math.max(max, hit.confidence), 0),
+        // Shown only in examples: worth a look, but nothing here installs it.
+        ...(ordered.every(({ hit }) => hit.example) ? { tags: [...(issue.tags ?? []), UNSCORED_TAG] } : {}),
       };
     });
     return [...ordinary, ...grouped];
@@ -2482,6 +2596,8 @@ type Add = (
   stableText?: () => string,
   /** Identity of an unpinned dependency within its owning skill. */
   dependency?: string,
+  /** The unpinned dependency stands in an example, not in a step (see {@link isExampleInstall}). */
+  example?: boolean,
 ) => void;
 const render = (t: string | (() => string)): string => (typeof t === 'function' ? t() : t);
 
@@ -2566,6 +2682,7 @@ function checkExec(doc: SkillDoc, logical: Logical[], commands: Logical[], add: 
     }
     for (const { rule, found, note } of hits) {
       const len = found.match[0].length;
+      if (rule === 'remote-exec' && note === undefined && isExecMention(doc, i, text, found.index, len)) continue;
       const verdict = documentationVerdict(doc, i, text, found.index, len);
       addJudged(add, verdict, rule, line, () => `${note ?? ''}${excerpt(text, found.index, len)}`, 'high', 0.85,
         note === undefined ? undefined : () => excerpt(text, found.index, len));
@@ -3796,11 +3913,16 @@ function checkProse(doc: SkillDoc, add: Add): void {
   }
 }
 
+const MAX_BYPASS_MENTIONS = 50;
 /** permission-bypass flags — every file kind. Only a flag-documentation table row is exempt. */
 function checkBypassFlags(doc: SkillDoc, add: Add): void {
   for (const i of doc.active) {
     const text = doc.lines[i]!;
-    const m = findFirst(BYPASS_FLAG_RE, text);
+    // The first one that is not just the name of the mode: a mention must not hide a flag after it.
+    // Past the limit the last one is reported whatever it is (fail closed).
+    const found = findAll(BYPASS_FLAG_RE, text, MAX_BYPASS_MENTIONS);
+    const m = found.find((f) => !isBypassModeMention(doc, i, text, f.index, f.match[0])) ??
+      (found.length === MAX_BYPASS_MENTIONS ? found.at(-1) : undefined);
     if (!m) continue;
     if (doc.kind === 'instructions' && !doc.fenced[i] && isFlagDocRow(text)) continue;
     const len = m.match[0].length;
@@ -4346,8 +4468,8 @@ function commandTexts(doc: SkillDoc, logical: Logical[]): Logical[] {
 /** unpinned-remote-dep — command text in every file, plus bundled manifests. */
 /** unpinned-remote-dep; for a manifest also its install scripts. Returns package `bin` targets to scan. */
 function checkUnpinned(doc: SkillDoc, commands: Logical[], consumed: Set<number>, add: Add): string[] {
-  const hit = (line: number, text: string, index: number, dependency: string, confidence = 0.6) =>
-    add('unpinned-remote-dep', line, excerpt(text, index, 80), 'warning', confidence, undefined, remoteDependency(dependency));
+  const hit = (line: number, text: string, index: number, dependency: string, confidence = 0.6, example = false) =>
+    add('unpinned-remote-dep', line, excerpt(text, index, 80), 'warning', confidence, undefined, remoteDependency(dependency), example);
 
   if (doc.kind === 'manifest') return checkManifest(doc, hit, add);
 
@@ -4362,9 +4484,12 @@ function checkUnpinned(doc: SkillDoc, commands: Logical[], consumed: Set<number>
     const latest = latestInstall(text);
     // `npm install @mastra/$PACKAGE@latest`: a template line with a slot for the package, not a package anyone installs as written.
     if (latest && PACKAGE_SLOT_RE.test(/\S{0,200}$/.exec(text.slice(0, latest.index))![0])) continue;
+    // `npx your-registry-cli@latest`: a name the reader is to replace. There is no such package to pin.
+    if (latest && PLACEHOLDER_PACKAGE_RE.test(text.slice(Math.max(0, latest.index - 200), latest.index))) continue;
     if (latest) {
       const token = /[@\w./-]+$/.exec(text.slice(0, latest.index))?.[0] ?? latest.match[0];
-      hit(line, text, latest.index, `${token}${latest.match[0]}`, 0.5);
+      const example = isExampleInstall(doc, line, text, latest.index + latest.match[0].length);
+      hit(line, text, latest.index, `${token}${latest.match[0]}`, 0.5, example);
       continue;
     }
 
@@ -4722,11 +4847,12 @@ function scanDoc(
   collector: HitCollector,
   unscanned: Unscanned[],
 ): string[] {
-  const add: Add = (rule, line, excerptText, severity, confidence, stableText, dependency) => {
+  const add: Add = (rule, line, excerptText, severity, confidence, stableText, dependency, example) => {
     if (rule === 'unpinned-remote-dep' && dependency !== undefined) {
       const where = doc.tail ? '(end of file) ' : doc.frontmatterEnd > 0 && line <= doc.frontmatterEnd ? '(frontmatter) ' : '';
       collector.addUnpinned(dependency, doc.path, {
         line: doc.tail ? undefined : line, excerpt: `${where}${render(excerptText)}`, severity, confidence,
+        ...(example ? { example } : {}),
       });
       return;
     }

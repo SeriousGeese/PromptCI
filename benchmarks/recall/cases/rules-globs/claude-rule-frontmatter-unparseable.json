@@ -8,9 +8,10 @@
   "catch": {
     "prefixes": [
       "ai-config-claude-rule-fm-error-"
-    ]
+    ],
+    "file": ".claude/rules/tests.md"
   },
-  "expect": "known-miss",
+  "expect": "caught",
   "files": {
     "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
     ".claude/rules/tests.md": "---\npaths:\n  - \"tests/**/*.ts\n---\n\n# Test rules\n\n- Use one `describe` block per module.\n",

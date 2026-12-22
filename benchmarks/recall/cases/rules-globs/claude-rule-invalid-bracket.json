@@ -9,9 +9,10 @@
     "prefixes": [
       "ai-config-claude-rule-dead-glob-",
       "ai-config-claude-rule-invalid-glob-"
-    ]
+    ],
+    "file": ".claude/rules/drafts.md"
   },
-  "expect": "known-miss",
+  "expect": "caught",
   "files": {
     "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
     ".claude/rules/drafts.md": "---\npaths:\n  - \"docs/[draft/**\"\n---\n\n# Drafts\n\n- Mark every draft with a `Status: draft` line.\n",

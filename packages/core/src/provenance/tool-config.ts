@@ -107,6 +107,17 @@ const VERIFIED_1212 = { date: READ_1212, by: 'agent run 2026-12-12 (recall audit
 const READ_1208 = '2026-12-08';
 const VERIFIED_1208 = { date: READ_1208, by: 'agent run 2026-12-08 (pcic-k1t3.2, pcic-k1t3.4)' } as const;
 
+/** Pages read on 2026-12-22 for the settings and rule-file entries Claude Code skips. */
+const READ_1222 = '2026-12-22';
+const SKIPPED_ENTRY_PAGES = {
+  permissions: { url: 'https://code.claude.com/docs/en/permissions', title: 'Claude Code: Configure permissions', readOn: READ_1222 },
+  hooks: { url: 'https://code.claude.com/docs/en/hooks', title: 'Claude Code: Hooks reference', readOn: READ_1222 },
+  settings: { url: 'https://code.claude.com/docs/en/settings', title: 'Claude Code: Settings files and precedence', readOn: READ_1222 },
+  tools: { url: 'https://code.claude.com/docs/en/tools-reference', title: 'Claude Code: Tools reference', readOn: READ_1222 },
+  memory: { url: 'https://code.claude.com/docs/en/memory', title: 'Claude Code docs: How Claude remembers your project', readOn: READ_1222 },
+} as const satisfies Record<string, Page>;
+const VERIFIED_1222 = { date: READ_1222, by: 'agent run 2026-12-22 (skipped settings and rule entries), pending human review' } as const;
+
 export const TOOL_CONFIG_PROVENANCE: readonly CheckProvenance[] = [
   // ── ai-config-skills ────────────────────────────────────────────────────────
   {
@@ -433,6 +444,56 @@ export const TOOL_CONFIG_PROVENANCE: readonly CheckProvenance[] = [
     appliesTo: 'all',
     sources: [],
     lastVerified: VERIFIED,
+  },
+
+  {
+    id: 'ai-config-hooks-settings/permission-rules',
+    detector: 'ai-config-hooks-settings',
+    title: 'Permission rules Claude Code skips',
+    kind: 'tool-fact',
+    claim:
+      'A permission rule is `Tool` or `Tool(specifier)` and ends at its closing parenthesis; Claude Code skips a settings-file rule that does not, an `mcp__` rule with parentheses, and an allow rule whose tool-name glob has no literal `mcp__<server>__` prefix, and a rule for a tool name it does not know matches nothing.',
+    appliesTo: ['claude-code'],
+    sources: [
+      cite(
+        SKIPPED_ENTRY_PAGES.permissions,
+        'supports',
+        'Gives the two rule forms, says a settings-file `mcp__` rule with parentheses is skipped, that an unanchored allow glob is skipped, and that a deny or ask rule for an unknown tool gets a startup warning unless the name has `_` or `*` in it or is a removed tool.',
+      ),
+      cite(SKIPPED_ENTRY_PAGES.tools, 'supports', 'Says the listed tool names are the exact strings used in permission rules, subagent tool lists and hook matchers.'),
+    ],
+    lastVerified: VERIFIED_1222,
+  },
+  {
+    id: 'ai-config-hooks-settings/hook-names',
+    detector: 'ai-config-hooks-settings',
+    title: 'Hook events, handler types and tool matchers',
+    kind: 'tool-fact',
+    claim:
+      'Hooks run only under a documented event name, with a handler type of command, http, mcp_tool, prompt or agent; on tool events a matcher of only letters, digits, `_`, `-`, spaces, `,` and `|` is compared with the tool name as an exact string or a list.',
+    appliesTo: ['claude-code'],
+    sources: [
+      cite(SKIPPED_ENTRY_PAGES.hooks, 'supports', 'Lists every hook event, the five handler types, the events whose matcher is a tool name, and how a matcher is read as an exact name, a list or a regular expression.'),
+      cite(SKIPPED_ENTRY_PAGES.settings, 'supports', 'Says Claude Code skips an unknown hook event name and keeps the rest of the file in effect.'),
+    ],
+    lastVerified: VERIFIED_1222,
+  },
+  {
+    id: 'ai-config-rule-activation/claude-rules',
+    detector: 'ai-config-rule-activation',
+    title: 'What scopes a Claude Code rule file',
+    kind: 'tool-fact',
+    claim:
+      '`paths` is the only frontmatter field Claude Code reads from a `.claude/rules` file: glob patterns relative to the directory that holds the `.claude` folder, where an unclosed `[` makes a pattern match nothing; without `paths`, or when the YAML does not parse, the rule loads in every session.',
+    appliesTo: ['claude-code'],
+    sources: [
+      cite(
+        SKIPPED_ENTRY_PAGES.memory,
+        'supports',
+        'Says any other field is ignored without an error, `paths` takes a YAML list or a comma-separated string, a pattern whose `[` cannot be read as a bracket expression is invalid and matches nothing, and frontmatter that does not parse is ignored.',
+      ),
+    ],
+    lastVerified: VERIFIED_1222,
   },
 
   // ── ai-config-mcp ───────────────────────────────────────────────────────────

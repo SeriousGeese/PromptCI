@@ -40,11 +40,18 @@ export function numberInSamePhrase(content: string, m: RegExpExecArray): boolean
  * the version in use. After "deprecated / removed / introduced / added in" the name may be one
  * token away ("added in `Node 18`"), as before #380, but not across the end of a sentence or
  * clause: "removed in March. Node 18 is required." still states a version. "Built into" takes the
- * name right after it, so "built into a Node 16 image" still does. Case-insensitive. Reads a
- * bounded window, so a long line costs nothing extra.
+ * name right after it, so "built into a Node 16 image" still does. "Since" right before the name
+ * dates a feature when the version ends its phrase ("Since Laravel 11, middleware is registered
+ * in ...", "supported since Node 18"), or when "available / supported / stable / default since"
+ * comes before it; "Since Node 18 is our runtime, ..." gives a reason and still states a version.
+ * Case-insensitive. Reads a bounded window, so a long line costs nothing extra.
  */
 export function isReleaseFact(content: string, index: number): boolean {
   const preceding = content.slice(Math.max(0, index - 50), index).toLowerCase();
+  if (/\bsince\s+$/.test(preceding)) {
+    return /\b(?:available|supported|stable|default)\s+since\s+$/.test(preceding) ||
+      /^[^\n\d]{0,30}\d{1,4}(?:\.[\dx]{1,4}){0,3}\+?[ \t]{0,3}(?:[,.;:)]|\r?\n|$)/i.test(content.slice(index, index + 60));
+  }
   return /\b(?:deprecated|removed|introduced|added)\s+in\s+[^\s.!?;:,]*\s*$|\bbuilt\s+into\s+$/.test(preceding);
 }
 

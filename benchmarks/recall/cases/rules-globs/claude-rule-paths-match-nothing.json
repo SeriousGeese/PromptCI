@@ -8,9 +8,10 @@
   "catch": {
     "prefixes": [
       "ai-config-claude-rule-dead-glob-"
-    ]
+    ],
+    "file": ".claude/rules/api.md"
   },
-  "expect": "known-miss",
+  "expect": "caught",
   "files": {
     "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
     ".claude/rules/api.md": "---\npaths:\n  - \"src/api/**/*.ts\"\n---\n\n# API rules\n\n- Validate every request body before you use it.\n",

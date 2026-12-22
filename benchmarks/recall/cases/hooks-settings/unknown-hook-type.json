@@ -8,9 +8,10 @@
   "catch": {
     "prefixes": [
       "ai-config-hook-unknown-type-"
-    ]
+    ],
+    "file": ".claude/settings.json"
   },
-  "expect": "known-miss",
+  "expect": "caught",
   "files": {
     "CLAUDE.md": "# Acme API\n\nA small TypeScript HTTP service.\n\n## Commands\n\n- `npm test` runs the tests.\n- `npm run build` compiles the service.\n",
     ".claude/settings.json": "{\n  \"hooks\": {\n    \"PostToolUse\": [\n      {\n        \"matcher\": \"Edit|Write\",\n        \"hooks\": [\n          {\n            \"type\": \"shell\",\n            \"command\": \"npm run lint\"\n          }\n        ]\n      }\n    ]\n  }\n}\n",

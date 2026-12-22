@@ -1387,6 +1387,61 @@
             }
           ]
         },
+        "ai-config-hook-unknown-event": {
+          "description": "A hook is registered under an unknown event. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-hook-unknown-type": {
+          "description": "A hook handler has an unknown `type`. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-hook-unknown-matcher": {
+          "description": "A hook matcher names no Claude Code tool. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-permission-malformed": {
+          "description": "A permission rule Claude Code cannot read. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-permission-unknown-tool": {
+          "description": "A permission rule names an unknown tool. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
         "ai-config-mcp-invalid-json": {
           "description": "`.mcp.json` is not valid JSON. Default severity: high.",
           "anyOf": [
@@ -1724,6 +1779,50 @@
         },
         "ai-config-rule-activation-kiro-file-ref-missing": {
           "description": "Kiro `#[[file:...]]` reference to a missing file. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-claude-rule-dead-glob": {
+          "description": "Claude Code rule `paths` match no files. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-claude-rule-invalid-glob": {
+          "description": "Claude Code rule has an invalid `paths` pattern. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-claude-rule-unknown-field": {
+          "description": "Claude Code rule is scoped by a field Claude Code does not read. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
+        "ai-config-claude-rule-fm-error": {
+          "description": "Claude Code rule frontmatter does not parse. Default severity: warning.",
           "anyOf": [
             {
               "$ref": "#/$defs/checkOff"

@@ -17,6 +17,8 @@
  *    file (a blank line before it and Kiro reads none). A `#[[file:path]]`
  *    reference pulls a workspace file into the steering file, so it must exist.
  *
+ * Claude Code's `.claude/rules/` files are read in claude-rule-files.ts.
+ *
  * Findings are ai_config warnings: the rule's content is fine, its loading is
  * not. Deterministic and offline; every regex is anchored to one line and the
  * file-reference walk is an indexOf loop, so a file is read in linear time.
@@ -27,6 +29,7 @@ import type { RepoContext } from './repo-context.js';
 import type { InstructionFile, PromptCiIssue } from './types.js';
 import { parseFrontmatter, shortHash, aiConfigIssue } from './ai-config.js';
 import type { FrontmatterValue } from './ai-config.js';
+import { claudeRuleFileIssues } from './claude-rule-files.js';
 import { fileIdPath } from './finding-id.js';
 import { lineNumberIndex } from './linear-text.js';
 import { buildCodeMask } from './markdown-fences.js';
@@ -215,5 +218,6 @@ export function detectRuleActivation(context: RepoContext): PromptCiIssue[] {
       issues.push(...kiroFileRefIssues(file, tree));
     }
   }
+  issues.push(...claudeRuleFileIssues(context));
   return issues;
 }

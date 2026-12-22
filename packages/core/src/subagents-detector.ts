@@ -36,7 +36,7 @@ import {
   frontmatterStructureIssues,
 } from './ai-config.js';
 import type { FrontmatterSurface } from './ai-config.js';
-import { CLAUDE_CODE_TOOLS_TABLE } from './data-tables.js';
+import { KNOWN_TOOLS } from './claude-tools.js';
 
 const SURFACE: FrontmatterSurface = {
   idPrefix: 'agent',
@@ -66,22 +66,9 @@ function isKnownModel(model: string): boolean {
 }
 
 /**
- * Tool names the Claude Code tools reference lists (code.claude.com/docs/en/tools-reference).
- * `mcp__*` tools and `*` also pass, and a parenthesised entry such as `Agent(worker)` or
- * `Bash(git *)` is checked by its base name.
+ * `Agent(worker, researcher)` -> `Agent`: a parenthesised specifier does not change which tool is
+ * named. `mcp__*` tools and `*` also pass.
  */
-const CURRENT_TOOLS = CLAUDE_CODE_TOOLS_TABLE.entries.filter((entry) => entry.status === 'current').map((entry) => entry.name);
-
-/**
- * Names older Claude Code releases used. `Task` is documented as a still-working alias of `Agent`;
- * the rest no longer have a row in the tools reference but exist in real configs, so they are
- * accepted silently rather than reported as typos.
- */
-const LEGACY_TOOLS = CLAUDE_CODE_TOOLS_TABLE.entries.filter((entry) => entry.status === 'legacy').map((entry) => entry.name);
-
-const KNOWN_TOOLS: ReadonlySet<string> = new Set([...CURRENT_TOOLS, ...LEGACY_TOOLS]);
-
-/** `Agent(worker, researcher)` -> `Agent`: a parenthesised specifier does not change which tool is named. */
 function toolBaseName(entry: string): string {
   const paren = entry.indexOf('(');
   return (paren > 0 ? entry.slice(0, paren) : entry).trim();
