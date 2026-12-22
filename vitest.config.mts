@@ -1,5 +1,9 @@
 import { defineConfig } from 'vitest/config';
 import { fileURLToPath } from 'node:url';
+import os from 'node:os';
+
+// Half the cores, at most 4: parallel test runs must not exhaust a big host's memory.
+const workers = Math.max(1, Math.min(4, Math.floor(os.availableParallelism() / 2)));
 
 export default defineConfig({
   resolve: {
@@ -26,5 +30,6 @@ export default defineConfig({
   test: {
     include: ['packages/*/src/**/*.test.ts', 'packages/*/tests/**/*.test.ts', 'benchmarks/**/*.test.mjs', 'scripts/**/*.test.mjs'],
     globalSetup: ['./scripts/examples-cleanliness-guard.mjs'],
+    maxWorkers: workers,
   },
 });
