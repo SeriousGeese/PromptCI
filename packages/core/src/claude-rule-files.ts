@@ -55,9 +55,14 @@ function hasOpenBracket(pattern: string): boolean {
   return false;
 }
 
-/** A pattern whose matches can be looked for: no negation, variable or placeholder in it. */
+/** A pattern whose matches can be looked for: no negation, variable, placeholder or `..` in it. */
 function isTestable(pattern: string): boolean {
-  return !/^!|[$<>]|^~|^\.\.\//.test(pattern);
+  return !/^!|[$<>]|^~/.test(pattern) && !climbs(pattern);
+}
+
+/** A path with a `..` segment, which could lead out of the scan root. */
+function climbs(candidate: string): boolean {
+  return candidate.split(/[\\/]/).includes('..');
 }
 
 /** The path a pattern spells out before its first wildcard. */
@@ -122,6 +127,8 @@ export function claudeRuleFileIssues(context: RepoContext): PromptCiIssue[] {
       const relative = pattern.replace(/^\.?\//, '');
       // `logs/**` and `*.log`: the directory it starts in, and a name it would match.
       for (const sample of [literalPrefix(relative), relative.replace(/\*\*\//g, '').replace(/\*+/g, 'x')]) {
+        // Taking the wildcards out can itself make a `..` (`.**/./x`).
+        if (climbs(sample)) return false;
         if (sample !== '' && isIgnored(path.posix.join(base, sample)) !== false) return false;
       }
     }

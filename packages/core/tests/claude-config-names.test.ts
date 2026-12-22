@@ -167,6 +167,11 @@ describe('Claude Code rule files', () => {
     expect(nested('packages/web/src/*.ts')).toEqual(['claude-rule-dead-glob']);
   });
 
+  it.each(['../shared/**', './../shared/*.ts', 'src/../../shared/*.ts', '.**/./shared/*.ts', 'src\\\\..\\\\..\\\\shared'])(
+    'looks for nothing outside the scan root (%s)', async (pattern) => {
+      expect(await rule([`paths: "${pattern}"`])).toEqual([]);
+    });
+
   it('reports an unclosed bracket and still tests the other patterns', async () => {
     expect((await rule(['paths:', '  - "docs/[draft/**"'])).map(kind)).toEqual(['claude-rule-invalid-glob']);
     expect((await rule(['paths:', '  - "src/[server/**"', '  - "src/server/**"'])).map(kind)).toEqual(['claude-rule-invalid-glob']);
