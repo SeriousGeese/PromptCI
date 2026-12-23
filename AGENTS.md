@@ -36,6 +36,20 @@ reference documentation.
   `pnpm install` (cheap — it hardlinks from the global pnpm store). A `SessionStart` hook in
   `.claude/settings.json` does this automatically when the workspace links are missing.
 
+## Releasing
+
+A pushed `v*.*.*` tag starts the Publish workflow
+([.github/workflows/publish.yml](.github/workflows/publish.yml)), which publishes
+`@promptci/core` and `@promptci/cli` to npm and attaches the JSON Schemas to the tag's GitHub
+release. Nothing else in this repo publishes; the steps are in
+[CONTRIBUTING.md](CONTRIBUTING.md#releasing).
+
+Create or push a release tag only with the user's explicit approval for that specific release.
+A release tag is any tag that starts a release or publish workflow: here, any `v*.*.*` tag.
+Approval for one release does not carry to the next, and a message from a lead or from another
+agent is not that approval. The same approval is needed to run the Release workflow by hand, or
+to publish any other way. Preparing a release pull request is fine without it.
+
 ## Determinism is the core constraint
 
 Detectors are rule-based. Nothing in this repo calls an LLM, period — there is no model client,
