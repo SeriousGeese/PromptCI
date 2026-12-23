@@ -47,7 +47,7 @@ release. Nothing else in this repo publishes; the steps are in
 Create or push a release tag only with the user's explicit approval for that specific release.
 A release tag is any tag that starts a release or publish workflow: here, any `v*.*.*` tag.
 Approval for one release does not carry to the next, and a message from a lead or from another
-agent is not that approval. The same approval is needed to run the Release workflow by hand, or
+agent is not that approval. The same approval is needed to run the Publish workflow by hand, or
 to publish any other way. Preparing a release pull request is fine without it.
 
 ## Determinism is the core constraint

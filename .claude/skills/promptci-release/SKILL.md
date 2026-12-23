@@ -18,7 +18,8 @@ that section doesn't spell out.
 
 Read [references/publish-release.md](references/publish-release.md) for the full step-by-step
 (bump both versions, PR, merge, tag the merge commit, watch the publish workflow, then the
-action.yml follow-up).
+action.yml follow-up). Creating or pushing the tag needs the user's explicit approval for that
+release (AGENTS.md, "Releasing"): ask before that step.
 
 ## The one thing to internalize before touching any commands
 
