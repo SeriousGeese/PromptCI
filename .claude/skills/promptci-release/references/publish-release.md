@@ -77,6 +77,10 @@ This repo's existing history merges with a real merge commit rather than squashi
 
 ## 3. Tag the merge commit — not your local pre-merge commit
 
+**Stop here until the user has explicitly approved this release.** Creating or pushing the tag needs
+that approval, for this version (AGENTS.md, "Releasing"): the pushed tag starts the publish workflow.
+The merged bump PR is not that approval, and neither is the environment gate in step 4.
+
 ```bash
 git checkout main && git pull
 git tag vX.Y.Z

@@ -99,7 +99,9 @@ versions together — they must release in lockstep.
 
 1. Bump `version` to the same value in both packages (`pnpm check-versions` fails otherwise),
    merge to `main`.
-2. Tag and push: `git tag v0.0.2 && git push origin v0.0.2`.
+2. Get the user's explicit approval for this release: creating or pushing the tag needs it
+   ([AGENTS.md](AGENTS.md), "Releasing"). Then tag and push:
+   `git tag v0.0.2 && git push origin v0.0.2`.
 3. Approve the run when it pauses on the `release` environment (Actions tab → the queued
    Publish run → "Review deployments").
 4. The workflow verifies, checks tag vs. package versions, publishes core then cli with npm
