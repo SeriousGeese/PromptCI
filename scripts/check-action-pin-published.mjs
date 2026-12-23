@@ -44,6 +44,21 @@ export async function isPublished(name, version, fetchImpl = fetch) {
   return true;
 }
 
+/** What to print when npm does not serve the pin. The approval comes before the
+ *  command, so nobody copies the command without having read it. */
+export function unpublishedMessage(pin) {
+  return (
+    `check-action-pin-published: action.yml pins ${PACKAGE}@${pin} but npm has no such version ` +
+    `(https://www.npmjs.com/package/${PACKAGE}?activeTab=versions).\n` +
+    `Every consumer of SeriousGeese/PromptCI@main is broken until it is published. ` +
+    `If the release PR has merged, the tag was never pushed:\n` +
+    `Creating or pushing this tag needs the user's explicit approval for that release (AGENTS.md, Releasing).\n` +
+    `  git tag v${pin} <release merge commit> && git push origin v${pin}\n` +
+    `then approve the Publish run on the \`release\` environment ` +
+    `(see .claude/skills/promptci-release/references/publish-release.md).`
+  );
+}
+
 async function withRetry(fn, attempts = 4, delayMs = 15_000) {
   let lastErr;
   for (let attempt = 1; attempt <= attempts; attempt++) {
@@ -67,15 +82,7 @@ async function main() {
     return;
   }
 
-  console.error(
-    `check-action-pin-published: action.yml pins ${PACKAGE}@${pin} but npm has no such version ` +
-      `(https://www.npmjs.com/package/${PACKAGE}?activeTab=versions).\n` +
-      `Every consumer of SeriousGeese/PromptCI@main is broken until it is published. ` +
-      `If the release PR has merged, the tag was never pushed:\n` +
-      `  git tag v${pin} <release merge commit> && git push origin v${pin}\n` +
-      `then approve the Publish run on the \`release\` environment ` +
-      `(see .claude/skills/promptci-release/references/publish-release.md).`,
-  );
+  console.error(unpublishedMessage(pin));
   process.exitCode = 1;
 }
 

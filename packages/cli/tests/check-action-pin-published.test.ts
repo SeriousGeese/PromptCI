@@ -10,7 +10,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 // @ts-expect-error — plain .mjs module without type declarations
-import { readActionPin, isPublished } from '../../../scripts/check-action-pin-published.mjs';
+import { readActionPin, isPublished, unpublishedMessage } from '../../../scripts/check-action-pin-published.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -64,5 +64,15 @@ describe('check-action-pin-published script', () => {
     }) as unknown as typeof fetch;
     await isPublished('@promptci/cli', '1.2.3', spy);
     expect(seen).toBe('https://registry.npmjs.org/%40promptci%2Fcli/1.2.3');
+  });
+
+  it('says the tag needs approval on the line before the ready-made tag command', () => {
+    const lines: string[] = unpublishedMessage('1.2.3').split('\n');
+    const command = lines.indexOf('  git tag v1.2.3 <release merge commit> && git push origin v1.2.3');
+    expect(command).toBeGreaterThan(0);
+    expect(lines[command - 1]).toBe(
+      "Creating or pushing this tag needs the user's explicit approval for that release (AGENTS.md, Releasing).",
+    );
+    expect(lines.filter(line => line.includes('git tag'))).toHaveLength(1);
   });
 });
