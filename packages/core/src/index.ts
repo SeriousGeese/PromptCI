@@ -92,7 +92,13 @@ export { isWithinRoot, resolveWithinRoot, realPathWithinRoot, resolveReadableWit
 export { normalizeKnownPath } from './known-paths.js';
 export type { KnownPaths } from './known-paths.js';
 export { optimizeContext } from './context-optimizer.js';
-export type { OptimizeOptions, OptimizeResult } from './context-optimizer.js';
+export type {
+  OptimizeOptions,
+  OptimizeResult,
+  OptimizedSection,
+  OptimizedLine,
+  OptimizedFileSize,
+} from './context-optimizer.js';
 export {
   TARGET_MODELS,
   MODEL_BUDGETS_REVIEW_BY,

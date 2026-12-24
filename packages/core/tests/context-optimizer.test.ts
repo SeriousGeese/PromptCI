@@ -1,11 +1,19 @@
 import { describe, it, expect } from 'vitest';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   cleanAbsolutePaths,
   cleanVolatileDates,
   optimizeContext,
+  type OptimizeResult,
 } from '../src/context-optimizer.js';
+import { scanFiles } from '../src/scanner.js';
+import { extractDirectives } from '../src/directives.js';
 import type { InstructionFile } from '../src/types.js';
+
+const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples');
 
 function makeFile(
   content: string,
@@ -45,6 +53,80 @@ describe('cleanVolatileDates', () => {
     const cleaned = cleanVolatileDates(content);
     expect(cleaned).toBe('# Rules\n- Do not write global state\nThis is standard prose.');
   });
+
+  it('strips every form of the date line, and keeps a line that only looks like one', () => {
+    const dated = [
+      'Last updated: 2026-06-08',
+      'last modified on: 2026-06-08',
+      '  - Updated at : 2026-06-05',
+      '* Generated on:2026-06-05',
+      'Generated date: 2026-06-05T10:11:12',
+      'Date: January 5th, 2026',
+      'Updated  \t on \t : June 5, 2026',
+      'updatedat:2026-06-05',
+      'Date date: 2026-06-05',
+    ];
+    const kept = [
+      'Updated by: 2026-06-08',
+      'Updated on 2026-06-08',
+      'Date on at: 2026-06-08',
+      'We updated at: noon',
+      'Status updated: 2026-06-08',
+    ];
+    expect(cleanVolatileDates([...dated, ...kept].join('\n'))).toBe(kept.join('\n'));
+  });
+
+  // CodeQL (polynomial regular expression): two `\s*` around the optional word tried every way
+  // to share a run of white space between them. 40,000 tabs took 0.7 s, and 400 KB about a minute.
+  it('reads a long run of white space after the label in linear time', () => {
+    for (const line of [
+      `date${'\t'.repeat(400_000)}x`,
+      `Last updated${' '.repeat(400_000)}x`,
+      `- updated at${'\t '.repeat(200_000)}x`,
+      `date${'\t'.repeat(400_000)}`,
+      `updated${' '.repeat(200_000)}on${' '.repeat(200_000)}x`,
+    ]) {
+      const started = Date.now();
+      expect(cleanVolatileDates(`# Rules\n${line}\nKeep this.`)).toBe(`# Rules\n${line}\nKeep this.`);
+      expect(Date.now() - started).toBeLessThan(1_000);
+    }
+    // The same run before a real date is still a date line.
+    expect(cleanVolatileDates(`date${'\t'.repeat(400_000)}: 2026-06-08\nKeep this.`)).toBe('Keep this.');
+  });
+});
+
+describe('optimizeContext volatile patterns', () => {
+  const trigger = async (line: string): Promise<string[]> => {
+    const file = makeFile(['# Rules', '', '## Status', '', line, ''].join('\n'), 'agents', '/repo/AGENTS.md');
+    return (await optimizeContext([file], { repoRoot: '/repo' })).sections.map((s) => s.trigger);
+  };
+
+  it('reads pasted scan output as volatile, with or without emphasis around the number', async () => {
+    for (const line of ['Files scanned: 12', 'files scanned:12', 'Files scanned: **12**', '**Files scanned:** 12', 'Files scanned: ** 12', 'Files scanned:\t***\t12']) {
+      expect(await trigger(line)).toEqual(['volatile']);
+    }
+    for (const line of ['Files scanned: none', 'Files scanned: * a few', 'Files scanned 12']) {
+      expect(await trigger(line)).toEqual([]);
+    }
+  });
+
+  // The same shape as the date line: `\s*\**\s*` shared a run of white space two ways.
+  it('reads a long run of white space in a section in linear time', async () => {
+    for (const line of [
+      `Files scanned:${'\t'.repeat(400_000)}x`,
+      `Files scanned:${' '.repeat(200_000)}*${' '.repeat(200_000)}x`,
+      `Health score:${' '.repeat(400_000)}x`,
+      `Current branch${' '.repeat(400_000)}x`,
+      `Last updated${' '.repeat(400_000)}x`,
+      `# PromptCI health report${' '.repeat(400_000)}x`,
+      `generated${' '.repeat(400_000)}x`,
+      `January${' '.repeat(400_000)}x`,
+    ]) {
+      const started = Date.now();
+      expect(await trigger(line)).toEqual(['large']);
+      expect(Date.now() - started).toBeLessThan(2_000);
+    }
+  });
 });
 
 describe('optimizeContext', () => {
@@ -78,7 +160,9 @@ describe('optimizeContext', () => {
 
     expect(origFileChange).toBeDefined();
     expect(origFileChange?.newContent).toContain('## Heavy Reference');
-    expect(origFileChange?.newContent).toContain('For details, see [Docs/heavy-reference.md](Docs/heavy-reference.md).');
+    expect(origFileChange?.newContent).toContain(
+      'Background for "Heavy Reference": [Docs/heavy-reference.md](Docs/heavy-reference.md). Read it when your task touches this area.',
+    );
     expect(origFileChange?.newContent).not.toContain(body);
   });
 
@@ -132,7 +216,9 @@ describe('optimizeContext', () => {
   it.each([
     ['health score', '## Status\nHealth Score: 87'],
     ['files scanned', '## Status\nFiles scanned: 12'],
-    ['report title', '## Status\n# PromptCI Health Report'],
+    // #622: the title is a section of its own, so it stands with a line of the report under it. A
+    // title with nothing under it has no text to move, and is now left alone.
+    ['report title', '## Status\n# PromptCI Health Report\nIt lists each file that was scanned.'],
     ['report footer', '## Status\n*Generated by [PromptCI](https://example.com)*'],
   ])('still splits sections holding pasted scan output (%s)', async (_label, section) => {
     const file = makeFile(`# Rules\n${section}\n`, 'agents', '/repo/AGENTS.md');
@@ -191,5 +277,380 @@ describe('optimizeContext', () => {
     const paths = newFiles.map(f => path.basename(f.filePath));
     expect(paths).toContain('reference.md');
     expect(paths).toContain('reference-2.md');
+  });
+});
+
+// #622: `context optimize` moved a whole section and left "For details, see <file>". In our
+// benchmark runs, agents then stopped following the rules that had been in it. The directives of a
+// section now stay, and the pointer says what the new file holds and when to read it.
+describe('optimizeContext keeps directives in place (#622)', () => {
+  async function optimizeFixture(name: string) {
+    const repoRoot = path.join(EXAMPLES, name);
+    const files = await scanFiles({ repoPath: repoRoot });
+    const result = await optimizeContext(files, { repoRoot });
+    const agents = path.join(repoRoot, 'AGENTS.md');
+    return { repoRoot, agents, original: fs.readFileSync(agents, 'utf-8'), result };
+  }
+
+  it('fixture-optimize-directives: the commands and rules stay, the explanation moves', async () => {
+    const { repoRoot, agents, original, result } = await optimizeFixture('fixture-optimize-directives');
+    const rewritten = result.changes.find((c) => c.filePath === agents)!.newContent;
+    const commands = result.changes.find((c) => c.filePath === path.join(repoRoot, 'Docs', 'commands.md'))!.newContent;
+    const architecture = result.changes.find((c) => c.filePath === path.join(repoRoot, 'Docs', 'architecture.md'))!.newContent;
+
+    // The whole rewritten file: every directive where it was, each under a pointer that describes
+    // the file the rest went to.
+    expect(rewritten).toBe(
+      [
+        '# Parcel service',
+        '',
+        'A small HTTP service that tracks parcels. This file is loaded in every agent session.',
+        '',
+        '## Commands',
+        '',
+        '```bash',
+        'pnpm install',
+        'pnpm typecheck',
+        'pnpm test',
+        '```',
+        '',
+        'Run `pnpm typecheck` before handing off.',
+        'Never commit a change while `pnpm test` fails.',
+        '',
+        'Background, examples and reference tables for "Commands" (How the test run is put together; Flags): [Docs/commands.md](Docs/commands.md). Read it when a command above fails or you need an option that is not shown here.',
+        '',
+        '## Architecture',
+        '',
+        'Do not import from the worker package in the API package.',
+        '',
+        'Background for "Architecture": [Docs/architecture.md](Docs/architecture.md). Read it when you need the reason for a rule above, or an example.',
+        '',
+      ].join('\n'),
+    );
+
+    // What moved is no longer in the instruction file, and the rules are not in the new files.
+    expect(commands.startsWith('# Commands\n\n#### How the test run is put together\n')).toBe(true);
+    expect(commands).toContain('| `--watch` | Reruns the affected tests when a file changes. |');
+    expect(commands).not.toContain('pnpm install');
+    expect(commands).not.toContain('before handing off');
+    expect(architecture.startsWith('# Architecture\n\nThe service has three packages.')).toBe(true);
+    expect(architecture).not.toContain('Do not import');
+
+    // Every directive of the original is still a directive of the rewritten file.
+    const after = new Set(extractDirectives('AGENTS.md', rewritten).map((d) => d.normalized));
+    const before = extractDirectives('AGENTS.md', original);
+    expect(before.length).toBe(6);
+    expect(before.filter((d) => !after.has(d.normalized))).toEqual([]);
+
+    // The always-loaded size still drops: the bulk of both sections was explanation.
+    expect(result.sizes).toEqual([{ filePath: agents, charactersBefore: original.length, charactersAfter: rewritten.length }]);
+    expect(rewritten.length).toBeLessThan(original.length / 4);
+  });
+
+  it('fixture-optimize-directives: reports each line of a split section with where it goes', async () => {
+    const { repoRoot, result } = await optimizeFixture('fixture-optimize-directives');
+    expect(result.sections.map((s) => [s.heading, s.trigger, s.outcome, s.keptDirectives])).toEqual([
+      ['Commands', 'large', 'split', 5],
+      ['Architecture', 'large', 'split', 1],
+    ]);
+    const commands = result.sections[0]!;
+    expect(commands.targetPath).toBe(path.join(repoRoot, 'Docs', 'commands.md'));
+    expect(commands.startLine).toBe(5);
+    expect(commands.lines.filter((l) => l.fate === 'stay')).toEqual([
+      { line: 7, text: '```bash', fate: 'stay' },
+      { line: 8, text: 'pnpm install', fate: 'stay', directive: 'command' },
+      { line: 9, text: 'pnpm typecheck', fate: 'stay', directive: 'command' },
+      { line: 10, text: 'pnpm test', fate: 'stay', directive: 'command' },
+      { line: 11, text: '```', fate: 'stay' },
+      { line: 13, text: 'Run `pnpm typecheck` before handing off.', fate: 'stay', directive: 'sequence' },
+      { line: 14, text: 'Never commit a change while `pnpm test` fails.', fate: 'stay', directive: 'must_not' },
+    ]);
+    expect(commands.lines.find((l) => l.line === 16)).toEqual({
+      line: 16,
+      text: '#### How the test run is put together',
+      fate: 'move',
+    });
+  });
+
+  it('fixture-optimize-no-directives: a section without directives moves whole, as before', async () => {
+    const { repoRoot, agents, original, result } = await optimizeFixture('fixture-optimize-no-directives');
+    expect(result.sections.map((s) => [s.heading, s.outcome, s.keptDirectives])).toEqual([['Project history', 'moved', 0]]);
+
+    const rewritten = result.changes.find((c) => c.filePath === agents)!.newContent;
+    expect(rewritten).toBe(
+      [
+        '# Parcel service',
+        '',
+        'A small HTTP service that tracks parcels. This file is loaded in every agent session.',
+        '',
+        'Run `pnpm test` before handing off.',
+        '',
+        '## Project history',
+        '',
+        'Background for "Project history": [Docs/project-history.md](Docs/project-history.md). Read it when your task touches this area.',
+        '',
+      ].join('\n'),
+    );
+
+    // The new file is the section as it stood, under an H1.
+    const section = original.slice(original.indexOf('## Project history'));
+    const moved = result.changes.find((c) => c.filePath === path.join(repoRoot, 'Docs', 'project-history.md'))!.newContent;
+    expect(moved).toBe(section.replace('## Project history', '# Project history'));
+  });
+
+  it('fixture-optimize-too-small: a large section of rules is left alone', async () => {
+    const { result } = await optimizeFixture('fixture-optimize-too-small');
+    expect(result.changes).toEqual([]);
+    expect(result.sizes).toEqual([]);
+    expect(result.sections.length).toBe(1);
+    const section = result.sections[0]!;
+    expect(section.outcome).toBe('kept');
+    expect(section.targetPath).toBeUndefined();
+    expect(section.keptDirectives).toBe(37);
+    // Two short paragraphs of prose are all that would move: fewer than the 500 characters needed.
+    expect(section.movedCharacters).toBeGreaterThan(0);
+    expect(section.movedCharacters).toBeLessThan(section.minMovedCharacters);
+    expect(section.minMovedCharacters).toBe(500);
+  });
+
+  it('moves that remainder when minMovedCharacters allows it', async () => {
+    const repoRoot = path.join(EXAMPLES, 'fixture-optimize-too-small');
+    const files = await scanFiles({ repoPath: repoRoot });
+    const result = await optimizeContext(files, { repoRoot, minMovedCharacters: 100 });
+    expect(result.sections[0]!.outcome).toBe('split');
+    const rewritten = result.changes.find((c) => c.filePath === path.join(repoRoot, 'AGENTS.md'))!.newContent;
+    expect(rewritten).toContain('- Never commit secrets or `.env` files.');
+    expect(rewritten).not.toContain('The list grew out of review comments');
+  });
+
+  it('changes nothing on a second run over its own output', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'promptci-optimize-622-'));
+    try {
+      fs.copyFileSync(path.join(EXAMPLES, 'fixture-optimize-directives', 'AGENTS.md'), path.join(root, 'AGENTS.md'));
+      const first = await optimizeContext(await scanFiles({ repoPath: root }), { repoRoot: root });
+      expect(first.changes.length).toBe(3);
+      for (const change of first.changes) {
+        fs.mkdirSync(path.dirname(change.filePath), { recursive: true });
+        fs.writeFileSync(change.filePath, change.newContent, 'utf-8');
+      }
+      const second = await optimizeContext(await scanFiles({ repoPath: root }), { repoRoot: root });
+      expect(second.changes).toEqual([]);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  // Review of #628: the pointer quotes the heading, so under a volatile heading it was a volatile
+  // line itself. Each run moved it into a new file (-2.md, -3.md) and wrote that the file held rules.
+  it('changes nothing on a second and a third run under a volatile heading', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'promptci-optimize-622-'));
+    try {
+      const content = [
+        '# Rules',
+        '',
+        '## Current task: refactor cache',
+        '',
+        'Never push to main without a review.',
+        '',
+        'The cache has two layers, and the second one is slow.',
+        '',
+        '## Other',
+        'Stable.',
+        '',
+      ].join('\n');
+      fs.writeFileSync(path.join(root, 'AGENTS.md'), content, 'utf-8');
+      const run = async (): Promise<OptimizeResult> => {
+        const result = await optimizeContext(await scanFiles({ repoPath: root }), { repoRoot: root });
+        for (const change of result.changes) {
+          fs.mkdirSync(path.dirname(change.filePath), { recursive: true });
+          fs.writeFileSync(change.filePath, change.newContent, 'utf-8');
+        }
+        return result;
+      };
+
+      const first = await run();
+      expect(first.changes.map((c) => path.relative(root, c.filePath)).sort()).toEqual(['AGENTS.md', path.join('Docs', 'current-task-refactor-cache.md')]);
+      const rewritten = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf-8');
+      expect(rewritten).toBe(
+        [
+          '# Rules',
+          '',
+          '## Current task: refactor cache',
+          '',
+          'Never push to main without a review.',
+          '',
+          'Background for "Current task: refactor cache": [Docs/current-task-refactor-cache.md](Docs/current-task-refactor-cache.md). Read it when you need the reason for a rule above, or an example.',
+          '',
+          '## Other',
+          'Stable.',
+          '',
+        ].join('\n'),
+      );
+
+      expect((await run()).changes).toEqual([]);
+      expect((await run()).changes).toEqual([]);
+      expect(fs.readdirSync(path.join(root, 'Docs'))).toEqual(['current-task-refactor-cache.md']);
+      expect(fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf-8')).toBe(rewritten);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  // Review of #628: the nested rule stayed alone, indented four spaces under nothing.
+  it('moves a rule that is nested under a volatile list item with it, and says so', async () => {
+    const content = [
+      '# Rules',
+      '',
+      '## Status',
+      '',
+      '- Current Branch: feat/cache',
+      '    - You must never commit to main.',
+      '- Always rebase before you open the pull request.',
+      '',
+    ].join('\n');
+    const result = await optimizeContext([makeFile(content, 'agents', '/repo/AGENTS.md')], { repoRoot: '/repo' });
+    expect(result.sections.map((s) => [s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([['split', 1, 1]]);
+    expect(result.changes.find((c) => c.filePath.endsWith('AGENTS.md'))!.newContent).toBe(
+      [
+        '# Rules',
+        '',
+        '## Status',
+        '',
+        '- Always rebase before you open the pull request.',
+        '',
+        'Background for "Status": [Docs/status.md](Docs/status.md). It also holds rules that are not repeated here, so read it before you work on this area.',
+        '',
+      ].join('\n'),
+    );
+    expect(result.changes.find((c) => c.filePath.endsWith('status.md'))!.newContent).toBe(
+      '# Status\n\n- Current Branch: feat/cache\n    - You must never commit to main.\n',
+    );
+  });
+
+  // Review of #628: a rule in a table cell moved with the table, and the pointer did not say so.
+  it('says in the pointer that the file holds a rule when a table row that reads as one moves', async () => {
+    const table = (note: string): string =>
+      ['# Rules', '', '## Jobs', '', '| Job | Note |', '| --- | --- |', '| a | Runs the unit tests. |', `| b | ${note} |`, ''].join('\n');
+    const options = { repoRoot: '/repo', characterLimit: 60, minMovedCharacters: 10 };
+
+    const withRule = await optimizeContext([makeFile(table('You must not run this in CI.'), 'agents', '/repo/AGENTS.md')], options);
+    expect(withRule.sections.map((s) => [s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([['moved', 0, 1]]);
+    expect(withRule.sections[0]!.pointer).toBe(
+      'Reference tables for "Jobs": [Docs/jobs.md](Docs/jobs.md). It also holds rules that are not repeated here, so read it before you work on this area.',
+    );
+
+    // A cell that says what a job does is no rule, in the imperative mood or not.
+    const without = await optimizeContext([makeFile(table('Run the slow tests.'), 'agents', '/repo/AGENTS.md')], options);
+    expect(without.sections.map((s) => [s.outcome, s.movedDirectives])).toEqual([['moved', 0]]);
+    expect(without.sections[0]!.pointer).toBe('Reference tables for "Jobs": [Docs/jobs.md](Docs/jobs.md). Read it when your task touches this area.');
+  });
+
+  // Review of #628: 36,000 list items that end with a colon (493 KB, under the size limit for an
+  // instruction file) took 4.3 GB and crashed node.
+  it('reads a very long list in bounded time and memory', async () => {
+    const items: string[] = [];
+    for (let i = 0; i < 36_000; i++) items.push(`- item ${i}:`);
+    const content = ['# Rules', '', '## Long', '', ...items, ''].join('\n');
+    const started = Date.now();
+    const result = await optimizeContext([makeFile(content, 'claude', '/repo/CLAUDE.md')], { repoRoot: '/repo' });
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(result.sections.map((s) => [s.outcome, s.lines.length])).toEqual([['moved', 36_000]]);
+  });
+
+  it('keeps a rule that stands in a volatile section and moves the volatile lines', async () => {
+    const content = [
+      '# Rules',
+      '',
+      '## Current Tasks',
+      '',
+      'Current Branch: feat/caching',
+      '',
+      'Never push to main without a review.',
+      '',
+      '## Other',
+      'Stable.',
+    ].join('\n');
+    const result = await optimizeContext([makeFile(content, 'agents', '/repo/AGENTS.md')], { repoRoot: '/repo' });
+    expect(result.sections.map((s) => [s.trigger, s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([['volatile', 'split', 1, 0]]);
+    const rewritten = result.changes.find((c) => c.filePath.endsWith('AGENTS.md'))!.newContent;
+    expect(rewritten).toBe(
+      [
+        '# Rules',
+        '',
+        '## Current Tasks',
+        '',
+        'Never push to main without a review.',
+        '',
+        'Background for "Current Tasks": [Docs/current-tasks.md](Docs/current-tasks.md). Read it when you need the reason for a rule above, or an example.',
+        '',
+        '## Other',
+        'Stable.',
+      ].join('\n'),
+    );
+    expect(result.changes.find((c) => c.filePath.endsWith('current-tasks.md'))!.newContent).toBe(
+      '# Current Tasks\n\nCurrent Branch: feat/caching\n',
+    );
+  });
+
+  it('says in the pointer that the file holds a rule when one moved with a volatile line', async () => {
+    const content = [
+      '# Rules',
+      '',
+      '## Current Tasks',
+      '',
+      '- Never push this branch without a review (Current Branch: feat/caching).',
+      '- Always rebase before you open the pull request.',
+      '',
+    ].join('\n');
+    const result = await optimizeContext([makeFile(content, 'agents', '/repo/AGENTS.md')], { repoRoot: '/repo' });
+    expect(result.sections.map((s) => [s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([['split', 1, 1]]);
+    expect(result.changes.find((c) => c.filePath.endsWith('AGENTS.md'))!.newContent).toBe(
+      [
+        '# Rules',
+        '',
+        '## Current Tasks',
+        '',
+        '- Always rebase before you open the pull request.',
+        '',
+        'Background for "Current Tasks": [Docs/current-tasks.md](Docs/current-tasks.md). It also holds rules that are not repeated here, so read it before you work on this area.',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('moves a status paragraph that reads as a rule: it is what the move is for', async () => {
+    // The paragraph is one sentence to the classifier, and a rule ("... implement cache checks").
+    const content = ['# Rules', '## Current Tasks', 'Current Branch: feat/caching', 'Active Task: implement cache checks', ''].join('\n');
+    expect(extractDirectives('AGENTS.md', content).map((d) => d.line)).toEqual([3]);
+    const result = await optimizeContext([makeFile(content, 'agents', '/repo/AGENTS.md')], { repoRoot: '/repo' });
+    expect(result.sections.map((s) => [s.outcome, s.movedDirectives])).toEqual([['moved', 1]]);
+    expect(result.changes.find((c) => c.filePath.endsWith('AGENTS.md'))!.newContent).not.toContain('Current Branch');
+  });
+
+  it('keeps the rules of a section that is volatile only in its heading', async () => {
+    const content = ['# Rules', '', '## Status on January 5, 2026', '', 'Never push to main without a review.', '', 'Two services were live.', ''].join('\n');
+    const result = await optimizeContext([makeFile(content, 'agents', '/repo/AGENTS.md')], { repoRoot: '/repo' });
+    expect(result.sections.map((s) => [s.trigger, s.outcome, s.keptDirectives])).toEqual([['volatile', 'split', 1]]);
+    const rewritten = result.changes.find((c) => c.filePath.endsWith('AGENTS.md'))!.newContent;
+    expect(rewritten).toContain('Never push to main without a review.');
+    expect(rewritten).not.toContain('Two services were live.');
+  });
+
+  it('reports line numbers of the file on disk when a date line above was cleaned out', async () => {
+    const content = ['# Rules', 'Last updated: 2026-06-08', '', '## Big', '', 'Never do it.', '', 'x'.repeat(2100)].join('\n');
+    const result = await optimizeContext([makeFile(content, 'agents', '/repo/AGENTS.md')], { repoRoot: '/repo' });
+    const section = result.sections[0]!;
+    expect([section.startLine, section.endLine]).toEqual([4, 8]);
+    expect(section.lines[0]).toEqual({ line: 6, text: 'Never do it.', fate: 'stay', directive: 'must_not' });
+  });
+
+  it('keeps CRLF line endings in both files', async () => {
+    const content = ['# Rules', '', '## Big', '', 'Never do it.', '', 'x'.repeat(2100), ''].join('\r\n');
+    const result = await optimizeContext([makeFile(content, 'agents', '/repo/AGENTS.md')], { repoRoot: '/repo' });
+    const rewritten = result.changes.find((c) => c.filePath.endsWith('AGENTS.md'))!.newContent;
+    const moved = result.changes.find((c) => c.filePath.endsWith('big.md'))!.newContent;
+    expect(rewritten.startsWith('# Rules\r\n\r\n## Big\r\n\r\nNever do it.\r\n\r\nBackground for "Big": ')).toBe(true);
+    expect(rewritten.replace(/\r\n/g, '')).not.toMatch(/[\r\n]/);
+    expect(moved).toBe(`# Big\r\n\r\n${'x'.repeat(2100)}\r\n`);
   });
 });

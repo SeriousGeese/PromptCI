@@ -37,6 +37,28 @@ into the GitHub release notes when you publish, then move them under that versio
     internal names that may change in any release
     ([Docs/core-api.md](Docs/core-api.md#internal-exports)): `AGENT_TOKEN_FACTORS`,
     `agentTokenFactor`, `calibrateTokens` and `FittedTokenFactor`.
+- **`context optimize` keeps your rules where the agent sees them (#622).** It used to move a whole
+  section into a new file and leave "For details, see <file>". In our benchmark runs, agents then
+  followed the rules of a moved section less often: nothing told them the file held a required step,
+  so they did not open it.
+  - The directives of a moved section now stay in place: sentences that say what to do or not do,
+    and the commands under headings such as Commands and Testing. The text around them moves.
+  - The pointer says what the new file holds and when to read it, for example: `Background and
+    examples for "Commands" (Flags): [Docs/commands.md](Docs/commands.md). Read it when a command
+    above fails or you need an option that is not shown here.`
+  - A large section is left alone when fewer than 500 characters would move once its directives
+    stay. Files that are mostly rules therefore shrink less than before, or not at all.
+  - A paragraph, list item or code fence with a volatile line still moves whole, with what is
+    nested under it. When a rule moves with it, or in a table row, the pointer and the preview say
+    so.
+  - The preview lists each line of a split section as `stay`, `move` or `both`, and each rewritten
+    file's size before and after.
+  - Fixed: a line that starts like a date line or like pasted scan output ("date", "Files
+    scanned:") and goes on with a very long run of white space took time that grew with the square
+    of its length. Both patterns now read such a line once.
+  - `@promptci/core`: `OptimizeResult` gains `sections` and `sizes`, `OptimizeOptions` gains
+    `minMovedCharacters`, and `OptimizedSection`, `OptimizedLine` and `OptimizedFileSize` are new
+    supported types. `changes` now lists new files in the order of their sections.
 
 ## 0.5.9
 

@@ -194,12 +194,78 @@ describe('runContextOptimize', () => {
     // original file should have been modified
     const origContent = await fs.readFile(path.join(tmpDir, 'AGENTS.md'), 'utf-8');
     expect(origContent).not.toContain('Current Branch: main');
-    expect(origContent).toContain('For details, see [Docs/tasks.md](Docs/tasks.md).');
+    expect(origContent).toContain(
+      'Background for "Tasks": [Docs/tasks.md](Docs/tasks.md). Read it when your task touches this area.',
+    );
 
     // new file should be created
     const newContent = await fs.readFile(path.join(tmpDir, 'Docs', 'tasks.md'), 'utf-8');
     expect(newContent).toContain('# Tasks');
     expect(newContent).toContain('Current Branch: main');
+  });
+
+  // #622: the preview says, line by line, what stays in the always-loaded file and what moves.
+  describe('the plan of kept and moved lines (#622)', () => {
+    const EXAMPLES = path.resolve(__dirname, '../../../examples');
+
+    it('lists the lines of a split section, kept directives marked, then the size before and after', async () => {
+      const { runContextOptimize } = await import('../src/commands/context.js');
+      await runContextOptimize({ scanPath: path.join(EXAMPLES, 'fixture-optimize-directives'), dryRun: true });
+
+      expect(stdoutOutput).toContain('Sections considered:');
+      expect(stdoutOutput).toContain(
+        '- AGENTS.md "Commands" (lines 5-56): 7 lines stay (5 directives), 31 lines move to Docs/commands.md.',
+      );
+      expect(stdoutOutput).toContain('    stay  9 | pnpm typecheck  [command]');
+      expect(stdoutOutput).toContain('    stay 13 | Run `pnpm typecheck` before handing off.  [sequence]');
+      expect(stdoutOutput).toContain('    stay 14 | Never commit a change while `pnpm test` fails.  [must_not]');
+      expect(stdoutOutput).toContain('    move 16 | #### How the test run is put together');
+      expect(stdoutOutput).toContain(
+        '- AGENTS.md "Architecture" (lines 57-90): 1 line stays (1 directive), 24 lines move to Docs/architecture.md.',
+      );
+      expect(stdoutOutput).toContain('    stay 63 | Do not import from the worker package in the API package.  [must_not]');
+      expect(stdoutOutput).toMatch(/Always-loaded size:\n- AGENTS\.md: 4451 -> 697 characters \(-84%\)/);
+      // The plan comes before the diffs, and a preview writes nothing into the fixture.
+      expect(stdoutOutput.indexOf('Sections considered:')).toBeLessThan(stdoutOutput.indexOf('Proposed caching optimization changes'));
+      expect(stdoutOutput).toContain('Preview only');
+    });
+
+    it('says in one line that a section without directives moves whole', async () => {
+      const { runContextOptimize } = await import('../src/commands/context.js');
+      await runContextOptimize({ scanPath: path.join(EXAMPLES, 'fixture-optimize-no-directives') });
+
+      expect(stdoutOutput).toContain(
+        '- AGENTS.md "Project history" (lines 7-39): no directives found, all 24 lines move to Docs/project-history.md.',
+      );
+      expect(stdoutOutput).not.toMatch(/^ {4}(?:stay|move|both) +\d+ \|/m);
+    });
+
+    it('says why a section of rules is left in place, and reports no change', async () => {
+      const { runContextOptimize } = await import('../src/commands/context.js');
+      await runContextOptimize({ scanPath: path.join(EXAMPLES, 'fixture-optimize-too-small') });
+
+      expect(stdoutOutput).toContain(
+        '- AGENTS.md "Rules for changes" (lines 5-48): left in place. With its 37 directives kept, 205 characters would move, and a section moves only for 500 or more.',
+      );
+      expect(stdoutOutput).toContain('No cache optimization changes needed.');
+      expect(stdoutOutput).not.toContain('Always-loaded size:');
+    });
+
+    it('says when a rule moves with volatile text', async () => {
+      await fs.writeFile(
+        path.join(tmpDir, 'AGENTS.md'),
+        '# Rules\n\n## Tasks\n\n- Never push this branch without a review (Current Branch: main).\n- Always rebase first.\n',
+        'utf-8',
+      );
+      const { runContextOptimize } = await import('../src/commands/context.js');
+      await runContextOptimize({ scanPath: tmpDir });
+
+      expect(stdoutOutput).toContain(
+        '- AGENTS.md "Tasks" (lines 3-6): 1 line stays (1 directive), 1 line moves to Docs/tasks.md. 1 rule moves too, with volatile text or in a table row; the pointer says so.',
+      );
+      expect(stdoutOutput).toContain('    move 5 | - Never push this branch without a review (Current Branch: main).  [must_not]');
+      expect(stdoutOutput).toContain('    stay 6 | - Always rebase first.  [must]');
+    });
   });
 
   // A declined confirmation must leave every file untouched — the whole point of
