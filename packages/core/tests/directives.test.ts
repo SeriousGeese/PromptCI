@@ -230,6 +230,23 @@ describe('extractDirectives', () => {
     expect(extractDirectives('a.md', titled).map((d) => d.text)).toEqual(['pnpm test']);
   });
 
+  it('reads the rules under a title that names a roadmap, examples or samples', () => {
+    for (const title of ['# Sample App', '# Examples monorepo', '# roadmap-service', '# Changelog generator']) {
+      const md = [title, '', 'What the project is.', '', '## Rules', '', '- Never commit secrets.'].join('\n');
+      expect(extractDirectives('a.md', md).map((d) => `${d.line} ${d.kind}`), title).toEqual(['7 must_not']);
+      const commands = [title, '', '## Commands', '', '```', 'pnpm test', '```'].join('\n');
+      expect(extractDirectives('a.md', commands).map((d) => d.text), title).toEqual(['pnpm test']);
+    }
+  });
+
+  it('still reads a document that is a changelog, and a records section at any depth, as records', () => {
+    expect(extractDirectives('a.md', '# Changelog\n\n- Add the diff command.\n')).toEqual([]);
+    const nested = ['# Sample App', '', '## Layout', '', '### Examples', '', '- Add the adapter to the registry.'].join('\n');
+    expect(extractDirectives('a.md', nested)).toEqual([]);
+    const below = ['# Guide', '', '## Roadmap', '', '### Next', '', '- Remove the legacy adapter.'].join('\n');
+    expect(extractDirectives('a.md', below)).toEqual([]);
+  });
+
   it('reads a very long line once, not once per word', () => {
     const spaced = `pnpm test${' '.repeat(200_000)}--coverage`;
     expect(classifyLine(spaced, { heading: 'Commands', inCodeFence: true })).toBe('command');
@@ -237,6 +254,26 @@ describe('extractDirectives', () => {
     expect(classifyLine(spans, { heading: 'Commands', inCodeFence: false })).toBe('command');
     const md = `## Commands\n\n${spans}\n\n\`\`\`\n${spaced}\n\`\`\`\n\nNever ${'run a/b.ts and '.repeat(20_000)}stop.\n`;
     expect(extractDirectives('a.md', md).map((d) => d.kind)).toEqual(['command', 'command', 'must_not']);
+  });
+
+  // One 300 KB line of each shape took seconds while a pattern was tried again from every
+  // character of the run.
+  it.each<[string, string]>([
+    ['at signs', '@'.repeat(300_000)],
+    ['at signs before a path', `${'@'.repeat(300_000)}a/b.ts`],
+    ['backticks', '`'.repeat(300_000)],
+    ['backticks around a word', `${'`'.repeat(150_000)}pnpm test${'`'.repeat(149_000)}`],
+    ['closing marks before a letter', `${')'.repeat(300_000)}x`],
+    ['full stops inside a path', `src/${'.'.repeat(300_000)}x`],
+  ])('reads a long run of %s once', (_name, run) => {
+    const started = performance.now();
+    classifyLine(`Never commit ${run}`, { heading: 'Rules', inCodeFence: false });
+    classifyLine(`- ${run}`, { heading: 'Commands', inCodeFence: false });
+    const md = `## Rules\n\nNever commit ${run}\n\n## Commands\n\n- ${run}\n- \`pnpm test\`\n`;
+    const directives = extractDirectives('a.md', md);
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(directives.map((d) => d.kind)).toContain('must_not');
+    expect(directives.map((d) => d.text)).toContain('`pnpm test`');
   });
 
   it('is deterministic: the same text gives the same list', () => {
@@ -289,5 +326,16 @@ describe('examples/fixture-directives', () => {
     expect(tokens(31)).toEqual(['pnpm test --coverage', '--coverage']);
     expect(tokens(32)).toEqual(['./scripts/smoke.sh --fast', './scripts/smoke.sh', '--fast']);
     expect(tokens(40)).toEqual(['make migrate']);
+  });
+});
+
+describe('examples/fixture-directives-titled', () => {
+  const md = fs.readFileSync(path.join(EXAMPLES, 'fixture-directives-titled/AGENTS.md'), 'utf8');
+
+  it('reads the rules under a title that holds the word "Examples", and none of the records', () => {
+    expect(extractDirectives('AGENTS.md', md).map((d) => `${d.line} ${d.kind}: ${d.text}`)).toEqual([
+      '8 must_not: Never commit secrets.',
+      '9 sequence: Run `pnpm lint` before committing.',
+    ]);
   });
 });

@@ -133,7 +133,9 @@ function insideQuotes(text: string, at: number): boolean {
   return double % 2 === 1 || single % 2 === 1;
 }
 
-const CODE_SPAN = /(`+)([^`\n]+)\1/g;
+// A span opens at the start of a run of backticks. Opening it part-way through the run would try
+// the same run again from each of its backticks: a square of its length.
+const CODE_SPAN = /(?<!`)(`+)([^`\n]+)\1/g;
 
 /** A list item or a table row: the two places a command is listed outside a code fence. */
 const LISTING_LINE = /^\s*(?:[-*+]\s+|\d{1,9}[.)]\s+|\|)/;
@@ -248,11 +250,21 @@ function kindOfRule(s: RoledSentence, heading: string | null): DirectiveKind | n
 
 // ── Text ─────────────────────────────────────────────────────────────────────
 
+/**
+ * `text` without the run of `marks` at its end. A loop and not `/[…]+$/`: that pattern tries every
+ * run of marks in the text, not only the last, and each one again from every character of it.
+ */
+function withoutTrailing(text: string, marks: string): string {
+  let end = text.length;
+  while (end > 0 && marks.includes(text[end - 1]!)) end--;
+  return end === text.length ? text : text.slice(0, end);
+}
+
 /** Lower case, without Markdown marks or sentence punctuation; flags and paths keep their shape. */
 function normalize(text: string): string {
   const words: string[] = [];
   for (const raw of text.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').split(/\s+/)) {
-    const word = raw.replace(/^[`*_~"'([{<]+/, '').replace(/[`*_~"')\]}>.,;:!?]+$/, '');
+    const word = withoutTrailing(raw.replace(/^[`*_~"'([{<]+/, ''), '`*_~"\')]}>.,;:!?');
     if (/[\p{L}\p{N}]/u.test(word)) words.push(word);
   }
   return words.join(' ');
@@ -262,8 +274,11 @@ const FLAG = /(?<![\w-])--?[A-Za-z][\w-]*/g;
 /** Word pairs written with a slash that are not paths. */
 const SLASH_PAIRS = new Set(['and/or', 'either/or', 'read/write', 'input/output', 'client/server', 'true/false', 'yes/no', 'on/off', 'pass/fail', 'ci/cd', 'i/o', 'tcp/ip', 'before/after', 'n/a', 'w/o', 'add/remove', 'his/her', 'he/she', 's/he']);
 
+// A path with a slash starts where its first word starts. "@" is a character of that word
+// ("@scope/pkg"), so a start after one would read the rest of a run of them again from every
+// position. A file name may follow one: "@AGENTS.md" names AGENTS.md.
 const PATH_WORD =
-  /(?<![\w./-])(?:(?:\.{1,2}\/)?[\w.@-]+(?:\/[\w.@*-]+)+\/?|[\w-]+\.(?:md|mdc|ts|tsx|js|jsx|mjs|cjs|py|rs|go|json|ya?ml|toml|lock|sh|txt))(?![\w/-])/g;
+  /(?<![\w./-])(?:(?<!@)(?:\.{1,2}\/)?[\w.@-]+(?:\/[\w.@*-]+)+\/?|[\w-]+\.(?:md|mdc|ts|tsx|js|jsx|mjs|cjs|py|rs|go|json|ya?ml|toml|lock|sh|txt))(?![\w/-])/g;
 
 /** The code spans, flags and path-like words of `text`, in order, each once. */
 function tokensOf(text: string, command?: string): string[] {
@@ -278,7 +293,7 @@ function tokensOf(text: string, command?: string): string[] {
   // Paths are read outside code spans only: a span is already a token as a whole.
   const prose = text.replace(CODE_SPAN, (span) => ' '.repeat(span.length));
   for (const m of prose.matchAll(PATH_WORD)) {
-    const word = m[0].replace(/[.,;:]+$/, '');
+    const word = withoutTrailing(m[0], '.,;:');
     if (!SLASH_PAIRS.has(word.toLowerCase())) found.push([m.index, word]);
   }
   found.sort((a, b) => a[0] - b[0]);
@@ -334,7 +349,10 @@ export function extractDirectives(file: string, markdown: string): Directive[] {
   for (; at < aboveByLine.length; at++) aboveByLine[at] = above;
 
   const nearest = (path: Above): string | null => path[path.length - 1]?.text ?? null;
-  const isRecord = (path: Above): boolean => path.some((h) => NON_RULE_HEADING.test(h.text));
+  // The nearest heading, or a section heading above it. The document's title is not asked, as for
+  // commands below: "# Sample App" or "# Examples monorepo" would make every rule a record.
+  const isRecord = (path: Above): boolean =>
+    path.some((h, i) => (i === path.length - 1 || h.level > 1) && NON_RULE_HEADING.test(h.text));
   // The nearest heading, or a section heading above it ("## Commands" over "### Backend"). The
   // document's title is not asked: "# Development guide" would make every list a list of commands.
   const underCommandHeading = (path: Above): boolean =>
