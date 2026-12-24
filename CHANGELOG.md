@@ -101,8 +101,10 @@ into the GitHub release notes when you publish, then move them under that versio
   - When a table row that reads as a rule moves with its table, the pointer and the preview say so.
   - New option `--keep sentences`: keep only the sentences that are directives and move the other
     sentences of their paragraph or list item. A sentence is never cut, and a paragraph stays
-    whole when a cut would split emphasis, a code span, a link or a quotation. The default,
-    `--keep blocks`, keeps the whole paragraph.
+    whole when a cut would split emphasis, a code span, a link or a quotation. A bold label that
+    opens the paragraph or item (`**Money:**`) is written on both sides. The default,
+    `--keep blocks`, keeps the whole paragraph. The size limit applies in both modes, so choose
+    the mode for the first run.
   - **Fixed: relative links in moved text.** A relative link or image was copied as written, so
     in `Docs/` it named a different file, for root and subfolder instruction files alike. Links,
     images, reference definitions and the `href` and `src` of inline HTML are now rewritten for

@@ -25,7 +25,9 @@
  * With `keep: 'sentences'` the unit inside a kept paragraph or list item is the sentence: the
  * sentences that are directives stay, and the other sentences of that paragraph move. A sentence
  * is never cut, a list item keeps its marker on each side, and a paragraph whose emphasis, code
- * spans, links or quotes would be torn open by the cut is kept whole.
+ * spans, links or quotes would be torn open by the cut is kept whole. A bold label that opens the
+ * paragraph or item ("**Money:**") is context, like a parent item: it is written on each side, so
+ * a rule keeps its subject.
  *
  * Every line that stays is the author's own text, unchanged and in its original order. Nothing here
  * rewrites a rule. Rule-based and deterministic: no model, no clock, no randomness.
@@ -170,6 +172,8 @@ interface SentenceParts {
   move: string[];
   /** Each part of each line, in reading order, as it is written to its side. */
   lines: Array<{ index: number; text: string; fate: 'stay' | 'move'; directive?: DirectiveKind }>;
+  /** Characters on the moved side that are a copy of text that stays: the block's label. */
+  copied: number;
 }
 
 const SUB_HEADING_MARK = /^ {0,3}(#{4,6})[ \t]+/;
@@ -505,6 +509,12 @@ function decide(blocks: Block[]): void {
 
 const ITEM_PREFIX = /^\s*(?:[-*+]|\d{1,9}[.)])\s+(?:\[[ xX]\]\s+)?/;
 /** Marks that open emphasis, a link, a quote or a code span just before a sentence's first word. */
+/**
+ * A bold label that opens a paragraph or list item, with text after it on the same line:
+ * "**Money:** ", "__Errors__: ". It names what the sentences after it are about.
+ */
+const LABEL = /^(?:\*\*|__)[^*_\n]{2,80}?(?:(?:\*\*|__)[ \t]*[:：]|[:：](?:\*\*|__))[ \t]+(?=\S)/;
+
 const OPENING_MARKS = new Set(['*', '_', '[', '(', '"', "'", '`', '~', '“', '‘', '<']);
 
 /**
@@ -579,6 +589,11 @@ function splitBySentence(
   const first = text[0]!;
   const prefix = block.kind === 'item' ? (ITEM_PREFIX.exec(first)?.[0] ?? '') : /^\s*/.exec(first)![0];
   const continued = block.kind === 'item' ? ' '.repeat(indentOf(prefix)) : prefix;
+  // A label is context for every sentence of the block: no sentence starts in it, and each side
+  // gets a copy of it.
+  const label = LABEL.exec(first.slice(prefix.length))?.[0] ?? '';
+  const labelEnd = prefix.length + label.length;
+  const labelled = prefix + label.trimEnd() + (label === '' ? '' : ' ');
 
   // The sentences, and where each one's part of the text starts: at its first word, or at the
   // marks that open just before it ("**Never" starts at the stars).
@@ -588,10 +603,16 @@ function splitBySentence(
       if (sentence.endLine > startLine + block.end) return undefined;
       const line = text[i - block.start]!;
       let column = Math.min(sentence.startColumn, line.length);
-      const floor = i === block.start ? prefix.length : 0;
-      if (column < floor) return undefined;
+      if (i === block.start && column < prefix.length) return undefined;
+      const floor = i === block.start ? labelEnd : 0;
+      if (column < floor) column = floor;
       while (column > floor && OPENING_MARKS.has(line[column - 1]!)) column--;
       const last = cuts[cuts.length - 1];
+      if (last && last.index === i && last.column === column && column === labelEnd && i === block.start) {
+        // The label was read as a sentence of its own: it and the sentence after it are one part.
+        if (sentence.directive && !last.directive) last.directive = sentence.directive;
+        continue;
+      }
       if (last && last.index === i && last.column >= column) return undefined;
       cuts.push({ index: i, column, ...(sentence.directive ? { directive: sentence.directive } : {}) });
     }
@@ -607,10 +628,10 @@ function splitBySentence(
   }
   // The line that introduces a list, fence or table stays with what it introduces.
   if (block.introduces >= 0 && !cuts[cuts.length - 1]!.directive) return undefined;
-  // What stands before the first sentence (a label, a mark) goes with it.
-  cuts[0]!.column = prefix.length;
+  // What stands between the marker or label and the first sentence (a mark) goes with it.
+  cuts[0]!.column = labelEnd;
 
-  const parts: SentenceParts = { stay: [], move: [], lines: [] };
+  const parts: SentenceParts = { stay: [], move: [], lines: [], copied: label.trimEnd().length + (label === '' ? 0 : 1) };
   const endIndex = block.end;
   const endColumn = text[text.length - 1]!.length;
   for (let c = 0; c < cuts.length; ) {
@@ -628,11 +649,11 @@ function splitBySentence(
       const a = i === from.index ? from.column : 0;
       const b = i === to.index ? to.column : line.length;
       if (b <= a) continue;
-      const cutLeft = a > (i === block.start ? prefix.length : 0);
+      const cutLeft = a > (i === block.start ? labelEnd : 0);
       const fragment = line.slice(a, b);
       if (fragment.trim() === '') continue;
       let written: string;
-      if (side.length === 0) written = prefix + fragment.trim();
+      if (side.length === 0) written = labelled + fragment.trim();
       else if (cutLeft) written = continued + fragment.trim();
       else written = (i === block.start ? continued + fragment.trimStart() : fragment).trimEnd();
       piece.push(fragment);
@@ -776,6 +797,8 @@ export function splitSection(input: SectionSplitInput): SectionSplit {
       // Split by sentence: each part of each line goes to one side. A directive is counted once
       // for the line it starts on, as it is for a block that stays whole.
       const counted = new Set<number>();
+      // The label on the moved side is a copy: it does not leave the file.
+      movedCharacters -= block.parts.copied;
       for (const part of block.parts.lines) {
         if (part.fate === 'move') movedCharacters += part.text.length + 1;
         if (part.directive && !counted.has(part.index)) {

@@ -11,7 +11,7 @@ import {
 } from '../src/context-optimizer.js';
 import { scanFiles } from '../src/scanner.js';
 import { extractDirectives } from '../src/directives.js';
-import { checkDirectivesKept } from '../src/directive-check.js';
+import { checkDirectivesKept, diffDirectivesForChanges } from '../src/directive-check.js';
 import type { InstructionFile } from '../src/types.js';
 
 const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples');
@@ -719,7 +719,8 @@ describe('optimizeContext with keep: sentences (#622)', () => {
     const moved = result.changes.find((c) => c.filePath === path.join(FIXTURE, 'Docs', 'conventions.md'))!.newContent;
 
     // The section as it is left: each rule in the author's words and line breaks, a list item with
-    // its marker, a paragraph in bold that a cut would tear kept whole, and a lead-in with its list.
+    // its marker and its bold label, a paragraph in bold that a cut would tear kept whole, and a
+    // lead-in with its list.
     expect(rewritten.slice(rewritten.indexOf('## Conventions'), rewritten.indexOf('## Other'))).toBe(
       [
         '## Conventions',
@@ -730,11 +731,11 @@ describe('optimizeContext with keep: sentences (#622)', () => {
         'Always convert a time to the zone of the',
         'venue in the serializer, at the edge of the service.',
         '',
-        '- Do not use floating',
+        '- **Money:** Do not use floating',
         '  point for an amount.',
-        '- Throw a typed',
+        '- **Errors:** Throw a typed',
         '  error from `src/errors` and let that table choose the status.',
-        '- Never log a card number or an email address.',
+        '- **Logging:** Never log a card number or an email address.',
         '',
         '**Never retry a call to the payment provider. The provider may already have charged the card.**',
         '',
@@ -774,22 +775,29 @@ describe('optimizeContext with keep: sentences (#622)', () => {
       ].join('\n'),
     )).toBe(true);
 
-    // No sentence is lost or written twice: every word of the section is on exactly one side.
+    // No sentence is lost or written twice: every word of the section is on exactly one side,
+    // but for the three labels, which are context on both.
     const words = (text: string): string[] => text.split(/\s+/).filter((w) => w !== '' && !/^(?:-|#+|\d+\.)$/.test(w)).sort();
     const section = original.slice(original.indexOf('## Conventions') + '## Conventions'.length, original.indexOf('## Other'));
     const pointer = result.sections[0]!.pointer!;
     const left = rewritten.slice(rewritten.indexOf('## Conventions') + '## Conventions'.length, rewritten.indexOf('## Other')).replace(pointer, '');
-    expect(words(left + moved.replace('# Conventions', ''))).toEqual(words(section));
+    expect(words(left + moved.replace('# Conventions', ''))).toEqual(words(`${section} **Money:** **Errors:** **Logging:**`));
 
     // Every directive of the original is still a directive of the rewritten file.
+    // A rule that kept its label is read with it ("money do not use floating point for an amount").
     const before = extractDirectives('AGENTS.md', original);
-    const after = new Set(extractDirectives('AGENTS.md', rewritten).map((d) => d.normalized));
+    // The pointer's own sentence ("Read it when ...") is not a rule of the file.
+    const after = extractDirectives('AGENTS.md', rewritten)
+      .map((d) => d.normalized)
+      .filter((text) => !text.startsWith('read it when '));
     expect(before.length).toBe(9);
-    expect(before.filter((d) => !after.has(d.normalized))).toEqual([]);
+    expect(after.length).toBe(9);
+    expect(before.filter((d) => !after.some((a) => a === d.normalized || a.endsWith(` ${d.normalized}`)))).toEqual([]);
+    expect(after.filter((a) => /^(?:money|errors|logging) /.test(a)).length).toBe(3);
     expect(result.sections.map((s) => [s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([['split', 8, 0]]);
 
     // It saves more than whole blocks do on this file: 1,963 characters are left with blocks.
-    expect(result.sizes).toEqual([{ filePath: AGENTS, charactersBefore: 2967, charactersAfter: 1142 }]);
+    expect(result.sizes).toEqual([{ filePath: AGENTS, charactersBefore: 2967, charactersAfter: 1178 }]);
   });
 
   it('fixture-optimize-sentences: lists each part of a line that is cut', async () => {
@@ -812,6 +820,9 @@ describe('optimizeContext with keep: sentences (#622)', () => {
       // The check `context optimize --write` runs on its own output (#623).
       // Nothing is lost, and nothing leaves the always-loaded file: every rule stays in it.
       expect(await checkDirectivesKept({ repoPath: root }, first.changes)).toEqual({ lost: [], moved: [], incomplete: [] });
+      // `promptci diff` reads every rule as unchanged, the ones that kept a label included.
+      const diff = await diffDirectivesForChanges({ repoPath: root }, first.changes);
+      expect(diff.directives.map((d) => d.status)).toEqual(new Array<string>(9).fill('unchanged'));
       for (const change of first.changes) {
         fs.mkdirSync(path.dirname(change.filePath), { recursive: true });
         fs.writeFileSync(change.filePath, change.newContent, 'utf-8');

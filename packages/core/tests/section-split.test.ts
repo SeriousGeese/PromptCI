@@ -642,7 +642,7 @@ describe('splitSection with keep: sentences (#622)', () => {
       ].join('\n'),
     );
     expect(result.stay).toEqual([
-      '- Do not use floating',
+      '- **Money:** Do not use floating',
       '  point for an amount.',
       '3. Run step three.',
       '- [ ] Tick this off.',
@@ -656,6 +656,93 @@ describe('splitSection with keep: sentences (#622)', () => {
       '- [ ] It is a task.',
       '  - Nested background.',
     ]);
+  });
+
+  it('keeps a bold label on each side, so a rule keeps its subject', () => {
+    const result = splitMarked(
+      [
+        '## Conventions',
+        '',
+        '- **Money:** ⟨⟩Amounts are whole numbers. ⟨must_not⟩Do not use floating',
+        '  point for an amount. ⟨⟩A rounding error once held up',
+        '  a close.',
+        '- **Errors**: ⟨must⟩Throw a typed error. ⟨⟩The HTTP layer maps it.',
+        '3. __Logging:__ ⟨⟩Logs are structured, and',
+        '   indexed. ⟨must_not⟩Never log a card number.',
+        '',
+        '**Time：** ⟨⟩Times are stored in UTC. **⟨must⟩Always convert at the edge.**',
+      ].join('\n'),
+    );
+    expect(result.stay).toEqual([
+      '- **Money:** Do not use floating',
+      '  point for an amount.',
+      '- **Errors**: Throw a typed error.',
+      '3. __Logging:__ Never log a card number.',
+      '',
+      '**Time：** **Always convert at the edge.**',
+    ]);
+    expect(result.move).toEqual([
+      '- **Money:** Amounts are whole numbers.',
+      '  A rounding error once held up',
+      '  a close.',
+      '- **Errors**: The HTTP layer maps it.',
+      '3. __Logging:__ Logs are structured, and',
+      '   indexed.',
+      '',
+      '**Time：** Times are stored in UTC.',
+    ]);
+    expect(result.lines.slice(0, 3)).toEqual([
+      { line: 3, text: '- **Money:** Amounts are whole numbers.', fate: 'move' },
+      { line: 3, text: '- **Money:** Do not use floating', fate: 'stay', directive: 'must_not' },
+      { line: 4, text: '  point for an amount.', fate: 'stay' },
+    ]);
+    // The copy of a label on the moved side does not count as text that leaves the file.
+    const moved = result.move.filter((line) => line !== '').join('\n').length + 1;
+    const labels = '**Money:** '.length + '**Errors**: '.length + '__Logging:__ '.length + '**Time：** '.length;
+    expect(result.movedCharacters).toBe(moved - labels);
+  });
+
+  it('reads a label the sentences mark as a sentence of its own, and one a sentence starts inside', () => {
+    // The label is marked as a sentence: it is still a label, and the sentence after it the first.
+    const own = splitMarked(['## Rules', '', '- ⟨⟩**Money:** ⟨must_not⟩Do not use floats. ⟨⟩It was tried.'].join('\n'));
+    expect(own.stay).toEqual(['- **Money:** Do not use floats.']);
+    expect(own.move).toEqual(['- **Money:** It was tried.']);
+    // The first sentence is marked from the start of the label.
+    const inside = splitMarked(['## Rules', '', '⟨⟩**Money:** Amounts are whole. ⟨must_not⟩Do not use floats.'].join('\n'));
+    expect(inside.stay).toEqual(['**Money:** Do not use floats.']);
+    expect(inside.move).toEqual(['**Money:** Amounts are whole.']);
+    // A label that is a directive sentence keeps the block's rule on the kept side.
+    const rule = splitMarked(['## Rules', '', '- ⟨must_not⟩**Never:** push to main. ⟨⟩It was tried.'].join('\n'));
+    expect(rule.stay).toEqual(['- **Never:** push to main.']);
+    expect(rule.move).toEqual(['- **Never:** It was tried.']);
+  });
+
+  it('takes only a bold label with a colon, at the start, with text after it on its line', () => {
+    const cases: Array<[string, string]> = [
+      // Bold in the middle of the first sentence is emphasis.
+      ['- ⟨⟩Use **care:** here. ⟨must⟩Run the tests.', '- Run the tests.'],
+      // Bold without a colon is emphasis.
+      ['- ⟨⟩**Money** matters. ⟨must⟩Run the tests.', '- Run the tests.'],
+      // Not bold.
+      ['- ⟨⟩Money: it matters. ⟨must⟩Run the tests.', '- Run the tests.'],
+      // Italic.
+      ['- ⟨⟩*Money:* it matters. ⟨must⟩Run the tests.', '- Run the tests.'],
+    ];
+    for (const [line, stays] of cases) {
+      expect(splitMarked(['## Rules', '', line].join('\n')).stay).toEqual([stays]);
+    }
+    // A label alone on its line goes with the first sentence, as before.
+    const alone = splitMarked(['## Rules', '', '⟨⟩**Money:**', 'Amounts are whole. ⟨must_not⟩Do not use floats.'].join('\n'));
+    expect(alone.stay).toEqual(['Do not use floats.']);
+    expect(alone.move).toEqual(['**Money:**', 'Amounts are whole.']);
+  });
+
+  it('reads a long line that only starts like a label in linear time', () => {
+    for (const first of [`**${'a'.repeat(200_000)}`, `**${'a:'.repeat(100_000)}`, `**ab**${' '.repeat(200_000)}`, `**ab:**${'\t'.repeat(200_000)}`, `${'**ab:** '.repeat(50_000)}`]) {
+      const input = markedInput(['## Rules', '', `⟨⟩${first} x. ⟨must⟩Run the tests.`].join('\n'));
+      const result = timed(2_000, () => splitSection(input));
+      expect(result.stay.length).toBeGreaterThan(0);
+    }
   });
 
   it('keeps what is nested under a list item with the sentences of it that stay', () => {

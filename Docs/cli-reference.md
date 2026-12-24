@@ -277,13 +277,19 @@ handler.
 - A sentence is never cut, and its words and line breaks are not changed. Directive sentences that
   follow each other stay together.
 - Each side of a list item gets the item's marker.
+- A bold label that opens a paragraph or list item (`**Money:**`) is written on each side, so a
+  rule keeps its subject: `- **Money:** Amounts are whole numbers. Do not use floating point for an
+  amount.` leaves `- **Money:** Do not use floating point for an amount.` in the instruction file
+  and `- **Money:** Amounts are whole numbers.` in the new one.
 - A paragraph stays whole when a cut could change how it reads: when it would split a pair of
   emphasis marks, a code span, a link, quotation marks or brackets, when the paragraph is quoted
   (`>`), when it names a command to run, or when the sentence that introduces a list would move
   away from the list.
 - A volatile sentence beside a rule moves, where `--keep blocks` keeps the whole paragraph.
-- Choose the mode for the first run. A section that `--keep blocks` already split is usually under
-  the size limit afterwards, so a later run with `--keep sentences` leaves it as it is.
+- The size limit applies in both modes: a section is looked at only when it is over 2,000
+  characters or holds a volatile line. A section that `--keep blocks` already split is usually
+  under the limit afterwards, so a later run with `--keep sentences` leaves it as it is. To compare
+  the modes, run each on the original file.
 
 A rule can read differently without the sentence before it ("Never do that."). Read the preview,
 which lists each part of a line that is cut:
