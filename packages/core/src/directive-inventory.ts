@@ -168,7 +168,9 @@ function pointersOf(rel: string, content: string, exists: (target: string) => bo
   const seen = new Set<string>();
   const dir = path.posix.dirname(rel);
   const resolve = (raw: string): string | undefined => {
-    const clean = raw.replace(/[#?].*$/, '').replace(/\\/g, '/');
+    // The anchor or query is cut by position, not by a pattern: one pass, whatever the target holds.
+    const cut = raw.search(/[#?]/);
+    const clean = (cut === -1 ? raw : raw.slice(0, cut)).replace(/\\/g, '/');
     if (clean === '' || /^[a-z][a-z0-9+.-]*:/i.test(clean) || clean.startsWith('~') || !POINTER_EXTENSIONS.test(clean)) return undefined;
     const candidates = clean.startsWith('/')
       ? [path.posix.normalize(clean.slice(1))]

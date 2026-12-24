@@ -260,6 +260,21 @@ describe('directive inventory: reach per agent', () => {
     expect(changeOf(diff, 'pnpm test').status).toBe('unchanged');
   });
 
+  it('reads a link target up to its anchor or query, however long that is', async () => {
+    const files = {
+      'AGENTS.md': `# Agents\n\nSee [a](docs/a.md?plain=1#deploy) and [b](docs/b.md${'#'.repeat(200_000)}) and [c](docs/c.md${'?#'.repeat(50_000)}).\n`,
+      'docs/a.md': '- Never push to main.\n',
+      'docs/b.md': '- Always run the tests.\n',
+      'docs/c.md': '- Never commit secrets.\n',
+    };
+    const started = performance.now();
+    const inventory = await inventoryOf(files);
+    expect(performance.now() - started).toBeLessThan(5_000);
+    for (const rule of ['Never push to main', 'Always run the tests', 'Never commit secrets']) {
+      expect(reachOf(inventory, rule)).toEqual(['claude-code:on_demand', 'codex:on_demand']);
+    }
+  });
+
   it('is the same on every run', async () => {
     const files = {
       'AGENTS.md': '# Agents\n\n- Never commit secrets.\n\nSee [a](docs/a.md) and [b](docs/b.md).\n',
