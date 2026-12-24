@@ -1,0 +1,420 @@
+/**
+ * Directives (#623): the sentences and command lines of an instruction file that ask the reader to
+ * do, or not do, something. The directive inventory, `promptci diff` and `context optimize` read
+ * instruction text through this module, so they agree on what counts as a rule.
+ *
+ * Six kinds:
+ *
+ * - `must`: a positive rule in the imperative or with a strong modal ("Run the tests", "Always sign
+ *   off", "You must use pnpm").
+ * - `must_not`: a prohibition ("Never commit secrets", "Do not edit generated files", "No emojis in
+ *   commit messages").
+ * - `should`: a softer positive rule ("Prefer named exports", "You should add a test", "Use tabs
+ *   where possible").
+ * - `should_not`: a softer prohibition ("Avoid default exports", "You should not mock the database").
+ * - `sequence`: a positive rule that fixes an order ("Run `pnpm lint` before committing", "After
+ *   editing the schema, regenerate the types", a rule under a "Before you finish" heading).
+ * - `command`: a command line in a code fence under a command-like heading ("## Commands",
+ *   "## Testing", "## Before you finish"), or a list item or table row under one that names a
+ *   command in a code span.
+ *
+ * Built on the sentence layer and its role grammar (sentences.ts, sentence-roles.ts): a sentence is
+ * a directive here only when that grammar reads it as a rule, so headings, table cells, questions,
+ * descriptions ("The module never checks membership") and samples are not. The kind then comes from
+ * the words the rule itself uses. Rule-based and deterministic: no model, no clock, no randomness.
+ *
+ * Precision comes before recall. A sentence that is not read as a directive is left alone by the
+ * callers, and a prose sentence wrongly read as one would be reported as lost or weakened when it is
+ * edited. So sections that list work, not rules (a changelog, a TODO list, examples) yield none.
+ */
+
+import { scanFencedLines } from './markdown-fences.js';
+import { isRule, sentenceRoles, type RoledSentence } from './sentence-roles.js';
+
+export type DirectiveKind = 'must' | 'must_not' | 'should' | 'should_not' | 'command' | 'sequence';
+
+export interface Directive {
+  kind: DirectiveKind;
+  /** The sentence as a reader sees it (code spans in backticks), or the command line. */
+  text: string;
+  /** `text` in lower case without Markdown marks or sentence punctuation, for matching. */
+  normalized: string;
+  /** 1-based line where the sentence or command starts. */
+  line: number;
+  file: string;
+  /** The nearest heading above, or null before the first heading. */
+  heading: string | null;
+  /** The commands, paths and flags it names, in order, without duplicates. */
+  tokens: string[];
+}
+
+// ── Headings ─────────────────────────────────────────────────────────────────
+
+/**
+ * Headings whose commands are ones the reader is expected to run: "Commands", "Testing", "Build and
+ * lint", "Verification", "Before you finish", "Setup".
+ */
+const COMMAND_HEADING =
+  /\b(?:commands?|scripts?|tests?|testing|build(?:ing|s)?|lint(?:ing)?|format(?:ting)?|type[\s-]?check(?:ing|s)?|verif(?:y|ying|ication)|validat(?:e|ing|ion)|checks?|quality gates?|set[\s-]?up|install(?:ing|ation)?|getting started|quick[\s-]?start|develop(?:ing|ment)|workflows?|run(?:ning)?|usage|deploy(?:ing|ment)?|releas(?:e|es|ing)|publish(?:ing)?|ci|pre-?commit|hand(?:ing)?[\s-]?off|definition of done|done when)\b/i;
+
+/** Headings that fix when their rules apply: "Before you finish", "After editing the schema". */
+const ORDER_HEADING = /^(?:before|after|once|prior to)\b/i;
+
+/**
+ * Headings whose sentences are records or samples, not rules: a changelog entry ("Add the diff
+ * command") and a TODO item are written in the imperative, and an example quotes one.
+ */
+const NON_RULE_HEADING =
+  /\b(?:change[\s-]?log|release notes|what['’]s new|to-?dos?|roadmap|backlog|examples?|samples?)\b/i;
+
+function isCommandHeading(heading: string | null): boolean {
+  return heading !== null && (COMMAND_HEADING.test(heading) || ORDER_HEADING.test(heading.trim()));
+}
+
+// ── Commands ─────────────────────────────────────────────────────────────────
+
+/**
+ * Programs a command line starts with. A line in a fence that starts with none of them (and has no
+ * `$` prompt, and is not a `./script`) is taken for output, a file listing or sample code.
+ */
+const COMMAND_WORDS = new Set(
+  (
+    'npm npx pnpm pnpx yarn bun bunx node deno tsx ts-node tsc corepack nvm volta ' +
+    'make just task cargo rustc rustup rustfmt go gofmt golangci-lint ' +
+    'python python3 py pip pip3 pipx uv uvx poetry pdm hatch tox nox pytest ruff black mypy pyright flake8 isort pre-commit ' +
+    'git gh glab docker docker-compose podman kubectl helm terraform tofu ansible ansible-playbook ' +
+    'bash sh zsh fish pwsh powershell cd mkdir rm cp mv ls cat echo export source curl wget chmod touch grep rg sed awk find xargs tar unzip ' +
+    'dotnet msbuild nuget mvn mvnw gradle gradlew ant java javac kotlin sbt scala lein clj ' +
+    'ruby gem bundle bundler rake rails rspec rubocop php composer phpunit artisan ' +
+    'swift xcodebuild pod flutter dart mix elixir rebar3 cmake ctest ninja meson bazel bazelisk buck buck2 ' +
+    'nx turbo lerna vite vitest jest mocha playwright cypress eslint prettier biome stylelint tsup rollup webpack esbuild ' +
+    'next nuxt astro wrangler vercel netlify supabase prisma drizzle-kit sqlx diesel alembic flask django-admin uvicorn gunicorn ' +
+    'jupyter conda mamba brew apt apt-get yum dnf pacman nix nix-shell nix-build direnv zig stack cabal ghc dune opam ' +
+    'rscript julia lua luarocks perl prove shellcheck shfmt hadolint markdownlint act promptci'
+  ).split(' '),
+);
+
+/** Words that may stand before the program: `sudo make install`, `time pnpm test`, `CI=1 pnpm test`. */
+const COMMAND_PREFIX = /^(?:(?:sudo|time|exec|env|command)\s+|[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+/;
+
+/** A `$ ` or `% ` shell prompt at the start of a console line. */
+const PROMPT = /^[$%]\s+/;
+
+/**
+ * The command `text` holds, without its prompt and trailing comment, or null when it does not read
+ * as one. `fenced` is set for a line of a code fence, where a shell prompt alone is enough.
+ */
+function commandOf(text: string, fenced: boolean): string | null {
+  let rest = text.trim();
+  if (rest === '' || rest.startsWith('#') || rest.startsWith('//')) return null;
+  const prompt = PROMPT.exec(rest);
+  if (prompt) rest = rest.slice(prompt[0].length).trimStart();
+  // A trailing "# comment", unless the "#" sits inside a quoted argument.
+  const hash = /\s#(?:\s|$)/.exec(rest);
+  if (hash && !insideQuotes(rest, hash.index)) rest = rest.slice(0, hash.index).trimEnd();
+  if (rest === '') return null;
+  const command = rest;
+  const prefix = COMMAND_PREFIX.exec(rest);
+  if (prefix) rest = rest.slice(prefix[0].length);
+  const first = /^\S+/.exec(rest)?.[0] ?? '';
+  if (prompt && fenced) return command;
+  if (/^\.{1,2}\/[\w.@/-]+$/.test(first)) return command;
+  return COMMAND_WORDS.has(first.toLowerCase()) ? command : null;
+}
+
+/** Whether position `at` of `text` follows an odd number of one kind of quotation mark. */
+function insideQuotes(text: string, at: number): boolean {
+  let double = 0;
+  let single = 0;
+  for (let i = 0; i < at; i++) {
+    if (text[i] === '"') double++;
+    else if (text[i] === "'") single++;
+  }
+  return double % 2 === 1 || single % 2 === 1;
+}
+
+// A span opens at the start of a run of backticks. Opening it part-way through the run would try
+// the same run again from each of its backticks: a square of its length.
+const CODE_SPAN = /(?<!`)(`+)([^`\n]+)\1/g;
+
+/** A list item or a table row: the two places a command is listed outside a code fence. */
+const LISTING_LINE = /^\s*(?:[-*+]\s+|\d{1,9}[.)]\s+|\|)/;
+
+/**
+ * The commands that the code spans of a list item or table row name. A program's bare name counts
+ * only where it leads the item or cell ("- `make`: build everything"): elsewhere it is a mention of
+ * the tool ("needs `docker`").
+ */
+function listedCommands(line: string): string[] {
+  const marker = LISTING_LINE.exec(line);
+  if (!marker) return [];
+  const out: string[] = [];
+  CODE_SPAN.lastIndex = 0;
+  for (let m = CODE_SPAN.exec(line); m; m = CODE_SPAN.exec(line)) {
+    const command = commandOf(m[2]!, false);
+    if (!command) continue;
+    if (/\s/.test(command) || leadsItsCell(line, m.index, marker[0].length)) out.push(command);
+  }
+  return out;
+}
+
+/** Whether the code span at `at` is the first thing in its list item (after `markerEnd`) or table cell. */
+function leadsItsCell(line: string, at: number, markerEnd: number): boolean {
+  let i = at;
+  // Emphasis around the span, then the blanks before it.
+  while (i > 0 && (line[i - 1] === '*' || line[i - 1] === '_')) i--;
+  while (i > 0 && (line[i - 1] === ' ' || line[i - 1] === '\t')) i--;
+  return i <= markerEnd || line[i - 1] === '|';
+}
+
+// ── Kinds of a rule sentence ─────────────────────────────────────────────────
+
+/** `text` with code spans and quotations blanked, so a word a rule only mentions is not read as its own. */
+function proseOf(text: string): string {
+  return text.replace(/`[^`]*`/g, ' ').replace(/"[^"]*"|“[^”]*”/g, ' ');
+}
+
+/** The first negation of a prohibition, with the soft ones named. "should never" stays strong. */
+const NEGATION =
+  /\b(?:(?<strong>(?:must|shall|should|can|will)\s+never|never|must\s+not|mustn['’]t|shall\s+not|shan['’]t|do\s+not|don['’]?t|can\s*not|can['’]t|may\s+not|not\s+(?:allowed|permitted)|refrain)|(?<soft>should\s+not|shouldn['’]t|ought\s+not|not\s+supposed|avoid|try\s+not|prefer\s+not))\b/i;
+
+/** The modal of a rule stated with one, with the soft ones named. */
+const MODAL =
+  /\b(?:(?<strong>must|shall|needs?\s+to|ha(?:s|ve)\s+to|(?:is|are)\s+required\s+to|always|are\s+to)|(?<soft>should|ought\s+to|(?:is|are)\s+(?:expected|supposed)\s+to))\b/i;
+
+/** Imperative verbs that state a preference: "Prefer X", "Consider Y", "Try to Z". */
+const SOFT_VERBS = new Set(['prefer', 'consider', 'try', 'favor', 'favour', 'attempt']);
+
+/** Words that leave a rule to the reader's judgement. */
+const HEDGE =
+  /\b(?:(?:where|when|whenever|wherever|if|as (?:much|far) as) (?:possible|practical|feasible|reasonable)|ideally|preferably|generally|usually|typically|optionally|as a rule of thumb)\b/i;
+
+/**
+ * Order words inside a rule. "Once" for "one time" ("Run the migration once") and "after all" are
+ * not about order.
+ */
+const ORDER_WORDS =
+  /\b(?:before|prior to|as soon as|followed by)\b|\bonce\s+(?:you|we|it|the|a|an|all|every|each|this|that|these|those|your|its|ci|tests?|checks?)\b|\bafter\b(?!\s+all\b)|(?:[,;]|\band)\s+then\b|\bfirst\b[^.]*\bthen\b/i;
+
+/** "Name files after their component", "look after the cache": an "after" that is not about order. */
+const AFTER_IDIOM = /\b(?:nam(?:e|es|ed|ing)|model(?:s|ed|led|ing|ling)?|tak(?:e|es|ing))\b[^,.;:]*?\bafter\b|\blook(?:s|ed|ing)?\s+after\b/gi;
+
+const ORDER_LEAD = /^(?:before|after|once|as soon as|prior to)\b/i;
+
+/**
+ * "Something it should have caught", "you must have seen": a guess or a regret about the past, said
+ * of a pronoun. With a noun as subject the same words state a rule ("Every PR must have linked
+ * tests", "The suite must have been run").
+ */
+const MODAL_PERFECT =
+  /\b(?:it|they|he|she|i|we|you|this|that|which|who)\s+(?:should|must|ought\s+to|shall)(?:\s+not|n['’]t)?\s+have\s+(?:been\b|[a-z]+(?:ed|en|ne|ght|wn|un)\b)/i;
+
+/**
+ * The kind of a sentence that the role grammar reads as a rule, or null for the two shapes that are
+ * not one here: a past guess ("it should have caught"), and a name with what it does ("`ac/`: manage
+ * the firewall rules", where the words after the colon describe, in the imperative mood).
+ */
+function kindOfRule(s: RoledSentence, heading: string | null): DirectiveKind | null {
+  const d = s.directive!;
+  const prose = proseOf(d.text);
+  if (/modal|deontic/.test(s.reason) && MODAL_PERFECT.test(prose)) return null;
+  const orderWords = ORDER_WORDS.test(prose.replace(AFTER_IDIOM, ' '));
+  const named = (s.label ?? '').startsWith('`') && (s.reason === 'imperative' || s.reason === 'later clause + imperative');
+  if (named && d.polarity === 'do' && !orderWords) return null;
+  const hedged = HEDGE.test(proseOf(s.text));
+
+  if (d.polarity === 'dont') {
+    const label = (s.label ?? '').toLowerCase();
+    const negation = NEGATION.exec(prose);
+    const soft = negation ? negation.groups!.soft !== undefined : label === 'avoid';
+    return soft || hedged ? 'should_not' : 'must_not';
+  }
+
+  const condition = s.role === 'conditional' ? (d.scope.condition ?? '') : '';
+  const ordered =
+    ORDER_LEAD.test(condition) ||
+    ORDER_LEAD.test(s.label ?? '') ||
+    orderWords ||
+    (heading !== null && ORDER_HEADING.test(heading.trim()));
+  if (ordered) return 'sequence';
+
+  if (hedged || SOFT_VERBS.has(d.verb)) return 'should';
+  // A rule stated with a modal ("Agents should add a test") takes its strength from the modal. An
+  // imperative does not: in "Remove code that should not ship", "should" is not the rule's own.
+  if (/modal|deontic/.test(s.reason)) {
+    const modal = MODAL.exec(prose);
+    if (modal && modal.groups!.soft !== undefined) return 'should';
+  }
+  return 'must';
+}
+
+// ── Text ─────────────────────────────────────────────────────────────────────
+
+/**
+ * `text` without the run of `marks` at its end. A loop and not `/[…]+$/`: that pattern tries every
+ * run of marks in the text, not only the last, and each one again from every character of it.
+ */
+function withoutTrailing(text: string, marks: string): string {
+  let end = text.length;
+  while (end > 0 && marks.includes(text[end - 1]!)) end--;
+  return end === text.length ? text : text.slice(0, end);
+}
+
+/** Lower case, without Markdown marks or sentence punctuation; flags and paths keep their shape. */
+function normalize(text: string): string {
+  const words: string[] = [];
+  for (const raw of text.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').split(/\s+/)) {
+    const word = withoutTrailing(raw.replace(/^[`*_~"'([{<]+/, ''), '`*_~"\')]}>.,;:!?');
+    if (/[\p{L}\p{N}]/u.test(word)) words.push(word);
+  }
+  return words.join(' ');
+}
+
+const FLAG = /(?<![\w-])--?[A-Za-z][\w-]*/g;
+/** Word pairs written with a slash that are not paths. */
+const SLASH_PAIRS = new Set(['and/or', 'either/or', 'read/write', 'input/output', 'client/server', 'true/false', 'yes/no', 'on/off', 'pass/fail', 'ci/cd', 'i/o', 'tcp/ip', 'before/after', 'n/a', 'w/o', 'add/remove', 'his/her', 'he/she', 's/he']);
+
+// A path with a slash starts where its first word starts. "@" is a character of that word
+// ("@scope/pkg"), so a start after one would read the rest of a run of them again from every
+// position. A file name may follow one: "@AGENTS.md" names AGENTS.md.
+const PATH_WORD =
+  /(?<![\w./-])(?:(?<!@)(?:\.{1,2}\/)?[\w.@-]+(?:\/[\w.@*-]+)+\/?|[\w-]+\.(?:md|mdc|ts|tsx|js|jsx|mjs|cjs|py|rs|go|json|ya?ml|toml|lock|sh|txt))(?![\w/-])/g;
+
+/** The code spans, flags and path-like words of `text`, in order, each once. */
+function tokensOf(text: string, command?: string): string[] {
+  const found: Array<[number, string]> = [];
+  if (command) found.push([-1, command]);
+  CODE_SPAN.lastIndex = 0;
+  for (let m = CODE_SPAN.exec(text); m; m = CODE_SPAN.exec(text)) {
+    const inner = m[2]!.trim().replace(/\s+/g, ' ');
+    if (inner) found.push([m.index, inner]);
+  }
+  for (const m of text.matchAll(FLAG)) found.push([m.index, m[0]]);
+  // Paths are read outside code spans only: a span is already a token as a whole.
+  const prose = text.replace(CODE_SPAN, (span) => ' '.repeat(span.length));
+  for (const m of prose.matchAll(PATH_WORD)) {
+    const word = withoutTrailing(m[0], '.,;:');
+    if (!SLASH_PAIRS.has(word.toLowerCase())) found.push([m.index, word]);
+  }
+  found.sort((a, b) => a[0] - b[0]);
+  return [...new Set(found.map(([, token]) => token))];
+}
+
+// ── API ──────────────────────────────────────────────────────────────────────
+
+/**
+ * The directive kind of one line, or null when it holds none.
+ *
+ * `heading` is the nearest heading above the line. With `inCodeFence`, the line is the content of a
+ * fenced block and can only be a `command`. A line that holds several sentences takes the kind of
+ * its first rule. A sentence that runs over several lines is read best by {@link extractDirectives},
+ * which sees the whole file.
+ */
+export function classifyLine(line: string, ctx: { heading: string | null; inCodeFence: boolean }): DirectiveKind | null {
+  const heading = ctx.heading;
+  if (heading !== null && NON_RULE_HEADING.test(heading)) return null;
+  if (ctx.inCodeFence) return isCommandHeading(heading) && commandOf(line, true) !== null ? 'command' : null;
+
+  // A table row holds cells, which are labels: only a command it lists counts. An indented line on
+  // its own would be read as indented code; here it is a nested list item.
+  const trimmed = line.trim();
+  const rule = trimmed.startsWith('|') ? undefined : sentenceRoles(trimmed).sentences.find(isRule);
+  const kind = rule ? kindOfRule(rule, heading) : null;
+  if (kind) return kind;
+  return isCommandHeading(heading) && listedCommands(line).length > 0 ? 'command' : null;
+}
+
+/**
+ * Every directive of `markdown`, in document order. `file` is recorded on each as given.
+ *
+ * Rule sentences come from the whole file's sentence layer, so a rule wrapped over several lines is
+ * one directive at its first line. Commands come from closed shell or bare code fences, and from
+ * list items and table rows, under a command-like heading (the nearest heading or one above it); a
+ * list item that is already a rule ("Run `pnpm test`") is listed once, as the rule.
+ */
+export function extractDirectives(file: string, markdown: string): Directive[] {
+  const { layer, sentences } = sentenceRoles(markdown);
+  const fenceLines = scanFencedLines(markdown);
+
+  // The headings above every line, with their levels: a fence line has no sentence to ask.
+  type Above = ReadonlyArray<{ text: string; level: number }>;
+  const aboveByLine: Above[] = new Array<Above>(fenceLines.length + 2).fill([]);
+  let above: Above = [];
+  let at = 1;
+  for (const block of layer.blocks) {
+    if (block.kind !== 'heading') continue;
+    for (; at < block.startLine && at < aboveByLine.length; at++) aboveByLine[at] = above;
+    above = [...above.filter((h) => h.level < block.headingLevel), { text: block.text, level: block.headingLevel }];
+  }
+  for (; at < aboveByLine.length; at++) aboveByLine[at] = above;
+
+  const nearest = (path: Above): string | null => path[path.length - 1]?.text ?? null;
+  // The nearest heading, or a section heading above it. The document's title is not asked, as for
+  // commands below: "# Sample App" or "# Examples monorepo" would make every rule a record.
+  const isRecord = (path: Above): boolean =>
+    path.some((h, i) => (i === path.length - 1 || h.level > 1) && NON_RULE_HEADING.test(h.text));
+  // The nearest heading, or a section heading above it ("## Commands" over "### Backend"). The
+  // document's title is not asked: "# Development guide" would make every list a list of commands.
+  const underCommandHeading = (path: Above): boolean =>
+    path.some((h, i) => (i === path.length - 1 || h.level > 1) && isCommandHeading(h.text));
+
+  const found: Array<{ order: number; directive: Directive }> = [];
+  const ruleLines = new Set<number>();
+  for (const s of sentences) {
+    if (!isRule(s)) continue;
+    const path = aboveByLine[s.startLine] ?? [];
+    if (isRecord(path)) continue;
+    const heading = nearest(path);
+    const kind = kindOfRule(s, heading);
+    if (!kind) continue;
+    for (let line = s.startLine; line <= s.endLine; line++) ruleLines.add(line);
+    found.push({
+      order: s.start,
+      directive: { kind, text: s.text, normalized: normalize(s.text), line: s.startLine, file, heading, tokens: tokensOf(s.text) },
+    });
+  }
+
+  let offset = 0;
+  for (const fenceLine of fenceLines) {
+    const lineStart = offset;
+    offset += fenceLine.text.length + 1;
+    const path = aboveByLine[fenceLine.lineNumber] ?? [];
+    if (isRecord(path) || !underCommandHeading(path)) continue;
+    const text = fenceLine.text.replace(/\r$/, '');
+    let commands: string[];
+    if (fenceLine.kind === 'content') {
+      if (!fenceLine.closed || !isShellFence(fenceLine.lang)) continue;
+      const command = commandOf(text, true);
+      commands = command ? [command] : [];
+    } else if (fenceLine.kind === 'text' && !ruleLines.has(fenceLine.lineNumber)) {
+      commands = listedCommands(text);
+    } else {
+      continue;
+    }
+    if (commands.length === 0) continue;
+    // A fence line is shown as the command; a list item without its marker, as a rule sentence is;
+    // a table row whole.
+    const shown = fenceLine.kind === 'content' ? commands[0]! : text.trim().replace(/^(?:[-*+]|\d{1,9}[.)])\s+/, '');
+    found.push({
+      order: lineStart,
+      directive: {
+        kind: 'command',
+        text: shown,
+        normalized: normalize(commands.join(' ')),
+        line: fenceLine.lineNumber,
+        file,
+        heading: nearest(path),
+        tokens: [...new Set(commands.flatMap((command) => tokensOf(command.replace(/`/g, ''), command)))],
+      },
+    });
+  }
+
+  return found.sort((a, b) => a.order - b.order).map((entry) => entry.directive);
+}
+
+/** Fence languages read as shell: a bare fence counts, as it does for the command checks. */
+const SHELL_FENCE_LANGS = new Set(['', 'bash', 'sh', 'shell', 'zsh', 'fish', 'console', 'shell-session', 'shellsession', 'terminal', 'powershell', 'pwsh', 'cmd', 'command-line', 'text', 'txt']);
+
+function isShellFence(lang: string): boolean {
+  return SHELL_FENCE_LANGS.has(/^[a-zA-Z0-9_-]*/.exec(lang)![0]);
+}
