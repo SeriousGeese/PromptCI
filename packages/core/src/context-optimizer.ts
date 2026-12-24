@@ -24,7 +24,9 @@ const DATE_PATTERNS = [
 // a number the scanner emitted, or the exact title/footer of a generated report.
 const SCAN_REPORT_PATTERNS = [
   /health\s+score\s*:\s*\d+/i,
-  /files\s+scanned\s*:\s*\**\s*\d+/i,
+  // The stars and the white space after them are one optional group. Written `\s*\**\s*`, the two
+  // runs of white space shared a long run every possible way: quadratic time on a hostile line.
+  /files\s+scanned\s*:\s*(?:\*+\s*)?\d+/i,
   /^#{1,6}\s*promptci\s+health\s+report\s*$/im,
   /\bgenerated\s+by\s+\[?promptci\b/i,
 ];
@@ -44,7 +46,9 @@ const VOLATILE_PATTERNS = [
   LOCAL_PATH_PATTERN,
 ];
 
-const VOLATILE_DATE_LINE_RE = /^\s*(?:[-*]\s+)?(?:last\s+)?(?:updated|modified|date|generated)\s*(?:at|on|date)?\s*:\s*(?:\d{4}-\d{2}-\d{2}|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(?:st|nd|rd|th)?,\s+\d{4}\b|\b\d{4}-\d{2}-\d{2}t\d{2}:\d{2}:\d{2}\b)/i;
+// The optional word takes the white space before it into its group, for the same reason: with
+// `\s*(?:at|on|date)?\s*:` a line of "date" and 400,000 tabs took about a minute.
+const VOLATILE_DATE_LINE_RE = /^\s*(?:[-*]\s+)?(?:last\s+)?(?:updated|modified|date|generated)(?:\s*(?:at|on|date))?\s*:\s*(?:\d{4}-\d{2}-\d{2}|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(?:st|nd|rd|th)?,\s+\d{4}\b|\b\d{4}-\d{2}-\d{2}t\d{2}:\d{2}:\d{2}\b)/i;
 
 function escapeRegExp(string: string): string {
   return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

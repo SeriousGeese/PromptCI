@@ -53,6 +53,9 @@ into the GitHub release notes when you publish, then move them under that versio
     so.
   - The preview lists each line of a split section as `stay`, `move` or `both`, and each rewritten
     file's size before and after.
+  - Fixed: a line that starts like a date line or like pasted scan output ("date", "Files
+    scanned:") and goes on with a very long run of white space took time that grew with the square
+    of its length. Both patterns now read such a line once.
   - `@promptci/core`: `OptimizeResult` gains `sections` and `sizes`, `OptimizeOptions` gains
     `minMovedCharacters`, and `OptimizedSection`, `OptimizedLine` and `OptimizedFileSize` are new
     supported types. `changes` now lists new files in the order of their sections.

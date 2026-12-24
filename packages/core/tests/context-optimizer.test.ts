@@ -53,6 +53,80 @@ describe('cleanVolatileDates', () => {
     const cleaned = cleanVolatileDates(content);
     expect(cleaned).toBe('# Rules\n- Do not write global state\nThis is standard prose.');
   });
+
+  it('strips every form of the date line, and keeps a line that only looks like one', () => {
+    const dated = [
+      'Last updated: 2026-06-08',
+      'last modified on: 2026-06-08',
+      '  - Updated at : 2026-06-05',
+      '* Generated on:2026-06-05',
+      'Generated date: 2026-06-05T10:11:12',
+      'Date: January 5th, 2026',
+      'Updated  \t on \t : June 5, 2026',
+      'updatedat:2026-06-05',
+      'Date date: 2026-06-05',
+    ];
+    const kept = [
+      'Updated by: 2026-06-08',
+      'Updated on 2026-06-08',
+      'Date on at: 2026-06-08',
+      'We updated at: noon',
+      'Status updated: 2026-06-08',
+    ];
+    expect(cleanVolatileDates([...dated, ...kept].join('\n'))).toBe(kept.join('\n'));
+  });
+
+  // CodeQL (polynomial regular expression): two `\s*` around the optional word tried every way
+  // to share a run of white space between them. 40,000 tabs took 0.7 s, and 400 KB about a minute.
+  it('reads a long run of white space after the label in linear time', () => {
+    for (const line of [
+      `date${'\t'.repeat(400_000)}x`,
+      `Last updated${' '.repeat(400_000)}x`,
+      `- updated at${'\t '.repeat(200_000)}x`,
+      `date${'\t'.repeat(400_000)}`,
+      `updated${' '.repeat(200_000)}on${' '.repeat(200_000)}x`,
+    ]) {
+      const started = Date.now();
+      expect(cleanVolatileDates(`# Rules\n${line}\nKeep this.`)).toBe(`# Rules\n${line}\nKeep this.`);
+      expect(Date.now() - started).toBeLessThan(1_000);
+    }
+    // The same run before a real date is still a date line.
+    expect(cleanVolatileDates(`date${'\t'.repeat(400_000)}: 2026-06-08\nKeep this.`)).toBe('Keep this.');
+  });
+});
+
+describe('optimizeContext volatile patterns', () => {
+  const trigger = async (line: string): Promise<string[]> => {
+    const file = makeFile(['# Rules', '', '## Status', '', line, ''].join('\n'), 'agents', '/repo/AGENTS.md');
+    return (await optimizeContext([file], { repoRoot: '/repo' })).sections.map((s) => s.trigger);
+  };
+
+  it('reads pasted scan output as volatile, with or without emphasis around the number', async () => {
+    for (const line of ['Files scanned: 12', 'files scanned:12', 'Files scanned: **12**', '**Files scanned:** 12', 'Files scanned: ** 12', 'Files scanned:\t***\t12']) {
+      expect(await trigger(line)).toEqual(['volatile']);
+    }
+    for (const line of ['Files scanned: none', 'Files scanned: * a few', 'Files scanned 12']) {
+      expect(await trigger(line)).toEqual([]);
+    }
+  });
+
+  // The same shape as the date line: `\s*\**\s*` shared a run of white space two ways.
+  it('reads a long run of white space in a section in linear time', async () => {
+    for (const line of [
+      `Files scanned:${'\t'.repeat(400_000)}x`,
+      `Files scanned:${' '.repeat(200_000)}*${' '.repeat(200_000)}x`,
+      `Health score:${' '.repeat(400_000)}x`,
+      `Current branch${' '.repeat(400_000)}x`,
+      `Last updated${' '.repeat(400_000)}x`,
+      `# PromptCI health report${' '.repeat(400_000)}x`,
+      `generated${' '.repeat(400_000)}x`,
+      `January${' '.repeat(400_000)}x`,
+    ]) {
+      const started = Date.now();
+      expect(await trigger(line)).toEqual(['large']);
+      expect(Date.now() - started).toBeLessThan(2_000);
+    }
+  });
 });
 
 describe('optimizeContext', () => {
