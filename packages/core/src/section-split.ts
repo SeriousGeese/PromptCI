@@ -16,11 +16,16 @@
  * - A table row stays on its own, under the table's header.
  * - A line that ends with a colon belongs with the list, fence or table it introduces.
  * - A sub-heading (level 4 to 6) appears on each side that holds text under it.
- * - A block that holds a volatile line moves whole, a rule in it included: a status paragraph often
- *   reads as a rule ("Active task: implement the cache checks"), and it is what the move is for.
- *   What is nested under a volatile list item moves with it. The pointer then says that the file
- *   holds rules.
+ * - A block that holds a volatile line moves whole, unless a directive starts in it: a rule always
+ *   stays. A volatile list item also stays when a rule is nested under it, as that rule's parent
+ *   line. The classifier does not read a status record ("Active task: fix the login bug") as a
+ *   rule, so status paragraphs still move.
  * - A pointer that an earlier run wrote stays, whatever it quotes.
+ *
+ * With `keep: 'sentences'` the unit inside a kept paragraph or list item is the sentence: the
+ * sentences that are directives stay, and the other sentences of that paragraph move. A sentence
+ * is never cut, a list item keeps its marker on each side, and a paragraph whose emphasis, code
+ * spans, links or quotes would be torn open by the cut is kept whole.
  *
  * Every line that stays is the author's own text, unchanged and in its original order. Nothing here
  * rewrites a rule. Rule-based and deterministic: no model, no clock, no randomness.
@@ -39,9 +44,26 @@ export type LineFate = 'stay' | 'move' | 'both';
 export interface SplitLine {
   /** 1-based line number, counted from `startLine` of the input. */
   line: number;
+  /**
+   * The line. With `keep: 'sentences'`, a line of a paragraph that was split by sentence is listed
+   * once for each part of it, with the text of that part as it is written to its side.
+   */
   text: string;
   fate: LineFate;
   /** The kind of the directive that starts on this line, when one does. */
+  directive?: DirectiveKind;
+}
+
+/** How much of a kept paragraph or list item stays: all of it, or only its directive sentences. */
+export type KeepUnit = 'blocks' | 'sentences';
+
+/** Where one sentence starts and ends, for `keep: 'sentences'`. */
+export interface SplitSentence {
+  /** 0-based column of its first character in its first line. */
+  startColumn: number;
+  /** 1-based line of its last character, counted as `directiveLines` counts. */
+  endLine: number;
+  /** The kind of the directive this sentence is, when it is one. */
   directive?: DirectiveKind;
 }
 
@@ -52,8 +74,15 @@ export interface SectionSplitInput {
   startLine: number;
   /** The directive that starts on each 1-based line of that file. */
   directiveLines: ReadonlyMap<number, DirectiveKind>;
-  /** True for a volatile line: its block leaves the file whatever else the block says. */
+  /** True for a volatile line: its block leaves the file, unless a directive starts in the block. */
   mustMove?: (line: string) => boolean;
+  /** Default `blocks`. `sentences` needs `sentences`. */
+  keep?: KeepUnit;
+  /**
+   * For `keep: 'sentences'`: the sentences of the file by the 1-based line each starts on, in
+   * column order. A paragraph or list item is split only when these cover it.
+   */
+  sentences?: ReadonlyMap<number, readonly SplitSentence[]>;
   /**
    * True for a table row that reads as a rule in one of its cells. The classifier reads a cell as a
    * label, so such a row is no directive and moves with its table; it is counted in
@@ -88,8 +117,7 @@ export interface SectionSplit {
   /** The kinds of those directives. */
   keptKinds: Set<DirectiveKind>;
   /**
-   * How many rules move: directives that share a block with a volatile line or are nested under
-   * one, and table rows that `readsAsRule` accepts.
+   * How many rules move: the table rows that `readsAsRule` accepts. A directive never moves.
    */
   movedDirectives: number;
   moved: MovedSummary;
@@ -128,6 +156,20 @@ interface Block {
   directive: boolean;
   forced: boolean;
   keep: boolean;
+  /** A pointer that an earlier run wrote. */
+  pointer: boolean;
+  /** Only the block's own lines of text: no blank line, fence or second paragraph joined to it. */
+  plain: boolean;
+  /** Set when the block is split by sentence. */
+  parts?: SentenceParts;
+}
+
+/** A paragraph or list item split by sentence: what goes to each side. */
+interface SentenceParts {
+  stay: string[];
+  move: string[];
+  /** Each part of each line, in reading order, as it is written to its side. */
+  lines: Array<{ index: number; text: string; fate: 'stay' | 'move'; directive?: DirectiveKind }>;
 }
 
 const SUB_HEADING_MARK = /^ {0,3}(#{4,6})[ \t]+/;
@@ -219,6 +261,8 @@ function newBlock(kind: BlockKind, start: number, blankBefore: boolean): Block {
     directive: false,
     forced: false,
     keep: false,
+    pointer: false,
+    plain: true,
   };
 }
 
@@ -249,6 +293,7 @@ function parseBlocks(lines: readonly string[]): Block[] {
     open.length = owner + 1;
     if (item === blocks.length - 1) {
       blocks[item]!.end = end;
+      blocks[item]!.plain = false;
       return true;
     }
     const block = newBlock(kind, start, blank);
@@ -423,7 +468,8 @@ const MAX_PASSES = 16;
 
 /** Decides which blocks are kept for what they say. Context is worked out afterwards. */
 function decide(blocks: Block[]): void {
-  for (const block of blocks) block.keep = block.directive && !block.forced;
+  // A directive always stays, in a volatile block too.
+  for (const block of blocks) block.keep = block.directive;
 
   for (let pass = 0, changed = true; changed && pass < MAX_PASSES; pass++) {
     changed = false;
@@ -455,6 +501,152 @@ function decide(blocks: Block[]): void {
       if (block.introduces >= 0 && block.keep) for (let d = b + 1; d <= block.under; d++) keep(blocks[d]!);
     }
   }
+}
+
+const ITEM_PREFIX = /^\s*(?:[-*+]|\d{1,9}[.)])\s+(?:\[[ xX]\]\s+)?/;
+/** Marks that open emphasis, a link, a quote or a code span just before a sentence's first word. */
+const OPENING_MARKS = new Set(['*', '_', '[', '(', '"', "'", '`', '~', '“', '‘', '<']);
+
+/**
+ * True when cutting `text` out of its paragraph leaves it whole as Markdown: no emphasis, code
+ * span, link, bracket or quote is open at its end. Counted, not parsed: a text this refuses is
+ * kept with its paragraph.
+ */
+function isBalanced(text: string): boolean {
+  // Runs of each mark, not characters: "**" opens once.
+  let ticks = 0;
+  let stars = 0;
+  let marks = 0;
+  let quotes = 0;
+  let round = 0;
+  let square = 0;
+  let curly = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (ch === '`') {
+      while (text[i + 1] === '`') i++;
+      ticks++;
+      continue;
+    }
+    // Inside a code span nothing else is a mark.
+    if (ticks % 2 === 1) continue;
+    if (ch === '\\') {
+      i++;
+    } else if (ch === '*' || ch === '~') {
+      while (text[i + 1] === ch) i++;
+      if (ch === '*') stars++;
+      else marks++;
+    } else if (ch === '_') {
+      // An underscore inside a word is part of a name, not emphasis.
+      const before = text[i - 1] ?? ' ';
+      while (text[i + 1] === '_') i++;
+      if (!(/\w/.test(before) && /\w/.test(text[i + 1] ?? ' '))) marks++;
+    } else if (ch === '"') quotes++;
+    else if (ch === '(') round++;
+    else if (ch === ')') round--;
+    else if (ch === '[') square++;
+    else if (ch === ']') square--;
+    else if (ch === '“') curly++;
+    else if (ch === '”') curly--;
+    else if (ch === '<' && /[a-zA-Z/!]/.test(text[i + 1] ?? '')) return false;
+    if (round < 0 || square < 0 || curly < 0) return false;
+  }
+  return ticks % 2 === 0 && stars % 2 === 0 && marks % 2 === 0 && quotes % 2 === 0 && round === 0 && square === 0 && curly === 0;
+}
+
+/**
+ * Splits a kept paragraph or list item by sentence: its directive sentences stay and its other
+ * sentences move. Undefined when the block has to stay whole: it holds one sentence or only
+ * directives, a sentence runs out of it, it lists a command, it is quoted, the line that
+ * introduces a list would move away from it, or a cut would tear emphasis, a link or a quote.
+ */
+function splitBySentence(
+  block: Block,
+  lines: readonly string[],
+  startLine: number,
+  input: SectionSplitInput,
+): SentenceParts | undefined {
+  if (!input.sentences || block.pointer || !block.plain) return undefined;
+  if (block.kind !== 'paragraph' && block.kind !== 'item') return undefined;
+  const text: string[] = [];
+  for (let i = block.start; i <= block.end; i++) {
+    const line = lines[i]!.replace(/\r$/, '');
+    if (/^\s*>/.test(line)) return undefined;
+    // A listed command is a line, not a sentence.
+    if (input.directiveLines.get(startLine + i) === 'command') return undefined;
+    text[i - block.start] = line;
+  }
+  const first = text[0]!;
+  const prefix = block.kind === 'item' ? (ITEM_PREFIX.exec(first)?.[0] ?? '') : /^\s*/.exec(first)![0];
+  const continued = block.kind === 'item' ? ' '.repeat(indentOf(prefix)) : prefix;
+
+  // The sentences, and where each one's part of the text starts: at its first word, or at the
+  // marks that open just before it ("**Never" starts at the stars).
+  const cuts: Array<{ index: number; column: number; directive?: DirectiveKind }> = [];
+  for (let i = block.start; i <= block.end; i++) {
+    for (const sentence of input.sentences.get(startLine + i) ?? []) {
+      if (sentence.endLine > startLine + block.end) return undefined;
+      const line = text[i - block.start]!;
+      let column = Math.min(sentence.startColumn, line.length);
+      const floor = i === block.start ? prefix.length : 0;
+      if (column < floor) return undefined;
+      while (column > floor && OPENING_MARKS.has(line[column - 1]!)) column--;
+      const last = cuts[cuts.length - 1];
+      if (last && last.index === i && last.column >= column) return undefined;
+      cuts.push({ index: i, column, ...(sentence.directive ? { directive: sentence.directive } : {}) });
+    }
+  }
+  if (cuts.length < 2 || cuts[0]!.index !== block.start) return undefined;
+  if (!cuts.some((c) => c.directive) || cuts.every((c) => c.directive)) return undefined;
+  // Every line a directive starts on has a sentence that is one. Otherwise a rule the sentences
+  // do not show would move with the text around it.
+  const shown = new Set<number>();
+  for (const cut of cuts) if (cut.directive) shown.add(cut.index);
+  for (let i = block.start; i <= block.end; i++) {
+    if (input.directiveLines.has(startLine + i) && !shown.has(i)) return undefined;
+  }
+  // The line that introduces a list, fence or table stays with what it introduces.
+  if (block.introduces >= 0 && !cuts[cuts.length - 1]!.directive) return undefined;
+  // What stands before the first sentence (a label, a mark) goes with it.
+  cuts[0]!.column = prefix.length;
+
+  const parts: SentenceParts = { stay: [], move: [], lines: [] };
+  const endIndex = block.end;
+  const endColumn = text[text.length - 1]!.length;
+  for (let c = 0; c < cuts.length; ) {
+    // A run: the sentences in a row that go to the same side, as one piece of the author's text.
+    const fate = cuts[c]!.directive ? 'stay' : 'move';
+    let next = c + 1;
+    while (next < cuts.length && (cuts[next]!.directive ? 'stay' : 'move') === fate) next++;
+    const from = cuts[c]!;
+    const to = next < cuts.length ? cuts[next]! : { index: endIndex, column: endColumn };
+    const side = fate === 'stay' ? parts.stay : parts.move;
+    const piece: string[] = [];
+    let seen = c;
+    for (let i = from.index; i <= to.index; i++) {
+      const line = text[i - block.start]!;
+      const a = i === from.index ? from.column : 0;
+      const b = i === to.index ? to.column : line.length;
+      if (b <= a) continue;
+      const cutLeft = a > (i === block.start ? prefix.length : 0);
+      const fragment = line.slice(a, b);
+      if (fragment.trim() === '') continue;
+      let written: string;
+      if (side.length === 0) written = prefix + fragment.trim();
+      else if (cutLeft) written = continued + fragment.trim();
+      else written = (i === block.start ? continued + fragment.trimStart() : fragment).trimEnd();
+      piece.push(fragment);
+      side.push(written);
+      // The first directive of this run that starts on this line. `seen` only moves forward.
+      while (seen < next && cuts[seen]!.index < i) seen++;
+      let directive: DirectiveKind | undefined;
+      for (let k = seen; k < next && cuts[k]!.index === i && !directive; k++) directive = cuts[k]!.directive;
+      parts.lines.push({ index: i, text: written, fate, ...(directive ? { directive } : {}) });
+    }
+    if (!isBalanced(piece.join('\n'))) return undefined;
+    c = next;
+  }
+  return parts.stay.length > 0 && parts.move.length > 0 ? parts : undefined;
 }
 
 /** The most of a heading or lead-in that is read for a topic. A topic is cut to 60 characters. */
@@ -489,13 +681,17 @@ export function splitSection(input: SectionSplitInput): SectionSplit {
     if (block.kind === 'paragraph' && block.start === block.end && isPointerLine(lines[block.start]!)) {
       block.directive = true;
       block.forced = false;
+      block.pointer = true;
     }
-    // What is nested under a volatile item moves with it. Left behind, a nested rule would stand
-    // without its parent, and Markdown reads a line indented that far as code.
-    if (block.parent >= 0 && blocks[block.parent]!.forced) block.forced = true;
   }
 
   decide(blocks);
+
+  if (input.keep === 'sentences') {
+    for (const block of blocks) {
+      if (block.directive && block.keep) block.parts = splitBySentence(block, lines, startLine, input);
+    }
+  }
 
   // Sides, last block first: a block that is not kept itself goes where the blocks under it go,
   // and a kept block is also the context of what moves from under it. `stayFrom[b]` and
@@ -508,11 +704,13 @@ export function splitSection(input: SectionSplitInput): SectionSplit {
     const block = blocks[b]!;
     const stayUnder = stayFrom[b + 1]! - stayFrom[block.under + 1]! > 0;
     const moveUnder = moveFrom[b + 1]! - moveFrom[block.under + 1]! > 0;
-    if (block.forced) {
-      moves[b] = true;
-    } else if (block.keep) {
+    if (block.keep) {
       stays[b] = true;
-      moves[b] = moveUnder;
+      moves[b] = moveUnder || block.parts !== undefined;
+    } else if (block.forced && block.kind !== 'item' && block.kind !== 'table-head') {
+      // A volatile line leaves. A volatile list item or table header is treated as any other: a
+      // rule under it needs it in place, and then it stays.
+      moves[b] = true;
     } else {
       stays[b] = stayUnder;
       moves[b] = !stayUnder || moveUnder;
@@ -532,7 +730,7 @@ export function splitSection(input: SectionSplitInput): SectionSplit {
   let lastStay = -1;
   let lastMove = -1;
 
-  const emit = (side: string[], b: number, previous: number): void => {
+  const emit = (side: string[], b: number, previous: number, text?: readonly string[]): void => {
     const block = blocks[b]!;
     if (side.length > 0) {
       const prev = blocks[previous]!;
@@ -543,24 +741,27 @@ export function splitSection(input: SectionSplitInput): SectionSplit {
         block.group >= 0 && (prev.group === block.group || (first !== undefined && first.group === block.group && !first.blankBefore));
       if (block.blankBefore || (previous !== b - 1 && !sameRun)) side.push('');
     }
-    for (let i = block.start; i <= block.end; i++) side.push(lines[i]!);
+    if (text) side.push(...text);
+    else for (let i = block.start; i <= block.end; i++) side.push(lines[i]!);
   };
 
   for (let b = 0; b < blocks.length; b++) {
     const block = blocks[b]!;
     const fate: LineFate = stays[b] && moves[b] ? 'both' : stays[b] ? 'stay' : 'move';
     if (stays[b]) {
-      emit(stay, b, lastStay);
+      emit(stay, b, lastStay, block.parts?.stay);
       lastStay = b;
     }
     if (moves[b]) {
-      emit(move, b, lastMove);
+      emit(move, b, lastMove, block.parts?.move);
       lastMove = b;
       const first = lines[block.start]!.replace(/\r$/, '');
       // A volatile sub-heading or lead-in is not named in the pointer: that would put the text the
       // move is for back into the file.
       if (block.kind === 'heading') {
         if (!block.forced) moved.topics.push(topicOf(subHeading(first)!.text));
+      } else if (block.parts) {
+        moved.prose = true;
       } else if (fate === 'move') {
         if (block.kind === 'fence') moved.code = true;
         else if (block.kind === 'table-row') moved.table = true;
@@ -570,6 +771,21 @@ export function splitSection(input: SectionSplitInput): SectionSplit {
           if (lead) moved.topics.push(topicOf(lead[1] ?? lead[2]!));
         }
       }
+    }
+    if (block.parts) {
+      // Split by sentence: each part of each line goes to one side. A directive is counted once
+      // for the line it starts on, as it is for a block that stays whole.
+      const counted = new Set<number>();
+      for (const part of block.parts.lines) {
+        if (part.fate === 'move') movedCharacters += part.text.length + 1;
+        if (part.directive && !counted.has(part.index)) {
+          counted.add(part.index);
+          keptDirectives++;
+          keptKinds.add(part.directive);
+        }
+        out.push({ line: startLine + part.index, text: part.text, fate: part.fate, ...(part.directive ? { directive: part.directive } : {}) });
+      }
+      continue;
     }
     for (let i = block.start; i <= block.end; i++) {
       const text = lines[i]!;

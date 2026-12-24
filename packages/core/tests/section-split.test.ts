@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { describePointer, isPointerLine, splitSection, type SectionSplit } from '../src/section-split.js';
+import {
+  describePointer,
+  isPointerLine,
+  splitSection,
+  type KeepUnit,
+  type SectionSplit,
+  type SectionSplitInput,
+  type SplitSentence,
+} from '../src/section-split.js';
 import type { DirectiveKind } from '../src/directives.js';
 
 /**
@@ -228,14 +236,17 @@ describe('splitSection (#622)', () => {
     expect(result.moved.topics).toEqual(['Test tiers', 'Hermetic runs']);
   });
 
-  it('moves a volatile block whole, with a rule that shares it', () => {
+  it('keeps a volatile block when a directive starts in it, and moves volatile detail from under a rule', () => {
     const volatile = (line: string): boolean => /Current Branch:/.test(line);
     const result = split(
       [
         '## Status',
         '',
         'Current Branch: feat/x',
-        'Active Task: implement the cache checks <<must',
+        'Never push it without a review. <<must_not',
+        '',
+        'Current Branch: was feat/w',
+        'It was merged last week.',
         '',
         '- Never push without review. <<must_not',
         '  - Current Branch: was feat/y',
@@ -243,19 +254,25 @@ describe('splitSection (#622)', () => {
       ].join('\n'),
       volatile,
     );
-    // The status paragraph moves with the line that reads as a rule. The rule below it stays, and
-    // its volatile detail does not stay with it: that detail moves under a copy of its parent line.
-    expect(result.stay).toEqual(['- Never push without review.', '  - Ask in the channel.']);
-    expect(result.move).toEqual([
+    // A rule always stays, with the volatile line it shares a paragraph with. A volatile paragraph
+    // without a rule moves, and so does volatile detail under a rule, below a copy of its parent.
+    expect(result.stay).toEqual([
       'Current Branch: feat/x',
-      'Active Task: implement the cache checks',
+      'Never push it without a review.',
+      '',
+      '- Never push without review.',
+      '  - Ask in the channel.',
+    ]);
+    expect(result.move).toEqual([
+      'Current Branch: was feat/w',
+      'It was merged last week.',
       '',
       '- Never push without review.',
       '  - Current Branch: was feat/y',
     ]);
-    expect(result.keptDirectives).toBe(1);
-    expect(result.movedDirectives).toBe(1);
-    expect(result.lines[1]).toEqual({ line: 4, text: 'Active Task: implement the cache checks', fate: 'move', directive: 'must' });
+    expect(result.keptDirectives).toBe(2);
+    expect(result.movedDirectives).toBe(0);
+    expect(result.lines[1]).toEqual({ line: 4, text: 'Never push it without a review.', fate: 'stay', directive: 'must_not' });
   });
 
   it('keeps a pointer an earlier run wrote, in the old form and the new', () => {
@@ -412,9 +429,9 @@ describe('splitSection (#622)', () => {
     expect(result.moved.topics).toEqual(['Layout']);
   });
 
-  // Review of #628: the nested rule stayed alone, and with four spaces of indentation and no parent
-  // above it, Markdown renders it as a code block.
-  it('moves what is nested under a volatile item with it, a rule included', () => {
+  // Review of #628: a nested rule must not stand alone, indented four spaces under nothing, which
+  // Markdown renders as code. A rule always stays, so its volatile parent line stays above it.
+  it('keeps a volatile list item as the parent line of a rule nested under it', () => {
     const volatile = (line: string): boolean => /Current task:/.test(line);
     const result = split(
       [
@@ -423,14 +440,32 @@ describe('splitSection (#622)', () => {
         '- Current task: wire up the cache',
         '    - You must never commit to main. <<must_not',
         '        - Not even a typo fix.',
+        '    - Half of it is done.',
+        '- Current task: was the login page',
         '- Always rebase first. <<must',
       ].join('\n'),
       volatile,
     );
-    expect(result.stay).toEqual(['- Always rebase first.']);
-    expect(result.move).toEqual(['- Current task: wire up the cache', '    - You must never commit to main.', '        - Not even a typo fix.']);
-    expect(result.keptDirectives).toBe(1);
-    expect(result.movedDirectives).toBe(1);
+    expect(result.stay).toEqual([
+      '- Current task: wire up the cache',
+      '    - You must never commit to main.',
+      '        - Not even a typo fix.',
+      '- Always rebase first.',
+    ]);
+    // The parent is on both sides: it is the context of what moves from under it too.
+    expect(result.move).toEqual(['- Current task: wire up the cache', '    - Half of it is done.', '- Current task: was the login page']);
+    expect(result.keptDirectives).toBe(2);
+    expect(result.movedDirectives).toBe(0);
+  });
+
+  it('moves a volatile sub-heading and lead-in, which no rule needs in place', () => {
+    const volatile = (line: string): boolean => /Current task:/.test(line);
+    const result = split(
+      ['## Status', '', '#### Current task: the cache', '', 'Never push to main. <<must_not', '', 'Current task: do these:', '- Always rebase first. <<must'].join('\n'),
+      volatile,
+    );
+    expect(result.stay).toEqual(['Never push to main.', '', '- Always rebase first.']);
+    expect(result.move).toEqual(['#### Current task: the cache', '', 'Current task: do these:']);
   });
 
   it('keeps the parent of a volatile nested item on both sides, so the moved item is not read as code', () => {
@@ -501,6 +536,259 @@ describe('splitSection (#622)', () => {
     );
     expect(result.stay).toEqual(['- Set up the cache.', '', '  Always check these first:', '  - the key', '  - the region']);
     expect(result.move).toEqual(['- Set up the cache.', '  - Warm it.', '- Tear it down.']);
+  });
+});
+
+/**
+ * Splits `markdown` with its sentences marked: `⟨kind⟩` stands before a sentence that is a directive
+ * of that kind and `⟨⟩` before any other sentence. The marks are taken off before the split. A
+ * sentence ends where the next one starts, or with its paragraph or list item.
+ */
+function splitMarked(markdown: string, keep: KeepUnit = 'sentences', mustMove?: (line: string) => boolean): SectionSplit {
+  return splitSection(markedInput(markdown, keep, mustMove));
+}
+
+function markedInput(markdown: string, keep: KeepUnit = 'sentences', mustMove?: (line: string) => boolean): SectionSplitInput {
+  const directiveLines = new Map<number, DirectiveKind>();
+  const starts: Array<{ line: number; column: number; lineStart: boolean; kind?: DirectiveKind }> = [];
+  const lines = markdown.split('\n').map((raw, i) => {
+    let line = '';
+    let at = 0;
+    for (const mark of raw.matchAll(/⟨(\w*)⟩/g)) {
+      line += raw.slice(at, mark.index);
+      at = mark.index + mark[0].length;
+      const kind = mark[1] === '' ? undefined : (mark[1] as DirectiveKind);
+      starts.push({ line: i + 1, column: line.length, lineStart: line.trim() === '', kind });
+      if (kind && !directiveLines.has(i + 1)) directiveLines.set(i + 1, kind);
+    }
+    return line + raw.slice(at);
+  });
+  // For each line, the last line of its paragraph or list item: up to a blank line or the next
+  // list marker. Worked out from the end, so that a long paragraph is read once.
+  const lastOf: number[] = new Array<number>(lines.length + 2).fill(0);
+  for (let n = lines.length; n >= 1; n--) {
+    const below = lines[n];
+    const ends = below === undefined || below.trim() === '' || /^\s*(?:[-*+]|\d+[.)])\s/.test(below);
+    lastOf[n] = ends ? n : lastOf[n + 1]!;
+  }
+  const sentences = new Map<number, SplitSentence[]>();
+  starts.forEach((start, k) => {
+    const last = lastOf[start.line]!;
+    const next = starts[k + 1];
+    const endLine = next && next.line <= last ? (next.lineStart ? next.line - 1 : next.line) : last;
+    const list = sentences.get(start.line) ?? [];
+    list.push({ startColumn: start.column, endLine, ...(start.kind ? { directive: start.kind } : {}) });
+    sentences.set(start.line, list);
+  });
+  return { lines, startLine: 1, directiveLines, mustMove, keep, sentences };
+}
+
+describe('splitSection with keep: sentences (#622)', () => {
+  it('keeps the directive sentences of a paragraph and moves its other sentences, never cutting one', () => {
+    const result = splitMarked(
+      [
+        '## Testing',
+        '',
+        '⟨⟩The suite takes about a minute. ⟨sequence⟩Run the tests before handing off,',
+        'and say what passed. ⟨⟩Coverage is written to coverage/, and',
+        'the report is kept for a week.',
+      ].join('\n'),
+    );
+    expect(result.stay).toEqual(['Run the tests before handing off,', 'and say what passed.']);
+    expect(result.move).toEqual(['The suite takes about a minute.', 'Coverage is written to coverage/, and', 'the report is kept for a week.']);
+    // A line that is cut is listed once for each part, with the text written to that side.
+    expect(result.lines).toEqual([
+      { line: 3, text: 'The suite takes about a minute.', fate: 'move' },
+      { line: 3, text: 'Run the tests before handing off,', fate: 'stay', directive: 'sequence' },
+      { line: 4, text: 'and say what passed.', fate: 'stay' },
+      { line: 4, text: 'Coverage is written to coverage/, and', fate: 'move' },
+      { line: 5, text: 'the report is kept for a week.', fate: 'move' },
+    ]);
+    expect(result.keptDirectives).toBe(1);
+    expect(result.movedDirectives).toBe(0);
+    expect(result.movedCharacters).toBe(
+      'The suite takes about a minute.'.length + 'Coverage is written to coverage/, and'.length + 'the report is kept for a week.'.length + 3,
+    );
+    expect(result.moved.prose).toBe(true);
+  });
+
+  it('keeps the paragraph whole with keep: blocks, whatever sentences it is given', () => {
+    const result = splitMarked(['## Testing', '', '⟨⟩It takes a minute. ⟨must⟩Run the tests.'].join('\n'), 'blocks');
+    expect(result.stay).toEqual(['It takes a minute. Run the tests.']);
+    expect(result.move).toEqual([]);
+  });
+
+  it('keeps directive sentences that follow each other as one piece of the text', () => {
+    const result = splitMarked(
+      ['## Rules', '', '⟨⟩Some background. ⟨must⟩Run the linter. ⟨must_not⟩Never skip it.', '⟨⟩It is fast. ⟨must⟩Run the tests too.'].join('\n'),
+    );
+    expect(result.stay).toEqual(['Run the linter. Never skip it.', 'Run the tests too.']);
+    expect(result.move).toEqual(['Some background.', 'It is fast.']);
+    // One directive for each line one starts on, as for a block that stays whole.
+    expect(result.keptDirectives).toBe(2);
+  });
+
+  it('gives each side of a list item its marker, and later lines the indentation of the item', () => {
+    const result = splitMarked(
+      [
+        '## Conventions',
+        '',
+        '- ⟨⟩**Money:** Amounts are whole numbers. ⟨must_not⟩Do not use floating',
+        '  point for an amount. ⟨⟩A rounding error once held up',
+        '  a close.',
+        '3. ⟨⟩Steps are numbered. ⟨must⟩Run step three.',
+        '- [ ] ⟨must⟩Tick this off. ⟨⟩It is a task.',
+        '  - ⟨⟩Nested background. ⟨must_not⟩Never nest deeper.',
+      ].join('\n'),
+    );
+    expect(result.stay).toEqual([
+      '- Do not use floating',
+      '  point for an amount.',
+      '3. Run step three.',
+      '- [ ] Tick this off.',
+      '  - Never nest deeper.',
+    ]);
+    expect(result.move).toEqual([
+      '- **Money:** Amounts are whole numbers.',
+      '  A rounding error once held up',
+      '  a close.',
+      '3. Steps are numbered.',
+      '- [ ] It is a task.',
+      '  - Nested background.',
+    ]);
+  });
+
+  it('keeps what is nested under a list item with the sentences of it that stay', () => {
+    const result = splitMarked(
+      ['## Rules', '', '- ⟨⟩This matters. ⟨must_not⟩Never push to main.', '  - Not even a typo fix.', '- ⟨⟩Another note.'].join('\n'),
+    );
+    expect(result.stay).toEqual(['- Never push to main.', '  - Not even a typo fix.']);
+    expect(result.move).toEqual(['- This matters.', '- Another note.']);
+  });
+
+  it('cuts before the marks that open a sentence, and keeps a paragraph whole when a cut would tear them', () => {
+    const whole = '**Never retry a payment. The provider may have charged the card.**';
+    const torn = splitMarked(['## Rules', '', `**⟨must_not⟩Never retry a payment. ⟨⟩The provider may have charged the card.**`].join('\n'));
+    expect(torn.stay).toEqual([whole]);
+    expect(torn.move).toEqual([]);
+
+    const clean = splitMarked(['## Rules', '', '⟨⟩It is slow. **⟨must_not⟩Never retry a payment.** ⟨⟩See [the notes](notes.md) (they are short).'].join('\n'));
+    expect(clean.stay).toEqual(['**Never retry a payment.**']);
+    expect(clean.move).toEqual(['It is slow.', 'See [the notes](notes.md) (they are short).']);
+
+    for (const paragraph of [
+      '⟨⟩He said "wait. ⟨must⟩Run it." ⟨⟩Then he left.',
+      '⟨⟩See `the. ⟨must⟩Run it` now. ⟨⟩Then stop.',
+      '⟨⟩See [the. ⟨must⟩Run it](x.md) now. ⟨⟩Then stop.',
+      '⟨⟩A <b>note. ⟨must⟩Run it.</b> ⟨⟩Then stop.',
+      '⟨⟩A _note. ⟨must⟩Run it._ ⟨⟩Then stop.',
+    ]) {
+      const result = splitMarked(['## Rules', '', paragraph].join('\n'));
+      expect(result.move).toEqual([]);
+    }
+    // An underscore inside a name is no emphasis.
+    const named = splitMarked(['## Rules', '', '⟨⟩The flag is max_old. ⟨must⟩Set max_new too.'].join('\n'));
+    expect(named.stay).toEqual(['Set max_new too.']);
+  });
+
+  it('keeps a lead-in with the list it introduces', () => {
+    const kept = splitMarked(
+      ['## Before you finish', '', '⟨⟩CI runs the same set. ⟨must⟩Always do these before you hand off:', '- lint', '- typecheck'].join('\n'),
+    );
+    expect(kept.stay).toEqual(['Always do these before you hand off:', '- lint', '- typecheck']);
+    expect(kept.move).toEqual(['CI runs the same set.']);
+
+    // The sentence that introduces the list would move away from it: the paragraph stays whole.
+    const whole = splitMarked(['## Notes', '', '⟨must_not⟩Never break v1. ⟨⟩These are the versions:', '- v1', '- v2'].join('\n'));
+    expect(whole.stay).toEqual(['Never break v1. These are the versions:', '- v1', '- v2']);
+    expect(whole.move).toEqual([]);
+  });
+
+  it('keeps a paragraph whole when it cannot be split safely', () => {
+    const cases: string[][] = [
+      // One sentence, or only directives.
+      ['⟨must⟩Run the tests.'],
+      ['⟨must⟩Run the tests. ⟨must_not⟩Never skip them.'],
+      // Quoted text: each line carries its own mark.
+      ['> ⟨⟩It is slow. ⟨must⟩Run the tests.'],
+      // A line that lists a command is not a sentence.
+      ['- `pnpm test`: ⟨⟩it is slow. ⟨must⟩Run it. <<command'],
+      // The first sentence starts after the first line.
+      ['A line no sentence starts on,', '⟨⟩and then one. ⟨must⟩Run the tests.'],
+    ];
+    for (const body of cases) {
+      const command = body.some((line) => line.endsWith(' <<command'));
+      const text = body.map((line) => line.replace(' <<command', ''));
+      const result = splitMarked(['## Rules', '', ...text].join('\n'));
+      // The mark for a command stands in for the classifier's own entry on that line.
+      if (command) continue;
+      expect(result.move).toEqual([]);
+    }
+  });
+
+  it('keeps a paragraph whole when a sentence runs past it, when it lists a command, and when it is a pointer', () => {
+    const lines = ['## Rules', '', 'It is slow. Run the tests', 'now.', '', 'Another paragraph.'];
+    const past = splitSection({
+      lines,
+      startLine: 1,
+      directiveLines: new Map([[3, 'must']]),
+      keep: 'sentences',
+      // The second sentence is said to end in the next paragraph.
+      sentences: new Map([[3, [{ startColumn: 0, endLine: 3 }, { startColumn: 12, endLine: 6, directive: 'must' }]]]),
+    });
+    expect(past.stay).toEqual(['It is slow. Run the tests', 'now.']);
+
+    const command = splitSection({
+      lines: ['## Commands', '', '- `pnpm test` is slow. Run it anyway.'],
+      startLine: 1,
+      directiveLines: new Map([[3, 'command']]),
+      keep: 'sentences',
+      sentences: new Map([[3, [{ startColumn: 2, endLine: 3 }, { startColumn: 24, endLine: 3, directive: 'must' }]]]),
+    });
+    expect(command.stay).toEqual(['- `pnpm test` is slow. Run it anyway.']);
+
+    const pointer = 'Background for "Rules": [Docs/rules.md](Docs/rules.md). Read it when your task touches this area.';
+    const kept = splitSection({
+      lines: ['## Rules', '', pointer],
+      startLine: 1,
+      directiveLines: new Map(),
+      keep: 'sentences',
+      sentences: new Map([[3, [{ startColumn: 0, endLine: 3 }, { startColumn: 57, endLine: 3, directive: 'must' }]]]),
+    });
+    expect(kept.stay).toEqual([pointer]);
+    expect(kept.move).toEqual([]);
+  });
+
+  it('keeps a paragraph whole when one of its directives is no sentence of its own', () => {
+    // Line 4 holds a directive, and no sentence that starts there is marked as one.
+    const input = markedInput(['## Rules', '', '⟨⟩It is slow. ⟨must⟩Run the tests', 'first. ⟨⟩Never skip them, they said.'].join('\n'));
+    const directiveLines = new Map(input.directiveLines);
+    directiveLines.set(4, 'must_not');
+    const result = splitSection({ ...input, directiveLines });
+    expect(result.stay).toEqual(['It is slow. Run the tests', 'first. Never skip them, they said.']);
+    expect(result.move).toEqual([]);
+    expect(result.keptDirectives).toBe(2);
+  });
+
+  it('moves a volatile sentence that stands beside a rule', () => {
+    const volatile = (line: string): boolean => /Current Branch:/.test(line);
+    const marked = ['## Status', '', '⟨⟩Current Branch: feat/x is where this lives. ⟨must_not⟩Never push it without a review.'].join('\n');
+    const sentences = splitMarked(marked, 'sentences', volatile);
+    expect(sentences.stay).toEqual(['Never push it without a review.']);
+    expect(sentences.move).toEqual(['Current Branch: feat/x is where this lives.']);
+    // With whole blocks, the rule keeps the volatile sentence in the file.
+    const blocks = splitMarked(marked, 'blocks', volatile);
+    expect(blocks.stay).toEqual(['Current Branch: feat/x is where this lives. Never push it without a review.']);
+  });
+
+  it('stays linear on a paragraph of 40,000 sentences', () => {
+    const lines: string[] = [];
+    for (let i = 0; i < 20_000; i++) lines.push(`⟨⟩Note ${i} is here. ⟨must⟩Do thing ${i}.`);
+    const input = markedInput(['## Long', '', ...lines].join('\n'));
+    const result = timed(5_000, () => splitSection(input));
+    expect(result.stay.length).toBe(20_000);
+    expect(result.move.length).toBe(20_000);
+    expect(result.keptDirectives).toBe(20_000);
   });
 });
 

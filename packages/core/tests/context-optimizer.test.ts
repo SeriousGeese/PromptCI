@@ -11,6 +11,7 @@ import {
 } from '../src/context-optimizer.js';
 import { scanFiles } from '../src/scanner.js';
 import { extractDirectives } from '../src/directives.js';
+import { checkDirectivesKept } from '../src/directive-check.js';
 import type { InstructionFile } from '../src/types.js';
 
 const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples');
@@ -250,13 +251,21 @@ describe('optimizeContext', () => {
     const file = makeFile(content, 'agents', '/repo/AGENTS.md');
     const result = await optimizeContext([file], { repoRoot: '/repo' });
 
-    // The volatile line lives inside the fence and belongs to "Setup"; the
-    // extracted doc must carry the whole fenced block, not a phantom section.
-    const newFile = result.changes.find((c) => c.originalContent === '');
-    expect(newFile && path.basename(newFile.filePath)).toBe('setup.md');
-    expect(newFile?.newContent).toContain('~~~bash');
-    expect(newFile?.newContent).toContain('echo hi');
-    expect(newFile?.newContent).toContain('~~~');
+    // The volatile line lives inside the fence and belongs to "Setup": there is no phantom section
+    // "Current Branch: main", and the fenced block is not torn. #622: the fence holds a command
+    // under "Setup", so it stays in the file whole, and the prose around it moves.
+    const newFiles = result.changes.filter((c) => c.originalContent === '');
+    expect(newFiles.map((c) => path.basename(c.filePath))).toEqual(['setup.md']);
+    expect(newFiles[0]!.newContent).toBe('# Setup\n\nStable prose.\n');
+    const rewritten = result.changes.find((c) => c.filePath.endsWith('AGENTS.md'))!.newContent;
+    expect(rewritten).toContain(['## Setup', '', '~~~bash', '# Current Branch: main', 'echo hi', '~~~', ''].join('\n'));
+  });
+
+  it('moves a fenced block with a volatile line when it holds no command to run', async () => {
+    const content = ['# Rules', '## Notes', '~~~text', 'Current Branch: main', 'two services were live', '~~~', 'Stable prose.'].join('\n');
+    const result = await optimizeContext([makeFile(content, 'agents', '/repo/AGENTS.md')], { repoRoot: '/repo' });
+    const newFile = result.changes.find((c) => c.originalContent === '')!;
+    expect(newFile.newContent).toBe('# Notes\n~~~text\nCurrent Branch: main\ntwo services were live\n~~~\nStable prose.\n');
   });
 
   it('prevents collisions by appending counter suffix to filenames', async () => {
@@ -496,8 +505,9 @@ describe('optimizeContext keeps directives in place (#622)', () => {
     }
   });
 
-  // Review of #628: the nested rule stayed alone, indented four spaces under nothing.
-  it('moves a rule that is nested under a volatile list item with it, and says so', async () => {
+  // Review of #628: a nested rule must not stand alone, indented four spaces under nothing. A rule
+  // always stays, so the volatile line it is nested under stays as its parent line.
+  it('leaves a volatile list item in place when a rule is nested under it', async () => {
     const content = [
       '# Rules',
       '',
@@ -509,22 +519,44 @@ describe('optimizeContext keeps directives in place (#622)', () => {
       '',
     ].join('\n');
     const result = await optimizeContext([makeFile(content, 'agents', '/repo/AGENTS.md')], { repoRoot: '/repo' });
-    expect(result.sections.map((s) => [s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([['split', 1, 1]]);
+    expect(result.sections.map((s) => [s.trigger, s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([['volatile', 'kept', 2, 0]]);
+    expect(result.changes).toEqual([]);
+  });
+
+  it('moves what else is nested under that volatile item, below a copy of it', async () => {
+    const content = [
+      '# Rules',
+      '',
+      '## Status',
+      '',
+      '- Current Branch: feat/cache',
+      '    - You must never commit to main.',
+      '    - Half of the cache work is merged.',
+      '',
+    ].join('\n');
+    const result = await optimizeContext([makeFile(content, 'agents', '/repo/AGENTS.md')], { repoRoot: '/repo' });
     expect(result.changes.find((c) => c.filePath.endsWith('AGENTS.md'))!.newContent).toBe(
       [
         '# Rules',
         '',
         '## Status',
         '',
-        '- Always rebase before you open the pull request.',
+        '- Current Branch: feat/cache',
+        '    - You must never commit to main.',
         '',
-        'Background for "Status": [Docs/status.md](Docs/status.md). It also holds rules that are not repeated here, so read it before you work on this area.',
+        'Background for "Status": [Docs/status.md](Docs/status.md). Read it when you need the reason for a rule above, or an example.',
         '',
       ].join('\n'),
     );
     expect(result.changes.find((c) => c.filePath.endsWith('status.md'))!.newContent).toBe(
-      '# Status\n\n- Current Branch: feat/cache\n    - You must never commit to main.\n',
+      '# Status\n\n- Current Branch: feat/cache\n    - Half of the cache work is merged.\n',
     );
+    // A second run finds nothing more to move.
+    const again = await optimizeContext(
+      [makeFile(result.changes.find((c) => c.filePath.endsWith('AGENTS.md'))!.newContent, 'agents', '/repo/AGENTS.md')],
+      { repoRoot: '/repo' },
+    );
+    expect(again.changes).toEqual([]);
   });
 
   // Review of #628: a rule in a table cell moved with the table, and the pointer did not say so.
@@ -592,7 +624,7 @@ describe('optimizeContext keeps directives in place (#622)', () => {
     );
   });
 
-  it('says in the pointer that the file holds a rule when one moved with a volatile line', async () => {
+  it('keeps a rule that shares a list item with a volatile line: a rule always stays', async () => {
     const content = [
       '# Rules',
       '',
@@ -600,21 +632,26 @@ describe('optimizeContext keeps directives in place (#622)', () => {
       '',
       '- Never push this branch without a review (Current Branch: feat/caching).',
       '- Always rebase before you open the pull request.',
+      '- Current Branch: was feat/login until last week',
       '',
     ].join('\n');
     const result = await optimizeContext([makeFile(content, 'agents', '/repo/AGENTS.md')], { repoRoot: '/repo' });
-    expect(result.sections.map((s) => [s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([['split', 1, 1]]);
+    expect(result.sections.map((s) => [s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([['split', 2, 0]]);
     expect(result.changes.find((c) => c.filePath.endsWith('AGENTS.md'))!.newContent).toBe(
       [
         '# Rules',
         '',
         '## Current Tasks',
         '',
+        '- Never push this branch without a review (Current Branch: feat/caching).',
         '- Always rebase before you open the pull request.',
         '',
-        'Background for "Current Tasks": [Docs/current-tasks.md](Docs/current-tasks.md). It also holds rules that are not repeated here, so read it before you work on this area.',
+        'Background for "Current Tasks": [Docs/current-tasks.md](Docs/current-tasks.md). Read it when you need the reason for a rule above, or an example.',
         '',
       ].join('\n'),
+    );
+    expect(result.changes.find((c) => c.filePath.endsWith('current-tasks.md'))!.newContent).toBe(
+      '# Current Tasks\n\n- Current Branch: was feat/login until last week\n',
     );
   });
 
@@ -653,5 +690,273 @@ describe('optimizeContext keeps directives in place (#622)', () => {
     expect(rewritten.startsWith('# Rules\r\n\r\n## Big\r\n\r\nNever do it.\r\n\r\nBackground for "Big": ')).toBe(true);
     expect(rewritten.replace(/\r\n/g, '')).not.toMatch(/[\r\n]/);
     expect(moved).toBe(`# Big\r\n\r\n${'x'.repeat(2100)}\r\n`);
+  });
+});
+
+describe('optimizeContext with keep: sentences (#622)', () => {
+  const FIXTURE = path.join(EXAMPLES, 'fixture-optimize-sentences');
+  const AGENTS = path.join(FIXTURE, 'AGENTS.md');
+
+  it('fixture-optimize-sentences: with whole blocks, a paragraph that holds a rule stays whole', async () => {
+    const original = fs.readFileSync(AGENTS, 'utf-8');
+    const result = await optimizeContext(await scanFiles({ repoPath: FIXTURE }), { repoRoot: FIXTURE });
+    const rewritten = result.changes.find((c) => c.filePath === AGENTS)!.newContent;
+    expect(rewritten).toContain(
+      [
+        'Handlers live in `src/handlers`, one file for each route. Never query the database from a',
+        'handler. The first version mixed queries into the handlers, and one schema change then touched',
+        'forty files, which is why every query now goes through a repository in `src/repos`.',
+      ].join('\n'),
+    );
+    expect(result.sizes).toEqual([{ filePath: AGENTS, charactersBefore: 2967, charactersAfter: 1963 }]);
+    expect(original.length).toBe(2967);
+  });
+
+  it('fixture-optimize-sentences: with sentences, only the rules of those paragraphs stay', async () => {
+    const original = fs.readFileSync(AGENTS, 'utf-8');
+    const result = await optimizeContext(await scanFiles({ repoPath: FIXTURE }), { repoRoot: FIXTURE, keep: 'sentences' });
+    const rewritten = result.changes.find((c) => c.filePath === AGENTS)!.newContent;
+    const moved = result.changes.find((c) => c.filePath === path.join(FIXTURE, 'Docs', 'conventions.md'))!.newContent;
+
+    // The section as it is left: each rule in the author's words and line breaks, a list item with
+    // its marker, a paragraph in bold that a cut would tear kept whole, and a lead-in with its list.
+    expect(rewritten.slice(rewritten.indexOf('## Conventions'), rewritten.indexOf('## Other'))).toBe(
+      [
+        '## Conventions',
+        '',
+        'Never query the database from a',
+        'handler.',
+        '',
+        'Always convert a time to the zone of the',
+        'venue in the serializer, at the edge of the service.',
+        '',
+        '- Do not use floating',
+        '  point for an amount.',
+        '- Throw a typed',
+        '  error from `src/errors` and let that table choose the status.',
+        '- Never log a card number or an email address.',
+        '',
+        '**Never retry a call to the payment provider. The provider may already have charged the card.**',
+        '',
+        'Reviews go faster when the checks have run, because the reviewer then reads the change and not the',
+        'build log. Before you open a pull request, do these:',
+        '',
+        '- Run the linter and fix what it reports.',
+        '- Run the tests of the package you changed.',
+        '',
+        'Background for "Conventions": [Docs/conventions.md](Docs/conventions.md). Read it when you need the reason for a rule above, or an example.',
+        '',
+        '',
+      ].join('\n'),
+    );
+
+    // The other sentences of each paragraph, in order, with the markers of their list items.
+    expect(moved.startsWith(
+      [
+        '# Conventions',
+        '',
+        'Handlers live in `src/handlers`, one file for each route.',
+        'The first version mixed queries into the handlers, and one schema change then touched',
+        'forty files, which is why every query now goes through a repository in `src/repos`.',
+        '',
+        'Times are stored in UTC, as the database returns them.',
+        'A booking that crossed a daylight-saving',
+        'change was shown an hour off for two weeks before anybody wrote this down, and the fix had to',
+        'touch every report that had copied the conversion.',
+        '',
+        '- **Money:** Amounts are whole numbers in the smallest unit of the currency.',
+        '  A rounding error of one cent once held up a month-end close for a day.',
+        '- **Errors:** The HTTP layer maps each error type to a status code, in one table.',
+        '- **Logging:** Logs are structured, one JSON object for each line, and are read by a search',
+        '  service that indexes every field.',
+        '',
+        'The queue holds one message for each booking',
+      ].join('\n'),
+    )).toBe(true);
+
+    // No sentence is lost or written twice: every word of the section is on exactly one side.
+    const words = (text: string): string[] => text.split(/\s+/).filter((w) => w !== '' && !/^(?:-|#+|\d+\.)$/.test(w)).sort();
+    const section = original.slice(original.indexOf('## Conventions') + '## Conventions'.length, original.indexOf('## Other'));
+    const pointer = result.sections[0]!.pointer!;
+    const left = rewritten.slice(rewritten.indexOf('## Conventions') + '## Conventions'.length, rewritten.indexOf('## Other')).replace(pointer, '');
+    expect(words(left + moved.replace('# Conventions', ''))).toEqual(words(section));
+
+    // Every directive of the original is still a directive of the rewritten file.
+    const before = extractDirectives('AGENTS.md', original);
+    const after = new Set(extractDirectives('AGENTS.md', rewritten).map((d) => d.normalized));
+    expect(before.length).toBe(9);
+    expect(before.filter((d) => !after.has(d.normalized))).toEqual([]);
+    expect(result.sections.map((s) => [s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([['split', 8, 0]]);
+
+    // It saves more than whole blocks do on this file: 1,963 characters are left with blocks.
+    expect(result.sizes).toEqual([{ filePath: AGENTS, charactersBefore: 2967, charactersAfter: 1142 }]);
+  });
+
+  it('fixture-optimize-sentences: lists each part of a line that is cut', async () => {
+    const result = await optimizeContext(await scanFiles({ repoPath: FIXTURE }), { repoRoot: FIXTURE, keep: 'sentences' });
+    expect(result.sections[0]!.lines.slice(0, 5)).toEqual([
+      { line: 10, text: 'Handlers live in `src/handlers`, one file for each route.', fate: 'move' },
+      { line: 10, text: 'Never query the database from a', fate: 'stay', directive: 'must_not' },
+      { line: 11, text: 'handler.', fate: 'stay' },
+      { line: 11, text: 'The first version mixed queries into the handlers, and one schema change then touched', fate: 'move' },
+      { line: 12, text: 'forty files, which is why every query now goes through a repository in `src/repos`.', fate: 'move' },
+    ]);
+  });
+
+  it.each(['blocks', 'sentences'] as const)('loses no directive and changes nothing on a second run (%s)', async (keep) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'promptci-optimize-622-'));
+    try {
+      fs.copyFileSync(AGENTS, path.join(root, 'AGENTS.md'));
+      const first = await optimizeContext(await scanFiles({ repoPath: root }), { repoRoot: root, keep });
+      expect(first.changes.length).toBe(2);
+      // The check `context optimize --write` runs on its own output (#623).
+      // Nothing is lost, and nothing leaves the always-loaded file: every rule stays in it.
+      expect(await checkDirectivesKept({ repoPath: root }, first.changes)).toEqual({ lost: [], moved: [], incomplete: [] });
+      for (const change of first.changes) {
+        fs.mkdirSync(path.dirname(change.filePath), { recursive: true });
+        fs.writeFileSync(change.filePath, change.newContent, 'utf-8');
+      }
+      const second = await optimizeContext(await scanFiles({ repoPath: root }), { repoRoot: root, keep });
+      expect(second.changes).toEqual([]);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('moves a volatile sentence and keeps the rule beside it', async () => {
+    const content = ['# Rules', '', '## Status', '', 'The work is on a branch (Current Branch: feat/cache). Never push it without a review.', ''].join('\n');
+    const file = makeFile(content, 'agents', '/repo/AGENTS.md');
+    const sentences = await optimizeContext([file], { repoRoot: '/repo', keep: 'sentences' });
+    expect(sentences.changes.find((c) => c.filePath.endsWith('AGENTS.md'))!.newContent).toBe(
+      [
+        '# Rules',
+        '',
+        '## Status',
+        '',
+        'Never push it without a review.',
+        '',
+        'Background for "Status": [Docs/status.md](Docs/status.md). Read it when you need the reason for a rule above, or an example.',
+        '',
+      ].join('\n'),
+    );
+    expect(sentences.changes.find((c) => c.filePath.endsWith('status.md'))!.newContent).toBe(
+      '# Status\n\nThe work is on a branch (Current Branch: feat/cache).\n',
+    );
+    // With whole blocks the rule keeps its paragraph, and with it the volatile sentence.
+    const blocks = await optimizeContext([file], { repoRoot: '/repo' });
+    expect(blocks.changes).toEqual([]);
+    expect(blocks.sections.map((s) => [s.trigger, s.outcome])).toEqual([['volatile', 'kept']]);
+  });
+
+  it('keeps CRLF line endings in both files', async () => {
+    const content = ['# Rules', '', '## Big', '', 'It is slow. Never do it', 'twice. It was tried.', '', 'x'.repeat(2100), ''].join('\r\n');
+    const result = await optimizeContext([makeFile(content, 'agents', '/repo/AGENTS.md')], { repoRoot: '/repo', keep: 'sentences' });
+    const rewritten = result.changes.find((c) => c.filePath.endsWith('AGENTS.md'))!.newContent;
+    const moved = result.changes.find((c) => c.filePath.endsWith('big.md'))!.newContent;
+    expect(rewritten.startsWith('# Rules\r\n\r\n## Big\r\n\r\nNever do it\r\ntwice.\r\n\r\nBackground for "Big": ')).toBe(true);
+    expect(rewritten.replace(/\r\n/g, '')).not.toMatch(/[\r\n]/);
+    expect(moved).toBe(`# Big\r\n\r\nIt is slow.\r\nIt was tried.\r\n\r\n${'x'.repeat(2100)}\r\n`);
+  });
+});
+
+describe('optimizeContext rewrites relative links in moved text (#622)', () => {
+  const FIXTURE = path.join(EXAMPLES, 'fixture-optimize-links');
+
+  it('fixture-optimize-links: a link of the root file names the same file from docs/ai', async () => {
+    const result = await optimizeContext(await scanFiles({ repoPath: FIXTURE }), { repoRoot: FIXTURE });
+    const moved = result.changes.find((c) => c.filePath === path.join(FIXTURE, 'docs', 'ai', 'how-we-work.md'))!.newContent;
+    for (const line of [
+      'The full process is in [CONTRIBUTING.md](../../CONTRIBUTING.md), and the naming rules are in',
+      '[the style guide](../style.md "Style guide"). Both were written when the team grew from three',
+      'commands every change has to pass are under [Commands](../../AGENTS.md#commands) in this file.',
+      '![The three layers of the service](../../assets/layers.svg)',
+      '<img src="../../assets/layers.svg" alt="The same picture, smaller" width="240">',
+      '[the style guide](../style.md#reviews), and the two readings are described again under',
+      // A heading that moved with the text is still in the same file.
+      '[Review steps](#review-steps) for people who arrive here from a link.',
+      '[api]: ../api.md',
+      // Not links to rewrite: a scheme, a code span, a code fence.
+      'A link with a scheme stays as it is: [the map provider\'s limits](https://example.com/limits). A',
+      'path in a code span is text and not a link, so `docs/style.md` stays as it is too, and so does the',
+      'See [the style guide](docs/style.md).',
+    ]) {
+      expect(moved.split('\n')).toContain(line);
+    }
+    // Every relative link of the new file names a file that exists.
+    const targets = [...moved.replace(/```[\s\S]*?```/g, '').matchAll(/\]\(([^)\s#]+)|src="([^"]+)"|^\[api\]: (\S+)/gm)].map((m) => m[1] ?? m[2] ?? m[3]!);
+    const relative = targets.filter((t) => !t.startsWith('http'));
+    expect(relative.length).toBe(7);
+    for (const target of relative) expect(fs.existsSync(path.resolve(FIXTURE, 'docs', 'ai', target))).toBe(true);
+  });
+
+  it('fixture-optimize-links: so does a link of a file in a subfolder', async () => {
+    const result = await optimizeContext(await scanFiles({ repoPath: FIXTURE }), { repoRoot: FIXTURE });
+    const nested = path.join(FIXTURE, 'packages', 'app', 'AGENTS.md');
+    const moved = result.changes.find((c) => c.filePath === path.join(FIXTURE, 'docs', 'ai', 'layout.md'))!.newContent;
+    expect(moved).toContain('Its own notes are in [notes.md](../../packages/app/notes.md), the types it');
+    expect(moved).toContain('shares with the dispatcher are described in [the shared layout](../../packages/shared/layout.md), and the');
+    expect(moved).toContain('process for a change is in [the contributing guide](../../CONTRIBUTING.md) at the root of the');
+    expect(moved).toContain('![How the packages depend on each other](../../packages/shared/diagram.svg)');
+    // The pointer is written against the instruction file's own folder, as before.
+    expect(result.changes.find((c) => c.filePath === nested)!.newContent).toContain(
+      'Background for "Layout": [docs/ai/layout.md](../../docs/ai/layout.md). Read it when you need the reason for a rule above, or an example.',
+    );
+  });
+
+  it('reads a link of a subfolder file from the repository root when the file is only there', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'promptci-optimize-622-'));
+    try {
+      const write = (rel: string, content: string): void => {
+        fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+        fs.writeFileSync(path.join(root, rel), content, 'utf-8');
+      };
+      write('AGENTS.md', '# Rules\n\n- Keep changes small.\n');
+      write('docs/testing.md', '# Testing\n\n- You must run the tests before you push.\n');
+      write('packages/app/notes.md', '# Notes\n\n- Never edit the generated client.\n');
+      write(
+        'packages/app/AGENTS.md',
+        `# App\n\n## Background\n\nSee [testing](docs/testing.md) and [the notes](notes.md).\n\n${'x'.repeat(2100)}\n`,
+      );
+      const result = await optimizeContext(await scanFiles({ repoPath: root }), { repoRoot: root });
+      const moved = result.changes.find((c) => c.filePath === path.join(root, 'docs', 'ai', 'background.md'))!.newContent;
+      // "docs/testing.md" names nothing under packages/app, and a file at the root.
+      expect(moved).toContain('See [testing](../testing.md) and [the notes](../../packages/app/notes.md).');
+      // Both documents can still be reached, so the check `--write` runs finds no rule lost.
+      const check = await checkDirectivesKept({ repoPath: root }, result.changes);
+      expect([check.lost, check.incomplete]).toEqual([[], []]);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('rewrites the links of a section that moves whole, and leaves the lines that stay as they are', async () => {
+    const content = [
+      '# Rules',
+      '',
+      '## History',
+      '',
+      'See [the changelog](CHANGELOG.md) and ![a chart](img/chart.png).',
+      '',
+      'x'.repeat(2100),
+      '',
+      '## Rules that stay',
+      '',
+      `Never edit [the lock file](pnpm-lock.yaml) by hand. ${'y'.repeat(2100)}`,
+      '',
+      'See [the guide](docs/guide.md) for why.',
+      '',
+      'z'.repeat(600),
+      '',
+    ].join('\n');
+    const result = await optimizeContext([makeFile(content, 'agents', '/repo/pkg/AGENTS.md')], { repoRoot: '/repo' });
+    expect(result.changes.find((c) => c.filePath.endsWith('history.md'))!.newContent).toBe(
+      `# History\n\nSee [the changelog](../pkg/CHANGELOG.md) and ![a chart](../pkg/img/chart.png).\n\n${'x'.repeat(2100)}\n`,
+    );
+    expect(result.changes.find((c) => c.filePath.endsWith('rules-that-stay.md'))!.newContent).toBe(
+      `# Rules that stay\n\nSee [the guide](../pkg/docs/guide.md) for why.\n\n${'z'.repeat(600)}\n`,
+    );
+    const rewritten = result.changes.find((c) => c.filePath.endsWith('AGENTS.md'))!.newContent;
+    expect(rewritten).toContain('Never edit [the lock file](pnpm-lock.yaml) by hand.');
+    expect(rewritten).toContain('[Docs/history.md](../Docs/history.md)');
   });
 });

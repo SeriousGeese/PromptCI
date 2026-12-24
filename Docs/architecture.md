@@ -232,6 +232,13 @@ replaces the moved text, from what moved and from the kinds of the directives th
 block gives context to is kept as one range of the blocks after it, so the split takes time and
 memory in proportion to the file, whatever its shape.
 
+A directive always stays, also when its block holds a volatile line. With `keep: 'sentences'` the
+split goes one level down: `context-optimizer.ts` hands it the sentences of the sentence layer,
+and a paragraph or list item is cut at the starts of its sentences, into the ones that are
+directives and the rest. A block is kept whole when a cut would split a pair of inline marks.
+`packages/core/src/link-rebase.ts` then rewrites the relative link and image targets of the moved
+lines from the instruction file's folder to the folder of the new document.
+
 ## Directive inventory and diff
 
 `packages/core/src/directive-inventory.ts` (#623) answers whether an edit to the instruction files

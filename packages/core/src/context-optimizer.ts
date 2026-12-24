@@ -8,7 +8,9 @@ import { alwaysLoadedFiles, buildLoadModel } from './load-model.js';
 import { ruleActivation } from './rule-activation.js';
 import type { FileChange } from './fix-engine.js';
 import { classifyLine, extractDirectives, type DirectiveKind } from './directives.js';
-import { describePointer, splitSection, type LineFate } from './section-split.js';
+import { describePointer, splitSection, type KeepUnit, type LineFate, type SplitSentence } from './section-split.js';
+import { sentenceRoles } from './sentence-roles.js';
+import { rebaseLinks } from './link-rebase.js';
 
 const DATE_PATTERNS = [
   /\b(?:last\s+updated|last\s+modified|updated\s+at|modified\s+at|date)\b\s*:\s*\b\d{4}-\d{2}-\d{2}\b/i,
@@ -94,6 +96,8 @@ function slugify(text: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+export type { KeepUnit } from './section-split.js';
+
 export interface OptimizeOptions {
   repoRoot: string;
   characterLimit?: number;
@@ -104,6 +108,12 @@ export interface OptimizeOptions {
    * few lines. Default: a quarter of `characterLimit`.
    */
   minMovedCharacters?: number;
+  /**
+   * How much of a paragraph or list item stays when a directive starts in it. `blocks` (the
+   * default): all of it, as the author wrote it. `sentences`: only its directive sentences, and
+   * its other sentences move. A sentence is never cut.
+   */
+  keep?: KeepUnit;
 }
 
 /** One line of a section that `optimizeContext` looked at. */
@@ -207,6 +217,39 @@ function tableRowReadsAsRule(row: string): boolean {
   });
 }
 
+/**
+ * The sentences of a file by the line each starts on, for `keep: 'sentences'`. A sentence is a
+ * directive when the classifier listed one with its text at its line: the sentence layer says
+ * where a sentence starts and ends, and the classifier alone says what a rule is.
+ */
+function sentencesByLine(
+  lines: readonly string[],
+  text: string,
+  directives: ReadonlyArray<{ kind: DirectiveKind; line: number; text: string }>,
+): Map<number, SplitSentence[]> {
+  const rules = new Map<string, DirectiveKind>();
+  for (const directive of directives) {
+    if (directive.kind !== 'command') rules.set(`${directive.line}\u0000${directive.text}`, directive.kind);
+  }
+  const lineStart: number[] = [];
+  let offset = 0;
+  for (const line of lines) {
+    lineStart.push(offset);
+    offset += line.length + 1;
+  }
+  const byLine = new Map<number, SplitSentence[]>();
+  for (const sentence of sentenceRoles(text).sentences) {
+    const start = lineStart[sentence.startLine - 1];
+    if (start === undefined) continue;
+    const directive = rules.get(`${sentence.startLine}\u0000${sentence.text}`);
+    const entry: SplitSentence = { startColumn: sentence.start - start, endLine: sentence.endLine, ...(directive ? { directive } : {}) };
+    const list = byLine.get(sentence.startLine);
+    if (list) list.push(entry);
+    else byLine.set(sentence.startLine, [entry]);
+  }
+  return byLine;
+}
+
 function trimBlankEnds(lines: string[]): string[] {
   let start = 0;
   let end = lines.length;
@@ -222,6 +265,7 @@ export async function optimizeContext(
   const repoRoot = path.resolve(options.repoRoot);
   const characterLimit = options.characterLimit ?? 2000;
   const minMovedCharacters = options.minMovedCharacters ?? Math.round(characterLimit / 4);
+  const keep: KeepUnit = options.keep ?? 'blocks';
 
   // Resolve targetDocsDir dynamically
   let targetDocsDir = options.docsDir;
@@ -241,6 +285,16 @@ export async function optimizeContext(
     }
   }
   const resolvedDocsDir = path.resolve(repoRoot, targetDocsDir);
+  // Asked once for each path: a link in a subfolder's file may be written against the root.
+  const known = new Map<string, boolean>();
+  const pathExists = (rel: string): boolean => {
+    let found = known.get(rel);
+    if (found === undefined) {
+      found = existsSync(path.join(repoRoot, rel));
+      known.set(rel, found);
+    }
+    return found;
+  };
 
   const generatedFilenames = new Set<string>();
   const changes: FileChange[] = [];
@@ -285,9 +339,12 @@ export async function optimizeContext(
 
     // #622: the lines where a directive starts. They stay in this file when their section moves.
     const directiveLines = new Map<number, DirectiveKind>();
-    for (const directive of extractDirectives(file.path, cleanedLines.join('\n'))) {
+    const cleanedText = cleanedLines.join('\n');
+    const directives = extractDirectives(file.path, cleanedText);
+    for (const directive of directives) {
       if (!directiveLines.has(directive.line)) directiveLines.set(directive.line, directive.kind);
     }
+    const sentences = keep === 'sentences' ? sentencesByLine(cleanedLines, cleanedText, directives) : undefined;
 
     const sectionsToSplit: Array<{
       section: InstructionSection;
@@ -315,6 +372,8 @@ export async function optimizeContext(
         directiveLines,
         mustMove: isVolatile ? isVolatileLine : undefined,
         readsAsRule: tableRowReadsAsRule,
+        keep,
+        sentences,
       });
 
       const report: OptimizedSection = {
@@ -371,10 +430,19 @@ export async function optimizeContext(
       } else {
         moved = [headingLine, '', ...split.move];
       }
+      // A relative link was written against this file's folder. In the new file it has to name
+      // the same target from the docs folder.
+      const rebased = rebaseLinks({
+        lines: trimBlankEnds(moved),
+        fromDir: path.relative(repoRoot, path.dirname(file.path)).replace(/\\/g, '/'),
+        toDir: path.relative(repoRoot, resolvedDocsDir).replace(/\\/g, '/'),
+        fromFile: path.basename(file.path),
+        exists: pathExists,
+      });
       changes.push({
         filePath: newFilePath,
         originalContent: '',
-        newContent: trimBlankEnds(moved).join(lineEnding) + lineEnding,
+        newContent: rebased.join(lineEnding) + lineEnding,
       });
 
       // What is left: the heading, the directives, then the pointer. The blank line that parted the

@@ -96,6 +96,7 @@ type InventoryDirective
 type InventoryInput
 type IssueCategory
 type IssueSeverity
+type KeepUnit
 type KnownPaths
 value LOADER_TABLE
 value LOADER_TABLE_REVISION

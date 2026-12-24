@@ -164,6 +164,7 @@ The finding type and the types its fields and the report use.
 | `OptimizedSection` | type | One section `optimizeContext` looked at: whether it moved, was split or was left in place, and where each line goes. |
 | `OptimizedLine` | type | One line of an `OptimizedSection`: its text, whether it stays, moves or is kept in both files, and the directive that starts on it. |
 | `OptimizedFileSize` | type | The size of one rewritten instruction file before and after. |
+| `KeepUnit` | type | What `optimizeContext` keeps around a directive: its whole paragraph or list item (`blocks`) or only its sentence (`sentences`). |
 | `TARGET_MODELS` | value | Every `TargetModel` name. |
 | `TargetModel` | type | A target model name for budget presets. |
 | `resolveTargetModel` | value | Resolves a target model name, or `undefined`. |
