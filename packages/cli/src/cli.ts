@@ -220,7 +220,7 @@ program
 
 program
   .command('diff')
-  .description('Compare the directives (rules and commands) of the instruction files against a base: which an edit lost, moved or weakened')
+  .description('Compare the directives (rules and commands) of the instruction files against a base: which an edit lost, weakened, moved or reworded')
   .option('--base <ref>', 'base branch, tag or commit to compare the directory against')
   .option('--base-dir <dir>', 'compare against another directory instead of a git revision')
   .option('--path <dir>', 'directory to compare, as it is now, uncommitted edits included (default: current directory)')
@@ -228,8 +228,8 @@ program
   .addOption(
     new Option(
       '--fail-on <status>',
-      'exit non-zero if a directive is at or above this status (moved < weakened < lost), or the comparison is incomplete',
-    ).choices(['lost', 'weakened', 'moved']),
+      'exit non-zero if a directive is at or above this status (reworded < moved < weakened < lost), or the comparison is incomplete',
+    ).choices(['lost', 'weakened', 'moved', 'reworded']),
   )
   .action(async (opts: { base?: string; baseDir?: string; path?: string; json?: boolean; failOn?: string }) => {
     await runDiff({

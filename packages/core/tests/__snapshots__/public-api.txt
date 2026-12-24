@@ -49,7 +49,9 @@ type DeferralState
 type DetectorDefinition
 type Directive
 type DirectiveChange
+type DirectiveCheck
 type DirectiveDiff
+type DirectiveDiffOptions
 type DirectiveFailLevel
 type DirectiveInventory
 type DirectiveKind
@@ -207,6 +209,7 @@ value buildValidationIssues
 value calibrateTokens
 value checkCommand
 value checkCommandIn
+value checkDirectivesKept
 value classifyLine
 value closestUniqueMatch
 value commitHookFilesPattern
@@ -252,7 +255,6 @@ value diffDirectiveInventories
 value diffDirectivesForChanges
 value diffInstructionChanges
 value directiveStrength
-value directivesLostByChanges
 value discoverAiConfigFiles
 value earlierFingerprints
 value emptyAiConfigFiles

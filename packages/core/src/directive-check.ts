@@ -14,7 +14,7 @@ import { selectScanPaths } from './discovery.js';
 import { fileIdPath } from './finding-id.js';
 import type { Directive } from './directives.js';
 import { buildDirectiveInventory, diffDirectiveInventories } from './directive-inventory.js';
-import type { DirectiveChange, DirectiveDiff, DirectiveInventory, InventoryDirective } from './directive-inventory.js';
+import type { DirectiveChange, DirectiveDiff, DirectiveDiffOptions, DirectiveInventory, InventoryDirective } from './directive-inventory.js';
 
 /** Files an instruction file may point at for more rules: the pointer extensions of the inventory. */
 const DOCUMENT = /\.(?:md|mdc|markdown|txt)$/i;
@@ -30,34 +30,44 @@ export async function readDirectiveInventory(input: Source): Promise<DirectiveIn
  * Compare the directory as it is with the directory as `changes` would leave it. Nothing is
  * written: the changed text is laid over the files read from disk.
  */
-export async function diffDirectivesForChanges(input: Source, changes: readonly FileChange[]): Promise<DirectiveDiff> {
+export async function diffDirectivesForChanges(input: Source, changes: readonly FileChange[], options: DirectiveDiffOptions = {}): Promise<DirectiveDiff> {
   const { before, after } = await inventories(input, changes);
-  return diffDirectiveInventories(before, after!);
+  return diffDirectiveInventories(before, after!, options);
+}
+
+/** What {@link checkDirectivesKept} found. A caller that writes the changes should refuse when `lost` or `incomplete` is not empty. */
+export interface DirectiveCheck {
+  /** Directives an agent can reach now and could reach by no text that reads like them after. */
+  lost: DirectiveChange[];
+  /** Directives that stay reachable, but leave the files loaded on every turn. */
+  moved: DirectiveChange[];
+  /** Why the comparison is not whole, when it is not: nothing is then known to be kept. */
+  incomplete: string[];
 }
 
 /**
- * The directives that `changes` would lose: reachable by an agent now, by no text that reads like
- * them after.
+ * Whether `changes` keep every directive: the ones they would lose, the ones they would move out
+ * of the always-loaded files, and whether the comparison could be completed.
  *
- * A command that the changes replace where it stands is not counted: the same file and heading
- * hold as many commands as before, and the one in its position is new. That is a correction a fix
- * makes on purpose (`pip install -r requirements.txt` to `poetry install`), not a rule that left
- * the agent's reach. `promptci diff` does report it as lost, because there the edit is not known
- * to be a correction.
+ * A command that the changes replace where it stands is not counted as lost: the same file and
+ * heading hold as many commands as before, and the one in its position is new. That is a
+ * correction a fix makes on purpose (`pip install -r requirements.txt` to `poetry install`), not a
+ * rule that left the agent's reach. `promptci diff` does report it as lost, because there the edit
+ * is not known to be a correction.
  */
-export async function directivesLostByChanges(input: Source, changes: readonly FileChange[]): Promise<DirectiveChange[]> {
+export async function checkDirectivesKept(input: Source, changes: readonly FileChange[], options: DirectiveDiffOptions = {}): Promise<DirectiveCheck> {
   // A change to no file that can hold a directive (`.gitignore`, a manifest) loses none.
   const root = path.resolve(input.repoPath);
   const rels = changes.map((c) => path.relative(root, path.resolve(c.filePath)).replace(/\\/g, '/'));
   const picked = selectScanPaths(rels);
   const scanned = new Set([...picked.instructionFiles, ...picked.skillFiles, ...picked.aiConfigFiles]);
-  if (!rels.some((rel) => scanned.has(rel) || DOCUMENT.test(rel))) return [];
+  if (!rels.some((rel) => scanned.has(rel) || DOCUMENT.test(rel))) return { lost: [], moved: [], incomplete: [] };
   const { before, after } = await inventories(input, changes);
-  const diff = diffDirectiveInventories(before, after!);
-  const added = new Set(diff.added.map((a) => `${a.file}\n${a.line}`));
+  const diff = diffDirectiveInventories(before, after!, options);
+  const added = new Set((diff.added ?? []).map((a) => `${a.file}\n${a.line}`));
   const commandsAt = (inventory: DirectiveInventory, file: string, heading: string | null): InventoryDirective[] =>
     inventory.directives.filter((d) => d.kind === 'command' && d.file === file && d.heading === heading);
-  return diff.directives.filter((d) => {
+  const lost = diff.directives.filter((d) => {
     if (d.status !== 'lost') return false;
     if (d.before.kind !== 'command') return true;
     const was = commandsAt(before, d.before.file, d.before.heading);
@@ -65,6 +75,8 @@ export async function directivesLostByChanges(input: Source, changes: readonly F
     const replacement = now[was.findIndex((c) => c.line === d.before.line)];
     return !(was.length === now.length && replacement !== undefined && added.has(`${replacement.file}\n${replacement.line}`));
   });
+  const moved = diff.directives.filter((d) => d.status !== 'lost' && d.changes.includes('moved'));
+  return { lost, moved, incomplete: diff.incomplete };
 }
 
 

@@ -178,7 +178,8 @@ npx @promptci/cli review-diff --base origin/main --fail-on-regression --fail-on 
 ### Check that an edit kept your rules
 
 When an agent, or you, rewrites the instruction files, `promptci diff` says which rules and
-commands the edit lost, moved out of the always-loaded files, or weakened, for each agent:
+commands the edit lost, weakened, moved out of the always-loaded files, or reworded, for each
+agent:
 
 ```bash
 npx @promptci/cli diff --base origin/main --fail-on lost

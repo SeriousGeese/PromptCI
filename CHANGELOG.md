@@ -44,18 +44,23 @@ into the GitHub release notes when you publish, then move them under that versio
   - It lists the directives of both sides (rule sentences, and the commands under headings such as
     Commands and Testing) and how each agent reaches each one: always, on demand (and through which
     line), or not at all.
-  - Every directive of the base side is `unchanged`, `moved` (always loaded before, on demand now),
-    `weakened` ("must" became "should", "never" became "avoid") or `lost` (an agent that could
-    reach it no longer can).
-  - `--fail-on lost|weakened|moved` exits 1, to gate CI or an agent's edit loop. `--json` lists
-    every directive with its place before and after. `--base-dir <dir>` compares two directories
-    without git.
+  - Every directive of the base side is `unchanged`, `reworded` (as reachable, but in words
+    different enough to read again), `moved` (always loaded before, on demand now), `weakened`
+    ("must" became "should", "never" became "avoid") or `lost` (an agent that could reach it no
+    longer can).
+  - `--fail-on lost|weakened|moved|reworded` exits 1, to gate CI or an agent's edit loop. `--json`
+    lists every directive with its place before and after. `--base-dir <dir>` compares two
+    directories without git.
+  - Both sides are read with the base side's `.promptci/config.json`, so a change cannot switch
+    the check off by excluding a file. The report names the files the head's configuration would
+    leave out.
   - Matching tolerates rewording and is a heuristic. Every match states its reason. See
     [Docs/cli-reference.md](Docs/cli-reference.md#diff-which-rules-an-edit-lost-moved-or-weakened).
 - **`promptci fix` and `promptci context optimize --write` refuse an edit that loses a directive
   (#623).** Both compare the repository before and after their own changes. `fix` skips the fix and
-  exits 1; `context optimize --write` writes nothing; both name the directives. One case this
-  catches today: `context optimize` moves a section of a subdirectory's instruction file whose
+  exits 1; `context optimize --write` writes nothing; both name the directives. They also refuse
+  when the comparison could not be completed. `context optimize --write` warns, and still writes,
+  when a rule only moves out of the always-loaded file. One case the refusal catches today: `context optimize` moves a section of a subdirectory's instruction file whose
   link to a neighbouring document is relative, so the link breaks and that document's rules can no
   longer be reached.
 - **Fewer wrong directives.** A status record ("Active Task: fix the login bug", or a paragraph of
@@ -65,7 +70,7 @@ into the GitHub release notes when you publish, then move them under that versio
 - `@promptci/core`: new supported exports for the above, listed under "Directives" in
   [Docs/core-api.md](Docs/core-api.md#directives): `extractDirectives`, `classifyLine`,
   `buildDirectiveInventory`, `readDirectiveInventory`, `diffDirectiveInventories`,
-  `diffDirectivesForChanges`, `directivesLostByChanges` and their types.
+  `diffDirectivesForChanges`, `checkDirectivesKept` and their types.
 - **`review-diff --path` through a symbolic link compared the wrong base.** git names the real
   directory, so a scan path that kept a link (`/home/me/app` where `/home` links to `/var/home`)
   was not below the repository root by name, and the base side was read from outside the temporary

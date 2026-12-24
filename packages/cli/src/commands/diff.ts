@@ -22,6 +22,12 @@ export type DiffOptions = {
 export type DiffJson = DiffResult & {
   base: { ref: string; commit: string } | { dir: string };
   head: { dir: string };
+  /**
+   * Both sides are read with the base's `.promptci/config.json`. `differs` says that the head's
+   * selects files differently; `leavesOut` names the files it would no longer read that hold base
+   * directives, so a change to the configuration cannot take them out of later comparisons unseen.
+   */
+  headConfig: { differs: boolean; leavesOut: Array<{ file: string; baseDirectives: number }> };
   failOn?: DirectiveFailLevel;
   /** True when `failOn` was given and a directive is at or above it, or the comparison is incomplete. */
   failed: boolean;
@@ -74,9 +80,18 @@ export function formatDiff(result: DiffJson): string {
   lines.push(`Agents: ${result.agents.map(agentLabel).join(', ') || 'none'}`);
   const s = result.summary;
   lines.push(
-    `Base directives: ${result.directives.length} (${s.unchanged} unchanged, ${s.moved} moved, ${s.weakened} weakened, ${s.lost} lost). ` +
-      `New on the head side: ${s.added}.`,
+    `Base directives: ${result.directives.length} (${s.unchanged} unchanged, ${s.reworded} reworded, ${s.moved} moved, ${s.weakened} weakened, ${s.lost} lost). ` +
+      `New on the head side: ${s.added ?? 'not counted, the comparison is incomplete'}.`,
   );
+  if (result.headConfig.differs) {
+    lines.push(
+      '',
+      "Note: the head's .promptci/config.json selects files differently from the base's. Both sides were read with the base's, so a change to it cannot hide a directive from this comparison.",
+    );
+    for (const left of result.headConfig.leavesOut) {
+      lines.push(`  The head's configuration would leave out ${oneLine(left.file)}, which holds ${left.baseDirectives} base directive(s).`);
+    }
+  }
   const changed = result.directives.filter((d) => d.status !== 'unchanged');
   for (const change of changed) lines.push('', ...formatChange(change));
   if (changed.length === 0) lines.push('', 'Every base directive is still reachable in the same or stronger words.');
@@ -94,17 +109,51 @@ export function formatDiff(result: DiffJson): string {
   return lines.join('\n') + '\n';
 }
 
-/** Compare two directories' directives. The base of `promptci diff`, and what its fixtures test. */
-export async function diffDirectories(
-  baseDir: string,
-  headDir: string,
-  config: Pick<CliConfig, 'projectType' | 'include' | 'exclude'>,
-): Promise<DiffResult> {
-  const source = { projectType: config.projectType, include: config.include, exclude: config.exclude };
+type Source = Pick<CliConfig, 'projectType' | 'include' | 'exclude'>;
+
+function sourceOf(config: Source): Source {
+  return { projectType: config.projectType, include: config.include, exclude: config.exclude };
+}
+
+/**
+ * Compare two directories' directives. The base of `promptci diff`, and what its fixtures test.
+ *
+ * Both sides are read with `config`, the configuration of the base side. The head side's own
+ * configuration is part of the change under review: read with it, a change that adds
+ * `"exclude": ["AGENTS.md"]` would hide every rule it deletes. `headConfig`, when it selects files
+ * differently, is used only to name the files it would leave out.
+ */
+export async function diffDirectories(baseDir: string, headDir: string, config: Source, headConfig: Source = config): Promise<DiffResult & Pick<DiffJson, 'headConfig'>> {
+  const source = sourceOf(config);
   const base: DirectiveInventory = await readDirectiveInventory({ repoPath: baseDir, ...source });
   const head: DirectiveInventory = await readDirectiveInventory({ repoPath: headDir, ...source });
   const diff = diffDirectiveInventories(base, head);
-  return { agents: diff.agents, summary: diff.summary, directives: diff.directives, added: diff.added, incomplete: diff.incomplete };
+
+  const differs = JSON.stringify(sourceOf(headConfig)) !== JSON.stringify(source);
+  const leavesOut: DiffJson['headConfig']['leavesOut'] = [];
+  if (differs) {
+    const own = await readDirectiveInventory({ repoPath: headDir, ...sourceOf(headConfig) });
+    const read = new Set(own.files.map((f) => f.file));
+    const held = new Map<string, number>();
+    for (const d of diff.directives) {
+      for (const place of [d.before, ...(d.beforeCopies ?? [])]) held.set(place.file, (held.get(place.file) ?? 0) + 1);
+    }
+    for (const { file } of head.files) {
+      const baseDirectives = held.get(file);
+      if (baseDirectives !== undefined && !read.has(file)) leavesOut.push({ file, baseDirectives });
+    }
+    leavesOut.sort((x, y) => (x.file < y.file ? -1 : x.file > y.file ? 1 : 0));
+  }
+  return { agents: diff.agents, summary: diff.summary, directives: diff.directives, added: diff.added, incomplete: diff.incomplete, headConfig: { differs, leavesOut } };
+}
+
+async function configOf(dir: string): Promise<CliConfig> {
+  try {
+    return await loadConfig(dir);
+  } catch (err) {
+    console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  }
 }
 
 export async function runDiff(options: DiffOptions): Promise<void> {
@@ -119,18 +168,9 @@ export async function runDiff(options: DiffOptions): Promise<void> {
     console.error(`Error: ${headError}`);
     process.exit(1);
   }
+  const headConfig = await configOf(headDir);
 
-  // One config, read from the head side, for both sides: two sides read with different include
-  // or exclude lists would differ by configuration alone.
-  let config: CliConfig;
-  try {
-    config = await loadConfig(headDir);
-  } catch (err) {
-    console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
-    process.exit(1);
-  }
-
-  let result: DiffResult;
+  let result: DiffResult & Pick<DiffJson, 'headConfig'>;
   let base: DiffJson['base'];
   if (options.baseDir !== undefined) {
     const baseDir = path.resolve(options.baseDir);
@@ -140,14 +180,26 @@ export async function runDiff(options: DiffOptions): Promise<void> {
       process.exit(1);
     }
     base = { dir: baseDir };
-    result = await diffDirectories(baseDir, headDir, config);
+    result = await diffDirectories(baseDir, headDir, await configOf(baseDir), headConfig);
   } else {
     const ref = options.base!;
+    if (ref.startsWith('-')) {
+      console.error(`Error: The base ref "${ref}" starts with "-", so git would read it as an option. Give a branch, tag or commit.`);
+      process.exit(1);
+    }
+    // git names real directories. A head path that keeps a link ("/home" for "/var/home") is not
+    // below the repository root by name, and its base side would be read from the wrong place.
+    const realHead = await fs.realpath(headDir);
     let repoRoot: string;
     try {
-      repoRoot = path.resolve(git(['rev-parse', '--show-toplevel'], headDir));
+      repoRoot = await fs.realpath(git(['rev-parse', '--show-toplevel'], realHead));
     } catch {
       console.error(`Error: Path "${headDir}" is not inside a git repository, or git is not installed. Use --base-dir to compare two directories.`);
+      process.exit(1);
+    }
+    const relFromRoot = path.relative(repoRoot, realHead);
+    if (relFromRoot === '..' || relFromRoot.startsWith(`..${path.sep}`) || path.isAbsolute(relFromRoot)) {
+      console.error(`Error: Path "${headDir}" is not below the root of its git repository, "${repoRoot}", so the same directory of the base cannot be found.`);
       process.exit(1);
     }
     let commit: string;
@@ -163,7 +215,6 @@ export async function runDiff(options: DiffOptions): Promise<void> {
       process.exit(1);
     }
     base = { ref, commit };
-    const relFromRoot = path.relative(repoRoot, headDir);
     const tempParent = await fs.mkdtemp(path.join(os.tmpdir(), 'promptci-diff-'));
     const worktree = path.join(tempParent, 'base');
     let added = false;
@@ -183,7 +234,15 @@ export async function runDiff(options: DiffOptions): Promise<void> {
         baseDir = path.join(tempParent, 'empty-base');
         await fs.mkdir(baseDir, { recursive: true });
       }
-      result = await diffDirectories(baseDir, headDir, config);
+      let baseConfig: CliConfig;
+      try {
+        baseConfig = await loadConfig(baseDir);
+      } catch (err) {
+        console.error(`Error: the base revision's configuration could not be read: ${err instanceof Error ? err.message : String(err)}`);
+        process.exitCode = 1;
+        return;
+      }
+      result = await diffDirectories(baseDir, headDir, baseConfig, headConfig);
     } finally {
       if (added) removeWorktree(repoRoot, worktree);
       await fs.rm(tempParent, { recursive: true, force: true }).catch(() => undefined);

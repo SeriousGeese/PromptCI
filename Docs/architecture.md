@@ -245,18 +245,24 @@ kept their rules.
   it and the number of pointers) or `not_loaded`. A directive past the size Codex reads of an `AGENTS.md` is not loaded for
   Codex. A sentence that only sends the reader to a document its line names is left out.
 - **Comparison.** `diffDirectiveInventories(base, head)` gives every base directive some agent
-  could reach through at most two pointers one status: `lost`, `weakened`, `moved` or `unchanged`.
+  could reach through at most two pointers one status: `lost`, `weakened`, `moved`, `reworded` or
+  `unchanged`.
   The head side is searched to the full depth, so a directive that an edit pushes one or two
   documents further down a chain of pointers is not reported as lost. A directive is matched by its
   text: the same normalized text, or a rewording that shares most of its words (endings, modals and
   negations aside), with a lower bar when both name the same command, path or flag, and a lower one
-  again for an edit where the directive stands. Polarity must agree. Each match carries its reason.
+  again for an edit where the directive stands. Polarity must agree, and so must the side of a
+  contrast ("pnpm, not npm"). A head text keeps one base rule, the one it reads most like, unless
+  it states every word of a second. A match on fewer than 80% of the words is `reworded`. Each
+  match carries its reason.
 - **On disk.** `packages/core/src/directive-check.ts` reads a directory's inventory with the scan's
   own discovery (`readDirectiveInventory`) and lays proposed `FileChange`s over the files without
-  writing them (`diffDirectivesForChanges`, `directivesLostByChanges`).
+  writing them (`diffDirectivesForChanges`, `checkDirectivesKept`).
 
-`promptci diff` compares a base revision or directory with the working directory.
-`promptci fix` and `promptci context optimize --write` run `directivesLostByChanges` on their own
-output and refuse an edit that loses a directive. It is all rule-based: the same two trees always
+`promptci diff` compares a base revision or directory with the working directory, reading both
+with the base side's configuration so that the change under review cannot exclude a file from its
+own check. `promptci fix` and `promptci context optimize --write` run `checkDirectivesKept` on
+their own output and refuse an edit that loses a directive, or whose comparison could not be
+completed. It is all rule-based: the same two trees always
 give the same result. Statuses, matching rules and limits are in
 [cli-reference.md](cli-reference.md#diff-which-rules-an-edit-lost-moved-or-weakened).

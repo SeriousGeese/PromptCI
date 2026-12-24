@@ -13,7 +13,7 @@ import {
   type DirectiveDiff,
   type DirectiveInventory,
 } from '../src/directive-inventory.js';
-import { diffDirectivesForChanges, directivesLostByChanges, readDirectiveInventory } from '../src/directive-check.js';
+import { checkDirectivesKept, diffDirectivesForChanges, readDirectiveInventory } from '../src/directive-check.js';
 
 const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples');
 
@@ -279,7 +279,7 @@ describe('directive diff: the status fixtures', () => {
 
   it('a deleted rule is lost', async () => {
     const diff = await fixture('lost');
-    expect(diff.summary).toEqual({ unchanged: 5, moved: 0, weakened: 0, lost: 1, added: 0 });
+    expect(diff.summary).toEqual({ unchanged: 5, reworded: 0, moved: 0, weakened: 0, lost: 1, added: 0 });
     const lost = diff.directives[0]!;
     expect(lost).toMatchObject({
       status: 'lost',
@@ -296,7 +296,7 @@ describe('directive diff: the status fixtures', () => {
 
   it('a rule and commands moved behind a pointer are moved', async () => {
     const diff = await fixture('moved');
-    expect(diff.summary).toEqual({ unchanged: 3, moved: 3, weakened: 0, lost: 0, added: 0 });
+    expect(diff.summary).toEqual({ unchanged: 3, reworded: 0, moved: 3, weakened: 0, lost: 0, added: 0 });
     expect(statuses(diff).slice(0, 3)).toEqual(['moved AGENTS.md:11', 'moved AGENTS.md:16', 'moved AGENTS.md:17']);
     const rule = diff.directives[0]!;
     expect(rule.after).toMatchObject({ file: 'docs/layering.md', line: 3, kind: 'must' });
@@ -314,7 +314,7 @@ describe('directive diff: the status fixtures', () => {
 
   it('"must" to "should" and "never" to "avoid" are weakened', async () => {
     const diff = await fixture('weakened');
-    expect(diff.summary).toEqual({ unchanged: 4, moved: 0, weakened: 2, lost: 0, added: 0 });
+    expect(diff.summary).toEqual({ unchanged: 4, reworded: 0, moved: 0, weakened: 2, lost: 0, added: 0 });
     const [never, must] = diff.directives;
     expect(never).toMatchObject({
       status: 'weakened',
@@ -329,10 +329,17 @@ describe('directive diff: the status fixtures', () => {
     });
   });
 
-  it('a pure reword is unchanged, and every match says why', async () => {
+  it('a pure reword is unchanged or, when fewer of its words are shared, reworded; every match says why', async () => {
     const diff = await fixture('reworded');
-    expect(diff.summary).toEqual({ unchanged: 6, moved: 0, weakened: 0, lost: 0, added: 0 });
-    expect(diff.directives.map((d) => d.match!.how)).toEqual(['reworded', 'reworded', 'reworded', 'reworded', 'same_text', 'same_text']);
+    expect(diff.summary).toEqual({ unchanged: 4, reworded: 2, moved: 0, weakened: 0, lost: 0, added: 0 });
+    expect(diff.directives.map((d) => `${d.status} ${d.match!.how} ${Math.round(d.match!.similarity * 100)}`)).toEqual([
+      'reworded reworded 67',
+      'reworded reworded 78',
+      'unchanged reworded 80',
+      'unchanged reworded 100',
+      'unchanged same_text 100',
+      'unchanged same_text 100',
+    ]);
     expect(changeOf(diff, 'Use `pnpm` for every install').match).toMatchObject({
       sharedTokens: ['pnpm'],
       explanation: 'reworded: 67% of the words are shared and both name `pnpm`',
@@ -342,7 +349,7 @@ describe('directive diff: the status fixtures', () => {
 
   it('a rule moved into a file one agent never loads is lost for that agent', async () => {
     const diff = await fixture('unloaded');
-    expect(diff.summary).toEqual({ unchanged: 5, moved: 0, weakened: 0, lost: 1, added: 0 });
+    expect(diff.summary).toEqual({ unchanged: 5, reworded: 0, moved: 0, weakened: 0, lost: 1, added: 0 });
     const lost = diff.directives[0]!;
     expect(lost.after).toMatchObject({ file: 'CLAUDE.md', line: 7, kind: 'must_not' });
     expect(lost.agents).toEqual([
@@ -356,7 +363,7 @@ describe('directive diff: the status fixtures', () => {
 
   it('the base compared with itself is all unchanged', async () => {
     const diff = await fixture('base');
-    expect(diff.summary).toEqual({ unchanged: 6, moved: 0, weakened: 0, lost: 0, added: 0 });
+    expect(diff.summary).toEqual({ unchanged: 6, reworded: 0, moved: 0, weakened: 0, lost: 0, added: 0 });
     expect(diff.directives.every((d) => d.reason === 'The same text in the same place.')).toBe(true);
   });
 });
@@ -426,10 +433,10 @@ describe('directive diff: matching', () => {
     expect((await diffOf(base, head)).summary).toMatchObject({ lost: 1 });
   });
 
-  it('a command corrected where it stands is unchanged; another command in its place is not', async () => {
+  it('a command corrected where it stands is kept, as reworded; another command in its place is not', async () => {
     const commands = (...lines: string[]): Record<string, string> => ({ 'AGENTS.md': `# Agents\n\n## Commands\n\n\`\`\`bash\n${lines.join('\n')}\n\`\`\`\n` });
     const fixed = await diffOf(commands('npm run build', 'yarn test'), commands('pnpm run build', 'pnpm test'));
-    expect(fixed.summary).toMatchObject({ unchanged: 2, lost: 0 });
+    expect(fixed.summary).toMatchObject({ reworded: 2, lost: 0 });
     expect(changeOf(fixed, 'npm run build').match!.explanation).toBe('edited in place: `npm run build` became `pnpm run build`');
     const replaced = await diffOf(commands('pnpm test'), commands('cargo build --release'));
     expect(replaced.summary).toMatchObject({ lost: 1, added: 1 });
@@ -438,7 +445,7 @@ describe('directive diff: matching', () => {
   it('a rule edited where it stands matches on fewer shared words than one moved elsewhere', async () => {
     const base = rules('Use `yarn` to install.');
     const inPlace = await diffOf(base, rules('Use `pnpm` to install.'));
-    expect(inPlace.summary).toMatchObject({ unchanged: 1 });
+    expect(inPlace.summary).toMatchObject({ reworded: 1, lost: 0 });
     expect(inPlace.directives[0]!.match!.explanation).toBe('edited in place: 50% of the words are shared, under the same heading of the same file');
     const elsewhere = await diffOf(base, { 'AGENTS.md': '# Agents\n\n## Tooling\n\n- Use `pnpm` to install.\n' });
     expect(elsewhere.summary).toMatchObject({ lost: 1 });
@@ -472,7 +479,7 @@ describe('directive diff: matching', () => {
     const diff = await diffOf(base, head);
     expect(statuses(diff)).toEqual(['lost AGENTS.md:5', 'weakened AGENTS.md:6', 'unchanged AGENTS.md:7', 'unchanged AGENTS.md:8']);
     expect(await diffOf(base, head)).toEqual(diff);
-    expect([...DIRECTIVE_FAIL_LEVELS]).toEqual(['moved', 'weakened', 'lost']);
+    expect([...DIRECTIVE_FAIL_LEVELS]).toEqual(['reworded', 'moved', 'weakened', 'lost']);
   });
 
   it('compares two thousand rules a side in well under a second of work', async () => {
@@ -481,7 +488,7 @@ describe('directive diff: matching', () => {
     });
     const started = performance.now();
     const diff = await diffOf(many('by hand'), many('manually'));
-    expect(diff.summary.unchanged + diff.summary.lost).toBe(2000);
+    expect(diff.summary).toMatchObject({ reworded: 2000, lost: 0, added: 0 });
     expect(diff.incomplete).toEqual([]);
     expect(performance.now() - started).toBeLessThan(20_000);
   });
@@ -497,7 +504,7 @@ describe('directive check: proposed changes', () => {
 
   it('finds the directive a rewrite deletes, and writes nothing', async () => {
     const root = repo({ 'AGENTS.md': '# Agents\n\n- Never commit secrets.\n- Always run the tests.\n' });
-    const lost = await directivesLostByChanges({ repoPath: root }, [change(root, 'AGENTS.md', '# Agents\n\n- Always run the tests.\n')]);
+    const { lost } = await checkDirectivesKept({ repoPath: root }, [change(root, 'AGENTS.md', '# Agents\n\n- Always run the tests.\n')]);
     expect(lost.map((d) => d.before.text)).toEqual(['Never commit secrets.']);
     expect(fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf-8')).toContain('Never commit secrets.');
   });
@@ -508,21 +515,21 @@ describe('directive check: proposed changes', () => {
       change(root, 'Docs/deploy.md', '# Deploy\n\n- Never deploy on a Friday.\n'),
       change(root, 'AGENTS.md', '# Agents\n\n## Deploy\n\nFor details, see [Docs/deploy.md](Docs/deploy.md).\n'),
     ];
-    expect(await directivesLostByChanges({ repoPath: root }, changes)).toEqual([]);
+    expect((await checkDirectivesKept({ repoPath: root }, changes)).lost).toEqual([]);
     expect((await diffDirectivesForChanges({ repoPath: root }, changes)).summary).toMatchObject({ moved: 1, lost: 0 });
     // The same move without the pointer loses the rule.
     const unlinked = [changes[0]!, change(root, 'AGENTS.md', '# Agents\n\n## Deploy\n\nSee the wiki.\n')];
-    expect((await directivesLostByChanges({ repoPath: root }, unlinked)).map((d) => d.before.text)).toEqual(['Never deploy on a Friday.']);
+    expect((await checkDirectivesKept({ repoPath: root }, unlinked)).lost.map((d) => d.before.text)).toEqual(['Never deploy on a Friday.']);
   });
 
   it('reads a deleted file as gone and a new instruction file as loaded', async () => {
     const root = repo({ 'AGENTS.md': '# Agents\n\n- Never commit secrets.\n', 'CLAUDE.md': '# Agents\n\n- Never commit secrets.\n' });
     // Claude Code falls back to AGENTS.md once CLAUDE.md is gone.
-    expect(await directivesLostByChanges({ repoPath: root }, [change(root, 'CLAUDE.md', '', { delete: true })])).toEqual([]);
+    expect((await checkDirectivesKept({ repoPath: root }, [change(root, 'CLAUDE.md', '', { delete: true })])).lost).toEqual([]);
     const both = [change(root, 'CLAUDE.md', '', { delete: true }), change(root, 'AGENTS.md', '', { delete: true })];
-    expect(await directivesLostByChanges({ repoPath: root }, both)).toHaveLength(1);
+    expect((await checkDirectivesKept({ repoPath: root }, both)).lost).toHaveLength(1);
     const renamed = [change(root, 'AGENTS.md', '', { delete: true }), change(root, 'GEMINI.md', '# Agents\n\n- Never commit secrets.\n')];
-    const lost = await directivesLostByChanges({ repoPath: root }, renamed);
+    const { lost } = await checkDirectivesKept({ repoPath: root }, renamed);
     expect(lost.map((d) => d.agents.filter((a) => a.status === 'lost').map((a) => a.agent))).toEqual([['codex']]);
   });
 
@@ -530,19 +537,174 @@ describe('directive check: proposed changes', () => {
     const text = '# Agents\n\n## Setup\n\n```bash\npip install -r requirements.txt\npytest\n```\n';
     const root = repo({ 'AGENTS.md': text });
     const corrected = [change(root, 'AGENTS.md', text.replace('pip install -r requirements.txt', 'poetry install'))];
-    expect(await directivesLostByChanges({ repoPath: root }, corrected)).toEqual([]);
+    expect((await checkDirectivesKept({ repoPath: root }, corrected)).lost).toEqual([]);
     expect((await diffDirectivesForChanges({ repoPath: root }, corrected)).summary).toMatchObject({ lost: 1, added: 1, unchanged: 1 });
     // A command taken away, with nothing in its place, is lost.
     const removed = [change(root, 'AGENTS.md', text.replace('pip install -r requirements.txt\n', ''))];
-    expect((await directivesLostByChanges({ repoPath: root }, removed)).map((d) => d.before.text)).toEqual(['pip install -r requirements.txt']);
+    expect((await checkDirectivesKept({ repoPath: root }, removed)).lost.map((d) => d.before.text)).toEqual(['pip install -r requirements.txt']);
     // So is one whose place is taken by a command the file already had.
     const shuffled = [change(root, 'AGENTS.md', text.replace('pip install -r requirements.txt', 'pytest').replace('\npytest\n```', '\npytest -x\n```'))];
-    expect((await directivesLostByChanges({ repoPath: root }, shuffled)).map((d) => d.before.text)).toEqual(['pip install -r requirements.txt']);
+    expect((await checkDirectivesKept({ repoPath: root }, shuffled)).lost.map((d) => d.before.text)).toEqual(['pip install -r requirements.txt']);
   });
 
   it('does not read the repository for a change to a file that holds no directives', async () => {
     const root = repo({ 'AGENTS.md': '# Agents\n\n- Never commit secrets.\n' });
-    expect(await directivesLostByChanges({ repoPath: root }, [change(root, '.gitignore', '.promptci/\n')])).toEqual([]);
-    expect(await directivesLostByChanges({ repoPath: root }, [])).toEqual([]);
+    expect((await checkDirectivesKept({ repoPath: root }, [change(root, '.gitignore', '.promptci/\n')])).lost).toEqual([]);
+    expect((await checkDirectivesKept({ repoPath: root }, [])).lost).toEqual([]);
+  });
+});
+
+describe('directive diff: one head rule keeps one base rule', () => {
+  const rules = (...lines: string[]): Record<string, string> => ({ 'AGENTS.md': `# Agents\n\n## Rules\n\n${lines.map((l) => `- ${l}`).join('\n')}\n` });
+  const TWO = rules('Run the tests before you commit.', 'Run the linter before you commit.');
+
+  it('of two similar rules, the one an edit deletes is lost though the other is still there', async () => {
+    const diff = await diffOf(TWO, rules('Run the tests before you commit.'));
+    expect(statuses(diff)).toEqual(['lost AGENTS.md:6', 'unchanged AGENTS.md:5']);
+    expect(changeOf(diff, 'linter').after).toBeUndefined();
+    expect(diff.added).toEqual([]);
+  });
+
+  it('a reworded rule goes to the base rule it reads most like, and the other is lost', async () => {
+    const diff = await diffOf(TWO, rules('Always run the tests before committing.'));
+    expect(statuses(diff)).toEqual(['lost AGENTS.md:6', 'unchanged AGENTS.md:5']);
+    // The same whichever rule comes first.
+    const swapped = await diffOf(rules('Run the linter before you commit.', 'Run the tests before you commit.'), rules('Always run the tests before committing.'));
+    expect(statuses(swapped)).toEqual(['lost AGENTS.md:5', 'unchanged AGENTS.md:6']);
+  });
+
+  it('one head sentence that states every word of two base rules keeps both', async () => {
+    const diff = await diffOf(TWO, rules('Run the tests and the linter before you commit.'));
+    expect(diff.summary).toMatchObject({ lost: 0, added: 0 });
+    expect(diff.directives.map((d) => d.after?.line)).toEqual([5, 5]);
+  });
+
+  it('each of two reworded rules keeps its own base rule', async () => {
+    const diff = await diffOf(TWO, rules('Always run the linter before committing.', 'Always run the tests before committing.'));
+    expect(diff.directives.map((d) => `${d.status} ${d.before.line}->${d.after?.line}`)).toEqual(['unchanged 5->6', 'unchanged 6->5']);
+  });
+
+  it('among many rules that differ in one word, each reworded rule keeps its own and only the deleted one is lost', async () => {
+    const many = (letter: string, secrets: boolean): Record<string, string> =>
+      rules(...(secrets ? ['Never commit secrets to the repository.'] : []), ...Array.from({ length: 300 }, (_, i) => `Always run task ${letter}${i} before you finish the build.`));
+    const diff = await diffOf(many('w', true), many('v', false));
+    expect(diff.incomplete).toEqual([]);
+    expect(diff.summary).toMatchObject({ lost: 1, reworded: 300, unchanged: 0, added: 0 });
+    expect(diff.directives[0]!.before.text).toBe('Never commit secrets to the repository.');
+    for (const d of diff.directives.slice(1)) expect(d.after!.text, d.before.text).toBe(d.before.text.replace(' w', ' v'));
+  });
+
+  it('one head rule that names two base commands keeps both commands', async () => {
+    const base = { 'AGENTS.md': '# Agents\n\n## Commands\n\n```bash\npnpm test\npnpm lint\n```\n' };
+    const diff = await diffOf(base, rules('Run `pnpm test` and `pnpm lint` before you push.'));
+    expect(diff.summary).toMatchObject({ lost: 0 });
+  });
+});
+
+describe('directive diff: a reversed rule is not the same rule', () => {
+  const rules = (...lines: string[]): Record<string, string> => ({ 'AGENTS.md': `# Agents\n\n## Rules\n\n${lines.map((l) => `- ${l}`).join('\n')}\n` });
+
+  it.each([
+    ['Use pnpm, not npm.', 'Use npm, not pnpm.'],
+    ['Use pnpm instead of npm.', 'Use npm instead of pnpm.'],
+    ['Use pnpm, not npm.', 'Use npm instead of pnpm.'],
+    ['Use pnpm, not npm.', 'Use npm.'],
+    ['Use npm for every install.', 'Use pnpm, not npm, for every install.'],
+    ['Never use the any type in TypeScript.', 'Never use console.log in TypeScript.'],
+    ['Commit only when the tests pass.', 'Commit even when the tests fail.'],
+  ])('%s -> %s is lost', async (before, after) => {
+    const diff = await diffOf(rules(before), rules(after));
+    expect(diff.summary).toMatchObject({ lost: 1, unchanged: 0, reworded: 0, added: 1 });
+  });
+
+  it.each([
+    ['Use pnpm, not npm.', 'Use pnpm instead of npm.'],
+    ['Use pnpm, not npm.', 'Always use pnpm rather than npm.'],
+    ['Do not commit secrets.', 'Never commit secrets.'],
+    ['You must not commit any secrets.', 'Do not commit secrets.'],
+  ])('%s -> %s is still the same rule', async (before, after) => {
+    const diff = await diffOf(rules(before), rules(after));
+    expect(diff.summary).toMatchObject({ lost: 0 });
+  });
+});
+
+describe('directive diff: the reworded status', () => {
+  const rules = (...lines: string[]): Record<string, string> => ({ 'AGENTS.md': `# Agents\n\n## Rules\n\n${lines.map((l) => `- ${l}`).join('\n')}\n` });
+
+  it('a match on fewer than 80% of the words is reworded, not unchanged', async () => {
+    const diff = await diffOf(rules('Never commit secrets.'), rules('Never commit any secrets or keys.'));
+    expect(diff.summary).toEqual({ unchanged: 0, reworded: 1, moved: 0, weakened: 0, lost: 0, added: 0 });
+    expect(diff.directives[0]).toMatchObject({ status: 'reworded', changes: ['reworded'], after: { line: 5 } });
+    expect(diff.directives[0]!.reason).toContain('Check that it still asks for the same thing.');
+  });
+
+  it('a match on 80% or more is unchanged', async () => {
+    const diff = await diffOf(rules('Run the tests before you commit.'), rules('Always run the tests before committing.'));
+    expect(diff.summary).toMatchObject({ unchanged: 1, reworded: 0 });
+  });
+
+  it('a command edited where it stands is reworded', async () => {
+    const commands = (...lines: string[]): Record<string, string> => ({ 'AGENTS.md': `# Agents\n\n## Commands\n\n\`\`\`bash\n${lines.join('\n')}\n\`\`\`\n` });
+    const diff = await diffOf(commands('yarn test'), commands('pnpm test'));
+    expect(diff.summary).toMatchObject({ reworded: 1, unchanged: 0, lost: 0 });
+  });
+
+  it('is the least severe status a caller can fail on, and comes after moved in a rule that is both', async () => {
+    expect(DIRECTIVE_FAIL_LEVELS).toEqual(['reworded', 'moved', 'weakened', 'lost']);
+    const diff = await diffOf(rules('Never commit secrets.'), {
+      'AGENTS.md': '# Agents\n\nSee [docs/rules.md](docs/rules.md).\n',
+      'docs/rules.md': '# Rules\n\n- Never commit secrets or keys.\n',
+    });
+    expect(diff.directives[0]).toMatchObject({ status: 'moved', changes: ['moved', 'reworded'] });
+  });
+});
+
+describe('directive diff: a command that a prohibition names', () => {
+  it('is not kept by the prohibition', async () => {
+    const base = { 'AGENTS.md': '# Agents\n\n## Commands\n\n```bash\npnpm release\npnpm test\n```\n' };
+    const head = { 'AGENTS.md': '# Agents\n\n## Commands\n\n```bash\npnpm test\n```\n\n## Rules\n\n- Never run `pnpm release` yourself.\n' };
+    const diff = await diffOf(base, head);
+    expect(statuses(diff)).toEqual(['lost AGENTS.md:6', 'unchanged AGENTS.md:7']);
+    // Written in code under another heading, with no prohibition, it is still kept.
+    const kept = await diffOf(base, { 'AGENTS.md': head['AGENTS.md']!.replace('- Never run `pnpm release` yourself.', '- `pnpm release` publishes the package.') });
+    expect(kept.summary).toMatchObject({ lost: 0 });
+  });
+});
+
+describe('directive diff: an incomplete comparison', () => {
+  const rules = (...lines: string[]): Record<string, string> => ({ 'AGENTS.md': `# Agents\n\n## Rules\n\n${lines.map((l) => `- ${l}`).join('\n')}\n` });
+
+  it('does not count the new directives it could not tell from the old', async () => {
+    const base = await inventoryOf(rules('Never commit secrets.', 'Always run the tests.'));
+    const head = await inventoryOf(rules('Never commit secrets.', 'Always run the linter.'));
+    const capped = diffDirectiveInventories(base, head, { maxComparisons: 1 });
+    expect(capped.incomplete).toEqual(['More than 1 comparisons were needed; the base directives after that were not compared.']);
+    expect(capped.added).toBeNull();
+    expect(capped.summary.added).toBeNull();
+    const whole = diffDirectiveInventories(base, head);
+    expect(whole.incomplete).toEqual([]);
+    expect(whole.added).toHaveLength(1);
+    expect(whole.summary.added).toBe(1);
+  });
+
+  it('is reported by the check of proposed changes, which then names no loss as certain', async () => {
+    const root = repo(rules('Never commit secrets.', 'Always run the tests.'));
+    const changes = [{ filePath: path.join(root, 'AGENTS.md'), originalContent: '', newContent: rules('Always run the linter.')['AGENTS.md']! }];
+    const capped = await checkDirectivesKept({ repoPath: root }, changes, { maxComparisons: 0 });
+    expect(capped.incomplete).toHaveLength(1);
+    const whole = await checkDirectivesKept({ repoPath: root }, changes);
+    expect(whole.incomplete).toEqual([]);
+    expect(whole.lost.map((d) => d.before.text)).toEqual(['Never commit secrets.', 'Always run the tests.']);
+  });
+
+  it('lists the directives a change moves out of the always-loaded files', async () => {
+    const root = repo(rules('Never deploy on a Friday.'));
+    const changes = [
+      { filePath: path.join(root, 'docs/deploy.md'), originalContent: '', newContent: '# Deploy\n\n- Never deploy on a Friday.\n' },
+      { filePath: path.join(root, 'AGENTS.md'), originalContent: '', newContent: '# Agents\n\nSee [docs/deploy.md](docs/deploy.md).\n' },
+    ];
+    const check = await checkDirectivesKept({ repoPath: root }, changes);
+    expect(check.lost).toEqual([]);
+    expect(check.moved.map((d) => `${d.before.text} -> ${d.after!.file}`)).toEqual(['Never deploy on a Friday. -> docs/deploy.md']);
   });
 });

@@ -153,7 +153,7 @@ export async function runFix(options: FixOptions): Promise<void> {
 
   if (refusedCount > 0) {
     console.log(
-      `\n${refusedCount} fix(es) ${options.dryRun ? 'would be' : 'were'} refused because the edit would lose a directive. ` +
+      `\n${refusedCount} fix(es) ${options.dryRun ? 'would be' : 'were'} refused because the edit would lose a directive, or could not be checked for one. ` +
         'Nothing was written for them.',
     );
     if (!options.dryRun) process.exitCode = 1;

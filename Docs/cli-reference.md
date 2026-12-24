@@ -427,12 +427,14 @@ Every directive of the base side that some agent could reach gets one status:
 | `lost` | An agent that could reach it can no longer reach any text that reads like it | The rule was deleted, or moved from `AGENTS.md` into `CLAUDE.md`, which Codex does not load |
 | `weakened` | Still reachable, but only in softer words | "You must run the tests" became "You should run the tests"; "Never" became "Avoid" |
 | `moved` | An agent that loaded it on every turn now reaches it only on demand | The section moved to `docs/commands.md`, behind a link |
-| `unchanged` | None of the above: the same text, a rewording, or another file that loads as broadly | "Never commit secrets" became "Do not commit any secrets" |
+| `reworded` | As reachable and as firm, but the closest text shares fewer than 80% of its words. Read both: a changed word can change what the rule asks | "Use `pnpm` for every install" became "Always install with `pnpm`" |
+| `unchanged` | None of the above: the same text, nearly the same text, or another file that loads as broadly | "Never commit secrets" became "Do not commit any secrets" |
 
-`--fail-on lost` fails on lost directives, `--fail-on weakened` on weakened or lost ones, and
-`--fail-on moved` on any of the three. A comparison that could not be completed (more than 1,000
-documents named by the instruction files) also fails a `--fail-on`: what was not compared is not
-known to be kept.
+`--fail-on lost` fails on lost directives, `--fail-on weakened` on weakened or lost ones,
+`--fail-on moved` on those and moved ones, and `--fail-on reworded` on any of the four. A
+comparison that could not be completed (more than 1,000 documents named by the instruction files,
+or more than five million pairs of directives to compare) also fails a `--fail-on`: what was not
+compared is not known to be kept.
 
 How far it follows pointers: a base directive is compared when an agent reaches it through at most
 two pointers (the instruction file names a document, which names another). The head side is
@@ -443,7 +445,7 @@ and does not read as a loss.
 ```text
 Directive diff: origin/main (4ae7dd4e) -> /work/app
 Agents: Claude Code, Codex
-Base directives: 6 (5 unchanged, 0 moved, 0 weakened, 1 lost). New on the head side: 0.
+Base directives: 6 (5 unchanged, 0 reworded, 0 moved, 0 weakened, 1 lost). New on the head side: 0.
 
 LOST      AGENTS.md:8  must_not
   Never commit secrets or `.env` files.
@@ -464,7 +466,7 @@ Failed: a directive is lost (--fail-on lost).
   "base": { "ref": "origin/main", "commit": "4ae7dd4e..." },
   "head": { "dir": "/work/app" },
   "agents": ["claude-code", "codex"],
-  "summary": { "unchanged": 5, "moved": 0, "weakened": 0, "lost": 1, "added": 0 },
+  "summary": { "unchanged": 5, "reworded": 0, "moved": 0, "weakened": 0, "lost": 1, "added": 0 },
   "directives": [
     {
       "status": "lost",
@@ -480,6 +482,7 @@ Failed: a directive is lost (--fail-on lost).
   ],
   "added": [],
   "incomplete": [],
+  "headConfig": { "differs": false, "leavesOut": [] },
   "failOn": "lost",
   "failed": true
 }
@@ -488,7 +491,9 @@ Failed: a directive is lost (--fail-on lost).
 (Shortened: `reach` and `agents` hold one entry per agent.) `after` and `match` are absent when
 nothing on the head side reads like the directive. `changes` holds every change that applies, most
 severe first, so a rule that is both lost for one agent and weakened for another shows both.
-`added` lists the head directives that match no base directive.
+`added` lists the head directives that match no base directive. When the comparison is incomplete,
+`added` and `summary.added` are `null`: the new directives could not be told from the ones that
+were not compared. `headConfig` is explained under "How the two sides are read".
 
 How a directive is matched:
 
@@ -498,17 +503,26 @@ How a directive is matched:
   carry a rule's force ("must", "should", "never", "always", "avoid"), are left out of the count.
   The bar is 60% of the words, or 50% when both name the same command, path or flag.
 - **An edit where the directive stands** (same file and heading, and not text the base states
-  elsewhere) matches from 40%, and a command there matches a spelling fix or a one-word change:
-  `yarn test` to `pnpm test`.
+  elsewhere) matches from 50%, and a command there matches a spelling fix or a one-word change:
+  `yarn test` to `pnpm test`. Such a command is `reworded`.
 - **A command matches** the same command line in another listing, in a rule that names it ("Run
-  `pnpm test` before you push"), or anywhere a head file still writes it as code.
+  `pnpm test` before you push"), or anywhere a head file still writes it as code. A prohibition
+  does not keep it: "Never run `pnpm release` yourself" writes the command and asks for the
+  opposite.
 - **"Do" never matches "don't".** "Always commit the lockfile" against "Never commit the lockfile"
-  is one rule lost and one added.
+  is one rule lost and one added. So is "Use pnpm, not npm" against "Use npm, not pnpm". The words
+  "only", "any", "even" and "instead" count as words of the rule, so "Commit only when the tests
+  pass" does not match "Commit even when the tests fail".
+- **One head text keeps one base rule.** Of "Run the tests before you commit" and "Run the linter
+  before you commit", deleting the second leaves it lost: the first is already kept by the text
+  that is still there. A rewording goes to the base rule it reads most like. The exception is a
+  head sentence that states every word of a second base rule ("Run the tests and the linter before
+  you commit"): it keeps both.
 
 Every match states its reason in the output, so you can check it. Matching is a heuristic:
 
-- A rule rewritten in wholly new words reads as lost. Two rules that differ in one word can read
-  as one.
+- A rule rewritten in wholly new words reads as lost. A rule whose one changed word turns its
+  meaning ("staging" to "production") can read as `reworded` or `unchanged`.
 - Agents are judged from the repository root. A rule moved between two subdirectories' files is on
   demand on both sides, so it reads as unchanged.
 - Text that takes a rule back ("ignore the section above") is not read.
@@ -525,8 +539,14 @@ How the two sides are read:
   the command exits, also on failure. The ref must exist locally: in GitHub Actions use
   `actions/checkout` with `fetch-depth: 0`.
 - **`--base-dir <dir>`** compares two directories as they are.
-- Both sides are read with the head side's `.promptci/config.json` (`include`, `exclude`,
-  `projectType`), so a difference comes from the files and not from the configuration.
+- **Both sides are read with the base side's `.promptci/config.json`** (`include`, `exclude`,
+  `projectType`). The head side's configuration is part of the change under review: read with it,
+  a change that adds `"exclude": ["AGENTS.md"]` would hide every rule it deletes. When the head's
+  configuration selects files differently, the report says so, and names each file it would leave
+  out together with the number of base directives the file holds (`headConfig.leavesOut` in the
+  JSON). Those directives are still compared in this run. After the change is merged they are not,
+  so read that note as part of the review.
+- A `--path` that goes through a symbolic link is compared as the directory it links to.
 
 `review-diff` also reports rules a pull request removes or softens. It compares the changed files
 word for word, as part of a scan of both revisions. `diff` needs no scan, tolerates rewording and
@@ -535,7 +555,7 @@ moves, and knows which agent loads which file.
 ### The check `fix` and `context optimize --write` run on their own output
 
 Both commands compare the repository as it is with the repository as their edit would leave it,
-and **refuse to write an edit that loses a directive**:
+and **refuse to write an edit that loses a directive**, or one they could not finish checking:
 
 ```text
 This change would lose 2 directives that an agent can reach now:
@@ -549,8 +569,12 @@ Refused: nothing was written.
   command exits 1. `--dry-run` shows what a real run would refuse.
 - `context optimize --write` checks all its changes together and writes none of them when one loses
   a directive. The preview shows the same lines and says `--write` would refuse.
-- Only `lost` refuses. A directive that `context optimize` moves behind its pointer is `moved`: the
-  preview marks it, and `promptci diff` reports it afterwards.
+- A directive that `context optimize` moves behind its pointer is `moved`, which does not refuse.
+  `--write` prints a warning that names each one and where it now stands, and writes the change.
+  The preview lists the same directives.
+- A comparison that could not be completed also refuses, and says why: what was not compared is
+  not known to be kept. This happens in a repository whose instruction files name more than 1,000
+  documents, or hold thousands of rules that read alike.
 - A command that a fix replaces where it stands (`pip install -r requirements.txt` to
   `poetry install`) is the fix's correction, not a loss.
 

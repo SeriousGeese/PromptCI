@@ -190,15 +190,17 @@ heuristic, so the statuses of a given pair of trees can change in a minor releas
 | `AgentReach` | type | How one agent comes to a directive: the reach, the reason in words, and the line that points at the file. |
 | `DirectiveReach` | type | `always`, `on_demand` or `not_loaded`. |
 | `diffDirectiveInventories` | value | Compares a base inventory with a head inventory and gives every base directive a status. |
-| `DirectiveDiff` | type | Result of `diffDirectiveInventories`: the changes, the head directives that are new, and a summary. |
+| `DirectiveDiff` | type | Result of `diffDirectiveInventories`: the changes, the head directives that are new (`null` when the comparison stopped early), and a summary. |
+| `DirectiveDiffOptions` | type | Options of a comparison: `maxComparisons`, after which the result is incomplete. |
 | `DirectiveChange` | type | One base directive: its status, its place before and after, the match and its reason, and each agent's reach on both sides. |
 | `DirectivePlace` | type | Where a directive stands on one side: file, line, heading, kind, strength, text and reach. |
 | `DirectiveMatch` | type | Why a head directive was read as the base directive: same text, reworded or the same command. |
-| `DirectiveStatus` | type | `unchanged`, `moved`, `weakened` or `lost`. |
-| `DirectiveFailLevel` | type | A status a caller can fail on: `moved`, `weakened` or `lost`. |
+| `DirectiveStatus` | type | `unchanged`, `reworded`, `moved`, `weakened` or `lost`. |
+| `DirectiveFailLevel` | type | A status a caller can fail on: `reworded`, `moved`, `weakened` or `lost`. |
 | `DIRECTIVE_FAIL_LEVELS` | value | The fail levels, least severe first: failing on one fails on every later one. |
 | `diffDirectivesForChanges` | value | Compares a directory as it is with the directory as a list of `FileChange`s would leave it. Writes nothing. |
-| `directivesLostByChanges` | value | The directives a list of `FileChange`s would lose. A command replaced where it stands is not counted. |
+| `checkDirectivesKept` | value | Whether a list of `FileChange`s keeps every directive: the ones it would lose, the ones it would move out of the always-loaded files, and whether the comparison is complete. A command replaced where it stands is not counted as lost. |
+| `DirectiveCheck` | type | Result of `checkDirectivesKept`: `lost`, `moved` and `incomplete`. A caller that writes the changes should refuse when `lost` or `incomplete` is not empty. |
 | `agentLabel` | value | An agent id of an inventory as people write it ("Claude Code"). |
 
 ### Estimated cost

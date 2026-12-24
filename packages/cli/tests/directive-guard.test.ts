@@ -10,6 +10,8 @@ import type { FileChange } from '@promptci/core';
 
 /** When set, the fix recipe of every finding is replaced by these changes: the stand-in for a faulty recipe. */
 let faultyRecipe: ((repoRoot: string) => Promise<FileChange[]>) | undefined;
+/** When set, the check stops after this many comparisons: the stand-in for a repository too large to compare whole. */
+let comparisonLimit: number | undefined;
 
 vi.mock('@promptci/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@promptci/core')>();
@@ -17,6 +19,8 @@ vi.mock('@promptci/core', async (importOriginal) => {
     ...actual,
     applyFixRecipe: (...args: Parameters<typeof actual.applyFixRecipe>) =>
       faultyRecipe ? faultyRecipe(args[1]) : actual.applyFixRecipe(...args),
+    checkDirectivesKept: (input: Parameters<typeof actual.checkDirectivesKept>[0], changes: Parameters<typeof actual.checkDirectivesKept>[1]) =>
+      actual.checkDirectivesKept(input, changes, comparisonLimit === undefined ? {} : { maxComparisons: comparisonLimit }),
   };
 });
 
@@ -35,6 +39,7 @@ let stdout: string;
 beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'promptci-guard-test-'));
   faultyRecipe = undefined;
+  comparisonLimit = undefined;
   logs = [];
   errors = [];
   stdout = '';
@@ -86,8 +91,27 @@ describe('promptci fix', () => {
     expect(out).toContain('This change would lose 1 directive that an agent can reach now:');
     expect(out).toContain('  - AGENTS.md:5 (must_not, lost for Claude Code, Codex): Never commit secrets.');
     expect(out).toContain('Refused: nothing was written for this change.');
-    expect(out).toMatch(/\d+ fix\(es\) were refused because the edit would lose a directive\. Nothing was written for them\./);
+    expect(out).toMatch(/\d+ fix\(es\) were refused because the edit would lose a directive, or could not be checked for one\. Nothing was written for them\./);
     expect(out).not.toContain('Applied change to');
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('refuses a fix when the comparison could not be completed, and says why', async () => {
+    // The edit itself keeps every rule: it is refused because that could not be established.
+    faultyRecipe = async (repoRoot) => {
+      const filePath = path.join(repoRoot, 'AGENTS.md');
+      const originalContent = await fs.readFile(filePath, 'utf-8');
+      return [{ filePath, originalContent, newContent: originalContent.replace('`pnpm test`', '`pnpm run test`') }];
+    };
+    comparisonLimit = 0;
+    await runFix({ scanPath: tmpDir, interactive: false });
+
+    expect(await read('AGENTS.md')).toBe(RULES);
+    const out = logs.join('\n');
+    expect(out).toContain('This change could not be checked for lost directives, because the comparison is incomplete:');
+    expect(out).toContain('  - More than 0 comparisons were needed; the base directives after that were not compared.');
+    expect(out).toContain('A directive that was not compared is not known to be kept.');
+    expect(out).toContain('Refused: nothing was written for this change.');
     expect(process.exitCode).toBe(1);
   });
 
@@ -161,6 +185,10 @@ describe('promptci context optimize', () => {
     `# API service\n\n## Rules\n\n- Keep handlers small.\n\n## Deploy\n\nThe release checklist is in [release-checklist.md](release-checklist.md).\n\n${background}\n`;
   const CHECKLIST = '# Release checklist\n\n- You must run `pnpm verify` before you deploy.\n- Never deploy on a Friday.\n';
 
+  // One rule is written on a line that changes with every branch: it moves with that line.
+  const MOVING =
+    '# Rules\n\n## Current Tasks\n\n- Never push this branch without a review (Current Branch: feat/caching).\n- Always rebase before you open the pull request.\n';
+
   beforeEach(async () => {
     await write('AGENTS.md', RULES);
   });
@@ -179,6 +207,48 @@ describe('promptci context optimize', () => {
     expect(out).toContain('  - services/api/release-checklist.md:4 (must_not, lost for Claude Code, Codex): Never deploy on a Friday.');
     expect(out).toContain('Refused: nothing was written.');
     expect(stdout).not.toContain('Applied change to');
+  });
+
+  it('--write refuses when the comparison could not be completed', async () => {
+    await write('AGENTS.md', MOVING);
+    comparisonLimit = 0;
+
+    await expect(runContextOptimize({ scanPath: tmpDir, write: true })).rejects.toThrow('process.exit(1)');
+
+    expect(await read('AGENTS.md')).toBe(MOVING);
+    await expect(fs.access(path.join(tmpDir, 'Docs'))).rejects.toThrow();
+    const out = errors.join('\n');
+    expect(out).toContain('This change could not be checked for lost directives, because the comparison is incomplete:');
+    expect(out).toContain('Refused: nothing was written.');
+  });
+
+  it('--write warns about a rule that moves out of the always-loaded file, and still writes', async () => {
+    await write('AGENTS.md', MOVING);
+
+    await runContextOptimize({ scanPath: tmpDir, write: true });
+
+    expect(await read('Docs/current-tasks.md')).toContain('Never push this branch without a review (Current Branch: feat/caching).');
+    expect(await read('AGENTS.md')).toContain('- Always rebase before you open the pull request.');
+    const out = errors.join('\n');
+    expect(out).toContain(
+      'Warning: This change moves 1 directive out of the files loaded on every turn. It stays reachable, but an agent reads it only on demand:',
+    );
+    expect(out).toContain(
+      '  - AGENTS.md:5 (must_not, on demand for Claude Code, Codex, now at Docs/current-tasks.md:3): Never push this branch without a review (Current Branch: feat/caching).',
+    );
+    expect(out).not.toContain('Refused');
+    expect(out).not.toContain('would lose');
+  });
+
+  it('the preview names the rule that would move, and does not say --write would refuse', async () => {
+    await write('AGENTS.md', MOVING);
+
+    await runContextOptimize({ scanPath: tmpDir });
+
+    expect(stdout).toContain('This change moves 1 directive out of the files loaded on every turn.');
+    expect(stdout).toContain('Preview only — no changes were made. Re-run with --write to apply them.');
+    expect(await read('AGENTS.md')).toBe(MOVING);
+    expect(errors).toEqual([]);
   });
 
   it('the preview shows the same loss and says --write would refuse', async () => {

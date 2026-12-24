@@ -99,6 +99,7 @@ export type {
   AgentReach,
   DirectiveChange,
   DirectiveDiff,
+  DirectiveDiffOptions,
   DirectiveFailLevel,
   DirectiveInventory,
   DirectiveMatch,
@@ -108,7 +109,8 @@ export type {
   InventoryDirective,
   InventoryInput,
 } from './directive-inventory.js';
-export { readDirectiveInventory, diffDirectivesForChanges, directivesLostByChanges } from './directive-check.js';
+export { readDirectiveInventory, diffDirectivesForChanges, checkDirectivesKept } from './directive-check.js';
+export type { DirectiveCheck } from './directive-check.js';
 export { optimizeContext } from './context-optimizer.js';
 export type {
   OptimizeOptions,

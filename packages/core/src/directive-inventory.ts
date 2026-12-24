@@ -25,17 +25,21 @@
  * - `weakened`: it is still reachable, but only in softer words ("must" became "should", "never"
  *   became "avoid");
  * - `moved`: an agent that loaded it on every turn now reaches it only on demand;
- * - `unchanged`: none of these, whether the text is the same, reworded, or in another file that
- *   loads as broadly.
+ * - `reworded`: it is as reachable and as firm, but the closest text shares fewer than
+ *   {@link CLOSE_SIMILARITY} of its words: close enough to be the same rule, far enough that a
+ *   person should read both;
+ * - `unchanged`: none of these, whether the text is the same, nearly the same, or in another file
+ *   that loads as broadly.
  *
  * A rule is matched by its text, not its place. The same normalized text matches; so does a
  * rewording that shares most of its words (word endings, modals and negations aside), with a lower
  * bar when both name the same command, path or flag. A directive edited where it stands (same
  * file and heading, text the base does not state elsewhere) matches on fewer shared words, and a
  * command on a spelling fix ("pnpm tset" to "pnpm test"). The polarity must agree: "always"
- * against "never" is not a rewording. Every match says why it matched. A match is a heuristic: a
- * rule rewritten in wholly new words reads as lost, and two rules that differ in one word can
- * read as one.
+ * against "never" is not a rewording, and neither is "pnpm, not npm" against "npm, not pnpm". A
+ * head text keeps one base rule, unless it states every word of a second. Every match says why it
+ * matched. A match is a heuristic: a rule rewritten in wholly new words reads as lost, and a rule
+ * whose one changed word turns its meaning can read as reworded.
  *
  * Known limits: an agent is judged from the repository root, so a rule moved between two
  * subdirectories' files reads as unchanged; text that takes a rule back ("ignore the section
@@ -357,10 +361,10 @@ export function buildDirectiveInventory(input: InventoryInput): DirectiveInvento
 
 // ── Comparison ───────────────────────────────────────────────────────────────
 
-export type DirectiveStatus = 'unchanged' | 'moved' | 'weakened' | 'lost';
+export type DirectiveStatus = 'unchanged' | 'reworded' | 'moved' | 'weakened' | 'lost';
 
 /** Statuses a caller can fail on, least severe first: failing on one fails on every later one. */
-export const DIRECTIVE_FAIL_LEVELS = ['moved', 'weakened', 'lost'] as const;
+export const DIRECTIVE_FAIL_LEVELS = ['reworded', 'moved', 'weakened', 'lost'] as const;
 export type DirectiveFailLevel = (typeof DIRECTIVE_FAIL_LEVELS)[number];
 
 /** Where a directive stands on one side of the comparison. */
@@ -375,9 +379,9 @@ export interface DirectivePlace {
 }
 
 export interface DirectiveMatch {
-  /** `same_text`: equal once normalized. `reworded`: most words shared. `command`: the same command line, in a rule or in code. */
+  /** `same_text`: equal once normalized. `reworded`: most words shared. `command`: the same command line, in a rule or in code, or a command edited where it stands. */
   how: 'same_text' | 'reworded' | 'command';
-  /** Share of the two texts' words that both have, 0 to 1. */
+  /** Share of the two texts' words that both have, 0 to 1. Below {@link CLOSE_SIMILARITY} the directive is `reworded`. */
   similarity: number;
   /** Commands, paths and flags both name. */
   sharedTokens: string[];
@@ -404,24 +408,40 @@ export interface DirectiveChange {
 export interface DirectiveDiff {
   /** The agents of the base side: the ones a directive can be lost for. */
   agents: string[];
-  summary: { unchanged: number; moved: number; weakened: number; lost: number; added: number };
+  /** `added` is null when the comparison stopped early: the new directives were then not told from the old. */
+  summary: { unchanged: number; reworded: number; moved: number; weakened: number; lost: number; added: number | null };
   /** Every base directive some agent could reach, most severe status first, then by file and line. */
   directives: DirectiveChange[];
-  /** Head directives that match no base directive. */
-  added: DirectivePlace[];
+  /** Head directives that match no base directive; null when the comparison stopped early. */
+  added: DirectivePlace[] | null;
   incomplete: string[];
 }
 
-/** Words that carry a rule's force or grammar, not its subject: left out when two texts are compared. */
+export interface DirectiveDiffOptions {
+  /** Stop after this many pairs of directives (default {@link MAX_DIRECTIVE_COMPARISONS}); the result is then `incomplete`. */
+  maxComparisons?: number;
+}
+
+/**
+ * Words that carry a rule's force or grammar, not its subject: left out when two texts are
+ * compared. "only", "any", "even", "instead" and a "not" that sets two things against each other
+ * ("pnpm, not npm") are not here: they change what a rule asks.
+ */
 const COMPARE_STOP = new Set(
   (
     'a an the this that these those it its your our their you we they i to of in on at by for from with into as and or but so ' +
-    'is are be been being was were am do does did done not no never always must shall should ought may might can could will would ' +
+    'is are be been being was were am do does did done no never always must shall should ought may might can could will would ' +
     "need needs have has had don't dont doesn't cannot can't won't shouldn't mustn't isn't aren't " +
-    'please avoid prefer consider try ensure sure make every each all any only also just then if when where possible ideally ' +
+    'please avoid prefer consider try ensure sure make every each all also just then if when where possible ideally ' +
     'preferably generally usually typically required expected supposed allowed permitted'
   ).split(' '),
 );
+
+/** Words after which "not" negates the verb ("do not", "must not"). The kind of the directive already says that. */
+const NEGATED_AFTER = new Set('do does did must shall should ought may might can could will would need needs is are be was were am has have had'.split(' '));
+
+/** Words that open or belong to "X, not Y", "X instead of Y" and "X rather than Y". */
+const CONTRAST_WORDS = new Set(['not', 'instead', 'rather', 'than']);
 
 /** A word without its ending, so "committing", "commits" and "committed" compare equal. Words with marks (paths, flags) are kept. */
 function stem(word: string): string {
@@ -438,22 +458,83 @@ function stem(word: string): string {
   return w;
 }
 
-type Compared = { directive: InventoryDirective; text: string; words: Set<string>; tokens: Set<string>; negative: boolean };
+/** "Use pnpm, not npm": pnpm is chosen, npm rejected. */
+type Contrast = { chosen: string; rejected: string };
+
+type Compared = {
+  directive: InventoryDirective;
+  text: string;
+  words: Set<string>;
+  tokens: Set<string>;
+  negative: boolean;
+  contrasts: Contrast[];
+};
 
 /** Characters that take no space and show nothing (zero-width spaces and joiners, direction marks): text with and without them compares equal. */
 const INVISIBLE = /\p{Cf}/gu;
 
 function compared(directive: InventoryDirective): Compared {
   const text = directive.normalized.replace(INVISIBLE, '');
+  const raw = text.split(' ').filter((word) => word !== '');
+  // Each word as it is compared, or null for a word that is left out.
+  const kept: Array<string | null> = raw.map((word, i) => {
+    if (word === 'not' && (NEGATED_AFTER.has(raw[i - 1] ?? '') || raw[i + 1] === 'to')) return null;
+    return COMPARE_STOP.has(word) ? null : stem(word);
+  });
   const words = new Set<string>();
-  for (const word of text.split(' ')) if (word !== '' && !COMPARE_STOP.has(word)) words.add(stem(word));
+  for (const word of kept) if (word !== null) words.add(word);
+
+  const contrasts: Contrast[] = [];
+  const subject = (from: number, step: 1 | -1): string | undefined => {
+    for (let j = from; j >= 0 && j < raw.length; j += step) {
+      if (kept[j] !== null && !CONTRAST_WORDS.has(raw[j]!)) return kept[j]!;
+    }
+    return undefined;
+  };
+  for (let i = 0; i < raw.length; i++) {
+    const opens =
+      (raw[i] === 'not' && kept[i] !== null && raw[i + 1] !== 'only' && raw[i + 1] !== 'just') ||
+      (raw[i] === 'instead' && raw[i + 1] === 'of') ||
+      (raw[i] === 'rather' && raw[i + 1] === 'than');
+    if (!opens) continue;
+    const chosen = subject(i - 1, -1);
+    const rejected = subject(i + 1, 1);
+    if (chosen !== undefined && rejected !== undefined && chosen !== rejected) contrasts.push({ chosen, rejected });
+  }
   return {
     directive,
     text,
     words,
     tokens: new Set(directive.tokens.map((t) => t.toLowerCase().replace(INVISIBLE, ''))),
     negative: directive.kind === 'must_not' || directive.kind === 'should_not',
+    contrasts,
   };
+}
+
+/**
+ * Whether `b` chooses what `a` rejects: "Use pnpm, not npm" against "Use npm, not pnpm", or
+ * against a plain "Use npm". The two then share most of their words and ask for opposite things.
+ */
+function reverses(a: Compared, b: Compared): boolean {
+  for (const c of a.contrasts) {
+    if (!b.words.has(c.rejected)) continue;
+    if (b.contrasts.length === 0) {
+      if (!b.words.has(c.chosen)) return true;
+    } else if (b.contrasts.some((d) => d.chosen === c.rejected || d.rejected === c.chosen)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** The share of the words of two commands that both have. */
+function commandSimilarity(before: string, now: string): number {
+  const a = new Set(before.split(/\s+/));
+  const b = new Set(now.split(/\s+/));
+  let both = 0;
+  for (const word of a) if (b.has(word)) both++;
+  const union = a.size + b.size - both;
+  return union === 0 ? 0 : both / union;
 }
 
 /**
@@ -474,7 +555,11 @@ function editedCommand(before: string, now: string): boolean {
 const REWORD_SIMILARITY = 0.6;
 const REWORD_SIMILARITY_WITH_TOKEN = 0.5;
 /** For a directive edited where it stands: same file and heading, and text the base does not state elsewhere. */
-const EDITED_IN_PLACE_SIMILARITY = 0.4;
+const EDITED_IN_PLACE_SIMILARITY = 0.5;
+/** How many head texts one base rule may ask for by wording: its closest ones. */
+const MAX_CLAIMS_PER_RULE = 32;
+/** A match that shares fewer of its words than this is `reworded`: close enough to be the same rule, far enough to be read again. */
+export const CLOSE_SIMILARITY = 0.8;
 /** A command edited where it stands may differ by a spelling fix ("pnpm tset" to "pnpm test", "npm test" to "pnpm test") or by one word. */
 const EDITED_COMMAND_DISTANCE = 2;
 
@@ -491,7 +576,7 @@ function tokenList(tokens: readonly string[]): string {
  * stands where `b` stood (same file and heading) and its text is not another base directive's: an
  * edit of `b`, so fewer shared words are asked for.
  */
-function matchOf(b: Compared, h: Compared, inPlace: boolean): DirectiveMatch | undefined {
+function matchOf(b: Compared, h: Compared, inPlace: boolean): (DirectiveMatch & { fuzzy?: true }) | undefined {
   if (b.negative !== h.negative) return undefined;
   const shared = [...b.tokens].filter((t) => h.tokens.has(t));
   if (b.text === h.text) {
@@ -506,10 +591,18 @@ function matchOf(b: Compared, h: Compared, inPlace: boolean): DirectiveMatch | u
     }
     if (!inPlace || h.directive.kind !== 'command') return undefined;
     const now = commandText(h.directive);
-    if (!editedCommand(lower, now.toLowerCase().replace(INVISIBLE, ''))) return undefined;
-    return { how: 'command', similarity: 1, sharedTokens: [], explanation: `edited in place: ${tokenList([command])} became ${tokenList([now])}` };
+    const nowLower = now.toLowerCase().replace(INVISIBLE, '');
+    if (!editedCommand(lower, nowLower)) return undefined;
+    return {
+      how: 'command',
+      similarity: commandSimilarity(lower, nowLower),
+      sharedTokens: [],
+      explanation: `edited in place: ${tokenList([command])} became ${tokenList([now])}`,
+      fuzzy: true,
+    };
   }
   if (h.directive.kind === 'command') return undefined;
+  if (reverses(b, h) || reverses(h, b)) return undefined;
   let both = 0;
   for (const word of b.words) if (h.words.has(word)) both++;
   const union = b.words.size + h.words.size - both;
@@ -521,10 +614,37 @@ function matchOf(b: Compared, h: Compared, inPlace: boolean): DirectiveMatch | u
       shared.length > 0
         ? `reworded: ${percent(similarity)} of the words are shared and both name ${tokenList(shared)}`
         : `reworded: ${percent(similarity)} of the words are shared`;
-    return { how: 'reworded', similarity, sharedTokens: shared, explanation };
+    return { how: 'reworded', similarity, sharedTokens: shared, explanation, fuzzy: true };
   }
   if (!inPlace || similarity < EDITED_IN_PLACE_SIMILARITY) return undefined;
-  return { how: 'reworded', similarity, sharedTokens: shared, explanation: `edited in place: ${percent(similarity)} of the words are shared, under the same heading of the same file` };
+  return {
+    how: 'reworded',
+    similarity,
+    sharedTokens: shared,
+    explanation: `edited in place: ${percent(similarity)} of the words are shared, under the same heading of the same file`,
+    fuzzy: true,
+  };
+}
+
+/**
+ * How far apart the words are that only one of the two texts has, as an edit distance: among head
+ * texts that share as many words with `b`, the one whose odd word is "v32" is closer to "w32" than
+ * the one whose odd word is "v33".
+ */
+function leftoverDistance(b: Compared, h: Compared): number {
+  const only = (x: Compared, y: Compared): string => [...x.words].filter((word) => !y.words.has(word)).sort().join(' ');
+  const mine = only(b, h);
+  const theirs = only(h, b);
+  if (mine.length > 80 || theirs.length > 80) return Math.max(mine.length, theirs.length);
+  return damerauLevenshtein(mine, theirs);
+}
+
+/** Whether `h` states every word and names every command, path and flag of `b`: one sentence can then keep `b` and another rule. */
+function holdsAll(b: Compared, h: Compared): boolean {
+  if (b.words.size === 0) return false;
+  for (const word of b.words) if (!h.words.has(word)) return false;
+  for (const token of b.tokens) if (!h.tokens.has(token)) return false;
+  return true;
 }
 
 /** The command line of a `command` directive: its first token (a list item's text also holds the description). */
@@ -550,13 +670,24 @@ function reachFor(reach: readonly AgentReach[], agent: string): DirectiveReach {
   return reach.reduce<DirectiveReach>((best, r) => (REACH_RANK[r.reach] > REACH_RANK[best] ? r.reach : best), 'not_loaded');
 }
 
-const STATUS_ORDER: Record<DirectiveStatus, number> = { lost: 0, weakened: 1, moved: 2, unchanged: 3 };
+const STATUS_ORDER: Record<DirectiveStatus, number> = { lost: 0, weakened: 1, moved: 2, reworded: 3, unchanged: 4 };
 
-/** Compare the base inventory with the head inventory. See the module comment for the statuses. */
-export function diffDirectiveInventories(base: DirectiveInventory, head: DirectiveInventory): DirectiveDiff {
+/**
+ * Compare the base inventory with the head inventory. See the module comment for the statuses.
+ *
+ * A head text keeps one base rule. Two base rules that read alike ("Run the tests before you
+ * commit", "Run the linter before you commit") would otherwise both be kept by the one that is
+ * left. The same text goes to its own rule first; a rewording goes to the base rule it reads most
+ * like. The exception is a head sentence that states every word of a second base rule: a merge of
+ * two rules keeps both.
+ */
+export function diffDirectiveInventories(base: DirectiveInventory, head: DirectiveInventory, options: DirectiveDiffOptions = {}): DirectiveDiff {
+  const maxComparisons = options.maxComparisons ?? MAX_DIRECTIVE_COMPARISONS;
   const incomplete = [...base.incomplete.map((m) => `Base: ${m}`), ...head.incomplete.map((m) => `Head: ${m}`)];
   const headCompared = head.directives.map(compared);
   const headTexts = INVENTORY_TEXTS.get(head) ?? new Map<string, string>();
+  /** What one base rule claims: a head text of one polarity, wherever the head states it. */
+  const headKey = (i: number): string => `${headCompared[i]!.negative ? '-' : '+'}${headCompared[i]!.text}`;
 
   // Head directives by word and by token, so a base directive meets only those that share one.
   const byKey = new Map<string, number[]>();
@@ -592,15 +723,45 @@ export function diffDirectiveInventories(base: DirectiveInventory, head: Directi
   const baseTexts = new Set(base.directives.map((d) => d.normalized.replace(INVISIBLE, '')));
   const sameSpot = (b: InventoryDirective, h: InventoryDirective): boolean => b.file === h.file && b.heading === h.heading;
 
+  type Found = { place: DirectivePlace; match: DirectiveMatch };
+  type Judged = {
+    group: Group;
+    /** The agents that could reach the rule on the base side. */
+    judged: string[];
+    beforeReach: (agent: string) => DirectiveReach;
+    /** The copy that loads most broadly: the one shown. */
+    shown: InventoryDirective;
+    strongBefore: boolean;
+    matches: Found[];
+  };
+  /** A match by wording, which holds only once the head text is this rule's to claim. */
+  type Claim = {
+    rule: number;
+    head: number;
+    match: DirectiveMatch;
+    holdsAll: boolean;
+    /** See {@link leftoverDistance}. */
+    leftover: number;
+    /** Lines between the head text and the nearest base copy in the same file. */
+    lines: number;
+  };
+
+  // The closest first: by shared words, then by how alike the other words are, then by place.
+  const byCloseness = (x: Claim, y: Claim): number =>
+    y.match.similarity - x.match.similarity || x.leftover - y.leftover || x.lines - y.lines || x.rule - y.rule || x.head - y.head;
+
+  const rules: Judged[] = [];
+  const claims: Claim[] = [];
+  /** The base rule each head text belongs to. */
+  const owner = new Map<string, number>();
   const matchedHead = new Set<number>();
-  let written: Map<string, DirectivePlace> | undefined;
-  const changes: DirectiveChange[] = [];
   let comparisons = 0;
   let capped = false;
 
+  // 1. What each base rule could match.
   for (const group of groups.values()) {
-    if (capped) break;
     const b = group.first;
+    const rule = rules.length;
     // The base reach of the rule: the best any copy has, per agent.
     const judged = base.agents.filter((agent) => group.copies.some((c) => comparedFor(c.reach, agent)));
     const beforeReach = (agent: string): DirectiveReach =>
@@ -608,25 +769,35 @@ export function diffDirectiveInventories(base: DirectiveInventory, head: Directi
         const r = reachFor(c.reach, agent);
         return REACH_RANK[r] > REACH_RANK[best] ? r : best;
       }, 'not_loaded');
-    // Shown as the copy that loads most broadly.
     const shown = [...group.copies].sort(
       (x, y) => judged.reduce((sum, a) => sum + REACH_RANK[reachFor(y.reach, a)] - REACH_RANK[reachFor(x.reach, a)], 0),
     )[0]!;
 
     const strongBefore = group.copies.some((c) => c.strength === 'strong');
-    const matches: Array<{ place: DirectivePlace; match: DirectiveMatch }> = [];
+    const matches: Found[] = [];
+    const mine: Claim[] = [];
     const meet = (indexes: Iterable<number>): void => {
       for (const i of indexes) {
-        if (++comparisons > MAX_DIRECTIVE_COMPARISONS) {
+        if (++comparisons > maxComparisons) {
           capped = true;
           return;
         }
         const h = headCompared[i]!;
         const inPlace = !baseTexts.has(h.text) && group.copies.some((c) => sameSpot(c, h.directive));
-        const match = matchOf(b, h, inPlace);
-        if (!match) continue;
-        matchedHead.add(i);
+        const judgedMatch = matchOf(b, h, inPlace);
+        if (!judgedMatch) continue;
+        const { fuzzy, ...match } = judgedMatch;
+        if (fuzzy) {
+          const lines = group.copies.reduce(
+            (least, c) => (c.file === h.directive.file ? Math.min(least, Math.abs(c.line - h.directive.line)) : least),
+            Number.MAX_SAFE_INTEGER,
+          );
+          mine.push({ rule, head: i, match, holdsAll: holdsAll(b, h), leftover: leftoverDistance(b, h), lines });
+          continue;
+        }
         matches.push({ place: placeOf(h.directive), match });
+        matchedHead.add(i);
+        if (match.how === 'same_text' && !owner.has(headKey(i))) owner.set(headKey(i), rule);
       }
     };
     // The same text first. When it is still there, as firm and loaded as broadly for every agent,
@@ -648,8 +819,54 @@ export function diffDirectiveInventories(base: DirectiveInventory, head: Directi
       for (const i of same) candidates.delete(i);
       meet([...candidates].sort((x, y) => x - y));
     }
+    // The rule the comparison stopped in is not reported: only part of the head was read for it.
     if (capped) break;
+    rules.push({ group, judged, beforeReach, shown, strongBefore, matches });
+    // The closest texts are enough: a rule that reads like more of them than this is one of many
+    // near-copies, and each of those is tried for its own closest first.
+    mine.sort(byCloseness);
+    for (const claim of mine.slice(0, MAX_CLAIMS_PER_RULE)) claims.push(claim);
+  }
+  if (capped) {
+    incomplete.push(`More than ${maxComparisons} comparisons were needed; the base directives after that were not compared.`);
+  }
 
+  // 2. Each head text goes to one base rule: the closest first, then the rule that comes first.
+  claims.sort(byCloseness);
+  const take = (claim: Claim): void => {
+    rules[claim.rule]!.matches.push({ place: placeOf(headCompared[claim.head]!.directive), match: claim.match });
+    matchedHead.add(claim.head);
+  };
+  const hasMatch = new Set<number>();
+  rules.forEach((rule, i) => {
+    if (rule.matches.length > 0) hasMatch.add(i);
+  });
+  const waiting: Claim[] = [];
+  // A rule with no match yet takes its closest free text.
+  for (const claim of claims) {
+    const key = headKey(claim.head);
+    const held = owner.get(key);
+    if (held === claim.rule) take(claim);
+    else if (held === undefined && !hasMatch.has(claim.rule)) {
+      owner.set(key, claim.rule);
+      hasMatch.add(claim.rule);
+      take(claim);
+    } else waiting.push(claim);
+  }
+  // Then a text no rule took goes to the closest rule that reads like it, and a text that states
+  // all of a rule keeps that rule too.
+  for (const claim of waiting) {
+    const key = headKey(claim.head);
+    const held = owner.get(key);
+    if (held === undefined) owner.set(key, claim.rule);
+    if (held === undefined || held === claim.rule || claim.holdsAll) take(claim);
+  }
+
+  // 3. The status of each base rule.
+  let written: Map<string, DirectivePlace> | undefined;
+  const changes: DirectiveChange[] = [];
+  for (const { group, judged, beforeReach, shown, strongBefore, matches } of rules) {
+    const b = group.first;
     // A command that no heading lists any more, but that a head file still writes in code.
     if (matches.length === 0 && b.directive.kind === 'command') {
       written ??= writtenCommands(head, headTexts);
@@ -668,8 +885,7 @@ export function diffDirectiveInventories(base: DirectiveInventory, head: Directi
       }
     }
 
-    const rank = (m: { place: DirectivePlace; match: DirectiveMatch }): number =>
-      judged.reduce((sum, a) => sum + REACH_RANK[reachFor(m.place.reach, a)], 0);
+    const rank = (m: Found): number => judged.reduce((sum, a) => sum + REACH_RANK[reachFor(m.place.reach, a)], 0);
     matches.sort(
       (x, y) =>
         rank(y) - rank(x) ||
@@ -693,6 +909,7 @@ export function diffDirectiveInventories(base: DirectiveInventory, head: Directi
     if (agents.some((a) => a.status === 'lost')) found.push('lost');
     if (strongBefore && reachable.length > 0 && reachable.every((m) => m.place.strength === 'soft')) found.push('weakened');
     if (agents.some((a) => a.status === 'moved')) found.push('moved');
+    if (reachable.length > 0 && reachable.every((m) => m.match.similarity < CLOSE_SIMILARITY)) found.push('reworded');
     const status: DirectiveStatus = found[0] ?? 'unchanged';
 
     const beforeCopies = group.copies.filter((c) => c !== shown).map((c) => ({ file: c.file, line: c.line }));
@@ -706,25 +923,30 @@ export function diffDirectiveInventories(base: DirectiveInventory, head: Directi
       reason: reasonFor(status, found, placeOf(shown), best, agents),
     });
   }
-  if (capped) {
-    incomplete.push(`More than ${MAX_DIRECTIVE_COMPARISONS} comparisons were needed; the base directives after that were not compared.`);
-  }
 
   changes.sort(
     (x, y) =>
       STATUS_ORDER[x.status] - STATUS_ORDER[y.status] ||
       (x.before.file < y.before.file ? -1 : x.before.file > y.before.file ? 1 : x.before.line - y.before.line),
   );
-  // New on the head side, within the depth the base side is compared at.
+  // New on the head side, within the depth the base side is compared at. A comparison that
+  // stopped early cannot tell a new directive from one it did not reach.
   const added = capped
-    ? []
+    ? null
     : headCompared
         .filter((h, i) => !matchedHead.has(i) && head.agents.some((agent) => comparedFor(h.directive.reach, agent)))
         .map((h) => placeOf(h.directive));
   const count = (status: DirectiveStatus): number => changes.filter((c) => c.status === status).length;
   return {
     agents: [...base.agents],
-    summary: { unchanged: count('unchanged'), moved: count('moved'), weakened: count('weakened'), lost: count('lost'), added: added.length },
+    summary: {
+      unchanged: count('unchanged'),
+      reworded: count('reworded'),
+      moved: count('moved'),
+      weakened: count('weakened'),
+      lost: count('lost'),
+      added: added === null ? null : added.length,
+    },
     directives: changes,
     added,
     incomplete,
@@ -739,10 +961,18 @@ const WRITTEN_COMMAND_WORDS = 6;
  * shorter run of its leading words, lower-cased, with the place that writes it. Where several
  * files write the same code, the place the most agents reach is kept. Built once for a
  * comparison, in one pass over the text.
+ *
+ * A code span that a prohibition of the same file names is left out: "Never run `pnpm release`
+ * yourself" writes the command and asks for the opposite of running it.
  */
 function writtenCommands(head: DirectiveInventory, texts: ReadonlyMap<string, string>): Map<string, DirectivePlace> {
   const index = new Map<string, DirectivePlace>();
   const ranks = new Map<string, number>();
+  const prohibited = new Set<string>();
+  for (const d of head.directives) {
+    if (d.kind !== 'must_not' && d.kind !== 'should_not') continue;
+    for (const token of d.tokens) prohibited.add(`${d.file}\n${token.trim().toLowerCase()}`);
+  }
   for (const { file, reach } of head.files) {
     const text = texts.get(file);
     if (text === undefined) continue;
@@ -762,7 +992,9 @@ function writtenCommands(head: DirectiveInventory, texts: ReadonlyMap<string, st
       else if (line.kind === 'text' && line.text.includes('`')) {
         const parts = line.text.split('`');
         // Odd parts sit between two ticks; a last odd part has no closing tick.
-        for (let i = 1; i < parts.length - 1; i += 2) add(parts[i]!, line.lineNumber);
+        for (let i = 1; i < parts.length - 1; i += 2) {
+          if (!prohibited.has(`${file}\n${parts[i]!.trim().toLowerCase()}`)) add(parts[i]!, line.lineNumber);
+        }
       }
     }
   }
@@ -792,6 +1024,9 @@ function reasonFor(
   if (found.includes('moved') && best) {
     const via = best.place.reach.find((r) => r.via);
     parts.push(`It was loaded on every turn and is now read only on demand (${names('moved')}), at ${where}` + (via ? `, ${via.how}.` : '.'));
+  }
+  if (found.includes('reworded') && best) {
+    parts.push(`The closest text now, at ${where}, is worded differently (${best.match.explanation}). Check that it still asks for the same thing.`);
   }
   if (status === 'unchanged' && best) {
     const samePlace = best.place.file === before.file && best.place.line === before.line;

@@ -41,7 +41,7 @@ describe('promptci diff', () => {
     await fs.rm(tmpDir, { recursive: true, force: true });
   });
 
-  async function json(name: string, failOn?: 'lost' | 'weakened' | 'moved'): Promise<DiffJson> {
+  async function json(name: string, failOn?: 'lost' | 'weakened' | 'moved' | 'reworded'): Promise<DiffJson> {
     stdout = '';
     process.exitCode = undefined;
     await runDiff({ baseDir: fixture('base'), scanPath: fixture(name), json: true, failOn });
@@ -50,11 +50,11 @@ describe('promptci diff', () => {
 
   describe('the status fixtures, compared with --base-dir', () => {
     it.each([
-      ['lost', { unchanged: 5, moved: 0, weakened: 0, lost: 1, added: 0 }],
-      ['moved', { unchanged: 3, moved: 3, weakened: 0, lost: 0, added: 0 }],
-      ['weakened', { unchanged: 4, moved: 0, weakened: 2, lost: 0, added: 0 }],
-      ['reworded', { unchanged: 6, moved: 0, weakened: 0, lost: 0, added: 0 }],
-      ['unloaded', { unchanged: 5, moved: 0, weakened: 0, lost: 1, added: 0 }],
+      ['lost', { unchanged: 5, reworded: 0, moved: 0, weakened: 0, lost: 1, added: 0 }],
+      ['moved', { unchanged: 3, reworded: 0, moved: 3, weakened: 0, lost: 0, added: 0 }],
+      ['weakened', { unchanged: 4, reworded: 0, moved: 0, weakened: 2, lost: 0, added: 0 }],
+      ['reworded', { unchanged: 4, reworded: 2, moved: 0, weakened: 0, lost: 0, added: 0 }],
+      ['unloaded', { unchanged: 5, reworded: 0, moved: 0, weakened: 0, lost: 1, added: 0 }],
     ])('%s', async (name, summary) => {
       const out = await json(name);
       expect(out.summary).toEqual(summary);
@@ -71,7 +71,7 @@ describe('promptci diff', () => {
       for (const d of out.directives) {
         expect(d.before).toMatchObject({ file: 'AGENTS.md', line: expect.any(Number), text: expect.any(String), kind: expect.any(String) });
         expect(d.after).toMatchObject({ file: expect.any(String), line: expect.any(Number) });
-        expect(['unchanged', 'moved', 'weakened', 'lost']).toContain(d.status);
+        expect(['unchanged', 'reworded', 'moved', 'weakened', 'lost']).toContain(d.status);
         expect(d.match!.explanation).not.toBe('');
       }
       expect(out.directives[0]).toMatchObject({
@@ -82,7 +82,7 @@ describe('promptci diff', () => {
     });
 
     it('--fail-on fails on its status and every more severe one', async () => {
-      const cases: Array<[string, 'lost' | 'weakened' | 'moved', boolean]> = [
+      const cases: Array<[string, 'lost' | 'weakened' | 'moved' | 'reworded', boolean]> = [
         ['lost', 'lost', true],
         ['unloaded', 'lost', true],
         ['weakened', 'lost', false],
@@ -92,6 +92,9 @@ describe('promptci diff', () => {
         ['moved', 'moved', true],
         ['lost', 'moved', true],
         ['reworded', 'moved', false],
+        ['reworded', 'reworded', true],
+        ['moved', 'reworded', true],
+        ['base', 'reworded', false],
       ];
       for (const [name, failOn, failed] of cases) {
         const out = await json(name, failOn);
@@ -104,7 +107,7 @@ describe('promptci diff', () => {
     it('prints the changed directives for people, most severe first', async () => {
       await runDiff({ baseDir: fixture('base'), scanPath: fixture('unloaded'), failOn: 'lost' });
       expect(stdout).toContain('Agents: Claude Code, Codex');
-      expect(stdout).toContain('Base directives: 6 (5 unchanged, 0 moved, 0 weakened, 1 lost). New on the head side: 0.');
+      expect(stdout).toContain('Base directives: 6 (5 unchanged, 0 reworded, 0 moved, 0 weakened, 1 lost). New on the head side: 0.');
       expect(stdout).toContain(
         [
           'LOST      AGENTS.md:8  must_not',
@@ -122,8 +125,23 @@ describe('promptci diff', () => {
       stdout = '';
       process.exitCode = undefined;
       await runDiff({ baseDir: fixture('base'), scanPath: fixture('reworded'), failOn: 'weakened' });
-      expect(stdout).toContain('Every base directive is still reachable in the same or stronger words.');
+      expect(stdout).toContain(
+        [
+          'REWORDED  AGENTS.md:10  must',
+          '  Use `pnpm` for every install.',
+          '  now AGENTS.md:10  must',
+          '  Always install with `pnpm`.',
+          '  Claude Code: always -> always; Codex: always -> always',
+          '  The closest text now, at AGENTS.md:10, is worded differently (reworded: 67% of the words are shared and both name `pnpm`). Check that it still asks for the same thing.',
+        ].join('\n'),
+      );
       expect(stdout).toContain('Passed: no directive is weakened or lost (--fail-on weakened).');
+      expect(process.exitCode).toBeUndefined();
+
+      stdout = '';
+      await runDiff({ baseDir: fixture('base'), scanPath: fixture('base'), failOn: 'reworded' });
+      expect(stdout).toContain('Every base directive is still reachable in the same or stronger words.');
+      expect(stdout).toContain('Passed: no directive is reworded or moved or weakened or lost (--fail-on reworded).');
       expect(process.exitCode).toBeUndefined();
     });
   });
@@ -148,7 +166,7 @@ describe('promptci diff', () => {
       await runDiff({ base: 'main', scanPath: tmpDir, json: true, failOn: 'lost' });
       const out = JSON.parse(stdout) as DiffJson;
       expect(out.base).toEqual({ ref: 'main', commit: git(['rev-parse', 'HEAD'], tmpDir) });
-      expect(out.summary).toEqual({ unchanged: 1, moved: 0, weakened: 1, lost: 1, added: 0 });
+      expect(out.summary).toEqual({ unchanged: 1, reworded: 0, moved: 0, weakened: 1, lost: 1, added: 0 });
       expect(out.directives.map((d) => `${d.status} ${d.before.file}:${d.before.line}`)).toEqual([
         'lost AGENTS.md:5',
         'weakened AGENTS.md:6',
@@ -161,7 +179,7 @@ describe('promptci diff', () => {
 
     it('compares a commit with itself as unchanged', async () => {
       await runDiff({ base: 'HEAD', scanPath: tmpDir, json: true, failOn: 'moved' });
-      expect((JSON.parse(stdout) as DiffJson).summary).toEqual({ unchanged: 3, moved: 0, weakened: 0, lost: 0, added: 0 });
+      expect((JSON.parse(stdout) as DiffJson).summary).toEqual({ unchanged: 3, reworded: 0, moved: 0, weakened: 0, lost: 0, added: 0 });
       expect(process.exitCode).toBeUndefined();
     });
 
@@ -181,6 +199,79 @@ describe('promptci diff', () => {
       expect(out.directives).toEqual([]);
       expect(out.summary.added).toBe(1);
       expect(process.exitCode).toBeUndefined();
+    });
+
+    it('reads the base of a head directory that is given through a link', async () => {
+      // git names the real directory. A head path that keeps the link is not below it by name, so
+      // the base side was read from the wrong place and held no directive.
+      const linkParent = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'promptci-diff-link-')));
+      try {
+        const link = path.join(linkParent, 'checkout');
+        await fs.symlink(tmpDir, link, 'dir');
+        await fs.writeFile(path.join(tmpDir, 'AGENTS.md'), '# Agents\n\n## Rules\n\n- You must run `pnpm test` before you push.\n');
+        await runDiff({ base: 'main', scanPath: link, json: true, failOn: 'lost' });
+        const out = JSON.parse(stdout) as DiffJson;
+        expect(out.directives.map((d) => `${d.status} ${d.before.file}:${d.before.line}`)).toEqual([
+          'lost AGENTS.md:5',
+          'unchanged AGENTS.md:6',
+          'unchanged services/api/AGENTS.md:3',
+        ]);
+        expect(process.exitCode).toBe(1);
+
+        // A linked subdirectory compares that subdirectory.
+        stdout = '';
+        process.exitCode = undefined;
+        await fs.writeFile(path.join(tmpDir, 'services', 'api', 'AGENTS.md'), '# API\n');
+        await runDiff({ base: 'main', scanPath: path.join(link, 'services', 'api'), json: true, failOn: 'lost' });
+        expect((JSON.parse(stdout) as DiffJson).directives.map((d) => `${d.status} ${d.before.file}:${d.before.line}`)).toEqual(['lost AGENTS.md:3']);
+        expect(process.exitCode).toBe(1);
+      } finally {
+        await fs.rm(linkParent, { recursive: true, force: true });
+      }
+    });
+
+    it('reads both sides with the configuration of the base, so a change cannot switch the check off', async () => {
+      await fs.mkdir(path.join(tmpDir, '.promptci'));
+      await fs.writeFile(path.join(tmpDir, '.promptci', 'config.json'), JSON.stringify({ exclude: ['AGENTS.md'] }));
+      await fs.writeFile(path.join(tmpDir, 'AGENTS.md'), '# Agents\n\n## Rules\n\n- You must run `pnpm test` before you push.\n');
+      await runDiff({ base: 'main', scanPath: tmpDir, json: true, failOn: 'lost' });
+      const out = JSON.parse(stdout) as DiffJson;
+      expect(out.directives.map((d) => `${d.status} ${d.before.file}:${d.before.line}`)).toEqual([
+        'lost AGENTS.md:5',
+        'unchanged AGENTS.md:6',
+        'unchanged services/api/AGENTS.md:3',
+      ]);
+      expect(out.failed).toBe(true);
+      expect(process.exitCode).toBe(1);
+      // The files the head's configuration would leave out are named, with what they hold.
+      expect(out.headConfig).toEqual({ differs: true, leavesOut: [{ file: 'AGENTS.md', baseDirectives: 2 }] });
+
+      stdout = '';
+      process.exitCode = undefined;
+      await runDiff({ base: 'main', scanPath: tmpDir });
+      expect(stdout).toContain(
+        "Note: the head's .promptci/config.json selects files differently from the base's. Both sides were read with the base's, so a change to it cannot hide a directive from this comparison.",
+      );
+      expect(stdout).toContain("  The head's configuration would leave out AGENTS.md, which holds 2 base directive(s).");
+    });
+
+    it('applies the configuration the base revision has', async () => {
+      await fs.mkdir(path.join(tmpDir, '.promptci'));
+      await fs.writeFile(path.join(tmpDir, '.promptci', 'config.json'), JSON.stringify({ exclude: ['services/**'] }));
+      git(['add', '-A'], tmpDir);
+      git(['commit', '-m', 'config', '--no-verify'], tmpDir);
+      await fs.rm(path.join(tmpDir, '.promptci'), { recursive: true });
+      await fs.writeFile(path.join(tmpDir, 'services', 'api', 'AGENTS.md'), '# API\n');
+      await runDiff({ base: 'main', scanPath: tmpDir, json: true, failOn: 'lost' });
+      const out = JSON.parse(stdout) as DiffJson;
+      expect(out.directives.map((d) => `${d.status} ${d.before.file}:${d.before.line}`)).toEqual(['unchanged AGENTS.md:5', 'unchanged AGENTS.md:6']);
+      expect(out.headConfig).toEqual({ differs: true, leavesOut: [] });
+      expect(process.exitCode).toBeUndefined();
+    });
+
+    it('refuses a base ref that reads as an option', async () => {
+      await expect(runDiff({ base: '--output=/tmp/x', scanPath: tmpDir })).rejects.toThrow('process.exit(1)');
+      expect(stderr).toContain('Error: The base ref "--output=/tmp/x" starts with "-", so git would read it as an option.');
     });
 
     it('fails with a clear message for a ref that does not exist', async () => {
@@ -215,6 +306,21 @@ describe('promptci diff', () => {
     expect(stderr.match(/exactly one of --base <ref> or --base-dir <dir>/g)).toHaveLength(2);
   });
 
+  it('with --base-dir, reads both sides with the configuration of the base directory', async () => {
+    const baseDir = path.join(tmpDir, 'base');
+    const headDir = path.join(tmpDir, 'head');
+    await fs.mkdir(path.join(headDir, '.promptci'), { recursive: true });
+    await fs.mkdir(baseDir);
+    await fs.writeFile(path.join(baseDir, 'AGENTS.md'), '# Agents\n\n- Never commit secrets.\n');
+    await fs.writeFile(path.join(headDir, 'AGENTS.md'), '# Agents\n');
+    await fs.writeFile(path.join(headDir, '.promptci', 'config.json'), JSON.stringify({ exclude: ['AGENTS.md'] }));
+    await runDiff({ baseDir, scanPath: headDir, json: true, failOn: 'lost' });
+    const out = JSON.parse(stdout) as DiffJson;
+    expect(out.summary).toMatchObject({ lost: 1 });
+    expect(out.headConfig).toEqual({ differs: true, leavesOut: [{ file: 'AGENTS.md', baseDirectives: 1 }] });
+    expect(process.exitCode).toBe(1);
+  });
+
   it('fails for a base directory that does not exist', async () => {
     await expect(runDiff({ baseDir: path.join(tmpDir, 'missing'), scanPath: tmpDir })).rejects.toThrow('process.exit(1)');
   });
@@ -225,6 +331,7 @@ describe('promptci diff', () => {
     expect(diffFails(incomplete, undefined)).toBe(false);
     expect(diffFails({ directives: [], incomplete: [] }, 'moved')).toBe(false);
     expect(failingStatuses('moved')).toEqual(['moved', 'weakened', 'lost']);
+    expect(failingStatuses('reworded')).toEqual(['reworded', 'moved', 'weakened', 'lost']);
     expect(failingStatuses('lost')).toEqual(['lost']);
   });
 
@@ -234,7 +341,8 @@ describe('promptci diff', () => {
       base: { dir: '/base' },
       head: { dir: '/head' },
       agents: ['codex'],
-      summary: { unchanged: 0, moved: 0, weakened: 0, lost: 1, added: 0 },
+      summary: { unchanged: 0, reworded: 0, moved: 0, weakened: 0, lost: 1, added: null },
+      headConfig: { differs: false, leavesOut: [] },
       directives: [
         {
           status: 'lost',
@@ -244,7 +352,7 @@ describe('promptci diff', () => {
           reason: 'No directive on the head side reads like it.',
         },
       ],
-      added: [],
+      added: null,
       incomplete: ['Head: more documents than are read.'],
       failed: false,
     });
@@ -252,5 +360,6 @@ describe('promptci diff', () => {
     expect(out.includes('\r')).toBe(false);
     expect(out).toContain('  Never commit [2J secrets. Second line');
     expect(out).toContain('Incomplete: Head: more documents than are read.');
+    expect(out).toContain('New on the head side: not counted, the comparison is incomplete.');
   });
 });
