@@ -1,0 +1,293 @@
+/**
+ * #623: the directive classifier. `classifyLine` reads one line, `extractDirectives` a whole file;
+ * both are built on the sentence-role grammar, so a description, a question or a heading is never a
+ * directive.
+ */
+
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { classifyLine, extractDirectives, type DirectiveKind } from '../src/directives.js';
+
+const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples');
+
+const prose = (line: string, heading: string | null = null) => classifyLine(line, { heading, inCodeFence: false });
+const fenced = (line: string, heading: string | null) => classifyLine(line, { heading, inCodeFence: true });
+
+describe('classifyLine: rule sentences', () => {
+  it.each<[string, DirectiveKind]>([
+    ['Never commit secrets.', 'must_not'],
+    ['Do not edit generated files.', 'must_not'],
+    ["- Don't add star imports.", 'must_not'],
+    ['No emojis in commit messages.', 'must_not'],
+    ['Agents must not tag contributors.', 'must_not'],
+    ['Agents should never force-push.', 'must_not'],
+    ['    - Never push to main', 'must_not'],
+    ['Avoid default exports.', 'should_not'],
+    ['You should not mock the database.', 'should_not'],
+    ['Try not to add dependencies.', 'should_not'],
+    ["Don't reformat files where possible.", 'should_not'],
+    ['Run the tests.', 'must'],
+    ['Always sign off commits.', 'must'],
+    ['You must use pnpm.', 'must'],
+    ['Tests must pass.', 'must'],
+    ['If the build fails, rerun it.', 'must'],
+    ['Remove code that should not ship.', 'must'],
+    ['Prefer named exports.', 'should'],
+    ['Consider adding a test.', 'should'],
+    ['You should add a test for every fix.', 'should'],
+    ['Skills should be symlinks.', 'should'],
+    ['Use tabs where possible.', 'should'],
+    ['Run `pnpm lint` before committing.', 'sequence'],
+    ['After editing the schema, regenerate the types.', 'sequence'],
+    ['Before committing: run `pnpm test`.', 'sequence'],
+    ['Build first, then run the tests.', 'sequence'],
+    ['Once the build passes, push the branch.', 'sequence'],
+  ])('reads "%s" as %s', (line, kind) => {
+    expect(prose(line)).toBe(kind);
+  });
+
+  it.each([
+    'The module never checks membership.',
+    'This repo is a pnpm workspace with two packages.',
+    'Adapters are loaded once at start-up, so a change to one needs a restart.',
+    '## Never commit secrets',
+    'What should the agent do first?',
+    'See [CONTRIBUTING.md](CONTRIBUTING.md).',
+    'You may use any editor.',
+    '`pnpm test`',
+    '',
+    '```bash',
+    '| Rule | Why |',
+    '| Never push to main | It is protected |',
+  ])('reads "%s" as no directive', (line) => {
+    expect(prose(line)).toBeNull();
+  });
+
+  it('does not read a name with what it does as a rule', () => {
+    // The words after the colon describe the thing named, in the imperative mood.
+    expect(prose('- `AuthWithHttp()`: Handle HTTP-based authentication')).toBeNull();
+    expect(prose('- `ac/`: access controller that manages firewall rules')).toBeNull();
+    expect(prose('- `--force`: never pass this flag in CI.')).toBe('must_not');
+    expect(prose('- `pnpm lint`: always run it on changed files.')).toBe('must');
+    expect(prose('- `pnpm lint`: run it before pushing.')).toBe('sequence');
+  });
+
+  it('does not read a guess about the past as a rule', () => {
+    expect(prose('False negative: PromptCI missed something it should have caught.')).toBeNull();
+    expect(prose('You should have seen the warning by now.')).toBeNull();
+    expect(prose('Agents should have a test for every fix.')).toBe('should');
+    expect(prose('Every PR must have linked tests.')).toBe('must');
+  });
+
+  it('keeps the strength of a rule whose order word is not about order', () => {
+    expect(prose('Run the migration once.')).toBe('must');
+    expect(prose('Name files after their component.')).toBe('must');
+    expect(prose('If the build fails, then rerun it.')).toBe('must');
+  });
+
+  it('reads a positive rule under a "Before ..." heading as a step in an order', () => {
+    expect(prose('- Run the smoke test.', 'Before you finish')).toBe('sequence');
+    expect(prose('- Never skip the smoke test.', 'Before you finish')).toBe('must_not');
+    expect(prose('- Run the smoke test.', 'Rules')).toBe('must');
+  });
+
+  it('reads nothing under a heading that lists records or samples', () => {
+    expect(prose('- Add the diff command.', 'Changelog')).toBeNull();
+    expect(prose('- Fix the flaky upload test.', 'TODO')).toBeNull();
+    expect(prose('- Never rewrite published commits.', 'Git history')).toBe('must_not');
+    expect(prose('Never commit secrets.', 'Example prompts')).toBeNull();
+  });
+});
+
+describe('classifyLine: commands', () => {
+  it.each([
+    ['bun run typecheck', 'Commands'],
+    ['pnpm test --coverage', 'Testing'],
+    ['$ ./scripts/check.sh --fast', 'Verification'],
+    ['CI=1 pnpm test', 'Build and test'],
+    ['  cargo clippy --all-targets', 'Lint'],
+    ['make check', 'Before you finish'],
+  ])('reads the fenced line "%s" under "%s" as a command', (line, heading) => {
+    expect(fenced(line, heading)).toBe('command');
+  });
+
+  it.each<[string, string | null]>([
+    ['bun run typecheck', 'Architecture'],
+    ['bun run typecheck', null],
+    ['# run the unit tests', 'Commands'],
+    ['', 'Commands'],
+    ['PASS  src/a.test.ts', 'Testing'],
+    ['Tests  42 passed', 'Testing'],
+    ['const x = build();', 'Build'],
+    ['Never commit secrets.', 'Commands'],
+    ['pnpm test', 'Changelog'],
+  ])('reads the fenced line "%s" under "%s" as no directive', (line, heading) => {
+    expect(fenced(line, heading)).toBeNull();
+  });
+
+  it('reads a list item or table row that names a command under a command-like heading', () => {
+    expect(prose('- `pnpm test`: the unit tests', 'Commands')).toBe('command');
+    expect(prose('| `pnpm build` | Build every package |', 'Commands')).toBe('command');
+    expect(prose('- `pnpm test`: the unit tests', 'Architecture')).toBeNull();
+    expect(prose('- `src/index.ts`: the entry point', 'Commands')).toBeNull();
+    expect(prose('| Command | Purpose |', 'Commands')).toBeNull();
+    expect(prose('The suite runs `pnpm test` under the hood.', 'Testing')).toBeNull();
+  });
+
+  it('reads a described command as the command, and a bare tool name only where it leads', () => {
+    expect(prose('- `pnpm build`: build the service', 'Commands')).toBe('command');
+    expect(prose('- `make`: build everything', 'Build')).toBe('command');
+    expect(prose('- Rebuild: `cd web && pnpm build`', 'Build')).toBe('command');
+    expect(prose('- The local run needs `docker` and `gh`', 'Testing')).toBeNull();
+    expect(prose('| **`pytest`** | The unit tests |', 'Testing')).toBe('command');
+    expect(prose('| Unit tests | `pytest` |', 'Testing')).toBe('command');
+    expect(prose('- `pnpm build`: build the service', 'Architecture')).toBeNull();
+  });
+
+  it('reads a list item that is a rule as the rule, not as a command', () => {
+    expect(prose('- Run `pnpm format` when you touch Markdown.', 'Commands')).toBe('must');
+  });
+});
+
+describe('extractDirectives', () => {
+  it('records the sentence, its line, its heading and the tokens it names', () => {
+    const md = [
+      '# Project',
+      '',
+      'Intro text.',
+      '',
+      '## Rules',
+      '',
+      '- Never commit secrets or `.env` files.',
+      '- Run `pnpm lint --fix` before committing,',
+      '  and fix what it reports in packages/core/src.',
+    ].join('\n');
+    expect(extractDirectives('AGENTS.md', md)).toEqual([
+      {
+        kind: 'must_not',
+        text: 'Never commit secrets or `.env` files.',
+        normalized: 'never commit secrets or .env files',
+        line: 7,
+        file: 'AGENTS.md',
+        heading: 'Rules',
+        tokens: ['.env'],
+      },
+      {
+        kind: 'sequence',
+        text: 'Run `pnpm lint --fix` before committing, and fix what it reports in packages/core/src.',
+        normalized: 'run pnpm lint --fix before committing and fix what it reports in packages/core/src',
+        line: 8,
+        file: 'AGENTS.md',
+        heading: 'Rules',
+        tokens: ['pnpm lint --fix', '--fix', 'packages/core/src'],
+      },
+    ]);
+  });
+
+  it('gives a rule before the first heading a null heading', () => {
+    expect(extractDirectives('CLAUDE.md', 'Always run the formatter.\n')).toMatchObject([{ kind: 'must', heading: null, line: 1 }]);
+  });
+
+  it('does not read a slash pair as a path', () => {
+    expect(extractDirectives('a.md', 'Prefer small diffs and/or focused PRs.\n')[0]!.tokens).toEqual([]);
+  });
+
+  it('reads commands from shell fences under a command-like heading or one below it', () => {
+    const md = [
+      '## Commands',
+      '',
+      '### Backend',
+      '',
+      '```',
+      'cargo test',
+      '```',
+      '',
+      '```ts',
+      'node.run()',
+      '```',
+      '',
+      '```bash',
+      'pnpm test',
+    ].join('\n');
+    // The TypeScript block is sample code, and the last fence never closes.
+    expect(extractDirectives('a.md', md).map((d) => [d.kind, d.text, d.line, d.heading])).toEqual([['command', 'cargo test', 6, 'Backend']]);
+  });
+
+  it('drops the prompt and the trailing comment of a command, and keeps a quoted "#"', () => {
+    const md = ['## Commands', '', '```sh', '$ bun run typecheck   # strict tsc', 'git commit -m "fix #12"', '```'].join('\n');
+    expect(extractDirectives('a.md', md).map((d) => [d.text, d.tokens])).toEqual([
+      ['bun run typecheck', ['bun run typecheck']],
+      ['git commit -m "fix #12"', ['git commit -m "fix #12"', '-m']],
+    ]);
+  });
+
+  it('does not take the title of the document for a command-like heading', () => {
+    const md = ['# Development guide', '', '## Layout', '', '- `pnpm build` writes to `dist/`', '', '```', 'pnpm why vite', '```'].join('\n');
+    expect(extractDirectives('a.md', md)).toEqual([]);
+    const titled = ['# Commands', '', '```', 'pnpm test', '```'].join('\n');
+    expect(extractDirectives('a.md', titled).map((d) => d.text)).toEqual(['pnpm test']);
+  });
+
+  it('reads a very long line once, not once per word', () => {
+    const spaced = `pnpm test${' '.repeat(200_000)}--coverage`;
+    expect(classifyLine(spaced, { heading: 'Commands', inCodeFence: true })).toBe('command');
+    const spans = `- ${'`gh` '.repeat(20_000)}and \`pnpm test\``;
+    expect(classifyLine(spans, { heading: 'Commands', inCodeFence: false })).toBe('command');
+    const md = `## Commands\n\n${spans}\n\n\`\`\`\n${spaced}\n\`\`\`\n\nNever ${'run a/b.ts and '.repeat(20_000)}stop.\n`;
+    expect(extractDirectives('a.md', md).map((d) => d.kind)).toEqual(['command', 'command', 'must_not']);
+  });
+
+  it('is deterministic: the same text gives the same list', () => {
+    const md = fs.readFileSync(path.join(EXAMPLES, 'fixture-directives/AGENTS.md'), 'utf8');
+    expect(extractDirectives('AGENTS.md', md)).toEqual(extractDirectives('AGENTS.md', md));
+  });
+});
+
+describe('examples/fixture-directives', () => {
+  const md = fs.readFileSync(path.join(EXAMPLES, 'fixture-directives/AGENTS.md'), 'utf8');
+  const directives = extractDirectives('AGENTS.md', md);
+
+  it('lists every rule and command, and none of the prose', () => {
+    expect(directives.map((d) => `${d.line} ${d.kind}: ${d.text}`)).toEqual([
+      '8 must_not: Never commit secrets or `.env` files.',
+      '9 must_not: Do not edit the generated client in `src/generated/`.',
+      '10 should_not: Avoid default exports.',
+      '11 should_not: You should not mock the storage layer in integration tests.',
+      '12 must: Use `pnpm` for every install.',
+      '13 must: Always sign off commits with `git commit -s`.',
+      '14 should: Prefer small, focused pull requests.',
+      '15 should: Storage adapters should be covered by a contract test.',
+      '16 sequence: Run `pnpm lint` before committing, and fix what it reports.',
+      '18 sequence: After editing `schema.sql`, regenerate the types.',
+      '19 must: If a migration fails, stop and ask.',
+      '30 command: pnpm typecheck',
+      '31 command: pnpm test --coverage',
+      '32 command: ./scripts/smoke.sh --fast',
+      '35 command: `pnpm build`: build the service',
+      '36 must: Run `pnpm format` when you touch Markdown.',
+      '40 command: | `make migrate` | Apply pending migrations |',
+      '59 sequence: Run the smoke test.',
+      '60 sequence: Update the changelog entry.',
+    ]);
+  });
+
+  it('agrees with classifyLine on every line that holds a whole directive', () => {
+    const lines = md.split('\n');
+    for (const d of directives) {
+      // Line 16 wraps: its first line alone still reads as the same rule.
+      const inCodeFence = d.kind === 'command' && !/^[-|]/.test(lines[d.line - 1]!);
+      expect(classifyLine(lines[d.line - 1]!, { heading: d.heading, inCodeFence }), `line ${d.line}`).toBe(d.kind);
+    }
+  });
+
+  it('names the commands, flags and paths of a directive', () => {
+    const tokens = (line: number) => directives.find((d) => d.line === line)!.tokens;
+    expect(tokens(9)).toEqual(['src/generated/']);
+    expect(tokens(13)).toEqual(['git commit -s', '-s']);
+    expect(tokens(31)).toEqual(['pnpm test --coverage', '--coverage']);
+    expect(tokens(32)).toEqual(['./scripts/smoke.sh --fast', './scripts/smoke.sh', '--fast']);
+    expect(tokens(40)).toEqual(['make migrate']);
+  });
+});

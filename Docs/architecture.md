@@ -195,3 +195,24 @@ sentences with absolute source spans) and `packages/core/src/sentence-roles.ts` 
 role: directive, conditional, description, example, question, reference, heading or table cell;
 directives carry polarity, verb, object and scope). Both are memoized per file content and linear
 in the text. Design, grammar and measured precision: [sentence-roles.md](sentence-roles.md).
+
+## Directives
+
+`packages/core/src/directives.ts` (#623) lists what an instruction file asks of its reader, for the
+tools that must not lose a rule when they move or rewrite text. It is built on the sentence roles: a
+sentence is a directive only where the role grammar reads a rule. Each directive has one kind:
+
+| Kind | What it is | Example |
+| --- | --- | --- |
+| `must` | A positive rule in the imperative or with a strong modal | "Always sign off commits." |
+| `must_not` | A prohibition | "Never commit secrets." |
+| `should` | A softer positive rule: "should", "prefer", "consider", "where possible" | "Prefer named exports." |
+| `should_not` | A softer prohibition: "avoid", "should not" | "Avoid default exports." |
+| `sequence` | A positive rule that fixes an order, by its words or by a "Before ..." heading | "Run `pnpm lint` before committing." |
+| `command` | A command line in a shell code fence, a list item or a table row, under a command-like heading such as Commands, Testing or Before you finish | `bun run typecheck` |
+
+`extractDirectives(file, markdown)` returns every directive of a file with its line, nearest heading,
+normalized text and the commands, paths and flags it names. `classifyLine(line, { heading,
+inCodeFence })` gives the kind of one line. Sections that hold records or samples (a changelog, a
+TODO list, examples) yield none, and neither does a name with its description
+("`ac/`: manage the firewall rules"). Both functions are rule-based and deterministic.
