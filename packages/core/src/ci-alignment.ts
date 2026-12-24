@@ -13,6 +13,7 @@ import { scanFencedLines } from './markdown-fences.js';
 import { htmlCommentLines } from './sample-text.js';
 import { UNSCORED_TAG } from './health-score.js';
 import { CI_SERVICE_SYNONYMS_TABLE, compileTablePattern } from './data-tables.js';
+import { withoutHashComment, workflowEventName } from './linear-readers.js';
 
 /**
  * CI and Workflow Alignment Detector
@@ -203,7 +204,7 @@ function workflowTriggers(content: string): Triggers | undefined {
   const at = lines.findIndex((l) => /^(?:on|"on"|'on'|true)\s*:/.test(l));
   if (at === -1) return undefined;
   const events = new Map<string, string[]>();
-  const inline = lines[at]!.replace(/^[^:]*:/, '').replace(/#.*$/, '').trim();
+  const inline = withoutHashComment(lines[at]!.replace(/^[^:]*:/, ''), 'nothing').trim();
   if (inline) {
     if (inline.startsWith('{')) return undefined; // flow mapping: not read, so treated as a gate
     for (const name of inline.replace(/^\[|\]$/g, '').split(',')) {
@@ -217,7 +218,7 @@ function workflowTriggers(content: string): Triggers | undefined {
   const eventIndent = /^\s*/.exec(children[0]!)![0].length;
   children.forEach((line, i) => {
     if (/^\s*/.exec(line)![0].length !== eventIndent) return;
-    const event = /^\s*-?\s*['"]?([\w-]+)['"]?\s*:?/.exec(line)?.[1];
+    const event = workflowEventName(line);
     if (event) events.set(event, childLines(children, i));
   });
   return events.size > 0 ? { events } : undefined;

@@ -37,6 +37,7 @@ import {
   isPriorityBundleFile,
   dependencyManifestCandidates,
 } from './discovery.js';
+import { dashItem } from './linear-readers.js';
 
 export { isSkillContainerDir, isPriorityBundleFile, MAX_BUNDLED_FILES_PER_SKILL } from './discovery.js';
 
@@ -927,10 +928,10 @@ export function parseFrontmatter(content: string): Frontmatter {
     }
 
     // Block list item belonging to the most recent empty-valued key.
-    const listMatch = /^(\s*)-\s+(.*)$/.exec(line);
-    if (listMatch && lastListKey) {
+    const listItem = dashItem(line);
+    if (listItem !== undefined && lastListKey) {
       const arr = result.data[lastListKey];
-      const item = unquote(stripTrailingComment(listMatch[2]!).trim());
+      const item = unquote(stripTrailingComment(listItem).trim());
       if (item !== '') {
         if (Array.isArray(arr)) arr.push(item);
         else result.data[lastListKey] = [item];

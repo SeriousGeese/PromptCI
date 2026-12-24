@@ -8,6 +8,8 @@
  * drops only the span the shape describes, never every reference on the line.
  */
 
+import { withoutTrailing } from './linear-readers.js';
+
 /**
  * The target of the markdown link whose LABEL contains `index` on `line`, or
  * `undefined` when `index` is not inside a link label.
@@ -188,7 +190,7 @@ export function runtimeRootedPaths(text: string): string[] {
     // a variable that names the checkout, the skill or a home directory points
     // at files that should exist, not at a run-time download.
     if (!created.has(variable) || namesCheckout(variable)) continue;
-    const rel = m[3]!.replace(/[./]+$/, '');
+    const rel = withoutTrailing(m[3]!, './');
     if (rel) out.push(rel);
     if (out.length >= MAX_RUNTIME_PATHS) break;
   }

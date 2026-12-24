@@ -37,6 +37,7 @@ import type { InstructionSection } from './types.js';
 import { parseSections } from './scanner.js';
 import { scanFencedLines } from './markdown-fences.js';
 import { sameSectionText } from './same-text.js';
+import { withoutCodeSpans } from './linear-readers.js';
 
 /** The file a mirror group consolidates into. */
 export const MIRROR_CANONICAL_BASENAME = 'AGENTS.md';
@@ -142,7 +143,7 @@ export function liveLines(content: string): boolean[] {
       }
     }
     let touchedComment = inComment;
-    let rest = line.replace(/(`+)(?:(?!\1)[\s\S])*?\1/g, '');
+    let rest = withoutCodeSpans(line, '');
     for (;;) {
       if (inComment) {
         const close = rest.indexOf('-->');

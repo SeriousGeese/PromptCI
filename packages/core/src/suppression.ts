@@ -43,6 +43,7 @@ import { DEFERRAL_NOTICE_DAYS, MAX_DEFERRAL_DAYS, daysUntil, formatDaysLeft, isS
 import { findRule } from './rule-registry.js';
 import { blankCodeBlockLines, scanFencedLines } from './markdown-fences.js';
 import { lineNumberIndex } from './linear-text.js';
+import { reasonText } from './linear-readers.js';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -199,8 +200,8 @@ function extractReason(body: string): string | null {
   // captured reason (a `\r` sits between) and returns null — invalidating
   // every otherwise-correct annotation. `\r?\n` closes on both endings; the
   // trailing `.trim()` also strips any stray `\r` from the capture.
-  const m = /reason:\s*(.+?)(?:\r?\n|$)/i.exec(body);
-  return m ? m[1].trim() : null;
+  const reason = reasonText(body);
+  return reason === undefined ? null : reason.trim();
 }
 
 /**

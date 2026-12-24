@@ -44,6 +44,7 @@ import {
   readPythonVersion,
   type ManifestVersionReading,
 } from './manifest-versions.js';
+import { namesPoetryBuildBackend } from './linear-readers.js';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -214,7 +215,7 @@ function checkPipVsPoetry(
 ): PromptCiIssue | null {
   const isPoetry =
     /\[tool\.poetry\]/.test(pyprojectContent) ||
-    /build-backend\s*=\s*["'][^"']*poetry[^"']*["']/i.test(pyprojectContent);
+    namesPoetryBuildBackend(pyprojectContent);
   if (!isPoetry) return null;
 
   // Only flag when requirements.txt is genuinely absent — some Poetry projects

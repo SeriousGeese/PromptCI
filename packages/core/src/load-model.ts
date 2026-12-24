@@ -69,6 +69,7 @@ import { isClaudeRuleFile, neverLoadedTogether, ruleActivation } from './rule-ac
 import { inlineImports, splitReferenceDocs } from './reference-docs.js';
 import { parseFrontmatter } from './ai-config.js';
 import { CODEX_PROJECT_DOC_MAX_BYTES } from './loader-table.js';
+import { claudeCommandDir } from './linear-readers.js';
 
 export type AgentId =
   | 'claude-code'
@@ -320,8 +321,8 @@ function quotedScalar(value: string): string | undefined {
 function listingOwners(rel: string, fileType: InstructionFile['fileType']): Array<{ agent: AgentId; dir: string }> {
   const claudeSkill = /^(?:(.*)\/)?\.claude\/skills\/[^/]+\/SKILL\.md$/.exec(rel);
   if (claudeSkill) return [{ agent: 'claude-code', dir: claudeSkill[1] ?? '' }];
-  const claudeCommand = /^(?:(.*)\/)?\.claude\/commands\/.+\.md$/.exec(rel);
-  if (claudeCommand && fileType === 'command') return [{ agent: 'claude-code', dir: claudeCommand[1] ?? '' }];
+  const commandDir = claudeCommandDir(rel);
+  if (commandDir !== undefined && fileType === 'command') return [{ agent: 'claude-code', dir: commandDir }];
   // Gemini CLI injects every workspace skill's name and description at session start.
   const geminiSkill = /^(?:(.*)\/)?\.gemini\/skills\/[^/]+\/SKILL\.md$/.exec(rel);
   if (geminiSkill) return [{ agent: 'gemini-cli', dir: geminiSkill[1] ?? '' }];

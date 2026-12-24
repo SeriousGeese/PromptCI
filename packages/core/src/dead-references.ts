@@ -83,6 +83,7 @@ import {
   sentencePathSpans,
   statedAbsentNames,
 } from './reference-context.js';
+import { isBraceAlternation, layoutConnectorEntry, withoutHashComment, withoutTrailing } from './linear-readers.js';
 
 // ── Patterns ──────────────────────────────────────────────────────────────────
 
@@ -494,7 +495,7 @@ function isPlaceholderRef(ref: string): boolean {
 
   // pcic-mh72: Brace alternation names several files at once, like a glob:
   // `translations/{de,en,ru}.json`. It is a pattern, not a single path.
-  if (/\{[^{}/\\]*,[^{}/\\]*\}/.test(ref)) return true;
+  if (isBraceAlternation(ref)) return true;
 
   // BUG-006 (eval): Ellipsis segments ("...") are glob placeholders, not real path components.
   // e.g. "src/test/java/.../unit/" is a structural description, not a literal path.
@@ -590,7 +591,7 @@ function isExtensionlessPathRef(ref: string): boolean {
   // Path-shaped only: a separator or a leading dot (`./x`, `.github`). A bare
   // word (`[WARNING]: Never …`, `[x](payload)`) is too ambiguous to judge.
   if (!ref.includes('/') && !ref.startsWith('.')) return false;
-  const last = ref.replace(/\/+$/, '').split('/').pop() ?? '';
+  const last = withoutTrailing(ref, '/').split('/').pop() ?? '';
   return ref.endsWith('/') || path.extname(last) === '';
 }
 
@@ -704,21 +705,21 @@ type LayoutEntry = {
 };
 
 function parseLayoutEntry(rawLine: string): LayoutEntry | null {
-  const withoutComment = rawLine.replace(/\s*#.*$/, '');
+  const withoutComment = withoutHashComment(rawLine, 'any space');
   const verticalPrefix = withoutComment.match(/^[ \t│|]*/)?.[0] ?? '';
   const indent = verticalPrefix.replace(/[│|]/g, '    ').length;
   const trimmed = withoutComment.trim();
   if (!trimmed) return null;
 
-  const connectorMatch = /^(?:[│|]\s*)*(?:[├└][-─\s]+|[|+`][-─]+\s*)(.+)$/.exec(trimmed);
-  const entry = (connectorMatch ? connectorMatch[1] : trimmed)?.trim() ?? '';
+  const afterConnector = layoutConnectorEntry(trimmed);
+  const entry = (afterConnector ?? trimmed).trim();
   if (!entry) return null;
-  if (!connectorMatch && /\s/.test(entry)) return null;
+  if (afterConnector === undefined && /\s/.test(entry)) return null;
 
   return {
     entry,
     indent,
-    hasConnector: Boolean(connectorMatch),
+    hasConnector: afterConnector !== undefined,
   };
 }
 
@@ -974,7 +975,7 @@ export function collectRefs(
   const nonPathLines = new Map<number, boolean>();
   while ((m = btDirRe.exec(content)) !== null) {
     const ref = m[1] ?? '';
-    const last = ref.replace(/\/+$/, '').split('/').pop() ?? '';
+    const last = withoutTrailing(ref, '/').split('/').pop() ?? '';
     if (!ref.endsWith('/') && path.extname(last) !== '') continue; // a file: BACKTICK_PATH_RE's job
     // Slash-shaped names that are not paths: git branches, HTTP routes, URLs.
     const lineNo = lineForOffset(lineOffsets, m.index);
@@ -2293,7 +2294,7 @@ export function detectDeadReferences(
       // and a link to `./src/api/` are one finding.
       const normalized = ref.toLowerCase().replace(/\\/g, '/');
       const normRef = kind === 'rootedPath' || kind === 'linkPath'
-        ? normalized.replace(/^\.\//, '').replace(/\/+$/, '')
+        ? withoutTrailing(normalized.replace(/^\.\//, ''), '/')
         : normalized;
       const evidenceLine = `Reference: ${evidence}`;
 
@@ -2352,7 +2353,7 @@ export function detectDeadReferences(
     const pathLike = kind === 'rootedPath' || kind === 'linkPath';
     const isDir = pathLike && stripFragment(displayRef).endsWith('/');
     const noun = isDir ? 'directory' : pathLike ? 'path' : 'file';
-    const name = path.basename(stripFragment(displayRef).replace(/\/+$/, ''));
+    const name = path.basename(withoutTrailing(stripFragment(displayRef), '/'));
 
     // #398: what git history says happened to the exact path. Files only: git
     // records files, and a directory reference has no one path to look up.

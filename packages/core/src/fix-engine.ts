@@ -9,6 +9,7 @@ import { gitignoreLineMatchesTarget } from './security-pack.js';
 import { MIRRORED_FILES_TAG } from './duplicates.js';
 import { MIRROR_CANONICAL_BASENAME, consolidateWithImport, importRecipeTarget } from './mirror-import.js';
 import { applyLineEditsToText } from './line-edits.js';
+import { isCursorMdRulePath } from './linear-readers.js';
 
 export interface FileChange {
   filePath: string; // Absolute path
@@ -131,8 +132,6 @@ async function pathExists(filePath: string): Promise<boolean> {
 
 /** The frontmatter the loader detector prepends to a rule it moves into .cursor/rules. */
 const MDC_FRONTMATTER = /^---\ndescription: [^\n]*\nalwaysApply: true\n---\n\n$/;
-/** A `.md` file (not a README) somewhere under a `.cursor/rules` directory, as `isCursorMdRule` matches it. */
-const CURSOR_MD_RULE = /^(?:[^/]+\/)*\.cursor\/rules\/(?:[^/]+\/)*[^/]+\.[mM][dD]$/;
 const isReadme = (p: string) => path.posix.basename(p).toLowerCase() === 'readme.md';
 
 /** A repository-relative POSIX path with no empty, `.` or `..` segment and no backslash. */
@@ -154,7 +153,8 @@ export function isKnownFileMigration(m: FileMigration): boolean {
   const cursorPrepend = m.prepend === undefined || MDC_FRONTMATTER.test(m.prepend);
   if (m.from === '.junie/guidelines.md') return m.to === '.junie/AGENTS.md' && m.prepend === undefined;
   if (m.from === '.cursorrules') return m.to === CURSORRULES_MIGRATION_TARGET && cursorPrepend;
-  if (CURSOR_MD_RULE.test(m.from) && !isReadme(m.from)) return m.to === m.from.replace(/\.md$/i, '.mdc') && cursorPrepend;
+  // A `.md` file (not a README) somewhere under a `.cursor/rules` directory, as `isCursorMdRule` matches it.
+  if (isCursorMdRulePath(m.from) && !isReadme(m.from)) return m.to === m.from.replace(/\.md$/i, '.mdc') && cursorPrepend;
   return false;
 }
 

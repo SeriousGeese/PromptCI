@@ -26,6 +26,7 @@ import { placedPackageManagerHits } from './package-manager-hits.js';
 import type { CiRun, CommonTask } from './ci-alignment.js';
 import { PACKAGE_MANAGER_BUILTINS_TABLE } from './data-tables.js';
 import { sentenceRoles } from './sentence-roles.js';
+import { cdTarget, proseRunCommands, withoutTrailing } from './linear-readers.js';
 
 /**
  * Command Validity Detector
@@ -559,9 +560,9 @@ export function extractCommands(content: string): ExtractedCommand[] {
       // so a standalone `cd` must not bleed into later lines.
       let lineCwd: string | null = '.';
       for (const seg of splitOnAmpersand(trimmed)) {
-        const cdMatch = /^cd\s+(.+)$/.exec(seg);
-        if (cdMatch) {
-          lineCwd = resolveCwd(lineCwd, cdMatch[1]!.trim());
+        const cdTo = cdTarget(seg);
+        if (cdTo !== undefined) {
+          lineCwd = resolveCwd(lineCwd, cdTo.trim());
         }
         commands.push({ text: seg, line: block.contentStartLine + j, cwd: lineCwd, fenced: true });
       }
@@ -583,9 +584,9 @@ export function extractCommands(content: string): ExtractedCommand[] {
       let lineCwd: string | null = '.';
       // Split on && inside backticks
       for (const seg of splitOnAmpersand(inner)) {
-        const cdMatch = /^cd\s+(.+)$/.exec(seg);
-        if (cdMatch) {
-          lineCwd = resolveCwd(lineCwd, cdMatch[1]!.trim());
+        const cdTo = cdTarget(seg);
+        if (cdTo !== undefined) {
+          lineCwd = resolveCwd(lineCwd, cdTo.trim());
         }
         if (isPotentialCommand(seg)) {
           commands.push({ text: seg, line: i + 1, cwd: lineCwd });
@@ -594,11 +595,9 @@ export function extractCommands(content: string): ExtractedCommand[] {
     }
 
     // Prose "run pnpm test" / "run npm run build" patterns
-    for (const m of line.matchAll(
-      /\brun\s+(pnpm|npm|yarn|bun|node|tsx|ts-node|bash|python|dotnet|docker)\s+(.+?)(?=[.!?](?:\s|$)|[,;!]|$)/gi,
-    )) {
-      const args = (m[2] ?? '').trim().replace(/[.!?]+$/, '');
-      const fullCmd = `${m[1]} ${args}`.trim();
+    for (const run of proseRunCommands(line)) {
+      const args = withoutTrailing(run.args.trim(), '.!?');
+      const fullCmd = `${run.tool} ${args}`.trim();
       commands.push({ text: fullCmd, line: i + 1 });
     }
   }

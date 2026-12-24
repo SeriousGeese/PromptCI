@@ -21,6 +21,7 @@ import type { InstructionFile } from './types.js';
 import { fileIdPath } from './finding-id.js';
 import { importingToolFor, liveLines } from './mirror-import.js';
 import { ruleActivation } from './rule-activation.js';
+import { withoutCodeSpans } from './linear-readers.js';
 
 /** Basenames of the reference docs besides README.md (the scanner's default patterns). */
 const REFERENCE_DOC_BASENAMES: ReadonlySet<string> = new Set([
@@ -61,7 +62,7 @@ export function inlineImports(fileRel: string, content: string): string[] {
   const out: string[] = [];
   lines.forEach((line, i) => {
     if (!live[i] || !line.includes('@')) return;
-    const text = line.replace(/(`+)(?:(?!\1)[\s\S])*?\1/g, ' ');
+    const text = withoutCodeSpans(line, ' ');
     for (const m of text.matchAll(INLINE_IMPORT_RE)) {
       const raw = m[1]!.replace(/\\ /g, ' ').replace(/[.,;:)]+$/, '').replace(/\\/g, '/').replace(/^(?:\.\/)+/, '');
       if (raw === '' || raw.startsWith('~') || raw.startsWith('/')) continue;

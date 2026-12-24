@@ -4,6 +4,7 @@ import type { CommandContext, LineStructure, StepDirective } from './command-con
 import { repoMapOf, packageRootOf } from './repo-map.js';
 import { isAbsoluteAnywhere } from './repo-tree.js';
 import type { RepoTree } from './repo-tree.js';
+import { cdTarget } from './linear-readers.js';
 
 /**
  * The directory-context reader (#411): where the text around a line of an
@@ -125,10 +126,10 @@ export function earlierCd(s: LineStructure, line: number): { any: boolean; dir: 
     const text = (s.lines[at.before - 1] ?? '').trim().replace(/^\$\s*/, '');
     if (!text || text.startsWith('#')) continue;
     for (const segment of splitOnAmpersand(text)) {
-      const change = /^(?:cd|pushd)\s+(.+)$/.exec(segment);
-      if (change) {
+      const change = cdTarget(segment, true);
+      if (change !== undefined) {
         at.any = true;
-        at.dir = resolveCwd(at.dir, change[1]!.trim());
+        at.dir = resolveCwd(at.dir, change.trim());
       } else if (/^(?:cd|pushd|popd)$/.test(segment) || segment.startsWith('popd ')) {
         at.any = true;
         at.dir = null;

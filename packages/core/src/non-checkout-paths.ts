@@ -107,6 +107,7 @@
 
 import { sentenceRoles } from './sentence-roles.js';
 import type { Block } from './sentences.js';
+import { withoutHashComment, withoutTrailing } from './linear-readers.js';
 
 export type NotInCheckoutReason =
   | 'output'
@@ -375,13 +376,12 @@ const MAX_RECORDED = 2000;
 
 /** A reference as both detectors write it, reduced to one form: no `@`, `./`, `:line` or trailing `/`. */
 function norm(ref: string): string {
-  return ref
+  const plain = ref
     .trim()
     .replace(/^@/, '')
     .replace(/^\.\//, '')
-    .replace(/:\d+(?::\d+)?$/, '')
-    .replace(/#.*$/, '')
-    .replace(/\/+$/, '');
+    .replace(/:\d+(?::\d+)?$/, '');
+  return withoutTrailing(withoutHashComment(plain, 'nothing'), '/');
 }
 
 function firstSegment(ref: string): string | undefined {
@@ -921,7 +921,7 @@ function variableRootedTails(content: string): Map<string, string[]> {
   const out = new Map<string, string[]>();
   let count = 0;
   for (const m of content.matchAll(VARIABLE_ROOT_RE)) {
-    const rest = norm(m[2]!.replace(/[.,;:)]+$/, ''));
+    const rest = norm(withoutTrailing(m[2]!, '.,;:)'));
     if (rest === '') continue;
     const names = out.get(rest) ?? [];
     names.push(squash(m[1]!));
@@ -942,7 +942,7 @@ function homeTwinLines(content: string): Map<string, number[]> {
       line++;
       scanned = i + 1;
     }
-    const rest = m[1]!.replace(/\\/g, '/').replace(/\/+$/, '');
+    const rest = withoutTrailing(m[1]!.replace(/\\/g, '/'), '/');
     const base = rest.slice(rest.lastIndexOf('/') + 1);
     if (base === '') continue;
     const lines = out.get(base) ?? [];
