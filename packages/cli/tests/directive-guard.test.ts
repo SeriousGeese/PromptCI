@@ -115,6 +115,39 @@ describe('promptci fix', () => {
     expect(process.exitCode).toBe(1);
   });
 
+  it('in a repository that names more than 1,000 documents, refuses a fix to an instruction file with the cause, and still applies the others', async () => {
+    await fs.mkdir(path.join(tmpDir, 'docs'));
+    const links: string[] = [];
+    for (let i = 0; i < 1001; i++) {
+      await fs.writeFile(path.join(tmpDir, 'docs', `d${i}.md`), `# Document ${i}\n\n- Never skip check ${i}.\n`);
+      links.push(`- [Document ${i}](docs/d${i}.md)`);
+    }
+    const agents = `${RULES}\n## Documents\n\n${links.join('\n')}\n`;
+    await write('AGENTS.md', agents);
+
+    // The fix to `.gitignore` touches no file that can hold a directive: it is applied.
+    await runFix({ scanPath: tmpDir, interactive: false });
+    expect(await read('.gitignore')).toContain('**/.promptci/*');
+    expect(logs.join('\n')).not.toContain('could not be checked');
+    expect(process.exitCode).toBeUndefined();
+
+    // An edit to AGENTS.md cannot be checked whole, so it is refused, and the message says why.
+    logs = [];
+    faultyRecipe = async (repoRoot) => {
+      const filePath = path.join(repoRoot, 'AGENTS.md');
+      const originalContent = await fs.readFile(filePath, 'utf-8');
+      return [{ filePath, originalContent, newContent: originalContent.replace('`pnpm test`', '`pnpm run test`') }];
+    };
+    await write('.gitignore', 'node_modules/\n');
+    await runFix({ scanPath: tmpDir, interactive: false });
+    expect(await read('AGENTS.md')).toBe(agents);
+    const out = logs.join('\n');
+    expect(out).toContain('This change could not be checked for lost directives, because the comparison is incomplete:');
+    expect(out).toContain('  - Base: More than 1000 documents are named by the instruction files; the rest were not read.');
+    expect(out).toContain('Refused: nothing was written for this change.');
+    expect(process.exitCode).toBe(1);
+  }, 60_000);
+
   it('says in a dry run that a real run would refuse, without failing', async () => {
     faultyRecipe = dropsARule;
     await runFix({ scanPath: tmpDir, interactive: false, dryRun: true });
