@@ -88,7 +88,14 @@ describe('effective context: what each agent receives', () => {
     const json = JSON.parse(generateJsonReport(report));
     expect(json.effectiveContext.agents.length).toBe(report.effectiveContext!.agents.length);
     const none = await scan({ repoPath: repo({ 'README.md': '# Demo\n\nA demo project.\n', 'package.json': '{"name":"x"}' }) });
-    expect(none.effectiveContext).toEqual({ loaderTableRevision: LOADER_TABLE_REVISION, fallback: true, agents: [] });
+    // #625: the view names its estimator and factor version, with or without agents.
+    expect(none.effectiveContext).toEqual({
+      loaderTableRevision: LOADER_TABLE_REVISION,
+      tokenEstimator: 'chars/4',
+      tokenFactorVersion: '0',
+      fallback: true,
+      agents: [],
+    });
   });
 
   it("marks roughly where Codex's 32 KiB limit cuts a file, and lists the AGENTS.md files it never reaches", async () => {

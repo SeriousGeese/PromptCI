@@ -11,12 +11,13 @@ import type { WorkspaceManifest } from './workspace-manifests.js';
 import { readMakefile } from './makefile.js';
 import type { MakefileFacts } from './makefile.js';
 import { isOnDemandFileType, isSeparatelyAuditedFileType } from './types.js';
-import { AGENT_LABELS, agentLoadedFiles, alwaysLoadedFiles, buildLoadModel, largestContext } from './load-model.js';
+import { AGENT_LABELS, agentLoadedFiles, alwaysLoadedFiles, buildLoadModel } from './load-model.js';
 import type { LoadExtras } from './load-model.js';
 import { inlineImports } from './reference-docs.js';
 import { fileIdPath } from './finding-id.js';
 import { ruleActivation } from './rule-activation.js';
 import type { LoadModel } from './load-model.js';
+import { calibrateTokens, headlineContext, tokenEstimatorInfo } from './token-calibration.js';
 import { splitReferenceDocs } from './reference-docs.js';
 import { realPathWithinRoot } from './path-containment.js';
 import { RepoTree } from './repo-tree.js';
@@ -529,16 +530,17 @@ export function buildMetrics(
   onDemandFiles: InstructionFile[],
   model: LoadModel,
 ): ScanMetrics {
-  const largest = largestContext(model);
+  // #625: the headline is one agent's context, so its figures carry that agent's factor.
+  const largest = headlineContext(model);
   // Imported files the scan did not discover are loaded every turn too (#272).
   const contextFiles = [...(largest?.files ?? []), ...(largest?.external ?? [])];
   const metrics: ScanMetrics = {
-    estimatedInstructionTokens: largest?.tokens ?? 0,
+    estimatedInstructionTokens: calibrateTokens(largest?.tokens ?? 0, largest?.agent),
     instructionFileCount: contextFiles.length,
     largestInstructionFiles: [...contextFiles]
       .sort((a, b) => b.estimatedTokens - a.estimatedTokens)
       .slice(0, 5)
-      .map((file) => ({ path: file.path, estimatedTokens: file.estimatedTokens })),
+      .map((file) => ({ path: file.path, estimatedTokens: calibrateTokens(file.estimatedTokens, largest?.agent) })),
   };
   if (largest?.agent) {
     metrics.largestContextAgent = AGENT_LABELS[largest.agent];
@@ -552,10 +554,11 @@ export function buildMetrics(
         agent: AGENT_LABELS[agent],
         ...(own.cwd !== '' ? { cwd: own.cwd } : {}),
         fileCount: own.files.length + (own.external?.length ?? 0),
-        estimatedTokens: own.tokens,
+        estimatedTokens: calibrateTokens(own.tokens, agent),
       };
     });
   }
+  metrics.tokenEstimator = tokenEstimatorInfo(model.fallback ? [] : model.agents);
   const onDemand = [...onDemandFiles, ...files.filter((file) => isOnDemandFileType(file.fileType))];
   if (onDemand.length > 0) {
     metrics.onDemandFileCount = onDemand.length;

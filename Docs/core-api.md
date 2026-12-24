@@ -188,6 +188,20 @@ The API-equivalent cost of each agent's always-loaded context (#349). `scan` set
 | `isPriceableModel` | value | Whether the snapshot or the configured rates price a model. |
 | `resolvePricedModel` | value | Resolves a snapshot model id, or `undefined`. |
 
+### Token estimates
+
+How a report's token figures are estimated (#625): characters ÷ 4, times a per-agent factor from a
+versioned table. `scan` and `analyzeContext` set it as `ScanMetrics.tokenEstimator`. See
+[token-estimates.md](token-estimates.md).
+
+| Export | Kind | What it is |
+| --- | --- | --- |
+| `TokenEstimatorInfo` | type | `ScanMetrics.tokenEstimator`: the estimator, the factor version, each detected agent's factor and an accuracy note. |
+| `AgentTokenFactorInfo` | type | One agent's factor in `TokenEstimatorInfo`. |
+| `TOKEN_ESTIMATOR` | value | The estimator's name, `chars/4`. |
+| `TOKEN_FACTOR_VERSION` | value | The version of the bundled factor table; `"0"` means no factor has been fitted. |
+| `describeTokenEstimator` | value | A `TokenEstimatorInfo` in one line, as the scan summary prints it. |
+
 ### Paths and files
 
 | Export | Kind | What it is |
@@ -628,6 +642,10 @@ internally. The module column names the source file in `packages/core/src/`.
 | `formatFileFindingSuppression` | value | `suppression.ts` |
 | `parseSuppressions` | value | `suppression.ts` |
 | `resolveSuppressions` | value | `suppression.ts` |
+| `AGENT_TOKEN_FACTORS` | value | `token-calibration.ts` |
+| `FittedTokenFactor` | type | `token-calibration.ts` |
+| `agentTokenFactor` | value | `token-calibration.ts` |
+| `calibrateTokens` | value | `token-calibration.ts` |
 | `ADDRESSABLE_CATEGORIES` | value | `token-estimates.ts` |
 | `annotateIssueTokens` | value | `token-estimates.ts` |
 | `computeAddressableTokens` | value | `token-estimates.ts` |

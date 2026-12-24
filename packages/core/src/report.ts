@@ -14,6 +14,8 @@ import { deferralNotes, formatDaysLeft, isSecurityCheck } from './check-override
 import { ignoreNotes } from './suppression.js';
 import { RULE_REGISTRY } from './rule-registry.js';
 import type { AgentCostEstimate, CostEstimate } from './model-pricing.js';
+import { PER_REQUEST_NOTE } from './token-calibration.js';
+import type { TokenEstimatorInfo } from './token-calibration.js';
 
 export type WriteReportOptions = {
   /** Override path for the markdown report (default: <repoPath>/.promptci/latest.md) */
@@ -223,15 +225,20 @@ const MODEL_SOURCE_LABEL: Record<AgentCostEstimate['modelSource'], string> = {
  * #349: the "Estimated cost" section. API-equivalent list or configured prices
  * for each agent's always-loaded context; informational only.
  */
-function renderCostSection(cost: CostEstimate): string[] {
+function renderCostSection(cost: CostEstimate, estimator?: TokenEstimatorInfo): string[] {
   const lines: string[] = [];
+  // #625: with a fitted factor the token counts are no longer plain characters ÷ 4.
+  const scaled = (estimator?.factors ?? []).some((f) => f.fitted);
+  const counted = scaled
+    ? `tokens are counted as characters ÷ 4 times a per-agent factor (factor version ${estimator!.factorVersion})`
+    : 'tokens are counted as characters ÷ 4';
   const monthly = cost.sessionsPerMonth !== undefined;
   lines.push('## Estimated cost (API-equivalent)');
   lines.push('');
   lines.push(
     'API-equivalent cost: what the always-loaded instruction context would cost at per-token API prices, ' +
       'each time an agent sends it. Users on a flat-rate subscription pay no per-token cost. ' +
-      'All figures are estimates: tokens are counted as characters ÷ 4, and every figure is rounded to 2 significant figures. ' +
+      `All figures are estimates: ${counted}, and every figure is rounded to 2 significant figures. ` +
       'This is informational and never fails a build.',
   );
   lines.push('');
@@ -277,7 +284,7 @@ function renderCostSection(cost: CostEstimate): string[] {
         continue;
       }
       let text =
-        `**Addressable savings:** the flagged sections of ${c.agent}'s context (~${fmt(roundSig2(a.estimatedTokens))} tokens) ` +
+        `**Addressable savings:** the flagged sections of ${c.agent}'s context (~${fmt(roundSig2(a.estimatedTokens))} instruction tokens per request) ` +
         `come to ${fmtUsd(a.perSession.uncached)} per session uncached, ${fmtUsd(a.perSession.cacheRead)} with cache reads`;
       if (a.perMonth) text += `, or ${fmtUsd(a.perMonth.uncached)} / ${fmtUsd(a.perMonth.cacheRead)} a month`;
       lines.push(`${text}.`);
@@ -534,7 +541,7 @@ export function generateMarkdownReport(report: ScanReport): string {
     const agent = report.metrics.largestContextAgent;
     const where = report.metrics.largestContextCwd ? ` in ${report.metrics.largestContextCwd}/` : '';
     header.push(
-      `**Estimated instruction tokens:** ${fmt(report.metrics.estimatedInstructionTokens)} ` +
+      `**Estimated instruction tokens per request:** ${fmt(report.metrics.estimatedInstructionTokens)} ` +
         (agent ? `(always-loaded by ${agent}${where}, the largest per-agent context)` : '(always-loaded)'),
     );
     const others = (report.metrics.agentContexts ?? []).filter((c) => c.agent !== agent || c.cwd !== report.metrics?.largestContextCwd);
@@ -549,6 +556,11 @@ export function generateMarkdownReport(report: ScanReport): string {
         `**In flagged sections:** up to ${fmt(report.metrics.estimatedAddressableTokens)} tokens ` +
           (agent ? `(of ${agent}'s context, overlaps counted once)` : '(always-loaded, overlaps counted once)'),
       );
+    }
+    // #625: the estimator, its factor version and how far to trust the figures above.
+    if (report.metrics.tokenEstimator) {
+      const estimator = report.metrics.tokenEstimator;
+      header.push(`**Token estimate:** estimator \`${estimator.name}\`, factor version \`${estimator.factorVersion}\`. ${estimator.accuracy} ${PER_REQUEST_NOTE}`);
     }
     if (report.metrics.estimatedReferenceDocTokens) {
       header.push(
@@ -617,7 +629,7 @@ export function generateMarkdownReport(report: ScanReport): string {
   }
   lines.push('');
 
-  if (report.estimatedCost) lines.push(...renderCostSection(report.estimatedCost));
+  if (report.estimatedCost) lines.push(...renderCostSection(report.estimatedCost, report.metrics?.tokenEstimator));
 
   // Top fixes
   if (topFixes.length > 0) {

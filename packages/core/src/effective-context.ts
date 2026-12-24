@@ -26,6 +26,7 @@ import { AGENT_IDS, AGENT_LABELS, codexCutOff, isLinkedName, textSource } from '
 import type { AgentContext, AgentId, LoadModel } from './load-model.js';
 import { CODEX_PROJECT_DOC_MAX_BYTES, LOADER_TABLE_REVISION } from './loader-table.js';
 import { parseFrontmatter } from './ai-config.js';
+import { TOKEN_ESTIMATOR, TOKEN_FACTOR_VERSION, calibrateTokens } from './token-calibration.js';
 
 export type EffectiveFile = {
   /** Repo-relative POSIX path. */
@@ -62,7 +63,10 @@ export type EffectiveWorkingDirectory = {
 export type EffectiveAgentContext = {
   agent: AgentId;
   label: string;
-  /** The largest working directory's per-turn tokens: what one turn costs at most. */
+  /**
+   * The largest working directory's `estimatedTokens`: the instruction tokens this
+   * agent sends with each request, at most.
+   */
   tokensPerTurn: number;
   contexts: EffectiveWorkingDirectory[];
   /** Scanned files of this agent's kind it will not load anywhere. */
@@ -72,6 +76,17 @@ export type EffectiveAgentContext = {
 export type EffectiveContext = {
   /** The loader-table revision this view was computed with (see LOADER_TABLE_REVISION). */
   loaderTableRevision: string;
+  /**
+   * #625: the estimator behind every token figure in this view: characters ÷ 4.
+   * Optional only because views built before it existed do not carry it.
+   */
+  tokenEstimator?: typeof TOKEN_ESTIMATOR;
+  /**
+   * #625: the version of the per-agent factor table each agent's figures in this
+   * view are scaled with; `"0"` means no factor has been fitted. Optional like
+   * `tokenEstimator`.
+   */
+  tokenFactorVersion?: string;
   /** True when no agent's own instruction file was scanned: `agents` is then empty. */
   fallback: boolean;
   agents: EffectiveAgentContext[];
@@ -185,11 +200,14 @@ function ignoredFiles(agent: AgentId, model: LoadModel, contexts: AgentContext[]
 
 /** What each agent receives, per working directory. */
 export function buildEffectiveContext(model: LoadModel): EffectiveContext {
-  if (model.fallback) return { loaderTableRevision: LOADER_TABLE_REVISION, fallback: true, agents: [] };
+  const estimator = { tokenEstimator: TOKEN_ESTIMATOR, tokenFactorVersion: TOKEN_FACTOR_VERSION };
+  if (model.fallback) return { loaderTableRevision: LOADER_TABLE_REVISION, ...estimator, fallback: true, agents: [] };
   const agents: EffectiveAgentContext[] = [];
   for (const agent of AGENT_IDS.filter((a) => model.agents.includes(a))) {
     const contexts = model.contexts.filter((c) => c.agent === agent);
     const dropped = surfaceDropped(agent, model);
+    // #625: every figure here is this agent's, so each carries its factor.
+    const scaled = (tokens: number) => calibrateTokens(tokens, agent);
     const views: EffectiveWorkingDirectory[] = contexts.map((ctx) => {
       const cut = ctx.agent === 'codex' && ctx.chain ? codexCutOff(ctx.chain) : undefined;
       const kept = ctx.files.filter((f) => !dropped.has(f));
@@ -201,14 +219,14 @@ export function buildEffectiveContext(model: LoadModel): EffectiveContext {
             ? {
                 path: rel(f),
                 // Only the part Codex reads, as the context's own total counts it.
-                estimatedTokens: Math.round(Math.floor((f.charCount * cut.bytesRead) / Math.max(Buffer.byteLength(f.content, 'utf8'), 1)) / 4),
+                estimatedTokens: scaled(Math.round(Math.floor((f.charCount * cut.bytesRead) / Math.max(Buffer.byteLength(f.content, 'utf8'), 1)) / 4)),
                 cutOffNearLine: cut.line,
               }
-            : { path: rel(f), estimatedTokens: f.estimatedTokens },
+            : { path: rel(f), estimatedTokens: scaled(f.estimatedTokens) },
         ),
         ...(ctx.external && ctx.external.length > 0 ? { importedFiles: ctx.external.map(rel) } : {}),
-        ...(ctx.listingChars ? { listingTokens: Math.round(ctx.listingChars / 4) } : {}),
-        estimatedTokens: Math.max(0, ctx.tokens - droppedTokens),
+        ...(ctx.listingChars ? { listingTokens: scaled(Math.round(ctx.listingChars / 4)) } : {}),
+        estimatedTokens: scaled(Math.max(0, ctx.tokens - droppedTokens)),
       };
     });
     agents.push({
@@ -219,7 +237,7 @@ export function buildEffectiveContext(model: LoadModel): EffectiveContext {
       ignored: ignoredFiles(agent, model, contexts, dropped),
     });
   }
-  return { loaderTableRevision: LOADER_TABLE_REVISION, fallback: false, agents };
+  return { loaderTableRevision: LOADER_TABLE_REVISION, ...estimator, fallback: false, agents };
 }
 
 // ── Findings ────────────────────────────────────────────────────────────────
