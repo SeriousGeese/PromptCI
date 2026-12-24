@@ -23,6 +23,11 @@ describe('classifyLine: rule sentences', () => {
     ['No emojis in commit messages.', 'must_not'],
     ['Agents must not tag contributors.', 'must_not'],
     ['Agents should never force-push.', 'must_not'],
+    ['No force pushes to main.', 'must_not'],
+    ['No new dependencies without approval.', 'must_not'],
+    ['No tests should be skipped.', 'must_not'],
+    ['Note: Run the tests first.', 'must'],
+    ['Important: Never commit secrets.', 'must_not'],
     ['    - Never push to main', 'must_not'],
     ['Avoid default exports.', 'should_not'],
     ['You should not mock the database.', 'should_not'],
@@ -49,6 +54,19 @@ describe('classifyLine: rule sentences', () => {
   });
 
   it.each([
+    // A report that there is nothing, not a prohibition.
+    'No findings.',
+    'No tests yet.',
+    'No issues found.',
+    'No errors were found.',
+    'No known issues.',
+    'No changes needed.',
+    // A line of a status record: what follows the label says what is going on.
+    'Active Task: Fix the login bug',
+    'Status: Fix the build',
+    'Next: run the migration',
+    'TODO: add tests',
+    '- **Status:** Fix the flaky test',
     'The module never checks membership.',
     'This repo is a pnpm workspace with two packages.',
     'Adapters are loaded once at start-up, so a change to one needs a restart.',
@@ -152,6 +170,14 @@ describe('classifyLine: commands', () => {
 });
 
 describe('extractDirectives', () => {
+  it('reads no rule in a status record, whatever mood its values are in', () => {
+    const record = '# Notes\n\n## Status\n\nCurrent Branch: feat/caching\nActive Task: implement cache checks\n\nHealth Score: 87\nFiles scanned: 12\nRun: do it again tomorrow\n\nNo findings.\n';
+    expect(extractDirectives('AGENTS.md', record)).toEqual([]);
+    // A label that introduces a rule is not a status label.
+    const mixed = '# Notes\n\nStatus: green\n\nNote: Never edit the generated files.\n';
+    expect(extractDirectives('AGENTS.md', mixed).map((d) => `${d.line} ${d.kind}`)).toEqual(['5 must_not']);
+  });
+
   it('records the sentence, its line, its heading and the tokens it names', () => {
     const md = [
       '# Project',

@@ -1,0 +1,145 @@
+/**
+ * The directive inventory of a directory on disk, and the check that a set of proposed file
+ * changes keeps every directive (#623). `promptci diff` reads two trees with the first;
+ * `promptci fix` and `promptci context optimize --write` run the second on their own output before
+ * they write it.
+ */
+
+import * as path from 'node:path';
+import type { InstructionFile, ScanInput } from './types.js';
+import type { FileChange } from './fix-engine.js';
+import { buildRepoContext } from './repo-context.js';
+import { MAX_FILE_SIZE, deriveFileType, isBinaryText, parseSections, withContent } from './scanner.js';
+import { selectScanPaths } from './discovery.js';
+import { fileIdPath } from './finding-id.js';
+import type { Directive } from './directives.js';
+import { buildDirectiveInventory, diffDirectiveInventories } from './directive-inventory.js';
+import type { DirectiveChange, DirectiveDiff, DirectiveInventory, InventoryDirective } from './directive-inventory.js';
+
+/** Files an instruction file may point at for more rules: the pointer extensions of the inventory. */
+const DOCUMENT = /\.(?:md|mdc|markdown|txt)$/i;
+
+type Source = Pick<ScanInput, 'repoPath' | 'projectType' | 'include' | 'exclude'>;
+
+/** The directive inventory of the directory `input.repoPath`, read with the scan's own discovery. */
+export async function readDirectiveInventory(input: Source): Promise<DirectiveInventory> {
+  return (await inventories(input, undefined)).before;
+}
+
+/**
+ * Compare the directory as it is with the directory as `changes` would leave it. Nothing is
+ * written: the changed text is laid over the files read from disk.
+ */
+export async function diffDirectivesForChanges(input: Source, changes: readonly FileChange[]): Promise<DirectiveDiff> {
+  const { before, after } = await inventories(input, changes);
+  return diffDirectiveInventories(before, after!);
+}
+
+/**
+ * The directives that `changes` would lose: reachable by an agent now, by no text that reads like
+ * them after.
+ *
+ * A command that the changes replace where it stands is not counted: the same file and heading
+ * hold as many commands as before, and the one in its position is new. That is a correction a fix
+ * makes on purpose (`pip install -r requirements.txt` to `poetry install`), not a rule that left
+ * the agent's reach. `promptci diff` does report it as lost, because there the edit is not known
+ * to be a correction.
+ */
+export async function directivesLostByChanges(input: Source, changes: readonly FileChange[]): Promise<DirectiveChange[]> {
+  // A change to no file that can hold a directive (`.gitignore`, a manifest) loses none.
+  const root = path.resolve(input.repoPath);
+  const rels = changes.map((c) => path.relative(root, path.resolve(c.filePath)).replace(/\\/g, '/'));
+  const picked = selectScanPaths(rels);
+  const scanned = new Set([...picked.instructionFiles, ...picked.skillFiles, ...picked.aiConfigFiles]);
+  if (!rels.some((rel) => scanned.has(rel) || DOCUMENT.test(rel))) return [];
+  const { before, after } = await inventories(input, changes);
+  const diff = diffDirectiveInventories(before, after!);
+  const added = new Set(diff.added.map((a) => `${a.file}\n${a.line}`));
+  const commandsAt = (inventory: DirectiveInventory, file: string, heading: string | null): InventoryDirective[] =>
+    inventory.directives.filter((d) => d.kind === 'command' && d.file === file && d.heading === heading);
+  return diff.directives.filter((d) => {
+    if (d.status !== 'lost') return false;
+    if (d.before.kind !== 'command') return true;
+    const was = commandsAt(before, d.before.file, d.before.heading);
+    const now = commandsAt(after!, d.before.file, d.before.heading);
+    const replacement = now[was.findIndex((c) => c.line === d.before.line)];
+    return !(was.length === now.length && replacement !== undefined && added.has(`${replacement.file}\n${replacement.line}`));
+  });
+}
+
+
+async function inventories(
+  input: Source,
+  changes: readonly FileChange[] | undefined,
+): Promise<{ before: DirectiveInventory; after?: DirectiveInventory }> {
+  // History is for the dead-reference checks; an inventory reads only the files' text.
+  const context = await buildRepoContext({ ...input, gitHistory: false });
+  const root = context.repoRoot;
+  const scanned = [...context.files, ...context.onDemandFiles];
+  const aliases = context.aliasFiles ?? [];
+  const external = [...(context.loadExtras?.external ?? [])];
+  const listed = context.loadExtras?.listed;
+  const fromDisk = (rel: string): string | undefined => {
+    // Through the scan's tree: inside the root only, and a link reads as the file it links to.
+    const read = context.tree?.readText(rel, { maxBytes: MAX_FILE_SIZE });
+    return read?.state === 'found' && !isBinaryText(read.content) ? read.content : undefined;
+  };
+  // Most files are the same before and after an edit: each is parsed once.
+  const cache = new Map<string, Directive[]>();
+  const before = buildDirectiveInventory({ files: scanned, aliases, extras: { external, ...(listed ? { listed } : {}) }, read: fromDisk, cache });
+  if (!changes) return { before };
+
+  const relOf = (abs: string): string => path.relative(root, path.resolve(abs)).replace(/\\/g, '/');
+  const byRel = new Map<string, FileChange>();
+  for (const change of changes) byRel.set(relOf(change.filePath), change);
+  const held = new Set<string>();
+  /** `list` with each changed file's new text, and without the deleted ones. `realOf` names the file an entry's text lives in. */
+  const laidOver = (list: readonly InstructionFile[], realOf: (f: InstructionFile) => string): InstructionFile[] => {
+    const out: InstructionFile[] = [];
+    for (const f of list) {
+      held.add(fileIdPath(f));
+      const change = byRel.get(fileIdPath(f)) ?? byRel.get(realOf(f));
+      if (!change) out.push(f);
+      else if (!change.delete) out.push(withContent(f, change.newContent));
+    }
+    return out;
+  };
+  const files = laidOver(scanned, (f) => fileIdPath(f));
+  const afterAliases = laidOver(aliases, (f) => f.aliasOf ?? fileIdPath(f));
+  const afterExternal = laidOver(external, (f) => fileIdPath(f));
+
+  // A file the changes create: an instruction file if the scan would read it under that name,
+  // otherwise a document that an instruction file may point at.
+  const documents = new Map<string, string | undefined>();
+  for (const [rel, change] of byRel) {
+    if (held.has(rel) || rel.startsWith('..')) continue;
+    if (change.delete) {
+      documents.set(rel, undefined);
+      continue;
+    }
+    const picked = selectScanPaths([rel], { ...(input.include ? { include: input.include } : {}), ...(input.exclude ? { exclude: input.exclude } : {}) });
+    if (picked.instructionFiles.includes(rel)) {
+      const abs = path.resolve(root, rel);
+      files.push({
+        path: abs,
+        relativePath: rel,
+        fileType: deriveFileType(rel),
+        content: change.newContent,
+        sections: parseSections(change.newContent, abs, rel),
+        lineCount: change.newContent.split('\n').length,
+        charCount: change.newContent.length,
+        estimatedTokens: Math.round(change.newContent.length / 4),
+      });
+    } else {
+      documents.set(rel, change.newContent);
+    }
+  }
+  const after = buildDirectiveInventory({
+    files,
+    aliases: afterAliases,
+    extras: { external: afterExternal, ...(listed ? { listed } : {}) },
+    read: (rel) => (documents.has(rel) ? documents.get(rel) : fromDisk(rel)),
+    cache,
+  });
+  return { before, after };
+}

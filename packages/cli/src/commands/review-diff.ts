@@ -61,7 +61,7 @@ export type ReviewDiffOptions = {
  * this command from `--base`, and the previous implementation interpolated
  * them into `execSync` strings.
  */
-function git(args: string[], cwd: string): string {
+export function git(args: string[], cwd: string): string {
   return execFileSync('git', args, {
     cwd,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -81,7 +81,7 @@ function git(args: string[], cwd: string): string {
  * findings, which inflated "resolved" and suppressed real "new" — feeding
  * --fail-on-regression, the GitHub Action's headline gate.
  */
-function addWorktree(repoRoot: string, commit: string, dir: string): void {
+export function addWorktree(repoRoot: string, commit: string, dir: string): void {
   git(['worktree', 'add', '--detach', dir, commit], repoRoot);
 }
 
@@ -90,7 +90,7 @@ function addWorktree(repoRoot: string, commit: string, dir: string): void {
  * `git clone --depth`). Both flavours are reported: `--depth` writes
  * .git/shallow, and a partial clone advertises a promisor filter.
  */
-function isShallowClone(repoRoot: string): boolean {
+export function isShallowClone(repoRoot: string): boolean {
   try {
     return git(['rev-parse', '--is-shallow-repository'], repoRoot) === 'true';
   } catch {
@@ -98,7 +98,7 @@ function isShallowClone(repoRoot: string): boolean {
   }
 }
 
-function removeWorktree(repoRoot: string, dir: string): void {
+export function removeWorktree(repoRoot: string, dir: string): void {
   try {
     git(['worktree', 'remove', '--force', dir], repoRoot);
   } catch {

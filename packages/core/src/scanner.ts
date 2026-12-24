@@ -442,7 +442,7 @@ export function foldTextSymlinks(files: InstructionFile[], aliases: InstructionF
 }
 
 /** `file` with `content` read in its place, every derived field rebuilt. */
-function withContent(file: InstructionFile, content: string): InstructionFile {
+export function withContent(file: InstructionFile, content: string): InstructionFile {
   return {
     ...file,
     content,

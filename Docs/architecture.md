@@ -219,6 +219,10 @@ TODO list, examples) yield none, and neither does a name with its description
 other headings follow it: the rules under "# Sample App" are still rules. Both functions are
 rule-based and deterministic, and read a line of any length in time proportional to its length.
 
+A status record ("Active Task: fix the login bug", or a paragraph of "Label: value" lines) and a
+report of nothing ("No findings.") are not directives, though the first is in the imperative mood
+and the second reads like a prohibition.
+
 `context optimize` reads the same list (#622). `packages/core/src/section-split.ts` splits a
 section that is large or volatile into the blocks that stay and the blocks that move: a paragraph,
 list item, code fence or table row stays when a directive starts in it, with the context it needs
@@ -227,3 +231,32 @@ what stays is the author's text in its original order. The same module writes th
 replaces the moved text, from what moved and from the kinds of the directives that stayed. What a
 block gives context to is kept as one range of the blocks after it, so the split takes time and
 memory in proportion to the file, whatever its shape.
+
+## Directive inventory and diff
+
+`packages/core/src/directive-inventory.ts` (#623) answers whether an edit to the instruction files
+kept their rules.
+
+- **Inventory.** `buildDirectiveInventory` lists the directives of every scanned file and of the
+  documents those files point at, each with one reach per agent, taken from the load model
+  (`load-model.ts`): `always` (in the context of a session started at the repository root),
+  `on_demand` (a subdirectory's file, a scoped rule, a skill, command, prompt or subagent, or a
+  document named by a file the agent reaches, up to four pointers deep, with the line that names
+  it and the number of pointers) or `not_loaded`. A directive past the size Codex reads of an `AGENTS.md` is not loaded for
+  Codex. A sentence that only sends the reader to a document its line names is left out.
+- **Comparison.** `diffDirectiveInventories(base, head)` gives every base directive some agent
+  could reach through at most two pointers one status: `lost`, `weakened`, `moved` or `unchanged`.
+  The head side is searched to the full depth, so a directive that an edit pushes one or two
+  documents further down a chain of pointers is not reported as lost. A directive is matched by its
+  text: the same normalized text, or a rewording that shares most of its words (endings, modals and
+  negations aside), with a lower bar when both name the same command, path or flag, and a lower one
+  again for an edit where the directive stands. Polarity must agree. Each match carries its reason.
+- **On disk.** `packages/core/src/directive-check.ts` reads a directory's inventory with the scan's
+  own discovery (`readDirectiveInventory`) and lays proposed `FileChange`s over the files without
+  writing them (`diffDirectivesForChanges`, `directivesLostByChanges`).
+
+`promptci diff` compares a base revision or directory with the working directory.
+`promptci fix` and `promptci context optimize --write` run `directivesLostByChanges` on their own
+output and refuse an edit that loses a directive. It is all rule-based: the same two trees always
+give the same result. Statuses, matching rules and limits are in
+[cli-reference.md](cli-reference.md#diff-which-rules-an-edit-lost-moved-or-weakened).

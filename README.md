@@ -175,6 +175,18 @@ Or run the CLI directly:
 npx @promptci/cli review-diff --base origin/main --fail-on-regression --fail-on high
 ```
 
+### Check that an edit kept your rules
+
+When an agent, or you, rewrites the instruction files, `promptci diff` says which rules and
+commands the edit lost, moved out of the always-loaded files, or weakened, for each agent:
+
+```bash
+npx @promptci/cli diff --base origin/main --fail-on lost
+```
+
+It exits 1 when a rule that an agent could reach is gone for that agent, so it can gate CI or an
+agent's edit loop. See the [CLI reference](Docs/cli-reference.md#diff-which-rules-an-edit-lost-moved-or-weakened).
+
 ### What a failing pull request looks like
 
 Each finding the pull request introduces is marked on its file and line. In the log:

@@ -91,6 +91,24 @@ export { isWithinRoot, resolveWithinRoot, realPathWithinRoot, resolveReadableWit
 // `../src/...` directly.
 export { normalizeKnownPath } from './known-paths.js';
 export type { KnownPaths } from './known-paths.js';
+// #623: the directives (rules and commands) of instruction files, who can reach each, and what an edit did to them.
+export { classifyLine, extractDirectives, directiveStrength } from './directives.js';
+export type { Directive, DirectiveKind } from './directives.js';
+export { buildDirectiveInventory, diffDirectiveInventories, agentLabel, DIRECTIVE_FAIL_LEVELS } from './directive-inventory.js';
+export type {
+  AgentReach,
+  DirectiveChange,
+  DirectiveDiff,
+  DirectiveFailLevel,
+  DirectiveInventory,
+  DirectiveMatch,
+  DirectivePlace,
+  DirectiveReach,
+  DirectiveStatus,
+  InventoryDirective,
+  InventoryInput,
+} from './directive-inventory.js';
+export { readDirectiveInventory, diffDirectivesForChanges, directivesLostByChanges } from './directive-check.js';
 export { optimizeContext } from './context-optimizer.js';
 export type {
   OptimizeOptions,

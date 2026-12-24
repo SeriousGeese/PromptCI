@@ -168,6 +168,39 @@ The finding type and the types its fields and the report use.
 | `TargetModel` | type | A target model name for budget presets. |
 | `resolveTargetModel` | value | Resolves a target model name, or `undefined`. |
 
+### Directives
+
+What the instruction files ask of an agent, which agent can reach each rule, and what an edit did
+to them (#623). `promptci diff` and the check that `promptci fix` and
+`promptci context optimize --write` run on their own output are built on these. Matching is a
+heuristic, so the statuses of a given pair of trees can change in a minor release.
+
+| Export | Kind | What it is |
+| --- | --- | --- |
+| `extractDirectives` | value | Lists the directives of one Markdown file: rule sentences and the commands under command-like headings. |
+| `classifyLine` | value | The directive kind of one line, or `null`. |
+| `Directive` | type | One directive: kind, text, normalized text, line, file, nearest heading and the commands, paths and flags it names. |
+| `DirectiveKind` | type | `must`, `must_not`, `should`, `should_not`, `command` or `sequence`. |
+| `directiveStrength` | value | `strong` or `soft`: whether a directive is stated firmly or as a preference. |
+| `buildDirectiveInventory` | value | Lists the directives of the given files and of the documents they point at, with each agent's reach. |
+| `InventoryInput` | type | What `buildDirectiveInventory` takes. |
+| `readDirectiveInventory` | value | Reads a directory with the scan's own discovery and returns its `DirectiveInventory`. |
+| `DirectiveInventory` | type | The agents judged, every directive with its reach, the files read, and what was left unread. |
+| `InventoryDirective` | type | A `Directive` with its strength and one `AgentReach` per agent. |
+| `AgentReach` | type | How one agent comes to a directive: the reach, the reason in words, and the line that points at the file. |
+| `DirectiveReach` | type | `always`, `on_demand` or `not_loaded`. |
+| `diffDirectiveInventories` | value | Compares a base inventory with a head inventory and gives every base directive a status. |
+| `DirectiveDiff` | type | Result of `diffDirectiveInventories`: the changes, the head directives that are new, and a summary. |
+| `DirectiveChange` | type | One base directive: its status, its place before and after, the match and its reason, and each agent's reach on both sides. |
+| `DirectivePlace` | type | Where a directive stands on one side: file, line, heading, kind, strength, text and reach. |
+| `DirectiveMatch` | type | Why a head directive was read as the base directive: same text, reworded or the same command. |
+| `DirectiveStatus` | type | `unchanged`, `moved`, `weakened` or `lost`. |
+| `DirectiveFailLevel` | type | A status a caller can fail on: `moved`, `weakened` or `lost`. |
+| `DIRECTIVE_FAIL_LEVELS` | value | The fail levels, least severe first: failing on one fails on every later one. |
+| `diffDirectivesForChanges` | value | Compares a directory as it is with the directory as a list of `FileChange`s would leave it. Writes nothing. |
+| `directivesLostByChanges` | value | The directives a list of `FileChange`s would lose. A command replaced where it stands is not counted. |
+| `agentLabel` | value | An agent id of an inventory as people write it ("Claude Code"). |
+
 ### Estimated cost
 
 The API-equivalent cost of each agent's always-loaded context (#349). `scan` sets it as

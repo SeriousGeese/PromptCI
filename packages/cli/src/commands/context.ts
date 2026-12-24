@@ -1,10 +1,11 @@
 import * as path from 'node:path';
 import type { Readable } from 'node:stream';
-import { analyzeContext, describeTokenEstimator, scanFiles, optimizeContext } from '@promptci/core';
+import { analyzeContext, describeTokenEstimator, scanFiles, optimizeContext, directivesLostByChanges } from '@promptci/core';
 import type { ContextAnalysis, OptimizedFileSize, OptimizedSection, PromptCiIssue } from '@promptci/core';
 import { loadConfig } from '../config.js';
 import { requireDirectoryOrExit } from '../lib/directory.js';
 import { applyChangesInteractively, NonInteractiveError, type ApplyUnit } from '../lib/interactive-apply.js';
+import { directiveLossLines } from '../lib/directive-guard.js';
 
 export type ContextAnalyzeOptions = {
   scanPath?: string;
@@ -148,6 +149,18 @@ export async function runContextOptimize(options: ContextOptimizeOptions): Promi
     return;
   }
 
+  // #623: the changes are checked together, since a section and the document it moves into are
+  // separate changes. A result that would take a directive out of an agent's reach is not written.
+  const lost = await directivesLostByChanges(
+    { repoPath: resolvedPath, projectType: config.projectType, include: config.include, exclude: config.exclude },
+    changes,
+  );
+  if (lost.length > 0 && apply) {
+    for (const line of directiveLossLines(lost)) console.error(line);
+    console.error('Refused: nothing was written.');
+    process.exit(1);
+  }
+
   if (apply) {
     print(`\nApplying caching optimization changes (${changes.length} change(s)):`);
   } else {
@@ -177,7 +190,11 @@ export async function runContextOptimize(options: ContextOptimizeOptions): Promi
     throw err;
   }
 
-  if (!apply) {
+  if (!apply && lost.length > 0) {
+    print('');
+    for (const line of directiveLossLines(lost)) print(line);
+    print('\nPreview only — no changes were made. --write would refuse these changes.');
+  } else if (!apply) {
     print('\nPreview only — no changes were made. Re-run with --write to apply them.');
   } else if (appliedCount > 0) {
     print('\nOptimization complete.');

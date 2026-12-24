@@ -61,12 +61,20 @@ export type InteractiveApplyOptions = {
   input?: Readable;
   /** Output sink. Defaults to console.log. */
   log?: (msg?: string) => void;
+  /**
+   * #623: asked about every unit's changes before they are shown. Lines returned (why the unit
+   * must not be written) refuse the unit: they are printed and nothing of it is written, in a
+   * dry run too, where they show what a real run would refuse.
+   */
+  refuse?: (changes: FileChange[]) => Promise<string[] | undefined>;
 };
 
 export type InteractiveApplyResult = {
   appliedCount: number;
   /** Units skipped because an earlier unit rewrote a file they target (see `skipIfModified`). */
   staleSkippedCount: number;
+  /** Units the `refuse` check turned down. */
+  refusedCount: number;
 };
 
 /**
@@ -142,6 +150,7 @@ export async function applyChangesInteractively(
 
   let appliedCount = 0;
   let staleSkippedCount = 0;
+  let refusedCount = 0;
   let answerIndex = 0;
   const written = new Set<string>();
 
@@ -171,6 +180,15 @@ export async function applyChangesInteractively(
       for (const line of header) log(line);
       if (header.length > 0) log(SUBRULE);
       for (const change of changes) showDiffPreview(change, options.repoRoot, log);
+
+      const refusal = await options.refuse?.(changes);
+      if (refusal && refusal.length > 0) {
+        log('');
+        for (const line of refusal) log(line);
+        log(options.dryRun ? '[Dry run] A real run would refuse this change.' : 'Refused: nothing was written for this change.');
+        refusedCount++;
+        continue;
+      }
 
       if (options.dryRun) {
         log('\n[Dry run] No changes written.');
@@ -256,7 +274,7 @@ export async function applyChangesInteractively(
     rl?.close();
   }
 
-  return { appliedCount, staleSkippedCount };
+  return { appliedCount, staleSkippedCount, refusedCount };
 }
 
 /**
