@@ -56,6 +56,16 @@ export { analyzeContext } from './context-analysis.js';
 export type { ContextAnalysis } from './context-analysis.js';
 export { scan } from './scan.js';
 export { ADDRESSABLE_CATEGORIES, estimateTokens, annotateIssueTokens, computeAddressableTokens } from './token-estimates.js';
+// #625: per-agent token factors, their version, and the estimator a report states.
+export {
+  TOKEN_ESTIMATOR,
+  TOKEN_FACTOR_VERSION,
+  AGENT_TOKEN_FACTORS,
+  agentTokenFactor,
+  calibrateTokens,
+  describeTokenEstimator,
+} from './token-calibration.js';
+export type { FittedTokenFactor, TokenEstimatorInfo, AgentTokenFactorInfo } from './token-calibration.js';
 export { computeFingerprint, earlierFingerprints, measurementFingerprint, lineStableFingerprints, createBaseline, filterNewIssues, assertValidBaseline, legacyFingerprint } from './baseline.js';
 export { applyFixRecipe, resolveSafePath, isRepairable, isOptInRecipe, isScriptRenameRecipe, isOptInMigration, isKnownFileMigration, requiresOptIn, planMirrorImport } from './fix-engine.js';
 export type { MirrorImportPlan } from './fix-engine.js';

@@ -2,9 +2,11 @@ value ADDRESSABLE_CATEGORIES
 value AGENT_DEFAULT_MODELS
 value AGENT_IDS
 value AGENT_LABELS
+value AGENT_TOKEN_FACTORS
 value AGY_RULE_FILE_MAX_BYTES
 type AgentCostEstimate
 type AgentId
+type AgentTokenFactorInfo
 type AiConfigFiles
 value BUGBOT_RULE_MAX_CHARS
 type Baseline
@@ -53,6 +55,7 @@ type FileChange
 type FileMigration
 type FileType
 type FingerprintBasis
+type FittedTokenFactor
 type FixEdit
 type Frontmatter
 type FrontmatterValue
@@ -157,7 +160,10 @@ type SourceStance
 type SuppressionAnnotation
 type SuppressionOptions
 value TARGET_MODELS
+value TOKEN_ESTIMATOR
+value TOKEN_FACTOR_VERSION
 type TargetModel
+type TokenEstimatorInfo
 type TopFix
 value UNDATED_SECURITY_IGNORE_CUTOVER
 value UNSCORED_TAG
@@ -167,6 +173,7 @@ type WorkflowCommand
 type WorkflowFacts
 type WorkflowSource
 type WriteReportOptions
+value agentTokenFactor
 value analyzeContext
 value annotateIssueTokens
 value applyCheckOverrides
@@ -178,6 +185,7 @@ value budgetForTargetModel
 value buildEffectiveContext
 value buildRepoContext
 value buildValidationIssues
+value calibrateTokens
 value checkCommand
 value checkCommandIn
 value closestUniqueMatch
@@ -191,6 +199,7 @@ value dataTablesConfigSchema
 value daysSince
 value daysUntil
 value deferralNotes
+value describeTokenEstimator
 value detectActionPinning
 value detectAgentPermissions
 value detectAgentPractices

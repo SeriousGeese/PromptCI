@@ -1,6 +1,6 @@
 import * as path from 'node:path';
 import type { Readable } from 'node:stream';
-import { analyzeContext, scanFiles, optimizeContext } from '@promptci/core';
+import { analyzeContext, describeTokenEstimator, scanFiles, optimizeContext } from '@promptci/core';
 import type { ContextAnalysis, PromptCiIssue } from '@promptci/core';
 import { loadConfig } from '../config.js';
 import { requireDirectoryOrExit } from '../lib/directory.js';
@@ -28,12 +28,14 @@ function formatContextAnalysis(analysis: ContextAnalysis): string {
   lines.push(`Repo: ${analysis.repoPath}`);
   lines.push(`Instruction files: ${analysis.metrics.instructionFileCount}`);
   lines.push(
-    `Estimated instruction tokens: ${analysis.metrics.estimatedInstructionTokens}` +
+    `Estimated instruction tokens per request: ${analysis.metrics.estimatedInstructionTokens}` +
       (analysis.metrics.largestContextAgent ? ` (${analysis.metrics.largestContextAgent}, the largest per-agent context)` : ''),
   );
   for (const c of analysis.metrics.agentContexts ?? []) {
     lines.push(`  ${c.agent}${c.cwd ? ` (in ${c.cwd}/)` : ''}: ${c.estimatedTokens} tokens in ${c.fileCount} file(s)`);
   }
+  // #625: the estimator and its factor version, so the figures above can be judged.
+  if (analysis.metrics.tokenEstimator) lines.push(`Token estimate: ${describeTokenEstimator(analysis.metrics.tokenEstimator)}`);
   lines.push(`Package manager: ${analysis.packageJson.packageManagerName}`);
   if (analysis.packageJson.enginesNode) lines.push(`Node engine: ${analysis.packageJson.enginesNode}`);
   if (analysis.packageJson.scriptNames.length > 0) {

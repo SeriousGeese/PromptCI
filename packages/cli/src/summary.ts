@@ -1,6 +1,6 @@
 import * as nodePath from 'node:path';
 import { buildEstimateLink } from './estimate-link.js';
-import { deferralNotes, ignoreNotes } from '@promptci/core';
+import { deferralNotes, describeTokenEstimator, ignoreNotes } from '@promptci/core';
 import type { IssueSeverity, PromptCiIssue, ScanReport, TopFix, HistoryEntry } from '@promptci/core';
 
 export type SummaryOptions = {
@@ -121,8 +121,11 @@ export function formatSummary(report: ScanReport, options: SummaryOptions = {}):
     lines.push('');
     // #270: one agent's context, named; other tools' files are not added to it.
     const agent = report.metrics.largestContextAgent;
-    lines.push(`  Tokens loaded per agent turn: ${tokens}${agent ? ` (${agent}, the largest per-agent context)` : ''}`);
+    // #625: the measured quantity is the instruction tokens an agent sends with each request.
+    lines.push(`  Instruction tokens per request: ${tokens}${agent ? ` (${agent}, the largest per-agent context)` : ''}`);
     lines.push(`  In flagged sections: up to ${addressable}`);
+    const estimator = report.metrics.tokenEstimator;
+    if (estimator) lines.push(`  Token estimate: ${describeTokenEstimator(estimator)}`);
     lines.push(`  Estimate savings: ${buildEstimateLink(tokens, addressable)}`);
   }
 

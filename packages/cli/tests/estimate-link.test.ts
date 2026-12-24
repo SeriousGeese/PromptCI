@@ -42,7 +42,9 @@ describe('buildEstimateLink', () => {
 describe('formatSummary token lines', () => {
   it('prints both numbers and a link with nothing else in it', () => {
     const out = formatSummary(report());
-    expect(out).toContain('Tokens loaded per agent turn: 14200');
+    // #625: named for the quantity that can be measured.
+    expect(out).toContain('Instruction tokens per request: 14200');
+    expect(out).not.toContain('per agent turn');
     expect(out).toContain('In flagged sections: up to 6800');
     const link = out
       .split('\n')
@@ -57,6 +59,28 @@ describe('formatSummary token lines', () => {
     expect(link).not.toMatch(/secret-client-repo|someone|CLAUDE|\.md/);
   });
 
+  it('states the estimator and its factor version when the report carries them (#625)', () => {
+    const r = report();
+    // A hand-built report without the field prints no estimator line.
+    expect(formatSummary(r)).not.toContain('Token estimate:');
+    r.metrics!.tokenEstimator = { name: 'chars/4', factorVersion: '0', accuracy: 'note' };
+    expect(formatSummary(r)).toContain(
+      "  Token estimate: characters ÷ 4, factor version 0 (not fitted to measured token usage, so an agent's own count can differ noticeably)",
+    );
+    r.metrics!.tokenEstimator = {
+      name: 'chars/4',
+      factorVersion: 'test-1',
+      factors: [
+        { agent: 'Claude Code', factor: 1.5, fitted: true, ci95: { low: 1.4, high: 1.6 }, iqr: { low: 1.3, high: 1.7 }, samples: 30 },
+        { agent: 'Codex', factor: 1, fitted: false },
+      ],
+      accuracy: 'note',
+    };
+    expect(formatSummary(r)).toContain(
+      '  Token estimate: characters ÷ 4 times a per-agent factor, factor version test-1 (Claude Code ×1.5, fitted to measured token usage)',
+    );
+  });
+
   it('never prints addressable above the loaded total', () => {
     const r = report();
     r.metrics!.estimatedAddressableTokens = 99999;
@@ -68,7 +92,7 @@ describe('formatSummary token lines', () => {
     r.metrics!.instructionFileCount = 0;
     r.metrics!.estimatedInstructionTokens = 0;
     const out = formatSummary(r);
-    expect(out).not.toContain('Tokens loaded');
+    expect(out).not.toContain('Instruction tokens per request');
     expect(out).not.toContain('seriousgeese.dev');
   });
 
@@ -81,7 +105,7 @@ describe('formatSummary token lines', () => {
     const out = formatSummary(r);
     expect(out).toContain('Reference docs');
     expect(out).toContain('1234');
-    expect(out).not.toContain('Tokens loaded');
+    expect(out).not.toContain('Instruction tokens per request');
   });
 
   it('omits the block when the report has no metrics', () => {

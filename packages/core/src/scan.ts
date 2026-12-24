@@ -5,7 +5,7 @@
 
 import * as path from 'node:path';
 import { buildRepoContext, loadModelOf } from './repo-context.js';
-import { buildLoadModel, largestContext } from './load-model.js';
+import { buildLoadModel } from './load-model.js';
 import { buildEffectiveContext } from './effective-context.js';
 import type { RepoContext } from './repo-context.js';
 import { runDetectors } from './detectors.js';
@@ -15,6 +15,7 @@ import type { SuppressionAnnotation } from './suppression.js';
 import { computeHealthScore, selectTopFixes } from './health-score.js';
 import { filterNewIssues } from './baseline.js';
 import { annotateIssueTokens, computeAddressableTokens } from './token-estimates.js';
+import { calibrateTokens, headlineContext } from './token-calibration.js';
 import { SKILL_SUPPLY_CHAIN_TAG } from './skill-supply-chain.js';
 import { estimateCost } from './model-pricing.js';
 import {
@@ -39,7 +40,13 @@ function headlineFiles(context: RepoContext): InstructionFile[] {
   const model = loadModelOf(context) as ReturnType<typeof loadModelOf> | undefined;
   if (!model) return context.files.filter((file) => !(context.unloadedReferenceDocs ?? []).includes(file));
   // The fallback model has one context too, without commands, prompts or plans.
-  return [...(largestContext(model)?.files ?? [])];
+  return [...(headlineContext(model)?.files ?? [])];
+}
+
+/** The agent whose context the headline counts, when the load model names one. */
+function headlineAgent(context: RepoContext) {
+  const model = loadModelOf(context) as ReturnType<typeof loadModelOf> | undefined;
+  return model ? headlineContext(model)?.agent : undefined;
 }
 
 /** The effective-context view, or nothing for a hand-built context with no load model. */
@@ -170,7 +177,8 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
     // 32 KiB limit, while a flagged section is counted whole.
     estimatedAddressableTokens: Math.min(
       // Over every active finding, hidden hints included: a display option does not change a metric.
-      computeAddressableTokens(activeAll, headlineFiles(context), context.aliasFiles),
+      // #625: scaled by the headline agent's factor, like the headline it is a part of.
+      calibrateTokens(computeAddressableTokens(activeAll, headlineFiles(context), context.aliasFiles), headlineAgent(context)),
       context.metrics.estimatedInstructionTokens,
     ),
   };

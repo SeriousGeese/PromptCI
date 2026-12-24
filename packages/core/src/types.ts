@@ -1,6 +1,7 @@
 import type { EffectiveContext } from './effective-context.js';
 import type { CostEstimate, PricingInput } from './model-pricing.js';
 import type { AgentId } from './load-model.js';
+import type { TokenEstimatorInfo } from './token-calibration.js';
 import type { UserDataTables } from './data-table-extensions.js';
 
 /** Core data types for PromptCI */
@@ -521,6 +522,11 @@ export type ReportChecks = {
 };
 
 export type ScanMetrics = {
+  /**
+   * The instruction tokens one agent sends with each request: the size of the
+   * largest per-agent always-loaded context (see `largestContextAgent`), scaled
+   * by that agent's factor (`tokenEstimator`).
+   */
   estimatedInstructionTokens: number;
   instructionFileCount: number;
   largestInstructionFiles: Array<{
@@ -537,6 +543,18 @@ export type ScanMetrics = {
   largestContextCwd?: string;
   /** #270: each agent's largest always-loaded context. Absent when no agent's own file was scanned. */
   agentContexts?: Array<{ agent: string; cwd?: string; fileCount: number; estimatedTokens: number }>;
+  /**
+   * #625: how the token figures were estimated: the estimator, the version of the
+   * per-agent factor table, each detected agent's factor, and a plain-language
+   * accuracy note. The figures given for a named agent (`estimatedInstructionTokens`,
+   * `largestInstructionFiles`, `agentContexts`, `estimatedAddressableTokens`, and
+   * `effectiveContext` and `estimatedCost` on the report) are scaled by that
+   * agent's factor; the on-demand and reference-doc totals, and a file's or a
+   * finding's own `estimatedTokens`, are not. Set by every scan and by
+   * `context analyze`; optional only because reports built before it existed,
+   * and hand-built reports, do not carry it.
+   */
+  tokenEstimator?: TokenEstimatorInfo;
   // Load-on-demand skill, subagent, command and prompt bodies, reported separately
   // so they do not inflate the always-loaded instruction totals above. Omitted when zero.
   onDemandFileCount?: number;
@@ -551,6 +569,7 @@ export type ScanMetrics = {
    * tokens in the lines flagged by duplicate, context_bloat, stale_instruction,
    * conflict, vague_guidance and structure findings, in always-loaded files only,
    * overlapping ranges counted once. Never exceeds `estimatedInstructionTokens`.
+   * Scaled by the headline agent's factor, like that figure (`tokenEstimator`).
    * Whole-file findings (a location with no line range, such as total-size
    * bloat or a version conflict) contribute 0. For a duplicate or conflict with
    * several located sections the largest is excluded, since fixing keeps one

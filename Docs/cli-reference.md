@@ -1070,6 +1070,14 @@ just under the warning or high threshold can now cross it.
   matching.
 - A total that moves from warning to high is a new finding, as any escalation is.
 
+### How the tokens are counted
+
+The scan summary's "Instruction tokens per request" line, the report header and `report.json` give
+each agent's total in tokens: characters ÷ 4, times a per-agent factor from a versioned table. Each
+of them names the estimator and the factor version. The budgets above compare the plain
+characters ÷ 4 estimate. See [Token estimates](token-estimates.md) for what the figure counts and
+how accurate it is.
+
 ## Estimated cost and the `pricing` config key
 
 The scan report has an **Estimated cost (API-equivalent)** section, with the same figures under
@@ -1081,12 +1089,13 @@ same token figures as the report header:
   hits a warm cache. The load that first writes the cache costs the cache-write price instead; the
   report states that figure under the table, and `report.json` carries it as `cacheWrite`.
 - **Addressable savings:** the flagged sections of the headline agent's context
-  (`estimatedAddressableTokens`), priced the same two ways.
+  (`estimatedAddressableTokens`, in instruction tokens per request), priced the same two ways.
 - **Per month:** only when `pricing.sessionsPerMonth` or `--sessions-per-month` is set. It is the
   per-session figure times the number of sessions.
 
 It is the cost at per-token API prices. **Users on a flat-rate subscription pay no per-token cost.**
-Every figure is an estimate: tokens are counted as characters ÷ 4 (the scan's usual estimate), and
+Every figure is an estimate: tokens are counted as characters ÷ 4 (the scan's usual estimate; see
+[Token estimates](token-estimates.md) for its accuracy and the per-agent factors), and
 each figure is rounded to 2 significant figures and shown with `~`. The section is informational.
 It never fails a build, never changes the health score, and recommends no model. Prices are never
 looked up over the network, so the same input and the same PromptCI version give the same figures.

@@ -225,6 +225,69 @@
         "windsurf"
       ]
     },
+    "AgentTokenFactorInfo": {
+      "description": "One agent's line in TokenEstimatorInfo.",
+      "type": "object",
+      "properties": {
+        "agent": {
+          "description": "The agent's label (\"Claude Code\"), as in `ScanMetrics.agentContexts`.",
+          "type": "string"
+        },
+        "factor": {
+          "description": "What this agent's characters ÷ 4 estimates are multiplied by; 1 when `fitted` is false.",
+          "type": "number"
+        },
+        "fitted": {
+          "description": "True when the factor was fitted to measured usage.",
+          "type": "boolean"
+        },
+        "ci95": {
+          "description": "Fitted factors only: the 95% bootstrap interval of the factor.",
+          "type": "object",
+          "properties": {
+            "low": {
+              "type": "number"
+            },
+            "high": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "low",
+            "high"
+          ]
+        },
+        "iqr": {
+          "description": "Fitted factors only: the 25th and 75th percentile of measured ÷ estimated. With `groups`, across the repositories, of each repository's median; without, across the measurements.",
+          "type": "object",
+          "properties": {
+            "low": {
+              "type": "number"
+            },
+            "high": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "low",
+            "high"
+          ]
+        },
+        "samples": {
+          "description": "Fitted factors only: how many measurements the factor was fitted on.",
+          "type": "number"
+        },
+        "groups": {
+          "description": "Fitted factors only, when the measurements were grouped by repository: how many repositories they came from.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "agent",
+        "factor",
+        "fitted"
+      ]
+    },
     "CompactFileSummary": {
       "description": "Report.json intentionally omits InstructionFile's `content` and `sections` fields for each scanned file (they'd bloat the JSON with duplicated file content). The old JSON serializer built this compact shape ad hoc while still stamping `schemaVersion: '0.1'` (ScanReport's version), so any consumer that parsed report.json and typed it as `ScanReport` got `undefined` for `.filesScanned[i].content`/`.sections` despite TypeScript saying those fields are required strings/arrays. This type names the ACTUAL compact shape `generateJsonReport` produces, so consumers (the web dashboard, eval tooling) can import and use the type that matches what's really on disk, instead of the full in-memory `ScanReport`/`InstructionFile` types.",
       "type": "object",
@@ -344,7 +407,7 @@
           "type": "string"
         },
         "tokensPerTurn": {
-          "description": "The largest working directory's per-turn tokens: what one turn costs at most.",
+          "description": "The largest working directory's `estimatedTokens`: the instruction tokens this agent sends with each request, at most.",
           "type": "number"
         },
         "contexts": {
@@ -374,6 +437,14 @@
       "properties": {
         "loaderTableRevision": {
           "description": "The loader-table revision this view was computed with (see LOADER_TABLE_REVISION).",
+          "type": "string"
+        },
+        "tokenEstimator": {
+          "description": "The estimator behind every token figure in this view: characters ÷ 4. Optional only because views built before it existed do not carry it.",
+          "const": "chars/4"
+        },
+        "tokenFactorVersion": {
+          "description": "The version of the per-agent factor table each agent's figures in this view are scaled with; `\"0\"` means no factor has been fitted. Optional like `tokenEstimator`.",
           "type": "string"
         },
         "fallback": {
@@ -984,6 +1055,7 @@
       "type": "object",
       "properties": {
         "estimatedInstructionTokens": {
+          "description": "The instruction tokens one agent sends with each request: the size of the largest per-agent always-loaded context (see `largestContextAgent`), scaled by that agent's factor (`tokenEstimator`).",
           "type": "number"
         },
         "instructionFileCount": {
@@ -1040,6 +1112,10 @@
             ]
           }
         },
+        "tokenEstimator": {
+          "description": "How the token figures were estimated: the estimator, the version of the per-agent factor table, each detected agent's factor, and a plain-language accuracy note. The figures given for a named agent (`estimatedInstructionTokens`, `largestInstructionFiles`, `agentContexts`, `estimatedAddressableTokens`, and `effectiveContext` and `estimatedCost` on the report) are scaled by that agent's factor; the on-demand and reference-doc totals, and a file's or a finding's own `estimatedTokens`, are not. Set by every scan and by `context analyze`; optional only because reports built before it existed, and hand-built reports, do not carry it.",
+          "$ref": "#/$defs/TokenEstimatorInfo"
+        },
         "onDemandFileCount": {
           "type": "number"
         },
@@ -1053,7 +1129,7 @@
           "type": "number"
         },
         "estimatedAddressableTokens": {
-          "description": "Upper bound on tokens that removing or condensing flagged text could save: tokens in the lines flagged by duplicate, context_bloat, stale_instruction, conflict, vague_guidance and structure findings, in always-loaded files only, overlapping ranges counted once. Never exceeds `estimatedInstructionTokens`. Whole-file findings (a location with no line range, such as total-size bloat or a version conflict) contribute 0. For a duplicate or conflict with several located sections the largest is excluded, since fixing keeps one copy. Baselined findings count (the text is still there); suppressed findings do not. Set by `scan()`; absent from `context analyze`, which runs no detectors.",
+          "description": "Upper bound on tokens that removing or condensing flagged text could save: tokens in the lines flagged by duplicate, context_bloat, stale_instruction, conflict, vague_guidance and structure findings, in always-loaded files only, overlapping ranges counted once. Never exceeds `estimatedInstructionTokens`. Scaled by the headline agent's factor, like that figure (`tokenEstimator`). Whole-file findings (a location with no line range, such as total-size bloat or a version conflict) contribute 0. For a duplicate or conflict with several located sections the largest is excluded, since fixing keeps one copy. Baselined findings count (the text is still there); suppressed findings do not. Set by `scan()`; absent from `context analyze`, which runs no detectors.",
           "type": "number"
         }
       },
@@ -1115,6 +1191,36 @@
         "newIssueIds",
         "resolvedIssueIds",
         "streak"
+      ]
+    },
+    "TokenEstimatorInfo": {
+      "description": "How a report's token figures were estimated, and how far to trust them.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The base estimator: characters ÷ 4.",
+          "const": "chars/4"
+        },
+        "factorVersion": {
+          "description": "The version of the per-agent factor table; `\"0\"` means no factor has been fitted.",
+          "type": "string"
+        },
+        "factors": {
+          "description": "The factor of each agent with an instruction file of its own in the scan, in the order of `ScanMetrics.agentContexts`. Absent when there is none.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AgentTokenFactorInfo"
+          }
+        },
+        "accuracy": {
+          "description": "A plain-language note on how accurate the figures are.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "factorVersion",
+        "accuracy"
       ]
     },
     "TopFix": {

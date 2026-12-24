@@ -14,6 +14,30 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Token figures are named for what they count, and say how they were estimated (#625).** No
+  figure changes in this release.
+  - The scan summary's "Tokens loaded per agent turn" line is now "Instruction tokens per request",
+    and the Markdown report's "Estimated instruction tokens" header is "Estimated instruction
+    tokens per request". A script that reads either line needs the new wording; `report.json` keeps
+    its field names.
+  - Reports state the estimator: `metrics.tokenEstimator` in `report.json` (`name`,
+    `factorVersion`, `factors`, `accuracy`), `tokenEstimator` and `tokenFactorVersion` under
+    `effectiveContext`, a **Token estimate** line in the Markdown header, and a `Token estimate:`
+    line in the scan summary and in `context analyze`.
+  - PromptCI can now scale the characters ÷ 4 estimate by a fixed factor per agent, from a versioned
+    table. The table is version `0`, with no fitted factor, so every figure is still characters ÷ 4.
+    `scripts/fit-token-factors.mjs` fits the factors from measured token usage;
+    [Docs/token-estimates.md](Docs/token-estimates.md) says which figures a factor scales.
+  - The total-size finding ("Total instruction context may be too large" and "is very large") now
+    says that its token figure is characters ÷ 4 with no per-agent factor, and that it is about the
+    largest per-agent context by characters. The size checks compare characters, so a new factor
+    version changes no finding. The finding's id, fingerprint and thresholds are unchanged.
+  - New supported exports of `@promptci/core`: `TokenEstimatorInfo`, `AgentTokenFactorInfo`,
+    `TOKEN_ESTIMATOR`, `TOKEN_FACTOR_VERSION` and `describeTokenEstimator`. Also exported, as
+    internal names that may change in any release
+    ([Docs/core-api.md](Docs/core-api.md#internal-exports)): `AGENT_TOKEN_FACTORS`,
+    `agentTokenFactor`, `calibrateTokens` and `FittedTokenFactor`.
+
 ## 0.5.9
 
 Fewer wrong findings from the skill security checks and the version, package-manager and test-tool
