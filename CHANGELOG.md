@@ -66,6 +66,11 @@ into the GitHub release notes when you publish, then move them under that versio
   [Docs/core-api.md](Docs/core-api.md#directives): `extractDirectives`, `classifyLine`,
   `buildDirectiveInventory`, `readDirectiveInventory`, `diffDirectiveInventories`,
   `diffDirectivesForChanges`, `directivesLostByChanges` and their types.
+- **`review-diff --path` through a symbolic link compared the wrong base.** git names the real
+  directory, so a scan path that kept a link (`/home/me/app` where `/home` links to `/var/home`)
+  was not below the repository root by name, and the base side was read from outside the temporary
+  worktree. A regression could then pass as "no new issues". Both paths are now compared in their
+  real form.
 
 - **`context optimize` keeps your rules where the agent sees them (#622).** It used to move a whole
   section into a new file and leave "For details, see <file>". In our benchmark runs, agents then

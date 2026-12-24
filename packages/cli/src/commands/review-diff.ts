@@ -170,9 +170,14 @@ export async function runReviewDiff(options: ReviewDiffOptions): Promise<void> {
   // scans and the temporary worktrees.
 
   // 1. Verify git repository and locate its root
+  // git names real directories. A scan path that keeps a link ("/home" for "/var/home") is not
+  // below the repository root by name, so the base side would be looked for outside the
+  // temporary worktree: both paths are compared in their real form.
   let repoRoot: string;
+  let realPath: string;
   try {
-    repoRoot = path.resolve(git(['rev-parse', '--show-toplevel'], resolvedPath));
+    realPath = await fs.realpath(resolvedPath);
+    repoRoot = await fs.realpath(git(['rev-parse', '--show-toplevel'], realPath));
   } catch {
     console.error(`Error: Path "${resolvedPath}" is not inside a git repository, or git is not installed.`);
     process.exit(1);
@@ -195,7 +200,11 @@ export async function runReviewDiff(options: ReviewDiffOptions): Promise<void> {
 
   // Scanning a subdirectory must scan the matching subdirectory on the base
   // side, not the whole checkout.
-  const relFromRoot = path.relative(repoRoot, resolvedPath);
+  const relFromRoot = path.relative(repoRoot, realPath);
+  if (relFromRoot === '..' || relFromRoot.startsWith(`..${path.sep}`) || path.isAbsolute(relFromRoot)) {
+    console.error(`Error: Path "${resolvedPath}" is not below the root of its git repository, "${repoRoot}", so the same directory of the base cannot be found.`);
+    process.exit(1);
+  }
 
   // 2. Resolve the base ref to a concrete commit
   let baseCommit: string;
