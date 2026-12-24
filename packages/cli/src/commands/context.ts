@@ -218,11 +218,12 @@ export function formatOptimizePlan(
       continue;
     }
     const target = rel(section.targetPath!);
-    // A rule moves only with a volatile line it shares a paragraph, list item or code fence with.
+    // A rule moves only with a volatile line it shares a paragraph, list item or code fence with,
+    // or in a table row: the classifier reads a table cell as a label.
     const withVolatile =
       section.movedDirectives === 0
         ? ''
-        : ` ${count(section.movedDirectives, 'directive')} ${section.movedDirectives === 1 ? 'moves' : 'move'} with volatile text; the pointer says so.`;
+        : ` ${count(section.movedDirectives, 'rule')} ${section.movedDirectives === 1 ? 'moves' : 'move'} too, with volatile text or in a table row; the pointer says so.`;
     if (section.outcome === 'moved' && section.movedDirectives === 0) {
       out.push(`- ${where}: no directives found, all ${count(moving, 'line')} move to ${target}.`);
       continue;

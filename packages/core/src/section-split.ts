@@ -18,10 +18,16 @@
  * - A sub-heading (level 4 to 6) appears on each side that holds text under it.
  * - A block that holds a volatile line moves whole, a rule in it included: a status paragraph often
  *   reads as a rule ("Active task: implement the cache checks"), and it is what the move is for.
- *   The pointer then says that the file holds rules.
+ *   What is nested under a volatile list item moves with it. The pointer then says that the file
+ *   holds rules.
+ * - A pointer that an earlier run wrote stays, whatever it quotes.
  *
  * Every line that stays is the author's own text, unchanged and in its original order. Nothing here
  * rewrites a rule. Rule-based and deterministic: no model, no clock, no randomness.
+ *
+ * A file of any shape is read in time and memory that grow with its size: what a block gives
+ * context to is one range of the blocks after it, never a list of them, and no pattern here is
+ * run over a line in a way that can back off more than once per character.
  */
 
 import { scanFencedLines } from './markdown-fences.js';
@@ -48,6 +54,12 @@ export interface SectionSplitInput {
   directiveLines: ReadonlyMap<number, DirectiveKind>;
   /** True for a volatile line: its block leaves the file whatever else the block says. */
   mustMove?: (line: string) => boolean;
+  /**
+   * True for a table row that reads as a rule in one of its cells. The classifier reads a cell as a
+   * label, so such a row is no directive and moves with its table; it is counted in
+   * `movedDirectives`, so that the pointer says the file holds rules.
+   */
+  readsAsRule?: (line: string) => boolean;
 }
 
 /** What the moved half holds, for the pointer that describes it. */
@@ -75,7 +87,10 @@ export interface SectionSplit {
   keptDirectives: number;
   /** The kinds of those directives. */
   keptKinds: Set<DirectiveKind>;
-  /** How many directives start in the lines that move: rules that share a block with a volatile line. */
+  /**
+   * How many rules move: directives that share a block with a volatile line or are nested under
+   * one, and table rows that `readsAsRule` accepts.
+   */
   movedDirectives: number;
   moved: MovedSummary;
 }
@@ -102,26 +117,80 @@ interface Block {
   siblings: string;
   /** The block this lead-in introduces (it ends with a colon), or -1. */
   introduces: number;
-  /** The blocks whose side decides this block's side when it is not kept itself. */
-  dependents: number[];
+  /**
+   * The blocks after this one, up to and including index `under`, are the ones it gives context to:
+   * what is nested under an item, the text under a sub-heading, the rows of a table, what a lead-in
+   * introduces. Their side decides this block's side when it is not kept itself. This block's own
+   * index when there are none. One range, so that no shape of file makes the links grow faster
+   * than the file.
+   */
+  under: number;
   directive: boolean;
   forced: boolean;
   keep: boolean;
 }
 
-const SUB_HEADING = /^ {0,3}(#{4,6})\s+(.+?)\s*#*\s*$/;
+const SUB_HEADING_MARK = /^ {0,3}(#{4,6})[ \t]+/;
 const LIST_ITEM = /^(\s*)(?:([-*+])|\d{1,9}[.)])\s+\S/;
 const TABLE_LINE = /^\s*\|/;
-const TABLE_DELIMITER = /^\s*\|?\s*:?-{1,}:?\s*(?:\|\s*:?-{1,}:?\s*)*\|?\s*$/;
-/** A lead-in: its last line ends with a colon, whatever emphasis closes it ("**Run:**"). */
-const ENDS_WITH_COLON = /[:：]\s*(?:\*\*|__|\*|_)?\s*$/;
+const TABLE_DELIMITER_CELL = /^:?-+:?$/;
+const OLD_POINTER = /^For details, see \[[^\]]+\]\([^)]+\)\.$/;
+const POINTER_LINK = /^: \[[^\]]+\]\([^)]+\)$/;
+/** How each descriptive pointer goes on after its link. See {@link describePointer}. */
+const POINTER_TAILS = ['). Read it when ', '). It also holds rules '];
 
 /**
- * A pointer that `context optimize` wrote: the old bare form and the descriptive one. It stays with
- * its section, so that a second run does not move the pointer itself into another file.
+ * A sub-heading (level 4 to 6) and its text without closing hashes, or undefined. Read by hand: a
+ * pattern for "text, then optional hashes, then optional spaces" backs off without bound on a long
+ * line of spaces.
  */
-const POINTER_LINE =
-  /^(?:For details, see \[[^\]]+\]\([^)]+\)\.|[A-Z][^\n]*: \[[^\]]+\]\([^)]+\)\. (?:Read it when|It also holds rules) [^\n]*)$/;
+function subHeading(line: string): { level: number; text: string } | undefined {
+  const mark = SUB_HEADING_MARK.exec(line);
+  if (!mark) return undefined;
+  const rest = line.slice(mark[0].length).trim();
+  if (rest === '') return undefined;
+  let end = rest.length;
+  while (end > 0 && rest[end - 1] === '#') end--;
+  return { level: mark[1]!.length, text: rest.slice(0, end).trimEnd() };
+}
+
+/** The line under a table's header: cells of dashes, with optional colons for alignment. */
+function isTableDelimiter(line: string): boolean {
+  let row = line.trim();
+  if (row.startsWith('|')) row = row.slice(1);
+  if (row.endsWith('|')) row = row.slice(0, -1);
+  return row.split('|').every((cell) => TABLE_DELIMITER_CELL.test(cell.trim()));
+}
+
+/** A lead-in: the line ends with a colon, whatever emphasis closes it ("**Run:**"). */
+function endsWithColon(line: string): boolean {
+  let text = line.trimEnd();
+  for (const mark of ['**', '__', '*', '_']) {
+    if (text.endsWith(mark)) {
+      text = text.slice(0, -mark.length).trimEnd();
+      break;
+    }
+  }
+  return text.endsWith(':') || text.endsWith('：');
+}
+
+/**
+ * True for a pointer that `context optimize` wrote: the old bare form and the descriptive one. It
+ * stays with its section, so that a second run does not move the pointer itself into another file.
+ *
+ * A descriptive pointer is found from its end, where its form is fixed: the heading and the topics
+ * it quotes are the author's words, and may hold a colon, a bracket or "Read it when".
+ */
+export function isPointerLine(text: string): boolean {
+  const line = text.trim();
+  if (OLD_POINTER.test(line)) return true;
+  if (!/^[A-Z]/.test(line)) return false;
+  const tail = Math.max(...POINTER_TAILS.map((t) => line.lastIndexOf(t)));
+  if (tail < 0) return false;
+  const head = line.slice(0, tail + 1);
+  const link = head.lastIndexOf(': [');
+  return link >= 0 && POINTER_LINK.test(head.slice(link));
+}
 
 function indentOf(leading: string): number {
   let width = 0;
@@ -146,7 +215,7 @@ function newBlock(kind: BlockKind, start: number, blankBefore: boolean): Block {
     group: -1,
     siblings: '',
     introduces: -1,
-    dependents: [],
+    under: -1,
     directive: false,
     forced: false,
     keep: false,
@@ -214,11 +283,11 @@ function parseBlocks(lines: readonly string[]): Block[] {
       continue;
     }
 
-    const heading = SUB_HEADING.exec(line);
+    const heading = subHeading(line);
     if (heading) {
       endList();
       const block = newBlock('heading', i, blank);
-      block.level = heading[1]!.length;
+      block.level = heading.level;
       blocks.push(block);
       blank = false;
       i++;
@@ -250,7 +319,7 @@ function parseBlocks(lines: readonly string[]): Block[] {
       endList();
       let end = i;
       while (end < lines.length && !fences[end]?.inFence && TABLE_LINE.test(lines[end]!)) end++;
-      const hasHead = end - i >= 2 && TABLE_DELIMITER.test(lines[i + 1]!.replace(/\r$/, ''));
+      const hasHead = end - i >= 2 && isTableDelimiter(lines[i + 1]!);
       let at = i;
       let head: Block | undefined;
       if (hasHead) {
@@ -263,9 +332,9 @@ function parseBlocks(lines: readonly string[]): Block[] {
       for (; at < end; at++) {
         const block = newBlock('table-row', at, at === i ? blank : false);
         block.group = group;
-        head?.dependents.push(blocks.length);
         blocks.push(block);
       }
+      if (head) head.under = blocks.length - 1;
       group++;
       blank = false;
       i = end;
@@ -294,34 +363,58 @@ function continuesText(lines: readonly string[], fences: ReturnType<typeof scanF
   const line = lines[i]!.replace(/\r$/, '');
   if (isBlank(line)) return false;
   if (fences[i]?.inFence) return false;
-  return !SUB_HEADING.test(line) && !LIST_ITEM.test(line) && !TABLE_LINE.test(line);
+  return subHeading(line) === undefined && !LIST_ITEM.test(line) && !TABLE_LINE.test(line);
 }
 
-/** Fills in what each block gives context to: a sub-heading, a parent item, a lead-in. */
+/**
+ * Fills in what each block gives context to: a sub-heading, a parent item, a lead-in. A table's
+ * header has its rows from the parser.
+ */
 function link(blocks: Block[], lines: readonly string[]): void {
+  // The last block nested under each item. A nested block comes after its parent, so one pass from
+  // the end sees every block before the item it is under.
+  const last = blocks.map((_, b) => b);
+  for (let b = blocks.length - 1; b >= 0; b--) {
+    const parent = blocks[b]!.parent;
+    if (parent >= 0 && last[b]! > last[parent]!) last[parent] = last[b]!;
+  }
+
   for (let b = 0; b < blocks.length; b++) {
     const block = blocks[b]!;
+    if (block.kind !== 'table-head') block.under = b;
     if (block.kind === 'heading') {
-      for (let d = b + 1; d < blocks.length; d++) {
-        const below = blocks[d]!;
-        if (below.kind === 'heading' && below.level <= block.level) break;
-        block.dependents.push(d);
-      }
+      // Up to the next sub-heading of its level or above. With three levels, a block is passed
+      // over three times at most.
+      let d = b + 1;
+      while (d < blocks.length && !(blocks[d]!.kind === 'heading' && blocks[d]!.level <= block.level)) d++;
+      block.under = d - 1;
+      continue;
     }
-    if (block.parent >= 0) blocks[block.parent]!.dependents.push(b);
-
     if (block.kind !== 'paragraph' && block.kind !== 'item') continue;
+    block.under = last[b]!;
+
     const next = blocks[b + 1];
-    if (!next || !ENDS_WITH_COLON.test(lines[block.end]!.replace(/\r$/, ''))) continue;
+    if (!next || !endsWithColon(lines[block.end]!)) continue;
     if (next.kind === 'heading' || next.kind === 'paragraph') continue;
-    // An item's nested items are under it already. What it can introduce is what follows the list.
-    if (block.kind === 'item' && next.parent >= 0) continue;
+    // An item's nested items are under it already, and it does not introduce the items that follow
+    // it in its own list: what it can introduce is a fence or a table after the list.
+    if (block.kind === 'item' && next.group === block.group) continue;
+    // A paragraph introduces the list beside it, not one further out that happens to follow.
+    if (next.kind === 'item' && next.parent !== block.parent) continue;
+
     block.introduces = b + 1;
-    // The whole list or table when the next block starts one, else that block alone.
-    for (let d = b + 1; d < blocks.length; d++) {
-      if (d > b + 1 && (next.group < 0 || blocks[d]!.group !== next.group)) break;
-      block.dependents.push(d);
+    let end = b + 1;
+    if (next.kind === 'item') {
+      // The items of that list with what is nested under them. A list ends where its kind changes:
+      // a numbered list directly followed by bullets is two lists.
+      let d = b + 1;
+      while (d < blocks.length && blocks[d]!.kind === 'item' && blocks[d]!.siblings === next.siblings) d = last[d]! + 1;
+      end = d - 1;
+    } else if (next.kind !== 'fence') {
+      // The rows of the table.
+      while (end + 1 < blocks.length && blocks[end + 1]!.group === next.group) end++;
     }
+    block.under = end;
   }
 }
 
@@ -354,14 +447,22 @@ function decide(blocks: Block[]): void {
       if (block.kind === 'item' && block.ordered && keptLists.has(block.siblings)) keep(block);
       // A kept item keeps what is nested under it: the detail of a rule stays with the rule.
       if (block.parent >= 0 && blocks[block.parent]!.keep) keep(block);
-      // A kept lead-in keeps the list, fence or table it introduces.
-      if (block.introduces >= 0 && block.keep) for (const d of block.dependents) keep(blocks[d]!);
+    }
+    // A kept lead-in keeps the list, fence or table it introduces. Such ranges do not overlap,
+    // except where a list is nested in another, so this walk is linear too.
+    for (let b = 0; b < blocks.length; b++) {
+      const block = blocks[b]!;
+      if (block.introduces >= 0 && block.keep) for (let d = b + 1; d <= block.under; d++) keep(blocks[d]!);
     }
   }
 }
 
+/** The most of a heading or lead-in that is read for a topic. A topic is cut to 60 characters. */
+const MAX_TOPIC_SOURCE = 400;
+
 function topicOf(text: string): string {
   const plain = text
+    .slice(0, MAX_TOPIC_SOURCE)
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/(\*\*|__)/g, '')
     .replace(/[:：]\s*$/, '')
@@ -383,29 +484,41 @@ export function splitSection(input: SectionSplitInput): SectionSplit {
       if (directiveLines.has(startLine + i)) block.directive = true;
       if (input.mustMove?.(text)) block.forced = true;
     }
-    // A pointer from an earlier run stays, as a directive would.
-    if (block.kind === 'paragraph' && block.start === block.end && POINTER_LINE.test(lines[block.start]!.trim())) {
+    // A pointer from an earlier run stays, as a directive would, and whatever it quotes: under a
+    // heading such as "Current task: refactor the cache" the pointer is itself a volatile line.
+    if (block.kind === 'paragraph' && block.start === block.end && isPointerLine(lines[block.start]!)) {
       block.directive = true;
+      block.forced = false;
     }
+    // What is nested under a volatile item moves with it. Left behind, a nested rule would stand
+    // without its parent, and Markdown reads a line indented that far as code.
+    if (block.parent >= 0 && blocks[block.parent]!.forced) block.forced = true;
   }
 
   decide(blocks);
 
-  // Sides, last block first: a block that is not kept itself goes where the blocks under it go.
+  // Sides, last block first: a block that is not kept itself goes where the blocks under it go,
+  // and a kept block is also the context of what moves from under it. `stayFrom[b]` and
+  // `moveFrom[b]` count the blocks from `b` on that go to each side, so a range is one subtraction.
   const stays: boolean[] = new Array<boolean>(blocks.length).fill(false);
   const moves: boolean[] = new Array<boolean>(blocks.length).fill(false);
+  const stayFrom: number[] = new Array<number>(blocks.length + 1).fill(0);
+  const moveFrom: number[] = new Array<number>(blocks.length + 1).fill(0);
   for (let b = blocks.length - 1; b >= 0; b--) {
     const block = blocks[b]!;
-    if (block.keep) {
-      stays[b] = true;
-      continue;
-    }
+    const stayUnder = stayFrom[b + 1]! - stayFrom[block.under + 1]! > 0;
+    const moveUnder = moveFrom[b + 1]! - moveFrom[block.under + 1]! > 0;
     if (block.forced) {
       moves[b] = true;
-      continue;
+    } else if (block.keep) {
+      stays[b] = true;
+      moves[b] = moveUnder;
+    } else {
+      stays[b] = stayUnder;
+      moves[b] = !stayUnder || moveUnder;
     }
-    stays[b] = block.dependents.some((d) => stays[d]);
-    moves[b] = !stays[b] || block.dependents.some((d) => moves[d]);
+    stayFrom[b] = stayFrom[b + 1]! + (stays[b] ? 1 : 0);
+    moveFrom[b] = moveFrom[b + 1]! + (moves[b] ? 1 : 0);
   }
 
   const out: SplitLine[] = [];
@@ -444,13 +557,16 @@ export function splitSection(input: SectionSplitInput): SectionSplit {
       emit(move, b, lastMove);
       lastMove = b;
       const first = lines[block.start]!.replace(/\r$/, '');
-      if (block.kind === 'heading') moved.topics.push(topicOf(SUB_HEADING.exec(first)![2]!));
-      else if (fate === 'move') {
+      // A volatile sub-heading or lead-in is not named in the pointer: that would put the text the
+      // move is for back into the file.
+      if (block.kind === 'heading') {
+        if (!block.forced) moved.topics.push(topicOf(subHeading(first)!.text));
+      } else if (fate === 'move') {
         if (block.kind === 'fence') moved.code = true;
         else if (block.kind === 'table-row') moved.table = true;
         else if (block.kind !== 'table-head') {
           moved.prose = true;
-          const lead = BOLD_LEAD_IN.exec(first);
+          const lead = block.forced ? null : BOLD_LEAD_IN.exec(first);
           if (lead) moved.topics.push(topicOf(lead[1] ?? lead[2]!));
         }
       }
@@ -464,6 +580,8 @@ export function splitSection(input: SectionSplitInput): SectionSplit {
         keptDirectives++;
         keptKinds.add(kind);
       } else if (kind) {
+        movedDirectives++;
+      } else if (block.kind === 'table-row' && fate === 'move' && input.readsAsRule?.(text.replace(/\r$/, ''))) {
         movedDirectives++;
       }
       out.push({ line: startLine + i, text: text.replace(/\r$/, ''), fate, ...(kind ? { directive: kind } : {}) });
@@ -481,7 +599,7 @@ export interface PointerInput {
   link: string;
   /** The kinds of the directives that stayed in the section. Empty when the whole section moved. */
   keptKinds: ReadonlySet<DirectiveKind>;
-  /** How many directives moved with a volatile block. The pointer then says the file holds rules. */
+  /** How many rules moved, with a volatile block or in a table row. The pointer then says the file holds rules. */
   movedDirectives?: number;
   moved: MovedSummary;
 }
@@ -494,8 +612,8 @@ const MAX_TOPICS = 3;
  * Built from the heading, from what moved (background, examples, tables, and the sub-headings they
  * stood under), and from the section's directives: with commands kept, the file is where to look
  * when one fails; with rules kept, it holds their reasons; with nothing kept, it is the section.
- * When a rule had to move with volatile text, the pointer says so first: a reader who is not told
- * that a file holds a required step does not open it.
+ * When a rule had to move, with volatile text or in a table row, the pointer says so first: a reader
+ * who is not told that a file holds a required step does not open it.
  */
 export function describePointer(input: PointerInput): string {
   const parts: string[] = [];

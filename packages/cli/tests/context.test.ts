@@ -261,7 +261,7 @@ describe('runContextOptimize', () => {
       await runContextOptimize({ scanPath: tmpDir });
 
       expect(stdoutOutput).toContain(
-        '- AGENTS.md "Tasks" (lines 3-6): 1 line stays (1 directive), 1 line moves to Docs/tasks.md. 1 directive moves with volatile text; the pointer says so.',
+        '- AGENTS.md "Tasks" (lines 3-6): 1 line stays (1 directive), 1 line moves to Docs/tasks.md. 1 rule moves too, with volatile text or in a table row; the pointer says so.',
       );
       expect(stdoutOutput).toContain('    move 5 | - Never push this branch without a review (Current Branch: main).  [must_not]');
       expect(stdoutOutput).toContain('    stay 6 | - Always rebase first.  [must]');

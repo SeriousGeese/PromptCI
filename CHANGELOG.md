@@ -48,8 +48,9 @@ into the GitHub release notes when you publish, then move them under that versio
     above fails or you need an option that is not shown here.`
   - A large section is left alone when fewer than 500 characters would move once its directives
     stay. Files that are mostly rules therefore shrink less than before, or not at all.
-  - A paragraph, list item or code fence with a volatile line still moves whole. When a rule moves
-    with it, the pointer and the preview say so.
+  - A paragraph, list item or code fence with a volatile line still moves whole, with what is
+    nested under it. When a rule moves with it, or in a table row, the pointer and the preview say
+    so.
   - The preview lists each line of a split section as `stay`, `move` or `both`, and each rewritten
     file's size before and after.
   - `@promptci/core`: `OptimizeResult` gains `sections` and `sizes`, `OptimizeOptions` gains

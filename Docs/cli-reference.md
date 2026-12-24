@@ -227,9 +227,15 @@ Three cases to know:
 - **A section that is mostly rules is left in place.** A large section moves only when at least 500
   characters would leave the file once its directives stay.
 - **A paragraph, list item or code fence that holds a volatile line moves whole**, even if it also
-  holds a rule: a status paragraph often reads as one. The pointer then says "It also holds rules
-  that are not repeated here", and the preview marks the rule. Put the rule in a paragraph of its
-  own before you run `--write` if you want it to stay.
+  holds a rule: a status paragraph often reads as one. What is nested under a volatile list item
+  moves with it. The pointer then says "It also holds rules that are not repeated here", and the
+  preview marks the rule. Put the rule in a paragraph of its own before you run `--write` if you
+  want it to stay.
+- **A rule in a table cell moves with its table.** A table cell is read as a label, so only a row
+  that names a command stays. When a row that moves reads as a rule ("You must not run this in
+  CI"), the pointer says "It also holds rules that are not repeated here" and the preview counts
+  it. Write the rule as a sentence outside the table if you want it to stay.
+- **A pointer from an earlier run stays where it is**, so a second run changes nothing.
 
 Which sentences count as directives is decided by rules, not by a model, and the reading leans
 towards missing a rule over inventing one. Check the preview: a rule it did not recognise moves

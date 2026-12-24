@@ -224,4 +224,6 @@ section that is large or volatile into the blocks that stay and the blocks that 
 list item, code fence or table row stays when a directive starts in it, with the context it needs
 (a parent item, a sub-heading, a table header, the line that introduces it). Nothing is rewritten:
 what stays is the author's text in its original order. The same module writes the pointer that
-replaces the moved text, from what moved and from the kinds of the directives that stayed.
+replaces the moved text, from what moved and from the kinds of the directives that stayed. What a
+block gives context to is kept as one range of the blocks after it, so the split takes time and
+memory in proportion to the file, whatever its shape.

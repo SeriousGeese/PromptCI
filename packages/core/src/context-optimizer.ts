@@ -7,7 +7,7 @@ import { INSTRUCTION_FILE_TYPES, isOnDemandFileType } from './types.js';
 import { alwaysLoadedFiles, buildLoadModel } from './load-model.js';
 import { ruleActivation } from './rule-activation.js';
 import type { FileChange } from './fix-engine.js';
-import { extractDirectives, type DirectiveKind } from './directives.js';
+import { classifyLine, extractDirectives, type DirectiveKind } from './directives.js';
 import { describePointer, splitSection, type LineFate } from './section-split.js';
 
 const DATE_PATTERNS = [
@@ -137,8 +137,10 @@ export interface OptimizedSection {
   /** How many directives start in the lines that stay. */
   keptDirectives: number;
   /**
-   * How many directives start in the lines that move. Above zero only when a rule shares a
-   * paragraph, list item or code fence with a volatile line; the pointer then says so.
+   * How many rules move. Above zero only when a rule shares a paragraph, list item or code fence
+   * with a volatile line (or is nested under such an item), or when a table row that moves reads
+   * as a rule: a table cell is a label to the classifier, never a directive. The pointer then says
+   * that the file holds rules.
    */
   movedDirectives: number;
   /** Characters that leave the file (or would have, for `kept`), before the pointer is added. */
@@ -181,6 +183,24 @@ function cleanVolatileDatesWithLines(content: string): { cleaned: string; lineNu
 
 function isVolatileLine(line: string): boolean {
   return VOLATILE_PATTERNS.some((pat) => pat.test(line));
+}
+
+/** A word that states an obligation or a prohibition. */
+const RULE_WORD =
+  /\b(?:must|shall|should|ought\s+to|always|never|required|forbidden|prohibited|not\s+allowed|may\s+not|cannot|can['’]t|do\s+not|don['’]t|avoid)\b/i;
+
+/**
+ * True for a table row with a cell that states a rule: it holds such a word, and the classifier
+ * reads the cell's text as a rule when it stands alone ("You must not run this in CI"). A cell that
+ * says what a command does ("Run the unit tests") is not one.
+ */
+function tableRowReadsAsRule(row: string): boolean {
+  if (!RULE_WORD.test(row)) return false;
+  return row.split('|').some((cell) => {
+    if (!RULE_WORD.test(cell)) return false;
+    const kind = classifyLine(cell, { heading: null, inCodeFence: false });
+    return kind !== null && kind !== 'command';
+  });
 }
 
 function trimBlankEnds(lines: string[]): string[] {
@@ -283,12 +303,14 @@ export async function optimizeContext(
       const sectionLines = cleanedLines.slice(startIdx, endIdx + 1);
       // A volatile line takes its paragraph, list item or code fence out of the file, a rule in it
       // included. A section that is volatile only in its heading, or across a line break, has no
-      // such line: its rules stay and the rest moves.
+      // such line: its rules stay and the rest moves. The heading stays whichever way, and so does
+      // the pointer that quotes it.
       const split = splitSection({
         lines: sectionLines,
         startLine: sec.startLine,
         directiveLines,
         mustMove: isVolatile ? isVolatileLine : undefined,
+        readsAsRule: tableRowReadsAsRule,
       });
 
       const report: OptimizedSection = {

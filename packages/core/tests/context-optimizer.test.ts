@@ -7,6 +7,7 @@ import {
   cleanAbsolutePaths,
   cleanVolatileDates,
   optimizeContext,
+  type OptimizeResult,
 } from '../src/context-optimizer.js';
 import { scanFiles } from '../src/scanner.js';
 import { extractDirectives } from '../src/directives.js';
@@ -363,6 +364,123 @@ describe('optimizeContext keeps directives in place (#622)', () => {
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
+  });
+
+  // Review of #628: the pointer quotes the heading, so under a volatile heading it was a volatile
+  // line itself. Each run moved it into a new file (-2.md, -3.md) and wrote that the file held rules.
+  it('changes nothing on a second and a third run under a volatile heading', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'promptci-optimize-622-'));
+    try {
+      const content = [
+        '# Rules',
+        '',
+        '## Current task: refactor cache',
+        '',
+        'Never push to main without a review.',
+        '',
+        'The cache has two layers, and the second one is slow.',
+        '',
+        '## Other',
+        'Stable.',
+        '',
+      ].join('\n');
+      fs.writeFileSync(path.join(root, 'AGENTS.md'), content, 'utf-8');
+      const run = async (): Promise<OptimizeResult> => {
+        const result = await optimizeContext(await scanFiles({ repoPath: root }), { repoRoot: root });
+        for (const change of result.changes) {
+          fs.mkdirSync(path.dirname(change.filePath), { recursive: true });
+          fs.writeFileSync(change.filePath, change.newContent, 'utf-8');
+        }
+        return result;
+      };
+
+      const first = await run();
+      expect(first.changes.map((c) => path.relative(root, c.filePath)).sort()).toEqual(['AGENTS.md', path.join('Docs', 'current-task-refactor-cache.md')]);
+      const rewritten = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf-8');
+      expect(rewritten).toBe(
+        [
+          '# Rules',
+          '',
+          '## Current task: refactor cache',
+          '',
+          'Never push to main without a review.',
+          '',
+          'Background for "Current task: refactor cache": [Docs/current-task-refactor-cache.md](Docs/current-task-refactor-cache.md). Read it when you need the reason for a rule above, or an example.',
+          '',
+          '## Other',
+          'Stable.',
+          '',
+        ].join('\n'),
+      );
+
+      expect((await run()).changes).toEqual([]);
+      expect((await run()).changes).toEqual([]);
+      expect(fs.readdirSync(path.join(root, 'Docs'))).toEqual(['current-task-refactor-cache.md']);
+      expect(fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf-8')).toBe(rewritten);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  // Review of #628: the nested rule stayed alone, indented four spaces under nothing.
+  it('moves a rule that is nested under a volatile list item with it, and says so', async () => {
+    const content = [
+      '# Rules',
+      '',
+      '## Status',
+      '',
+      '- Current Branch: feat/cache',
+      '    - You must never commit to main.',
+      '- Always rebase before you open the pull request.',
+      '',
+    ].join('\n');
+    const result = await optimizeContext([makeFile(content, 'agents', '/repo/AGENTS.md')], { repoRoot: '/repo' });
+    expect(result.sections.map((s) => [s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([['split', 1, 1]]);
+    expect(result.changes.find((c) => c.filePath.endsWith('AGENTS.md'))!.newContent).toBe(
+      [
+        '# Rules',
+        '',
+        '## Status',
+        '',
+        '- Always rebase before you open the pull request.',
+        '',
+        'Background for "Status": [Docs/status.md](Docs/status.md). It also holds rules that are not repeated here, so read it before you work on this area.',
+        '',
+      ].join('\n'),
+    );
+    expect(result.changes.find((c) => c.filePath.endsWith('status.md'))!.newContent).toBe(
+      '# Status\n\n- Current Branch: feat/cache\n    - You must never commit to main.\n',
+    );
+  });
+
+  // Review of #628: a rule in a table cell moved with the table, and the pointer did not say so.
+  it('says in the pointer that the file holds a rule when a table row that reads as one moves', async () => {
+    const table = (note: string): string =>
+      ['# Rules', '', '## Jobs', '', '| Job | Note |', '| --- | --- |', '| a | Runs the unit tests. |', `| b | ${note} |`, ''].join('\n');
+    const options = { repoRoot: '/repo', characterLimit: 60, minMovedCharacters: 10 };
+
+    const withRule = await optimizeContext([makeFile(table('You must not run this in CI.'), 'agents', '/repo/AGENTS.md')], options);
+    expect(withRule.sections.map((s) => [s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([['moved', 0, 1]]);
+    expect(withRule.sections[0]!.pointer).toBe(
+      'Reference tables for "Jobs": [Docs/jobs.md](Docs/jobs.md). It also holds rules that are not repeated here, so read it before you work on this area.',
+    );
+
+    // A cell that says what a job does is no rule, in the imperative mood or not.
+    const without = await optimizeContext([makeFile(table('Run the slow tests.'), 'agents', '/repo/AGENTS.md')], options);
+    expect(without.sections.map((s) => [s.outcome, s.movedDirectives])).toEqual([['moved', 0]]);
+    expect(without.sections[0]!.pointer).toBe('Reference tables for "Jobs": [Docs/jobs.md](Docs/jobs.md). Read it when your task touches this area.');
+  });
+
+  // Review of #628: 36,000 list items that end with a colon (493 KB, under the size limit for an
+  // instruction file) took 4.3 GB and crashed node.
+  it('reads a very long list in bounded time and memory', async () => {
+    const items: string[] = [];
+    for (let i = 0; i < 36_000; i++) items.push(`- item ${i}:`);
+    const content = ['# Rules', '', '## Long', '', ...items, ''].join('\n');
+    const started = Date.now();
+    const result = await optimizeContext([makeFile(content, 'claude', '/repo/CLAUDE.md')], { repoRoot: '/repo' });
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(result.sections.map((s) => [s.outcome, s.lines.length])).toEqual([['moved', 36_000]]);
   });
 
   it('keeps a rule that stands in a volatile section and moves the volatile lines', async () => {
