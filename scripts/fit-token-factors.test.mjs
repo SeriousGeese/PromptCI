@@ -165,6 +165,37 @@ describe('fitFactors', () => {
     expect(fitAgent('codex', rows.map(({ group, ...row }) => row), { resamples: 200 }).iqr).toEqual([1, 1]);
   });
 
+  it("fits a grouped factor as the median of each group's median, so a group with many rows weighs as one", () => {
+    // The same rows: repo-a has 20 of the 24, at ratio 1; the other repositories are at 2, 3, 4 and 5.
+    const rows = [
+      ...synthetic('codex', 20, [1], () => 'repo-a'),
+      ...[2, 3, 4, 5].map((ratio, i) => ({ agent: 'codex', predicted: 1000, measured: 1000 * ratio, group: `repo-${'bcde'[i]}` })),
+    ];
+    const [grouped] = fitFactors(rows, { resamples: 2000 });
+    // The median of the rows is 1, repo-a's ratio. The median of the repositories' medians is 3.
+    expect(grouped).toMatchObject({ samples: 24, groups: 5, factor: 3, fitted: true });
+    expect(fitFactors(rows.map(({ group, ...row }) => row), { resamples: 200 })[0].factor).toBe(1);
+    // The interval is of that same statistic over resampled groups: it holds the factor, and it is
+    // not the single point a row median of 24 rows, 20 of them alike, would nearly always give.
+    expect(grouped.ci95[0]).toBeLessThanOrEqual(3);
+    expect(grouped.ci95[1]).toBeGreaterThanOrEqual(3);
+    expect(grouped.ci95[1]).toBeGreaterThan(grouped.ci95[0]);
+    // Several near-identical rows per repository (one per model tier, say) change nothing.
+    const tiers = rows.filter((row) => row.group !== 'repo-a').flatMap((row) => [row, row, row]);
+    const [tripled] = fitFactors([...rows.filter((row) => row.group === 'repo-a'), ...tiers], { resamples: 2000 });
+    expect(tripled).toMatchObject({ samples: 32, groups: 5, factor: 3, ci95: grouped.ci95, iqr: grouped.iqr });
+    // The ratio of sums is a total by definition: it stays pooled over the rows.
+    const [sums] = fitFactors(rows, { resamples: 200, statistic: 'ratio-of-sums' });
+    expect(sums.factor).toBeLessThan(1.3);
+  });
+
+  it('names the grouped statistic in the block it prints', () => {
+    const fits = fitFactors(synthetic('claude-code', 30, [1.4, 1.5, 1.6], (i) => `repo-${i % 6}`), { resamples: 300 });
+    expect(renderConstants(fits, '2099-01', { resamples: 300 })).toContain(
+      "// Fitted by scripts/fit-token-factors.mjs: median across groups of each group's median of measured ÷ predicted, 300 bootstrap resamples, seed 625.\n",
+    );
+  });
+
   it('refuses options it cannot use', () => {
     const rows = synthetic('codex', 12, [1]);
     expect(() => fitFactors(rows, { statistic: 'mean' })).toThrow('unknown statistic mean: one of median, ratio-of-sums');

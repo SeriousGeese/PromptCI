@@ -14,13 +14,15 @@
 //   predicted_tokens  PromptCI's characters ÷ 4 estimate for the measured context (a positive number)
 //   measured_tokens   the instruction tokens the agent reported for it (a positive number)
 //   group             optional: the repository the row was measured in. Rows of one repository are
-//                     not independent, so with this column the bootstrap resamples whole groups, the
-//                     middle half is taken across groups, and an agent needs rows from 5 groups.
+//                     not independent, so with this column the group is the unit: the factor is the
+//                     median of each group's median, the bootstrap resamples whole groups, the middle
+//                     half is taken across groups, and an agent needs rows from 5 groups.
 //
 // Options:
 //   --factor-version <v>   required: the new TOKEN_FACTOR_VERSION (letters, digits, `.`, `_`, `-`; not 0)
-//   --statistic <name>     median (default): the median of measured ÷ predicted over the rows;
-//                          ratio-of-sums: total measured ÷ total predicted
+//   --statistic <name>     median (default): the median of measured ÷ predicted over the rows or,
+//                          with a group column, the median across groups of each group's median;
+//                          ratio-of-sums: total measured ÷ total predicted over all rows
 //   --resamples <n>        bootstrap resamples (default 10000)
 //   --seed <n>             seed of the bootstrap's random numbers (default 625)
 //   --min-samples <n>      an agent with fewer rows gets no factor (default 10)
@@ -117,17 +119,24 @@ export function quantile(sorted, q) {
 
 const ascending = (a, b) => a - b;
 
-function statisticOf(rows, statistic) {
+const median = (numbers) => quantile([...numbers].sort(ascending), 0.5);
+
+/**
+ * The statistic over units (a group of rows each, or a row each when the rows have no group).
+ * median: the median of each unit's median ratio, so a group counts once however many rows it has.
+ * ratio-of-sums: total measured ÷ total predicted over the units' rows.
+ */
+function statisticOf(units, statistic) {
   if (statistic === 'ratio-of-sums') {
     let measured = 0;
     let predicted = 0;
-    for (const row of rows) {
-      measured += row.measured;
-      predicted += row.predicted;
+    for (const unit of units) {
+      measured += unit.measured;
+      predicted += unit.predicted;
     }
     return measured / predicted;
   }
-  return quantile(rows.map((row) => row.measured / row.predicted).sort(ascending), 0.5);
+  return median(units.map((unit) => unit.median));
 }
 
 const round3 = (n) => Number(n.toFixed(3));
@@ -135,9 +144,10 @@ const round3 = (n) => Number(n.toFixed(3));
 /**
  * One agent's fit: the factor, its bootstrap 95% interval (the 2.5th and 97.5th percentile of the
  * statistic over the resamples) and the middle half (the 25th and 75th percentile) of its rows'
- * ratios. With a `group` on the rows, a resample draws whole groups, and the middle half is taken
- * across groups, of each group's median ratio: the spread from one repository to the next, which a
- * repository with many rows would otherwise hide.
+ * ratios. With a `group` on the rows the group is the unit of evidence: the median factor is the
+ * median of each group's median ratio, a resample draws whole groups, and the middle half is taken
+ * across groups, of each group's median ratio. A repository with many rows (one per model, say)
+ * then weighs the same as one with a single row.
  */
 export function fitAgent(agent, rows, options = {}) {
   const { statistic, resamples, seed } = { ...DEFAULTS, ...options };
@@ -148,22 +158,26 @@ export function fitAgent(agent, rows, options = {}) {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(row);
   });
-  const units = [...groups.values()];
+  // Ungrouped, every row is a unit of its own, and a unit's median is that row's ratio.
+  const units = [...groups.values()].map((unit) => ({
+    median: median(unit.map((row) => row.measured / row.predicted)),
+    measured: unit.reduce((sum, row) => sum + row.measured, 0),
+    predicted: unit.reduce((sum, row) => sum + row.predicted, 0),
+  }));
   const random = mulberry32((seed ^ hash32(agent)) >>> 0);
   const draws = [];
   for (let b = 0; b < resamples; b++) {
     const sample = [];
-    for (let i = 0; i < units.length; i++) sample.push(...units[Math.floor(random() * units.length)]);
+    for (let i = 0; i < units.length; i++) sample.push(units[Math.floor(random() * units.length)]);
     draws.push(statisticOf(sample, statistic));
   }
   draws.sort(ascending);
-  // Ungrouped, every row is a unit of its own, so this is the middle half of the rows' ratios.
-  const spread = units.map((unit) => quantile(unit.map((row) => row.measured / row.predicted).sort(ascending), 0.5)).sort(ascending);
+  const spread = units.map((unit) => unit.median).sort(ascending);
   return {
     agent,
     samples: rows.length,
     ...(grouped ? { groups: units.length } : {}),
-    factor: round3(statisticOf(rows, statistic)),
+    factor: round3(statisticOf(units, statistic)),
     ci95: [round3(quantile(draws, 0.025)), round3(quantile(draws, 0.975))],
     iqr: [round3(quantile(spread, 0.25)), round3(quantile(spread, 0.75))],
   };
@@ -202,8 +216,10 @@ export function fitFactors(rows, options = {}) {
 /** The block to paste over TOKEN_FACTOR_VERSION and AGENT_TOKEN_FACTORS in token-calibration.ts. */
 export function renderConstants(fits, factorVersion, options = {}) {
   const { statistic, resamples, seed } = { ...DEFAULTS, ...options };
+  const grouped = fits.some((f) => f.fitted && f.groups !== undefined);
+  const how = statistic === 'median' && grouped ? "median across groups of each group's median" : statistic;
   const lines = [
-    `// Fitted by scripts/fit-token-factors.mjs: ${statistic} of measured ÷ predicted, ${resamples} bootstrap resamples, seed ${seed}.`,
+    `// Fitted by scripts/fit-token-factors.mjs: ${how} of measured ÷ predicted, ${resamples} bootstrap resamples, seed ${seed}.`,
     `export const TOKEN_FACTOR_VERSION: string = '${factorVersion}';`,
     '',
     'export const AGENT_TOKEN_FACTORS: Readonly<Partial<Record<AgentId, FittedTokenFactor>>> = {',

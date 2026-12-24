@@ -77,7 +77,7 @@ A CSV file with a header line and one row per measurement. Lines that start with
 | `agent` | The agent's id, as in a report's `effectiveContext.agents[].agent`: `claude-code`, `codex`, ... |
 | `predicted_tokens` | PromptCI's characters ÷ 4 estimate of the instruction tokens measured |
 | `measured_tokens` | The instruction tokens the agent reported |
-| `group` | Optional. The repository the row was measured in. Rows of one repository are not independent, so with this column the script resamples whole groups, takes the middle half across groups, and needs rows from at least 5 groups. |
+| `group` | Optional. The repository the row was measured in. Rows of one repository are not independent, so with this column the repository is the unit: the factor is the median of each group's median, the script resamples whole groups, takes the middle half across groups, and needs rows from at least 5 groups. |
 
 Both token columns must describe the same thing: instruction tokens only. An agent's request also
 carries its system prompt and tool definitions, which PromptCI does not estimate. One way to leave
@@ -89,10 +89,13 @@ difference in PromptCI's estimate.
 
 For each agent the script computes:
 
-- **The factor:** the median of measured ÷ predicted over the rows. `--statistic ratio-of-sums`
-  fits total measured ÷ total predicted instead.
+- **The factor:** with a `group` column, the median of measured ÷ predicted in each group, then the
+  median of those medians. A repository then counts once, however many rows it has (several models
+  measured on the same files, say). Without a `group` column it is the median over the rows.
+  `--statistic ratio-of-sums` fits total measured ÷ total predicted over all rows instead, grouped
+  or not.
 - **A 95% interval of the factor:** from a bootstrap, 10,000 resamples by default. With a `group`
-  column a resample draws whole groups. The random numbers come from a seeded generator, so the same
+  column a resample draws whole groups, and the factor of a resample is computed the same way. The random numbers come from a seeded generator, so the same
   file and options print the same output.
 - **The middle half:** with a `group` column, the median of measured ÷ predicted in each group, then
   the 25th and 75th percentile of those medians. This is the spread a single repository can expect,
