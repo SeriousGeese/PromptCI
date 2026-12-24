@@ -109,6 +109,9 @@ type ModelPrice
 value NO_CHANGE_TAG
 type OptimizeOptions
 type OptimizeResult
+type OptimizedFileSize
+type OptimizedLine
+type OptimizedSection
 value PRICED_MODELS
 value PRICE_SNAPSHOT_DATE
 value PROJECT_TYPES

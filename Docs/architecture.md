@@ -218,3 +218,10 @@ TODO list, examples) yield none, and neither does a name with its description
 ("`ac/`: manage the firewall rules"). The title of a document is not read as such a section when
 other headings follow it: the rules under "# Sample App" are still rules. Both functions are
 rule-based and deterministic, and read a line of any length in time proportional to its length.
+
+`context optimize` reads the same list (#622). `packages/core/src/section-split.ts` splits a
+section that is large or volatile into the blocks that stay and the blocks that move: a paragraph,
+list item, code fence or table row stays when a directive starts in it, with the context it needs
+(a parent item, a sub-heading, a table header, the line that introduces it). Nothing is rewritten:
+what stays is the author's text in its original order. The same module writes the pointer that
+replaces the moved text, from what moved and from the kinds of the directives that stayed.

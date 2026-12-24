@@ -7,6 +7,8 @@ import { INSTRUCTION_FILE_TYPES, isOnDemandFileType } from './types.js';
 import { alwaysLoadedFiles, buildLoadModel } from './load-model.js';
 import { ruleActivation } from './rule-activation.js';
 import type { FileChange } from './fix-engine.js';
+import { extractDirectives, type DirectiveKind } from './directives.js';
+import { describePointer, splitSection, type LineFate } from './section-split.js';
 
 const DATE_PATTERNS = [
   /\b(?:last\s+updated|last\s+modified|updated\s+at|modified\s+at|date)\b\s*:\s*\b\d{4}-\d{2}-\d{2}\b/i,
@@ -92,10 +94,101 @@ export interface OptimizeOptions {
   repoRoot: string;
   characterLimit?: number;
   docsDir?: string;
+  /**
+   * A large section moves only when at least this many characters would leave the file once its
+   * directives stay. Below it the section is left alone: a new file and a pointer are not worth a
+   * few lines. Default: a quarter of `characterLimit`.
+   */
+  minMovedCharacters?: number;
+}
+
+/** One line of a section that `optimizeContext` looked at. */
+export interface OptimizedLine {
+  /** 1-based line number in the instruction file as it is on disk. */
+  line: number;
+  text: string;
+  /** `stay`: remains in the instruction file. `move`: goes to the new file. `both`: context kept in each (a sub-heading, a table header). */
+  fate: LineFate;
+  /** The kind of the directive that starts on this line, when one does. */
+  directive?: DirectiveKind;
+}
+
+/** What `optimizeContext` decided for one section that was large or held volatile text. */
+export interface OptimizedSection {
+  /** Absolute path of the instruction file. */
+  filePath: string;
+  heading: string;
+  /** 1-based lines of the section in the instruction file as it is on disk. */
+  startLine: number;
+  endLine: number;
+  /** Why the section was looked at. */
+  trigger: 'large' | 'volatile';
+  /**
+   * `moved`: the whole body moved. `split`: its directives stayed and the rest moved. `kept`:
+   * nothing moved, because too little would have.
+   */
+  outcome: 'moved' | 'split' | 'kept';
+  /** Absolute path of the new file. Absent when `outcome` is `kept`. */
+  targetPath?: string;
+  /** The line left under the heading. Absent when `outcome` is `kept`. */
+  pointer?: string;
+  /** Every non-blank body line with where it goes. For `kept`, where it would have gone. */
+  lines: OptimizedLine[];
+  /** How many directives start in the lines that stay. */
+  keptDirectives: number;
+  /**
+   * How many directives start in the lines that move. Above zero only when a rule shares a
+   * paragraph, list item or code fence with a volatile line; the pointer then says so.
+   */
+  movedDirectives: number;
+  /** Characters that leave the file (or would have, for `kept`), before the pointer is added. */
+  movedCharacters: number;
+  /** The fewest characters that had to move for this section to be moved. */
+  minMovedCharacters: number;
+}
+
+/** The size of one rewritten instruction file before and after. */
+export interface OptimizedFileSize {
+  /** Absolute path of the instruction file. */
+  filePath: string;
+  charactersBefore: number;
+  charactersAfter: number;
 }
 
 export interface OptimizeResult {
   changes: FileChange[];
+  /** Every section that was large or volatile, moved or not, in file order. */
+  sections: OptimizedSection[];
+  /** One entry for each instruction file in `changes`. */
+  sizes: OptimizedFileSize[];
+}
+
+/**
+ * `content` without its volatile date lines, and for each line that is left, its 1-based line
+ * number in `content`.
+ */
+function cleanVolatileDatesWithLines(content: string): { cleaned: string; lineNumbers: number[] } {
+  const lines = content.split(/\r?\n/);
+  const kept: string[] = [];
+  const lineNumbers: number[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (VOLATILE_DATE_LINE_RE.test(lines[i]!)) continue;
+    kept.push(lines[i]!);
+    lineNumbers.push(i + 1);
+  }
+  return { cleaned: kept.join(content.includes('\r\n') ? '\r\n' : '\n'), lineNumbers };
+}
+
+function isVolatileLine(line: string): boolean {
+  return VOLATILE_PATTERNS.some((pat) => pat.test(line));
+}
+
+function trimBlankEnds(lines: string[]): string[] {
+  let start = 0;
+  let end = lines.length;
+  while (start < end && lines[start]!.trim() === '') start++;
+  while (end > start && lines[end - 1]!.trim() === '') end--;
+  return lines.slice(start, end);
 }
 
 export async function optimizeContext(
@@ -104,6 +197,7 @@ export async function optimizeContext(
 ): Promise<OptimizeResult> {
   const repoRoot = path.resolve(options.repoRoot);
   const characterLimit = options.characterLimit ?? 2000;
+  const minMovedCharacters = options.minMovedCharacters ?? Math.round(characterLimit / 4);
 
   // Resolve targetDocsDir dynamically
   let targetDocsDir = options.docsDir;
@@ -126,6 +220,8 @@ export async function optimizeContext(
 
   const generatedFilenames = new Set<string>();
   const changes: FileChange[] = [];
+  const reported: OptimizedSection[] = [];
+  const sizes: OptimizedFileSize[] = [];
 
   // Focus only on agent instruction files. 'readme' is deliberately absent:
   // README.md is a human-facing document that happens to be scanned for
@@ -152,16 +248,27 @@ export async function optimizeContext(
     const originalContent = file.content;
 
     // Apply cleaners to the entire file content
-    let cleanedContent = cleanVolatileDates(originalContent);
-    cleanedContent = cleanAbsolutePaths(cleanedContent, repoRoot);
+    const { cleaned, lineNumbers } = cleanVolatileDatesWithLines(originalContent);
+    const cleanedContent = cleanAbsolutePaths(cleaned, repoRoot);
+    const hasCRLF = cleanedContent.includes('\r\n');
+    const lineEnding = hasCRLF ? '\r\n' : '\n';
+    const cleanedLines = cleanedContent.replace(/\r\n/g, '\n').split('\n');
+    /** The line of the file on disk that line `n` of the cleaned text came from. */
+    const diskLine = (n: number): number => lineNumbers[n - 1] ?? n;
 
     // Re-parse sections on cleaned content
     const sections = parseSections(cleanedContent, file.path);
 
+    // #622: the lines where a directive starts. They stay in this file when their section moves.
+    const directiveLines = new Map<number, DirectiveKind>();
+    for (const directive of extractDirectives(file.path, cleanedLines.join('\n'))) {
+      if (!directiveLines.has(directive.line)) directiveLines.set(directive.line, directive.kind);
+    }
+
     const sectionsToSplit: Array<{
       section: InstructionSection;
       targetPath: string;
-      relPath: string;
+      replacement: string[];
     }> = [];
 
     for (const sec of sections) {
@@ -169,33 +276,93 @@ export async function optimizeContext(
 
       const isLarge = sec.text.length > characterLimit;
       const isVolatile = VOLATILE_PATTERNS.some((pat) => pat.test(sec.text));
+      if (!isLarge && !isVolatile) continue;
 
-      if (isLarge || isVolatile) {
-        let slug = slugify(sec.heading);
-        if (!slug) slug = 'section';
+      const startIdx = sec.startLine - 1;
+      const endIdx = sec.endLine - 1;
+      const sectionLines = cleanedLines.slice(startIdx, endIdx + 1);
+      // A volatile line takes its paragraph, list item or code fence out of the file, a rule in it
+      // included. A section that is volatile only in its heading, or across a line break, has no
+      // such line: its rules stay and the rest moves.
+      const split = splitSection({
+        lines: sectionLines,
+        startLine: sec.startLine,
+        directiveLines,
+        mustMove: isVolatile ? isVolatileLine : undefined,
+      });
 
-        let candidateFilename = `${slug}.md`;
-        let counter = 1;
+      const report: OptimizedSection = {
+        filePath: file.path,
+        heading: sec.heading,
+        startLine: diskLine(sec.startLine),
+        endLine: diskLine(sec.endLine),
+        trigger: isVolatile ? 'volatile' : 'large',
+        outcome: 'kept',
+        lines: split.lines.map((l) => ({ ...l, line: diskLine(l.line) })),
+        keptDirectives: split.keptDirectives,
+        movedDirectives: split.movedDirectives,
+        movedCharacters: split.movedCharacters,
+        minMovedCharacters,
+      };
+      reported.push(report);
 
-        while (
-          generatedFilenames.has(candidateFilename.toLowerCase()) ||
-          existsSync(path.join(resolvedDocsDir, candidateFilename))
-        ) {
-          counter++;
-          candidateFilename = `${slug}-${counter}.md`;
-        }
+      // #622: with its directives kept, too little of the section is left to be worth a file. A
+      // volatile section is moved for what its lines do to the prompt cache, whatever their size.
+      if (split.move.length === 0 || (!isVolatile && split.movedCharacters < minMovedCharacters)) continue;
 
-        generatedFilenames.add(candidateFilename.toLowerCase());
+      let slug = slugify(sec.heading);
+      if (!slug) slug = 'section';
 
-        const newFilePath = path.join(resolvedDocsDir, candidateFilename);
-        const relPath = path.relative(path.dirname(file.path), newFilePath).replace(/\\/g, '/');
+      let candidateFilename = `${slug}.md`;
+      let counter = 1;
 
-        sectionsToSplit.push({
-          section: sec,
-          targetPath: newFilePath,
-          relPath,
-        });
+      while (
+        generatedFilenames.has(candidateFilename.toLowerCase()) ||
+        existsSync(path.join(resolvedDocsDir, candidateFilename))
+      ) {
+        counter++;
+        candidateFilename = `${slug}-${counter}.md`;
       }
+
+      generatedFilenames.add(candidateFilename.toLowerCase());
+
+      const newFilePath = path.join(resolvedDocsDir, candidateFilename);
+      const relPath = path.relative(path.dirname(file.path), newFilePath).replace(/\\/g, '/');
+      const pointer = describePointer({
+        heading: sec.heading,
+        link: `[${targetDocsDir}/${candidateFilename}](${relPath})`,
+        keptKinds: split.keptKinds,
+        movedDirectives: split.movedDirectives,
+        moved: split.moved,
+      });
+
+      // The new document: the section's heading as an H1, then what moved.
+      const headingLine = sectionLines[0]!.replace(/^( {0,3})#{1,3}(\s+)/, '$1#$2');
+      let moved: string[];
+      if (split.stay.length === 0) {
+        // Nothing stays: the section moves as it stood, blank lines and all.
+        moved = [headingLine, ...sectionLines.slice(1)];
+      } else {
+        moved = [headingLine, '', ...split.move];
+      }
+      changes.push({
+        filePath: newFilePath,
+        originalContent: '',
+        newContent: trimBlankEnds(moved).join(lineEnding) + lineEnding,
+      });
+
+      // What is left: the heading, the directives, then the pointer. The blank line that parted the
+      // section from the next heading stays.
+      const endsBlank = sectionLines.length > 1 && sectionLines[sectionLines.length - 1]!.trim() === '';
+      const replacement = [sectionLines[0]!, ''];
+      if (split.stay.length > 0) replacement.push(...split.stay, '');
+      replacement.push(pointer);
+      if (endsBlank) replacement.push('');
+
+      report.outcome = split.stay.length > 0 ? 'split' : 'moved';
+      report.targetPath = newFilePath;
+      report.pointer = pointer;
+      sectionsToSplit.push({ section: sec, targetPath: newFilePath, replacement });
     }
 
     if (sectionsToSplit.length === 0) {
@@ -206,46 +373,16 @@ export async function optimizeContext(
           originalContent,
           newContent: cleanedContent,
         });
+        sizes.push({ filePath: file.path, charactersBefore: originalContent.length, charactersAfter: cleanedContent.length });
       }
       continue;
     }
 
-    const cleanedLines = cleanedContent.replace(/\r\n/g, '\n').split('\n');
-    const hasCRLF = cleanedContent.includes('\r\n');
-    const lineEnding = hasCRLF ? '\r\n' : '\n';
-
     // Sort splits in descending startLine to safely splice lines
     sectionsToSplit.sort((a, b) => b.section.startLine - a.section.startLine);
 
-    for (const split of sectionsToSplit) {
-      const { section, targetPath, relPath } = split;
-
-      // Extracted text: promote heading to H1
-      let sectionText = section.text;
-      const headingMatch = /^(#{1,3})\s+(.+)$/m.exec(sectionText);
-      if (headingMatch) {
-        const headingText = headingMatch[2];
-        sectionText = sectionText.replace(/^(#{1,3})\s+(.+)$/m, `# ${headingText}`);
-      }
-
-      // Add file change for new document
-      changes.push({
-        filePath: targetPath,
-        originalContent: '',
-        newContent: sectionText + lineEnding,
-      });
-
-      const startIdx = section.startLine - 1;
-      const endIdx = section.endLine - 1;
-
-      const originalHeadingLine = cleanedLines[startIdx];
-      const replacement = [
-        originalHeadingLine,
-        '',
-        `For details, see [${targetDocsDir}/${path.basename(targetPath)}](${relPath}).`,
-      ];
-
-      cleanedLines.splice(startIdx, endIdx - startIdx + 1, ...replacement);
+    for (const { section, replacement } of sectionsToSplit) {
+      cleanedLines.splice(section.startLine - 1, section.endLine - section.startLine + 1, ...replacement);
     }
 
     const finalContent = cleanedLines.join(lineEnding);
@@ -256,8 +393,9 @@ export async function optimizeContext(
         originalContent,
         newContent: finalContent,
       });
+      sizes.push({ filePath: file.path, charactersBefore: originalContent.length, charactersAfter: finalContent.length });
     }
   }
 
-  return { changes };
+  return { changes, sections: reported, sizes };
 }

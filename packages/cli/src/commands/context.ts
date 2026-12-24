@@ -1,7 +1,7 @@
 import * as path from 'node:path';
 import type { Readable } from 'node:stream';
 import { analyzeContext, describeTokenEstimator, scanFiles, optimizeContext } from '@promptci/core';
-import type { ContextAnalysis, PromptCiIssue } from '@promptci/core';
+import type { ContextAnalysis, OptimizedFileSize, OptimizedSection, PromptCiIssue } from '@promptci/core';
 import { loadConfig } from '../config.js';
 import { requireDirectoryOrExit } from '../lib/directory.js';
 import { applyChangesInteractively, NonInteractiveError, type ApplyUnit } from '../lib/interactive-apply.js';
@@ -138,7 +138,10 @@ export async function runContextOptimize(options: ContextOptimizeOptions): Promi
     exclude: config.exclude,
   });
 
-  const { changes } = await optimizeContext(files, { repoRoot: resolvedPath });
+  const { changes, sections, sizes } = await optimizeContext(files, { repoRoot: resolvedPath });
+
+  // #622: which lines stay in the always-loaded file and which move, before the diffs.
+  for (const line of formatOptimizePlan(sections, sizes, resolvedPath)) print(line);
 
   if (changes.length === 0) {
     print('No cache optimization changes needed.');
@@ -181,6 +184,77 @@ export async function runContextOptimize(options: ContextOptimizeOptions): Promi
   } else {
     print('\nNo changes applied.');
   }
+}
+
+/**
+ * The plan `context optimize` prints before its diffs: for every section it looked at, which lines
+ * stay in the instruction file and which move, then each rewritten file's size before and after.
+ *
+ * A section that moves whole with no directive in it is one line, since the diff below lists its
+ * text. Any other lists every line, so a reader can check that each rule stays where the agent
+ * sees it.
+ */
+export function formatOptimizePlan(
+  sections: readonly OptimizedSection[],
+  sizes: readonly OptimizedFileSize[],
+  repoRoot: string,
+): string[] {
+  if (sections.length === 0) return [];
+  const rel = (p: string): string => path.relative(repoRoot, p).replace(/\\/g, '/');
+  const count = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? '' : 's'}`;
+  const out: string[] = ['', 'Sections considered:'];
+
+  for (const section of sections) {
+    const where = `${rel(section.filePath)} "${section.heading}" (lines ${section.startLine}-${section.endLine})`;
+    const staying = section.lines.filter((l) => l.fate !== 'move').length;
+    const moving = section.lines.filter((l) => l.fate !== 'stay').length;
+
+    if (section.outcome === 'kept') {
+      out.push(
+        `- ${where}: left in place. With its ${count(section.keptDirectives, 'directive')} kept, ` +
+          `${count(section.movedCharacters, 'character')} would move, and a section moves only for ` +
+          `${section.minMovedCharacters} or more.`,
+      );
+      continue;
+    }
+    const target = rel(section.targetPath!);
+    // A rule moves only with a volatile line it shares a paragraph, list item or code fence with.
+    const withVolatile =
+      section.movedDirectives === 0
+        ? ''
+        : ` ${count(section.movedDirectives, 'directive')} ${section.movedDirectives === 1 ? 'moves' : 'move'} with volatile text; the pointer says so.`;
+    if (section.outcome === 'moved' && section.movedDirectives === 0) {
+      out.push(`- ${where}: no directives found, all ${count(moving, 'line')} move to ${target}.`);
+      continue;
+    }
+    out.push(
+      `- ${where}: ${count(staying, 'line')} ${staying === 1 ? 'stays' : 'stay'} (${count(section.keptDirectives, 'directive')}), ` +
+        `${count(moving, 'line')} ${moving === 1 ? 'moves' : 'move'} to ${target}.${withVolatile}`,
+    );
+    const width = String(section.endLine).length;
+    for (const line of section.lines) {
+      const kind = line.directive ? `  [${line.directive}]` : '';
+      out.push(`    ${line.fate} ${String(line.line).padStart(width)} | ${line.text}${kind}`);
+    }
+  }
+
+  if (sections.some((s) => s.lines.some((l) => l.fate === 'both'))) {
+    out.push('', '"both" marks context that is kept on each side: a sub-heading, a table header or the line that introduces a list.');
+  }
+
+  if (sizes.length > 0) {
+    out.push('', 'Always-loaded size:');
+    for (const size of sizes) {
+      const delta = size.charactersAfter - size.charactersBefore;
+      const percent = size.charactersBefore === 0 ? 0 : Math.round((delta / size.charactersBefore) * 100);
+      const sign = delta > 0 ? '+' : '';
+      out.push(
+        `- ${rel(size.filePath)}: ${size.charactersBefore} -> ${size.charactersAfter} characters (${sign}${percent}%)`,
+      );
+    }
+  }
+  out.push('');
+  return out;
 }
 
 function print(msg: string = '') {

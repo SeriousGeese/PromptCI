@@ -158,9 +158,12 @@ The finding type and the types its fields and the report use.
 | --- | --- | --- |
 | `analyzeContext` | value | Summarizes a repository's instruction context (`promptci context`). |
 | `ContextAnalysis` | type | Result of `analyzeContext`. |
-| `optimizeContext` | value | Proposes splitting volatile or large sections out of instruction files (`promptci context optimize`). |
+| `optimizeContext` | value | Proposes moving the text around the directives of volatile or large sections out of instruction files (`promptci context optimize`). |
 | `OptimizeOptions` | type | Options for `optimizeContext`. |
-| `OptimizeResult` | type | Result of `optimizeContext`. |
+| `OptimizeResult` | type | Result of `optimizeContext`: the file changes, the sections it looked at and each rewritten file's size. |
+| `OptimizedSection` | type | One section `optimizeContext` looked at: whether it moved, was split or was left in place, and where each line goes. |
+| `OptimizedLine` | type | One line of an `OptimizedSection`: its text, whether it stays, moves or is kept in both files, and the directive that starts on it. |
+| `OptimizedFileSize` | type | The size of one rewritten instruction file before and after. |
 | `TARGET_MODELS` | value | Every `TargetModel` name. |
 | `TargetModel` | type | A target model name for budget presets. |
 | `resolveTargetModel` | value | Resolves a target model name, or `undefined`. |
