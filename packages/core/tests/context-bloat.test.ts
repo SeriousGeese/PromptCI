@@ -294,7 +294,7 @@ describe('detectContextBloat — text a person reads (2026-12-02 review)', () =>
     const total = detectContextBloat(files).find((i) => i.id === 'context-bloat-total');
     expect(total!.severity).toBe('warning');
     expect(total!.evidence).toEqual([
-      '31,900 characters across 5 files Claude Code (session at the repository root) loads on every turn, about 7,975 tokens: the largest per-agent context',
+      '31,900 characters across 5 files Claude Code (session at the repository root) loads on every turn, about 7,975 tokens (characters ÷ 4, with no per-agent factor): the largest per-agent context by characters',
     ]);
     // Largest first, ties broken by path.
     expect(total!.recommendation).toContain(

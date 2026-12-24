@@ -258,7 +258,7 @@
           ]
         },
         "iqr": {
-          "description": "Fitted factors only: the 25th and 75th percentile of measured ÷ estimated over the measurements.",
+          "description": "Fitted factors only: the 25th and 75th percentile of measured ÷ estimated. With `groups`, across the repositories, of each repository's median; without, across the measurements.",
           "type": "object",
           "properties": {
             "low": {
@@ -275,6 +275,10 @@
         },
         "samples": {
           "description": "Fitted factors only: how many measurements the factor was fitted on.",
+          "type": "number"
+        },
+        "groups": {
+          "description": "Fitted factors only, when the measurements were grouped by repository: how many repositories they came from.",
           "type": "number"
         }
       },

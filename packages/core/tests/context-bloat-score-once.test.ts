@@ -63,7 +63,7 @@ describe('one oversized file is scored once (#561)', () => {
     const t = total(issues);
     expect(t.id).toBe('context-bloat-total');
     expect(t.fingerprintKey).toBe('context-bloat-total:warning');
-    expect(t.evidence).toEqual(['32,000 characters across 1 file Claude Code (session at the repository root) loads on every turn, about 8,000 tokens: the largest per-agent context']);
+    expect(t.evidence).toEqual(['32,000 characters across 1 file Claude Code (session at the repository root) loads on every turn, about 8,000 tokens (characters ÷ 4, with no per-agent factor): the largest per-agent context by characters']);
   });
 
   it('leaves the total scored when the rest of the context is over the limit without the file', () => {

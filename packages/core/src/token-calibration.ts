@@ -37,11 +37,24 @@ export type FittedTokenFactor = {
   factor: number;
   /** The 95% bootstrap interval of `factor`. */
   ci95: readonly [low: number, high: number];
-  /** The middle half of the measurements: the 25th and 75th percentile of measured ÷ estimated. */
+  /**
+   * The middle half: the 25th and 75th percentile of measured ÷ estimated. With
+   * `groups`, across the repositories, of each repository's median; without,
+   * across the measurements.
+   */
   iqr: readonly [low: number, high: number];
   /** How many measurements the factor was fitted on. */
   samples: number;
+  /**
+   * How many repositories the measurements came from, when the fit grouped them
+   * by repository. At least {@link MIN_TOKEN_FACTOR_GROUPS}: many measurements
+   * from two repositories are the evidence of two repositories.
+   */
+  groups?: number;
 };
+
+/** The fewest repositories a factor fitted on grouped measurements may rest on. */
+export const MIN_TOKEN_FACTOR_GROUPS = 5;
 
 /** The {@link TOKEN_FACTOR_VERSION} of a table with no fitted factor in it. */
 export const UNFITTED_TOKEN_FACTOR_VERSION = '0';
@@ -110,10 +123,16 @@ export type AgentTokenFactorInfo = {
   fitted: boolean;
   /** Fitted factors only: the 95% bootstrap interval of the factor. */
   ci95?: { low: number; high: number };
-  /** Fitted factors only: the 25th and 75th percentile of measured ÷ estimated over the measurements. */
+  /**
+   * Fitted factors only: the 25th and 75th percentile of measured ÷ estimated.
+   * With `groups`, across the repositories, of each repository's median; without,
+   * across the measurements.
+   */
   iqr?: { low: number; high: number };
   /** Fitted factors only: how many measurements the factor was fitted on. */
   samples?: number;
+  /** Fitted factors only, when the measurements were grouped by repository: how many repositories they came from. */
+  groups?: number;
 };
 
 /**
@@ -156,9 +175,13 @@ function accuracyNote(agents: readonly AgentId[], table: TokenFactorTable): stri
   ];
   for (const agent of fitted) {
     const f = table.factors[agent]!;
+    const measurements = `${f.samples} ${f.samples === 1 ? 'measurement' : 'measurements'}`;
     parts.push(
       `${AGENT_LABELS[agent]}: factor ${fmtFactor(f.factor)} (95% interval ${fmtFactor(f.ci95[0])} to ${fmtFactor(f.ci95[1])}), ` +
-        `fitted on ${f.samples} ${f.samples === 1 ? 'measurement' : 'measurements'}; in the middle half of them the measured count was ` +
+        (f.groups === undefined
+          ? `fitted on ${measurements}; in the middle half of them the measured count was `
+          : `fitted on ${measurements} from ${f.groups} ${f.groups === 1 ? 'repository' : 'repositories'}; ` +
+            'for the middle half of those repositories the typical measured count was ') +
         `${fmtFactor(f.iqr[0])} to ${fmtFactor(f.iqr[1])} times the characters ÷ 4 estimate.`,
     );
   }
@@ -185,6 +208,7 @@ export function tokenEstimatorInfo(agents: readonly AgentId[], table: TokenFacto
           ci95: { low: f.ci95[0], high: f.ci95[1] },
           iqr: { low: f.iqr[0], high: f.iqr[1] },
           samples: f.samples,
+          ...(f.groups !== undefined ? { groups: f.groups } : {}),
         }
       : { agent: AGENT_LABELS[agent], factor: 1, fitted: false };
   });
@@ -247,6 +271,9 @@ export function tokenFactorTableProblems(table: TokenFactorTable = TOKEN_FACTOR_
       problems.push(`${agent}: factor ${f.factor} is outside its 95% interval`);
     }
     if (!Number.isInteger(f.samples) || f.samples < 1) problems.push(`${agent}: samples must be a positive whole number`);
+    if (f.groups !== undefined && (!Number.isInteger(f.groups) || f.groups < MIN_TOKEN_FACTOR_GROUPS || f.groups > f.samples)) {
+      problems.push(`${agent}: groups must be a whole number from ${MIN_TOKEN_FACTOR_GROUPS} to its samples (${f.samples})`);
+    }
   }
   return problems;
 }

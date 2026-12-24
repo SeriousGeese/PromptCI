@@ -13,8 +13,9 @@
 //   agent             an agent id, as in AGENT_IDS: claude-code, codex, ...
 //   predicted_tokens  PromptCI's characters ÷ 4 estimate for the measured context (a positive number)
 //   measured_tokens   the instruction tokens the agent reported for it (a positive number)
-//   group             optional: what the row belongs to (a repository). Rows of one group are not
-//                     independent, so the bootstrap then resamples whole groups.
+//   group             optional: the repository the row was measured in. Rows of one repository are
+//                     not independent, so with this column the bootstrap resamples whole groups, the
+//                     middle half is taken across groups, and an agent needs rows from 5 groups.
 //
 // Options:
 //   --factor-version <v>   required: the new TOKEN_FACTOR_VERSION (letters, digits, `.`, `_`, `-`; not 0)
@@ -23,6 +24,8 @@
 //   --resamples <n>        bootstrap resamples (default 10000)
 //   --seed <n>             seed of the bootstrap's random numbers (default 625)
 //   --min-samples <n>      an agent with fewer rows gets no factor (default 10)
+//   --min-groups <n>       with a group column, an agent with rows from fewer groups gets no factor
+//                          (default 5; the table check in token-calibration.ts refuses fewer than 5)
 //   --json                 print the fit as JSON, not as the table and the constants block
 //
 // The random numbers come from a seeded generator, so the same file and options print the same
@@ -31,7 +34,7 @@
 import * as fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-export const DEFAULTS = Object.freeze({ statistic: 'median', resamples: 10_000, seed: 625, minSamples: 10 });
+export const DEFAULTS = Object.freeze({ statistic: 'median', resamples: 10_000, seed: 625, minSamples: 10, minGroups: 5 });
 export const STATISTICS = Object.freeze(['median', 'ratio-of-sums']);
 
 /** A small seeded generator (mulberry32): the same seed gives the same numbers on every machine. */
@@ -131,12 +134,13 @@ const round3 = (n) => Number(n.toFixed(3));
 
 /**
  * One agent's fit: the factor, its bootstrap 95% interval (the 2.5th and 97.5th percentile of the
- * statistic over the resamples) and the middle half of its rows' ratios. With a `group` on the rows,
- * a resample draws whole groups.
+ * statistic over the resamples) and the middle half (the 25th and 75th percentile) of its rows'
+ * ratios. With a `group` on the rows, a resample draws whole groups, and the middle half is taken
+ * across groups, of each group's median ratio: the spread from one repository to the next, which a
+ * repository with many rows would otherwise hide.
  */
 export function fitAgent(agent, rows, options = {}) {
   const { statistic, resamples, seed } = { ...DEFAULTS, ...options };
-  const ratios = rows.map((row) => row.measured / row.predicted).sort(ascending);
   const grouped = rows.every((row) => row.group !== undefined);
   const groups = new Map();
   rows.forEach((row, i) => {
@@ -153,24 +157,27 @@ export function fitAgent(agent, rows, options = {}) {
     draws.push(statisticOf(sample, statistic));
   }
   draws.sort(ascending);
+  // Ungrouped, every row is a unit of its own, so this is the middle half of the rows' ratios.
+  const spread = units.map((unit) => quantile(unit.map((row) => row.measured / row.predicted).sort(ascending), 0.5)).sort(ascending);
   return {
     agent,
     samples: rows.length,
     ...(grouped ? { groups: units.length } : {}),
     factor: round3(statisticOf(rows, statistic)),
     ci95: [round3(quantile(draws, 0.025)), round3(quantile(draws, 0.975))],
-    iqr: [round3(quantile(ratios, 0.25)), round3(quantile(ratios, 0.75))],
+    iqr: [round3(quantile(spread, 0.25)), round3(quantile(spread, 0.75))],
   };
 }
 
 /**
- * Every agent's fit, by agent id. `fitted` is false for an agent with fewer rows than `minSamples`
- * (or, with groups, fewer than two groups): it is reported and left out of the constants.
+ * Every agent's fit, by agent id. `fitted` is false, with the `reason`, for an agent with fewer rows
+ * than `minSamples` or, with groups, rows from fewer than `minGroups` groups: it is reported and
+ * left out of the constants. Many rows from two repositories are the evidence of two repositories.
  */
 export function fitFactors(rows, options = {}) {
   const settings = { ...DEFAULTS, ...options };
   if (!STATISTICS.includes(settings.statistic)) throw new Error(`unknown statistic ${settings.statistic}: one of ${STATISTICS.join(', ')}`);
-  for (const name of ['resamples', 'minSamples']) {
+  for (const name of ['resamples', 'minSamples', 'minGroups']) {
     if (!Number.isInteger(settings[name]) || settings[name] < 1) throw new Error(`${name} must be a positive whole number`);
   }
   if (!Number.isInteger(settings.seed) || settings.seed < 0) throw new Error('seed must be a whole number, 0 or above');
@@ -182,7 +189,13 @@ export function fitFactors(rows, options = {}) {
   const agents = [...byAgent.keys()].sort();
   return agents.map((agent) => {
     const fit = fitAgent(agent, byAgent.get(agent), settings);
-    return { ...fit, fitted: fit.samples >= settings.minSamples && (fit.groups === undefined || fit.groups >= 2) };
+    const reason =
+      fit.samples < settings.minSamples
+        ? `fewer than ${settings.minSamples} measurements`
+        : fit.groups !== undefined && fit.groups < settings.minGroups
+          ? `fewer than ${settings.minGroups} groups`
+          : undefined;
+    return { ...fit, fitted: reason === undefined, ...(reason === undefined ? {} : { reason }) };
   });
 }
 
@@ -197,7 +210,7 @@ export function renderConstants(fits, factorVersion, options = {}) {
   ];
   for (const fit of fits.filter((f) => f.fitted)) {
     const key = /^[a-z][a-z0-9]*$/.test(fit.agent) ? fit.agent : `'${fit.agent}'`;
-    lines.push(`  ${key}: { factor: ${fit.factor}, ci95: [${fit.ci95[0]}, ${fit.ci95[1]}], iqr: [${fit.iqr[0]}, ${fit.iqr[1]}], samples: ${fit.samples} },`);
+    lines.push(`  ${key}: { factor: ${fit.factor}, ci95: [${fit.ci95[0]}, ${fit.ci95[1]}], iqr: [${fit.iqr[0]}, ${fit.iqr[1]}], samples: ${fit.samples}${fit.groups === undefined ? '' : `, groups: ${fit.groups}`} },`);
   }
   lines.push('};');
   return `${lines.join('\n')}\n`;
@@ -213,14 +226,14 @@ export function renderTable(fits) {
       String(fit.factor),
       `${fit.ci95[0]} to ${fit.ci95[1]}`,
       `${fit.iqr[0]} to ${fit.iqr[1]}`,
-      fit.fitted ? 'yes' : 'no: too few measurements',
+      fit.fitted ? 'yes' : `no: ${fit.reason}`,
     ]);
   }
   const widths = rows[0].map((_, column) => Math.max(...rows.map((row) => row[column].length)));
   return `${rows.map((row) => row.map((cell, column) => cell.padEnd(widths[column])).join('  ').trimEnd()).join('\n')}\n`;
 }
 
-const VALUE_OPTIONS = { '--factor-version': 'factorVersion', '--statistic': 'statistic', '--resamples': 'resamples', '--seed': 'seed', '--min-samples': 'minSamples' };
+const VALUE_OPTIONS = { '--factor-version': 'factorVersion', '--statistic': 'statistic', '--resamples': 'resamples', '--seed': 'seed', '--min-samples': 'minSamples', '--min-groups': 'minGroups' };
 
 /** The command line as `{ file, factorVersion, json, ...fit options }`. Throws on anything it does not know. */
 export function parseArgs(argv) {
@@ -251,8 +264,8 @@ export function parseArgs(argv) {
 export function run(text, args) {
   const fits = fitFactors(parseMeasurements(text), args);
   if (args.json) {
-    const { statistic, resamples, seed, minSamples } = { ...DEFAULTS, ...args };
-    return `${JSON.stringify({ factorVersion: args.factorVersion, statistic, resamples, seed, minSamples, agents: fits }, null, 2)}\n`;
+    const { statistic, resamples, seed, minSamples, minGroups } = { ...DEFAULTS, ...args };
+    return `${JSON.stringify({ factorVersion: args.factorVersion, statistic, resamples, seed, minSamples, minGroups, agents: fits }, null, 2)}\n`;
   }
   const fitted = fits.filter((f) => f.fitted).length;
   return (
@@ -269,7 +282,7 @@ function main() {
     args = parseArgs(process.argv.slice(2));
   } catch (err) {
     console.error(`fit-token-factors: ${err.message}`);
-    console.error('usage: node scripts/fit-token-factors.mjs <measurements.csv> --factor-version <version> [--statistic median|ratio-of-sums] [--resamples n] [--seed n] [--min-samples n] [--json]');
+    console.error('usage: node scripts/fit-token-factors.mjs <measurements.csv> --factor-version <version> [--statistic median|ratio-of-sums] [--resamples n] [--seed n] [--min-samples n] [--min-groups n] [--json]');
     process.exit(2);
   }
   try {

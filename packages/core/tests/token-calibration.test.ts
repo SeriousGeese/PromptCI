@@ -32,7 +32,8 @@ const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../
 const FITTED: TokenFactorTable = {
   version: 'test-1',
   factors: {
-    'claude-code': { factor: 1.5, ci95: [1.4, 1.6], iqr: [1.3, 1.7], samples: 30 },
+    // Fitted on grouped measurements (a repository each); Codex's were not grouped.
+    'claude-code': { factor: 1.5, ci95: [1.4, 1.6], iqr: [1.3, 1.7], samples: 30, groups: 6 },
     codex: { factor: 0.5, ci95: [0.4, 0.6], iqr: [0.25, 0.8], samples: 1 },
   },
 };
@@ -122,18 +123,18 @@ describe('tokenEstimatorInfo', () => {
     expect(tokenEstimatorInfo([])).not.toHaveProperty('factors');
   });
 
-  it('gives each fitted factor with its interval, its spread and its sample count, in the order given', () => {
+  it('gives each fitted factor with its interval, its spread and how much it was fitted on, in the order given', () => {
     const info = tokenEstimatorInfo(['codex', 'cursor', 'claude-code'], FITTED);
     expect(info.factorVersion).toBe('test-1');
     expect(info.factors).toEqual([
       { agent: 'Codex', factor: 0.5, fitted: true, ci95: { low: 0.4, high: 0.6 }, iqr: { low: 0.25, high: 0.8 }, samples: 1 },
       { agent: 'Cursor', factor: 1, fitted: false },
-      { agent: 'Claude Code', factor: 1.5, fitted: true, ci95: { low: 1.4, high: 1.6 }, iqr: { low: 1.3, high: 1.7 }, samples: 30 },
+      { agent: 'Claude Code', factor: 1.5, fitted: true, ci95: { low: 1.4, high: 1.6 }, iqr: { low: 1.3, high: 1.7 }, samples: 30, groups: 6 },
     ]);
     expect(info.accuracy).toBe(
       'Token counts are estimates: characters ÷ 4, times a per-agent factor fitted to the token usage agents reported in our benchmark runs (factor version test-1). ' +
         'Codex: factor 0.5 (95% interval 0.4 to 0.6), fitted on 1 measurement; in the middle half of them the measured count was 0.25 to 0.8 times the characters ÷ 4 estimate. ' +
-        'Claude Code: factor 1.5 (95% interval 1.4 to 1.6), fitted on 30 measurements; in the middle half of them the measured count was 1.3 to 1.7 times the characters ÷ 4 estimate. ' +
+        'Claude Code: factor 1.5 (95% interval 1.4 to 1.6), fitted on 30 measurements from 6 repositories; for the middle half of those repositories the typical measured count was 1.3 to 1.7 times the characters ÷ 4 estimate. ' +
         'Cursor: no fitted factor, so characters ÷ 4 is used as is and the real count can differ noticeably.',
     );
     expect(describeTokenEstimator(info)).toBe(
@@ -177,6 +178,18 @@ describe('tokenFactorTableProblems', () => {
       'cursor: factor 2 is outside its 95% interval',
       'cursor: samples must be a positive whole number',
     ]);
+  });
+
+  it('holds a grouped factor to at least 5 groups, and to no more groups than measurements', () => {
+    const grouped = (groups: number, samples = 30) => ({ version: 'test-1', factors: { codex: { ...entry, samples, groups } } }) as TokenFactorTable;
+    expect(tokenFactorTableProblems(grouped(5))).toEqual([]);
+    expect(tokenFactorTableProblems(grouped(30))).toEqual([]);
+    // 29 measurements from one repository and 1 from another are the evidence of 2 repositories.
+    expect(tokenFactorTableProblems(grouped(2))).toEqual(['codex: groups must be a whole number from 5 to its samples (30)']);
+    expect(tokenFactorTableProblems(grouped(31))).toEqual(['codex: groups must be a whole number from 5 to its samples (30)']);
+    expect(tokenFactorTableProblems(grouped(5.5))).toEqual(['codex: groups must be a whole number from 5 to its samples (30)']);
+    // A factor fitted on rows without a group column has no group count.
+    expect(tokenFactorTableProblems({ version: 'test-1', factors: { codex: entry } })).toEqual([]);
   });
 });
 

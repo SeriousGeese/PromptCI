@@ -189,7 +189,7 @@ function isLegacyWindsurfRules(file: InstructionFile): boolean {
 function totalScope(ctx: ReturnType<typeof largestContext>): string {
   if (!ctx?.agent) return '';
   return (
-    ` This is what ${contextLabel(ctx)} loads on every turn, the largest of the per-agent contexts; ` +
+    ` This is what ${contextLabel(ctx)} loads on every turn, the largest of the per-agent contexts by characters; ` +
     "other tools' files and on-demand commands, skills and prompts are not added to it."
   );
 }
@@ -505,6 +505,10 @@ export function detectContextBloat(
     if (soleCause) soleCauses.push({ issue, file: soleCause, kind: 'codex' });
   }
 
+  // #625: the checks compare characters, so this is the largest context by characters and its
+  // token figure is characters ÷ 4 with no per-agent factor. A report's headline is the largest
+  // context after the factors (headlineContext), which can be another agent's; the evidence says
+  // which estimate this is, and a refit of the factors changes no finding.
   const largestCtx = largestContext(model);
   const alwaysLoaded = largestCtx?.files ?? [];
   const totalChars = largestCtx?.chars ?? 0;
@@ -542,7 +546,8 @@ export function detectContextBloat(
   const totalEvidence = largestCtx?.agent
     ? [
         `${fmt(totalChars)} characters across ${alwaysLoaded.length} ${fileWord} ${contextLabel(largestCtx)} ` +
-          `loads on every turn${extraNote}, about ${fmt(totalTokens)} tokens: the largest per-agent context`,
+          `loads on every turn${extraNote}, about ${fmt(totalTokens)} tokens (characters ÷ 4, with no per-agent factor): ` +
+          'the largest per-agent context by characters',
       ]
     : [`${fmt(totalChars)} characters across ${alwaysLoaded.length} always-loaded ${fileWord}, about ${fmt(totalTokens)} tokens`];
   // The largest always-loaded files, imports outside the scan among them (#319), by size and then path so ties are stable.

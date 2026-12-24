@@ -28,8 +28,15 @@ into the GitHub release notes when you publish, then move them under that versio
     table. The table is version `0`, with no fitted factor, so every figure is still characters ÷ 4.
     `scripts/fit-token-factors.mjs` fits the factors from measured token usage;
     [Docs/token-estimates.md](Docs/token-estimates.md) says which figures a factor scales.
+  - The total-size finding ("Total instruction context may be too large" and "is very large") now
+    says that its token figure is characters ÷ 4 with no per-agent factor, and that it is about the
+    largest per-agent context by characters. The size checks compare characters, so a new factor
+    version changes no finding. The finding's id, fingerprint and thresholds are unchanged.
   - New supported exports of `@promptci/core`: `TokenEstimatorInfo`, `AgentTokenFactorInfo`,
-    `TOKEN_ESTIMATOR`, `TOKEN_FACTOR_VERSION` and `describeTokenEstimator`.
+    `TOKEN_ESTIMATOR`, `TOKEN_FACTOR_VERSION` and `describeTokenEstimator`. Also exported, as
+    internal names that may change in any release
+    ([Docs/core-api.md](Docs/core-api.md#internal-exports)): `AGENT_TOKEN_FACTORS`,
+    `agentTokenFactor`, `calibrateTokens` and `FittedTokenFactor`.
 
 ## 0.5.9
 

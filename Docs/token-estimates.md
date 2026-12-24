@@ -47,11 +47,17 @@ and widely spread for Codex. Treat the figures as rough until a later factor ver
 
 The headline agent is the one with the largest context after its factor is applied.
 
+The context-size checks compare characters, so a new factor version changes no finding and no health
+score. The total-size finding ("Total instruction context may be too large") is about the largest
+per-agent context by characters. Once factors are fitted, that can be another agent's context than
+the headline's, and its token figure is characters ÷ 4 with no per-agent factor. The finding says so.
+
 ## Where a report states it
 
 - **`report.json`:** `metrics.tokenEstimator` holds `name` (`chars/4`), `factorVersion`, `factors`
-  (one entry per detected agent: `agent`, `factor`, `fitted`, and for a fitted factor `ci95`, `iqr`
-  and `samples`) and `accuracy`, a plain-language note. `effectiveContext` carries `tokenEstimator`
+  (one entry per detected agent: `agent`, `factor`, `fitted`, and for a fitted factor `ci95`, `iqr`,
+  `samples` and, when the measurements were grouped by repository, `groups`) and `accuracy`, a
+  plain-language note. `effectiveContext` carries `tokenEstimator`
   and `tokenFactorVersion`. `promptci context analyze --json` has the same `metrics.tokenEstimator`.
 - **The Markdown report:** a **Token estimate** line in the header, with the estimator, the factor
   version and the accuracy note.
@@ -71,7 +77,7 @@ A CSV file with a header line and one row per measurement. Lines that start with
 | `agent` | The agent's id, as in a report's `effectiveContext.agents[].agent`: `claude-code`, `codex`, ... |
 | `predicted_tokens` | PromptCI's characters ÷ 4 estimate of the instruction tokens measured |
 | `measured_tokens` | The instruction tokens the agent reported |
-| `group` | Optional. What the row belongs to, usually the repository. Rows of one group are not independent, so the script then resamples whole groups. |
+| `group` | Optional. The repository the row was measured in. Rows of one repository are not independent, so with this column the script resamples whole groups, takes the middle half across groups, and needs rows from at least 5 groups. |
 
 Both token columns must describe the same thing: instruction tokens only. An agent's request also
 carries its system prompt and tool definitions, which PromptCI does not estimate. One way to leave
@@ -85,13 +91,23 @@ For each agent the script computes:
 
 - **The factor:** the median of measured ÷ predicted over the rows. `--statistic ratio-of-sums`
   fits total measured ÷ total predicted instead.
-- **A 95% interval of the factor:** from a bootstrap, 10,000 resamples by default. The random
-  numbers come from a seeded generator, so the same file and options print the same output.
-- **The middle half:** the 25th and 75th percentile of measured ÷ predicted. This is the spread a
-  single repository can expect, which the interval of the factor does not show.
+- **A 95% interval of the factor:** from a bootstrap, 10,000 resamples by default. With a `group`
+  column a resample draws whole groups. The random numbers come from a seeded generator, so the same
+  file and options print the same output.
+- **The middle half:** with a `group` column, the median of measured ÷ predicted in each group, then
+  the 25th and 75th percentile of those medians. This is the spread a single repository can expect,
+  which the interval of the factor does not show. Without a `group` column it is the 25th and 75th
+  percentile over the rows, and a repository with many rows weighs more.
 
-An agent with fewer than 10 rows (`--min-samples`), or with rows from one group only, is listed and
-left out of the constants. It keeps the factor 1.
+An agent is listed and left out of the constants, and keeps the factor 1, when it has:
+
+- fewer than 10 rows (`--min-samples`); or
+- with a `group` column, rows from fewer than 5 groups (`--min-groups`). Thirty rows from two
+  repositories are the evidence of two repositories, however many rows there are.
+
+A fitted factor records its row count (`samples`) and its group count (`groups`), and a report's
+accuracy note states both: "fitted on 30 measurements from 6 repositories". The check of the pasted
+table refuses a factor with fewer than 5 groups, whatever `--min-groups` was.
 
 ```bash
 node scripts/fit-token-factors.mjs measurements.csv --factor-version 2027-01

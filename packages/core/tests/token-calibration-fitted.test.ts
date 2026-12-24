@@ -14,8 +14,8 @@ vi.mock('../src/token-calibration.js', async (importOriginal) => {
   const table: import('../src/token-calibration.js').TokenFactorTable = {
     version: 'test-1',
     factors: {
-      'claude-code': { factor: 1.5, ci95: [1.4, 1.6], iqr: [1.3, 1.7], samples: 30 },
-      codex: { factor: 0.5, ci95: [0.4, 0.6], iqr: [0.25, 0.8], samples: 34 },
+      'claude-code': { factor: 1.5, ci95: [1.4, 1.6], iqr: [1.3, 1.7], samples: 30, groups: 6 },
+      codex: { factor: 0.5, ci95: [0.4, 0.6], iqr: [0.25, 0.8], samples: 34, groups: 7 },
     },
   };
   return {
@@ -106,13 +106,32 @@ describe('a scan with fitted token factors (#625)', () => {
     expect(estimator.factorVersion).toBe('test-1');
     expect(estimator.factors).toEqual(
       expect.arrayContaining([
-        { agent: 'Claude Code', factor: 1.5, fitted: true, ci95: { low: 1.4, high: 1.6 }, iqr: { low: 1.3, high: 1.7 }, samples: 30 },
-        { agent: 'Codex', factor: 0.5, fitted: true, ci95: { low: 0.4, high: 0.6 }, iqr: { low: 0.25, high: 0.8 }, samples: 34 },
+        { agent: 'Claude Code', factor: 1.5, fitted: true, ci95: { low: 1.4, high: 1.6 }, iqr: { low: 1.3, high: 1.7 }, samples: 30, groups: 6 },
+        { agent: 'Codex', factor: 0.5, fitted: true, ci95: { low: 0.4, high: 0.6 }, iqr: { low: 0.25, high: 0.8 }, samples: 34, groups: 7 },
       ]),
     );
     const md = generateMarkdownReport(report);
     expect(md).toContain('**Token estimate:** estimator `chars/4`, factor version `test-1`. ');
-    expect(md).toContain('Claude Code: factor 1.5 (95% interval 1.4 to 1.6), fitted on 30 measurements');
+    expect(md).toContain('Claude Code: factor 1.5 (95% interval 1.4 to 1.6), fitted on 30 measurements from 6 repositories;');
     expect(md).toContain('tokens are counted as characters ÷ 4 times a per-agent factor (factor version test-1)');
+  });
+
+  it('says on the total-size finding that its token figure is characters ÷ 4 with no factor', async () => {
+    // Codex's context is the larger by characters; Claude Code's is the larger once the factors are applied.
+    const filler = (chars: number) => `# Notes\n\n${'Keep the build green and the modules small. '.repeat(Math.ceil(chars / 43))}`.slice(0, chars - 1) + '\n';
+    const root = repo({ 'CLAUDE.md': filler(31_000), 'AGENTS.md': filler(32_500) });
+    const report = await scan({ repoPath: root });
+
+    // The headline is Claude Code's scaled context.
+    expect(report.metrics!.largestContextAgent).toBe('Claude Code');
+    expect(report.metrics!.estimatedInstructionTokens).toBe(Math.round((31_000 / 4) * 1.5));
+
+    // The size check compares characters, so it is about Codex's context, and its token figure is not the headline's.
+    const total = report.issues.find((i) => i.id === 'context-bloat-total')!;
+    expect(total.summary).toContain('Total is 32,500 chars, above warning threshold (30,000).');
+    expect(total.summary).toContain('the largest of the per-agent contexts by characters;');
+    expect(total.evidence).toHaveLength(1);
+    expect(total.evidence[0]).toMatch(/^32,500 characters across 1 file Codex /);
+    expect(total.evidence[0]).toMatch(/, about 8,125 tokens \(characters ÷ 4, with no per-agent factor\): the largest per-agent context by characters$/);
   });
 });

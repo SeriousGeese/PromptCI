@@ -136,11 +136,41 @@ describe('fitFactors', () => {
     expect(fitFactors(synthetic('codex', 20, [1], () => 'repo-a'), { resamples: 50 })[0].fitted).toBe(false);
   });
 
+  it('gives no factor to grouped rows from fewer than 5 groups, however many rows there are', () => {
+    // 29 rows from one repository and 1 from another: 30 measurements, but the evidence of 2 repositories.
+    const lopsided = synthetic('claude-code', 30, [1.5], (i) => (i < 29 ? 'repo-a' : 'repo-b'));
+    const [fit] = fitFactors(lopsided, { resamples: 200 });
+    expect(fit).toMatchObject({ samples: 30, groups: 2, factor: 1.5, fitted: false, reason: 'fewer than 5 groups' });
+    expect(run(csv(lopsided), { factorVersion: '2099-01', resamples: 200 })).toContain('No agent has enough measurements for a factor: nothing to paste.');
+
+    const five = synthetic('claude-code', 30, [1.5], (i) => `repo-${i % 5}`);
+    expect(fitFactors(five, { resamples: 200 })[0]).toMatchObject({ groups: 5, fitted: true });
+    expect(fitFactors(five, { resamples: 200 })[0]).not.toHaveProperty('reason');
+    expect(fitFactors(five, { resamples: 200, minGroups: 6 })[0]).toMatchObject({ fitted: false, reason: 'fewer than 6 groups' });
+    // Too few rows is named first.
+    expect(fitFactors(five.slice(0, 4), { resamples: 200 })[0]).toMatchObject({ groups: 4, fitted: false, reason: 'fewer than 10 measurements' });
+    // Rows without a group column are not held to a group count.
+    expect(fitFactors(synthetic('claude-code', 30, [1.5]), { resamples: 200 })[0]).toMatchObject({ fitted: true });
+  });
+
+  it("takes the middle half across groups, from each group's median", () => {
+    // repo-a has 20 rows at ratio 1; four more repositories have one row each, at 2, 3, 4 and 5.
+    const rows = [
+      ...synthetic('codex', 20, [1], () => 'repo-a'),
+      ...[2, 3, 4, 5].map((ratio, i) => ({ agent: 'codex', predicted: 1000, measured: 1000 * ratio, group: `repo-${'bcde'[i]}` })),
+    ];
+    // The medians by repository are 1, 2, 3, 4 and 5.
+    expect(fitAgent('codex', rows, { resamples: 200 }).iqr).toEqual([2, 4]);
+    // By rows the middle half is repo-a alone: 20 of the 24 rows are its.
+    expect(fitAgent('codex', rows.map(({ group, ...row }) => row), { resamples: 200 }).iqr).toEqual([1, 1]);
+  });
+
   it('refuses options it cannot use', () => {
     const rows = synthetic('codex', 12, [1]);
     expect(() => fitFactors(rows, { statistic: 'mean' })).toThrow('unknown statistic mean: one of median, ratio-of-sums');
     expect(() => fitFactors(rows, { resamples: 0 })).toThrow('resamples must be a positive whole number');
     expect(() => fitFactors(rows, { seed: -1 })).toThrow('seed must be a whole number, 0 or above');
+    expect(() => fitFactors(rows, { minGroups: 0 })).toThrow('minGroups must be a positive whole number');
   });
 });
 
@@ -162,6 +192,22 @@ describe('renderConstants', () => {
     expect(factors['claude-code']).toEqual({ factor: 1.5, ci95: fits[0].ci95, iqr: fits[0].iqr, samples: 30 });
     expect(tokenFactorTableProblems({ version: '2099-01', factors })).toEqual([]);
   });
+
+  it('prints the group count of a grouped fit, and the table check holds a pasted block to 5 groups', () => {
+    const read = (block) => new Function(`return (${block.slice(block.indexOf('= {') + 2, block.lastIndexOf('}') + 1)});`)();
+    const fits = fitFactors(synthetic('claude-code', 30, [1.4, 1.5, 1.6], (i) => `repo-${i % 6}`), { resamples: 300 });
+    const block = renderConstants(fits, '2099-01', { resamples: 300 });
+    expect(block).toContain('samples: 30, groups: 6 },\n');
+    expect(read(block)['claude-code']).toEqual({ factor: fits[0].factor, ci95: fits[0].ci95, iqr: fits[0].iqr, samples: 30, groups: 6 });
+    expect(tokenFactorTableProblems({ version: '2099-01', factors: read(block) })).toEqual([]);
+
+    // A fit run with a lower --min-groups prints a block the table check refuses.
+    const lopsided = fitFactors(synthetic('claude-code', 30, [1.5], (i) => (i < 29 ? 'repo-a' : 'repo-b')), { resamples: 100, minGroups: 2 });
+    expect(lopsided[0].fitted).toBe(true);
+    expect(tokenFactorTableProblems({ version: '2099-01', factors: read(renderConstants(lopsided, '2099-01')) })).toEqual([
+      'claude-code: groups must be a whole number from 5 to its samples (30)',
+    ]);
+  });
 });
 
 describe('the command', () => {
@@ -172,8 +218,8 @@ describe('the command', () => {
     expect(() => parseArgs(['m.csv', '--factor-version', 'two words'])).toThrow('not usable');
     expect(() => parseArgs(['m.csv', '--factor-version', '1', '--resamples', 'many'])).toThrow('--resamples needs a whole number, got many');
     expect(() => parseArgs(['m.csv', '--factor-version', '1', '--verbose'])).toThrow('unknown option --verbose');
-    expect(parseArgs(['m.csv', '--factor-version', '2099-01', '--statistic', 'ratio-of-sums', '--seed', '7', '--min-samples', '5', '--json'])).toEqual({
-      file: 'm.csv', factorVersion: '2099-01', statistic: 'ratio-of-sums', seed: 7, minSamples: 5, json: true,
+    expect(parseArgs(['m.csv', '--factor-version', '2099-01', '--statistic', 'ratio-of-sums', '--seed', '7', '--min-samples', '5', '--min-groups', '8', '--json'])).toEqual({
+      file: 'm.csv', factorVersion: '2099-01', statistic: 'ratio-of-sums', seed: 7, minSamples: 5, minGroups: 8, json: true,
     });
   });
 
@@ -184,7 +230,7 @@ describe('the command', () => {
     expect(out).toBe(run(fs.readFileSync(p, 'utf8'), parseArgs(args.slice(1))));
     expect(execFileSync(process.execPath, args, { encoding: 'utf8' })).toBe(out);
     expect(out).toMatch(/^agent +samples +factor +95% interval +middle half +in constants\n/);
-    expect(out).toMatch(/\ncursor +3 +1 +1 to 1 +1 to 1 +no: too few measurements\n/);
+    expect(out).toMatch(/\ncursor +3 +1 +1 to 1 +1 to 1 +no: fewer than 10 measurements\n/);
     expect(out).toContain('Paste over TOKEN_FACTOR_VERSION and AGENT_TOKEN_FACTORS in packages/core/src/token-calibration.ts:');
     expect(out).toContain("  'claude-code': { factor: 1.5, ");
   });
@@ -193,11 +239,18 @@ describe('the command', () => {
     const p = file(csv(synthetic('cursor', 3, [1])));
     const json = JSON.parse(execFileSync(process.execPath, [SCRIPT, p, '--factor-version', '2099-01', '--resamples', '50', '--json'], { encoding: 'utf8' }));
     expect(json).toEqual({
-      factorVersion: '2099-01', statistic: 'median', resamples: 50, seed: 625, minSamples: 10,
-      agents: [{ agent: 'cursor', samples: 3, factor: 1, ci95: [1, 1], iqr: [1, 1], fitted: false }],
+      factorVersion: '2099-01', statistic: 'median', resamples: 50, seed: 625, minSamples: 10, minGroups: 5,
+      agents: [{ agent: 'cursor', samples: 3, factor: 1, ci95: [1, 1], iqr: [1, 1], fitted: false, reason: 'fewer than 10 measurements' }],
     });
     const text = execFileSync(process.execPath, [SCRIPT, p, '--factor-version', '2099-01', '--resamples', '50'], { encoding: 'utf8' });
     expect(text).toContain('No agent has enough measurements for a factor: nothing to paste.');
+  });
+
+  it('says in the table when a grouped agent has too few groups', () => {
+    const p = file(csv(synthetic('codex', 30, [1.5], (i) => (i < 29 ? 'repo-a' : 'repo-b'))));
+    const out = execFileSync(process.execPath, [SCRIPT, p, '--factor-version', '2099-01', '--resamples', '50'], { encoding: 'utf8' });
+    expect(out).toMatch(/\ncodex +30 in 2 groups +1\.5 +1\.5 to 1\.5 +1\.5 to 1\.5 +no: fewer than 5 groups\n/);
+    expect(out).not.toContain('AGENT_TOKEN_FACTORS');
   });
 
   it('exits 2 on a bad command line and 1 on a file it cannot read', () => {
