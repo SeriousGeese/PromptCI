@@ -144,6 +144,8 @@ describe('auto-merge.yml (the automerge-label path)', SLOW, () => {
     ['a docs PR', { files: ['README.md'], labels: ['automerge'] }, true],
     ['a dependency bump', { files: ['package.json', 'pnpm-lock.yaml'] }, true],
     ['a scanner PR with only automerge', { files: ['packages/core/src/x.ts'], labels: ['automerge'] }, false],
+    ['a fix recipe plus docs, no signal', { files: ['packages/core/src/fix-engine.ts', 'README.md'], labels: ['automerge'] }, false],
+    ['a cli fix command change, no signal', { files: ['packages/cli/src/commands/fix.ts'], labels: ['automerge'] }, false],
     ['a scanner PR with automerge and reviewed', { files: ['packages/core/src/x.ts'], labels: ['automerge', 'reviewed'] }, true],
     ['a scanner PR approved at the head', { files: ['packages/cli/src/x.ts'], labels: ['automerge'], reviews: [{ state: 'APPROVED', oid: HEAD }] }, true],
     ['a scanner PR approved at an older commit', { files: ['packages/core/src/x.ts'], labels: ['automerge'], reviews: [{ state: 'APPROVED', oid: 'old' }] }, false],

@@ -6,8 +6,9 @@ name: PR Auto-Review
 # commit) and .cicd/quality-gates.sh. Operator guide: Docs/ci-automation.md.
 #
 # ROLLBACK IS PINNING AN OLDER ENGINE COMMIT: set every ci-tooling pin in this
-# file back to the last good SHA. The reviewer this repo carried before the
-# engine was deleted after two clean weeks; it is in git history only.
+# file back to the last good SHA, never to one older than the engine's support
+# for CICD_REVIEW_SIGNAL_PATHS, or scanner PRs would merge on green CI alone.
+# The reviewer this repo carried before the engine is in git history only.
 #
 # How the switch was decided: the engine ran beside the previous reviewer as a
 # dry-run shadow (pr-auto-review-next.yml, now deleted) on every PR from #261

@@ -150,8 +150,9 @@ Open a test PR from an allow-listed author. Expect:
   `gh pr merge <n> --squash --delete-branch` once CI is green.
 - **The shared engine misbehaves** — set every ci-tooling pin in
   `.github/workflows/pr-auto-review.yml` back to the last good commit SHA, the
-  same one for each. To pick up an engine fix instead, bump them all to the same
-  new SHA.
+  same one for each, and never one older than the engine's support for
+  `CICD_REVIEW_SIGNAL_PATHS`: scanner PRs would then merge on green CI alone.
+  To pick up an engine fix instead, bump them all to the same new SHA.
 
 ## Rollout log
 

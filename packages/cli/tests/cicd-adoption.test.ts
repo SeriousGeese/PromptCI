@@ -188,7 +188,7 @@ describe('the PR auto-review workflow', () => {
     // A PUBLIC repo on a self-hosted runner: fork code must never execute here.
     // Dependabot runs get no Actions secrets, so a review could only fail red;
     // auto-merge.yml owns those PRs. The dispatch branch carries no Dependabot
-    // test, so a maintainer can still ask for a review of one.
+    // test, but the engine skips those PRs too (CICD_FEATURE_DEPENDABOT_SKIP).
     const guard = reviewYml.match(/^\s{4}if: (\$\{\{ !github\.event\.pull_request\.draft.*)$/m)?.[1];
     expect(guard).toBe(
       "${{ !github.event.pull_request.draft && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) }}",
@@ -313,8 +313,8 @@ describe('the previous reviewer is gone', () => {
   }
 
   it('keeps scripts/review-prompt.md, which the engine loads from the PR checkout', () => {
-    // Without it the engine falls back to its own prompt and says nothing, so
-    // this repo's review rules would stop applying with no symptom.
+    // Without it the engine uses its one-line built-in prompt and notes that only
+    // in the job log, so this repo's review rules would quietly stop applying.
     expect(read('scripts', 'review-prompt.md').trim().length).toBeGreaterThan(0);
   });
 });
