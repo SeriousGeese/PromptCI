@@ -146,6 +146,26 @@ describe('promptci diff', () => {
     });
   });
 
+  it('reports no change when a rule that wraps onto a line starting with a number is wrapped elsewhere', async () => {
+    // "…that was retired in" / "2019. It was slow back then.": the second line is text, not item 2019.
+    const wrapped = path.join(EXAMPLES, 'fixture-directive-wrapped-number');
+    const rewrapped = path.join(EXAMPLES, 'fixture-directive-wrapped-number-rewrapped');
+    for (const [baseDir, scanPath] of [
+      [wrapped, rewrapped],
+      [rewrapped, wrapped],
+    ] as const) {
+      stdout = '';
+      await runDiff({ baseDir, scanPath, json: true, failOn: 'reworded' });
+      const out = JSON.parse(stdout) as DiffJson;
+      expect(out.summary).toEqual({ unchanged: 12, reworded: 0, moved: 0, weakened: 0, lost: 0, added: 0 });
+      expect(out.failed).toBe(false);
+      expect(process.exitCode).toBeUndefined();
+      const rules = out.directives.map((d) => d.before.text);
+      expect(rules).toContain('Never run the Makefile that was retired in 2019.');
+      expect(rules.filter((text) => text.includes('pnpm test:legacy'))).toEqual([]);
+    }
+  });
+
   describe('against a git revision, with --base', () => {
     const BASE = '# Agents\n\n## Rules\n\n- Never commit secrets.\n- You must run `pnpm test` before you push.\n';
 

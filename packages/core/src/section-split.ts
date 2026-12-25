@@ -11,9 +11,9 @@
  * - A paragraph stays whole when a directive starts in it. Half a wrapped sentence is not a rule.
  * - A list item stays with its nested items. An item under a moved parent keeps that parent's line
  *   as context.
- * - A line that starts with a number is a list item only where Markdown reads it as one. Directly
- *   under a line of text that is the next step of a numbered list, or a list that starts at 1.
- *   "2019. It was slow." on a wrapped line is text of its paragraph.
+ * - A line that starts with a number is a list item only where Markdown reads it as one (see
+ *   list-marker.ts). "2019. It was slow." on the wrapped line of a paragraph, or indented under
+ *   its list item, is text. Left of the item's text it is outside the item and starts a list.
  * - A numbered list stays or moves as one: steps 1 and 3 without step 2 would mislead.
  * - A code fence stays whole when one of its lines is a command directive.
  * - A table row stays on its own, under the table's header.
@@ -43,6 +43,7 @@
  */
 
 import { scanFencedLines } from './markdown-fences.js';
+import { startsItemUnderText, textColumn } from './list-marker.js';
 import type { DirectiveKind } from './directives.js';
 
 /** Where one line of a section goes: `both` is context kept on each side (a sub-heading, a table header). */
@@ -143,6 +144,8 @@ interface Block {
   level: number;
   /** List nesting: the leading whitespace of an `item`. */
   indent: number;
+  /** The column in which the text of an `item` starts, after its marker. */
+  column: number;
   ordered: boolean;
   /** The block index of the item this item is nested under, or -1. */
   parent: number;
@@ -183,7 +186,7 @@ interface SentenceParts {
 
 const SUB_HEADING_MARK = /^ {0,3}(#{4,6})[ \t]+/;
 /** A list item: its leading white space, then a bullet (group 2) or a number (group 3). */
-const LIST_ITEM = /^(\s*)(?:([-*+])|(\d{1,9})[.)])\s+\S/;
+const LIST_ITEM = /^(\s*)(?:([-*+])|(\d{1,9})[.)])(\s+)\S/;
 const TABLE_LINE = /^\s*\|/;
 const TABLE_DELIMITER_CELL = /^:?-+:?$/;
 const OLD_POINTER = /^For details, see \[[^\]]+\]\([^)]+\)\.$/;
@@ -274,6 +277,7 @@ function newBlock(kind: BlockKind, start: number, blankBefore: boolean): Block {
     blankBefore,
     level: 0,
     indent: 0,
+    column: 0,
     ordered: false,
     parent: -1,
     group: -1,
@@ -303,34 +307,42 @@ function parseBlocks(lines: readonly string[]): Block[] {
   };
 
   /**
-   * True when `line`, which stands directly under a line of text, starts a list item there. A
-   * bullet does, and so does a numbered item that starts at 1. Any other number does only as the
-   * next item of a numbered list that is open at its depth: only an ordered marker that starts at 1
-   * can interrupt a paragraph (CommonMark), so "2019. It was slow." on a wrapped line is text.
+   * True when `line`, which stands directly under a line of text, starts a list item there: see
+   * list-marker.ts. "2019. It was slow." on a wrapped line of that text is text. `column` is where
+   * the text of the list item starts that the text above belongs to, undefined outside every item.
    */
-  const interruptsText = (line: string): boolean => {
+  const interruptsText = (line: string, column: number | undefined): boolean => {
     const item = LIST_ITEM.exec(line);
     if (!item) return false;
-    if (item[2] !== undefined || Number(item[3]) === 1) return true;
-    // The list this line would go on: the outermost open item that is not above it. The open items
-    // get deeper one by one, so that one is found by halving.
-    const indent = indentOf(item[1]!);
-    let low = 0;
-    let high = open.length;
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      if (blocks[open[middle]!]!.indent >= indent) high = middle;
-      else low = middle + 1;
-    }
-    return low < open.length && blocks[open[low]!]!.ordered;
+    return startsItemUnderText({ bullet: item[2] !== undefined, number: Number(item[3]) }, indentOf(item[1]!), column);
   };
 
-  /** True when line `at` carries on the paragraph or list item above it. */
-  const continuesText = (at: number): boolean => {
+  /** True when line `at` carries on the paragraph or list item above it, whose text is in `column`. */
+  const continuesText = (at: number, column: number | undefined): boolean => {
     const line = lines[at]!.replace(/\r$/, '');
     if (isBlank(line)) return false;
     if (fences[at]?.inFence) return false;
-    return subHeading(line) === undefined && !interruptsText(line) && !TABLE_LINE.test(line);
+    return subHeading(line) === undefined && !interruptsText(line, column) && !TABLE_LINE.test(line);
+  };
+
+  /**
+   * Where the text starts of the open list item that a paragraph indented by `lead` is in, as
+   * Markdown reads it: the innermost one whose text it is indented as far as. Undefined in none.
+   *
+   * The search looks outwards from the innermost item, and still adds up to the size of the file.
+   * An item it passes over has its text right of `lead`. Placing the paragraph then closes every
+   * such item whose marker is less than two columns left of `lead`. The others have their marker
+   * at least two columns left of `lead` and their text right of it: a marker and its blanks are
+   * 14 columns at most, and each open item is indented further than the one before, so there are
+   * at most 12 of those. The columns do not rise with the depth ("1.    a" over "  - b"), so the
+   * item cannot be found by halving.
+   */
+  const columnOfText = (lead: number): number | undefined => {
+    for (let k = open.length - 1; k >= 0; k--) {
+      const column = blocks[open[k]!]!.column;
+      if (column <= lead) return column;
+    }
+    return undefined;
   };
 
   /**
@@ -398,6 +410,7 @@ function parseBlocks(lines: readonly string[]): Block[] {
       while (open.length > 0 && blocks[open[open.length - 1]!]!.indent >= indent) open.pop();
       const block = newBlock('item', i, blank);
       block.indent = indent;
+      block.column = textColumn(indent, item[2] === undefined ? item[3]!.length + 1 : 1, indentOf(item[4]!));
       block.ordered = item[2] === undefined;
       block.parent = open.length > 0 ? open[open.length - 1]! : -1;
       block.group = group;
@@ -406,7 +419,7 @@ function parseBlocks(lines: readonly string[]): Block[] {
       blocks.push(block);
       // The lines that follow without a blank line, up to the next block, are the item's own text.
       let end = i;
-      while (end + 1 < lines.length && continuesText(end + 1)) end++;
+      while (end + 1 < lines.length && continuesText(end + 1, block.column)) end++;
       block.end = end;
       blank = false;
       i = end + 1;
@@ -440,8 +453,9 @@ function parseBlocks(lines: readonly string[]): Block[] {
     }
 
     // Text. Indented under an open list item, it is still that item's.
+    const column = columnOfText(lead);
     let end = i;
-    while (end + 1 < lines.length && continuesText(end + 1)) end++;
+    while (end + 1 < lines.length && continuesText(end + 1, column)) end++;
     if (!placeUnderItem('paragraph', i, end, lead)) {
       endList();
       const block = newBlock('paragraph', i, blank);
@@ -454,6 +468,16 @@ function parseBlocks(lines: readonly string[]): Block[] {
 
   link(blocks, lines);
   return blocks;
+}
+
+/**
+ * The 1-based lines of a section's body on which a list item starts, as the block reader above
+ * sees them. For the test that holds the readers of Markdown lists against one reference reading.
+ */
+export function itemStartLines(body: readonly string[]): number[] {
+  return parseBlocks(['## Section', ...body])
+    .filter((block) => block.kind === 'item')
+    .map((block) => block.start);
 }
 
 /**

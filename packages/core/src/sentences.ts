@@ -40,6 +40,7 @@
 
 import { scanFencedLines } from './markdown-fences.js';
 import { htmlCommentRanges } from './sample-text.js';
+import { startsItemUnderText, textColumn } from './list-marker.js';
 
 export type BlockKind =
   | 'heading'
@@ -554,7 +555,12 @@ function markEmphasis(ctx: Inline): void {
 const ATX_RE = /^ {0,3}(#{1,6})(?:[ \t]+|$)/;
 const SETEXT_RE = /^ {0,3}(=+|-+)[ \t]*$/;
 const THEMATIC_RE = /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/;
-const LIST_RE = /^([ \t]*)([-*+]|\d{1,9}[.)])([ \t]+|$)/;
+/** A list marker: its indent, a bullet or the number of a numbered item, and the blanks after it. */
+const LIST_RE = /^([ \t]*)(?:([-*+])|(\d{1,9})[.)])([ \t]+|$)/;
+const widthOf = (blanks: string): number => blanks.replace(/\t/g, '    ').length;
+
+/** An open list item: the column of its marker, and the column in which its text starts. */
+type OpenItem = { indent: number; column: number };
 const QUOTE_RE = /^ {0,3}>[ \t]?/;
 const DELIM_CELL_RE = /^:?-{1,}:?$/;
 
@@ -576,8 +582,8 @@ function buildLayer(content: string): SentenceLayer {
   const path = (): string[] => headings.map((h) => h.text);
 
   let pending: Pending | null = null;
-  /** Indent widths of the open list items, innermost last. */
-  let listIndents: number[] = [];
+  /** The open list items, innermost last. */
+  let openItems: OpenItem[] = [];
   let lastBlank = true;
   /** The previous non-blank line was indented code. */
   let inIndentedCode = false;
@@ -713,7 +719,7 @@ function buildLayer(content: string): SentenceLayer {
     const indent = text.length - text.trimStart().length;
 
     // Indented code: after a blank line (or more indented code), outside any list.
-    if (/^(?: {4,}|\t)/.test(text) && (lastBlank || inIndentedCode) && listIndents.length === 0 && !pending) {
+    if (/^(?: {4,}|\t)/.test(text) && (lastBlank || inIndentedCode) && openItems.length === 0 && !pending) {
       codeLine(line);
       inIndentedCode = true;
       continue;
@@ -724,14 +730,14 @@ function buildLayer(content: string): SentenceLayer {
     // Entering or leaving a blockquote ends the paragraph or list item before it.
     if (pending && pending.inBlockquote !== inQuote) {
       flushPending();
-      listIndents = [];
+      openItems = [];
     }
 
     // ATX heading.
     const atx = ATX_RE.exec(text);
     if (atx) {
       flushPending();
-      listIndents = [];
+      openItems = [];
       const level = atx[1]!.length;
       const body = stripClosingHashes(text.slice(atx[0].length));
       while (headings.length > 0 && headings[headings.length - 1]!.level >= level) headings.pop();
@@ -755,7 +761,7 @@ function buildLayer(content: string): SentenceLayer {
 
     if (THEMATIC_RE.test(text)) {
       flushPending();
-      listIndents = [];
+      openItems = [];
       lastBlank = false;
       continue;
     }
@@ -765,7 +771,7 @@ function buildLayer(content: string): SentenceLayer {
       const delim = stripQuote(lines[i + 1]!.text);
       if (isDelimiterRow(delim.text, text)) {
         flushPending();
-        listIndents = [];
+        openItems = [];
         let row = 0;
         emitTableRow(text, start, line.number, 0, inQuote);
         i++; // the delimiter row
@@ -783,19 +789,24 @@ function buildLayer(content: string): SentenceLayer {
       }
     }
 
-    // List item.
+    // List item. Directly under a line of text, the marker starts one only where Markdown reads it
+    // so (list-marker.ts): "2019. It was slow." on a wrapped line of that text is text. The text
+    // above is the innermost open item's, or a paragraph outside every list.
     const list = LIST_RE.exec(text);
-    if (list && !(pending?.kind === 'paragraph' && !lastBlank && /^\d/.test(list[2]!) && list[2] !== '1.' && list[2] !== '1)')) {
+    const width = list ? widthOf(list[1]!) : 0;
+    const underText = pending !== null && !lastBlank;
+    const bullet = list !== null && list[2] !== undefined;
+    if (list && (!underText || startsItemUnderText({ bullet, number: Number(list[3]) }, width, openItems[openItems.length - 1]?.column))) {
       flushPending();
-      const width = list[1]!.replace(/\t/g, '    ').length;
       // A marker indented at least two columns past the open item's marker nests under it.
-      while (listIndents.length > 0 && listIndents[listIndents.length - 1]! > width - 2) listIndents.pop();
-      listIndents.push(width);
+      while (openItems.length > 0 && openItems[openItems.length - 1]!.indent > width - 2) openItems.pop();
+      const blank = text.slice(list[0].length).trim() === '';
+      openItems.push({ indent: width, column: textColumn(width, bullet ? 1 : list[3]!.length + 1, blank ? 0 : widthOf(list[4]!)) });
       const bodyStart = list[0].length;
       pending = {
         kind: 'list-item',
         lines: [{ text: text.slice(bodyStart), start: start + bodyStart, number: line.number }],
-        listDepth: listIndents.length - 1,
+        listDepth: openItems.length - 1,
         inBlockquote: inQuote,
       };
       lastBlank = false;
@@ -811,7 +822,10 @@ function buildLayer(content: string): SentenceLayer {
 
     // Paragraph text.
     if (pending?.kind === 'list-item' || (lastBlank && pending)) flushPending();
-    if (lastBlank && indent < 2) listIndents = [];
+    // A new paragraph is in the open items whose text it is indented as far as. It ends the others:
+    // after a blank line, and also right after a code fence or a comment in an item, where no text
+    // is open to carry on.
+    if (!pending) while (openItems.length > 0 && openItems[openItems.length - 1]!.column > indent) openItems.pop();
     if (!pending) pending = { kind: 'paragraph', lines: [], listDepth: -1, inBlockquote: inQuote };
     pending.lines.push({ text: text.trimStart(), start: start + indent, number: line.number });
     lastBlank = false;

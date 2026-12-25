@@ -122,12 +122,143 @@ describe('sentenceLayer: sentences', () => {
   });
 });
 
+describe('sentenceLayer: a wrapped line that starts with a number', () => {
+  const blocksOf = (content: string): string[] => sentenceLayer(content).blocks.map((b) => `${b.kind}: ${b.text}`);
+
+  it('is text of its paragraph', () => {
+    const content = 'Always use the build script. Mr. Jones wrote it in\n2019. It was slow back then.\n';
+    expect(blocksOf(content)).toEqual(['paragraph: Always use the build script. Mr. Jones wrote it in 2019. It was slow back then.']);
+    expect(texts(content)).toEqual(['Always use the build script.', 'Mr. Jones wrote it in 2019.', 'It was slow back then.']);
+  });
+
+  it.each([
+    ['indented under the item', '- Never run the script from\n  2019. It was slow.\n- Use pnpm.\n'],
+    ['indented further', '- Never run the script from\n    2019. It was slow.\n- Use pnpm.\n'],
+    ['closed with a parenthesis', '- Never run the script from\n  2019) It was slow.\n- Use pnpm.\n'],
+  ])('is text of its list item: %s', (_name, content) => {
+    const year = content.includes('2019)') ? '2019)' : '2019.';
+    expect(blocksOf(content)).toEqual([`list-item: Never run the script from ${year} It was slow.`, 'list-item: Use pnpm.']);
+    expect(texts(content)[0]).toBe(year === '2019.' ? 'Never run the script from 2019.' : 'Never run the script from 2019) It was slow.');
+  });
+
+  it('starts a list where it is not indented under the item, as Markdown reads it', () => {
+    // Left of the bullet's text the line is outside the bullet. Both reference parsers render a
+    // numbered list that starts at 2019 here, so that is what the layer reads.
+    expect(blocksOf('- Never run the script from\n2019. It was slow.\n- Use pnpm.\n')).toEqual([
+      'list-item: Never run the script from',
+      'list-item: It was slow.',
+      'list-item: Use pnpm.',
+    ]);
+    // The same shape with a list meant as one: bullets, then steps that go on at 3.
+    expect(blocksOf('- Always use pnpm\n- Always lint\n3. Never push to main\n')).toEqual([
+      'list-item: Always use pnpm',
+      'list-item: Always lint',
+      'list-item: Never push to main',
+    ]);
+  });
+
+  it('reads a step indented less than the text of the step above as a step', () => {
+    expect(blocksOf('1. Always lint\n  2. Never skip tests\n')).toEqual(['list-item: Always lint', 'list-item: Never skip tests']);
+    expect(blocksOf('1. Always lint\n 2. Never skip tests\n')).toEqual(['list-item: Always lint', 'list-item: Never skip tests']);
+    expect(blocksOf('10. Always lint.\n   11. Never skip tests.\n')).toEqual(['list-item: Always lint.', 'list-item: Never skip tests.']);
+    // In the column of that text, it is text.
+    expect(blocksOf('10. Never skip the tests from\n    2019. They matter.\n')).toEqual(['list-item: Never skip the tests from 2019. They matter.']);
+  });
+
+  it('is text of the step of a numbered list that it is indented under', () => {
+    const content = '1. Run the linter.\n2. Never skip the tests written in\n   2019. They still matter.\n3. Push.\n';
+    expect(blocksOf(content)).toEqual([
+      'list-item: Run the linter.',
+      'list-item: Never skip the tests written in 2019. They still matter.',
+      'list-item: Push.',
+    ]);
+    expect(sentenceLayer(content).blocks.map((b) => b.listDepth)).toEqual([0, 0, 0]);
+  });
+
+  it('is text under a nested bullet', () => {
+    const content = '1. Build.\n   - Never use the flags from\n     2019. They are gone.\n2. Test.\n';
+    expect(blocksOf(content)).toEqual(['list-item: Build.', 'list-item: Never use the flags from 2019. They are gone.', 'list-item: Test.']);
+  });
+
+  it('is text on every wrapped line of one item', () => {
+    const content = '- Tools changed in\n  2019. Then again in\n  2021. Use the new ones.\n';
+    expect(blocksOf(content)).toEqual(['list-item: Tools changed in 2019. Then again in 2021. Use the new ones.']);
+  });
+
+  it('stays the next step of a numbered list', () => {
+    expect(blocksOf('1. Run the linter.\n2. Run the tests.\n3. Push.\n')).toEqual([
+      'list-item: Run the linter.',
+      'list-item: Run the tests.',
+      'list-item: Push.',
+    ]);
+    // After a step that wraps, with or without the indent.
+    expect(blocksOf('1. Run the linter\n   on every file.\n2. Run the tests.\n')).toEqual(['list-item: Run the linter on every file.', 'list-item: Run the tests.']);
+    expect(blocksOf('1. Run the linter\non every file.\n2. Run the tests.\n')).toEqual(['list-item: Run the linter on every file.', 'list-item: Run the tests.']);
+    // After bullets nested under the step before it.
+    expect(blocksOf('1. Build.\n   - Fast.\n   - Small.\n2. Test.\n')).toEqual(['list-item: Build.', 'list-item: Fast.', 'list-item: Small.', 'list-item: Test.']);
+    // Nested under a bullet.
+    const nested = sentenceLayer('- Release:\n  1. Tag.\n  2. Push.\n- Done.\n');
+    expect(nested.blocks.map((b) => `${b.listDepth} ${b.text}`)).toEqual(['0 Release:', '1 Tag.', '1 Push.', '0 Done.']);
+    // After a paragraph that is indented under the step before it, behind a code fence.
+    expect(blocksOf('1. Build:\n   ```\n   make\n   ```\n   Wait for it to end in\n2. Test.\n').filter((b) => !b.startsWith('code'))).toEqual([
+      'list-item: Build:',
+      'paragraph: Wait for it to end in',
+      'list-item: Test.',
+    ]);
+  });
+
+  it('stays a list that starts at another number where no text is directly above it', () => {
+    // At the start of the document.
+    expect(blocksOf('3. Run the linter.\n4. Run the tests.\n')).toEqual(['list-item: Run the linter.', 'list-item: Run the tests.']);
+    // After a blank line.
+    expect(blocksOf('Then go on:\n\n5. Run the linter.\n6. Run the tests.\n')).toEqual([
+      'paragraph: Then go on:',
+      'list-item: Run the linter.',
+      'list-item: Run the tests.',
+    ]);
+    // Directly under a heading, and after a blank line under a list item.
+    expect(blocksOf('## Steps\n7. Run the linter.\n')).toEqual(['heading: Steps', 'list-item: Run the linter.']);
+    expect(blocksOf('- Notes.\n\n2019. A year.\n')).toEqual(['list-item: Notes.', 'list-item: A year.']);
+  });
+
+  it('stays a list that starts at 1, and a bullet, directly under text', () => {
+    expect(blocksOf('The steps:\n1. Run the linter.\n2. Run the tests.\n')).toEqual([
+      'paragraph: The steps:',
+      'list-item: Run the linter.',
+      'list-item: Run the tests.',
+    ]);
+    expect(blocksOf('- The steps:\n  1. Run the linter.\n  2. Run the tests.\n')).toEqual([
+      'list-item: The steps:',
+      'list-item: Run the linter.',
+      'list-item: Run the tests.',
+    ]);
+    expect(blocksOf('1. The parts:\n- One.\n- Two.\n')).toEqual(['list-item: The parts:', 'list-item: One.', 'list-item: Two.']);
+  });
+
+  it('is text under a paragraph that ended the list above it', () => {
+    // The paragraph is not indented, so it is not part of step 1, and step 1 is no longer open.
+    const content = '1. Build:\n   ```\n   make\n   ```\nThe script dates from\n2019. It was slow.\n';
+    expect(blocksOf(content).filter((b) => !b.startsWith('code'))).toEqual(['list-item: Build:', 'paragraph: The script dates from 2019. It was slow.']);
+  });
+});
+
 describe('sentenceLayer: hostile input stays linear', () => {
   it('handles one very long line', () => {
     const line = 'word [x]( `a ` <b '.repeat(20_000);
     const t0 = Date.now();
     sentenceLayer(line);
     expect(Date.now() - t0).toBeLessThan(3000);
+  });
+
+  it('handles many wrapped lines that start with a number, at any depth', () => {
+    // One item whose lines all start with a number, then a list that nests deeper on every line.
+    const wrapped = '- Start\n' + Array.from({ length: 40_000 }, (_, i) => `  ${2000 + (i % 30)}. More text here`).join('\n');
+    const nested = Array.from({ length: 2_000 }, (_, i) => `${' '.repeat(2 * i)}- item\n${' '.repeat(2 * i + 2)}2019. More text`).join('\n');
+    for (const content of [wrapped, nested]) {
+      const t0 = Date.now();
+      sentenceLayer(content);
+      expect(Date.now() - t0).toBeLessThan(3000);
+    }
   });
 
   it('handles many short lines', () => {
