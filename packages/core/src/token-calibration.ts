@@ -65,13 +65,23 @@ export const UNFITTED_TOKEN_FACTOR_VERSION = '0';
  * the same files can be told apart. `'0'` means no factor has been fitted, and
  * every agent's figure is the unscaled characters ÷ 4 estimate.
  */
-export const TOKEN_FACTOR_VERSION: string = UNFITTED_TOKEN_FACTOR_VERSION;
+// Fitted by scripts/fit-token-factors.mjs: median across groups of each group's median of measured ÷ predicted, 10000 bootstrap resamples, seed 625.
+export const TOKEN_FACTOR_VERSION: string = '2026-12-25';
 
 /**
  * Fitted factors by agent. An agent that is not listed has no fitted factor and
- * uses 1 (characters ÷ 4 as is). Empty until the first fit lands.
+ * uses 1 (characters ÷ 4 as is).
+ *
+ * Version 2026-12-25: fitted on 60 public repositories with a root AGENTS.md,
+ * 2026-12-25, Claude Code 2.1.337 / Codex 0.174.0. A measurement is the
+ * instruction tokens an agent counted for a session at the repository root,
+ * against the characters ÷ 4 estimate of that context. Docs/token-estimates.md
+ * describes the measurements.
  */
-export const AGENT_TOKEN_FACTORS: Readonly<Partial<Record<AgentId, FittedTokenFactor>>> = {};
+export const AGENT_TOKEN_FACTORS: Readonly<Partial<Record<AgentId, FittedTokenFactor>>> = {
+  'claude-code': { factor: 1.575, ci95: [1.533, 1.646], iqr: [1.503, 1.759], samples: 178, groups: 60 },
+  codex: { factor: 0.959, ci95: [0.943, 0.99], iqr: [0.92, 1.019], samples: 120, groups: 60 },
+};
 
 /** A factor table and its version: the bundled one unless a caller (a test) passes its own. */
 export type TokenFactorTable = {

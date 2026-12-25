@@ -238,7 +238,7 @@ versioned table. `scan` and `analyzeContext` set it as `ScanMetrics.tokenEstimat
 | `TokenEstimatorInfo` | type | `ScanMetrics.tokenEstimator`: the estimator, the factor version, each detected agent's factor and an accuracy note. |
 | `AgentTokenFactorInfo` | type | One agent's factor in `TokenEstimatorInfo`. |
 | `TOKEN_ESTIMATOR` | value | The estimator's name, `chars/4`. |
-| `TOKEN_FACTOR_VERSION` | value | The version of the bundled factor table; `"0"` means no factor has been fitted. |
+| `TOKEN_FACTOR_VERSION` | value | The version of the bundled factor table, `"2026-12-25"` now; `"0"` means no factor has been fitted. |
 | `describeTokenEstimator` | value | A `TokenEstimatorInfo` in one line, as the scan summary prints it. |
 
 ### Paths and files

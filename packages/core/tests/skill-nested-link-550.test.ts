@@ -12,6 +12,8 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
+import { calibrateTokens } from '../src/token-calibration.js';
+import type { AgentId } from '../src/load-model.js';
 import { discoverNestedSkillLinks, discoverSkillLinks } from '../src/linked-skills.js';
 import { RepoTree } from '../src/repo-tree.js';
 import { canSymlink, ctx, makeTempRepo, trySymlink, writeFile } from './ai-config-helpers.js';
@@ -74,6 +76,13 @@ const CHECKOUTS: Array<[string, typeof stubRepo, boolean]> = [
   ['real links', linkRepo, canSymlink],
 ];
 
+/**
+ * #625: what a report shows for characters ÷ 4 listing tokens keyed `agent cwd`: each agent's token
+ * factor applied. The expectations below stay in characters ÷ 4, so a refit does not move them.
+ */
+const shown = (base: Record<string, number>): Record<string, number> =>
+  Object.fromEntries(Object.entries(base).map(([key, tokens]) => [key, calibrateTokens(tokens, key.split(' ')[0] as AgentId)]));
+
 /** `agent cwd` -> listing tokens, for every context that lists something. */
 async function listings(root: string, exclude?: string[]): Promise<Record<string, number>> {
   const report = await scan({ repoPath: root, ...(exclude ? { exclude } : {}) });
@@ -91,12 +100,12 @@ async function skillFindings(root: string): Promise<string[]> {
 
 describe('fixture-skill-nested-link and its clean twin (#550)', () => {
   it.skipIf(!canSymlink)('counts the nested linked skill for a session inside the package, and adds no finding', async () => {
-    expect(await listings(TRIGGER)).toEqual({ 'claude-code packages/api': ENTRY });
+    expect(await listings(TRIGGER)).toEqual(shown({ 'claude-code packages/api': ENTRY }));
     expect(await skillFindings(TRIGGER)).toEqual([]);
   });
 
   it.skipIf(!canSymlink)('counts a nested second name of a root skill once', async () => {
-    expect(await listings(CLEAN)).toEqual({ 'claude-code .': ENTRY, 'claude-code packages/api': ENTRY });
+    expect(await listings(CLEAN)).toEqual(shown({ 'claude-code .': ENTRY, 'claude-code packages/api': ENTRY }));
     expect(await skillFindings(CLEAN)).toEqual([]);
   });
 });
@@ -107,7 +116,7 @@ describe.each(CHECKOUTS)('nested skill links in the listing, %s (#550)', (_name,
       { 'CLAUDE.md': MEMORY, 'pkg/CLAUDE.md': PKG_MEMORY, 'team/release/SKILL.md': skill() },
       { 'pkg/.claude/skills/release': '../../../team/release' },
     );
-    expect(await listings(root)).toEqual({ 'claude-code pkg': ENTRY });
+    expect(await listings(root)).toEqual(shown({ 'claude-code pkg': ENTRY }));
   });
 
   it.skipIf(!runs)('a nested linked skill is no root link, and since #553 is judged once under its name', async () => {
@@ -125,7 +134,7 @@ describe.each(CHECKOUTS)('nested skill links in the listing, %s (#550)', (_name,
     expect(aiConfig.skillLinks).toBeUndefined();
     expect(aiConfig.nestedSkillLinks).toEqual([link]);
     expect((onDemandFiles ?? []).map((f) => f.relativePath)).toEqual([link.path]);
-    expect(await listings(root)).toEqual({ 'claude-code pkg': ENTRY });
+    expect(await listings(root)).toEqual(shown({ 'claude-code pkg': ENTRY }));
   });
 
   it.skipIf(!runs)('the same skill linked at the root is still judged, once', async () => {
@@ -139,7 +148,7 @@ describe.each(CHECKOUTS)('nested skill links in the listing, %s (#550)', (_name,
     const supply = report.issues.filter((i) => i.id.startsWith('skill-supply-chain-'));
     expect(supply.length).toBeGreaterThan(0);
     expect(supply.flatMap((i) => i.filePaths ?? []).some((p) => p.includes('pkg/'))).toBe(false);
-    expect(await listings(root)).toEqual({ 'claude-code .': ENTRY, 'claude-code pkg': ENTRY });
+    expect(await listings(root)).toEqual(shown({ 'claude-code .': ENTRY, 'claude-code pkg': ENTRY }));
   });
 
   it.skipIf(!runs)('a nested link to a root skill counts for Claude Code and for Codex, each once', async () => {
@@ -147,7 +156,7 @@ describe.each(CHECKOUTS)('nested skill links in the listing, %s (#550)', (_name,
       { 'CLAUDE.md': MEMORY, 'AGENTS.md': MEMORY, 'pkg/CLAUDE.md': PKG_MEMORY, 'pkg/AGENTS.md': PKG_MEMORY, '.agents/skills/release/SKILL.md': skill() },
       { 'pkg/.claude/skills/release': '../../../.agents/skills/release', 'pkg/.agents/skills/ship': '../../../.agents/skills/release' },
     );
-    expect(await listings(root)).toEqual({ 'claude-code pkg': ENTRY, 'codex .': ENTRY, 'codex pkg': ENTRY });
+    expect(await listings(root)).toEqual(shown({ 'claude-code pkg': ENTRY, 'codex .': ENTRY, 'codex pkg': ENTRY }));
   });
 
   it.skipIf(!runs)('two nested links to one skill count once, and a nested linked SKILL.md counts', async () => {
@@ -159,7 +168,7 @@ describe.each(CHECKOUTS)('nested skill links in the listing, %s (#550)', (_name,
         'pkg/.claude/skills/notes/SKILL.md': '../../../../team/notes.md',
       },
     );
-    expect(await listings(root)).toEqual({ 'claude-code pkg': ENTRY + OTHER });
+    expect(await listings(root)).toEqual(shown({ 'claude-code pkg': ENTRY + OTHER }));
   });
 
   it.skipIf(!runs)('a nested linked skills folder lists each skill under it', async () => {
@@ -167,7 +176,7 @@ describe.each(CHECKOUTS)('nested skill links in the listing, %s (#550)', (_name,
       { 'CLAUDE.md': MEMORY, 'pkg/CLAUDE.md': PKG_MEMORY, 'team/release/SKILL.md': skill(), 'team/notes/SKILL.md': skill(OTHER_DESC) },
       { 'pkg/.claude/skills': '../../team' },
     );
-    expect(await listings(root)).toEqual({ 'claude-code pkg': ENTRY + OTHER });
+    expect(await listings(root)).toEqual(shown({ 'claude-code pkg': ENTRY + OTHER }));
   });
 
   it.skipIf(!runs)('a deeper working directory lists the links of its ancestors', async () => {
@@ -175,7 +184,7 @@ describe.each(CHECKOUTS)('nested skill links in the listing, %s (#550)', (_name,
       { 'CLAUDE.md': MEMORY, 'apps/web/CLAUDE.md': PKG_MEMORY, 'team/release/SKILL.md': skill() },
       { 'apps/.claude/skills/release': '../../../team/release' },
     );
-    expect(await listings(root)).toEqual({ 'claude-code apps/web': ENTRY });
+    expect(await listings(root)).toEqual(shown({ 'claude-code apps/web': ENTRY }));
   });
 
   it.skipIf(!runs)('an excluded nested link counts nothing', async () => {

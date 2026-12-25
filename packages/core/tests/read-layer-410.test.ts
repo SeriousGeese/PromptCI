@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
+import { calibrateTokens } from '../src/token-calibration.js';
 import { buildRepoContext } from '../src/repo-context.js';
 import { RepoTree } from '../src/repo-tree.js';
 import { makeTempRepo, writeFile } from './ai-config-helpers.js';
@@ -117,7 +118,8 @@ describe('#403: an import target that is itself a link stub is read through it',
     const context = await buildRepoContext({ repoPath: repo });
     const claude = context.loadModel!.contexts.find((c) => c.agent === 'claude-code')!;
     expect(claude.chars).toBe(main.length + shared.length);
-    expect(context.metrics.estimatedInstructionTokens).toBe(claude.tokens);
+    // #625: the headline is that context with Claude Code's token factor.
+    expect(context.metrics.estimatedInstructionTokens).toBe(calibrateTokens(claude.tokens, 'claude-code'));
     expect(claude.tokens).toBeGreaterThan(Math.round(shared.length / 4) - 1);
   });
 

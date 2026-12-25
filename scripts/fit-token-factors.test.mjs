@@ -1,4 +1,4 @@
-// #625: the fitting script, on made-up measurements only. No fitted factor is in the repository yet.
+// #625: the fitting script, on made-up measurements only. The measurements behind the bundled factors are not in the repository.
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';

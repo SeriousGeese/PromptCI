@@ -11,6 +11,7 @@ import { scan } from '../src/scan.js';
 import { applyFixRecipe, isKnownFileMigration, requiresOptIn } from '../src/fix-engine.js';
 import { LOADER_TAG, MIGRATION_TAG, CURSORRULES_MIGRATION_TARGET, sameInstructionText } from '../src/effective-context.js';
 import { LOADER_TABLE_REVISION } from '../src/loader-table.js';
+import { TOKEN_FACTOR_VERSION } from '../src/token-calibration.js';
 import { generateJsonReport } from '../src/report.js';
 import type { PromptCiIssue, ScanReport } from '../src/types.js';
 import { makeTempRepo, writeFile } from './ai-config-helpers.js';
@@ -92,7 +93,7 @@ describe('effective context: what each agent receives', () => {
     expect(none.effectiveContext).toEqual({
       loaderTableRevision: LOADER_TABLE_REVISION,
       tokenEstimator: 'chars/4',
-      tokenFactorVersion: '0',
+      tokenFactorVersion: TOKEN_FACTOR_VERSION,
       fallback: true,
       agents: [],
     });

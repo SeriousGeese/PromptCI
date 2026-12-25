@@ -10,6 +10,8 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
+import { calibrateTokens } from '../src/token-calibration.js';
+import type { AgentId } from '../src/load-model.js';
 import { discoverNestedSkills } from '../src/linked-skills.js';
 import { RepoTree } from '../src/repo-tree.js';
 import { canSymlink, ctx, makeTempRepo, trySymlink, writeFile } from './ai-config-helpers.js';
@@ -40,6 +42,13 @@ const RISKY = `---\nname: release\ndescription: ${DESC}\n---\n\n# Release\n\nRun
 const MEMORY = '# Notes\n\n- Run `pnpm test` before you say a change is done.\n';
 const PKG_MEMORY = '# Package notes\n\n- Keep handlers small.\n';
 
+/**
+ * #625: what a report shows for characters ÷ 4 listing tokens keyed `agent cwd`: each agent's token
+ * factor applied. The expectations below stay in characters ÷ 4, so a refit does not move them.
+ */
+const shown = (base: Record<string, number>): Record<string, number> =>
+  Object.fromEntries(Object.entries(base).map(([key, tokens]) => [key, calibrateTokens(tokens, key.split(' ')[0] as AgentId)]));
+
 /** `agent cwd` -> listing tokens, for every context that lists something. */
 async function listings(root: string, policy: { include?: string[]; exclude?: string[] } = {}): Promise<Record<string, number>> {
   const report = await scan({ repoPath: root, ...policy });
@@ -57,7 +66,7 @@ async function skillFindings(root: string): Promise<string[]> {
 
 describe('fixture-skill-nested and its clean twin (#551)', () => {
   it('counts the nested skill for a session inside the package, and adds no finding', async () => {
-    expect(await listings(TRIGGER)).toEqual({ 'claude-code packages/api': ENTRY });
+    expect(await listings(TRIGGER)).toEqual(shown({ 'claude-code packages/api': ENTRY }));
     expect(await skillFindings(TRIGGER)).toEqual([]);
   });
 
@@ -79,7 +88,7 @@ describe('nested skills in the listing (#551)', () => {
     expect(aiConfig.allSkills).toEqual(['pkg/.claude/skills/release/SKILL.md']);
     expect(aiConfig.nestedSkillLinks).toBeUndefined();
     expect((onDemandFiles ?? []).map((f) => f.relativePath)).toEqual(['pkg/.claude/skills/release/SKILL.md']);
-    expect(await listings(root)).toEqual({ 'claude-code pkg': ENTRY });
+    expect(await listings(root)).toEqual(shown({ 'claude-code pkg': ENTRY }));
   });
 
   it('the same skill at the root is still judged, and each context counts what it lists', async () => {
@@ -93,22 +102,22 @@ describe('nested skills in the listing (#551)', () => {
     const supply = report.issues.filter((i) => i.id.startsWith('skill-supply-chain-'));
     expect(supply.length).toBeGreaterThan(0);
     expect(supply.flatMap((i) => i.filePaths ?? []).some((p) => p.includes('pkg/'))).toBe(false);
-    expect(await listings(root)).toEqual({ 'claude-code .': ENTRY, 'claude-code pkg': ENTRY + OTHER });
+    expect(await listings(root)).toEqual(shown({ 'claude-code .': ENTRY, 'claude-code pkg': ENTRY + OTHER }));
   });
 
   it('a nested .agents/skills skill counts for Codex inside the package', async () => {
     const root = repo({ 'AGENTS.md': MEMORY, 'pkg/AGENTS.md': PKG_MEMORY, 'pkg/.agents/skills/release/SKILL.md': skill() });
-    expect(await listings(root)).toEqual({ 'codex pkg': ENTRY });
+    expect(await listings(root)).toEqual(shown({ 'codex pkg': ENTRY }));
   });
 
   it('a nested .agents/skills skill counts for Gemini CLI too, which the load model lists that directory for', async () => {
     const root = repo({ 'GEMINI.md': MEMORY, 'pkg/GEMINI.md': PKG_MEMORY, 'pkg/.agents/skills/release/SKILL.md': skill() });
-    expect(await listings(root)).toEqual({ 'gemini-cli pkg': ENTRY });
+    expect(await listings(root)).toEqual(shown({ 'gemini-cli pkg': ENTRY }));
   });
 
   it('a deeper working directory lists the skills of its ancestors', async () => {
     const root = repo({ 'CLAUDE.md': MEMORY, 'apps/web/CLAUDE.md': PKG_MEMORY, 'apps/.claude/skills/release/SKILL.md': skill() });
-    expect(await listings(root)).toEqual({ 'claude-code apps/web': ENTRY });
+    expect(await listings(root)).toEqual(shown({ 'claude-code apps/web': ENTRY }));
   });
 
   it('a nested skill counts in no context when no session starts inside its package', async () => {
@@ -134,7 +143,7 @@ describe('nested skills in the listing (#551)', () => {
   it('a nested skill an include pattern makes the scan read counts once', async () => {
     const root = repo({ 'CLAUDE.md': MEMORY, 'pkg/CLAUDE.md': PKG_MEMORY, 'pkg/.claude/skills/release/SKILL.md': skill() });
     const include = ['CLAUDE.md', 'pkg/CLAUDE.md', 'pkg/.claude/skills/release/SKILL.md'];
-    expect(await listings(root, { include })).toEqual({ 'claude-code pkg': ENTRY });
+    expect(await listings(root, { include })).toEqual(shown({ 'claude-code pkg': ENTRY }));
   });
 
   it('gives the same result on every run', async () => {
@@ -147,7 +156,7 @@ describe('nested skills in the listing (#551)', () => {
     const first = await scan({ repoPath: root });
     const second = await scan({ repoPath: root });
     expect(second.effectiveContext).toEqual(first.effectiveContext);
-    expect(await listings(root)).toEqual({ 'claude-code pkg': ENTRY + OTHER });
+    expect(await listings(root)).toEqual(shown({ 'claude-code pkg': ENTRY + OTHER }));
   });
 
   it.skipIf(!canSymlink)('a nested link to a nested skill counts the text once', async () => {
@@ -156,7 +165,7 @@ describe('nested skills in the listing (#551)', () => {
     const { aiConfig } = await ctx(root);
     expect(aiConfig.nestedSkills).toEqual(['pkg/.claude/skills/release/SKILL.md']);
     expect(aiConfig.nestedSkillLinks?.map((s) => s.path)).toEqual(['pkg/.claude/skills/ship/SKILL.md']);
-    expect(await listings(root)).toEqual({ 'claude-code pkg': ENTRY });
+    expect(await listings(root)).toEqual(shown({ 'claude-code pkg': ENTRY }));
   });
 });
 
