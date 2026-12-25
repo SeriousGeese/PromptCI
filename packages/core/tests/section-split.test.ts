@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  itemStartLines,
   describePointer,
   isPointerLine,
   pointerTarget,
@@ -330,7 +331,8 @@ describe('splitSection (#622)', () => {
   });
 
   it('reads a wrapped line that starts with a number other than 1 as text, not as a list item', () => {
-    // CommonMark: only an ordered marker that starts at 1 can interrupt a paragraph.
+    // CommonMark: only an ordered marker that starts at 1 can interrupt a paragraph, or the text
+    // of a list item that the line is indented under.
     const result = split(
       [
         '## Build',
@@ -341,7 +343,7 @@ describe('splitSection (#622)', () => {
         '- Never edit the lockfile by hand. It was last rebuilt in <<must_not',
         '  2023. That took a day.',
         '- The cache was added in',
-        '2021) and nobody has measured it since.',
+        '  2021) and nobody has measured it since.',
         '',
         'The old pipeline is described elsewhere.',
       ].join('\n'),
@@ -353,8 +355,28 @@ describe('splitSection (#622)', () => {
       '- Never edit the lockfile by hand. It was last rebuilt in',
       '  2023. That took a day.',
     ]);
-    expect(result.move).toEqual(['- The cache was added in', '2021) and nobody has measured it since.', '', 'The old pipeline is described elsewhere.']);
+    expect(result.move).toEqual(['- The cache was added in', '  2021) and nobody has measured it since.', '', 'The old pipeline is described elsewhere.']);
     expect(result.lines.map((l) => l.fate)).toEqual(['stay', 'stay', 'stay', 'stay', 'move', 'move', 'move']);
+  });
+
+  it('reads a number left of the text of its list item as a list item, as Markdown does', () => {
+    // Not indented under the bullet, "2023." is outside it: Markdown renders a list that starts at
+    // 2023. So the rule ends at "rebuilt in", and the year's line is a block of its own.
+    const year = split(['## Build', '', '- Never edit the lockfile by hand. It was last rebuilt in <<must_not', '2023. That took a day.', '', 'Closing prose.'].join('\n'));
+    expect(year.stay).toEqual(['- Never edit the lockfile by hand. It was last rebuilt in']);
+    expect(year.move).toEqual(['2023. That took a day.', '', 'Closing prose.']);
+    expect(itemStartLines(['- The cache was added in', '2021) and nobody has measured it since.'])).toEqual([1, 2]);
+
+    // Bullets, then steps that go on at 3: a numbered list, kept for its rule.
+    const steps = split(['## Rules', '', 'Background.', '', '- Use pnpm.', '- Lint.', '3. Never push to main. <<must_not'].join('\n'));
+    expect(steps.stay).toEqual(['3. Never push to main.']);
+    expect(steps.move).toEqual(['Background.', '', '- Use pnpm.', '- Lint.']);
+
+    // A step indented less than the text of the step above it is a step, not text of that step.
+    expect(itemStartLines(['1. Lint.', ' 2. Test.'])).toEqual([1, 2]);
+    expect(itemStartLines(['1. Lint.', '  2. Test.'])).toEqual([1, 2]);
+    expect(itemStartLines(['10. Lint.', '   11. Test.'])).toEqual([1, 2]);
+    expect(itemStartLines(['10. Lint was added in', '    2019. Test.'])).toEqual([1]);
   });
 
   it('still reads the next step of a numbered list, a list that starts at 1, and a list after a blank line', () => {
@@ -365,9 +387,9 @@ describe('splitSection (#622)', () => {
         '9. Tag the commit, which was last done in',
         '   2019. Nobody remembers how.',
         '10. Push the tag. <<must',
-        '   - Wait for the build, about',
-        '     15. minutes.',
-        '   2. This line is text of the bullet above it.',
+        '    - Wait for the build, about',
+        '      15. minutes.',
+        '      2. This line is text of the bullet above it.',
         '11. Announce it.',
       ].join('\n'),
     );
@@ -382,9 +404,9 @@ describe('splitSection (#622)', () => {
     const afterBlank = split(['## Notes', '', 'Some background that moves.', '', '7. Run the linter. <<must', '8. Then the tests.'].join('\n'));
     expect(afterBlank.stay).toEqual(['7. Run the linter.', '8. Then the tests.']);
 
-    // A bullet can interrupt a paragraph. A number other than 1 cannot, under a bullet or a step.
-    const nested = split(['## Notes', '', 'Background.', '- Keep this. <<must', '3. Not a list: text of the bullet.', '', '1. One', '   3. Text of step one, not a nested list', '2. Two <<must'].join('\n'));
-    expect(nested.stay).toEqual(['- Keep this.', '3. Not a list: text of the bullet.', '', '1. One', '   3. Text of step one, not a nested list', '2. Two']);
+    // A bullet can interrupt a paragraph. A number other than 1 cannot, in the text of a bullet or a step.
+    const nested = split(['## Notes', '', 'Background.', '- Keep this. <<must', '  3. Not a list: text of the bullet.', '', '1. One', '   3. Text of step one, not a nested list', '2. Two <<must'].join('\n'));
+    expect(nested.stay).toEqual(['- Keep this.', '  3. Not a list: text of the bullet.', '', '1. One', '   3. Text of step one, not a nested list', '2. Two']);
     expect(nested.move).toEqual(['Background.']);
   });
 
@@ -392,10 +414,26 @@ describe('splitSection (#622)', () => {
     const wrapped = Array.from({ length: 40_000 }, (_, n) => `${2000 + (n % 30)}. and so on`);
     const paragraph = timed(4000, () => split(['## Notes', '', 'Keep this. <<must', ...wrapped].join('\n')));
     expect(paragraph.stay).toHaveLength(40_001);
-    // 600 nested bullets, then lines that are text of the innermost one.
+    // 600 nested bullets, then lines left of them all: each is a list item that starts a list.
     const nest = Array.from({ length: 600 }, (_, n) => `${' '.repeat(n * 2)}- level ${n}`);
     const deep = timed(4000, () => split(['## Notes', '', ...nest, ...wrapped.slice(0, 20_000), 'Keep this. <<must'].join('\n')));
     expect(deep.lines).toHaveLength(600 + 20_000 + 1);
+    // The same lines indented as far as the text of the innermost bullet: text of that bullet.
+    const under = wrapped.slice(0, 4_000).map((line) => `${' '.repeat(1200)}${line}`);
+    expect(timed(4000, () => itemStartLines([...nest, ...under]))).toHaveLength(600);
+  });
+
+  it('stays linear on paragraphs under a deep list, whatever their indent', () => {
+    // Which open item a paragraph is in is found by looking outwards from the innermost one. The
+    // items passed over are closed by that paragraph, but for at most 12 whose marker reaches past
+    // its indent. Here: 3,000 nested steps with the widest marker, then paragraphs with a wrapped
+    // number at an indent that every step but the last few stays open under; and a nest that is
+    // built again before each paragraph that closes it.
+    const wide = (depth: number): string[] => Array.from({ length: depth }, (_, n) => `${' '.repeat(n)}123456789.    step`);
+    const inside = Array.from({ length: 2_000 }, (_, n) => [`${' '.repeat(2990)}Text ${n} from`, `${' '.repeat(2990)}2019. More.`, '']).flat();
+    expect(timed(6000, () => itemStartLines([...wide(3000), '', ...inside]))).toHaveLength(3000);
+    const rebuilt = Array.from({ length: 300 }, (_, n) => [...wide(300), '', `Text ${n} from`, '2019. More.', '']).flat();
+    expect(timed(6000, () => itemStartLines(rebuilt))).toHaveLength(300 * 300);
   });
 
   it('stays linear on a very long list', () => {

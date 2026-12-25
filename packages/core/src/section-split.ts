@@ -328,8 +328,14 @@ function parseBlocks(lines: readonly string[]): Block[] {
   /**
    * Where the text starts of the open list item that a paragraph indented by `lead` is in, as
    * Markdown reads it: the innermost one whose text it is indented as far as. Undefined in none.
-   * The items passed over are closed when the paragraph is placed, but for the few whose marker
-   * ends within a marker's width of `lead`, so the search adds up to the size of the file.
+   *
+   * The search looks outwards from the innermost item, and still adds up to the size of the file.
+   * An item it passes over has its text right of `lead`. Placing the paragraph then closes every
+   * such item whose marker is less than two columns left of `lead`. The others have their marker
+   * at least two columns left of `lead` and their text right of it: a marker and its blanks are
+   * 14 columns at most, and each open item is indented further than the one before, so there are
+   * at most 12 of those. The columns do not rise with the depth ("1.    a" over "  - b"), so the
+   * item cannot be found by halving.
    */
   const columnOfText = (lead: number): number | undefined => {
     for (let k = open.length - 1; k >= 0; k--) {
