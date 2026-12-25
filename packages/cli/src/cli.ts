@@ -6,6 +6,7 @@ import { runInit } from './commands/init.js';
 import { runInitPreCommit } from './commands/pre-commit.js';
 import { runFix } from './commands/fix.js';
 import { runReviewDiff } from './commands/review-diff.js';
+import { runDiff } from './commands/diff.js';
 import { runContextAnalyze, runContextOptimize } from './commands/context.js';
 import { runDoctor } from './commands/doctor.js';
 import { runDoctorChecks } from './commands/doctor-checks.js';
@@ -214,6 +215,29 @@ program
       githubAnnotations: opts.githubAnnotations,
       githubSummary: opts.githubSummary,
       crossReferenceHints: opts.crossReferenceHints,
+    });
+  });
+
+program
+  .command('diff')
+  .description('Compare the directives (rules and commands) of the instruction files against a base: which an edit lost, weakened, moved or reworded')
+  .option('--base <ref>', 'base branch, tag or commit to compare the directory against')
+  .option('--base-dir <dir>', 'compare against another directory instead of a git revision')
+  .option('--path <dir>', 'directory to compare, as it is now, uncommitted edits included (default: current directory)')
+  .option('--json', 'print every directive with its before and after place and status as JSON')
+  .addOption(
+    new Option(
+      '--fail-on <status>',
+      'exit non-zero if a directive is at or above this status (reworded < moved < weakened < lost), or the comparison is incomplete',
+    ).choices(['lost', 'weakened', 'moved', 'reworded']),
+  )
+  .action(async (opts: { base?: string; baseDir?: string; path?: string; json?: boolean; failOn?: string }) => {
+    await runDiff({
+      base: opts.base,
+      baseDir: opts.baseDir,
+      scanPath: opts.path,
+      json: opts.json || false,
+      failOn: opts.failOn as import('@promptci/core').DirectiveFailLevel | undefined,
     });
   });
 

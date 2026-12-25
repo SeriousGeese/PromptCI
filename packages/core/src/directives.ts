@@ -211,14 +211,40 @@ const MODAL_PERFECT =
   /\b(?:it|they|he|she|i|we|you|this|that|which|who)\s+(?:should|must|ought\s+to|shall)(?:\s+not|n['’]t)?\s+have\s+(?:been\b|[a-z]+(?:ed|en|ne|ght|wn|un)\b)/i;
 
 /**
- * The kind of a sentence that the role grammar reads as a rule, or null for the two shapes that are
- * not one here: a past guess ("it should have caught"), and a name with what it does ("`ac/`: manage
- * the firewall rules", where the words after the colon describe, in the imperative mood).
+ * A line of a status record: "Current Branch: main", "Active Task: fix the login bug", "Next: run
+ * the migration", "TODO: add tests". The words after the colon say what is going on, in the
+ * imperative mood, and change from day to day. "Note:", "Important:" and "Rule:" are not such
+ * labels: what follows them is the rule.
+ */
+const STATUS_LABEL =
+  /^\s*(?:[-*+]\s+)?[*_]{0,2}(?:current|active|last|latest|next|up next|open|pending|remaining|in[- ]progress|completed?|done|blocked|blockers?|todo|to[- ]do|wip|status|state|phase|progress|milestone|sprint|tasks?|branch|owner|assignee|focus|updated?|working on)\b[\w /-]{0,30}?[*_]{0,2}\s*:/i;
+/** Any "Label: value" line. A sentence that runs over two or more of them is a record, not a rule. */
+const LABELLED_LINE = /^\s*(?:[-*+]\s+)?[*_]{0,2}[A-Z][\w /-]{0,30}?[*_]{0,2}\s*:\s*\S/;
+
+/**
+ * "No findings.", "No tests yet.", "No issues found.": a report that there is nothing, not a
+ * prohibition. "No force pushes." and "No default exports." stay rules. Read as a report when the
+ * thing named is a result (findings, issues, errors) or the fragment ends in a word of state
+ * ("yet", "found", "so far", "needed").
+ */
+const NOTHING_REPORTED =
+  /^\s*(?:[-*+]\s+)?no\s+(?:(?:known|open|new|further|outstanding|remaining|other)\s+)*(?:(?:findings?|issues?|errors?|warnings?|results?|problems?|matches|regressions?|failures?|blockers?|violations?|conflicts?|changes|updates?|action|actions|output|data|entries|items?|questions?)\b(?:\s+(?:were|was|are|is)\b)?(?:\s+(?:found|detected|reported|needed|required|known|remaining|left|yet|so far|at this time|currently|for now|to report))?|[\w\s-]{1,40}?\s+(?:yet|found|detected|reported|needed|required|so far|at this time|currently|for now|to report))\s*[.!]?\s*$/i;
+
+/** A rule whose subject is "no ...": "No tests should be skipped", "No PR may merge without review". */
+const NO_SUBJECT = /^\s*(?:[-*+]\s+)?no\s+[a-z][^,]*?\b(?:should|must|shall|may|can|will|is to|are to)\b/i;
+
+/**
+ * The kind of a sentence that the role grammar reads as a rule, or null for the shapes that are
+ * not one here: a past guess ("it should have caught"), a name with what it does ("`ac/`: manage
+ * the firewall rules", where the words after the colon describe, in the imperative mood), a status
+ * record ("Active Task: fix the login bug") and a report of nothing ("No findings.").
  */
 function kindOfRule(s: RoledSentence, heading: string | null): DirectiveKind | null {
   const d = s.directive!;
   const prose = proseOf(d.text);
   if (/modal|deontic/.test(s.reason) && MODAL_PERFECT.test(prose)) return null;
+  if (STATUS_LABEL.test(s.text)) return null;
+  if (d.polarity === 'dont' && NOTHING_REPORTED.test(s.text)) return null;
   const orderWords = ORDER_WORDS.test(prose.replace(AFTER_IDIOM, ' '));
   const named = (s.label ?? '').startsWith('`') && (s.reason === 'imperative' || s.reason === 'later clause + imperative');
   if (named && d.polarity === 'do' && !orderWords) return null;
@@ -231,6 +257,9 @@ function kindOfRule(s: RoledSentence, heading: string | null): DirectiveKind | n
     return soft || hedged ? 'should_not' : 'must_not';
   }
 
+  // "No tests should be skipped": the "no" makes the modal a prohibition, and a firm one.
+  if (/modal|deontic/.test(s.reason) && NO_SUBJECT.test(prose)) return hedged ? 'should_not' : 'must_not';
+
   const condition = s.role === 'conditional' ? (d.scope.condition ?? '') : '';
   const ordered =
     ORDER_LEAD.test(condition) ||
@@ -238,15 +267,17 @@ function kindOfRule(s: RoledSentence, heading: string | null): DirectiveKind | n
     orderWords ||
     (heading !== null && ORDER_HEADING.test(heading.trim()));
   if (ordered) return 'sequence';
+  return softPositive(s, prose, hedged) ? 'should' : 'must';
+}
 
-  if (hedged || SOFT_VERBS.has(d.verb)) return 'should';
+/** Whether a positive rule is stated as a preference: a hedge, a verb such as "prefer", or a soft modal. */
+function softPositive(s: RoledSentence, prose: string, hedged: boolean): boolean {
+  if (hedged || SOFT_VERBS.has(s.directive!.verb)) return true;
   // A rule stated with a modal ("Agents should add a test") takes its strength from the modal. An
   // imperative does not: in "Remove code that should not ship", "should" is not the rule's own.
-  if (/modal|deontic/.test(s.reason)) {
-    const modal = MODAL.exec(prose);
-    if (modal && modal.groups!.soft !== undefined) return 'should';
-  }
-  return 'must';
+  if (!/modal|deontic/.test(s.reason)) return false;
+  const modal = MODAL.exec(prose);
+  return modal !== null && modal.groups!.soft !== undefined;
 }
 
 // ── Text ─────────────────────────────────────────────────────────────────────
@@ -316,6 +347,19 @@ export function classifyLine(line: string, ctx: { heading: string | null; inCode
 }
 
 /**
+ * Whether a directive is stated firmly ("must", "never", a plain imperative, a command) or as a
+ * preference ("should", "prefer", "avoid", "where possible"). For a `sequence`, whose kind says only
+ * that it fixes an order, the answer comes from the words of its text.
+ */
+export function directiveStrength(directive: Pick<Directive, 'kind' | 'text'>): 'strong' | 'soft' {
+  if (directive.kind === 'should' || directive.kind === 'should_not') return 'soft';
+  if (directive.kind !== 'sequence') return 'strong';
+  const rule = sentenceRoles(directive.text).sentences.find(isRule);
+  if (!rule || rule.directive!.polarity === 'dont') return 'strong';
+  return softPositive(rule, proseOf(rule.directive!.text), HEDGE.test(proseOf(rule.text))) ? 'soft' : 'strong';
+}
+
+/**
  * Every directive of `markdown`, in document order. `file` is recorded on each as given.
  *
  * Rule sentences come from the whole file's sentence layer, so a rule wrapped over several lines is
@@ -358,6 +402,13 @@ export function extractDirectives(file: string, markdown: string): Directive[] {
     const heading = nearest(path);
     const kind = kindOfRule(s, heading);
     if (!kind) continue;
+    // A sentence that runs over two or more "Label: value" lines is a record ("Health Score: 87 /
+    // Next Run: ..."), whatever mood its last value is in.
+    if (s.endLine > s.startLine) {
+      let labelled = true;
+      for (let line = s.startLine; line <= s.endLine && labelled; line++) labelled = LABELLED_LINE.test(fenceLines[line - 1]?.text ?? '');
+      if (labelled) continue;
+    }
     for (let line = s.startLine; line <= s.endLine; line++) ruleLines.add(line);
     found.push({
       order: s.start,

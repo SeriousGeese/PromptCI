@@ -195,7 +195,7 @@ export const CLAUDE_SKILL_LISTING_MAX_CHARS = 8000;
  * Agents whose documentation says they follow a linked skill folder (#545): Claude Code's skills
  * page and Codex's. Only these list a skill under a link's name in the load model.
  */
-const FOLLOWS_SKILL_LINKS: ReadonlySet<AgentId> = new Set<AgentId>(['claude-code', 'codex']);
+export const FOLLOWS_SKILL_LINKS: ReadonlySet<AgentId> = new Set<AgentId>(['claude-code', 'codex']);
 
 /**
  * Characters of a skill's or command's description in `agent`'s listing: the

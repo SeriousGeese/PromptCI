@@ -618,12 +618,13 @@ describe('optimizeContext keeps directives in place (#622)', () => {
     );
   });
 
-  it('moves a status paragraph that reads as a rule: it is what the move is for', async () => {
-    // The paragraph is one sentence to the classifier, and a rule ("... implement cache checks").
+  it('moves a status paragraph: it is what the move is for, and it holds no rule', async () => {
+    // "Active Task: implement cache checks" is in the imperative mood, but the classifier reads a
+    // "Label: value" status record as no rule (#623).
     const content = ['# Rules', '## Current Tasks', 'Current Branch: feat/caching', 'Active Task: implement cache checks', ''].join('\n');
-    expect(extractDirectives('AGENTS.md', content).map((d) => d.line)).toEqual([3]);
+    expect(extractDirectives('AGENTS.md', content)).toEqual([]);
     const result = await optimizeContext([makeFile(content, 'agents', '/repo/AGENTS.md')], { repoRoot: '/repo' });
-    expect(result.sections.map((s) => [s.outcome, s.movedDirectives])).toEqual([['moved', 1]]);
+    expect(result.sections.map((s) => [s.outcome, s.movedDirectives])).toEqual([['moved', 0]]);
     expect(result.changes.find((c) => c.filePath.endsWith('AGENTS.md'))!.newContent).not.toContain('Current Branch');
   });
 

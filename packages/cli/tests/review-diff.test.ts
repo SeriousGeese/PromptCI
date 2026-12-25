@@ -662,6 +662,46 @@ describe('runReviewDiff CLI command', () => {
     expect(report.resolvedIssuesCount).toBe(1);
   });
 
+  it('scans the same directory of the base when --path goes through a link', async () => {
+    // git names the real directory. A path that keeps the link is not below it by name, so the
+    // base side was looked for outside the temporary worktree.
+    await initRepo(tmpDir);
+    await writeFiles(tmpDir, {
+      'CLAUDE.md': '## Rules\nEnsure 2026 compatibility guidelines.\n',
+      'packages/app/CLAUDE.md': '## Rules\nEnsure 2026 compatibility guidelines.\n',
+    });
+    commitAll(tmpDir, 'base');
+    git(['branch', 'base-branch'], tmpDir);
+    await writeFiles(tmpDir, {
+      'CLAUDE.md': '## Rules\nEnsure 2023 compatibility guidelines.\n',
+      'packages/app/CLAUDE.md': '## Rules\nEnsure 2023 compatibility guidelines.\n',
+    });
+    commitAll(tmpDir, 'head');
+
+    const linkParent = await makeTempDir();
+    try {
+      const link = path.join(linkParent, 'checkout');
+      await fs.symlink(tmpDir, link, 'dir');
+      await runReviewDiff({ crossReferenceHints: true, baseBranch: 'base-branch', scanPath: link, json: true, failOnRegression: false });
+      const whole = JSON.parse(stdoutOutput);
+      expect(whole.newIssuesCount).toBe(2);
+      expect(stderrOutput).not.toContain('does not exist in the base commit');
+
+      stdoutOutput = '';
+      await runReviewDiff({
+        crossReferenceHints: true,
+        baseBranch: 'base-branch',
+        scanPath: path.join(link, 'packages', 'app'),
+        json: true,
+        failOnRegression: false,
+      });
+      expect(JSON.parse(stdoutOutput).newIssuesCount).toBe(1);
+      expect(stderrOutput).not.toContain('does not exist in the base commit');
+    } finally {
+      await fs.rm(linkParent, { recursive: true, force: true });
+    }
+  });
+
   // #64: base-fetch robustness against a depth-1 (shallow) clone.
   //
   // Reproduces the GitHub Action's environment: actions/checkout does a

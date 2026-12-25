@@ -61,7 +61,7 @@ export type ReviewDiffOptions = {
  * this command from `--base`, and the previous implementation interpolated
  * them into `execSync` strings.
  */
-function git(args: string[], cwd: string): string {
+export function git(args: string[], cwd: string): string {
   return execFileSync('git', args, {
     cwd,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -81,7 +81,7 @@ function git(args: string[], cwd: string): string {
  * findings, which inflated "resolved" and suppressed real "new" — feeding
  * --fail-on-regression, the GitHub Action's headline gate.
  */
-function addWorktree(repoRoot: string, commit: string, dir: string): void {
+export function addWorktree(repoRoot: string, commit: string, dir: string): void {
   git(['worktree', 'add', '--detach', dir, commit], repoRoot);
 }
 
@@ -90,7 +90,7 @@ function addWorktree(repoRoot: string, commit: string, dir: string): void {
  * `git clone --depth`). Both flavours are reported: `--depth` writes
  * .git/shallow, and a partial clone advertises a promisor filter.
  */
-function isShallowClone(repoRoot: string): boolean {
+export function isShallowClone(repoRoot: string): boolean {
   try {
     return git(['rev-parse', '--is-shallow-repository'], repoRoot) === 'true';
   } catch {
@@ -98,7 +98,7 @@ function isShallowClone(repoRoot: string): boolean {
   }
 }
 
-function removeWorktree(repoRoot: string, dir: string): void {
+export function removeWorktree(repoRoot: string, dir: string): void {
   try {
     git(['worktree', 'remove', '--force', dir], repoRoot);
   } catch {
@@ -170,9 +170,14 @@ export async function runReviewDiff(options: ReviewDiffOptions): Promise<void> {
   // scans and the temporary worktrees.
 
   // 1. Verify git repository and locate its root
+  // git names real directories. A scan path that keeps a link ("/home" for "/var/home") is not
+  // below the repository root by name, so the base side would be looked for outside the
+  // temporary worktree: both paths are compared in their real form.
   let repoRoot: string;
+  let realPath: string;
   try {
-    repoRoot = path.resolve(git(['rev-parse', '--show-toplevel'], resolvedPath));
+    realPath = await fs.realpath(resolvedPath);
+    repoRoot = await fs.realpath(git(['rev-parse', '--show-toplevel'], realPath));
   } catch {
     console.error(`Error: Path "${resolvedPath}" is not inside a git repository, or git is not installed.`);
     process.exit(1);
@@ -195,7 +200,11 @@ export async function runReviewDiff(options: ReviewDiffOptions): Promise<void> {
 
   // Scanning a subdirectory must scan the matching subdirectory on the base
   // side, not the whole checkout.
-  const relFromRoot = path.relative(repoRoot, resolvedPath);
+  const relFromRoot = path.relative(repoRoot, realPath);
+  if (relFromRoot === '..' || relFromRoot.startsWith(`..${path.sep}`) || path.isAbsolute(relFromRoot)) {
+    console.error(`Error: Path "${resolvedPath}" is not below the root of its git repository, "${repoRoot}", so the same directory of the base cannot be found.`);
+    process.exit(1);
+  }
 
   // 2. Resolve the base ref to a concrete commit
   let baseCommit: string;

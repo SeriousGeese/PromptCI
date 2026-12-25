@@ -5,6 +5,7 @@ import { loadConfig } from '../config.js';
 import { resolveAsOf } from '../lib/as-of.js';
 import { requireDirectoryOrExit } from '../lib/directory.js';
 import { applyChangesInteractively, NonInteractiveError, type ApplyUnit } from '../lib/interactive-apply.js';
+import { directiveGuard } from '../lib/directive-guard.js';
 
 export type FixOptions = {
   scanPath?: string;
@@ -131,13 +132,16 @@ export async function runFix(options: FixOptions): Promise<void> {
 
   let appliedCount: number;
   let staleSkippedCount: number;
+  let refusedCount: number;
   try {
-    ({ appliedCount, staleSkippedCount } = await applyChangesInteractively(units, {
+    ({ appliedCount, staleSkippedCount, refusedCount } = await applyChangesInteractively(units, {
       repoRoot: resolvedPath,
       dryRun: options.dryRun,
       interactive: options.interactive,
       answers: options.answers,
       promptText: '\nApply this fix? (y/N): ',
+      // #623: a fix must not take a rule or a command out of an agent's reach.
+      refuse: directiveGuard({ repoPath: resolvedPath, projectType: config.projectType, include: config.include, exclude: config.exclude }),
     }));
   } catch (err) {
     if (err instanceof NonInteractiveError) {
@@ -145,6 +149,14 @@ export async function runFix(options: FixOptions): Promise<void> {
       process.exit(1);
     }
     throw err;
+  }
+
+  if (refusedCount > 0) {
+    console.log(
+      `\n${refusedCount} fix(es) ${options.dryRun ? 'would be' : 'were'} refused because the edit would lose a directive, or could not be checked for one. ` +
+        'Nothing was written for them.',
+    );
+    if (!options.dryRun) process.exitCode = 1;
   }
 
   // Run rescan if any changes were made
