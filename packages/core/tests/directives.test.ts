@@ -363,13 +363,30 @@ describe('a wrapped line that starts with a number', () => {
       '1 must: Always use the build script.',
       '1 must_not: Never run the one from 2019.',
     ]);
-    // Not indented: still the same item.
-    expect(read('- Never run the script from\n2019. Always ask first.\n')).toEqual(['1 must_not: Never run the script from 2019.', '2 must: Always ask first.']);
     expect(read('1. Always run the linter.\n2. Never skip the tests written in\n   2019. They still matter.\n3. Always push.\n')).toEqual([
       '1 must: Always run the linter.',
       '2 must_not: Never skip the tests written in 2019.',
       '4 must: Always push.',
     ]);
+  });
+
+  it('reads a list where the line is not indented under the item, as Markdown does', () => {
+    // Left of the bullet's text, "2019." starts a numbered list in Markdown, so the rule ends there.
+    expect(read('- Never run the script from\n2019. Always ask first.\n')).toEqual(['1 must_not: Never run the script from', '2 must: Always ask first.']);
+    // Bullets, then steps that go on at 3.
+    expect(read('- Always use pnpm\n- Always lint\n3. Never push to main\n')).toEqual([
+      '1 must: Always use pnpm',
+      '2 must: Always lint',
+      '3 must_not: Never push to main',
+    ]);
+    expect(read('## Commands\n\n- `pnpm build`\n3. `pnpm test`\n')).toEqual(['3 command: `pnpm build`', '4 command: `pnpm test`']);
+  });
+
+  it('reads a step indented less than the text of the step above as a step', () => {
+    expect(read('1. Always lint\n  2. Never skip tests\n')).toEqual(['1 must: Always lint', '2 must_not: Never skip tests']);
+    expect(read('1. Always lint\n 2. Never skip tests\n')).toEqual(['1 must: Always lint', '2 must_not: Never skip tests']);
+    expect(read('10. Always lint.\n   11. Never skip tests.\n')).toEqual(['1 must: Always lint.', '2 must_not: Never skip tests.']);
+    expect(read('## Commands\n\n1. `pnpm build`\n  2. `pnpm test`\n')).toEqual(['3 command: `pnpm build`', '4 command: `pnpm test`']);
   });
 
   it('does not cut the rule of a paragraph', () => {

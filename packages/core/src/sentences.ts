@@ -40,7 +40,7 @@
 
 import { scanFencedLines } from './markdown-fences.js';
 import { htmlCommentRanges } from './sample-text.js';
-import { startsItemUnderText, type OpenListItem } from './list-marker.js';
+import { startsItemUnderText, textColumn } from './list-marker.js';
 
 export type BlockKind =
   | 'heading'
@@ -555,8 +555,12 @@ function markEmphasis(ctx: Inline): void {
 const ATX_RE = /^ {0,3}(#{1,6})(?:[ \t]+|$)/;
 const SETEXT_RE = /^ {0,3}(=+|-+)[ \t]*$/;
 const THEMATIC_RE = /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/;
-/** A list marker: its indent, then a bullet or the number of a numbered item. */
-const LIST_RE = /^([ \t]*)(?:([-*+])|(\d{1,9})[.)])(?:[ \t]+|$)/;
+/** A list marker: its indent, a bullet or the number of a numbered item, and the blanks after it. */
+const LIST_RE = /^([ \t]*)(?:([-*+])|(\d{1,9})[.)])([ \t]+|$)/;
+const widthOf = (blanks: string): number => blanks.replace(/\t/g, '    ').length;
+
+/** An open list item: the column of its marker, and the column in which its text starts. */
+type OpenItem = { indent: number; column: number };
 const QUOTE_RE = /^ {0,3}>[ \t]?/;
 const DELIM_CELL_RE = /^:?-{1,}:?$/;
 
@@ -579,8 +583,7 @@ function buildLayer(content: string): SentenceLayer {
 
   let pending: Pending | null = null;
   /** The open list items, innermost last. */
-  let openItems: OpenListItem[] = [];
-  const openItem = (k: number): OpenListItem => openItems[k]!;
+  let openItems: OpenItem[] = [];
   let lastBlank = true;
   /** The previous non-blank line was indented code. */
   let inIndentedCode = false;
@@ -786,18 +789,19 @@ function buildLayer(content: string): SentenceLayer {
       }
     }
 
-    // List item. Directly under a line of text, a number other than 1 is one only as the next
-    // item of an open numbered list (list-marker.ts): "2019. It was slow." on a wrapped line is text.
+    // List item. Directly under a line of text, the marker starts one only where Markdown reads it
+    // so (list-marker.ts): "2019. It was slow." on a wrapped line of that text is text. The text
+    // above is the innermost open item's, or a paragraph outside every list.
     const list = LIST_RE.exec(text);
-    const width = list ? list[1]!.replace(/\t/g, '    ').length : 0;
-    // A marker indented at least two columns past the open item's marker nests under it, so an
-    // item here closes the open items from one column to its left onwards.
+    const width = list ? widthOf(list[1]!) : 0;
     const underText = pending !== null && !lastBlank;
-    const ordered = list !== null && list[2] === undefined;
-    if (list && (!underText || startsItemUnderText({ bullet: !ordered, number: Number(list[3]) }, openItems.length, openItem, width - 1))) {
+    const bullet = list !== null && list[2] !== undefined;
+    if (list && (!underText || startsItemUnderText({ bullet, number: Number(list[3]) }, width, openItems[openItems.length - 1]?.column))) {
       flushPending();
+      // A marker indented at least two columns past the open item's marker nests under it.
       while (openItems.length > 0 && openItems[openItems.length - 1]!.indent > width - 2) openItems.pop();
-      openItems.push({ indent: width, ordered });
+      const blank = text.slice(list[0].length).trim() === '';
+      openItems.push({ indent: width, column: textColumn(width, bullet ? 1 : list[3]!.length + 1, blank ? 0 : widthOf(list[4]!)) });
       const bodyStart = list[0].length;
       pending = {
         kind: 'list-item',
@@ -818,9 +822,10 @@ function buildLayer(content: string): SentenceLayer {
 
     // Paragraph text.
     if (pending?.kind === 'list-item' || (lastBlank && pending)) flushPending();
-    // A paragraph that is not indented under the open item ends the list. After a blank line, and
-    // also right after a code fence or a comment in the item, where no text is open to carry on.
-    if (!pending && indent < 2) openItems = [];
+    // A new paragraph is in the open items whose text it is indented as far as. It ends the others:
+    // after a blank line, and also right after a code fence or a comment in an item, where no text
+    // is open to carry on.
+    if (!pending) while (openItems.length > 0 && openItems[openItems.length - 1]!.column > indent) openItems.pop();
     if (!pending) pending = { kind: 'paragraph', lines: [], listDepth: -1, inBlockquote: inQuote };
     pending.lines.push({ text: text.trimStart(), start: start + indent, number: line.number });
     lastBlank = false;

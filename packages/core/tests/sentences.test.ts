@@ -133,12 +133,36 @@ describe('sentenceLayer: a wrapped line that starts with a number', () => {
 
   it.each([
     ['indented under the item', '- Never run the script from\n  2019. It was slow.\n- Use pnpm.\n'],
-    ['not indented', '- Never run the script from\n2019. It was slow.\n- Use pnpm.\n'],
+    ['indented further', '- Never run the script from\n    2019. It was slow.\n- Use pnpm.\n'],
     ['closed with a parenthesis', '- Never run the script from\n  2019) It was slow.\n- Use pnpm.\n'],
   ])('is text of its list item: %s', (_name, content) => {
     const year = content.includes('2019)') ? '2019)' : '2019.';
     expect(blocksOf(content)).toEqual([`list-item: Never run the script from ${year} It was slow.`, 'list-item: Use pnpm.']);
     expect(texts(content)[0]).toBe(year === '2019.' ? 'Never run the script from 2019.' : 'Never run the script from 2019) It was slow.');
+  });
+
+  it('starts a list where it is not indented under the item, as Markdown reads it', () => {
+    // Left of the bullet's text the line is outside the bullet. Both reference parsers render a
+    // numbered list that starts at 2019 here, so that is what the layer reads.
+    expect(blocksOf('- Never run the script from\n2019. It was slow.\n- Use pnpm.\n')).toEqual([
+      'list-item: Never run the script from',
+      'list-item: It was slow.',
+      'list-item: Use pnpm.',
+    ]);
+    // The same shape with a list meant as one: bullets, then steps that go on at 3.
+    expect(blocksOf('- Always use pnpm\n- Always lint\n3. Never push to main\n')).toEqual([
+      'list-item: Always use pnpm',
+      'list-item: Always lint',
+      'list-item: Never push to main',
+    ]);
+  });
+
+  it('reads a step indented less than the text of the step above as a step', () => {
+    expect(blocksOf('1. Always lint\n  2. Never skip tests\n')).toEqual(['list-item: Always lint', 'list-item: Never skip tests']);
+    expect(blocksOf('1. Always lint\n 2. Never skip tests\n')).toEqual(['list-item: Always lint', 'list-item: Never skip tests']);
+    expect(blocksOf('10. Always lint.\n   11. Never skip tests.\n')).toEqual(['list-item: Always lint.', 'list-item: Never skip tests.']);
+    // In the column of that text, it is text.
+    expect(blocksOf('10. Never skip the tests from\n    2019. They matter.\n')).toEqual(['list-item: Never skip the tests from 2019. They matter.']);
   });
 
   it('is text of the step of a numbered list that it is indented under', () => {

@@ -197,11 +197,13 @@ directives carry polarity, verb, object and scope). Both are memoized per file c
 in the text. Design, grammar and measured precision: [sentence-roles.md](sentence-roles.md).
 
 A line that starts with a number, directly under a line of text, is a list item only where Markdown
-reads it as one: a list that starts at 1, or the next step of an open numbered list
-(`packages/core/src/list-marker.ts`). So a paragraph or list item that wraps onto
-"2019. It was slow back then." is read whole. The sentence layer and the section splitter of
+reads it as one (`packages/core/src/list-marker.ts`). In a paragraph, or indented as far as the
+text of its list item, only a list that starts at 1 interrupts the text: a paragraph or list item
+that wraps onto "2019. It was slow back then." is read whole. Left of the item's text, the line is
+outside the item and any number starts a list. The sentence layer and the section splitter of
 `context optimize` share that rule, and the directive classifier takes its list items from the
-sentence layer.
+sentence layer. `packages/core/tests/list-marker.test.ts` holds all three against what commonmark.js
+and markdown-it read, written down as a table: neither parser is a dependency.
 
 ## Directives
 

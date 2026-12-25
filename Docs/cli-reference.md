@@ -256,9 +256,10 @@ Three cases to know:
   section's heading, as this command writes it. For any other target the section gets a new
   document and a second pointer.
 - **A wrapped line that starts with a number is text.** `2019. It was slow back then.` under a
-  line of its paragraph is not a list item: in Markdown only a list that starts at 1, or the next
-  step of a numbered list, can follow a line of text without a blank line. The paragraph stays or
-  moves as one.
+  line of its paragraph, or indented under the text of its list item, is not a list item: in
+  Markdown only a list that starts at 1 can interrupt a line of text. The paragraph stays or moves
+  as one. A line that is not indented under its list item is outside that item, and a number
+  starts a list there, as Markdown renders it.
 
 Which sentences count as directives is decided by rules, not by a model, and the reading leans
 towards missing a rule over inventing one. Check the preview: a rule it did not recognise moves
