@@ -28,10 +28,37 @@ instruction tokens per request = round(characters ÷ 4 × the agent's factor)
 - Nothing is looked up or measured during a scan, so the same files and the same PromptCI version
   give the same figures.
 
-**Factor version `0` is the current one, and it holds no fitted factor.** Every figure is the plain
-characters ÷ 4 estimate. That estimate is not accurate for every agent: in our benchmark runs,
-compared with the token usage the agents reported, it was consistently low for Claude Code, and high
-and widely spread for Codex. Treat the figures as rough until a later factor version says otherwise.
+### The current factors
+
+**Factor version `2026-12-25` is the current one.** It has a fitted factor for Claude Code and for
+Codex. Every other agent uses 1, the plain characters ÷ 4 estimate.
+
+| Agent | Factor | 95% interval of the factor | Middle half of the repositories | Fitted on |
+| --- | --- | --- | --- | --- |
+| Claude Code | 1.575 | 1.533 to 1.646 | 1.503 to 1.759 | 178 measurements from 60 repositories |
+| Codex | 0.959 | 0.943 to 0.99 | 0.92 to 1.019 | 120 measurements from 60 repositories |
+| Any other agent | 1 | not fitted | not fitted | no measurements |
+
+- **Where the factors come from:** fitted on 60 public repositories with a root AGENTS.md,
+  2026-12-25, Claude Code 2.1.337 / Codex 0.174.0.
+- **What was measured:** the input tokens an agent counted for a session started at the repository
+  root, with the repository's instruction files and again without them. The difference is the
+  instruction tokens the agent loaded. It is compared with PromptCI's characters ÷ 4 estimate of
+  that root context.
+- **Why 60 repositories give more measurements than 60:** each repository was measured with more
+  than one model per agent. A repository counts once in the fit, however many rows it has.
+- **How to read the two ranges:** the 95% interval says how well the factor itself is known. The
+  middle half says how far a single repository can be from it: for half of the measured
+  repositories, the count Claude Code reported was 1.503 to 1.759 times the characters ÷ 4
+  estimate, and for the other half it was outside that range.
+- **What a factor covers:** the difference between the vendor's tokenizer and characters ÷ 4, and
+  the text an agent wraps around the files it loads. The same factor is applied to every context
+  of the agent, a subdirectory's included, though only root sessions were measured.
+- **An agent with no fitted factor:** its figures are characters ÷ 4 as is, and the count the agent
+  reports can differ noticeably.
+
+A newer version of an agent can change what it wraps around its files, so the factors are tied to
+the agent versions above. Factor version `0` was the table before any fit: every factor 1.
 
 ### Which figures use the factor
 
@@ -46,6 +73,9 @@ and widely spread for Codex. Treat the figures as rough until a later factor ver
 | The sizes the context-size checks compare with their budgets | No |
 
 The headline agent is the one with the largest context after its factor is applied.
+
+Each figure is rounded on its own. With a fitted factor, an agent's total can therefore differ by a
+token or two from the sum of the files listed under it.
 
 The context-size checks compare characters, so a new factor version changes no finding and no health
 score. The total-size finding ("Total instruction context may be too large") is about the largest
