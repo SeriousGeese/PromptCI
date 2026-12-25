@@ -306,7 +306,8 @@ which lists each part of a line that is cut:
 A relative link is written against the folder of its file, so it would name a different file once
 its text is in `Docs/`. Every relative target in the text that moves is rewritten for the new
 folder: Markdown links and images, reference definitions (`[api]: docs/api.md`), and the `href`
-and `src` of inline HTML.
+and `src` of an HTML tag (`<img src="assets/a.png">`). Outside a tag, `href="docs/a.md"` in a
+sentence is text and stays as written.
 
 | In `packages/app/AGENTS.md` | In `Docs/layout.md` |
 | --- | --- |

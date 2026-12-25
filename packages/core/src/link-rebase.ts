@@ -8,7 +8,8 @@
  * relative target is rewritten to name the same file from the new folder.
  *
  * Rewritten: the targets of inline links and images (`[a](x.md)`, `![a](x.png)`), of reference
- * definitions (`[a]: x.md`) and of `href` and `src` attributes. A link to a heading of the same
+ * definitions (`[a]: x.md`) and of the `href` and `src` attributes of an HTML tag (`<a href="x.md">`;
+ * `href="x.md"` in a sentence is text). A link to a heading of the same
  * file (`#setup`) is pointed back at the instruction file, unless that heading moved too.
  *
  * Left alone: a target with a scheme (`https:`, `mailto:`), one that starts with `/`, `~` or a
@@ -204,8 +205,50 @@ function targetEnd(line: string, start: number): { from: number; to: number } | 
   return next === ')' || next === '"' || next === "'" || next === '(' ? { from, to } : undefined;
 }
 
-/** The link targets of one line that is not in a code fence: `[from, to)` ranges, in order. */
-function targetsOf(line: string): Array<{ from: number; to: number }> {
+const isLetter = (ch: string | undefined): boolean => ch !== undefined && ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z'));
+
+/** True when a tag name starts at `at`: letters, digits and dashes, then white space, `/`, `>` or the end. */
+function isTagName(line: string, at: number): boolean {
+  if (!isLetter(line[at])) return false;
+  let end = at + 1;
+  while (isLetter(line[end]) || (line[end]! >= '0' && line[end]! <= '9') || line[end] === '-') end++;
+  const next = line[end];
+  return next === undefined || next === ' ' || next === '\t' || next === '\r' || next === '/' || next === '>';
+}
+
+/**
+ * Where an attribute name can stand: 1 for each character that is inside an HTML start tag
+ * (`<a …>`, `<img …>`) and outside its quoted values. `open` says that a tag of an earlier line is
+ * still open, and the answer says the same for the next line. One pass: a quote with no partner on
+ * the line is looked for once.
+ */
+function tagMask(line: string, code: Uint8Array, open: boolean): { inTag: Uint8Array; open: boolean } {
+  const inTag = new Uint8Array(line.length);
+  const alone: Record<string, boolean> = { '"': false, "'": false };
+  for (let i = 0; i < line.length; i++) {
+    if (code[i]) continue;
+    const ch = line[i]!;
+    if (!open) {
+      if (ch === '<' && isTagName(line, i + 1)) open = true;
+    } else if (ch === '>') {
+      open = false;
+    } else if (ch === '"' || ch === "'") {
+      if (alone[ch]) continue;
+      const close = line.indexOf(ch, i + 1);
+      if (close < 0) alone[ch] = true;
+      else i = close;
+    } else {
+      inTag[i] = 1;
+    }
+  }
+  return { inTag, open };
+}
+
+/**
+ * The link targets of one line that is not in a code fence: `[from, to)` ranges, in order.
+ * `tagOpen` says that an HTML tag of the line before is still open; the answer carries it on.
+ */
+function targetsOf(line: string, tagOpen: boolean): { targets: Array<{ from: number; to: number }>; tagOpen: boolean } {
   const mask = codeMask(line);
   const found: Array<{ from: number; to: number }> = [];
 
@@ -220,7 +263,7 @@ function targetsOf(line: string): Array<{ from: number; to: number }> {
       if (line[from] === '<') {
         // A target in angle brackets may hold spaces.
         const end = line.indexOf('>', from + 1);
-        if (end <= from + 1) return found;
+        if (end <= from + 1) return { targets: found, tagOpen: false };
         from++;
         to = end;
       } else {
@@ -231,7 +274,7 @@ function targetsOf(line: string): Array<{ from: number; to: number }> {
       while (line[after] === ' ' || line[after] === '\t' || line[after] === '\r') after++;
       const next = line[after];
       if (to > from && (next === undefined || next === '"' || next === "'" || next === '(')) found.push({ from, to });
-      return found;
+      return { targets: found, tagOpen: false };
     }
   }
 
@@ -254,11 +297,12 @@ function targetsOf(line: string): Array<{ from: number; to: number }> {
     }
   }
 
-  // href="…" and src="…" of inline HTML.
+  // href="…" and src="…" of an HTML tag. In a sentence, outside a tag, they are text.
+  const tags = tagMask(line, mask, tagOpen);
   for (const attribute of ['href=', 'src=']) {
     for (let at = line.indexOf(attribute); at >= 0; at = line.indexOf(attribute, at + 1)) {
       const quote = line[at + attribute.length];
-      if ((quote !== '"' && quote !== "'") || mask[at] || /[\w-]/.test(line[at - 1] ?? ' ')) continue;
+      if ((quote !== '"' && quote !== "'") || !tags.inTag[at] || /[\w-]/.test(line[at - 1] ?? ' ')) continue;
       const from = at + attribute.length + 1;
       const limit = Math.min(line.length, from + MAX_TARGET);
       let to = from;
@@ -267,7 +311,7 @@ function targetsOf(line: string): Array<{ from: number; to: number }> {
     }
   }
   // In order. One that overlaps the one before it is dropped by the caller.
-  return found.sort((a, b) => a.from - b.from);
+  return { targets: found.sort((a, b) => a.from - b.from), tagOpen: tags.open };
 }
 
 /** `input.lines` with every relative link written against `toDir`. */
@@ -283,9 +327,16 @@ export function rebaseLinks(input: RebaseLinksInput): string[] {
     if (heading !== undefined) anchors.add(anchorOf(heading));
   });
 
+  // A tag can run over several lines of a paragraph. A blank line or a code fence ends it.
+  let tagOpen = false;
   return input.lines.map((line, i) => {
-    if (fences[i]?.inFence) return line;
-    const targets = targetsOf(line);
+    if (fences[i]?.inFence || line.trim() === '') {
+      tagOpen = false;
+      return line;
+    }
+    const read = targetsOf(line, tagOpen);
+    tagOpen = read.tagOpen;
+    const targets = read.targets;
     if (targets.length === 0) return line;
     let out = '';
     let at = 0;

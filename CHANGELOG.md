@@ -107,7 +107,7 @@ into the GitHub release notes when you publish, then move them under that versio
     the mode for the first run.
   - **Fixed: relative links in moved text.** A relative link or image was copied as written, so
     in `Docs/` it named a different file, for root and subfolder instruction files alike. Links,
-    images, reference definitions and the `href` and `src` of inline HTML are now rewritten for
+    images, reference definitions and the `href` and `src` of an HTML tag are now rewritten for
     the new folder, and a link to a heading of the instruction file points back at it.
   - The preview lists each line of a split section as `stay`, `move` or `both`, and each rewritten
     file's size before and after.

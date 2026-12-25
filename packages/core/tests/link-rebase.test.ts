@@ -65,6 +65,59 @@ describe('rebaseLinks (#622)', () => {
     ]);
   });
 
+  it('rewrites href and src only inside an HTML tag', () => {
+    const prose = [
+      'Set href="docs/example.md" on the anchor, and the src=\'assets/a.png\' of the image.',
+      'A comparison, a <b and c> d, then href="docs/a.md" in words.',
+      'A closing tag </a href="docs/a.md"> and a comment <!-- src="assets/a.png" --> hold no attribute.',
+      'A placeholder <name> href="docs/a.md" and a sum 1 <2 src="assets/a.png" open no tag.',
+    ];
+    expect(rebase(prose)).toEqual(prose);
+    expect(
+      rebase([
+        '<a title="a > b" href="docs/a.md">a</a> and then href="docs/b.md" in words.',
+        '<img alt=\'it\'s\' src="assets/a.png"/><video src="assets/b.mp4">',
+        '<a-custom data-x=1 href="docs/c.md">',
+      ]),
+    ).toEqual([
+      '<a title="a > b" href="../docs/a.md">a</a> and then href="docs/b.md" in words.',
+      '<img alt=\'it\'s\' src="../assets/a.png"/><video src="../assets/b.mp4">',
+      '<a-custom data-x=1 href="../docs/c.md">',
+    ]);
+  });
+
+  it('follows an HTML tag over several lines, up to a blank line or a code fence', () => {
+    expect(
+      rebase([
+        '<img',
+        '  src="assets/layers.png"',
+        '  alt="layers">',
+        'After the tag, src="assets/a.png" is text.',
+        'An open <a',
+        '',
+        'href="docs/a.md" after a blank line is text.',
+        'An open <a',
+        '```',
+        'href="docs/a.md"',
+        '```',
+        'href="docs/b.md" after a fence is text.',
+      ]),
+    ).toEqual([
+      '<img',
+      '  src="../assets/layers.png"',
+      '  alt="layers">',
+      'After the tag, src="assets/a.png" is text.',
+      'An open <a',
+      '',
+      'href="docs/a.md" after a blank line is text.',
+      'An open <a',
+      '```',
+      'href="docs/a.md"',
+      '```',
+      'href="docs/b.md" after a fence is text.',
+    ]);
+  });
+
   it('leaves alone what is not a relative path', () => {
     const lines = [
       '[site](https://example.com/a.md) [mail](mailto:a@example.com) [proto](//example.com/a)',
@@ -165,6 +218,12 @@ describe('rebaseLinks (#622)', () => {
       '[a]('.repeat(100_000),
       'href="'.repeat(60_000),
       "src='a".repeat(60_000),
+      `<a ${'href="'.repeat(60_000)}`,
+      `<a ${"src='a".repeat(60_000)}`,
+      '<a '.repeat(100_000),
+      `<a ${'"'.repeat(300_000)}`,
+      `<a ${'x="\''.repeat(100_000)}`,
+      `<a ${"'".repeat(150_000)}"${"'".repeat(150_000)}`,
       '`'.repeat(300_000),
       Array.from({ length: 700 }, (_, n) => '`'.repeat(n + 1)).join(' '),
       `[x](${'('.repeat(300_000)}`,
