@@ -80,7 +80,8 @@ jobs:
               exit 0
               ;;
           esac
-          # pcic-lb52: the review-signal gate, as in scripts/pr-review.sh.
+          # pcic-lb52: the review-signal gate. The reviewer's own is
+          # CICD_REVIEW_SIGNAL_PATHS in .cicd/config.env.
           sensitive="$(jq --arg re "$REVIEW_SIGNAL_PATHS" \
             '([.files[].path | select(test($re))] | length) > 0 or (.files | length) != .changedFiles' <<<"$pr")"
           signal="$(jq 'any(.labels[]; (.name | ascii_downcase) == "reviewed")

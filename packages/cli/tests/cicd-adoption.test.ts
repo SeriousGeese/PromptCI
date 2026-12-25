@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 /**
  * This repo's PR reviewer is the shared engine in SeriousGeese/ci-tooling,
  * wired by `.github/workflows/pr-auto-review.yml` and configured by `.cicd/`.
- * It replaced `scripts/pr-review.sh` after running beside it as a dry-run
+ * It replaced this repo's own review script after running beside it as a dry-run
  * shadow on every PR from #261 to #274.
  *
  * These are the failures that produce NO symptom, which is why they are pinned
@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
  *    a regex in auto-merge.yml; losing either merges scanner PRs on green CI.
  *  - The reviewer running fork code, or merging for nobody (an empty allowlist
  *    is the engine's "merge nobody", which is what the shadow ran with).
- *  - Rollback stopping being a one-file revert while the old script is kept.
+ *  - The repo's own review prompt going missing, or the deleted script coming back.
  */
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -149,7 +149,7 @@ describe('.cicd/quality-gates.sh', () => {
 });
 
 describe('the PR auto-review workflow', () => {
-  it('runs the shared engine, not scripts/pr-review.sh', () => {
+  it('runs the shared engine, not a script of its own', () => {
     expect(reviewCode).toMatch(/uses: SeriousGeese\/ci-tooling\/actions\/pr-review@/);
     expect(reviewCode).not.toContain('pr-review.sh');
   });
@@ -172,8 +172,7 @@ describe('the PR auto-review workflow', () => {
     // An empty allowlist is the engine's "merge nobody": the shadow ran that way
     // on purpose, and carrying it over would silently stop every merge.
     expect(reviewCode).toMatch(/dry-run:\s*'false'/);
-    // The `strickdd` fallback is what scripts/pr-review.sh applied to an empty
-    // variable, so emptying the variable behaves the same as before the switch.
+    // The `strickdd` fallback keeps an emptied variable from meaning that too.
     expect(reviewCode).toMatch(
       /automerge-authors: \$\{\{ vars\.AUTO_REVIEW_AUTOMERGE_AUTHORS \|\| 'strickdd' \}\}/,
     );
@@ -187,6 +186,9 @@ describe('the PR auto-review workflow', () => {
 
   it('never runs fork PRs or Dependabot PRs on the self-hosted runner', () => {
     // A PUBLIC repo on a self-hosted runner: fork code must never execute here.
+    // Dependabot runs get no Actions secrets, so a review could only fail red;
+    // auto-merge.yml owns those PRs. The dispatch branch carries no Dependabot
+    // test, so a maintainer can still ask for a review of one.
     const guard = reviewYml.match(/^\s{4}if: (\$\{\{ !github\.event\.pull_request\.draft.*)$/m)?.[1];
     expect(guard).toBe(
       "${{ !github.event.pull_request.draft && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) }}",
@@ -301,18 +303,19 @@ describe('untrusted text never steers the workflow', () => {
   });
 });
 
-describe('rollback stays a one-file revert', () => {
-  // Until the follow-up deletes it, the previous reviewer must still be runnable
-  // from the previous version of pr-auto-review.yml, which extracted these three
-  // files from the base commit.
-  for (const f of ['pr-review.sh', 'review-prompt.md', 'extract-fixes.py']) {
-    it(`keeps scripts/${f}`, () => {
-      expect(fs.existsSync(path.join(repoRoot, 'scripts', f))).toBe(true);
+describe('the previous reviewer is gone', () => {
+  // Deleted after two clean weeks on the shared engine. A copy that came back
+  // would be a second merge authority nothing here tests.
+  for (const f of ['pr-review.sh', 'extract-fixes.py']) {
+    it(`has no scripts/${f}`, () => {
+      expect(fs.existsSync(path.join(repoRoot, 'scripts', f))).toBe(false);
     });
   }
 
-  it('keeps scripts/pr-review.sh valid bash', () => {
-    execFileSync('bash', ['-n', path.join(repoRoot, 'scripts', 'pr-review.sh')]);
+  it('keeps scripts/review-prompt.md, which the engine loads from the PR checkout', () => {
+    // Without it the engine falls back to its own prompt and says nothing, so
+    // this repo's review rules would stop applying with no symptom.
+    expect(read('scripts', 'review-prompt.md').trim().length).toBeGreaterThan(0);
   });
 });
 

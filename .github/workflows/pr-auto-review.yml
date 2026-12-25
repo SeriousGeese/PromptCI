@@ -5,13 +5,11 @@ name: PR Auto-Review
 # this repo's own settings for it live in .cicd/config.env (read from the BASE
 # commit) and .cicd/quality-gates.sh. Operator guide: Docs/ci-automation.md.
 #
-# ROLLBACK IS REVERTING THIS ONE FILE. Until two clean weeks have passed on the
-# shared engine, scripts/pr-review.sh, scripts/review-prompt.md and
-# scripts/extract-fixes.py stay on disk and working, and the previous version
-# of this workflow ran them from the base commit. Nothing else in the repo has
-# to change to go back.
+# ROLLBACK IS PINNING AN OLDER ENGINE COMMIT: set every ci-tooling pin in this
+# file back to the last good SHA. The reviewer this repo carried before the
+# engine was deleted after two clean weeks; it is in git history only.
 #
-# How the switch was decided: the engine ran beside scripts/pr-review.sh as a
+# How the switch was decided: the engine ran beside the previous reviewer as a
 # dry-run shadow (pr-auto-review-next.yml, now deleted) on every PR from #261
 # to #274. Verdicts agreed everywhere except one hold the engine lacked, the
 # review signal for scanner paths, which ci-tooling then gained and
@@ -233,8 +231,8 @@ jobs:
           # Comma-separated GitHub logins whose PRs get auto-fix pushes and
           # auto-merge. Everyone else gets a review comment only. "*" = everyone.
           # Do NOT add dependabot[bot]: auto-merge.yml owns Dependabot. The
-          # `strickdd` fallback is the one scripts/pr-review.sh applied when the
-          # variable is empty; the engine itself reads empty as "merge nobody".
+          # `strickdd` fallback covers an empty variable, which the engine itself
+          # reads as "merge nobody".
           automerge-authors: ${{ vars.AUTO_REVIEW_AUTOMERGE_AUTHORS || 'strickdd' }}
           dry-run: 'false'
           # Left unset so .cicd/config.env supplies it (false, for this repo's
