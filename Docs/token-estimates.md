@@ -54,6 +54,16 @@ Codex. Every other agent uses 1, the plain characters ÷ 4 estimate.
 - **What a factor covers:** the difference between the vendor's tokenizer and characters ÷ 4, and
   the text an agent wraps around the files it loads. The same factor is applied to every context
   of the agent, a subdirectory's included, though only root sessions were measured.
+- **A check against a measured saving:** the same fit was run on a saving measured at the
+  repository root: the agent's count before a change to the instruction files minus its count
+  after, against the saving PromptCI predicted for that change. It gave Claude Code 1.491 (95%
+  interval 1.409 to 1.506, 33 repositories) and Codex 0.929 (0.893 to 0.948, 31 repositories), both
+  below the factors above. So a saving PromptCI reports at the root may run above what was
+  measured: by about 6% for Claude Code and about 3% for Codex.
+- **A median, not a ratio of totals:** each factor is the median over the repositories. The ratio
+  of summed tokens over the same repositories was 1.50 for Claude Code and 0.95 for Codex. So a
+  total summed over many repositories may run above the measured total: by about 5% for Claude
+  Code and about 1% for Codex.
 - **An agent with no fitted factor:** its figures are characters ÷ 4 as is, and the count the agent
   reports can differ noticeably.
 
