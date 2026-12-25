@@ -14,6 +14,12 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Fixed: the directive self-check leaves out a changed file on another Windows drive.** The check
+  that `promptci fix` and `promptci context optimize --write` run on their own output compares only
+  files inside the scanned directory. A changed file above that directory was already left out. On
+  Windows, one on another drive or on a network share was not, because its path relative to the
+  directory is its whole path. Neither command passes such a file, so this matters only to a caller
+  of `checkDirectivesKept` or `diffDirectivesForChanges` in `@promptci/core` that does.
 - **Token figures are named for what they count, and say how they were estimated (#625).** No
   figure changes in this release.
   - The scan summary's "Tokens loaded per agent turn" line is now "Instruction tokens per request",

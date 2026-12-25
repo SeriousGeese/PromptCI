@@ -21,6 +21,18 @@ const DOCUMENT = /\.(?:md|mdc|markdown|txt)$/i;
 
 type Source = Pick<ScanInput, 'repoPath' | 'projectType' | 'include' | 'exclude'>;
 
+/**
+ * Whether `rel`, a changed file's path relative to the scan root, is outside that root. Such a
+ * file's new text is no part of the comparison, unless the inventory already holds the file.
+ *
+ * `paths` is the platform's path module; a test passes `path.win32` to ask about Windows paths.
+ */
+export function isOutsideRoot(rel: string, paths: Pick<typeof path, 'isAbsolute'> = path): boolean {
+  // On Windows a file on another drive or on a network share has no path relative to the root:
+  // `path.relative` gives its whole path back, which starts with no `..`.
+  return rel.startsWith('..') || paths.isAbsolute(rel);
+}
+
 /** The directive inventory of the directory `input.repoPath`, read with the scan's own discovery. */
 export async function readDirectiveInventory(input: Source): Promise<DirectiveInventory> {
   return (await inventories(input, undefined)).before;
@@ -124,7 +136,7 @@ async function inventories(
   // otherwise a document that an instruction file may point at.
   const documents = new Map<string, string | undefined>();
   for (const [rel, change] of byRel) {
-    if (held.has(rel) || rel.startsWith('..')) continue;
+    if (held.has(rel) || isOutsideRoot(rel)) continue;
     if (change.delete) {
       documents.set(rel, undefined);
       continue;
