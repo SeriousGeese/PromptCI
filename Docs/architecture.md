@@ -186,7 +186,7 @@ list whose entries hold functions.
   version tag is pushed (see the promptci-release process).
 - `scripts/` holds the repo's own automation: `check-version-sync.mjs` (keeps the cli/core
   versions in lockstep), `health-badge.mjs` (regenerates the README badge JSON from a scan), and
-  the PR auto-review tooling (`pr-review.sh`, `review-prompt.md`).
+  the PR reviewer's prompt (`review-prompt.md`), which the shared engine loads.
 
 ## Sentence roles
 

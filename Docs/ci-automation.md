@@ -4,7 +4,7 @@ PromptCI's PR reviewer is the shared engine in
 [SeriousGeese/ci-tooling](https://github.com/SeriousGeese/ci-tooling) (its
 `actions/pr-review` composite action, pinned by commit SHA). The design came
 from SeriousGeese/DnD, where it was battle-tested; the `DnD-xxxxx` references
-in the older scripts are that repo's issue tracker IDs, kept as provenance for
+in `.cicd/` are that repo's issue tracker IDs, kept as provenance for
 the incidents that shaped it. The engine's own guide is
 [`docs/CONSUMER-GUIDE.md`](https://github.com/SeriousGeese/ci-tooling/blob/main/docs/CONSUMER-GUIDE.md)
 in that repo.
@@ -15,7 +15,6 @@ in that repo.
 |---|---|---|---|
 | CI | `.github/workflows/ci.yml` | GitHub-hosted | lint / typecheck / build / test / version-sync / self-scan. The `ci` check is required by the `main` ruleset. |
 | PR Auto-Review | `.github/workflows/pr-auto-review.yml` → `SeriousGeese/ci-tooling/actions/pr-review`, configured by `.cicd/config.env` (read from the base commit) and `.cicd/quality-gates.sh`; prompt in `scripts/review-prompt.md` | **self-hosted, label `pr-review`** | LLM review of every same-repo PR; auto-fix + squash-merge for allow-listed authors. |
-| Previous reviewer (rollback only) | `scripts/pr-review.sh`, `scripts/extract-fixes.py` | — | No longer run. Kept on disk and working until two clean weeks on the shared engine, so rollback is reverting `pr-auto-review.yml`. |
 | Auto-merge | `.github/workflows/auto-merge.yml` | GitHub-hosted | LLM-free path that squash-merges Dependabot and `automerge`-labeled PRs once required checks pass. Deliberately disjoint from the review bot. |
 | Labels | `scripts/setup-labels.sh` | one-time | merge-control labels (`do-not-merge`, `hold`, `blocked`, `automerge`, `reviewed`) + changelog categories. |
 | Release notes | `.github/release.yml` | GitHub | maps changelog labels into generated release notes. |
@@ -149,13 +148,15 @@ Open a test PR from an allow-listed author. Expect:
 - **Reviewer down / out of credits** — the run goes red with bypass
   instructions in the PR comment; merge manually with
   `gh pr merge <n> --squash --delete-branch` once CI is green.
-- **The shared engine misbehaves** — revert `.github/workflows/pr-auto-review.yml`
-  to its version before the switch. That version runs `scripts/pr-review.sh` from
-  the base commit, and nothing else needs changing. To pick up an engine fix
-  instead, bump both ci-tooling pins in that file to the same new commit SHA.
+- **The shared engine misbehaves** — set every ci-tooling pin in
+  `.github/workflows/pr-auto-review.yml` back to the last good commit SHA, the
+  same one for each, and never one older than the engine's support for
+  `CICD_REVIEW_SIGNAL_PATHS`: scanner PRs would then merge on green CI alone.
+  To pick up an engine fix instead, bump them all to the same new SHA.
 
 ## Rollout log
 
 - 2026-08-19 — stack merged (PR #77); runner artemis-promptci-pr-review online; ruleset + labels + variables live. This PR is the end-to-end verification of the review pipeline.
 - 2026-09 to 2026-12 — the shared engine ran beside `scripts/pr-review.sh` as a dry-run shadow (`pr-auto-review-next.yml`, from PR #110; repointed from SeriousGeese/CICD to SeriousGeese/ci-tooling in #261). On the 12 PRs from #261 to #274 the verdicts agreed, apart from the scanner review-signal hold, which the engine lacked; ci-tooling gained it (`CICD_REVIEW_SIGNAL_PATHS`) before the switch. Finding-level differences were model sampling: the incumbent disagreed with itself as often on re-runs of the same commit.
 - 2026-12-07 — `pr-auto-review.yml` switched to the shared engine and the shadow deleted. `scripts/pr-review.sh` stays for rollback until two clean weeks have passed.
+- 2026-12-25 — the previous reviewer (`scripts/pr-review.sh`, `scripts/extract-fixes.py`) deleted. In the PRs merged since the switch the bot merged no scanner PR without a review signal, and it held the others with `held_awaiting_review`. Its refusals were failing checks, conflicts, stacked bases, or GitHub not reporting a merge state in time.

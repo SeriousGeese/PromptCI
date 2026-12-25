@@ -13,14 +13,15 @@ import { fileURLToPath } from 'node:url';
  * opened, before any second-pass review, and all four needed follow-up fixes.
  * The signal is the `reviewed` label (removed on every push) or an APPROVED
  * review whose commit is the head. Two merge paths are gated:
- *  1. scripts/pr-review.sh `merge_pr` (the review bot), via `review_signal_status`;
+ *  1. the review bot, by CICD_REVIEW_SIGNAL_PATHS in .cicd/config.env. The shared
+ *     engine tests that hold; cicd-adoption.test.ts pins the setting, and that it
+ *     is the same regex as the one here;
  *  2. .github/workflows/auto-merge.yml (`automerge`-labelled PRs), whose jobs'
  *     own `run:` blocks are executed here against a fake gh.
  * Docs-only and dependency PRs are unchanged on both paths.
  */
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const script = fs.readFileSync(path.join(repoRoot, 'scripts', 'pr-review.sh'), 'utf-8');
 const autoMerge = fs.readFileSync(path.join(repoRoot, '.github', 'workflows', 'auto-merge.yml'), 'utf-8');
 const p = (s: string) => s.replace(/\\/g, '/');
 
@@ -47,12 +48,11 @@ function prJson(pr: Pr): string {
 }
 
 /**
- * A fake gh: `pr view` prints the PR JSON (or fails with FAKE_GH_FAIL=1),
- * every other call is recorded in calls.log.
+ * A fake gh: `pr view` prints the PR JSON, every other call is recorded in calls.log.
  */
-function fakeGh(dir: string, json: string | null): { gh: string; calls: () => string[] } {
+function fakeGh(dir: string, json: string): { gh: string; calls: () => string[] } {
   const jsonFile = path.join(dir, 'pr.json');
-  if (json !== null) fs.writeFileSync(jsonFile, json, 'utf-8');
+  fs.writeFileSync(jsonFile, json, 'utf-8');
   const log = path.join(dir, 'calls.log');
   fs.writeFileSync(log, '', 'utf-8');
   const gh = path.join(dir, 'gh');
@@ -60,7 +60,6 @@ function fakeGh(dir: string, json: string | null): { gh: string; calls: () => st
     gh,
     `#!/usr/bin/env bash
 if [ "$1 $2" = "pr view" ]; then
-  if [ "${json === null ? '1' : ''}" = "1" ]; then echo "HTTP 502: bad gateway" >&2; exit 1; fi
   cat "${p(jsonFile)}"
   exit 0
 fi
@@ -85,115 +84,8 @@ function runBash(file: string): { out: string; code: number } {
   }
 }
 
-/** Source pr-review.sh (without running main) against a fake gh, then run `body`. */
-function runScript(pr: Pr | null, body: string): { out: string; calls: string[] } {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-signal-'));
-  const { gh, calls } = fakeGh(dir, pr === null ? null : prJson(pr));
-  const lib = path.join(dir, 'lib.sh');
-  fs.writeFileSync(lib, script.replace(/\nmain "\$@"\s*$/, '\n'), 'utf-8');
-  fs.mkdirSync(path.join(dir, 'work'), { recursive: true });
-  const harness = path.join(dir, 'harness.sh');
-  fs.writeFileSync(
-    harness,
-    `#!/usr/bin/env bash
-export PR_NUMBER=216 PR_HEAD_REF=fix/x PR_BASE_REF=main PR_AUTHOR=someone
-export PR_TITLE="t" PR_BODY=""
-export REPO=SeriousGeese/PromptCI WORK_DIR="${p(path.join(dir, 'work'))}"
-export GH_TOKEN=fake GITHUB_OUTPUT="${p(path.join(dir, 'gh_output'))}"
-export HEAD_SHA=${HEAD} BASE_SHA=bbbbbbbbbbbb GITHUB_RUN_ID=1
-export GH_CLI="${p(gh)}"
-source "${p(lib)}"
-cleanup() { :; }
-has_do_not_merge_label() { return 1; }
-close_linked_issues() { :; }
-${body}
-`,
-    'utf-8',
-  );
-  fs.chmodSync(harness, 0o755);
-  try {
-    const { out } = runBash(harness);
-    return { out, calls: calls() };
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-}
-
-const status = (pr: Pr | null): string =>
-  runScript(pr, 'echo "STATUS=$(review_signal_status 2>/dev/null)"').out.match(/STATUS=(\S+)/)?.[1] ?? '';
-
 // Each case spawns bash, which takes seconds on a loaded Windows host.
 const SLOW = { timeout: 120_000 };
-
-describe('review_signal_status', SLOW, () => {
-  it.each<[string, Pr, string]>([
-    ['docs only', { files: ['README.md', 'Docs/cli-reference.md'] }, 'not_needed'],
-    ['a dependency bump', { files: ['package.json', 'pnpm-lock.yaml', 'packages/core/package.json'] }, 'not_needed'],
-    ['tests and fixtures only', { files: ['packages/core/tests/x.test.ts', 'examples/fixture-x/AGENTS.md'] }, 'not_needed'],
-    ['a detector change, no signal', { files: ['packages/core/src/dead-references.ts'] }, 'missing'],
-    ['a fix recipe change, no signal', { files: ['packages/core/src/fix-engine.ts', 'README.md'] }, 'missing'],
-    ['a cli fix command change, no signal', { files: ['packages/cli/src/commands/fix.ts'] }, 'missing'],
-    ['a detector change with the label', { files: ['packages/core/src/x.ts'], labels: ['reviewed'] }, 'present'],
-    ['the label in another case', { files: ['packages/core/src/x.ts'], labels: ['Reviewed'] }, 'present'],
-    ['an approving review of the head', { files: ['packages/cli/src/x.ts'], reviews: [{ state: 'APPROVED', oid: HEAD }] }, 'present'],
-    ['an approving review of an older commit', { files: ['packages/core/src/x.ts'], reviews: [{ state: 'APPROVED', oid: 'deadbeef' }] }, 'missing'],
-    ['a comment review of the head', { files: ['packages/core/src/x.ts'], reviews: [{ state: 'COMMENTED', oid: HEAD }] }, 'missing'],
-    ['an approval of the head from a collaborator', { files: ['packages/core/src/x.ts'], reviews: [{ state: 'APPROVED', oid: HEAD, assoc: 'COLLABORATOR' }] }, 'present'],
-    ['an approval of the head from anyone on the internet', { files: ['packages/core/src/x.ts'], reviews: [{ state: 'APPROVED', oid: HEAD, assoc: 'NONE' }] }, 'missing'],
-    ['an approval from a contributor who is not a collaborator', { files: ['packages/core/src/x.ts'], reviews: [{ state: 'APPROVED', oid: HEAD, assoc: 'CONTRIBUTOR' }] }, 'missing'],
-    ['a reviewer whose latest review requests changes', { files: ['packages/core/src/x.ts'], reviews: [{ state: 'CHANGES_REQUESTED', oid: HEAD }] }, 'missing'],
-    ['a hold-like label is not a signal', { files: ['packages/core/src/x.ts'], labels: ['automerge', 'reviewed-later'] }, 'missing'],
-    ['a truncated file list (fails closed)', { files: ['README.md'], changedFiles: 150 }, 'missing'],
-    ['a src-like path elsewhere', { files: ['scripts/packages/core/src/x.ts', 'packages/core/srcx/y.ts'] }, 'not_needed'],
-  ])('%s -> %s', (_name, pr, expected) => {
-    expect(status(pr)).toBe(expected);
-  });
-
-  it('fails closed when the PR cannot be read', () => {
-    expect(status(null)).toBe('lookup_failed');
-  });
-});
-
-describe('merge_pr waits for the review signal', SLOW, () => {
-  const merge = (pr: Pr | null) =>
-    runScript(pr, 'if merge_pr; then echo MERGED; else echo "NOT_MERGED signal=$REVIEW_SIGNAL result=$(review_signal_result)"; fi');
-
-  it('merges a docs-only PR', () => {
-    const r = merge({ files: ['README.md'] });
-    expect(r.out).toContain('MERGED');
-    expect(r.calls.some((c) => c.startsWith('pr merge'))).toBe(true);
-  });
-
-  it('does not merge a scanner PR without the signal, and reports a green wait', () => {
-    const r = merge({ files: ['packages/core/src/x.ts'] });
-    expect(r.out).toContain('NOT_MERGED signal=missing result=held_awaiting_review');
-    expect(r.out).toMatch(/MERGE WAITING: PR #216/);
-    expect(r.calls.some((c) => c.startsWith('pr merge'))).toBe(false);
-  });
-
-  it('merges a scanner PR with the label', () => {
-    const r = merge({ files: ['packages/core/src/x.ts'], labels: ['reviewed'] });
-    expect(r.out).toContain('MERGED');
-    expect(r.calls.some((c) => c.startsWith('pr merge'))).toBe(true);
-  });
-
-  it('does not merge when the PR cannot be read, and reports a red block', () => {
-    const r = merge(null);
-    expect(r.out).toContain('NOT_MERGED signal=lookup_failed result=blocked');
-    expect(r.calls.some((c) => c.startsWith('pr merge'))).toBe(false);
-  });
-
-  it('keeps held_awaiting_review out of the exit-1 results', () => {
-    const exitOne = script.match(/^\s*blocked\|review_failed\|[a-z_|]+\)\s*exit 1 ;;/m);
-    expect(exitOne, 'the exit-1 result list should still exist').toBeTruthy();
-    expect(exitOne![0]).not.toContain('held_awaiting_review');
-  });
-
-  it('pushes no bot fixes to a PR that needs the signal', () => {
-    expect(script).toMatch(/if \[ "\$automerge_eligible" != "true" \] \|\| \[ "\$review_gated" = "true" \]; then/);
-    expect(script).toMatch(/early_signal="\$\(review_signal_status\)"/);
-  });
-});
 
 /** The `run: |` block of the step named `stepName` in auto-merge.yml. */
 function runBlock(stepName: string): string {
@@ -236,13 +128,6 @@ ${runBlock(stepName)}
 }
 
 describe('auto-merge.yml (the automerge-label path)', SLOW, () => {
-  it('uses the same path regex as pr-review.sh', () => {
-    const yml = autoMerge.match(/REVIEW_SIGNAL_PATHS: '([^']+)'/)?.[1];
-    const sh = script.match(/: "\$\{REVIEW_SIGNAL_PATHS:=([^}]+)\}"/)?.[1];
-    expect(yml).toBeDefined();
-    expect(yml).toBe(sh);
-  });
-
   it('resets before it enables, and does not enable after a failed reset', () => {
     expect(autoMerge).toMatch(/enable-automerge:\n\s+needs: reset-review-signal/);
     // A cancelled or failed reset may have left a stale `reviewed` label: only success or skipped.
@@ -259,10 +144,20 @@ describe('auto-merge.yml (the automerge-label path)', SLOW, () => {
     ['a docs PR', { files: ['README.md'], labels: ['automerge'] }, true],
     ['a dependency bump', { files: ['package.json', 'pnpm-lock.yaml'] }, true],
     ['a scanner PR with only automerge', { files: ['packages/core/src/x.ts'], labels: ['automerge'] }, false],
+    ['a fix recipe plus docs, no signal', { files: ['packages/core/src/fix-engine.ts', 'README.md'], labels: ['automerge'] }, false],
+    ['a cli fix command change, no signal', { files: ['packages/cli/src/commands/fix.ts'], labels: ['automerge'] }, false],
     ['a scanner PR with automerge and reviewed', { files: ['packages/core/src/x.ts'], labels: ['automerge', 'reviewed'] }, true],
     ['a scanner PR approved at the head', { files: ['packages/cli/src/x.ts'], labels: ['automerge'], reviews: [{ state: 'APPROVED', oid: HEAD }] }, true],
     ['a scanner PR approved at an older commit', { files: ['packages/core/src/x.ts'], labels: ['automerge'], reviews: [{ state: 'APPROVED', oid: 'old' }] }, false],
     ['a scanner PR approved by a non-collaborator', { files: ['packages/core/src/x.ts'], labels: ['automerge'], reviews: [{ state: 'APPROVED', oid: HEAD, assoc: 'NONE' }] }, false],
+    ['tests and fixtures only', { files: ['packages/core/tests/x.test.ts', 'examples/fixture-x/AGENTS.md'], labels: ['automerge'] }, true],
+    ['a src-like path elsewhere', { files: ['scripts/packages/core/src/x.ts', 'packages/core/srcx/y.ts'], labels: ['automerge'] }, true],
+    ['a scanner PR with the label in another case', { files: ['packages/core/src/x.ts'], labels: ['automerge', 'Reviewed'] }, true],
+    ['a scanner PR with a label that only looks like it', { files: ['packages/core/src/x.ts'], labels: ['automerge', 'reviewed-later'] }, false],
+    ['a scanner PR approved by a collaborator', { files: ['packages/core/src/x.ts'], labels: ['automerge'], reviews: [{ state: 'APPROVED', oid: HEAD, assoc: 'COLLABORATOR' }] }, true],
+    ['a scanner PR approved by a contributor who is not a collaborator', { files: ['packages/core/src/x.ts'], labels: ['automerge'], reviews: [{ state: 'APPROVED', oid: HEAD, assoc: 'CONTRIBUTOR' }] }, false],
+    ['a scanner PR with only a comment review of the head', { files: ['packages/core/src/x.ts'], labels: ['automerge'], reviews: [{ state: 'COMMENTED', oid: HEAD }] }, false],
+    ['a scanner PR whose latest review requests changes', { files: ['packages/core/src/x.ts'], labels: ['automerge'], reviews: [{ state: 'CHANGES_REQUESTED', oid: HEAD }] }, false],
     ['a truncated file list', { files: ['README.md'], changedFiles: 300, labels: ['automerge'] }, false],
     ['a held PR', { files: ['README.md'], labels: ['automerge', 'hold'] }, false],
   ])('enable-automerge: %s -> %s', (_name, pr, expected) => {

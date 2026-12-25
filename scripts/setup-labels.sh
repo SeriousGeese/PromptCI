@@ -9,7 +9,7 @@
 #
 # These back the issue templates (.github/ISSUE_TEMPLATE/) and Dependabot
 # (.github/dependabot.yml). Automation reads two families:
-#  - merge control: scripts/pr-review.sh treats do-not-merge/hold/blocked as a
+#  - merge control: the PR reviewer treats do-not-merge/hold/blocked as a
 #    hard hold (review + comment only, never merge or push fixes), and
 #    .github/workflows/auto-merge.yml respects them too; `automerge` opts a
 #    non-Dependabot PR into the LLM-free auto-merge path.
