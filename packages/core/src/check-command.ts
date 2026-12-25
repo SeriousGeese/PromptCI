@@ -12,6 +12,7 @@ import { analyzeCommands } from './command-validity.js';
 import { parseSections } from './scanner.js';
 import type { InstructionFile, PromptCiIssue } from './types.js';
 import type { RepoContext } from './repo-context.js';
+import { withoutTrailing } from './linear-readers.js';
 
 export type CheckCommandInput = {
   /** The repository root. */
@@ -97,7 +98,7 @@ export function checkCommandIn(context: RepoContext, command: string, cwd = '.')
   if (/[\r\n]/.test(text)) throw new TypeError('command must be one line');
   // Three backticks or tildes could end the probe's fence early and hide the command from the check.
   if (/`{3}|~{3}/.test(text)) throw new TypeError('command must not contain a code fence (``` or ~~~)');
-  const dir = path.posix.normalize(cwd.replace(/\\/g, '/')).replace(/\/+$/, '') || '.';
+  const dir = withoutTrailing(path.posix.normalize(cwd.replace(/\\/g, '/')), '/') || '.';
   if (path.posix.isAbsolute(dir) || dir === '..' || dir.startsWith('../') || /^[A-Za-z]:/.test(dir)) {
     throw new TypeError('cwd must be a directory inside the repository');
   }

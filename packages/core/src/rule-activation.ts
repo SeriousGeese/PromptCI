@@ -41,6 +41,7 @@ import * as path from 'node:path';
 import type { FileType, InstructionFile } from './types.js';
 import { fileIdPath } from './finding-id.js';
 import { ROO_MODE_SLUG } from './discovery.js';
+import { frontmatterKeyLine, frontmatterListItem, frontmatterScalar, withoutHashComment } from './linear-readers.js';
 
 /** `always`: loaded on every request. `scoped`: loaded only for some files, modes or requests. */
 export type RuleActivation = 'always' | 'scoped';
@@ -54,9 +55,9 @@ function frontmatterOf(content: string): string {
 
 /** A top-level scalar `key: value` of the frontmatter, unquoted and lower-cased; undefined when absent or empty. */
 function scalar(frontmatter: string, key: 'trigger' | 'inclusion'): string | undefined {
-  const re = key === 'trigger' ? /^trigger[ \t]*:[ \t]*(.*)$/m : /^inclusion[ \t]*:[ \t]*(.*)$/m;
-  const raw = re.exec(frontmatter)?.[1]?.replace(/[ \t]+#.*$/, '').trim();
-  if (raw === undefined) return undefined;
+  const line = frontmatterScalar(frontmatter, key);
+  if (line === undefined) return undefined;
+  const raw = withoutHashComment(line, 'blank').trim();
   const value = raw.replace(/^(['"])(.*)\1$/, '$2').trim().toLowerCase();
   return value === '' ? undefined : value;
 }
@@ -71,17 +72,17 @@ function listValue(frontmatter: string, key: string): string | undefined {
   const lines = frontmatter.split(/\r?\n/);
   const wanted = key.toLowerCase();
   for (let i = 0; i < lines.length; i++) {
-    const m = /^[ \t]*([A-Za-z_]+)[ \t]*:[ \t]*(.*)$/.exec(lines[i]!);
-    if (!m || m[1]!.toLowerCase() !== wanted) continue;
+    const keyed = frontmatterKeyLine(lines[i]!);
+    if (!keyed || keyed.key.toLowerCase() !== wanted) continue;
     const items: string[] = [];
-    const inline = m[2]!.replace(/[ \t]+#.*$/, '').trim();
+    const inline = withoutHashComment(keyed.value, 'blank').trim();
     if (inline !== '') {
       items.push(...inline.replace(/^\[/, '').replace(/\]$/, '').split(','));
     } else {
       for (let j = i + 1; j < lines.length; j++) {
-        const item = /^[ \t]*-[ \t]*(.*)$/.exec(lines[j]!);
-        if (!item) break;
-        items.push(item[1]!);
+        const item = frontmatterListItem(lines[j]!);
+        if (item === undefined) break;
+        items.push(item);
       }
     }
     const values = items.map((s) => s.trim().replace(/^(['"])(.*)\1$/, '$2').trim()).filter((s) => s !== '').sort();

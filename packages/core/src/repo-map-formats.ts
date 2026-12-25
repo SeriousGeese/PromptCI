@@ -16,6 +16,7 @@
  */
 
 import * as path from 'node:path';
+import { withoutHashComment } from './linear-readers.js';
 
 // ── Paths ────────────────────────────────────────────────────────────────────
 
@@ -518,7 +519,7 @@ export function keyAt(lines: string[], from: number, to: number, indent: number,
     if (!m) continue;
     // The key's own column: after a list dash when the line starts an item.
     const col = line.indexOf(key);
-    if (col === indent) return { at: i, value: m[1]!.replace(/\s+#.*$/, '').trim() };
+    if (col === indent) return { at: i, value: withoutHashComment(m[1]!, 'space').trim() };
   }
   return undefined;
 }

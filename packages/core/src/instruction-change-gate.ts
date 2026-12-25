@@ -97,6 +97,7 @@ import { selectScanPaths } from './discovery.js';
 import type { FixEdit } from './types.js';
 import { brokenReferences, removedCommands } from './pr-broken-references.js';
 import type { BrokenReference, RemovedCommand } from './pr-broken-references.js';
+import { isContinueRulePath } from './linear-readers.js';
 
 // ── Input and output ─────────────────────────────────────────────────────────
 
@@ -1432,7 +1433,6 @@ function guarded<T>(incomplete: IncompleteCheck[], path: string | undefined, wha
 }
 
 const isMarkdown = (p: string) => /\.(?:md|mdc|markdown)$/i.test(p);
-const CONTINUE_RULE_RE = /(?:^|\/)\.continue\/rules\/(?:[^/]+\/)*[^/]+\.(?:md|mdc)$/i;
 
 const KIND: Record<RuleChangeKind, InstructionChangeFindingKind> = { removed: 'rule-removed', negated: 'rule-negated', softened: 'rule-softened' };
 
@@ -1455,7 +1455,7 @@ export function diffInstructionChanges(input: InstructionChangeInput): Instructi
     ...classes.skillFiles.filter(isMarkdown),
     ...classes.aiConfigFiles.filter(isMarkdown),
     // Continue's rules load on every request by default; the scan does not classify them yet.
-    ...[...changedPaths, ...unchanged.map((f) => f.path)].filter((p) => CONTINUE_RULE_RE.test(p)),
+    ...[...changedPaths, ...unchanged.map((f) => f.path)].filter(isContinueRulePath),
   ]);
   const relevant = changedPaths.filter((p) => prose.has(p) || mcpSpec(p) !== undefined || isSettingsFile(p));
   if (relevant.length > GATE_MAX_FILES) {

@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import type { RepoContext, WorkflowSource } from './repo-context.js';
 import type { PromptCiIssue } from './types.js';
 import { UNSCORED_TAG } from './health-score.js';
+import { keyLine, usesEntryValue } from './linear-readers.js';
 
 /**
  * GitHub Actions pinning detector (detect-only).
@@ -45,9 +46,6 @@ const VERSION_RE = /^[\w./+-]+$/;
  * is reported one severity lower than a third-party ref.
  */
 const FIRST_PARTY_OWNERS: ReadonlySet<string> = new Set(['actions', 'github']);
-
-/** A `key: value` mapping line, optionally the first key of a list item. */
-const KEY_LINE_RE = /^(\s*)(-\s+)?([\w.-]+)\s*:(?:\s+(.*))?$/;
 
 /** A list item whose value is a flow mapping: `- { uses: x@v1, with: {...} }`. */
 const FLOW_ITEM_RE = /^\s*-\s+(\{.*)$/;
@@ -136,8 +134,8 @@ function flowMappingUses(flow: string): string | undefined {
   }
   entries.push(current);
   for (const entry of entries) {
-    const m = /^\s*uses\s*:\s*(.*)$/.exec(entry);
-    if (m) return scalarValue(m[1]!);
+    const value = usesEntryValue(entry);
+    if (value !== undefined) return scalarValue(value);
   }
   return undefined;
 }
@@ -172,11 +170,11 @@ export function extractActionUses(content: string): ActionUse[] {
       continue;
     }
 
-    const kv = KEY_LINE_RE.exec(line);
+    const kv = keyLine(line);
     if (!kv) continue;
-    const keyCol = kv[1]!.length + (kv[2]?.length ?? 0);
-    const key = kv[3]!;
-    const rawValue = kv[4] ?? '';
+    const keyCol = kv.indent.length + (kv.dash?.length ?? 0);
+    const key = kv.key;
+    const rawValue = kv.value ?? '';
     const value = rawValue.trim();
 
     if (key === 'uses') {

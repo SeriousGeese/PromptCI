@@ -59,6 +59,14 @@ into the GitHub release notes when you publish, then move them under that versio
   - `@promptci/core`: `OptimizeResult` gains `sections` and `sizes`, `OptimizeOptions` gains
     `minMovedCharacters`, and `OptimizedSection`, `OptimizedLine` and `OptimizedFileSize` are new
     supported types. `changes` now lists new files in the order of their sections.
+- **Fixed: more lines built against a pattern are read in one pass.** A scan runs on any
+  repository, so an instruction file or a workflow can hold a line made to slow a pattern down.
+  Forty-one places in `@promptci/core` used a pattern that took time growing with the square of
+  such a line: about 5 seconds for a 120 KB line, where one pass takes a few milliseconds. They
+  read YAML and frontmatter keys, `#` comments, `cd` commands, code spans, tree drawings,
+  "run pnpm test" in prose, the `reason:` of a `promptci-ignore`, and the ends of paths. Each is
+  now a reader in `packages/core/src/linear-readers.ts` that walks the line once. No finding
+  changes: every reader gives what its pattern gave, checked on 10.5 million generated lines.
 
 ## 0.5.9
 

@@ -19,6 +19,7 @@ import {
   NESTED_MEMORY_PATTERNS,
   NESTED_MEMORY_IGNORE_GLOBS,
 } from './discovery.js';
+import { withoutEdgeDashes } from './linear-readers.js';
 
 // 'worktrees'/'.worktrees' covers git worktree checkouts nested anywhere in the
 // tree (e.g. Claude Code's .claude/worktrees/<name>/, or a top-level worktrees/
@@ -143,11 +144,12 @@ export function deriveFileType(relPath: string): FileType {
 }
 
 function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^\w\s-]/g, '')
-    .replace(/[\s_]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+  return withoutEdgeDashes(
+    text
+      .toLowerCase()
+      .replace(/[^\w\s-]/g, '')
+      .replace(/[\s_]+/g, '-'),
+  );
 }
 
 // `content.split('\n')` produces a phantom trailing empty element whenever the

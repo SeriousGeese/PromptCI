@@ -29,6 +29,7 @@
  */
 
 import { scanFencedLines } from './markdown-fences.js';
+import { withoutTrailing } from './linear-readers.js';
 import { isRule, sentenceRoles, type RoledSentence } from './sentence-roles.js';
 
 export type DirectiveKind = 'must' | 'must_not' | 'should' | 'should_not' | 'command' | 'sequence';
@@ -249,16 +250,6 @@ function kindOfRule(s: RoledSentence, heading: string | null): DirectiveKind | n
 }
 
 // ── Text ─────────────────────────────────────────────────────────────────────
-
-/**
- * `text` without the run of `marks` at its end. A loop and not `/[…]+$/`: that pattern tries every
- * run of marks in the text, not only the last, and each one again from every character of it.
- */
-function withoutTrailing(text: string, marks: string): string {
-  let end = text.length;
-  while (end > 0 && marks.includes(text[end - 1]!)) end--;
-  return end === text.length ? text : text.slice(0, end);
-}
 
 /** Lower case, without Markdown marks or sentence punctuation; flags and paths keep their shape. */
 function normalize(text: string): string {

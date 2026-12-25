@@ -34,6 +34,8 @@
  * see {@link isMechanicalRename}.
  */
 
+import { withoutTrailing } from './linear-readers.js';
+
 /** Maximum edit distance between a name and the candidate that may replace it. */
 export const CLOSE_MATCH_MAX_DISTANCE = 2;
 
@@ -151,7 +153,7 @@ export function isMechanicalRename(missing: string, candidate: string): boolean 
   if (a.length === 0 || b.length === 0) return false;
 
   // 3. A trailing-digit variant is a choice, not a typo.
-  const stem = (word: string): string => word.replace(/\d+$/, '');
+  const stem = (word: string): string => withoutTrailing(word, '0123456789');
   if (stem(a) === stem(b)) return false;
 
   // 4. A slip of the fingers on the same word, never a different word.

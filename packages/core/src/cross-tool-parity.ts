@@ -60,6 +60,7 @@ import { agentsOverridePairs, ruleActivation } from './rule-activation.js';
 import { importingToolFor } from './mirror-import.js';
 import { inlineImports } from './reference-docs.js';
 import * as path from 'node:path';
+import { codeSpans, hasCodeSpanWithSpace, withoutTrailing } from './linear-readers.js';
 
 /**
  * #270: a CLAUDE.md or GEMINI.md that does not already import AGENTS.md never
@@ -214,7 +215,7 @@ function commandSegments(line: ScannedLine): Segment[] {
     const lead = /^\s*(?:[$>]\s+)?/.exec(line.text)![0].length;
     return [{ text: line.text.slice(lead), at: lead }];
   }
-  return [...line.text.matchAll(/(`+)([^`]+)\1/g)].map((m) => ({ text: m[2]!, at: m.index + m[1]!.length }));
+  return codeSpans(line.text).map((span) => ({ text: span.text, at: span.index + span.ticks }));
 }
 
 /**
@@ -327,7 +328,7 @@ const DONE_BY_COMMAND_RE = /\b(?:run|runs|via|using|generate[sd]?|regenerat\w*|b
 function pathTokens(text: string): string[] {
   const out: string[] = [];
   for (const m of text.matchAll(/`([^`\s]+)`/g)) {
-    const token = m[1]!.replace(/^\.\//, '').replace(/\/(?:\*\*?(?:\/\*)?)$/, '/').replace(/\/+$/, '');
+    const token = withoutTrailing(m[1]!.replace(/^\.\//, '').replace(/\/(?:\*\*?(?:\/\*)?)$/, '/'), '/');
     if (token === '' || token.includes('*') || token.includes('{') || /^[a-z]+:/i.test(token) || token.startsWith('/') || token.startsWith('~')) continue;
     if (!token.includes('/') && !/\.\w{1,6}$/.test(token)) continue;
     if (/\s|[<>$|]/.test(token)) continue;
@@ -343,7 +344,7 @@ function collectPaths(lines: ScannedLine[], facts: FileFacts): void {
     if (tokens.length === 0) continue;
     const place = { line: line.n, text: snippet(line.text.trim(), 100) };
     const withoutPaths = line.text.replace(/`[^`\s]*`/g, ' ');
-    const hasCommandSpan = /`[^`]*\s[^`]*`/.test(line.text);
+    const hasCommandSpan = hasCodeSpanWithSpace(line.text);
     if (FORBID_EDIT_RE.test(line.text) && !SCOPED_PROHIBITION_RE.test(line.text)) {
       for (const t of tokens) if (!facts.pathsForbidden.has(t)) facts.pathsForbidden.set(t, place);
     } else if (EDIT_VERB_RE.test(line.text) && !ANY_NEGATION_RE.test(withoutPaths) && !DONE_BY_COMMAND_RE.test(withoutPaths) && !hasCommandSpan) {
