@@ -31,6 +31,11 @@ function lastLineBreak(text: string): number {
 /**
  * A question asked of offsets that only move forward: `first(from)` is the first offset at or after
  * `from` that `holds`, or `length`. Each part of the text is looked at once over all the questions.
+ *
+ * Correct only while each call asks about an offset no earlier than the call before it. The answer
+ * to the last question is kept and nothing before it is looked at again, so a call with an earlier
+ * `from` gets that kept answer back, and can miss an offset that holds between the two. A caller
+ * that needs to go back makes a new one.
  */
 function forwardFirst(length: number, holds: (at: number) => boolean): (from: number) => number {
   let found = -1;
