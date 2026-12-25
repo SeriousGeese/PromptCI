@@ -12,6 +12,8 @@ import type { FileChange } from '@promptci/core';
 let faultyRecipe: ((repoRoot: string) => Promise<FileChange[]>) | undefined;
 /** When set, the check stops after this many comparisons: the stand-in for a repository too large to compare whole. */
 let comparisonLimit: number | undefined;
+/** When set, `context optimize` proposes these changes: the stand-in for a split that moves a rule. */
+let faultyOptimize: ((repoRoot: string) => FileChange[]) | undefined;
 
 vi.mock('@promptci/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@promptci/core')>();
@@ -19,6 +21,10 @@ vi.mock('@promptci/core', async (importOriginal) => {
     ...actual,
     applyFixRecipe: (...args: Parameters<typeof actual.applyFixRecipe>) =>
       faultyRecipe ? faultyRecipe(args[1]) : actual.applyFixRecipe(...args),
+    optimizeContext: async (...args: Parameters<typeof actual.optimizeContext>) => {
+      const result = await actual.optimizeContext(...args);
+      return faultyOptimize ? { ...result, changes: faultyOptimize(args[1]!.repoRoot!) } : result;
+    },
     checkDirectivesKept: (input: Parameters<typeof actual.checkDirectivesKept>[0], changes: Parameters<typeof actual.checkDirectivesKept>[1]) =>
       actual.checkDirectivesKept(input, changes, comparisonLimit === undefined ? {} : { maxComparisons: comparisonLimit }),
   };
@@ -40,6 +46,7 @@ beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'promptci-guard-test-'));
   faultyRecipe = undefined;
   comparisonLimit = undefined;
+  faultyOptimize = undefined;
   logs = [];
   errors = [];
   stdout = '';
@@ -212,15 +219,30 @@ describe('promptci fix: recipes that correct a directive are applied', () => {
 
 describe('promptci context optimize', () => {
   const background = Array.from({ length: 60 }, (_, i) => `Background line ${i}: the deploy pipeline has a long history that explains this step.`).join('\n');
-  // The section names its checklist by a path relative to services/api/. Moved to Docs/, the
-  // same words name a file that is not there, so the checklist's rules are no longer reachable.
-  const NESTED =
-    `# API service\n\n## Rules\n\n- Keep handlers small.\n\n## Deploy\n\nThe release checklist is in [release-checklist.md](release-checklist.md).\n\n${background}\n`;
+  // The section names its checklist in plain words, by a path relative to services/api/. Moved to
+  // Docs/, the same words name a file that is not there, so the checklist's rules are no longer
+  // reachable. (#622: a Markdown link is rewritten for its new folder; a path in prose is not.)
+  const NESTED = `# API service\n\n## Rules\n\n- Keep handlers small.\n\n## Deploy\n\nThe release checklist is in release-checklist.md.\n\n${background}\n`;
   const CHECKLIST = '# Release checklist\n\n- You must run `pnpm verify` before you deploy.\n- Never deploy on a Friday.\n';
 
-  // One rule is written on a line that changes with every branch: it moves with that line.
+  // One rule is written on a line that changes with every branch. #622: `context optimize` keeps
+  // such a rule in place, so a split that moves it is stood in for here. The check is what is
+  // tested: it has to warn whenever a rule leaves the always-loaded file, whatever moved it.
   const MOVING =
     '# Rules\n\n## Current Tasks\n\n- Never push this branch without a review (Current Branch: feat/caching).\n- Always rebase before you open the pull request.\n';
+  const movesTheRule = (repoRoot: string): FileChange[] => [
+    {
+      filePath: path.join(repoRoot, 'AGENTS.md'),
+      originalContent: MOVING,
+      newContent:
+        '# Rules\n\n## Current Tasks\n\n- Always rebase before you open the pull request.\n\nBackground for "Current Tasks": [Docs/current-tasks.md](Docs/current-tasks.md). Read it when your task touches this area. It also holds rules that are not repeated here.\n',
+    },
+    {
+      filePath: path.join(repoRoot, 'Docs', 'current-tasks.md'),
+      originalContent: '',
+      newContent: '# Current Tasks\n\n- Never push this branch without a review (Current Branch: feat/caching).\n',
+    },
+  ];
 
   beforeEach(async () => {
     await write('AGENTS.md', RULES);
@@ -244,6 +266,7 @@ describe('promptci context optimize', () => {
 
   it('--write refuses when the comparison could not be completed', async () => {
     await write('AGENTS.md', MOVING);
+    faultyOptimize = movesTheRule;
     comparisonLimit = 0;
 
     await expect(runContextOptimize({ scanPath: tmpDir, write: true })).rejects.toThrow('process.exit(1)');
@@ -257,6 +280,7 @@ describe('promptci context optimize', () => {
 
   it('--write warns about a rule that moves out of the always-loaded file, and still writes', async () => {
     await write('AGENTS.md', MOVING);
+    faultyOptimize = movesTheRule;
 
     await runContextOptimize({ scanPath: tmpDir, write: true });
 
@@ -273,8 +297,21 @@ describe('promptci context optimize', () => {
     expect(out).not.toContain('would lose');
   });
 
+  // #622: the split itself keeps the rule, volatile line and all, so there is nothing to warn about.
+  it('--write leaves a rule on a volatile line in the always-loaded file', async () => {
+    await write('AGENTS.md', MOVING);
+
+    await runContextOptimize({ scanPath: tmpDir, write: true });
+
+    expect(await read('AGENTS.md')).toBe(MOVING);
+    await expect(fs.access(path.join(tmpDir, 'Docs'))).rejects.toThrow();
+    expect(stdout).toContain('No cache optimization changes needed.');
+    expect(errors).toEqual([]);
+  });
+
   it('the preview names the rule that would move, and does not say --write would refuse', async () => {
     await write('AGENTS.md', MOVING);
+    faultyOptimize = movesTheRule;
 
     await runContextOptimize({ scanPath: tmpDir });
 
@@ -297,7 +334,7 @@ describe('promptci context optimize', () => {
   });
 
   it('--write still moves a section whose directives stay reachable through the pointer', async () => {
-    await write('services/api/AGENTS.md', NESTED.replace('(release-checklist.md)', '(/services/api/release-checklist.md)'));
+    await write('services/api/AGENTS.md', NESTED.replace('in release-checklist.md.', 'in [the checklist](/services/api/release-checklist.md).'));
     await write('services/api/release-checklist.md', CHECKLIST);
 
     await runContextOptimize({ scanPath: tmpDir, write: true });
@@ -305,6 +342,18 @@ describe('promptci context optimize', () => {
     expect(await read('services/api/AGENTS.md')).toContain('[Docs/deploy.md](../../Docs/deploy.md). Read it when your task touches this area.');
     expect(await read('Docs/deploy.md')).toContain('(/services/api/release-checklist.md)');
     expect(errors.join('\n')).not.toContain('would lose');
+  });
+
+  // #622: before, this link broke when its section moved, and --write refused the result.
+  it('--write moves a section with a relative link, rewritten for the new folder, and loses nothing', async () => {
+    await write('services/api/AGENTS.md', NESTED.replace('in release-checklist.md.', 'in [the checklist](./release-checklist.md).'));
+    await write('services/api/release-checklist.md', CHECKLIST);
+
+    await runContextOptimize({ scanPath: tmpDir, write: true });
+
+    expect(await read('Docs/deploy.md')).toContain('The release checklist is in [the checklist](../services/api/release-checklist.md).');
+    expect(errors.join('\n')).not.toContain('would lose');
+    expect(stdout).toContain('Applied change to');
   });
 });
 

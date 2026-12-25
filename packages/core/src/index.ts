@@ -118,6 +118,7 @@ export type {
   OptimizedSection,
   OptimizedLine,
   OptimizedFileSize,
+  KeepUnit,
 } from './context-optimizer.js';
 export {
   TARGET_MODELS,

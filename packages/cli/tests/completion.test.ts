@@ -126,6 +126,7 @@ describe('completion scripts cover the real command tree', () => {
       { path: 'promptci scan', flag: '--fail-on-new', values: severities },
       { path: 'promptci review-diff', flag: '--fail-on', values: severities },
       { path: 'promptci diff', flag: '--fail-on', values: ['lost', 'weakened', 'moved', 'reworded'] },
+      { path: 'promptci context optimize', flag: '--keep', values: ['blocks', 'sentences'] },
     ]);
   });
 

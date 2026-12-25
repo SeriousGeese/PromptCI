@@ -7,7 +7,8 @@ import { runInitPreCommit } from './commands/pre-commit.js';
 import { runFix } from './commands/fix.js';
 import { runReviewDiff } from './commands/review-diff.js';
 import { runDiff } from './commands/diff.js';
-import { runContextAnalyze, runContextOptimize } from './commands/context.js';
+import { runContextAnalyze, runContextOptimize, KEEP_VALUES } from './commands/context.js';
+import type { KeepUnit } from '@promptci/core';
 import { runDoctor } from './commands/doctor.js';
 import { runDoctorChecks } from './commands/doctor-checks.js';
 import { runBadge } from './commands/badge.js';
@@ -336,8 +337,17 @@ contextCommand
   .option('--path <dir>', 'target directory to optimize (default: current directory)')
   .option('--write', 'apply the changes to disk (without this, only a diff is printed)')
   .option('--dry-run', 'print the diff without modifying files (the default)')
-  .action(async (opts: { path?: string; dryRun?: boolean; write?: boolean }) => {
-    await runContextOptimize({ scanPath: opts.path, dryRun: opts.dryRun, write: opts.write });
+  .addOption(
+    new Option(
+      '--keep <unit>',
+      'what stays of a paragraph that holds a rule: "blocks" keeps the paragraph whole, ' +
+        '"sentences" keeps only the sentences that are rules',
+    )
+      .choices(KEEP_VALUES)
+      .default('blocks'),
+  )
+  .action(async (opts: { path?: string; dryRun?: boolean; write?: boolean; keep?: KeepUnit }) => {
+    await runContextOptimize({ scanPath: opts.path, dryRun: opts.dryRun, write: opts.write, keep: opts.keep });
   });
 
 registerCompletionCommand(program);

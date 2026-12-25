@@ -251,7 +251,23 @@ describe('runContextOptimize', () => {
       expect(stdoutOutput).not.toContain('Always-loaded size:');
     });
 
-    it('says when a rule moves with volatile text', async () => {
+    it('says when a table row that reads as a rule moves', async () => {
+      await fs.writeFile(
+        path.join(tmpDir, 'AGENTS.md'),
+        `# Rules\n\n## Jobs\n\nAlways rebase first.\n\n| Job | Note |\n| --- | --- |\n| a | You must not run this in CI. |\n| b | ${'x'.repeat(2100)} |\n`,
+        'utf-8',
+      );
+      const { runContextOptimize } = await import('../src/commands/context.js');
+      await runContextOptimize({ scanPath: tmpDir });
+
+      expect(stdoutOutput).toContain(
+        '- AGENTS.md "Jobs" (lines 3-10): 1 line stays (1 directive), 4 lines move to Docs/jobs.md. 1 table row that reads as a rule moves too; the pointer says so.',
+      );
+      expect(stdoutOutput).toContain('    stay  5 | Always rebase first.  [must]');
+      expect(stdoutOutput).toContain('    move  9 | | a | You must not run this in CI. |');
+    });
+
+    it('says why a volatile section is left in place when a rule holds its volatile text', async () => {
       await fs.writeFile(
         path.join(tmpDir, 'AGENTS.md'),
         '# Rules\n\n## Tasks\n\n- Never push this branch without a review (Current Branch: main).\n- Always rebase first.\n',
@@ -261,15 +277,63 @@ describe('runContextOptimize', () => {
       await runContextOptimize({ scanPath: tmpDir });
 
       expect(stdoutOutput).toContain(
-        '- AGENTS.md "Tasks" (lines 3-6): 1 line stays (1 directive), 1 line moves to Docs/tasks.md. 1 rule moves too, with volatile text or in a table row; the pointer says so.',
+        '- AGENTS.md "Tasks" (lines 3-6): left in place. Its volatile text is part of a rule, or the line a rule is nested under.',
       );
-      expect(stdoutOutput).toContain('    move 5 | - Never push this branch without a review (Current Branch: main).  [must_not]');
-      expect(stdoutOutput).toContain('    stay 6 | - Always rebase first.  [must]');
+      expect(stdoutOutput).toContain('No cache optimization changes needed.');
+    });
+
+    it('with --keep sentences, lists each part of a line that is cut and keeps only the rule', async () => {
+      const content = `# Rules\n\n## Big\n\nIt is slow. Never do it twice.\n\n${'x'.repeat(2100)}\n`;
+      await fs.writeFile(path.join(tmpDir, 'AGENTS.md'), content, 'utf-8');
+      const { runContextOptimize } = await import('../src/commands/context.js');
+
+      await runContextOptimize({ scanPath: tmpDir, keep: 'sentences' });
+      expect(stdoutOutput).toContain('- AGENTS.md "Big" (lines 3-7): 1 line stays (1 directive), 2 lines move to Docs/big.md.');
+      expect(stdoutOutput).toContain('    move 5 | It is slow.');
+      expect(stdoutOutput).toContain('    stay 5 | Never do it twice.  [must_not]');
+
+      // The default keeps the paragraph whole.
+      stdoutOutput = '';
+      await runContextOptimize({ scanPath: tmpDir });
+      expect(stdoutOutput).toContain('    stay 5 | It is slow. Never do it twice.  [must_not]');
+
+      stdoutOutput = '';
+      await runContextOptimize({ scanPath: tmpDir, keep: 'sentences', write: true });
+      const rewritten = await fs.readFile(path.join(tmpDir, 'AGENTS.md'), 'utf-8');
+      expect(rewritten).toContain('## Big\n\nNever do it twice.\n\nBackground for "Big": ');
+      expect(await fs.readFile(path.join(tmpDir, 'Docs', 'big.md'), 'utf-8')).toBe(`# Big\n\nIt is slow.\n\n${'x'.repeat(2100)}\n`);
+    });
+
+    // Review of #630: this wrote Docs/git-2.md and a second pointer under the heading.
+    it('with --keep sentences after a run with whole blocks, adds to the document the section points to', async () => {
+      const background = [0, 1, 2].map((n) => `Background paragraph ${n}: ${'the history is long and full of merges. '.repeat(5).trim()}`);
+      const rules = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(
+        (n) => `Never push branch${n} to main. The history of branch${n} is long and complicated because many people touched it over the years, and nobody ever wrote down why the layout of it ended up the way it is now.`,
+      );
+      await fs.writeFile(path.join(tmpDir, 'AGENTS.md'), ['# Project', '', '## Git', '', ...[...background, ...rules].flatMap((p) => [p, ''])].join('\n'), 'utf-8');
+      const { runContextOptimize } = await import('../src/commands/context.js');
+
+      await runContextOptimize({ scanPath: tmpDir, write: true });
+      expect(await fs.readdir(path.join(tmpDir, 'Docs'))).toEqual(['git.md']);
+
+      stdoutOutput = '';
+      await runContextOptimize({ scanPath: tmpDir, keep: 'sentences', write: true });
+      expect(stdoutOutput).toContain('10 lines move to Docs/git.md.');
+      expect(stdoutOutput).toContain('Optimization complete.');
+      expect(await fs.readdir(path.join(tmpDir, 'Docs'))).toEqual(['git.md']);
+      const rewritten = await fs.readFile(path.join(tmpDir, 'AGENTS.md'), 'utf-8');
+      expect(rewritten.match(/^Background for "Git": /gm)).toHaveLength(1);
+      expect(rewritten).toContain('Never push branch0 to main.\n\nNever push branch1 to main.\n');
+      const doc = await fs.readFile(path.join(tmpDir, 'Docs', 'git.md'), 'utf-8');
+      expect(doc.startsWith('# Git\n\nBackground paragraph 0: ')).toBe(true);
+      expect(doc.endsWith('The history of branch9 is long and complicated because many people touched it over the years, and nobody ever wrote down why the layout of it ended up the way it is now.\n')).toBe(true);
+
+      stdoutOutput = '';
+      await runContextOptimize({ scanPath: tmpDir, keep: 'sentences', write: true });
+      expect(stdoutOutput).toContain('No cache optimization changes needed.');
     });
   });
 
-  // A declined confirmation must leave every file untouched — the whole point of
-  // routing --write through the shared confirm helper.
   it('leaves files untouched when the confirmation is declined', async () => {
     await fs.writeFile(path.join(tmpDir, 'AGENTS.md'), VOLATILE_AGENTS_MD, 'utf-8');
 

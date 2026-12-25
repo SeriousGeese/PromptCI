@@ -1,7 +1,7 @@
 import * as path from 'node:path';
 import type { Readable } from 'node:stream';
 import { analyzeContext, describeTokenEstimator, scanFiles, optimizeContext, checkDirectivesKept } from '@promptci/core';
-import type { ContextAnalysis, OptimizedFileSize, OptimizedSection, PromptCiIssue } from '@promptci/core';
+import type { ContextAnalysis, KeepUnit, OptimizedFileSize, OptimizedSection, PromptCiIssue } from '@promptci/core';
 import { loadConfig } from '../config.js';
 import { requireDirectoryOrExit } from '../lib/directory.js';
 import { applyChangesInteractively, NonInteractiveError, type ApplyUnit } from '../lib/interactive-apply.js';
@@ -91,12 +91,17 @@ export async function runContextAnalyze(options: ContextAnalyzeOptions): Promise
   }
 }
 
+/** The values of `context optimize --keep`. */
+export const KEEP_VALUES: KeepUnit[] = ['blocks', 'sentences'];
+
 export type ContextOptimizeOptions = {
   scanPath?: string;
   /** Accepted for compatibility; previewing is the default. */
   dryRun?: boolean;
   /** Required to actually modify files. */
   write?: boolean;
+  /** `blocks` (the default) keeps a paragraph that holds a rule whole; `sentences` keeps only its rule sentences. */
+  keep?: KeepUnit;
   /**
    * Prompt for confirmation before each write. `--write` is itself the explicit
    * opt-in to apply, so this defaults to false (apply without prompting); tests
@@ -139,7 +144,7 @@ export async function runContextOptimize(options: ContextOptimizeOptions): Promi
     exclude: config.exclude,
   });
 
-  const { changes, sections, sizes } = await optimizeContext(files, { repoRoot: resolvedPath });
+  const { changes, sections, sizes } = await optimizeContext(files, { repoRoot: resolvedPath, keep: options.keep });
 
   // #622: which lines stay in the always-loaded file and which move, before the diffs.
   for (const line of formatOptimizePlan(sections, sizes, resolvedPath)) print(line);
@@ -238,6 +243,11 @@ export function formatOptimizePlan(
     const staying = section.lines.filter((l) => l.fate !== 'move').length;
     const moving = section.lines.filter((l) => l.fate !== 'stay').length;
 
+    if (section.outcome === 'kept' && section.trigger === 'volatile') {
+      // Nothing moves from a volatile section only when every line of it is needed by a rule.
+      out.push(`- ${where}: left in place. Its volatile text is part of a rule, or the line a rule is nested under.`);
+      continue;
+    }
     if (section.outcome === 'kept') {
       out.push(
         `- ${where}: left in place. With its ${count(section.keptDirectives, 'directive')} kept, ` +
@@ -247,12 +257,12 @@ export function formatOptimizePlan(
       continue;
     }
     const target = rel(section.targetPath!);
-    // A rule moves only with a volatile line it shares a paragraph, list item or code fence with,
-    // or in a table row: the classifier reads a table cell as a label.
+    // A directive never moves. A table row that reads as a rule does: the classifier reads a table
+    // cell as a label.
     const withVolatile =
       section.movedDirectives === 0
         ? ''
-        : ` ${count(section.movedDirectives, 'rule')} ${section.movedDirectives === 1 ? 'moves' : 'move'} too, with volatile text or in a table row; the pointer says so.`;
+        : ` ${count(section.movedDirectives, 'table row')} that ${section.movedDirectives === 1 ? 'reads' : 'read'} as a rule ${section.movedDirectives === 1 ? 'moves' : 'move'} too; the pointer says so.`;
     if (section.outcome === 'moved' && section.movedDirectives === 0) {
       out.push(`- ${where}: no directives found, all ${count(moving, 'line')} move to ${target}.`);
       continue;

@@ -66,9 +66,10 @@ into the GitHub release notes when you publish, then move them under that versio
   (#623).** Both compare the repository before and after their own changes. `fix` skips the fix and
   exits 1; `context optimize --write` writes nothing; both name the directives. They also refuse
   when the comparison could not be completed. `context optimize --write` warns, and still writes,
-  when a rule only moves out of the always-loaded file. One case the refusal catches today: `context optimize` moves a section of a subdirectory's instruction file whose
-  link to a neighbouring document is relative, so the link breaks and that document's rules can no
-  longer be reached.
+  when a rule only moves out of the always-loaded file. One case the refusal catches today:
+  `context optimize` moves a section of a subdirectory's instruction file that names a
+  neighbouring document in plain words, by a relative path, so the path no longer leads there and
+  that document's rules can no longer be reached.
 - **Fewer wrong directives.** A status record ("Active Task: fix the login bug", or a paragraph of
   "Label: value" lines) and a report of nothing ("No findings.", "No tests yet.") are no longer read
   as rules, so `context optimize` no longer keeps them in place. "No tests should be skipped" is
@@ -94,17 +95,37 @@ into the GitHub release notes when you publish, then move them under that versio
     above fails or you need an option that is not shown here.`
   - A large section is left alone when fewer than 500 characters would move once its directives
     stay. Files that are mostly rules therefore shrink less than before, or not at all.
-  - A paragraph, list item or code fence with a volatile line still moves whole, with what is
-    nested under it. When a rule moves with it, or in a table row, the pointer and the preview say
-    so.
+  - A rule stays even when it holds a volatile line (a branch name, a date). A paragraph, list
+    item or code fence with a volatile line moves whole only when no directive starts in it, and a
+    volatile list item stays when a rule is nested under it.
+  - When a table row that reads as a rule moves with its table, the pointer and the preview say so.
+  - New option `--keep sentences`: keep only the sentences that are directives and move the other
+    sentences of their paragraph or list item. A sentence is never cut, and a paragraph stays
+    whole when a cut would split emphasis, a code span, a link or a quotation. A bold label that
+    opens the paragraph or item (`**Money:**`) is written on both sides. A sentence that limits
+    or extends the rule before it stays with that rule ("Unless the branch is yours.", "This also
+    applies to tax rates."): it is known by its first word or by "the only exception", so some
+    background that opens with "It" or "This" stays too. The default, `--keep blocks`, keeps the
+    whole paragraph. The size limit applies in both modes, so choose the mode for the first run.
+  - A wrapped line that starts with a number ("2019. It was slow back then.") is text of its
+    paragraph, as Markdown reads it, and not a list item: the paragraph is no longer cut there.
+  - When a later run moves more of a section that already has this command's pointer, the text
+    is added to the document that pointer names. The section keeps one pointer and one document.
+  - **Fixed: relative links in moved text.** A relative link or image was copied as written, so
+    in `Docs/` it named a different file, for root and subfolder instruction files alike. Links,
+    images, reference definitions and the `href` and `src` of an HTML tag are now rewritten for
+    the new folder, and a link to a heading of the instruction file points back at it. A link
+    whose text is wrapped over lines is rewritten too. Code spans, code fences, indented code
+    blocks and placeholders such as `<name>.md` are left as written.
   - The preview lists each line of a split section as `stay`, `move` or `both`, and each rewritten
     file's size before and after.
   - Fixed: a line that starts like a date line or like pasted scan output ("date", "Files
     scanned:") and goes on with a very long run of white space took time that grew with the square
     of its length. Both patterns now read such a line once.
   - `@promptci/core`: `OptimizeResult` gains `sections` and `sizes`, `OptimizeOptions` gains
-    `minMovedCharacters`, and `OptimizedSection`, `OptimizedLine` and `OptimizedFileSize` are new
-    supported types. `changes` now lists new files in the order of their sections.
+    `minMovedCharacters` and `keep`, and `OptimizedSection`, `OptimizedLine`, `OptimizedFileSize`
+    and `KeepUnit` are new supported types. `changes` now lists new files in the order of their
+    sections.
 - **Fixed: more lines built against a pattern are read in one pass.** A scan runs on any
   repository, so an instruction file or a workflow can hold a line made to slow a pattern down.
   Forty-one places in `@promptci/core` used a pattern that took time growing with the square of
