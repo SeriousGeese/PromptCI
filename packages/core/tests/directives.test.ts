@@ -355,6 +355,73 @@ describe('examples/fixture-directives', () => {
   });
 });
 
+describe('a wrapped line that starts with a number', () => {
+  const read = (md: string): string[] => extractDirectives('AGENTS.md', md).map((d) => `${d.line} ${d.kind}: ${d.text}`);
+
+  it('does not cut the rule of a list item', () => {
+    expect(read('- Always use the build script. Never run the one from\n  2019. It was slow back then.\n')).toEqual([
+      '1 must: Always use the build script.',
+      '1 must_not: Never run the one from 2019.',
+    ]);
+    // Not indented: still the same item.
+    expect(read('- Never run the script from\n2019. Always ask first.\n')).toEqual(['1 must_not: Never run the script from 2019.', '2 must: Always ask first.']);
+    expect(read('1. Always run the linter.\n2. Never skip the tests written in\n   2019. They still matter.\n3. Always push.\n')).toEqual([
+      '1 must: Always run the linter.',
+      '2 must_not: Never skip the tests written in 2019.',
+      '4 must: Always push.',
+    ]);
+  });
+
+  it('does not cut the rule of a paragraph', () => {
+    expect(read('The build script is old. Never run it on a branch cut before\n2019. Always check the date first.\n')).toEqual([
+      '1 must_not: Never run it on a branch cut before 2019.',
+      '2 must: Always check the date first.',
+    ]);
+  });
+
+  it('is not a listed command under a command-like heading', () => {
+    expect(read('## Commands\n\nThe old runner was removed in\n2019. `pnpm test:legacy` went with it.\n')).toEqual([]);
+    expect(read('## Commands\n\n- The old runner was removed in\n  2019. `pnpm test:legacy` went with it.\n- `pnpm test`\n')).toEqual(['5 command: `pnpm test`']);
+  });
+
+  it('still reads a numbered list of rules or commands, whatever number it starts at', () => {
+    expect(read('1. Always run the linter.\n2. Never skip the tests.\n')).toEqual(['1 must: Always run the linter.', '2 must_not: Never skip the tests.']);
+    // At the start of the document, and after a blank line.
+    expect(read('3. Always run the linter.\n4. Never skip the tests.\n')).toEqual(['1 must: Always run the linter.', '2 must_not: Never skip the tests.']);
+    expect(read('The later steps:\n\n5. Always run the linter.\n6. Never skip the tests.\n')).toEqual(['3 must: Always run the linter.', '4 must_not: Never skip the tests.']);
+    expect(read('## Commands\n\n1. `pnpm build`\n2. `pnpm test`\n')).toEqual(['3 command: `pnpm build`', '4 command: `pnpm test`']);
+    expect(read('## Commands\n\n4. `pnpm build`\n5. `pnpm test`\n')).toEqual(['3 command: `pnpm build`', '4 command: `pnpm test`']);
+    expect(read('## Commands\n4. `pnpm build`\n5. `pnpm test`\n')).toEqual(['2 command: `pnpm build`', '3 command: `pnpm test`']);
+  });
+});
+
+describe('examples/fixture-directive-wrapped-number', () => {
+  const read = (name: string): string[] =>
+    extractDirectives('AGENTS.md', fs.readFileSync(path.join(EXAMPLES, name, 'AGENTS.md'), 'utf8')).map((d) => `${d.kind}: ${d.text}`);
+  const expected = [
+    'must: Always build with `scripts/build.sh`.',
+    'must_not: Never run the Makefile that was retired in 2019.',
+    'must_not: Never change a fare table unless its season ended before 2024.',
+    'must: Always ask the pricing team first.',
+    'must: Always run the linter first.',
+    'must_not: Never skip the booking tests that were written in 2019.',
+    'must: Always push the tag last.',
+    'must: When the build is already green, start at step 4:',
+    'must: Always run the smoke test.',
+    'must_not: Never publish from a laptop.',
+    'command: `pnpm build`',
+    'command: `pnpm test`',
+  ];
+
+  it('reads every rule whole, the two numbered lists as lists, and no command in the wrapped paragraph', () => {
+    expect(read('fixture-directive-wrapped-number')).toEqual(expected);
+  });
+
+  it('reads the same directives when the lines are wrapped elsewhere', () => {
+    expect(read('fixture-directive-wrapped-number-rewrapped')).toEqual(expected);
+  });
+});
+
 describe('examples/fixture-directives-titled', () => {
   const md = fs.readFileSync(path.join(EXAMPLES, 'fixture-directives-titled/AGENTS.md'), 'utf8');
 

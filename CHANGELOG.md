@@ -14,6 +14,16 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Fixed: a list item that wraps onto a line starting with a number is read whole.** In a list
+  item such as `- Never run the Makefile that was retired in` / `2019. It was slow back then.`,
+  the second line was read as a new list item, so the rule ended at "retired in". `promptci diff`
+  then reported the rule as reworded when an edit only moved the line break, and the findings that
+  read sentences saw two half sentences. Under a commands heading, such a line with a command in
+  backticks was also listed as a command. Directly under a line of text, a number now starts a
+  list item only where Markdown reads it as one: a list that starts at 1, or the next step of an
+  open numbered list. After a blank line, under a heading or at the start of the file, a list may
+  still start at any number. `context optimize` has read sections this way since #622; both now
+  use one rule.
 - **Fixed: the directive self-check leaves out a changed file on another Windows drive.** The check
   that `promptci fix` and `promptci context optimize --write` run on their own output compares only
   files inside the scanned directory. A changed file above that directory was already left out. On

@@ -145,10 +145,14 @@ const LISTING_LINE = /^\s*(?:[-*+]\s+|\d{1,9}[.)]\s+|\|)/;
  * The commands that the code spans of a list item or table row name. A program's bare name counts
  * only where it leads the item or cell ("- `make`: build everything"): elsewhere it is a mention of
  * the tool ("needs `docker`").
+ *
+ * `wrapped`: the line carries on the paragraph or list item above it. A number that opens such a
+ * line ("2019. `make legacy` went with it.") is text, not the marker of a list item.
  */
-function listedCommands(line: string): string[] {
+function listedCommands(line: string, wrapped = false): string[] {
   const marker = LISTING_LINE.exec(line);
   if (!marker) return [];
+  if (wrapped && !marker[0].endsWith('|')) return [];
   const out: string[] = [];
   CODE_SPAN.lastIndex = 0;
   for (let m = CODE_SPAN.exec(line); m; m = CODE_SPAN.exec(line)) {
@@ -393,6 +397,14 @@ export function extractDirectives(file: string, markdown: string): Directive[] {
   const underCommandHeading = (path: Above): boolean =>
     path.some((h, i) => (i === path.length - 1 || h.level > 1) && isCommandHeading(h.text));
 
+  // The lines that carry on a paragraph or list item, as the sentence layer reads the file. A list
+  // marker never opens one: the layer starts an item wherever Markdown does (list-marker.ts).
+  const wrappedLines = new Set<number>();
+  for (const block of layer.blocks) {
+    if (block.kind !== 'paragraph' && block.kind !== 'list-item') continue;
+    for (let line = block.startLine + 1; line <= block.endLine; line++) wrappedLines.add(line);
+  }
+
   const found: Array<{ order: number; directive: Directive }> = [];
   const ruleLines = new Set<number>();
   for (const s of sentences) {
@@ -429,7 +441,7 @@ export function extractDirectives(file: string, markdown: string): Directive[] {
       const command = commandOf(text, true);
       commands = command ? [command] : [];
     } else if (fenceLine.kind === 'text' && !ruleLines.has(fenceLine.lineNumber)) {
-      commands = listedCommands(text);
+      commands = listedCommands(text, wrappedLines.has(fenceLine.lineNumber));
     } else {
       continue;
     }

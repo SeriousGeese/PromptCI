@@ -196,6 +196,13 @@ role: directive, conditional, description, example, question, reference, heading
 directives carry polarity, verb, object and scope). Both are memoized per file content and linear
 in the text. Design, grammar and measured precision: [sentence-roles.md](sentence-roles.md).
 
+A line that starts with a number, directly under a line of text, is a list item only where Markdown
+reads it as one: a list that starts at 1, or the next step of an open numbered list
+(`packages/core/src/list-marker.ts`). So a paragraph or list item that wraps onto
+"2019. It was slow back then." is read whole. The sentence layer and the section splitter of
+`context optimize` share that rule, and the directive classifier takes its list items from the
+sentence layer.
+
 ## Directives
 
 `packages/core/src/directives.ts` (#623) lists what an instruction file asks of its reader, for the

@@ -43,6 +43,7 @@
  */
 
 import { scanFencedLines } from './markdown-fences.js';
+import { startsItemUnderText } from './list-marker.js';
 import type { DirectiveKind } from './directives.js';
 
 /** Where one line of a section goes: `both` is context kept on each side (a sub-heading, a table header). */
@@ -302,27 +303,18 @@ function parseBlocks(lines: readonly string[]): Block[] {
     open = [];
   };
 
+  const openItem = (k: number): Block => blocks[open[k]!]!;
+
   /**
-   * True when `line`, which stands directly under a line of text, starts a list item there. A
-   * bullet does, and so does a numbered item that starts at 1. Any other number does only as the
-   * next item of a numbered list that is open at its depth: only an ordered marker that starts at 1
-   * can interrupt a paragraph (CommonMark), so "2019. It was slow." on a wrapped line is text.
+   * True when `line`, which stands directly under a line of text, starts a list item there: see
+   * list-marker.ts. "2019. It was slow." on a wrapped line is text. An item here closes the open
+   * items that are indented as far as it is or further.
    */
   const interruptsText = (line: string): boolean => {
     const item = LIST_ITEM.exec(line);
     if (!item) return false;
-    if (item[2] !== undefined || Number(item[3]) === 1) return true;
-    // The list this line would go on: the outermost open item that is not above it. The open items
-    // get deeper one by one, so that one is found by halving.
-    const indent = indentOf(item[1]!);
-    let low = 0;
-    let high = open.length;
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      if (blocks[open[middle]!]!.indent >= indent) high = middle;
-      else low = middle + 1;
-    }
-    return low < open.length && blocks[open[low]!]!.ordered;
+    const marker = { bullet: item[2] !== undefined, number: Number(item[3]) };
+    return startsItemUnderText(marker, open.length, openItem, indentOf(item[1]!));
   };
 
   /** True when line `at` carries on the paragraph or list item above it. */
