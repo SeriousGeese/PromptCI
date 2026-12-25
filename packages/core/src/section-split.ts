@@ -11,6 +11,9 @@
  * - A paragraph stays whole when a directive starts in it. Half a wrapped sentence is not a rule.
  * - A list item stays with its nested items. An item under a moved parent keeps that parent's line
  *   as context.
+ * - A line that starts with a number is a list item only where Markdown reads it as one. Directly
+ *   under a line of text that is the next step of a numbered list, or a list that starts at 1.
+ *   "2019. It was slow." on a wrapped line is text of its paragraph.
  * - A numbered list stays or moves as one: steps 1 and 3 without step 2 would mislead.
  * - A code fence stays whole when one of its lines is a command directive.
  * - A table row stays on its own, under the table's header.
@@ -24,6 +27,8 @@
  *
  * With `keep: 'sentences'` the unit inside a kept paragraph or list item is the sentence: the
  * sentences that are directives stay, and the other sentences of that paragraph move. A sentence
+ * that limits or extends the rule before it stays with that rule ("Unless the branch is yours.",
+ * "This also applies to tax rates."): without it the rule would read as a wider one. A sentence
  * is never cut, a list item keeps its marker on each side, and a paragraph whose emphasis, code
  * spans, links or quotes would be torn open by the cut is kept whole. A bold label that opens the
  * paragraph or item ("**Money:**") is context, like a parent item: it is written on each side, so
@@ -177,7 +182,8 @@ interface SentenceParts {
 }
 
 const SUB_HEADING_MARK = /^ {0,3}(#{4,6})[ \t]+/;
-const LIST_ITEM = /^(\s*)(?:([-*+])|\d{1,9}[.)])\s+\S/;
+/** A list item: its leading white space, then a bullet (group 2) or a number (group 3). */
+const LIST_ITEM = /^(\s*)(?:([-*+])|(\d{1,9})[.)])\s+\S/;
 const TABLE_LINE = /^\s*\|/;
 const TABLE_DELIMITER_CELL = /^:?-+:?$/;
 const OLD_POINTER = /^For details, see \[[^\]]+\]\([^)]+\)\.$/;
@@ -238,6 +244,18 @@ export function isPointerLine(text: string): boolean {
   return link >= 0 && POINTER_LINK.test(head.slice(link));
 }
 
+/**
+ * The link target of a pointer that `context optimize` wrote, as written in it, or undefined for
+ * any other line. Read from the end, as {@link isPointerLine} reads it.
+ */
+export function pointerTarget(text: string): string | undefined {
+  const line = text.trim();
+  if (!isPointerLine(line)) return undefined;
+  const tail = OLD_POINTER.test(line) ? line.length - 2 : Math.max(...POINTER_TAILS.map((t) => line.lastIndexOf(t)));
+  const open = line.lastIndexOf('](', tail);
+  return open < 0 ? undefined : line.slice(open + 2, tail);
+}
+
 function indentOf(leading: string): number {
   let width = 0;
   for (const ch of leading) width += ch === '\t' ? 4 : 1;
@@ -282,6 +300,37 @@ function parseBlocks(lines: readonly string[]): Block[] {
   const endList = (): void => {
     if (open.length > 0) group++;
     open = [];
+  };
+
+  /**
+   * True when `line`, which stands directly under a line of text, starts a list item there. A
+   * bullet does, and so does a numbered item that starts at 1. Any other number does only as the
+   * next item of a numbered list that is open at its depth: only an ordered marker that starts at 1
+   * can interrupt a paragraph (CommonMark), so "2019. It was slow." on a wrapped line is text.
+   */
+  const interruptsText = (line: string): boolean => {
+    const item = LIST_ITEM.exec(line);
+    if (!item) return false;
+    if (item[2] !== undefined || Number(item[3]) === 1) return true;
+    // The list this line would go on: the outermost open item that is not above it. The open items
+    // get deeper one by one, so that one is found by halving.
+    const indent = indentOf(item[1]!);
+    let low = 0;
+    let high = open.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (blocks[open[middle]!]!.indent >= indent) high = middle;
+      else low = middle + 1;
+    }
+    return low < open.length && blocks[open[low]!]!.ordered;
+  };
+
+  /** True when line `at` carries on the paragraph or list item above it. */
+  const continuesText = (at: number): boolean => {
+    const line = lines[at]!.replace(/\r$/, '');
+    if (isBlank(line)) return false;
+    if (fences[at]?.inFence) return false;
+    return subHeading(line) === undefined && !interruptsText(line) && !TABLE_LINE.test(line);
   };
 
   /**
@@ -353,12 +402,12 @@ function parseBlocks(lines: readonly string[]): Block[] {
       block.parent = open.length > 0 ? open[open.length - 1]! : -1;
       block.group = group;
       block.siblings = `${group}:${block.parent}:${block.ordered ? 'ordered' : 'bullet'}`;
-      // The lines that follow without a blank line, up to the next block, are the item's own text.
-      let end = i;
-      while (end + 1 < lines.length && continuesText(lines, fences, end + 1)) end++;
-      block.end = end;
       open.push(blocks.length);
       blocks.push(block);
+      // The lines that follow without a blank line, up to the next block, are the item's own text.
+      let end = i;
+      while (end + 1 < lines.length && continuesText(end + 1)) end++;
+      block.end = end;
       blank = false;
       i = end + 1;
       continue;
@@ -392,7 +441,7 @@ function parseBlocks(lines: readonly string[]): Block[] {
 
     // Text. Indented under an open list item, it is still that item's.
     let end = i;
-    while (end + 1 < lines.length && continuesText(lines, fences, end + 1)) end++;
+    while (end + 1 < lines.length && continuesText(end + 1)) end++;
     if (!placeUnderItem('paragraph', i, end, lead)) {
       endList();
       const block = newBlock('paragraph', i, blank);
@@ -405,14 +454,6 @@ function parseBlocks(lines: readonly string[]): Block[] {
 
   link(blocks, lines);
   return blocks;
-}
-
-/** True when line `i` carries on the paragraph or list item above it. */
-function continuesText(lines: readonly string[], fences: ReturnType<typeof scanFencedLines>, i: number): boolean {
-  const line = lines[i]!.replace(/\r$/, '');
-  if (isBlank(line)) return false;
-  if (fences[i]?.inFence) return false;
-  return subHeading(line) === undefined && !LIST_ITEM.test(line) && !TABLE_LINE.test(line);
 }
 
 /**
@@ -508,13 +549,19 @@ function decide(blocks: Block[]): void {
 }
 
 const ITEM_PREFIX = /^\s*(?:[-*+]|\d{1,9}[.)])\s+(?:\[[ xX]\]\s+)?/;
-/** Marks that open emphasis, a link, a quote or a code span just before a sentence's first word. */
 /**
  * A bold label that opens a paragraph or list item, with text after it on the same line:
  * "**Money:** ", "__Errors__: ". It names what the sentences after it are about.
  */
 const LABEL = /^(?:\*\*|__)[^*_\n]{2,80}?(?:(?:\*\*|__)[ \t]*[:：]|[:：](?:\*\*|__))[ \t]+(?=\S)/;
 
+/**
+ * What Markdown reads as the start of a block when a line opens with it: a heading, a quotation, a
+ * list item, a table row or a code fence. A sentence that opens with one cannot start a line.
+ */
+const BLOCK_MARK = /^(?:#{1,6}(?:[ \t]|$)|>|[-*+](?:[ \t]|$)|\d{1,9}[.)](?:[ \t]|$)|\||```|~~~)/;
+
+/** Marks that open emphasis, a link, a quote or a code span just before a sentence's first word. */
 const OPENING_MARKS = new Set(['*', '_', '[', '(', '"', "'", '`', '~', '“', '‘', '<']);
 
 /**
@@ -564,11 +611,33 @@ function isBalanced(text: string): boolean {
   return ticks % 2 === 0 && stars % 2 === 0 && marks % 2 === 0 && quotes % 2 === 0 && round === 0 && square === 0 && curly === 0;
 }
 
+/** How a sentence opens when it limits, extends or explains the sentence before it. */
+const SCOPE_OPENER = /^(?:this|that|these|it|however|but|unless|except|otherwise|also|instead|only)(?![\p{L}\p{N}_])/iu;
+/** What such a sentence says, wherever it stands in it. Matched on text with single spaces. */
+const SCOPE_PHRASES = ['the one exception', 'the only exception', 'this also applies'];
+/** The most of a sentence that is read for the above. */
+const MAX_SCOPE_SOURCE = 2000;
+
 /**
- * Splits a kept paragraph or list item by sentence: its directive sentences stay and its other
- * sentences move. Undefined when the block has to stay whole: it holds one sentence or only
+ * True for a sentence that belongs to the rule before it: it opens with "However", "Unless", "This"
+ * and the like, after an optional bold label and emphasis, or it names an exception. Such a
+ * sentence is no directive, and a rule without it is a wider rule than the author wrote.
+ */
+function isScopeSentence(sentence: string): boolean {
+  const text = sentence.slice(0, MAX_SCOPE_SOURCE).replace(/\s+/g, ' ').trim();
+  const lower = text.toLowerCase();
+  if (SCOPE_PHRASES.some((phrase) => lower.includes(phrase))) return true;
+  let at = LABEL.exec(text)?.[0].length ?? 0;
+  while (at < text.length && (OPENING_MARKS.has(text[at]!) || text[at] === ' ')) at++;
+  return SCOPE_OPENER.test(text.slice(at, at + 16));
+}
+
+/**
+ * Splits a kept paragraph or list item by sentence: its directive sentences stay, with the
+ * sentences that limit or extend them, and its other sentences move. Undefined when the block has to stay whole: it holds one sentence or only
  * directives, a sentence runs out of it, it lists a command, it is quoted, the line that
- * introduces a list would move away from it, or a cut would tear emphasis, a link or a quote.
+ * introduces a list would move away from it, a cut would tear emphasis, a link or a quote, or a
+ * part would open a line with a block mark ("# is the count." would become a heading).
  */
 function splitBySentence(
   block: Block,
@@ -584,6 +653,9 @@ function splitBySentence(
     if (/^\s*>/.test(line)) return undefined;
     // A listed command is a line, not a sentence.
     if (input.directiveLines.get(startLine + i) === 'command') return undefined;
+    // A pointer of an earlier run that was joined to other lines: its link and its "Read it when"
+    // are one line, and stay one.
+    if (block.start !== block.end && isPointerLine(line)) return undefined;
     text[i - block.start] = line;
   }
   const first = text[0]!;
@@ -597,7 +669,7 @@ function splitBySentence(
 
   // The sentences, and where each one's part of the text starts: at its first word, or at the
   // marks that open just before it ("**Never" starts at the stars).
-  const cuts: Array<{ index: number; column: number; directive?: DirectiveKind }> = [];
+  const cuts: Array<{ index: number; column: number; directive?: DirectiveKind; stays?: boolean }> = [];
   for (let i = block.start; i <= block.end; i++) {
     for (const sentence of input.sentences.get(startLine + i) ?? []) {
       if (sentence.endLine > startLine + block.end) return undefined;
@@ -618,7 +690,26 @@ function splitBySentence(
     }
   }
   if (cuts.length < 2 || cuts[0]!.index !== block.start) return undefined;
-  if (!cuts.some((c) => c.directive) || cuts.every((c) => c.directive)) return undefined;
+  if (!cuts.some((c) => c.directive)) return undefined;
+  // What stays: each directive, and after a sentence that stays, the sentences that limit or
+  // extend it. Each sentence's words are read once.
+  for (let c = 0; c < cuts.length; c++) {
+    const cut = cuts[c]!;
+    cut.stays = cut.directive !== undefined;
+    if (cut.stays || c === 0 || !cuts[c - 1]!.stays) continue;
+    const next = cuts[c + 1];
+    const words: string[] = [];
+    let length = 0;
+    for (let i = cut.index; i <= (next ? next.index : block.end) && length < MAX_SCOPE_SOURCE; i++) {
+      const line = text[i - block.start]!;
+      const from = i === cut.index ? cut.column : 0;
+      const piece = line.slice(from, next && i === next.index ? next.column : Math.min(line.length, from + MAX_SCOPE_SOURCE));
+      words.push(piece);
+      length += piece.length;
+    }
+    cut.stays = isScopeSentence(words.join(' '));
+  }
+  if (cuts.every((c) => c.stays)) return undefined;
   // Every line a directive starts on has a sentence that is one. Otherwise a rule the sentences
   // do not show would move with the text around it.
   const shown = new Set<number>();
@@ -627,7 +718,7 @@ function splitBySentence(
     if (input.directiveLines.has(startLine + i) && !shown.has(i)) return undefined;
   }
   // The line that introduces a list, fence or table stays with what it introduces.
-  if (block.introduces >= 0 && !cuts[cuts.length - 1]!.directive) return undefined;
+  if (block.introduces >= 0 && !cuts[cuts.length - 1]!.stays) return undefined;
   // What stands between the marker or label and the first sentence (a mark) goes with it.
   cuts[0]!.column = labelEnd;
 
@@ -636,9 +727,9 @@ function splitBySentence(
   const endColumn = text[text.length - 1]!.length;
   for (let c = 0; c < cuts.length; ) {
     // A run: the sentences in a row that go to the same side, as one piece of the author's text.
-    const fate = cuts[c]!.directive ? 'stay' : 'move';
+    const fate = cuts[c]!.stays ? 'stay' : 'move';
     let next = c + 1;
-    while (next < cuts.length && (cuts[next]!.directive ? 'stay' : 'move') === fate) next++;
+    while (next < cuts.length && cuts[next]!.stays === cuts[c]!.stays) next++;
     const from = cuts[c]!;
     const to = next < cuts.length ? cuts[next]! : { index: endIndex, column: endColumn };
     const side = fate === 'stay' ? parts.stay : parts.move;
@@ -652,6 +743,10 @@ function splitBySentence(
       const cutLeft = a > (i === block.start ? labelEnd : 0);
       const fragment = line.slice(a, b);
       if (fragment.trim() === '') continue;
+      // A line that the cut makes the first of its side, or starts in the middle of the author's
+      // line, must not open with a mark that Markdown reads as a new block.
+      const authorStart = i === block.start && !cutLeft;
+      if ((side.length === 0 || cutLeft) && !authorStart && BLOCK_MARK.test(fragment.trim())) return undefined;
       let written: string;
       if (side.length === 0) written = labelled + fragment.trim();
       else if (cutLeft) written = continued + fragment.trim();

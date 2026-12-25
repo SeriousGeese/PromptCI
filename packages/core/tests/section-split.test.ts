@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   describePointer,
   isPointerLine,
+  pointerTarget,
   splitSection,
   type KeepUnit,
   type SectionSplit,
@@ -328,6 +329,75 @@ describe('splitSection (#622)', () => {
     expect(result.moved.topics).toEqual([]);
   });
 
+  it('reads a wrapped line that starts with a number other than 1 as text, not as a list item', () => {
+    // CommonMark: only an ordered marker that starts at 1 can interrupt a paragraph.
+    const result = split(
+      [
+        '## Build',
+        '',
+        'Always use the build script. Mr. Jones wrote it in <<must',
+        '2019. It was slow back then.',
+        '',
+        '- Never edit the lockfile by hand. It was last rebuilt in <<must_not',
+        '  2023. That took a day.',
+        '- The cache was added in',
+        '2021) and nobody has measured it since.',
+        '',
+        'The old pipeline is described elsewhere.',
+      ].join('\n'),
+    );
+    expect(result.stay).toEqual([
+      'Always use the build script. Mr. Jones wrote it in',
+      '2019. It was slow back then.',
+      '',
+      '- Never edit the lockfile by hand. It was last rebuilt in',
+      '  2023. That took a day.',
+    ]);
+    expect(result.move).toEqual(['- The cache was added in', '2021) and nobody has measured it since.', '', 'The old pipeline is described elsewhere.']);
+    expect(result.lines.map((l) => l.fate)).toEqual(['stay', 'stay', 'stay', 'stay', 'move', 'move', 'move']);
+  });
+
+  it('still reads the next step of a numbered list, a list that starts at 1, and a list after a blank line', () => {
+    const steps = split(
+      [
+        '## Release',
+        '',
+        '9. Tag the commit, which was last done in',
+        '   2019. Nobody remembers how.',
+        '10. Push the tag. <<must',
+        '   - Wait for the build, about',
+        '     15. minutes.',
+        '   2. This line is text of the bullet above it.',
+        '11. Announce it.',
+      ].join('\n'),
+    );
+    // One numbered list of three steps, kept whole: the wrapped lines are text of their items.
+    expect(steps.move).toEqual([]);
+    expect(steps.stay).toHaveLength(7);
+
+    const interrupts = split(['## Notes', '', 'Some background that moves.', '1. Run the linter. <<must', '2. Then the tests.'].join('\n'));
+    expect(interrupts.stay).toEqual(['1. Run the linter.', '2. Then the tests.']);
+    expect(interrupts.move).toEqual(['Some background that moves.']);
+
+    const afterBlank = split(['## Notes', '', 'Some background that moves.', '', '7. Run the linter. <<must', '8. Then the tests.'].join('\n'));
+    expect(afterBlank.stay).toEqual(['7. Run the linter.', '8. Then the tests.']);
+
+    // A bullet can interrupt a paragraph. A number other than 1 cannot, under a bullet or a step.
+    const nested = split(['## Notes', '', 'Background.', '- Keep this. <<must', '3. Not a list: text of the bullet.', '', '1. One', '   3. Text of step one, not a nested list', '2. Two <<must'].join('\n'));
+    expect(nested.stay).toEqual(['- Keep this.', '3. Not a list: text of the bullet.', '', '1. One', '   3. Text of step one, not a nested list', '2. Two']);
+    expect(nested.move).toEqual(['Background.']);
+  });
+
+  it('stays linear on many wrapped lines that start with a number, in a paragraph and under a deep list', () => {
+    const wrapped = Array.from({ length: 40_000 }, (_, n) => `${2000 + (n % 30)}. and so on`);
+    const paragraph = timed(4000, () => split(['## Notes', '', 'Keep this. <<must', ...wrapped].join('\n')));
+    expect(paragraph.stay).toHaveLength(40_001);
+    // 600 nested bullets, then lines that are text of the innermost one.
+    const nest = Array.from({ length: 600 }, (_, n) => `${' '.repeat(n * 2)}- level ${n}`);
+    const deep = timed(4000, () => split(['## Notes', '', ...nest, ...wrapped.slice(0, 20_000), 'Keep this. <<must'].join('\n')));
+    expect(deep.lines).toHaveLength(600 + 20_000 + 1);
+  });
+
   it('stays linear on a very long list', () => {
     const items: string[] = [];
     for (let i = 0; i < 20_000; i++) items.push(i % 2 === 0 ? `${i + 1}. step` : `- note ${i}`);
@@ -400,6 +470,16 @@ describe('splitSection (#622)', () => {
 
   // Review of #628: the pointer quotes the heading, so under "## Current task: refactor cache" the
   // pointer was itself a volatile line and moved on the next run.
+  it('reads the target of a pointer, and of nothing else', () => {
+    expect(pointerTarget('For details, see [Docs/setup.md](../Docs/setup.md).')).toBe('../Docs/setup.md');
+    expect(pointerTarget('Background for "Setup": [Docs/setup.md](Docs/setup.md). Read it when a command above fails or you need an option that is not shown here.')).toBe('Docs/setup.md');
+    expect(
+      pointerTarget('  Background and examples for "See [x](y.md). Read it when ": [docs/ai/a-2.md](../../docs/ai/a-2.md). It also holds rules that are not repeated here, so read it before you work on this area.'),
+    ).toBe('../../docs/ai/a-2.md');
+    expect(pointerTarget('See [the guide](docs/guide.md). Read it when you can.')).toBeUndefined();
+    expect(pointerTarget('Read the tests first.')).toBeUndefined();
+  });
+
   it('keeps a pointer that a volatile pattern matches', () => {
     const volatile = (line: string): boolean => /Current task:/.test(line);
     const pointer =
@@ -554,21 +634,27 @@ function markedInput(markdown: string, keep: KeepUnit = 'sentences', mustMove?: 
   const lines = markdown.split('\n').map((raw, i) => {
     let line = '';
     let at = 0;
+    // Whether text stands before the mark on its line. Kept as a flag: a line of 40,000 marks is
+    // not trimmed again for each of them.
+    let text = false;
     for (const mark of raw.matchAll(/⟨(\w*)⟩/g)) {
-      line += raw.slice(at, mark.index);
+      const piece = raw.slice(at, mark.index);
+      line += piece;
+      text ||= piece.trim() !== '';
       at = mark.index + mark[0].length;
       const kind = mark[1] === '' ? undefined : (mark[1] as DirectiveKind);
-      starts.push({ line: i + 1, column: line.length, lineStart: line.trim() === '', kind });
+      starts.push({ line: i + 1, column: line.length, lineStart: !text, kind });
       if (kind && !directiveLines.has(i + 1)) directiveLines.set(i + 1, kind);
     }
     return line + raw.slice(at);
   });
   // For each line, the last line of its paragraph or list item: up to a blank line or the next
-  // list marker. Worked out from the end, so that a long paragraph is read once.
+  // list marker. Worked out from the end, so that a long paragraph is read once. A number of four
+  // digits is a year on a wrapped line here, not a step.
   const lastOf: number[] = new Array<number>(lines.length + 2).fill(0);
   for (let n = lines.length; n >= 1; n--) {
     const below = lines[n];
-    const ends = below === undefined || below.trim() === '' || /^\s*(?:[-*+]|\d+[.)])\s/.test(below);
+    const ends = below === undefined || below.trim() === '' || /^\s*(?:[-*+]|\d{1,3}[.)])\s/.test(below);
     lastOf[n] = ends ? n : lastOf[n + 1]!;
   }
   const sentences = new Map<number, SplitSentence[]>();
@@ -620,10 +706,10 @@ describe('splitSection with keep: sentences (#622)', () => {
 
   it('keeps directive sentences that follow each other as one piece of the text', () => {
     const result = splitMarked(
-      ['## Rules', '', '⟨⟩Some background. ⟨must⟩Run the linter. ⟨must_not⟩Never skip it.', '⟨⟩It is fast. ⟨must⟩Run the tests too.'].join('\n'),
+      ['## Rules', '', '⟨⟩Some background. ⟨must⟩Run the linter. ⟨must_not⟩Never skip it.', '⟨⟩Linting is fast. ⟨must⟩Run the tests too.'].join('\n'),
     );
     expect(result.stay).toEqual(['Run the linter. Never skip it.', 'Run the tests too.']);
-    expect(result.move).toEqual(['Some background.', 'It is fast.']);
+    expect(result.move).toEqual(['Some background.', 'Linting is fast.']);
     // One directive for each line one starts on, as for a block that stays whole.
     expect(result.keptDirectives).toBe(2);
   });
@@ -636,15 +722,15 @@ describe('splitSection with keep: sentences (#622)', () => {
         '- ⟨⟩**Money:** Amounts are whole numbers. ⟨must_not⟩Do not use floating',
         '  point for an amount. ⟨⟩A rounding error once held up',
         '  a close.',
-        '3. ⟨⟩Steps are numbered. ⟨must⟩Run step three.',
-        '- [ ] ⟨must⟩Tick this off. ⟨⟩It is a task.',
+        '1. ⟨⟩Steps are numbered. ⟨must⟩Run step one.',
+        '- [ ] ⟨must⟩Tick this off. ⟨⟩A task is ticked.',
         '  - ⟨⟩Nested background. ⟨must_not⟩Never nest deeper.',
       ].join('\n'),
     );
     expect(result.stay).toEqual([
       '- **Money:** Do not use floating',
       '  point for an amount.',
-      '3. Run step three.',
+      '1. Run step one.',
       '- [ ] Tick this off.',
       '  - Never nest deeper.',
     ]);
@@ -652,8 +738,8 @@ describe('splitSection with keep: sentences (#622)', () => {
       '- **Money:** Amounts are whole numbers.',
       '  A rounding error once held up',
       '  a close.',
-      '3. Steps are numbered.',
-      '- [ ] It is a task.',
+      '1. Steps are numbered.',
+      '- [ ] A task is ticked.',
       '  - Nested background.',
     ]);
   });
@@ -667,7 +753,7 @@ describe('splitSection with keep: sentences (#622)', () => {
         '  point for an amount. ⟨⟩A rounding error once held up',
         '  a close.',
         '- **Errors**: ⟨must⟩Throw a typed error. ⟨⟩The HTTP layer maps it.',
-        '3. __Logging:__ ⟨⟩Logs are structured, and',
+        '1. __Logging:__ ⟨⟩Logs are structured, and',
         '   indexed. ⟨must_not⟩Never log a card number.',
         '',
         '**Time：** ⟨⟩Times are stored in UTC. **⟨must⟩Always convert at the edge.**',
@@ -677,7 +763,7 @@ describe('splitSection with keep: sentences (#622)', () => {
       '- **Money:** Do not use floating',
       '  point for an amount.',
       '- **Errors**: Throw a typed error.',
-      '3. __Logging:__ Never log a card number.',
+      '1. __Logging:__ Never log a card number.',
       '',
       '**Time：** **Always convert at the edge.**',
     ]);
@@ -686,7 +772,7 @@ describe('splitSection with keep: sentences (#622)', () => {
       '  A rounding error once held up',
       '  a close.',
       '- **Errors**: The HTTP layer maps it.',
-      '3. __Logging:__ Logs are structured, and',
+      '1. __Logging:__ Logs are structured, and',
       '   indexed.',
       '',
       '**Time：** Times are stored in UTC.',
@@ -704,17 +790,17 @@ describe('splitSection with keep: sentences (#622)', () => {
 
   it('reads a label the sentences mark as a sentence of its own, and one a sentence starts inside', () => {
     // The label is marked as a sentence: it is still a label, and the sentence after it the first.
-    const own = splitMarked(['## Rules', '', '- ⟨⟩**Money:** ⟨must_not⟩Do not use floats. ⟨⟩It was tried.'].join('\n'));
+    const own = splitMarked(['## Rules', '', '- ⟨⟩**Money:** ⟨must_not⟩Do not use floats. ⟨⟩Floats were tried.'].join('\n'));
     expect(own.stay).toEqual(['- **Money:** Do not use floats.']);
-    expect(own.move).toEqual(['- **Money:** It was tried.']);
+    expect(own.move).toEqual(['- **Money:** Floats were tried.']);
     // The first sentence is marked from the start of the label.
     const inside = splitMarked(['## Rules', '', '⟨⟩**Money:** Amounts are whole. ⟨must_not⟩Do not use floats.'].join('\n'));
     expect(inside.stay).toEqual(['**Money:** Do not use floats.']);
     expect(inside.move).toEqual(['**Money:** Amounts are whole.']);
     // A label that is a directive sentence keeps the block's rule on the kept side.
-    const rule = splitMarked(['## Rules', '', '- ⟨must_not⟩**Never:** push to main. ⟨⟩It was tried.'].join('\n'));
+    const rule = splitMarked(['## Rules', '', '- ⟨must_not⟩**Never:** push to main. ⟨⟩A push was tried.'].join('\n'));
     expect(rule.stay).toEqual(['- **Never:** push to main.']);
-    expect(rule.move).toEqual(['- **Never:** It was tried.']);
+    expect(rule.move).toEqual(['- **Never:** A push was tried.']);
   });
 
   it('takes only a bold label with a colon, at the start, with text after it on its line', () => {
@@ -743,6 +829,111 @@ describe('splitSection with keep: sentences (#622)', () => {
       const result = timed(2_000, () => splitSection(input));
       expect(result.stay.length).toBeGreaterThan(0);
     }
+  });
+
+  it('does not cut a sentence at a wrapped line that starts with a number', () => {
+    const result = splitMarked(
+      [
+        '## Build',
+        '',
+        '⟨must⟩Always use the build script. ⟨⟩Mr. Jones wrote it in',
+        '2019. ⟨⟩It was slow back then.',
+        '',
+        '- ⟨⟩The cache is from',
+        '  2021. ⟨must_not⟩Never clear it by hand.',
+      ].join('\n'),
+    );
+    expect(result.stay).toEqual(['Always use the build script.', '', '- Never clear it by hand.']);
+    expect(result.move).toEqual(['Mr. Jones wrote it in', '2019. It was slow back then.', '', '- The cache is from', '  2021.']);
+  });
+
+  it('keeps a paragraph whole when a cut would put a block marker at the start of a line', () => {
+    // Each of these sentences would open a line of its side with a mark that Markdown reads as a
+    // heading, a quotation, a list item or a table.
+    for (const second of ['# is the count.', '> 5 means large.', '- is the flag for it.', '+ is allowed.', '2. is the next step.', '3) is the last.', '| is the pipe.']) {
+      const line = `⟨must⟩Count the items first. ⟨⟩${second} ⟨must⟩Report the count.`;
+      const result = splitMarked(['## Rules', '', line].join('\n'));
+      expect(result.stay).toEqual([line.replace(/⟨\w*⟩/g, '')]);
+      expect(result.move).toEqual([]);
+    }
+    // A mark with no space after it is text.
+    const text = splitMarked(['## Rules', '', '⟨must⟩Count the items first. ⟨⟩#1 is the largest. ⟨⟩-1 means none.'].join('\n'));
+    expect(text.stay).toEqual(['Count the items first.']);
+    expect(text.move).toEqual(['#1 is the largest. -1 means none.']);
+  });
+
+  // Review of #630: a rule without the sentence that limits it reads as a wider rule.
+  it('keeps the sentences after a kept rule that limit or extend it', () => {
+    const result = splitMarked(
+      [
+        '## Git',
+        '',
+        '⟨must_not⟩Never push to main. ⟨⟩The one exception is a hotfix that the release owner approved. ⟨⟩Hotfixes are rare.',
+        '',
+        '⟨should⟩Prefer rebase over merge. ⟨⟩However, for release branches a merge commit is what the audit reads. ⟨⟩The audit is yearly.',
+        '',
+        '- ⟨must_not⟩Do not use force push. ⟨⟩Unless the branch is yours',
+        '  and nobody else has pulled it. ⟨⟩It also has to be unprotected. ⟨⟩Force pushes were common once.',
+        '- **Money:** ⟨must_not⟩Never use floats for money. ⟨⟩This also applies to tax rates. ⟨⟩Rates come from a table.',
+      ].join('\n'),
+    );
+    expect(result.stay).toEqual([
+      'Never push to main. The one exception is a hotfix that the release owner approved.',
+      '',
+      'Prefer rebase over merge. However, for release branches a merge commit is what the audit reads.',
+      '',
+      '- Do not use force push. Unless the branch is yours',
+      '  and nobody else has pulled it. It also has to be unprotected.',
+      '- **Money:** Never use floats for money. This also applies to tax rates.',
+    ]);
+    expect(result.move).toEqual(['Hotfixes are rare.', '', 'The audit is yearly.', '', '- Force pushes were common once.', '- **Money:** Rates come from a table.']);
+    // Only the rules are counted as directives.
+    expect(result.keptDirectives).toBe(4);
+    expect(result.lines.filter((l) => l.line === 3)).toEqual([
+      { line: 3, text: 'Never push to main. The one exception is a hotfix that the release owner approved.', fate: 'stay', directive: 'must_not' },
+      { line: 3, text: 'Hotfixes are rare.', fate: 'move' },
+    ]);
+  });
+
+  it('knows such a sentence by its first word, in any case, after emphasis or a label, or by what it says', () => {
+    const openers = ['This', 'That', 'These', 'It', 'However,', 'But', 'Unless', 'Except', 'Otherwise', 'Also', 'Instead', 'Only'];
+    for (const opener of openers) {
+      for (const written of [opener, opener.toLowerCase(), opener.toUpperCase(), `*${opener}*`, `**${opener}**`, `"${opener}"`, `**Note:** ${opener}`]) {
+        const scope = `${written} holds for the generated files.`;
+        const result = splitMarked(['## Rules', '', `⟨must⟩Run the linter. ⟨⟩${scope} ⟨⟩Linting takes a minute.`].join('\n'));
+        expect(result.stay, written).toEqual([`Run the linter. ${scope}`]);
+        expect(result.move, written).toEqual(['Linting takes a minute.']);
+      }
+    }
+    for (const scope of ['A hotfix is the only exception.', 'A hotfix is THE ONE\nexception, and it is rare.', 'And this also applies to the tax tables.', "It's fine on a branch of your own."]) {
+      const result = splitMarked(['## Rules', '', `⟨must_not⟩Never push to main. ⟨⟩${scope} ⟨⟩The branch is protected.`].join('\n'));
+      expect(result.move, scope).toEqual(['The branch is protected.']);
+    }
+  });
+
+  it('moves a sentence that only looks like one, or does not follow a kept sentence', () => {
+    for (const other of ['Items are counted nightly.', 'Its history is long.', 'Thatcher wrote it.', 'Onlyoffice opens the report.', 'Alsop reviewed it.', 'There is one exception handler.', 'Butter is not involved.']) {
+      const result = splitMarked(['## Rules', '', `⟨must⟩Run the linter. ⟨⟩${other} ⟨must⟩Run the tests.`].join('\n'));
+      expect(result.move, other).toEqual([other]);
+    }
+    // After a sentence that moves, "However" answers that sentence, not the rule.
+    const after = splitMarked(['## Rules', '', '⟨⟩It is slow. ⟨must⟩Run the linter. ⟨⟩Linting took a minute. ⟨⟩However, that was before the cache.'].join('\n'));
+    expect(after.stay).toEqual(['Run the linter.']);
+    expect(after.move).toEqual(['It is slow.', 'Linting took a minute. However, that was before the cache.']);
+    // When every sentence stays, the paragraph is not split.
+    const whole = splitMarked(['## Rules', '', '⟨must⟩Run the linter. ⟨⟩It also formats.', '', '⟨⟩Background.'].join('\n'));
+    expect(whole.stay).toEqual(['Run the linter. It also formats.']);
+    expect(whole.lines[0]).toEqual({ line: 3, text: 'Run the linter. It also formats.', fate: 'stay', directive: 'must' });
+  });
+
+  it('reads the words of 40,000 sentences that each follow a rule in linear time', () => {
+    const body = '⟨must⟩Run it. ⟨⟩However, not here. '.repeat(20_000) + '⟨⟩Background.';
+    const input = markedInput(['## Rules', '', body].join('\n'));
+    const result = timed(4000, () => splitSection(input));
+    expect(result.move).toEqual(['Background.']);
+    // One long sentence that starts like a label and never ends.
+    const long = markedInput(['## Rules', '', `⟨must⟩Run it. ⟨⟩**${'a '.repeat(200_000)} ⟨⟩Background.`].join('\n'));
+    timed(4000, () => splitSection(long));
   });
 
   it('keeps what is nested under a list item with the sentences of it that stay', () => {

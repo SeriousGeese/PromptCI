@@ -8,7 +8,7 @@ import { alwaysLoadedFiles, buildLoadModel } from './load-model.js';
 import { ruleActivation } from './rule-activation.js';
 import type { FileChange } from './fix-engine.js';
 import { classifyLine, extractDirectives, type DirectiveKind } from './directives.js';
-import { describePointer, splitSection, type KeepUnit, type LineFate, type SplitSentence } from './section-split.js';
+import { describePointer, pointerTarget, splitSection, type KeepUnit, type LineFate, type SplitSentence } from './section-split.js';
 import { sentenceRoles } from './sentence-roles.js';
 import { rebaseLinks } from './link-rebase.js';
 
@@ -250,6 +250,9 @@ function sentencesByLine(
   return byLine;
 }
 
+/** A document larger than this is not added to: the section gets a new one. */
+const MAX_EARLIER_DOCUMENT_BYTES = 1_000_000;
+
 function trimBlankEnds(lines: string[]): string[] {
   let start = 0;
   let end = lines.length;
@@ -267,6 +270,10 @@ export async function optimizeContext(
   const minMovedCharacters = options.minMovedCharacters ?? Math.round(characterLimit / 4);
   const keep: KeepUnit = options.keep ?? 'blocks';
 
+  // The repository as the scan sees it: exact names on every file system, and nothing through a
+  // link that leaves the repository.
+  const tree = new RepoTree(repoRoot);
+
   // Resolve targetDocsDir dynamically
   let targetDocsDir = options.docsDir;
   if (!targetDocsDir) {
@@ -275,7 +282,6 @@ export async function optimizeContext(
     // choose it (the write itself is separately guarded by
     // writeTargetWithinRoot). Both names are exact already, so the exact-case
     // lookup changes nothing about which one is picked.
-    const tree = new RepoTree(repoRoot);
     if (tree.isDir('Docs')) {
       targetDocsDir = 'Docs';
     } else if (tree.isDir('docs')) {
@@ -285,15 +291,49 @@ export async function optimizeContext(
     }
   }
   const resolvedDocsDir = path.resolve(repoRoot, targetDocsDir);
-  // Asked once for each path: a link in a subfolder's file may be written against the root.
+  // Asked once for each path: a link in a subfolder's file may be written against the root. The
+  // tree answers, so that macOS, Windows and Linux agree on "Docs/Testing.md" where the file is
+  // "docs/testing.md" (#389).
   const known = new Map<string, boolean>();
   const pathExists = (rel: string): boolean => {
     let found = known.get(rel);
     if (found === undefined) {
-      found = existsSync(path.join(repoRoot, rel));
+      found = tree.exists(rel);
       known.set(rel, found);
     }
     return found;
+  };
+
+  /**
+   * The document an earlier run moved part of this section into: the one its last pointer names,
+   * when that is a file in the docs folder that opens with the section's heading as this tool
+   * writes it. Any other target is left alone, and the section gets a new document: a line of a
+   * pointer's shape may be the author's, and may name a file of theirs.
+   */
+  const earlierDocument = (
+    sectionLines: readonly string[],
+    from: string,
+    headingLine: string,
+  ): { filePath: string; content: string; pointer: string } | undefined => {
+    for (let i = sectionLines.length - 1; i >= 1; i--) {
+      const target = pointerTarget(sectionLines[i]!);
+      if (target === undefined) continue;
+      const filePath = path.resolve(path.dirname(from), target);
+      if (path.dirname(filePath) !== resolvedDocsDir || !filePath.toLowerCase().endsWith('.md')) return undefined;
+      const earlier = changes.find((c) => c.filePath === filePath);
+      let content: string;
+      if (earlier) {
+        content = earlier.newContent;
+      } else {
+        const read = tree.readText(filePath, { maxBytes: MAX_EARLIER_DOCUMENT_BYTES });
+        if (read.state !== 'found') return undefined;
+        content = read.content;
+      }
+      const first = content.split(/\r?\n/, 1)[0]!;
+      if (first.trim() !== headingLine.replace(/\r$/, '').trim()) return undefined;
+      return { filePath, content: earlier ? earlier.originalContent : content, pointer: sectionLines[i]!.trim() };
+    }
+    return undefined;
   };
 
   const generatedFilenames = new Set<string>();
@@ -395,6 +435,36 @@ export async function optimizeContext(
       // volatile section is moved for what its lines do to the prompt cache, whatever their size.
       if (split.move.length === 0 || (!isVolatile && split.movedCharacters < minMovedCharacters)) continue;
 
+      const fromDir = path.relative(repoRoot, path.dirname(file.path)).replace(/\\/g, '/');
+      const toDir = path.relative(repoRoot, resolvedDocsDir).replace(/\\/g, '/');
+      const headingLine = sectionLines[0]!.replace(/^( {0,3})#{1,3}(\s+)/, '$1#$2');
+      const endsBlank = sectionLines.length > 1 && sectionLines[sectionLines.length - 1]!.trim() === '';
+
+      // The section already has a pointer from an earlier run, and more of it moves now (a run
+      // with `keep: 'sentences'` after one with whole blocks, or a volatile line added since). The
+      // text goes into the document that pointer names, so the section keeps one pointer and one
+      // document. Only into a document this tool wrote for this heading, in its own folder.
+      // And only when that pointer stays where it is: one that is part of a paragraph that moves
+      // would leave the section without a pointer.
+      const earlier = split.stay.length === 0 ? undefined : earlierDocument(sectionLines, file.path, headingLine);
+      if (earlier && split.stay.some((line) => line.trim() === earlier.pointer)) {
+        const added = rebaseLinks({ lines: trimBlankEnds(split.move), fromDir, toDir, fromFile: path.basename(file.path), exists: pathExists });
+        const existing = changes.find((c) => c.filePath === earlier.filePath);
+        const base = existing ? existing.newContent : earlier.content;
+        const ending = base.includes('\r\n') ? '\r\n' : lineEnding;
+        const newContent = base.replace(/(?:\r?\n)+$/, '') + ending + ending + added.join(ending) + ending;
+        if (existing) existing.newContent = newContent;
+        else changes.push({ filePath: earlier.filePath, originalContent: earlier.content, newContent });
+
+        const replacement = [sectionLines[0]!, '', ...split.stay];
+        if (endsBlank) replacement.push('');
+        report.outcome = 'split';
+        report.targetPath = earlier.filePath;
+        report.pointer = earlier.pointer;
+        sectionsToSplit.push({ section: sec, targetPath: earlier.filePath, replacement });
+        continue;
+      }
+
       let slug = slugify(sec.heading);
       if (!slug) slug = 'section';
 
@@ -422,7 +492,6 @@ export async function optimizeContext(
       });
 
       // The new document: the section's heading as an H1, then what moved.
-      const headingLine = sectionLines[0]!.replace(/^( {0,3})#{1,3}(\s+)/, '$1#$2');
       let moved: string[];
       if (split.stay.length === 0) {
         // Nothing stays: the section moves as it stood, blank lines and all.
@@ -432,13 +501,7 @@ export async function optimizeContext(
       }
       // A relative link was written against this file's folder. In the new file it has to name
       // the same target from the docs folder.
-      const rebased = rebaseLinks({
-        lines: trimBlankEnds(moved),
-        fromDir: path.relative(repoRoot, path.dirname(file.path)).replace(/\\/g, '/'),
-        toDir: path.relative(repoRoot, resolvedDocsDir).replace(/\\/g, '/'),
-        fromFile: path.basename(file.path),
-        exists: pathExists,
-      });
+      const rebased = rebaseLinks({ lines: trimBlankEnds(moved), fromDir, toDir, fromFile: path.basename(file.path), exists: pathExists });
       changes.push({
         filePath: newFilePath,
         originalContent: '',
@@ -447,7 +510,6 @@ export async function optimizeContext(
 
       // What is left: the heading, the directives, then the pointer. The blank line that parted the
       // section from the next heading stays.
-      const endsBlank = sectionLines.length > 1 && sectionLines[sectionLines.length - 1]!.trim() === '';
       const replacement = [sectionLines[0]!, ''];
       if (split.stay.length > 0) replacement.push(...split.stay, '');
       replacement.push(pointer);

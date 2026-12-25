@@ -118,6 +118,114 @@ describe('rebaseLinks (#622)', () => {
     ]);
   });
 
+  // Review of #630: the count of open brackets was started again on every line.
+  it('follows a link whose text is wrapped over lines, up to a blank line', () => {
+    expect(
+      rebase(
+        [
+          'The background is in [the long',
+          'guide](docs/guide.md), in ![a wide',
+          'chart',
+          'of it](docs/chart.png) and in [one line](docs/one.md).',
+          '',
+          'A stray [ bracket in one paragraph',
+          '',
+          'opens no link in the next: see ](docs/c.md) here.',
+          '```',
+          'code [',
+          '```',
+          'Nor after a fence: ](docs/d.md).',
+        ],
+        '',
+        'docs/ai',
+      ),
+    ).toEqual([
+      'The background is in [the long',
+      'guide](../guide.md), in ![a wide',
+      'chart',
+      'of it](../chart.png) and in [one line](../one.md).',
+      '',
+      'A stray [ bracket in one paragraph',
+      '',
+      'opens no link in the next: see ](docs/c.md) here.',
+      '```',
+      'code [',
+      '```',
+      'Nor after a fence: ](docs/d.md).',
+    ]);
+  });
+
+  // Review of #630: "<name>.md" was read as a target in angle brackets, and "<../name>.md" written.
+  it('reads a target in angle brackets only when the link ends after it', () => {
+    const lines = ['[p](<name>.md) and [q](<owner>/<repo>.md) and [r](<a>b "title") stay as written.'];
+    expect(rebase(lines, '', 'docs/ai')).toEqual(lines);
+    expect(rebase(['[a](<docs/my file.md>) [b](<docs/b.md> "title") [c]( <docs/c.md> )'], '', 'docs/ai')).toEqual([
+      '[a](<../my file.md>) [b](<../b.md> "title") [c]( <../c.md> )',
+    ]);
+  });
+
+  // Review of #630: only fenced code was skipped.
+  it('leaves an indented code block alone, and still reads indented text of a list item or a paragraph', () => {
+    expect(
+      rebase([
+        'Write a link like this:',
+        '',
+        '    [the guide](docs/guide.md)',
+        '\t<img src="assets/a.png">',
+        '',
+        '    [more of the block](docs/more.md)',
+        'After the block [x](docs/x.md).',
+        '',
+        '- An item',
+        '',
+        '    [continued](docs/c.md) is text of the item.',
+        '    - [nested](docs/n.md)',
+        '',
+        'A paragraph that wraps',
+        '    [far](docs/far.md) is still text.',
+        '',
+        '#### A heading',
+        '    [code under a heading](docs/h.md)',
+      ]),
+    ).toEqual([
+      'Write a link like this:',
+      '',
+      '    [the guide](docs/guide.md)',
+      '\t<img src="assets/a.png">',
+      '',
+      '    [more of the block](docs/more.md)',
+      'After the block [x](../docs/x.md).',
+      '',
+      '- An item',
+      '',
+      '    [continued](../docs/c.md) is text of the item.',
+      '    - [nested](../docs/n.md)',
+      '',
+      'A paragraph that wraps',
+      '    [far](../docs/far.md) is still text.',
+      '',
+      '#### A heading',
+      '    [code under a heading](docs/h.md)',
+    ]);
+    // A link text or a tag does not run on into a code block.
+    expect(rebase(['An open [bracket', '', '    code](docs/a.md)', 'and ](docs/b.md).'])).toEqual(['An open [bracket', '', '    code](docs/a.md)', 'and ](docs/b.md).']);
+  });
+
+  // Review of #630: "my%20file.md" was looked up under that name, so the file was never found.
+  it('decodes a target for the question whether it exists, and writes it as the author did', () => {
+    const asked: string[] = [];
+    const exists = (rel: string): boolean => {
+      asked.push(rel);
+      return rel === 'docs/my file.md' || rel === 'packages/app/50%.md';
+    };
+    const lines = ['[spaced](docs/my%20file.md) [own](50%25.md) [bad](docs/100%zz.md)'];
+    expect(rebaseLinks({ lines, fromDir: 'packages/app', toDir: 'Docs', fromFile: 'AGENTS.md', exists })).toEqual([
+      '[spaced](../docs/my%20file.md) [own](../packages/app/50%25.md) [bad](../packages/app/docs/100%zz.md)',
+    ]);
+    expect(asked).toContain('docs/my file.md');
+    expect(asked).not.toContain('docs/my%20file.md');
+  });
+
   it('leaves alone what is not a relative path', () => {
     const lines = [
       '[site](https://example.com/a.md) [mail](mailto:a@example.com) [proto](//example.com/a)',

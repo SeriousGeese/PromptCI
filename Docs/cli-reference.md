@@ -249,7 +249,16 @@ Three cases to know:
   that names a command stays. When a row that moves reads as a rule ("You must not run this in
   CI"), the pointer says "It also holds rules that are not repeated here" and the preview counts
   it. Write the rule as a sentence outside the table if you want it to stay.
-- **A pointer from an earlier run stays where it is**, so a second run changes nothing.
+- **A pointer from an earlier run stays where it is**, so a second run changes nothing. When a
+  later run moves more of that section (a run with `--keep sentences` after one without, or a
+  volatile line added since), the text is added to the document the pointer names, and the
+  section keeps its one pointer. That holds for a document in the docs folder that opens with the
+  section's heading, as this command writes it. For any other target the section gets a new
+  document and a second pointer.
+- **A wrapped line that starts with a number is text.** `2019. It was slow back then.` under a
+  line of its paragraph is not a list item: in Markdown only a list that starts at 1, or the next
+  step of a numbered list, can follow a line of text without a blank line. The paragraph stays or
+  moves as one.
 
 Which sentences count as directives is decided by rules, not by a model, and the reading leans
 towards missing a rule over inventing one. Check the preview: a rule it did not recognise moves
@@ -276,20 +285,30 @@ handler.
 
 - A sentence is never cut, and its words and line breaks are not changed. Directive sentences that
   follow each other stay together.
+- A sentence that limits or extends the rule before it stays with that rule, so the rule is not
+  left wider than it was written: `Never push to main. The one exception is a hotfix.`,
+  `Do not use force push. Unless the branch is yours.`, `Never use floats for money. This also
+  applies to tax rates.` Such a sentence opens with This, That, These, It, However, But, Unless,
+  Except, Otherwise, Also, Instead or Only (in any case, after emphasis or a bold label), or it
+  says "the one exception", "the only exception" or "this also applies". It stays only directly
+  after a sentence that stays. This is a list of words, not a reading of the sentence: "It was
+  written in 2019." stays too.
 - Each side of a list item gets the item's marker.
 - A bold label that opens a paragraph or list item (`**Money:**`) is written on each side, so a
   rule keeps its subject: `- **Money:** Amounts are whole numbers. Do not use floating point for an
   amount.` leaves `- **Money:** Do not use floating point for an amount.` in the instruction file
   and `- **Money:** Amounts are whole numbers.` in the new one.
 - A paragraph stays whole when a cut could change how it reads: when it would split a pair of
-  emphasis marks, a code span, a link, quotation marks or brackets, when the paragraph is quoted
-  (`>`), when it names a command to run, or when the sentence that introduces a list would move
-  away from the list.
+  emphasis marks, a code span, a link, quotation marks or brackets, when a part would start a line
+  with a mark that Markdown reads as a heading, a quotation, a list item or a table (`# is the
+  count.`), when the paragraph is quoted (`>`), when it names a command to run, or when the
+  sentence that introduces a list would move away from the list.
 - A volatile sentence beside a rule moves, where `--keep blocks` keeps the whole paragraph.
 - The size limit applies in both modes: a section is looked at only when it is over 2,000
   characters or holds a volatile line. A section that `--keep blocks` already split is usually
-  under the limit afterwards, so a later run with `--keep sentences` leaves it as it is. To compare
-  the modes, run each on the original file.
+  under the limit afterwards, so a later run with `--keep sentences` leaves it as it is. When it
+  is still over the limit, the later run adds what it moves to the same document. To compare the
+  modes, run each on the original file.
 
 A rule can read differently without the sentence before it ("Never do that."). Read the preview,
 which lists each part of a line that is cut:
@@ -307,7 +326,8 @@ A relative link is written against the folder of its file, so it would name a di
 its text is in `Docs/`. Every relative target in the text that moves is rewritten for the new
 folder: Markdown links and images, reference definitions (`[api]: docs/api.md`), and the `href`
 and `src` of an HTML tag (`<img src="assets/a.png">`). Outside a tag, `href="docs/a.md"` in a
-sentence is text and stays as written.
+sentence is text and stays as written. A link whose text is wrapped over two lines is rewritten
+like any other.
 
 | In `packages/app/AGENTS.md` | In `Docs/layout.md` |
 | --- | --- |
@@ -319,9 +339,12 @@ sentence is text and stays as written.
 - A link to a heading of the same file points back at the instruction file, unless that heading
   moved with the text.
 - A link in a subfolder's file that names nothing from that folder and a file from the repository
-  root (`[testing](docs/testing.md)` in `packages/app/AGENTS.md`) is read from the root.
+  root (`[testing](docs/testing.md)` in `packages/app/AGENTS.md`) is read from the root. The file
+  is looked up by its exact name, on every operating system, and never through a link that leaves
+  the repository. `my%20file.md` is looked up as `my file.md` and written as the author wrote it.
 - Left as they are: links with a scheme (`https:`, `mailto:`), targets that start with `/` or `~`,
-  placeholders such as `docs/<name>.md`, and anything in a code span or a code fence.
+  placeholders such as `docs/<name>.md` or `<name>.md`, and anything in a code span, a code fence
+  or an indented code block.
 - A path written in plain words ("see release-checklist.md") is not rewritten. When such a path
   no longer leads to its file, and that file holds rules, `--write` refuses: see
   [the check `fix` and `context optimize --write` run on their own output](#the-check-fix-and-context-optimize---write-run-on-their-own-output).

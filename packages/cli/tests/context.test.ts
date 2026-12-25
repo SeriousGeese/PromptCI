@@ -303,6 +303,35 @@ describe('runContextOptimize', () => {
       expect(rewritten).toContain('## Big\n\nNever do it twice.\n\nBackground for "Big": ');
       expect(await fs.readFile(path.join(tmpDir, 'Docs', 'big.md'), 'utf-8')).toBe(`# Big\n\nIt is slow.\n\n${'x'.repeat(2100)}\n`);
     });
+
+    // Review of #630: this wrote Docs/git-2.md and a second pointer under the heading.
+    it('with --keep sentences after a run with whole blocks, adds to the document the section points to', async () => {
+      const background = [0, 1, 2].map((n) => `Background paragraph ${n}: ${'the history is long and full of merges. '.repeat(5).trim()}`);
+      const rules = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(
+        (n) => `Never push branch${n} to main. The history of branch${n} is long and complicated because many people touched it over the years, and nobody ever wrote down why the layout of it ended up the way it is now.`,
+      );
+      await fs.writeFile(path.join(tmpDir, 'AGENTS.md'), ['# Project', '', '## Git', '', ...[...background, ...rules].flatMap((p) => [p, ''])].join('\n'), 'utf-8');
+      const { runContextOptimize } = await import('../src/commands/context.js');
+
+      await runContextOptimize({ scanPath: tmpDir, write: true });
+      expect(await fs.readdir(path.join(tmpDir, 'Docs'))).toEqual(['git.md']);
+
+      stdoutOutput = '';
+      await runContextOptimize({ scanPath: tmpDir, keep: 'sentences', write: true });
+      expect(stdoutOutput).toContain('10 lines move to Docs/git.md.');
+      expect(stdoutOutput).toContain('Optimization complete.');
+      expect(await fs.readdir(path.join(tmpDir, 'Docs'))).toEqual(['git.md']);
+      const rewritten = await fs.readFile(path.join(tmpDir, 'AGENTS.md'), 'utf-8');
+      expect(rewritten.match(/^Background for "Git": /gm)).toHaveLength(1);
+      expect(rewritten).toContain('Never push branch0 to main.\n\nNever push branch1 to main.\n');
+      const doc = await fs.readFile(path.join(tmpDir, 'Docs', 'git.md'), 'utf-8');
+      expect(doc.startsWith('# Git\n\nBackground paragraph 0: ')).toBe(true);
+      expect(doc.endsWith('The history of branch9 is long and complicated because many people touched it over the years, and nobody ever wrote down why the layout of it ended up the way it is now.\n')).toBe(true);
+
+      stdoutOutput = '';
+      await runContextOptimize({ scanPath: tmpDir, keep: 'sentences', write: true });
+      expect(stdoutOutput).toContain('No cache optimization changes needed.');
+    });
   });
 
   it('leaves files untouched when the confirmation is declined', async () => {

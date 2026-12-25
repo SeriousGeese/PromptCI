@@ -860,13 +860,221 @@ describe('optimizeContext with keep: sentences (#622)', () => {
   });
 
   it('keeps CRLF line endings in both files', async () => {
-    const content = ['# Rules', '', '## Big', '', 'It is slow. Never do it', 'twice. It was tried.', '', 'x'.repeat(2100), ''].join('\r\n');
+    const content = ['# Rules', '', '## Big', '', 'It is slow. Never do it', 'twice. Twice was tried.', '', 'x'.repeat(2100), ''].join('\r\n');
     const result = await optimizeContext([makeFile(content, 'agents', '/repo/AGENTS.md')], { repoRoot: '/repo', keep: 'sentences' });
     const rewritten = result.changes.find((c) => c.filePath.endsWith('AGENTS.md'))!.newContent;
     const moved = result.changes.find((c) => c.filePath.endsWith('big.md'))!.newContent;
     expect(rewritten.startsWith('# Rules\r\n\r\n## Big\r\n\r\nNever do it\r\ntwice.\r\n\r\nBackground for "Big": ')).toBe(true);
     expect(rewritten.replace(/\r\n/g, '')).not.toMatch(/[\r\n]/);
-    expect(moved).toBe(`# Big\r\n\r\nIt is slow.\r\nIt was tried.\r\n\r\n${'x'.repeat(2100)}\r\n`);
+    expect(moved).toBe(`# Big\r\n\r\nIt is slow.\r\nTwice was tried.\r\n\r\n${'x'.repeat(2100)}\r\n`);
+  });
+});
+
+// Review of #630: a run with `keep: 'sentences'` over the output of a run with whole blocks wrote
+// a second document (git-2.md) and a second pointer under the same heading.
+describe('optimizeContext adds to the document a section already points to (#622)', () => {
+  const background = (n: number): string =>
+    `Background paragraph ${n}: the history is long and full of merges from many old branches of the code base, which is why some of the older tags look odd when you browse them in the web interface today.`;
+  const rule = (n: number): string =>
+    `Never push branch${n} to main. The history of branch${n} is long and complicated because many people touched it over the years, and nobody ever wrote down why the layout of it ended up the way it is now.`;
+  const GIT = ['# Project', '', '## Git', '', ...[0, 1, 2].flatMap((n) => [background(n), '']), ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((n) => [rule(n), ''])].join('\n');
+
+  async function inTempRepo(files: Record<string, string>, run: (root: string, apply: (result: OptimizeResult) => void) => Promise<void>): Promise<void> {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'promptci-optimize-622-'));
+    try {
+      for (const [rel, content] of Object.entries(files)) {
+        fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+        fs.writeFileSync(path.join(root, rel), content, 'utf-8');
+      }
+      await run(root, (result) => {
+        for (const change of result.changes) {
+          fs.mkdirSync(path.dirname(change.filePath), { recursive: true });
+          fs.writeFileSync(change.filePath, change.newContent, 'utf-8');
+        }
+      });
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  }
+  const optimize = async (root: string, keep: 'blocks' | 'sentences'): Promise<OptimizeResult> =>
+    optimizeContext(await scanFiles({ repoPath: root }), { repoRoot: root, keep });
+
+  it('blocks, then sentences: the further text goes into the same document, under the one pointer', async () => {
+    await inTempRepo({ 'AGENTS.md': GIT }, async (root, apply) => {
+      const first = await optimize(root, 'blocks');
+      apply(first);
+      const doc = path.join(root, 'Docs', 'git.md');
+      const before = fs.readFileSync(doc, 'utf-8');
+      expect(before).toBe(`# Git\n\n${[0, 1, 2].map(background).join('\n\n')}\n`);
+
+      const second = await optimize(root, 'sentences');
+      expect(second.changes.map((c) => path.relative(root, c.filePath).replace(/\\/g, '/')).sort()).toEqual(['AGENTS.md', 'Docs/git.md']);
+      const added = second.changes.find((c) => c.filePath === doc)!;
+      // The document is changed, not made: what it held is what the change starts from.
+      expect(added.originalContent).toBe(before);
+      const reasons = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => rule(n).slice(`Never push branch${n} to main. `.length));
+      expect(added.newContent).toBe(`${before}\n${reasons.join('\n\n')}\n`);
+      const rewritten = second.changes.find((c) => c.filePath.endsWith('AGENTS.md'))!.newContent;
+      expect(rewritten.match(/^Background for "Git": /gm)).toHaveLength(1);
+      expect(rewritten).toContain('Never push branch9 to main.\n\nBackground for "Git": [Docs/git.md](Docs/git.md). Read it when');
+      expect(second.sections[0]).toMatchObject({ outcome: 'split', targetPath: doc });
+      const check = await checkDirectivesKept({ repoPath: root }, second.changes);
+      expect([check.lost, check.moved, check.incomplete]).toEqual([[], [], []]);
+
+      apply(second);
+      expect(fs.existsSync(path.join(root, 'Docs', 'git-2.md'))).toBe(false);
+      expect((await optimize(root, 'sentences')).changes).toEqual([]);
+    });
+  });
+
+  it('writes a new document when the one the pointer names is not this section\'s', async () => {
+    const pointer = (target: string): string => `Background for "Git": [${target}](${target}). Read it when you need the reason for a rule above, or an example.`;
+    const cases: Array<{ target: string; files: Record<string, string> }> = [
+      // Not written for this heading.
+      { target: 'Docs/architecture.md', files: { 'Docs/architecture.md': '# Architecture\n\nHow the service is built.\n' } },
+      // Not in the folder this tool writes to.
+      { target: 'notes/git.md', files: { 'notes/git.md': '# Git\n\nNotes.\n', 'Docs/readme.md': '# Docs\n' } },
+      { target: '../git.md', files: { 'Docs/readme.md': '# Docs\n' } },
+      // Not there.
+      { target: 'Docs/git.md', files: { 'Docs/readme.md': '# Docs\n' } },
+    ];
+    for (const { target, files } of cases) {
+      const content = `${GIT}\n${pointer(target)}\n`;
+      await inTempRepo({ 'AGENTS.md': content, ...files }, async (root) => {
+        const result = await optimize(root, 'sentences');
+        const paths = result.changes.map((c) => path.relative(root, c.filePath).replace(/\\/g, '/')).sort();
+        expect(paths, target).toEqual(['AGENTS.md', 'Docs/git.md']);
+        const created = result.changes.find((c) => c.filePath === path.join(root, 'Docs', 'git.md'))!;
+        expect(created.originalContent, target).toBe('');
+        expect(created.newContent.startsWith('# Git\n\n'), target).toBe(true);
+      });
+    }
+  });
+
+  it('keeps a pointer whole that was joined to a paragraph by hand, and adds to its document', async () => {
+    const pointer = 'Background for "Git": [Docs/git.md](Docs/git.md). Read it when you need the reason for a rule above, or an example.';
+    const content = `${GIT}\nSome more background that was added by hand,\n${pointer}\n`;
+    await inTempRepo({ 'AGENTS.md': content, 'Docs/git.md': '# Git\n\nEarlier text.\n' }, async (root) => {
+      const result = await optimize(root, 'sentences');
+      const paths = result.changes.map((c) => path.relative(root, c.filePath).replace(/\\/g, '/')).sort();
+      expect(paths).toEqual(['AGENTS.md', 'Docs/git.md']);
+      const rewritten = result.changes.find((c) => c.filePath.endsWith('AGENTS.md'))!.newContent;
+      expect(rewritten.endsWith(`Never push branch9 to main.\n\nSome more background that was added by hand,\n${pointer}\n`)).toBe(true);
+      expect(result.changes.find((c) => c.filePath.endsWith('git.md'))!.newContent.startsWith('# Git\n\nEarlier text.\n\nBackground paragraph 0')).toBe(true);
+    });
+  });
+
+  it('adds to the document twice when two sections of one heading point to it', async () => {
+    // Not a case to make pretty: only no text may be lost, and no change may be listed twice.
+    const twice = `${GIT}\n${GIT.replace('# Project\n\n', '')}`;
+    await inTempRepo({ 'AGENTS.md': twice }, async (root, apply) => {
+      apply(await optimize(root, 'blocks'));
+      const second = await optimize(root, 'sentences');
+      const paths = second.changes.map((c) => c.filePath);
+      expect(new Set(paths).size).toBe(paths.length);
+      apply(second);
+      expect((await optimize(root, 'sentences')).changes).toEqual([]);
+      const all = fs.readdirSync(path.join(root, 'Docs')).map((f) => fs.readFileSync(path.join(root, 'Docs', f), 'utf-8')).join('\n') + fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf-8');
+      for (const n of [0, 9]) expect(all.split(`The history of branch${n} is long`).length - 1).toBe(2);
+    });
+  });
+});
+
+// Review of #630: a rule kept without the sentence that limits it is a wider rule.
+describe('optimizeContext with keep: sentences keeps the scope of a rule (#622)', () => {
+  const FIXTURE = path.join(EXAMPLES, 'fixture-optimize-scope');
+  const AGENTS = path.join(FIXTURE, 'AGENTS.md');
+
+  it('fixture-optimize-scope: each rule stays with the sentence that limits or extends it', async () => {
+    const result = await optimizeContext(await scanFiles({ repoPath: FIXTURE }), { repoRoot: FIXTURE, keep: 'sentences' });
+    const rewritten = result.changes.find((c) => c.filePath === AGENTS)!.newContent;
+    expect(rewritten).toContain(
+      [
+        '## Git',
+        '',
+        'Never push to main. The one exception is a hotfix that the release owner approved in the release',
+        'channel.',
+        '',
+        'Prefer rebase over merge. However, for release branches a merge commit is what the audit reads,',
+        'and it has to show both parents.',
+        '',
+        'Do not use force push. Unless the branch is yours and nobody else has pulled it.',
+        '',
+        '- **Money:** Never use floats for money. This also applies to tax rates.',
+        '- **Dates:** Always store a date in UTC. It is converted to the zone of the shop only when it is',
+        '  shown.',
+        '',
+        'Background for "Git": [Docs/git.md](Docs/git.md). Read it when you need the reason for a rule above, or an example.',
+      ].join('\n'),
+    );
+    const moved = result.changes.find((c) => c.filePath.endsWith('git.md'))!.newContent;
+    // The background moves, and no exception with it.
+    expect(moved).toContain('The branch was protected after a push');
+    expect(moved).toContain('- **Money:** Amounts are whole\n');
+    expect(moved).not.toMatch(/exception|However|Unless|also applies|It is converted/);
+    expect(result.sizes).toEqual([{ filePath: AGENTS, charactersBefore: 2582, charactersAfter: 992 }]);
+    const check = await checkDirectivesKept({ repoPath: FIXTURE }, result.changes);
+    expect([check.lost, check.moved, check.incomplete]).toEqual([[], [], []]);
+  });
+
+  it('fixture-optimize-scope: with whole blocks those paragraphs stay as they are', async () => {
+    const result = await optimizeContext(await scanFiles({ repoPath: FIXTURE }), { repoRoot: FIXTURE });
+    expect(result.sizes).toEqual([{ filePath: AGENTS, charactersBefore: 2582, charactersAfter: 1851 }]);
+    expect(result.changes.find((c) => c.filePath === AGENTS)!.newContent).toContain('comments to one of them. The tool has since been replaced, and the rule was kept.');
+  });
+});
+
+// Review of #630: "2019. It was slow back then." on a wrapped line was read as a list item, so the
+// paragraph was cut in the middle of a sentence, in both modes.
+describe('optimizeContext reads a wrapped line that starts with a number as text (#622)', () => {
+  const FIXTURE = path.join(EXAMPLES, 'fixture-optimize-wrapped-number');
+  const AGENTS = path.join(FIXTURE, 'AGENTS.md');
+  const docOf = (result: OptimizeResult): string => result.changes.find((c) => c.filePath.endsWith('build.md'))!.newContent;
+  const fileOf = (result: OptimizeResult): string => result.changes.find((c) => c.filePath === AGENTS)!.newContent;
+
+  it('fixture-optimize-wrapped-number: with whole blocks, the paragraph stays whole', async () => {
+    const result = await optimizeContext(await scanFiles({ repoPath: FIXTURE }), { repoRoot: FIXTURE });
+    const rewritten = fileOf(result);
+    expect(rewritten).toContain('Always use the build script. Mr. Jones wrote it in\n2019. It was slow back then.\n');
+    expect(rewritten).toContain('- Never edit the lockfile by hand. The last rebuild from nothing was in\n  2023. A day went into it,');
+    // The numbered list is one list of three steps, with the wrapped line of step 2.
+    expect(rewritten).toContain('2. Tag the commit. The tag has had the same form since\n   2020. The form is the version with a `v` in front.\n3. Push the tag');
+    // The item without a rule moves with its wrapped line.
+    expect(docOf(result)).toContain('- The build cache was added in\n  2021. Nobody has measured');
+    expect(docOf(result)).not.toContain('2019');
+    expect(result.sizes).toEqual([{ filePath: AGENTS, charactersBefore: 2492, charactersAfter: 990 }]);
+  });
+
+  it('fixture-optimize-wrapped-number: with sentences, no sentence is cut at the number', async () => {
+    const result = await optimizeContext(await scanFiles({ repoPath: FIXTURE }), { repoRoot: FIXTURE, keep: 'sentences' });
+    const rewritten = fileOf(result);
+    expect(rewritten).toContain('## Build\n\nAlways use the build script.\n\n- Never edit the lockfile by hand.\n');
+    expect(rewritten).not.toMatch(/2019|2023|2021|2020/);
+    const moved = docOf(result);
+    expect(moved).toContain('# Build\n\nMr. Jones wrote it in\n2019. It was slow back then.\n');
+    expect(moved).toContain('- The last rebuild from nothing was in\n  2023. A day went into it,');
+    expect(moved).toContain('2. The tag has had the same form since\n   2020. The form is the version with a `v` in front.\n');
+    const check = await checkDirectivesKept({ repoPath: FIXTURE }, result.changes);
+    expect([check.lost, check.moved, check.incomplete]).toEqual([[], [], []]);
+  });
+
+  it('changes nothing on a second run, in either mode', async () => {
+    for (const keep of ['blocks', 'sentences'] as const) {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'promptci-optimize-622-'));
+      try {
+        fs.copyFileSync(AGENTS, path.join(root, 'AGENTS.md'));
+        const first = await optimizeContext(await scanFiles({ repoPath: root }), { repoRoot: root, keep });
+        expect(first.changes.length).toBe(2);
+        for (const change of first.changes) {
+          fs.mkdirSync(path.dirname(change.filePath), { recursive: true });
+          fs.writeFileSync(change.filePath, change.newContent, 'utf-8');
+        }
+        const second = await optimizeContext(await scanFiles({ repoPath: root }), { repoRoot: root, keep });
+        expect(second.changes).toEqual([]);
+      } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+      }
+    }
   });
 });
 
@@ -937,6 +1145,43 @@ describe('optimizeContext rewrites relative links in moved text (#622)', () => {
       expect([check.lost, check.incomplete]).toEqual([[], []]);
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  // Review of #630: the question "does this path exist" went to the file system as it is, so the
+  // answer depended on the machine (a name in another case exists on macOS and Windows, not on
+  // Linux) and followed a link out of the repository. It goes through the scan's own tree now.
+  it('asks the repository tree whether a path exists: exact names, and nothing outside the repository', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'promptci-optimize-622-'));
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'promptci-optimize-622-outside-'));
+    try {
+      const write = (base: string, rel: string, content: string): void => {
+        fs.mkdirSync(path.dirname(path.join(base, rel)), { recursive: true });
+        fs.writeFileSync(path.join(base, rel), content, 'utf-8');
+      };
+      write(outside, 'notes.md', '# Notes\n');
+      write(root, 'AGENTS.md', '# Rules\n\n- Keep changes small.\n');
+      write(root, 'docs/testing.md', '# Testing\n');
+      try {
+        fs.symlinkSync(outside, path.join(root, 'shared'), 'dir');
+      } catch {
+        return; // No right to create a link here (Windows without developer mode).
+      }
+      write(
+        root,
+        'packages/app/AGENTS.md',
+        `# App\n\n## Background\n\nSee [shared notes](shared/notes.md), [testing](docs/testing.md) and [Testing](Docs/Testing.md).\n\n${'x'.repeat(2100)}\n`,
+      );
+      const result = await optimizeContext(await scanFiles({ repoPath: root }), { repoRoot: root });
+      const moved = result.changes.find((c) => c.filePath === path.join(root, 'docs', 'ai', 'background.md'))!.newContent;
+      // "shared/notes.md" is reached only through a link that leaves the repository: it is not
+      // read from the root. "Docs/Testing.md" is no name of this repository: neither is it.
+      expect(moved).toContain(
+        'See [shared notes](../../packages/app/shared/notes.md), [testing](../testing.md) and [Testing](../../packages/app/Docs/Testing.md).',
+      );
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+      fs.rmSync(outside, { recursive: true, force: true });
     }
   });
 

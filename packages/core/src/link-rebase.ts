@@ -14,7 +14,10 @@
  *
  * Left alone: a target with a scheme (`https:`, `mailto:`), one that starts with `/`, `~` or a
  * drive letter, one that holds a placeholder (`<name>`, `{name}`, `$NAME`, `*`), and anything in a
- * code span or a code fence, where a path is text to copy and not a link.
+ * code span, a code fence or an indented code block, where a path is text to copy and not a link.
+ *
+ * A link's text, like a tag, may be wrapped over the lines of a paragraph, so the open brackets
+ * and the open tag are carried from line to line, up to a blank line or a code block.
  *
  * Instruction files also write a link in a subfolder against the repository root, which the
  * directive inventory follows too. So when the caller can say which paths exist (`exists`), a
@@ -103,6 +106,16 @@ function headingText(line: string): string | undefined {
   return rest.slice(0, end).trimEnd();
 }
 
+/** `path` with its percent-escapes read ("%20" is a space), or as written when one is not valid. */
+function decoded(path: string): string {
+  if (!path.includes('%')) return path;
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
 /** One relative target as written against the new folder, or the target unchanged. */
 function rebaseTarget(
   target: string,
@@ -124,10 +137,12 @@ function rebaseTarget(
     return back === undefined ? target : back + rest;
   }
   // Written against the repository root, in a file of a subfolder: read it the way it was meant.
+  // The file is asked for by its name ("my file.md"), and the link stays as written ("my%20file.md").
   let base = fromDir;
   if (exists && fromDir.length > 0 && !fromDir.includes('..')) {
-    const own = fromRoot(path, fromDir);
-    const root = fromRoot(path, []);
+    const named = decoded(path);
+    const own = fromRoot(named, fromDir);
+    const root = fromRoot(named, []);
     if ((own === undefined || !exists(own)) && root !== undefined && root !== '' && exists(root)) base = [];
   }
   const rebased = rebasePath(path, base, toDir);
@@ -181,9 +196,15 @@ function targetEnd(line: string, start: number): { from: number; to: number } | 
   while (line[from] === ' ' || line[from] === '\t') from++;
   const limit = Math.min(line.length, from + MAX_TARGET);
   if (line[from] === '<') {
+    // "<docs/my file.md>" is a target only when the link ends after it, or a title follows. In
+    // "(<name>.md)" the brackets are a placeholder, and the target is read as plain text below.
     let close = from + 1;
     while (close < limit && line[close] !== '>') close++;
-    return close < limit ? { from: from + 1, to: close } : undefined;
+    if (close >= limit) return undefined;
+    let after = close + 1;
+    while (after < limit && (line[after] === ' ' || line[after] === '\t')) after++;
+    const next = line[after];
+    if (next === ')' || next === '"' || next === "'" || next === '(') return { from: from + 1, to: close };
   }
   // Up to a space or the bracket that closes the link. Brackets inside a target come in pairs.
   let depth = 0;
@@ -244,11 +265,19 @@ function tagMask(line: string, code: Uint8Array, open: boolean): { inTag: Uint8A
   return { inTag, open };
 }
 
+/** What a line of a paragraph leaves open for the next one. */
+interface Carried {
+  /** An HTML tag is open. */
+  tagOpen: boolean;
+  /** How many `[` are open: a link's text may be wrapped. */
+  brackets: number;
+}
+
 /**
- * The link targets of one line that is not in a code fence: `[from, to)` ranges, in order.
- * `tagOpen` says that an HTML tag of the line before is still open; the answer carries it on.
+ * The link targets of one line that is not in a code block: `[from, to)` ranges, in order.
+ * `carried` is what the lines before left open; it is updated for the next line.
  */
-function targetsOf(line: string, tagOpen: boolean): { targets: Array<{ from: number; to: number }>; tagOpen: boolean } {
+function targetsOf(line: string, carried: Carried): Array<{ from: number; to: number }> {
   const mask = codeMask(line);
   const found: Array<{ from: number; to: number }> = [];
 
@@ -263,7 +292,11 @@ function targetsOf(line: string, tagOpen: boolean): { targets: Array<{ from: num
       if (line[from] === '<') {
         // A target in angle brackets may hold spaces.
         const end = line.indexOf('>', from + 1);
-        if (end <= from + 1) return { targets: found, tagOpen: false };
+        if (end <= from + 1) {
+          carried.tagOpen = false;
+          carried.brackets = 0;
+          return found;
+        }
         from++;
         to = end;
       } else {
@@ -274,12 +307,14 @@ function targetsOf(line: string, tagOpen: boolean): { targets: Array<{ from: num
       while (line[after] === ' ' || line[after] === '\t' || line[after] === '\r') after++;
       const next = line[after];
       if (to > from && (next === undefined || next === '"' || next === "'" || next === '(')) found.push({ from, to });
-      return { targets: found, tagOpen: false };
+      carried.tagOpen = false;
+      carried.brackets = 0;
+      return found;
     }
   }
 
-  // Inline links and images: "](" after an open "[".
-  let open = 0;
+  // Inline links and images: "](" after an open "[", on this line or on one before it.
+  let open = carried.brackets;
   for (let i = 0; i < line.length; i++) {
     if (mask[i]) continue;
     const ch = line[i]!;
@@ -297,8 +332,11 @@ function targetsOf(line: string, tagOpen: boolean): { targets: Array<{ from: num
     }
   }
 
+  carried.brackets = open;
+
   // href="…" and src="…" of an HTML tag. In a sentence, outside a tag, they are text.
-  const tags = tagMask(line, mask, tagOpen);
+  const tags = tagMask(line, mask, carried.tagOpen);
+  carried.tagOpen = tags.open;
   for (const attribute of ['href=', 'src=']) {
     for (let at = line.indexOf(attribute); at >= 0; at = line.indexOf(attribute, at + 1)) {
       const quote = line[at + attribute.length];
@@ -311,7 +349,21 @@ function targetsOf(line: string, tagOpen: boolean): { targets: Array<{ from: num
     }
   }
   // In order. One that overlaps the one before it is dropped by the caller.
-  return { targets: found.sort((a, b) => a.from - b.from), tagOpen: tags.open };
+  return found.sort((a, b) => a.from - b.from);
+}
+
+/** A list item: a bullet or a number, then white space or the end of the line. */
+const LIST_START = /^[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$)/;
+
+/** The width of a line's leading white space. A tab goes to the next stop of four. */
+function indentWidth(line: string): number {
+  let width = 0;
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === ' ') width++;
+    else if (line[i] === '\t') width += 4 - (width % 4);
+    else break;
+  }
+  return width;
 }
 
 /** `input.lines` with every relative link written against `toDir`. */
@@ -327,16 +379,45 @@ export function rebaseLinks(input: RebaseLinksInput): string[] {
     if (heading !== undefined) anchors.add(anchorOf(heading));
   });
 
-  // A tag can run over several lines of a paragraph. A blank line or a code fence ends it.
-  let tagOpen = false;
+  // A tag or a link's text can run over several lines of a paragraph. A blank line or a code
+  // block ends it.
+  const carried: Carried = { tagOpen: false, brackets: 0 };
+  const endParagraph = (): void => {
+    carried.tagOpen = false;
+    carried.brackets = 0;
+  };
+  // An indented code block: lines indented by four columns or more that follow a blank line, a
+  // heading or a code fence. Under a line of text they carry that text on, and in a list they are
+  // text of an item.
+  let afterBreak = true;
+  let inList = false;
+  let inCode = false;
   return input.lines.map((line, i) => {
-    if (fences[i]?.inFence || line.trim() === '') {
-      tagOpen = false;
+    if (fences[i]?.inFence) {
+      endParagraph();
+      afterBreak = true;
+      inCode = false;
       return line;
     }
-    const read = targetsOf(line, tagOpen);
-    tagOpen = read.tagOpen;
-    const targets = read.targets;
+    if (line.trim() === '') {
+      endParagraph();
+      afterBreak = true;
+      return line;
+    }
+    const indent = indentWidth(line);
+    if (indent >= 4 && (inCode || (afterBreak && !inList))) {
+      endParagraph();
+      inCode = true;
+      afterBreak = false;
+      return line;
+    }
+    inCode = false;
+    const heading = HEADING.test(line);
+    if (heading) inList = false;
+    else if (LIST_START.test(line)) inList = true;
+    else if (afterBreak && indent < 2) inList = false;
+    afterBreak = heading;
+    const targets = targetsOf(line, carried);
     if (targets.length === 0) return line;
     let out = '';
     let at = 0;

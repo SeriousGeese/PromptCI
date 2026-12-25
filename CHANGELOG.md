@@ -102,13 +102,21 @@ into the GitHub release notes when you publish, then move them under that versio
   - New option `--keep sentences`: keep only the sentences that are directives and move the other
     sentences of their paragraph or list item. A sentence is never cut, and a paragraph stays
     whole when a cut would split emphasis, a code span, a link or a quotation. A bold label that
-    opens the paragraph or item (`**Money:**`) is written on both sides. The default,
-    `--keep blocks`, keeps the whole paragraph. The size limit applies in both modes, so choose
-    the mode for the first run.
+    opens the paragraph or item (`**Money:**`) is written on both sides. A sentence that limits
+    or extends the rule before it stays with that rule ("Unless the branch is yours.", "This also
+    applies to tax rates."): it is known by its first word or by "the only exception", so some
+    background that opens with "It" or "This" stays too. The default, `--keep blocks`, keeps the
+    whole paragraph. The size limit applies in both modes, so choose the mode for the first run.
+  - A wrapped line that starts with a number ("2019. It was slow back then.") is text of its
+    paragraph, as Markdown reads it, and not a list item: the paragraph is no longer cut there.
+  - When a later run moves more of a section that already has this command's pointer, the text
+    is added to the document that pointer names. The section keeps one pointer and one document.
   - **Fixed: relative links in moved text.** A relative link or image was copied as written, so
     in `Docs/` it named a different file, for root and subfolder instruction files alike. Links,
     images, reference definitions and the `href` and `src` of an HTML tag are now rewritten for
-    the new folder, and a link to a heading of the instruction file points back at it.
+    the new folder, and a link to a heading of the instruction file points back at it. A link
+    whose text is wrapped over lines is rewritten too. Code spans, code fences, indented code
+    blocks and placeholders such as `<name>.md` are left as written.
   - The preview lists each line of a split section as `stay`, `move` or `both`, and each rewritten
     file's size before and after.
   - Fixed: a line that starts like a date line or like pasted scan output ("date", "Files
