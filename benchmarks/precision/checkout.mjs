@@ -5,9 +5,20 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-/** `--cache`, else $PROMPTCI_BENCH_CACHE, else promptci-bench under the system temp dir. */
+/**
+ * `--cache`, else $PROMPTCI_BENCH_CACHE, else promptci-bench in the user's cache directory:
+ * $XDG_CACHE_HOME (when absolute), %LOCALAPPDATA% on Windows, else ~/.cache. Not the system temp
+ * dir: the corpus is hundreds of thousands of files, and a tmpfs /tmp runs out of inodes.
+ */
 export function defaultCacheDir(arg) {
-  return path.resolve(arg ?? process.env.PROMPTCI_BENCH_CACHE ?? path.join(os.tmpdir(), 'promptci-bench'));
+  return path.resolve(arg ?? process.env.PROMPTCI_BENCH_CACHE ?? path.join(userCacheDir(), 'promptci-bench'));
+}
+
+function userCacheDir() {
+  const xdg = process.env.XDG_CACHE_HOME;
+  if (xdg && path.isAbsolute(xdg)) return xdg;
+  if (process.platform === 'win32' && process.env.LOCALAPPDATA) return process.env.LOCALAPPDATA;
+  return path.join(os.homedir(), '.cache');
 }
 
 /** Resolves --core to the built core entry: a worktree, a package dir, a dist dir or the file. */

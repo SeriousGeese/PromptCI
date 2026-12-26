@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import os from 'node:os';
+import { defaultCacheDir } from './checkout.mjs';
 import {
   buildSummary,
   checkOf,
@@ -218,5 +220,46 @@ describe('committed corpus', () => {
         expect(l, r.name).not.toHaveProperty('evidence');
       }
     }
+  });
+});
+
+describe('clone cache location', () => {
+  const keys = ['PROMPTCI_BENCH_CACHE', 'XDG_CACHE_HOME', 'LOCALAPPDATA'];
+  const withEnv = (env, fn) => {
+    const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+    for (const k of keys) delete process.env[k];
+    Object.assign(process.env, env);
+    try {
+      return fn();
+    } finally {
+      for (const k of keys) {
+        if (saved[k] === undefined) delete process.env[k];
+        else process.env[k] = saved[k];
+      }
+    }
+  };
+  const abs = (...p) => path.resolve(path.sep, ...p);
+
+  it('takes --cache first, then $PROMPTCI_BENCH_CACHE', () => {
+    withEnv({ PROMPTCI_BENCH_CACHE: abs('env-cache') }, () => {
+      expect(defaultCacheDir(abs('arg-cache'))).toBe(abs('arg-cache'));
+      expect(defaultCacheDir()).toBe(abs('env-cache'));
+    });
+  });
+
+  it('defaults to a per-user cache on disk, never the system temp dir', () => {
+    // Tens of thousands of files per corpus set: a tmpfs /tmp runs out of inodes.
+    withEnv({ XDG_CACHE_HOME: abs('xdg') }, () => {
+      expect(defaultCacheDir()).toBe(path.join(abs('xdg'), 'promptci-bench'));
+    });
+    withEnv({ XDG_CACHE_HOME: 'relative/ignored' }, () => {
+      const dir = defaultCacheDir();
+      expect(dir.startsWith(os.tmpdir())).toBe(false);
+      expect(dir).toBe(
+        process.platform === 'win32' && process.env.LOCALAPPDATA
+          ? path.join(process.env.LOCALAPPDATA, 'promptci-bench')
+          : path.join(os.homedir(), '.cache', 'promptci-bench'),
+      );
+    });
   });
 });

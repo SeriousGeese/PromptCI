@@ -29,7 +29,7 @@ set other than the four train sets. Two runs give byte-identical output. Its out
 beside it as [`code-reading/s5-scan.out.json`](code-reading/s5-scan.out.json). To reproduce it:
 
 ```sh
-node Docs/research/ai-signals/code-reading/s5-scan.mjs /tmp/promptci-bench > Docs/research/ai-signals/code-reading/s5-scan.out.json
+node Docs/research/ai-signals/code-reading/s5-scan.mjs ~/.cache/promptci-bench > Docs/research/ai-signals/code-reading/s5-scan.out.json
 ```
 
 **Sizes** are the bytes of tracked files as checked out. The clones use `core.autocrlf=true`, so

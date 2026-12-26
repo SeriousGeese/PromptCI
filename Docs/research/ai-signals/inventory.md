@@ -20,7 +20,7 @@ before it is designed. It does not propose detectors, thresholds or precision nu
   [`inventory/inventory.json`](inventory/inventory.json). Regenerate with:
 
   ```sh
-  node Docs/research/ai-signals/inventory/inventory.mjs --cache /tmp/promptci-bench --tables
+  node Docs/research/ai-signals/inventory/inventory.mjs --cache ~/.cache/promptci-bench --tables
   ```
 
   The script is offline by default: a missing or dirty clone is an error. Pass `--clone` to let
