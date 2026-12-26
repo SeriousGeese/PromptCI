@@ -10,7 +10,7 @@
  * Usage:
  *   node s2-scan.mjs <cache-dir> [corpus-dir] > s2-scan.out.json
  *
- *   <cache-dir>   holds <set>/<name> clones, e.g. /tmp/promptci-bench
+ *   <cache-dir>   holds <set>/<name> clones, e.g. ~/.cache/promptci-bench
  *   [corpus-dir]  holds <set>/<name>.json pins; defaults to benchmarks/precision/corpus
  *                 relative to this repository
  *

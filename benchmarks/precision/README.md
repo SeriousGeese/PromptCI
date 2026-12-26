@@ -15,10 +15,12 @@ pnpm bench:precision --core ../other-worktree --json out.json
 ```
 
 The first run clones each repository, shallow and at its pinned commit, into a cache outside this
-repository: `$PROMPTCI_BENCH_CACHE`, `--cache <dir>`, or `promptci-bench` under the system temp
-directory. Later runs reuse the cache, and `--offline` refuses to clone. Clones pin
-`core.longpaths=true`, `core.autocrlf=true` and `core.symlinks=false`, so Windows and Linux read
-the same bytes (finding ids hash file contents, and the labels were made from Windows checkouts).
+repository: `--cache <dir>`, `$PROMPTCI_BENCH_CACHE`, or `promptci-bench` in your user cache
+directory (`$XDG_CACHE_HOME`, `%LOCALAPPDATA%` on Windows, else `~/.cache`). The corpus is hundreds
+of thousands of files, so keep it off a tmpfs `/tmp`. Later runs reuse the cache, and `--offline`
+refuses to clone. Clones pin `core.longpaths=true`, `core.autocrlf=true` and `core.symlinks=false`,
+so Windows and Linux read the same bytes (finding ids hash file contents, and the labels were made
+from Windows checkouts).
 Scanning goes through the `@promptci/core` API, which writes nothing into the clones.
 Shallow clones have no history, so the rename notes dead-reference findings add from `git log`
 do not appear; finding ids, buckets and scoring are unaffected.

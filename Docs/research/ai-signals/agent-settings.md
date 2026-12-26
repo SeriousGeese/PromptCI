@@ -16,7 +16,7 @@ give byte-identical results. Its output is committed beside it as
 [`agent-settings/s2-scan.out.json`](agent-settings/s2-scan.out.json). To reproduce it:
 
 ```sh
-node Docs/research/ai-signals/agent-settings/s2-scan.mjs /tmp/promptci-bench > Docs/research/ai-signals/agent-settings/s2-scan.out.json
+node Docs/research/ai-signals/agent-settings/s2-scan.mjs ~/.cache/promptci-bench > Docs/research/ai-signals/agent-settings/s2-scan.out.json
 ```
 
 ## Summary
