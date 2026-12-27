@@ -9,6 +9,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
+import { calibrateTokens } from '../src/token-calibration.js';
 import { buildLoadModel, CLAUDE_SKILL_LISTING_MAX_CHARS, listingChars, SKILL_LISTING_MAX_CHARS } from '../src/load-model.js';
 import type { InstructionFile } from '../src/types.js';
 
@@ -29,21 +30,25 @@ const sumChars = (files: readonly InstructionFile[]): number => files.reduce((su
 async function claudeRoot(root: string) {
   const report = await scan({ repoPath: root });
   const ctx = report.effectiveContext?.agents.find((a) => a.agent === 'claude-code')?.contexts.find((c) => c.cwd === '');
-  return { ctx };
+  // The characters ÷ 4 estimates of the context's files, before Claude Code's token factor.
+  const fileTokens = (ctx?.files ?? []).reduce((sum, f) => sum + report.filesScanned.find((s) => s.path === path.join(root, f.path))!.estimatedTokens, 0);
+  return { ctx, fileTokens };
 }
+/** #625: the view shows Claude Code's token factor applied to a characters ÷ 4 estimate. */
+const shown = (base: number): number => calibrateTokens(base, 'claude-code');
 
 describe('fixture-skill-listing-budget and its clean twin (#548)', () => {
   it('counts a listing over the budget as the budget', async () => {
     // Eight descriptions, 9,869 characters in all (the fixture's README).
-    const { ctx } = await claudeRoot(TRIGGER);
-    expect(ctx?.listingTokens).toBe(CLAUDE_SKILL_LISTING_MAX_CHARS / 4);
-    expect(ctx?.estimatedTokens).toBe(ctx!.files.reduce((sum, f) => sum + f.estimatedTokens, 0) + CLAUDE_SKILL_LISTING_MAX_CHARS / 4);
+    const { ctx, fileTokens } = await claudeRoot(TRIGGER);
+    expect(ctx?.listingTokens).toBe(shown(CLAUDE_SKILL_LISTING_MAX_CHARS / 4));
+    expect(ctx?.estimatedTokens).toBe(shown(fileTokens + CLAUDE_SKILL_LISTING_MAX_CHARS / 4));
   });
 
   it('counts a listing under the budget in full', async () => {
     const { ctx } = await claudeRoot(CLEAN);
     // Three of the same descriptions, 3,670 characters in all.
-    expect(ctx?.listingTokens).toBe(Math.round(3670 / 4));
+    expect(ctx?.listingTokens).toBe(shown(Math.round(3670 / 4)));
   });
 });
 

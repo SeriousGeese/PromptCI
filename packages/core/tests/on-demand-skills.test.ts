@@ -12,6 +12,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { scan } from '../src/scan.js';
+import { calibrateTokens } from '../src/token-calibration.js';
 
 const cleanups: string[] = [];
 afterEach(() => {
@@ -103,7 +104,8 @@ describe('scan() — load-on-demand skill bodies', () => {
 
   it('excludes on-demand skill bodies from the always-loaded total; only the description is listed (#272)', async () => {
     const dir = makeRepo();
-    write(dir, 'CLAUDE.md', '# Project\n\nRun `pnpm test` before you say a task is done.\n');
+    const memory = '# Project\n\nRun `pnpm test` before you say a task is done.\n';
+    write(dir, 'CLAUDE.md', memory);
 
     const withoutSkill = await scan({ repoPath: dir });
 
@@ -118,9 +120,10 @@ describe('scan() — load-on-demand skill bodies', () => {
     const withSkill = await scan({ repoPath: dir });
 
     const description = 'A skill with a large on-demand body used on request';
-    expect(withSkill.metrics?.estimatedInstructionTokens).toBe(
-      (withoutSkill.metrics?.estimatedInstructionTokens ?? 0) + Math.round(description.length / 4),
-    );
+    // #625: both totals carry Claude Code's token factor, applied to the characters ÷ 4 total.
+    const base = Math.round(memory.length / 4);
+    expect(withoutSkill.metrics?.estimatedInstructionTokens).toBe(calibrateTokens(base, 'claude-code'));
+    expect(withSkill.metrics?.estimatedInstructionTokens).toBe(calibrateTokens(base + Math.round(description.length / 4), 'claude-code'));
     expect(withSkill.metrics?.estimatedOnDemandTokens ?? 0).toBeGreaterThan(0);
   });
 });

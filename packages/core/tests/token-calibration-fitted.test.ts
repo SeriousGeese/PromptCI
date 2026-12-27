@@ -1,7 +1,8 @@
 /**
- * #625: a scan with fitted token factors. The bundled table has none yet, so this
- * file swaps in a test table: every helper the scan calls reads it in place of
- * the bundled one. It shows which figures a factor scales and which it leaves.
+ * #625: a scan with fitted token factors. This file swaps in a test table with
+ * round factors, so its arithmetic does not move when the bundled factors are
+ * refitted: every helper the scan calls reads it in place of the bundled one.
+ * It shows which figures a factor scales and which it leaves.
  */
 
 import { describe, it, expect, afterEach, vi } from 'vitest';

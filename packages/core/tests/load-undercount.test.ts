@@ -15,6 +15,7 @@ import { CODEX_SKILL_LISTING_MAX_CHARS, largestContext, listingChars, SKILL_LIST
 import type { AgentContext } from '../src/load-model.js';
 import { fileIdPath } from '../src/finding-id.js';
 import { scan } from '../src/scan.js';
+import { calibrateTokens } from '../src/token-calibration.js';
 import { generateSarifReport } from '../src/sarif.js';
 import type { InstructionFile } from '../src/types.js';
 
@@ -55,7 +56,8 @@ describe('load model extras: fixtures (#272)', () => {
     expect(ctx.listingChars).toBe(listed);
     expect(ctx.chars).toBe(sumChars(ctx.files) + sumChars(ctx.external!) + listed);
     expect(ctx.tokens).toBe(sumTokens(ctx.files) + sumTokens(ctx.external!) + Math.round(listed / 4));
-    expect(context.metrics.estimatedInstructionTokens).toBe(ctx.tokens);
+    // #625: the load model counts characters ÷ 4; the headline applies Claude Code's token factor.
+    expect(context.metrics.estimatedInstructionTokens).toBe(calibrateTokens(ctx.tokens, 'claude-code'));
     expect(context.metrics.instructionFileCount).toBe(2);
     expect(context.metrics.largestInstructionFiles!.map((f) => path.basename(f.path)).sort()).toEqual(['CLAUDE.md', 'architecture.md']);
     // Counted, never scanned: no detector reads the imported notes as instructions.

@@ -38,6 +38,9 @@ const FITTED: TokenFactorTable = {
   },
 };
 
+/** The table before any fit: version 0, every factor 1. */
+const UNFITTED: TokenFactorTable = { version: '0', factors: {} };
+
 function ctx(agent: AgentContext['agent'], chars: number): AgentContext {
   return { ...(agent ? { agent } : {}), cwd: '', files: [], chars, tokens: Math.round(chars / 4) };
 }
@@ -45,13 +48,18 @@ const model = (...contexts: AgentContext[]) => ({ contexts }) as unknown as Load
 
 describe('the bundled token factor table (#625)', () => {
   // The pin: a change to a factor or to the version shows up here, in review.
-  it('is version 0 with no fitted factor, so every agent uses characters ÷ 4 as is', () => {
+  it('is version 2026-12-25, with a fitted factor for Claude Code and for Codex and for no other agent', () => {
     expect(TOKEN_ESTIMATOR).toBe('chars/4');
     expect(UNFITTED_TOKEN_FACTOR_VERSION).toBe('0');
-    expect(TOKEN_FACTOR_VERSION).toBe('0');
-    expect(AGENT_TOKEN_FACTORS).toEqual({});
-    expect(TOKEN_FACTOR_TABLE).toEqual({ version: '0', factors: {} });
-    for (const agent of AGENT_IDS) expect(agentTokenFactor(agent)).toBe(1);
+    expect(TOKEN_FACTOR_VERSION).toBe('2026-12-25');
+    expect(AGENT_TOKEN_FACTORS).toEqual({
+      'claude-code': { factor: 1.575, ci95: [1.533, 1.646], iqr: [1.503, 1.759], samples: 178, groups: 60 },
+      codex: { factor: 0.959, ci95: [0.943, 0.99], iqr: [0.92, 1.019], samples: 120, groups: 60 },
+    });
+    expect(TOKEN_FACTOR_TABLE).toEqual({ version: '2026-12-25', factors: AGENT_TOKEN_FACTORS });
+    for (const agent of AGENT_IDS) {
+      expect(agentTokenFactor(agent)).toBe(agent === 'claude-code' ? 1.575 : agent === 'codex' ? 0.959 : 1);
+    }
     expect(agentTokenFactor(undefined)).toBe(1);
   });
 
@@ -59,9 +67,12 @@ describe('the bundled token factor table (#625)', () => {
     expect(tokenFactorTableProblems()).toEqual([]);
   });
 
-  it('leaves every estimate untouched', () => {
+  it('scales a Claude Code and a Codex estimate, and leaves every other estimate untouched', () => {
+    expect(calibrateTokens(1000, 'claude-code')).toBe(1575);
+    expect(calibrateTokens(1000, 'codex')).toBe(959);
+    expect(calibrateTokens(1942, 'claude-code')).toBe(3059);
     for (const tokens of [0, 1, 7, 1234, 6200.25]) {
-      expect(calibrateTokens(tokens, 'claude-code')).toBe(tokens);
+      for (const agent of AGENT_IDS.filter((a) => a !== 'claude-code' && a !== 'codex')) expect(calibrateTokens(tokens, agent)).toBe(tokens);
       expect(calibrateTokens(tokens, undefined)).toBe(tokens);
     }
   });
@@ -88,8 +99,18 @@ describe('headlineContext', () => {
     const b = ctx('claude-code', 4000);
     const c = ctx('cursor', 3000);
     for (const m of [model(a, b, c), model(c, b, a), model(), model(ctx(undefined, 10))]) {
-      expect(headlineContext(m)).toBe(largestContext(m));
+      expect(headlineContext(m, UNFITTED)).toBe(largestContext(m));
     }
+  });
+
+  it('with the bundled factors, puts Claude Code ahead of a Codex context of the same size', () => {
+    const codex = ctx('codex', 4000);
+    const claude = ctx('claude-code', 4000);
+    expect(largestContext(model(codex, claude))).toBe(codex);
+    expect(headlineContext(model(codex, claude))).toBe(claude);
+    // Agents without a fitted factor still compare by characters.
+    const cursor = ctx('cursor', 6400); // 1600 tokens, above Claude Code's 1000 × 1.575
+    expect(headlineContext(model(codex, claude, cursor))).toBe(cursor);
   });
 
   it('picks the largest context by scaled size', () => {
@@ -102,7 +123,7 @@ describe('headlineContext', () => {
 
 describe('tokenEstimatorInfo', () => {
   it('says the estimate is not fitted when no factor is', () => {
-    const info = tokenEstimatorInfo(['claude-code', 'codex']);
+    const info = tokenEstimatorInfo(['claude-code', 'codex'], UNFITTED);
     expect(info).toEqual({
       name: 'chars/4',
       factorVersion: '0',
@@ -116,6 +137,30 @@ describe('tokenEstimatorInfo', () => {
     });
     expect(describeTokenEstimator(info)).toBe(
       "characters ÷ 4, factor version 0 (not fitted to measured token usage, so an agent's own count can differ noticeably)",
+    );
+  });
+
+  // The pin of the public wording: this is the note every report with these agents carries.
+  it('states the bundled factors, what they were fitted on and the agents without one', () => {
+    const info = tokenEstimatorInfo(['claude-code', 'codex', 'cursor']);
+    expect(info.factorVersion).toBe('2026-12-25');
+    expect(info.factors).toEqual([
+      { agent: 'Claude Code', factor: 1.575, fitted: true, ci95: { low: 1.533, high: 1.646 }, iqr: { low: 1.503, high: 1.759 }, samples: 178, groups: 60 },
+      { agent: 'Codex', factor: 0.959, fitted: true, ci95: { low: 0.943, high: 0.99 }, iqr: { low: 0.92, high: 1.019 }, samples: 120, groups: 60 },
+      { agent: 'Cursor', factor: 1, fitted: false },
+    ]);
+    expect(info.accuracy).toBe(
+      'Token counts are estimates: characters ÷ 4, times a per-agent factor fitted to the token usage agents reported in our benchmark runs (factor version 2026-12-25). ' +
+        'Claude Code: factor 1.575 (95% interval 1.533 to 1.646), fitted on 178 measurements from 60 repositories; for the middle half of those repositories the typical measured count was 1.503 to 1.759 times the characters ÷ 4 estimate. ' +
+        'Codex: factor 0.959 (95% interval 0.943 to 0.99), fitted on 120 measurements from 60 repositories; for the middle half of those repositories the typical measured count was 0.92 to 1.019 times the characters ÷ 4 estimate. ' +
+        'Cursor: no fitted factor, so characters ÷ 4 is used as is and the real count can differ noticeably.',
+    );
+    expect(describeTokenEstimator(info)).toBe(
+      'characters ÷ 4 times a per-agent factor, factor version 2026-12-25 (Claude Code ×1.575, Codex ×0.959, fitted to measured token usage)',
+    );
+    // A scan with no agent that has a fitted factor says so plainly.
+    expect(describeTokenEstimator(tokenEstimatorInfo(['cursor']))).toBe(
+      "characters ÷ 4, factor version 2026-12-25 (not fitted to measured token usage, so an agent's own count can differ noticeably)",
     );
   });
 
@@ -198,32 +243,49 @@ describe('a scan states its estimator (#625)', () => {
     const report = await scan({ repoPath: path.join(EXAMPLES, 'fixture-effective-context') });
     const estimator = report.metrics!.tokenEstimator!;
     expect(estimator.name).toBe('chars/4');
-    expect(estimator.factorVersion).toBe('0');
+    expect(estimator.factorVersion).toBe('2026-12-25');
     // One line per agent with a context of its own, in the same order.
     expect(estimator.factors!.map((f) => f.agent)).toEqual(report.metrics!.agentContexts!.map((c) => c.agent));
-    expect(estimator.factors!.every((f) => f.factor === 1 && !f.fitted)).toBe(true);
-    expect(report.effectiveContext).toMatchObject({ tokenEstimator: 'chars/4', tokenFactorVersion: '0' });
+    const factors = Object.fromEntries(estimator.factors!.map((f) => [f.agent, f]));
+    expect(factors['Claude Code']).toMatchObject({ factor: 1.575, fitted: true, samples: 178, groups: 60 });
+    expect(factors['Codex']).toMatchObject({ factor: 0.959, fitted: true, samples: 120, groups: 60 });
+    const others = estimator.factors!.filter((f) => f.agent !== 'Claude Code' && f.agent !== 'Codex');
+    expect(others.length).toBeGreaterThan(0);
+    expect(others.every((f) => f.factor === 1 && !f.fitted)).toBe(true);
+    expect(report.effectiveContext).toMatchObject({ tokenEstimator: 'chars/4', tokenFactorVersion: '2026-12-25' });
 
     const json = JSON.parse(generateJsonReport(report));
     expect(json.metrics.tokenEstimator).toEqual(estimator);
-    expect(json.effectiveContext.tokenFactorVersion).toBe('0');
+    expect(json.effectiveContext.tokenFactorVersion).toBe('2026-12-25');
 
     const md = generateMarkdownReport(report);
     expect(md).toContain('**Estimated instruction tokens per request:** ');
-    expect(md).toContain(`**Token estimate:** estimator \`chars/4\`, factor version \`0\`. ${estimator.accuracy} ${PER_REQUEST_NOTE}`);
+    expect(md).toContain(`**Token estimate:** estimator \`chars/4\`, factor version \`2026-12-25\`. ${estimator.accuracy} ${PER_REQUEST_NOTE}`);
   });
 
-  it('with no factor fitted, an agent figure is still the sum of its files', async () => {
+  it("a Claude Code figure carries its factor, a file's own figure does not, and an agent without a factor is the sum of its files", async () => {
     const report = await scan({ repoPath: path.join(EXAMPLES, 'fixture-effective-context') });
     const tokensOf = (rel: string) => report.filesScanned.find((f) => f.path.endsWith(`${path.sep}${rel}`))!.estimatedTokens;
     const claude = report.effectiveContext!.agents.find((a) => a.agent === 'claude-code')!;
-    expect(claude.contexts[0]!.files).toEqual([{ path: 'CLAUDE.md', estimatedTokens: tokensOf('CLAUDE.md') }]);
+    // 139 characters: 35 tokens at characters ÷ 4, 55 with Claude Code's factor.
+    expect(tokensOf('CLAUDE.md')).toBe(35);
+    expect(claude.contexts[0]!.files).toEqual([{ path: 'CLAUDE.md', estimatedTokens: 55 }]);
+    expect(claude.tokensPerTurn).toBe(55);
     expect(claude.tokensPerTurn).toBe(claude.contexts[0]!.estimatedTokens);
     expect(report.metrics!.agentContexts!.find((c) => c.agent === 'Claude Code')!.estimatedTokens).toBe(claude.tokensPerTurn);
+
+    const unfitted = report.effectiveContext!.agents.filter((a) => a.agent !== 'claude-code' && a.agent !== 'codex' && a.contexts.length > 0);
+    expect(unfitted.length).toBeGreaterThan(0);
+    for (const agent of unfitted) {
+      for (const context of agent.contexts) {
+        expect(context.estimatedTokens).toBe(context.files.reduce((sum, f) => sum + f.estimatedTokens, 0) + (context.listingTokens ?? 0));
+        for (const f of context.files) expect(f.estimatedTokens).toBe(tokensOf(f.path.split('/').join(path.sep)));
+      }
+    }
   });
 
   it('and so does context analyze', async () => {
     const analysis = await analyzeContext({ repoPath: path.join(EXAMPLES, 'fixture-effective-context') });
-    expect(analysis.metrics.tokenEstimator).toMatchObject({ name: 'chars/4', factorVersion: '0' });
+    expect(analysis.metrics.tokenEstimator).toMatchObject({ name: 'chars/4', factorVersion: '2026-12-25' });
   });
 });

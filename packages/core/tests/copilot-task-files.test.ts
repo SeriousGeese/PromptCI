@@ -10,6 +10,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { scan } from '../src/scan.js';
+import { calibrateTokens } from '../src/token-calibration.js';
 import { isCopilotTaskFile, scanFiles } from '../src/scanner.js';
 import { DEAD_REF_CHECKS } from './dead-ref-opt-in.js';
 
@@ -48,7 +49,9 @@ describe('Copilot task files (#278)', () => {
   it('keeps them out of the always-loaded token total', async () => {
     const report = await scan({ checks: DEAD_REF_CHECKS, repoPath: root });
     const agents = report.filesScanned.find((f) => rel(root, f.path) === 'AGENTS.md')!;
-    expect(report.metrics?.estimatedInstructionTokens).toBe(agents.estimatedTokens);
+    // #625: the headline is Claude Code's context, AGENTS.md alone, with Claude Code's token factor.
+    expect(report.metrics?.largestContextAgent).toBe('Claude Code');
+    expect(report.metrics?.estimatedInstructionTokens).toBe(calibrateTokens(agents.estimatedTokens, 'claude-code'));
   });
 });
 

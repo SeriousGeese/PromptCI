@@ -20,8 +20,25 @@ into the GitHub release notes when you publish, then move them under that versio
   Windows, one on another drive or on a network share was not, because its path relative to the
   directory is its whole path. Neither command passes such a file, so this matters only to a caller
   of `checkDirectivesKept` or `diffDirectivesForChanges` in `@promptci/core` that does.
-- **Token figures are named for what they count, and say how they were estimated (#625).** No
-  figure changes in this release.
+- **Token figures for Claude Code and Codex are now fitted to measured token usage (#625).** A
+  report's per-agent token figures are characters ÷ 4 times a per-agent factor, and the factor
+  table is now version `2026-12-25`:
+  - **Claude Code: ×1.575** (95% interval 1.533 to 1.646). Its figures rise by about 58%.
+  - **Codex: ×0.959** (95% interval 0.943 to 0.99). Its figures fall by about 4%.
+  - Every other agent keeps the factor 1, so its figures do not change.
+  - What changes: the headline "Instruction tokens per request", each agent's context total, the
+    effective-context view, "In flagged sections", and the estimated cost priced from them. With a
+    Claude Code context and another agent's in one repository, the headline can now name Claude
+    Code where it named the other agent.
+  - What does not change: findings, the health score, baselines and fingerprints. The size checks
+    compare characters, and a file's or a finding's own `estimatedTokens` stays characters ÷ 4.
+  - The factors were fitted on 60 public repositories with a root AGENTS.md, 2026-12-25, Claude
+    Code 2.1.337 / Codex 0.174.0. [Docs/token-estimates.md](Docs/token-estimates.md#the-current-factors)
+    describes the measurements and how far a single repository can be from the factor.
+  - `report.json` states the version in `metrics.tokenEstimator.factorVersion` and in
+    `effectiveContext.tokenFactorVersion`, so two reports with different figures for the same files
+    can be told apart.
+- **Token figures are named for what they count, and say how they were estimated (#625).**
   - The scan summary's "Tokens loaded per agent turn" line is now "Instruction tokens per request",
     and the Markdown report's "Estimated instruction tokens" header is "Estimated instruction
     tokens per request". A script that reads either line needs the new wording; `report.json` keeps
@@ -30,8 +47,8 @@ into the GitHub release notes when you publish, then move them under that versio
     `factorVersion`, `factors`, `accuracy`), `tokenEstimator` and `tokenFactorVersion` under
     `effectiveContext`, a **Token estimate** line in the Markdown header, and a `Token estimate:`
     line in the scan summary and in `context analyze`.
-  - PromptCI can now scale the characters ÷ 4 estimate by a fixed factor per agent, from a versioned
-    table. The table is version `0`, with no fitted factor, so every figure is still characters ÷ 4.
+  - PromptCI scales the characters ÷ 4 estimate by a fixed factor per agent, from a versioned
+    table (see the entry above for the current factors).
     `scripts/fit-token-factors.mjs` fits the factors from measured token usage;
     [Docs/token-estimates.md](Docs/token-estimates.md) says which figures a factor scales.
   - The total-size finding ("Total instruction context may be too large" and "is very large") now

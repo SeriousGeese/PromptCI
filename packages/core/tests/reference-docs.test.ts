@@ -7,6 +7,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { scan } from '../src/scan.js';
+import { calibrateTokens } from '../src/token-calibration.js';
 import { generateMarkdownReport } from '../src/report.js';
 
 const cleanups: string[] = [];
@@ -38,11 +39,16 @@ async function metricsOf(files: Record<string, string>) {
 }
 
 const tokens = (text: string) => Math.round(text.length / 4);
+/**
+ * #625: the headline is Claude Code's context in every case here, so it carries Claude Code's
+ * token factor. The reference-doc total is no agent's figure and stays characters ÷ 4.
+ */
+const headline = (base: number) => calibrateTokens(base, 'claude-code');
 
 describe('reference docs are not always-loaded context', () => {
   it('counts an un-imported README and CONTRIBUTING as reference docs only', async () => {
     const { m, report } = await metricsOf({ 'AGENTS.md': AGENTS, 'README.md': README, 'CONTRIBUTING.md': CONTRIBUTING });
-    expect(m.estimatedInstructionTokens).toBe(tokens(AGENTS));
+    expect(m.estimatedInstructionTokens).toBe(headline(tokens(AGENTS)));
     expect(m.instructionFileCount).toBe(1);
     expect(m.largestInstructionFiles.map((f) => path.basename(f.path))).toEqual(['AGENTS.md']);
     expect(m.referenceDocFileCount).toBe(2);
@@ -64,7 +70,7 @@ describe('reference docs are not always-loaded context', () => {
   it('counts a README that CLAUDE.md imports with a bare @README.md as always-loaded', async () => {
     const claude = '# Claude\n\n@README.md\n';
     const { m } = await metricsOf({ 'CLAUDE.md': claude, 'README.md': README, 'CONTRIBUTING.md': CONTRIBUTING });
-    expect(m.estimatedInstructionTokens).toBe(tokens(claude) + tokens(README));
+    expect(m.estimatedInstructionTokens).toBe(headline(tokens(claude) + tokens(README)));
     expect(m.estimatedReferenceDocTokens).toBe(tokens(CONTRIBUTING));
     expect(m.referenceDocFileCount).toBe(1);
   });
@@ -76,7 +82,7 @@ describe('reference docs are not always-loaded context', () => {
     ['a parenthesis', '# Claude\n\nOverview (see @README.md).\n'],
   ])('counts a README imported inline in %s', async (_label, claude) => {
     const { m } = await metricsOf({ 'CLAUDE.md': claude, 'README.md': README });
-    expect(m.estimatedInstructionTokens).toBe(tokens(claude) + tokens(README));
+    expect(m.estimatedInstructionTokens).toBe(headline(tokens(claude) + tokens(README)));
     expect(m.estimatedReferenceDocTokens).toBeUndefined();
   });
 
@@ -88,7 +94,7 @@ describe('reference docs are not always-loaded context', () => {
     ['an e-mail style @', '# Claude\n\nAsk me@README.md about it.\n'],
   ])('does not count a README behind %s', async (_label, claude) => {
     const { m } = await metricsOf({ 'CLAUDE.md': claude, 'README.md': README });
-    expect(m.estimatedInstructionTokens).toBe(tokens(claude));
+    expect(m.estimatedInstructionTokens).toBe(headline(tokens(claude)));
     expect(m.estimatedReferenceDocTokens).toBe(tokens(README));
   });
 
@@ -101,7 +107,7 @@ describe('reference docs are not always-loaded context', () => {
   it('starts the walk from the root AGENTS.md and from always-on .claude/rules files', async () => {
     const agents = '# Agents\n\nSee @README.md.\n';
     const a = await metricsOf({ 'AGENTS.md': agents, 'README.md': README });
-    expect(a.m.estimatedInstructionTokens).toBe(tokens(agents) + tokens(README));
+    expect(a.m.estimatedInstructionTokens).toBe(headline(tokens(agents) + tokens(README)));
     const rule = '# Rule\n\nSee @../../README.md.\n';
     const b = await metricsOf({ '.claude/rules/r.md': rule, 'README.md': README });
     expect(b.m.estimatedReferenceDocTokens).toBeUndefined();
