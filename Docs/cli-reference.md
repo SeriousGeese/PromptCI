@@ -259,7 +259,8 @@ Three cases to know:
   line of its paragraph, or indented under the text of its list item, is not a list item: in
   Markdown only a list that starts at 1 can interrupt a line of text. The paragraph stays or moves
   as one. A line that is not indented under its list item is outside that item, and a number
-  starts a list there, as Markdown renders it.
+  starts a list there, as Markdown renders it. A bullet or number indented four columns or more
+  past the block it stands in is text of the line above; a tab counts up to the next tab stop.
 
 Which sentences count as directives is decided by rules, not by a model, and the reading leans
 towards missing a rule over inventing one. Check the preview: a rule it did not recognise moves

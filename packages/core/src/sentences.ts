@@ -40,7 +40,7 @@
 
 import { scanFencedLines } from './markdown-fences.js';
 import { htmlCommentRanges } from './sample-text.js';
-import { startsItemUnderText, textColumn } from './list-marker.js';
+import { columnAfter, OpenItems, startsItemUnderLine, textOfItem } from './list-marker.js';
 
 export type BlockKind =
   | 'heading'
@@ -557,7 +557,6 @@ const SETEXT_RE = /^ {0,3}(=+|-+)[ \t]*$/;
 const THEMATIC_RE = /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/;
 /** A list marker: its indent, a bullet or the number of a numbered item, and the blanks after it. */
 const LIST_RE = /^([ \t]*)(?:([-*+])|(\d{1,9})[.)])([ \t]+|$)/;
-const widthOf = (blanks: string): number => blanks.replace(/\t/g, '    ').length;
 
 /** An open list item: the column of its marker, and the column in which its text starts. */
 type OpenItem = { indent: number; column: number };
@@ -584,6 +583,10 @@ function buildLayer(content: string): SentenceLayer {
   let pending: Pending | null = null;
   /** The open list items, innermost last. */
   let openItems: OpenItem[] = [];
+  /** The items that are open as Markdown reads them, for the reading of a list marker under text. */
+  const marked = new OpenItems();
+  /** The index of the last line that is indented code a list item opened with, or more of it. */
+  let codeAt = -2;
   let lastBlank = true;
   /** The previous non-blank line was indented code. */
   let inIndentedCode = false;
@@ -717,6 +720,8 @@ function buildLayer(content: string): SentenceLayer {
     }
 
     const indent = text.length - text.trimStart().length;
+    /** The column the line's text starts in: a tab in the indent runs to the next tab stop. */
+    const lead = columnAfter(text.slice(0, indent));
 
     // Indented code: after a blank line (or more indented code), outside any list.
     if (/^(?: {4,}|\t)/.test(text) && (lastBlank || inIndentedCode) && openItems.length === 0 && !pending) {
@@ -731,6 +736,7 @@ function buildLayer(content: string): SentenceLayer {
     if (pending && pending.inBlockquote !== inQuote) {
       flushPending();
       openItems = [];
+      marked.clear();
     }
 
     // ATX heading.
@@ -738,6 +744,7 @@ function buildLayer(content: string): SentenceLayer {
     if (atx) {
       flushPending();
       openItems = [];
+      marked.clear();
       const level = atx[1]!.length;
       const body = stripClosingHashes(text.slice(atx[0].length));
       while (headings.length > 0 && headings[headings.length - 1]!.level >= level) headings.pop();
@@ -762,6 +769,7 @@ function buildLayer(content: string): SentenceLayer {
     if (THEMATIC_RE.test(text)) {
       flushPending();
       openItems = [];
+      marked.clear();
       lastBlank = false;
       continue;
     }
@@ -772,6 +780,7 @@ function buildLayer(content: string): SentenceLayer {
       if (isDelimiterRow(delim.text, text)) {
         flushPending();
         openItems = [];
+        marked.clear();
         let row = 0;
         emitTableRow(text, start, line.number, 0, inQuote);
         i++; // the delimiter row
@@ -790,18 +799,19 @@ function buildLayer(content: string): SentenceLayer {
     }
 
     // List item. Directly under a line of text, the marker starts one only where Markdown reads it
-    // so (list-marker.ts): "2019. It was slow." on a wrapped line of that text is text. The text
-    // above is the innermost open item's, or a paragraph outside every list.
+    // so (list-marker.ts): "2019. It was slow." on a wrapped line of that text is text.
     const list = LIST_RE.exec(text);
-    const width = list ? widthOf(list[1]!) : 0;
     const underText = pending !== null && !lastBlank;
     const bullet = list !== null && list[2] !== undefined;
-    if (list && (!underText || startsItemUnderText({ bullet, number: Number(list[3]) }, width, openItems[openItems.length - 1]?.column))) {
+    if (list && (!underText || startsItemUnderLine({ bullet, number: Number(list[3]) }, lead, marked, codeAt === i - 1))) {
       flushPending();
       // A marker indented at least two columns past the open item's marker nests under it.
-      while (openItems.length > 0 && openItems[openItems.length - 1]!.indent > width - 2) openItems.pop();
+      while (openItems.length > 0 && openItems[openItems.length - 1]!.indent > lead - 2) openItems.pop();
       const blank = text.slice(list[0].length).trim() === '';
-      openItems.push({ indent: width, column: textColumn(width, bullet ? 1 : list[3]!.length + 1, blank ? 0 : widthOf(list[4]!)) });
+      const opened = textOfItem(lead, bullet ? 1 : list[3]!.length + 1, blank ? '' : list[4]!);
+      openItems.push({ indent: lead, column: opened.column });
+      marked.open(lead, opened.column);
+      if (opened.code) codeAt = i;
       const bodyStart = list[0].length;
       pending = {
         kind: 'list-item',
@@ -814,7 +824,9 @@ function buildLayer(content: string): SentenceLayer {
     }
 
     // Continuation of an open list item: indented past its marker, or a lazy line right after it.
-    if (pending?.kind === 'list-item' && (!lastBlank || indent >= 2)) {
+    if (pending?.kind === 'list-item' && (!lastBlank || lead >= 2)) {
+      // Under the code an item opened with, the line may be more code, or stand outside the item.
+      if (codeAt === i - 1 && marked.underCode(lead)) codeAt = i;
       pending.lines.push({ text: text.trimStart(), start: start + indent, number: line.number, breakBefore: lastBlank });
       lastBlank = false;
       continue;
@@ -825,7 +837,10 @@ function buildLayer(content: string): SentenceLayer {
     // A new paragraph is in the open items whose text it is indented as far as. It ends the others:
     // after a blank line, and also right after a code fence or a comment in an item, where no text
     // is open to carry on.
-    if (!pending) while (openItems.length > 0 && openItems[openItems.length - 1]!.column > indent) openItems.pop();
+    if (!pending) {
+      while (openItems.length > 0 && openItems[openItems.length - 1]!.column > lead) openItems.pop();
+      marked.closeRightOf(lead);
+    }
     if (!pending) pending = { kind: 'paragraph', lines: [], listDepth: -1, inBlockquote: inQuote };
     pending.lines.push({ text: text.trimStart(), start: start + indent, number: line.number });
     lastBlank = false;

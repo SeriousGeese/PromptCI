@@ -261,6 +261,18 @@ describe('sentenceLayer: hostile input stays linear', () => {
     }
   });
 
+  it('handles many lines that look like a list item far left of a deep list', () => {
+    // A step whose text starts in column 5, a list that nests deeper on every line under it, then
+    // lines that are more text of the innermost item: a bullet four columns in is no marker. The
+    // block each such line stands in is looked up among the open items, which all stay open.
+    const nest = ['1.   step', ...Array.from({ length: 2_000 }, (_, i) => `${' '.repeat(5 + 2 * i)}- item`)];
+    const lazy = Array.from({ length: 40_000 }, () => '    - more text');
+    const t0 = Date.now();
+    const layer = sentenceLayer([...nest, ...lazy].join('\n'));
+    expect(Date.now() - t0).toBeLessThan(3000);
+    expect(layer.blocks.filter((b) => b.kind === 'list-item')).toHaveLength(2_001);
+  });
+
   it('handles many short lines', () => {
     const content = Array.from({ length: 20_000 }, (_, i) => (i % 3 === 0 ? '- item' : i % 3 === 1 ? '| a | b |' : 'text')).join('\n');
     const t0 = Date.now();

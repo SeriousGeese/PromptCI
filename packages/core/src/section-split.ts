@@ -43,7 +43,7 @@
  */
 
 import { scanFencedLines } from './markdown-fences.js';
-import { startsItemUnderText, textColumn } from './list-marker.js';
+import { columnAfter, OpenItems, startsItemUnderLine, textOfItem } from './list-marker.js';
 import type { DirectiveKind } from './directives.js';
 
 /** Where one line of a section goes: `both` is context kept on each side (a sub-heading, a table header). */
@@ -144,8 +144,6 @@ interface Block {
   level: number;
   /** List nesting: the leading whitespace of an `item`. */
   indent: number;
-  /** The column in which the text of an `item` starts, after its marker. */
-  column: number;
   ordered: boolean;
   /** The block index of the item this item is nested under, or -1. */
   parent: number;
@@ -259,12 +257,6 @@ export function pointerTarget(text: string): string | undefined {
   return open < 0 ? undefined : line.slice(open + 2, tail);
 }
 
-function indentOf(leading: string): number {
-  let width = 0;
-  for (const ch of leading) width += ch === '\t' ? 4 : 1;
-  return width;
-}
-
 function isBlank(line: string): boolean {
   return line.trim() === '';
 }
@@ -277,7 +269,6 @@ function newBlock(kind: BlockKind, start: number, blankBefore: boolean): Block {
     blankBefore,
     level: 0,
     indent: 0,
-    column: 0,
     ordered: false,
     parent: -1,
     group: -1,
@@ -298,51 +289,29 @@ function parseBlocks(lines: readonly string[]): Block[] {
   const blocks: Block[] = [];
   /** Open list items, outermost first. Empty outside a list. */
   let open: number[] = [];
+  /** The items that are open as Markdown reads them, for the reading of a list marker under text. */
+  const marked = new OpenItems();
   let group = 0;
   let blank = false;
 
   const endList = (): void => {
     if (open.length > 0) group++;
     open = [];
+    marked.clear();
   };
 
   /**
-   * True when `line`, which stands directly under a line of text, starts a list item there: see
-   * list-marker.ts. "2019. It was slow." on a wrapped line of that text is text. `column` is where
-   * the text of the list item starts that the text above belongs to, undefined outside every item.
+   * True when line `at` carries on the paragraph or list item above it. A line that starts with a
+   * list marker does so where Markdown reads no item there (list-marker.ts): "2019. It was slow."
+   * on a wrapped line is text. `code`: the line above is the indented code its item opened with.
    */
-  const interruptsText = (line: string, column: number | undefined): boolean => {
-    const item = LIST_ITEM.exec(line);
-    if (!item) return false;
-    return startsItemUnderText({ bullet: item[2] !== undefined, number: Number(item[3]) }, indentOf(item[1]!), column);
-  };
-
-  /** True when line `at` carries on the paragraph or list item above it, whose text is in `column`. */
-  const continuesText = (at: number, column: number | undefined): boolean => {
+  const continuesText = (at: number, code = false): boolean => {
     const line = lines[at]!.replace(/\r$/, '');
     if (isBlank(line)) return false;
     if (fences[at]?.inFence) return false;
-    return subHeading(line) === undefined && !interruptsText(line, column) && !TABLE_LINE.test(line);
-  };
-
-  /**
-   * Where the text starts of the open list item that a paragraph indented by `lead` is in, as
-   * Markdown reads it: the innermost one whose text it is indented as far as. Undefined in none.
-   *
-   * The search looks outwards from the innermost item, and still adds up to the size of the file.
-   * An item it passes over has its text right of `lead`. Placing the paragraph then closes every
-   * such item whose marker is less than two columns left of `lead`. The others have their marker
-   * at least two columns left of `lead` and their text right of it: a marker and its blanks are
-   * 14 columns at most, and each open item is indented further than the one before, so there are
-   * at most 12 of those. The columns do not rise with the depth ("1.    a" over "  - b"), so the
-   * item cannot be found by halving.
-   */
-  const columnOfText = (lead: number): number | undefined => {
-    for (let k = open.length - 1; k >= 0; k--) {
-      const column = blocks[open[k]!]!.column;
-      if (column <= lead) return column;
-    }
-    return undefined;
+    if (subHeading(line) !== undefined || TABLE_LINE.test(line)) return false;
+    const item = LIST_ITEM.exec(line);
+    return !item || !startsItemUnderLine({ bullet: item[2] !== undefined, number: Number(item[3]) }, columnAfter(item[1]!), marked, code);
   };
 
   /**
@@ -377,11 +346,12 @@ function parseBlocks(lines: readonly string[]): Block[] {
       i++;
       continue;
     }
-    const lead = indentOf(/^\s*/.exec(line)![0]);
+    const lead = columnAfter(/^\s*/.exec(line)![0]);
 
     if (fences[i]?.kind === 'open') {
       let end = i;
       while (end + 1 < lines.length && fences[end + 1]?.inFence && fences[end + 1]?.kind !== 'open') end++;
+      marked.closeRightOf(lead);
       if (!placeUnderItem('fence', i, end, lead)) {
         endList();
         const block = newBlock('fence', i, blank);
@@ -406,20 +376,26 @@ function parseBlocks(lines: readonly string[]): Block[] {
 
     const item = LIST_ITEM.exec(line);
     if (item) {
-      const indent = indentOf(item[1]!);
+      const indent = columnAfter(item[1]!);
+      const opened = textOfItem(indent, item[2] === undefined ? item[3]!.length + 1 : 1, item[4]!);
       while (open.length > 0 && blocks[open[open.length - 1]!]!.indent >= indent) open.pop();
       const block = newBlock('item', i, blank);
       block.indent = indent;
-      block.column = textColumn(indent, item[2] === undefined ? item[3]!.length + 1 : 1, indentOf(item[4]!));
       block.ordered = item[2] === undefined;
       block.parent = open.length > 0 ? open[open.length - 1]! : -1;
       block.group = group;
       block.siblings = `${group}:${block.parent}:${block.ordered ? 'ordered' : 'bullet'}`;
       open.push(blocks.length);
+      marked.open(indent, opened.column);
       blocks.push(block);
       // The lines that follow without a blank line, up to the next block, are the item's own text.
       let end = i;
-      while (end + 1 < lines.length && continuesText(end + 1, block.column)) end++;
+      let code = opened.code;
+      while (end + 1 < lines.length && continuesText(end + 1, code)) {
+        end++;
+        // Under the code an item opened with, the line may be more code, or stand outside the item.
+        code = code && marked.underCode(columnAfter(/^\s*/.exec(lines[end]!)![0]));
+      }
       block.end = end;
       blank = false;
       i = end + 1;
@@ -453,9 +429,9 @@ function parseBlocks(lines: readonly string[]): Block[] {
     }
 
     // Text. Indented under an open list item, it is still that item's.
-    const column = columnOfText(lead);
+    marked.closeRightOf(lead);
     let end = i;
-    while (end + 1 < lines.length && continuesText(end + 1, column)) end++;
+    while (end + 1 < lines.length && continuesText(end + 1)) end++;
     if (!placeUnderItem('paragraph', i, end, lead)) {
       endList();
       const block = newBlock('paragraph', i, blank);
@@ -684,7 +660,7 @@ function splitBySentence(
   }
   const first = text[0]!;
   const prefix = block.kind === 'item' ? (ITEM_PREFIX.exec(first)?.[0] ?? '') : /^\s*/.exec(first)![0];
-  const continued = block.kind === 'item' ? ' '.repeat(indentOf(prefix)) : prefix;
+  const continued = block.kind === 'item' ? ' '.repeat(columnAfter(prefix)) : prefix;
   // A label is context for every sentence of the block: no sentence starts in it, and each side
   // gets a copy of it.
   const label = LABEL.exec(first.slice(prefix.length))?.[0] ?? '';

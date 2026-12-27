@@ -27,7 +27,12 @@ into the GitHub release notes when you publish, then move them under that versio
   start of the file, a list may still start at any number. The sentence layer and
   `context optimize` now share this rule. For `context optimize` that changes two readings from
   #622: a year that is not indented under its bullet starts a list, as Markdown renders it, and
-  `2.` indented by one space under step 1 is a step, not text.
+  `2.` indented by one space under step 1 is a step, not text. Three more readings follow
+  Markdown. Columns are counted with tab stops, so the text of `-<tab>item` starts in column 4
+  and a wrapped line behind one tab stands in it. A bullet or number that is indented four
+  columns or more past the block it stands in is text of the line above, not a list item. And a
+  list item whose marker is followed by five blanks or more opens with indented code, not with a
+  paragraph, so a list that starts at any number may follow it directly.
 - **Fixed: the directive self-check leaves out a changed file on another Windows drive.** The check
   that `promptci fix` and `promptci context optimize --write` run on their own output compares only
   files inside the scanned directory. A changed file above that directory was already left out. On

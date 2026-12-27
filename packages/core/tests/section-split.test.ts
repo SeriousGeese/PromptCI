@@ -424,16 +424,27 @@ describe('splitSection (#622)', () => {
   });
 
   it('stays linear on paragraphs under a deep list, whatever their indent', () => {
-    // Which open item a paragraph is in is found by looking outwards from the innermost one. The
-    // items passed over are closed by that paragraph, but for at most 12 whose marker reaches past
-    // its indent. Here: 3,000 nested steps with the widest marker, then paragraphs with a wrapped
-    // number at an indent that every step but the last few stays open under; and a nest that is
-    // built again before each paragraph that closes it.
-    const wide = (depth: number): string[] => Array.from({ length: depth }, (_, n) => `${' '.repeat(n)}123456789.    step`);
+    // Which open item a paragraph is in is looked up among the open items, by halving. Here: 3,000
+    // nested steps with the widest marker, a blank line between them (a step four columns in,
+    // directly under text, would be more of that text), then paragraphs with a wrapped number at
+    // an indent that every step but the last few stays open under; and a nest that is built again
+    // before each paragraph that closes it.
+    const wide = (depth: number): string[] => Array.from({ length: depth }, (_, n) => [`${' '.repeat(n)}123456789.    step`, '']).flat();
     const inside = Array.from({ length: 2_000 }, (_, n) => [`${' '.repeat(2990)}Text ${n} from`, `${' '.repeat(2990)}2019. More.`, '']).flat();
-    expect(timed(6000, () => itemStartLines([...wide(3000), '', ...inside]))).toHaveLength(3000);
-    const rebuilt = Array.from({ length: 300 }, (_, n) => [...wide(300), '', `Text ${n} from`, '2019. More.', '']).flat();
+    expect(timed(6000, () => itemStartLines([...wide(3000), ...inside]))).toHaveLength(3000);
+    const rebuilt = Array.from({ length: 300 }, (_, n) => [...wide(300), `Text ${n} from`, '2019. More.', '']).flat();
     expect(timed(6000, () => itemStartLines(rebuilt))).toHaveLength(300 * 300);
+  });
+
+  it('stays linear on lines that look like a list item far left of a deep list', () => {
+    // A bullet four columns in, under the text of a deeper item, is more of that text. The block
+    // it stands in is looked up among the open items, and none of them is closed by it.
+    const nest = ['1.   step', ...Array.from({ length: 3_000 }, (_, n) => `${' '.repeat(5 + 2 * n)}- item`)];
+    const lazy = Array.from({ length: 40_000 }, () => '    - more text');
+    expect(timed(6000, () => itemStartLines([...nest, ...lazy]))).toHaveLength(3_001);
+    // The same under a paragraph in the innermost item.
+    const under = [`${' '.repeat(6_010)}Text`, ...lazy];
+    expect(timed(6000, () => itemStartLines([...nest, '', ...under]))).toHaveLength(3_001);
   });
 
   it('stays linear on a very long list', () => {

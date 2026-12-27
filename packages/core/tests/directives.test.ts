@@ -389,6 +389,21 @@ describe('a wrapped line that starts with a number', () => {
     expect(read('## Commands\n\n1. `pnpm build`\n  2. `pnpm test`\n')).toEqual(['3 command: `pnpm build`', '4 command: `pnpm test`']);
   });
 
+  it('does not cut the rule of a list item whose marker is followed by a tab', () => {
+    // The tab puts the text in column 4, and the tab of the next line stands under it.
+    expect(read('-\tNever run the script from\n\t2019. It was slow.\n')).toEqual(['1 must_not: Never run the script from 2019.']);
+    expect(read('1.\tNever skip the tests written in\n\t2019. They matter.\n2.\tAlways lint.\n')).toEqual([
+      '1 must_not: Never skip the tests written in 2019.',
+      '3 must: Always lint.',
+    ]);
+  });
+
+  it('reads a marker indented four columns or more past its block as text of the rule above', () => {
+    expect(read('1.   Never deploy on a Friday\n    - not even a small fix.\n')).toEqual(['1 must_not: Never deploy on a Friday - not even a small fix.']);
+    // Three columns in, it is a nested item.
+    expect(read('- Never deploy on a Friday\n     - Always ask first.\n')).toEqual(['1 must_not: Never deploy on a Friday', '2 must: Always ask first.']);
+  });
+
   it('does not cut the rule of a paragraph', () => {
     expect(read('The build script is old. Never run it on a branch cut before\n2019. Always check the date first.\n')).toEqual([
       '1 must_not: Never run it on a branch cut before 2019.',

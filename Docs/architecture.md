@@ -200,10 +200,15 @@ A line that starts with a number, directly under a line of text, is a list item 
 reads it as one (`packages/core/src/list-marker.ts`). In a paragraph, or indented as far as the
 text of its list item, only a list that starts at 1 interrupts the text: a paragraph or list item
 that wraps onto "2019. It was slow back then." is read whole. Left of the item's text, the line is
-outside the item and any number starts a list. The sentence layer and the section splitter of
+outside the item and any number starts a list. A marker indented four columns or more past the
+block it stands in is text. Columns are counted with tab stops, four apart. Which items are open is
+Markdown's reading too, kept apart from the readers' own, looser nesting: a step left of the text
+of the step above is its sibling and closes it. The sentence layer and the section splitter of
 `context optimize` share that rule, and the directive classifier takes its list items from the
 sentence layer. `packages/core/tests/list-marker.test.ts` holds all three against what commonmark.js
-and markdown-it read, written down as a table: neither parser is a dependency.
+and markdown-it read, written down as a table: neither parser is a dependency. Not followed: after
+a blank line the readers start an item at any indent, where Markdown reads indented code four
+columns in, and the section splitter does not read lists inside a blockquote.
 
 ## Directives
 
