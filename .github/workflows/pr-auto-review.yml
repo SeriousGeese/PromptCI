@@ -120,7 +120,7 @@ jobs:
       # sha256-verified static gh release. Exports GH_CLI and RUNNER_HOST.
       - name: Resolve gh CLI on this runner
         if: ${{ steps.key.outputs.missing != 'true' }}
-        uses: SeriousGeese/ci-tooling/actions/resolve-gh@39abcc32dee35a5db538604bd02fb95a92d3d20f # main @ 2026-12-21
+        uses: SeriousGeese/ci-tooling/actions/resolve-gh@8b2644d997f386f6ccdf36213ff40168ba906cd8 # main @ 2026-12-21
         with:
           hint: ${{ vars.GH_CLI_PATH }}
 
