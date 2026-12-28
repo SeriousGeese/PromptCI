@@ -16,7 +16,8 @@ import {
   isPriceableModel,
 } from '@promptci/core';
 
-import type { IssueSeverity, PromptCiIssue, Baseline } from '@promptci/core';
+import type { DirectiveComparisonInput, IssueSeverity, PromptCiIssue, Baseline } from '@promptci/core';
+import { baseLabel, compareWithBase } from '../lib/directive-base.js';
 import { loadConfig } from '../config.js';
 import { resolveAsOf } from '../lib/as-of.js';
 import { requireDirectoryOrExit } from '../lib/directory.js';
@@ -55,6 +56,13 @@ export type ScanOptions = {
   githubSummary?: boolean;
   /** List cross-reference hints instead of setting them aside (overrides the `crossReferenceHints` config key). */
   crossReferenceHints?: boolean;
+  /**
+   * #624: a branch, tag or commit to compare the directives (rules and commands) with, as
+   * `promptci diff --base` does. A rule the comparison reports as lost is then a scored finding.
+   */
+  base?: string;
+  /** #624: the same comparison against another directory, no git needed. */
+  baseDir?: string;
 };
 
 // The values --fail-on, --fail-on-new and --format accept. cli.ts declares them
@@ -174,8 +182,36 @@ export async function runScan(options: ScanOptions): Promise<void> {
     }
   }
 
+  // #624: with a base, the comparison `promptci diff` prints goes into the scan, where every lost
+  // rule is a scored finding. Without one the scan is as it always was.
+  let directiveComparison: DirectiveComparisonInput | undefined;
+  let headConfigNotes: string[] = [];
+  if (options.base !== undefined || options.baseDir !== undefined) {
+    if (options.base !== undefined && options.baseDir !== undefined) {
+      console.error('Error: give the base side with one of --base <ref> or --base-dir <dir>, not both.');
+      process.exit(1);
+    }
+    const compared = await compareWithBase(resolvedPath, config, { base: options.base, baseDir: options.baseDir });
+    if (!compared.ok) {
+      console.error(`Error: ${compared.error[0]}`);
+      for (const line of compared.error.slice(1)) console.error(line);
+      process.exit(1);
+    }
+    // A base directory is named from the scanned directory, so the report does not carry this
+    // machine's path and reads the same in another checkout.
+    const base = 'dir' in compared.base ? path.relative(resolvedPath, compared.base.dir).replace(/\\/g, '/') || '.' : baseLabel(compared.base);
+    directiveComparison = { base, diff: compared.result };
+    if (compared.result.headConfig.differs) {
+      headConfigNotes = [
+        "the .promptci/config.json here selects files differently from the base's. The comparison read both sides with the base's, so a change to it cannot hide a rule.",
+        ...compared.result.headConfig.leavesOut.map((left) => `this configuration leaves out ${left.file}, which holds ${left.baseDirectives} base directive(s).`),
+      ];
+    }
+  }
+
   const report = await scan({
     repoPath: resolvedPath,
+    directiveComparison,
     projectType: config.projectType,
     include: config.include,
     exclude: config.exclude,
@@ -284,6 +320,8 @@ export async function runScan(options: ScanOptions): Promise<void> {
       }),
     );
   }
+  // On stderr, so a machine-readable stdout stays that format alone.
+  for (const note of headConfigNotes) process.stderr.write(`Note: ${note}\n`);
 
   // #468: opt-in GitHub Actions output, before the gates below can exit. With a
   // baseline loaded, only the findings that are not in it are annotated and listed.

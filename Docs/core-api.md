@@ -99,6 +99,9 @@ The finding type and the types its fields and the report use.
 | `computeHealthScore` | value | The 0-100 health score for a list of findings. |
 | `selectTopFixes` | value | The top fixes for a list of findings. |
 | `UNSCORED_TAG` | value | The tag on a finding that does not count toward the score. |
+| `LOST_DIRECTIVE_TAG` | value | The tag on every possible-lost-rule finding (`lost-directive-<hash>`). Those findings share one deduction bucket, capped at 40 points. |
+| `LOST_COMMAND_TAG` | value | The tag on a possible-lost-rule finding whose rule named a command to run. It costs twice the points. |
+| `LOST_PROHIBITION_TAG` | value | The tag on a possible-lost-rule finding whose rule was a prohibition. It costs twice the points. |
 | `scoreLabel` | value | The label for a score: `Healthy`, `Fair`, `Needs attention` or `Unhealthy`. |
 
 ### Reports
@@ -203,6 +206,37 @@ heuristic, so the statuses of a given pair of trees can change in a minor releas
 | `checkDirectivesKept` | value | Whether a list of `FileChange`s keeps every directive: the ones it would lose, the ones it would move out of the always-loaded files, and whether the comparison is complete. A command replaced where it stands is not counted as lost. |
 | `DirectiveCheck` | type | Result of `checkDirectivesKept`: `lost`, `moved` and `incomplete`. A caller that writes the changes should refuse when `lost` or `incomplete` is not empty. |
 | `agentLabel` | value | An agent id of an inventory as people write it ("Claude Code"). |
+| `DirectiveComparisonInput` | type | A directive comparison for `ScanInput.directiveComparison`: `base`, a label for the report, and `diff`, what `diffDirectiveInventories` or `diffDirectivesForChanges` returned with the scanned directory as the head side. |
+| `ReportDirectiveComparison` | type | The `directiveComparison` block of a `ScanReport`: the base's label, how many base directives are lost, weakened, moved, reworded and unchanged, and `incomplete` when the comparison is not whole. |
+
+
+**A lost directive in the health score (#624).** On its own the score counts no removed rule: a
+shorter file has fewer findings, so deleting instructions can raise it. Pass a comparison to
+`scan` and every directive it reports as `lost` becomes a scored `lost-directive-<hash>` finding
+(`warning`, category `missing_context`):
+
+```ts
+import { scan, readDirectiveInventory, diffDirectiveInventories } from '@promptci/core';
+
+const diff = diffDirectiveInventories(
+  await readDirectiveInventory({ repoPath: baseDir }),
+  await readDirectiveInventory({ repoPath: headDir }),
+);
+const report = await scan({ repoPath: headDir, directiveComparison: { base: 'origin/main', diff } });
+report.directiveComparison; // { base: 'origin/main', lost: 3, weakened: 0, moved: 0, reworded: 0, unchanged: 4 }
+```
+
+- An ordinary rule costs 3 points, and a command or a prohibition 6 (`LOST_COMMAND_TAG`,
+  `LOST_PROHIBITION_TAG`). All of them together cost at most 40 (`LOST_DIRECTIVE_TAG`).
+- `weakened`, `moved` and `reworded` directives are counted in `report.directiveComparison` and are
+  not findings.
+- The finding goes through `checks`, inline `promptci-ignore`, the baseline and `--fail-on` like any
+  other. It names the file the rule was in. When the scan does not read that file it names the
+  instruction files at the scan root, so an inline ignore there can accept the removal.
+- `scan` does not check that the comparison is about the directory it scans. Read both sides with
+  the same `include`, `exclude` and `projectType`, the base's, as `promptci scan --base` does.
+- Without `directiveComparison` nothing changes: no finding, the same score, no
+  `report.directiveComparison`.
 
 ### Estimated cost
 

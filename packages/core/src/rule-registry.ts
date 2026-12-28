@@ -423,6 +423,8 @@ const ENTRIES: readonly RuleEntry[] = [
   { id: 'buried-critical', idForm: 'hashed', detectors: ['buried-critical'], categories: ['structure'], defaultSeverity: 'info', scoring: 'hint', agents: 'all', title: 'High-stakes instructions concentrated late in a long file' },
   // custom-rules: `custom:<rule id>`, or `custom:<rule id>:<hash>` per file. Severity is the rule's own.
   { id: 'custom', idForm: 'keyed', detectors: ['custom-rules'], categories: ['custom'], defaultSeverity: 'varies', scoring: 'scored', agents: 'all', title: 'A repository-defined rule from `.promptci/custom-rules.json`' },
+  // lost-directives: only with a directive comparison (`ScanInput.directiveComparison`, `promptci scan --base`).
+  { id: 'lost-directive', idForm: 'hashed', detectors: ['lost-directives'], categories: ['missing_context'], defaultSeverity: 'warning', scoring: 'scored', agents: 'all', title: 'A rule or command of the base revision that may be lost' },
   // The scan pipeline's own check, outside DETECTORS.
   { id: 'suppression-invalid', idForm: 'hashed', detectors: [SUPPRESSION_DETECTOR_ID], categories: ['structure'], defaultSeverity: 'warning', scoring: 'scored', agents: 'all', title: 'A `promptci-ignore` annotation that suppresses nothing' },
 ];

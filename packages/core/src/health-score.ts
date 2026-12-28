@@ -33,6 +33,18 @@ const CATEGORY_DEDUCTION_CAP: Partial<Record<IssueCategory, number>> = {
 };
 
 /**
+ * Tag on every possible-lost-rule finding (#624): a rule the base of a directive comparison had
+ * and no agent can reach now. They share one deduction bucket, capped at 40 points: an edit that
+ * drops every rule of an otherwise clean repository scores 60, and the comparison, which matches
+ * by wording, cannot take a score to zero on its own.
+ */
+export const LOST_DIRECTIVE_TAG = 'lost-directive';
+/** Tag on a possible-lost-rule finding whose rule named a command to run. It costs twice the points. */
+export const LOST_COMMAND_TAG = 'lost-command';
+/** Tag on a possible-lost-rule finding whose rule was a prohibition. It costs twice the points. */
+export const LOST_PROHIBITION_TAG = 'lost-prohibition';
+
+/**
  * Deduction caps for groups that cut across a category. Each tagged group
  * gets its own bucket; the rest of the `security` category stays uncapped.
  *
@@ -46,12 +58,25 @@ const CATEGORY_DEDUCTION_CAP: Partial<Record<IssueCategory, number>> = {
  *   not the repo's own instruction health: uncapped, one noisy skill could
  *   zero an otherwise healthy score.
  *
+ * - `lost-directive` (40): see {@link LOST_DIRECTIVE_TAG}.
+ *
  * Capped, they stay visible (and still sort into top fixes by severity, and
  * `--fail-on high` still gates CI on them) without dominating the score.
  */
 const TAG_DEDUCTION_CAP: Record<string, number> = {
   'supply-chain': 8,
   'skill-supply-chain': 15,
+  [LOST_DIRECTIVE_TAG]: 40,
+};
+
+/**
+ * Tags that multiply a finding's points (#624). A lost command or prohibition is harder to make
+ * up for than an ordinary rule: nothing else in the files says what to run or what never to do. A
+ * finding with several of these tags takes the largest factor once.
+ */
+const TAG_POINT_FACTOR: Record<string, number> = {
+  [LOST_COMMAND_TAG]: 2,
+  [LOST_PROHIBITION_TAG]: 2,
 };
 
 /**
@@ -94,11 +119,16 @@ export function isScored(issue: PromptCiIssue): boolean {
 
 /**
  * The points a scored finding takes off the health score before any cap: its
- * severity weight times its confidence. Also how "the strongest" of several
+ * severity weight times its confidence, times the factor of a tag in
+ * `TAG_POINT_FACTOR` when it carries one. Also how "the strongest" of several
  * findings about one cause is chosen (see `scoreSharedCauseOnce` in context-bloat.ts).
  */
-export function scorePoints(issue: Pick<PromptCiIssue, 'severity' | 'confidence'>): number {
-  return (SEVERITY_WEIGHT[issue.severity] ?? 0) * issue.confidence;
+export function scorePoints(issue: Pick<PromptCiIssue, 'severity' | 'confidence' | 'tags'>): number {
+  let factor = 1;
+  for (const tag of issue.tags ?? []) {
+    if (Object.hasOwn(TAG_POINT_FACTOR, tag)) factor = Math.max(factor, TAG_POINT_FACTOR[tag]!);
+  }
+  return (SEVERITY_WEIGHT[issue.severity] ?? 0) * issue.confidence * factor;
 }
 
 /** The cap bucket an issue's deduction counts against, if any. */
@@ -114,7 +144,7 @@ function deductionBucket(issue: PromptCiIssue): { key: string; cap: number } | u
 /**
  * Compute a health score from 0–100 based on issue severity and confidence.
  *
- * Starts at 100. Each issue subtracts (severityWeight × confidence), subject to
+ * Starts at 100. Each issue subtracts its {@link scorePoints}, subject to
  * per-category caps so a single noisy detector cannot drive the score to zero on
  * its own. A finding tagged {@link UNSCORED_TAG} subtracts nothing.
  *

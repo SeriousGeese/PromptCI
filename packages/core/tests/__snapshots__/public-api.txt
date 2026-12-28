@@ -50,6 +50,7 @@ type DetectorDefinition
 type Directive
 type DirectiveChange
 type DirectiveCheck
+type DirectiveComparisonInput
 type DirectiveDiff
 type DirectiveDiffOptions
 type DirectiveFailLevel
@@ -101,6 +102,9 @@ type KnownPaths
 value LOADER_TABLE
 value LOADER_TABLE_REVISION
 value LOADER_TAG
+value LOST_COMMAND_TAG
+value LOST_DIRECTIVE_TAG
+value LOST_PROHIBITION_TAG
 type LoaderContentIgnore
 type LoaderHooks
 type LoaderLimit
@@ -151,6 +155,7 @@ type RemovedCommand
 type RemovedCommandTool
 type RepoContext
 type ReportChecks
+type ReportDirectiveComparison
 type ReportIgnores
 type ResolveChecksInput
 type ResolvedCheck

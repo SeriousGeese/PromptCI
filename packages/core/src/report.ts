@@ -383,6 +383,37 @@ function scoreBar(score: number): string {
 
 // Exported so consumers that band the score (e.g. scripts/health-badge.mjs via
 // its test) stay locked to the same thresholds used in the rendered report.
+/** #624: what the health score measures, in one sentence, for the report and the documentation. */
+export const SCORE_SCOPE =
+  'The score measures the hygiene of the instruction files (conflicts, duplicates, size, broken configuration), not how well agents follow them.';
+
+/** One number with its noun: "1 rule", "3 rules". */
+function counted(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? '' : 's'}`;
+}
+
+/**
+ * #624: what the score does and does not count, under the score of the Markdown report. With a
+ * directive comparison: what it found. Without one: that a removed rule is not counted.
+ */
+export function scoreScopeLines(report: Pick<ScanReport, 'directiveComparison'>): string[] {
+  const comparison = report.directiveComparison;
+  if (!comparison) {
+    return [`${SCORE_SCOPE} This scan had no base to compare with, so a rule removed since an earlier revision does not lower it; \`promptci scan --base <ref>\` counts those.`];
+  }
+  const lines = [
+    SCORE_SCOPE,
+    '',
+    `Compared with ${inlineCode(comparison.base)}: ${counted(comparison.lost, 'possible lost rule')}` +
+      (comparison.lost > 0 ? ', each a finding that lowers the score unless it is suppressed with a reason.' : '.') +
+      ` Not scored: ${comparison.weakened} weakened, ${comparison.moved} moved, ${comparison.reworded} reworded; \`promptci diff\` lists them.`,
+  ];
+  for (const note of comparison.incomplete ?? []) {
+    lines.push('', `The comparison is incomplete, so a rule it did not reach is not known to be kept: ${note.replace(/\s+/g, ' ').trim()}`);
+  }
+  return lines;
+}
+
 export function scoreLabel(score: number): string {
   if (score >= 90) return 'Healthy';
   if (score >= 70) return 'Fair';
@@ -584,6 +615,8 @@ export function generateMarkdownReport(report: ScanReport): string {
   lines.push('```');
   lines.push(`${scoreBar(healthScore)}  ${healthScore}/100  ${scoreLabel(healthScore)}`);
   lines.push('```');
+  lines.push('');
+  for (const line of scoreScopeLines(report)) lines.push(line);
   lines.push('');
 
   // Issue summary counts
@@ -855,6 +888,7 @@ export function generateJsonReport(report: ScanReport, pretty = true): string {
     ...(report.estimatedCost ? { estimatedCost: report.estimatedCost } : {}),
     // #493: annotation paths are repo-relative already.
     ...(report.ignores ? { ignores: report.ignores } : {}),
+    ...(report.directiveComparison ? { directiveComparison: report.directiveComparison } : {}),
     ...(report.checks
       ? {
           checks: {

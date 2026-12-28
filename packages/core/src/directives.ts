@@ -360,6 +360,20 @@ export function directiveStrength(directive: Pick<Directive, 'kind' | 'text'>): 
 }
 
 /**
+ * Whether a directive names a command to run: a `command`, or a rule with a code span that reads
+ * as one ("Run `pnpm test` before you push"). A span that holds a path, a flag or a name alone
+ * does not count.
+ */
+export function namesCommand(directive: Pick<Directive, 'kind' | 'text'>): boolean {
+  if (directive.kind === 'command') return true;
+  CODE_SPAN.lastIndex = 0;
+  for (let m = CODE_SPAN.exec(directive.text); m; m = CODE_SPAN.exec(directive.text)) {
+    if (commandOf(m[2]!, false) !== null) return true;
+  }
+  return false;
+}
+
+/**
  * Every directive of `markdown`, in document order. `file` is recorded on each as given.
  *
  * Rule sentences come from the whole file's sentence layer, so a rule wrapped over several lines is

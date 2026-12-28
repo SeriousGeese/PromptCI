@@ -4,7 +4,7 @@ import type { BehaviourEvalResult, CheckProvenance, ProvenanceSource, Provenance
  * Provenance for the instruction-advice checks (pcic-kvv3.1, issue #162): context-bloat,
  * prompt-cache-friendliness, negative-instructions, buried-critical, vague-guidance,
  * agent-practices, missing-context, within-section-dedup, duplicates, duplicate-headings,
- * canonical-owner and custom-rules.
+ * canonical-owner, custom-rules and lost-directives.
  *
  * Every source below is a page an agent fetched and read on the stated date; nothing is
  * filled in from memory. A record with no source and `unverified: true` is a result: it
@@ -915,5 +915,25 @@ export const INSTRUCTION_ADVICE_PROVENANCE: readonly CheckProvenance[] = [
     appliesTo: 'all',
     sources: [],
     lastVerified: V13,
+  },
+
+  // ───────────────────────────── lost-directives ─────────────────────────────
+  {
+    id: 'lost-directives',
+    detector: 'lost-directives',
+    title: 'A rule of the base that may be lost',
+    kind: 'repo-fact',
+    claim:
+      'A rule or command that the base of a directive comparison had is in no text an agent can reach now that reads like it.',
+    appliesTo: 'all',
+    sources: [],
+    thresholds: [
+      heuristic('CONFIDENCE', 0.75, 'confidence of a finding', 'lost-directives.ts:CONFIDENCE'),
+      heuristic('LOST_DIRECTIVE_TAG cap', 40, 'health-score points for all lost rules together', 'health-score.ts:TAG_DEDUCTION_CAP'),
+      heuristic('LOST_COMMAND_TAG, LOST_PROHIBITION_TAG factor', 2, 'times the points of an ordinary rule', 'health-score.ts:TAG_POINT_FACTOR'),
+    ],
+    caveat:
+      'Reports only when the scan is given a comparison with a base. The comparison matches by wording, so a rule rewritten in other words can read as lost. Which rules weigh double, a command or a prohibition, is a judgement about what is hardest to make up for; nothing was measured.',
+    lastVerified: { date: '2026-12-27', by: 'Claude agent (#624), pending human review' },
   },
 ];

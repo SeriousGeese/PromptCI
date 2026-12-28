@@ -14,12 +14,14 @@
  *
  * 2. A finding that sits only in reference documents no agent loads (an
  *    un-imported README or CONTRIBUTING, `RepoContext.unloadedReferenceDocs`)
- *    is not reported: it says nothing about what an agent is told. Four kinds
+ *    is not reported: it says nothing about what an agent is told. Five kinds
  *    stay: security findings (a credential in a README is real wherever it is),
  *    findings of the repository's own custom rules (it chose the files),
  *    `context-bloat-file` (its own note on a large reference document is
- *    deliberate), and everything in a repository with no agent-loaded
- *    instruction file at all, where the reference documents are all there is.
+ *    deliberate), `lost-directive` (#624: a rule in such a document is lost
+ *    because agents stopped loading the document), and everything in a
+ *    repository with no agent-loaded instruction file at all, where the
+ *    reference documents are all there is.
  *
  * Pure and deterministic: it reads the findings and the scan's file lists only.
  * A finding's id and wording are left as the check wrote them.
@@ -28,6 +30,7 @@
 import * as path from 'node:path';
 import { isSecurityCheck } from './check-overrides.js';
 import { UNSCORED_TAG } from './health-score.js';
+import { LOST_DIRECTIVE_CHECK_ID } from './lost-directives.js';
 import { findRule } from './rule-registry.js';
 import type { InstructionFile, PromptCiIssue } from './types.js';
 
@@ -78,6 +81,8 @@ export function applyEvidencePolicy(issues: PromptCiIssue[], context: EvidencePo
       issue.category !== 'custom' &&
       !(rule !== undefined && isSecurityCheck(rule)) &&
       rule?.id !== REFERENCE_DOC_CHECK_ID &&
+      // #624: a lost rule in such a document is lost because agents stopped loading the document.
+      rule?.id !== LOST_DIRECTIVE_CHECK_ID &&
       isReferenceDocOnly(issue, unloaded)
     ) {
       changed = true;

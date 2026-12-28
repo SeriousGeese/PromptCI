@@ -1921,6 +1921,17 @@
             }
           ]
         },
+        "lost-directive": {
+          "description": "A rule or command of the base revision that may be lost. Default severity: warning.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/checkOff"
+            },
+            {
+              "$ref": "#/$defs/checkSeverity"
+            }
+          ]
+        },
         "suppression-invalid": {
           "description": "A `promptci-ignore` annotation that suppresses nothing. Default severity: warning.",
           "anyOf": [

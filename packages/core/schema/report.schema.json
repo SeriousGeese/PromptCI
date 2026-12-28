@@ -79,6 +79,10 @@
       "description": "Which checks applied to this repository and how `checks` (and the older `actionPinning` and `vagueGuidanceSeverity` keys) configured them. Set by every scan, with or without configuration; optional only because reports built before it existed, and hand-built reports, do not carry it.",
       "$ref": "#/$defs/ReportChecks"
     },
+    "directiveComparison": {
+      "description": "What the comparison with a base said, when the scan was given one (`ScanInput.directiveComparison`). Absent without a base: the health score then counts no removed rule.",
+      "$ref": "#/$defs/ReportDirectiveComparison"
+    },
     "filesScanned": {
       "type": "array",
       "items": {
@@ -937,6 +941,51 @@
         "applicable",
         "disabled",
         "overridden"
+      ]
+    },
+    "ReportDirectiveComparison": {
+      "description": "The directive comparison a scan was given, in numbers. A directive is a rule or a command of the instruction files. The comparison matches by wording and is a heuristic.",
+      "type": "object",
+      "properties": {
+        "base": {
+          "description": "What the base side is, as the caller named it: a git ref with its commit, or a directory.",
+          "type": "string"
+        },
+        "lost": {
+          "description": "Base directives no agent can reach in any text that reads like them now. Each is a `lost-directive-<hash>` finding, which costs health-score points unless it is suppressed, turned off or deferred.",
+          "type": "number"
+        },
+        "weakened": {
+          "description": "Base directives now stated as a preference. Counted here and not scored.",
+          "type": "number"
+        },
+        "moved": {
+          "description": "Base directives that left the files loaded on every turn and are still reachable on demand. Counted here and not scored.",
+          "type": "number"
+        },
+        "reworded": {
+          "description": "Base directives whose closest text now is worded differently. Counted here and not scored.",
+          "type": "number"
+        },
+        "unchanged": {
+          "description": "Base directives kept in the same or stronger words.",
+          "type": "number"
+        },
+        "incomplete": {
+          "description": "Why the comparison is not whole, when it is not: a directive it did not reach is not known to be kept. Absent when whole.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "base",
+        "lost",
+        "weakened",
+        "moved",
+        "reworded",
+        "unchanged"
       ]
     },
     "ReportIgnores": {

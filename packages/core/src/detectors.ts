@@ -35,6 +35,7 @@ import { detectInlineSecrets } from './inline-secrets.js';
 import { detectInstructionHiddenText } from './instruction-hidden-text.js';
 import { detectAgentPermissions } from './agent-permissions.js';
 import { detectRuleActivation } from './rule-activation-detector.js';
+import { detectLostDirectives } from './lost-directives.js';
 import { withTypeAliases } from './alias-files.js';
 import { INSTRUCTION_FILE_TYPES } from './types.js';
 import type { FileType, PromptCiIssue } from './types.js';
@@ -276,6 +277,11 @@ export const DETECTORS: DetectorDefinition[] = [
   {
     id: 'custom-rules',
     run: (context) => runCustomRules(context.files, context.customRules, context.repoRoot, loadModelOf(context)),
+  },
+  {
+    // #624: reports what a directive comparison says; nothing without `ScanInput.directiveComparison`.
+    id: 'lost-directives',
+    run: (context) => detectLostDirectives(context),
   },
 ];
 

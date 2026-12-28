@@ -30,6 +30,8 @@ promptci scan --fail-on <severity>          # exit 1 if any issues meet/exceed s
 promptci scan --baseline <path>             # load baseline file to ignore existing issues
 promptci scan --update-baseline             # run scan and save findings as the new baseline
 promptci scan --fail-on-new <severity>      # exit 1 only if NEW issues (not in baseline) meet this threshold (requires --baseline)
+promptci scan --base <ref>                  # compare the rules with a branch, tag or commit: a lost rule is a scored finding
+promptci scan --base-dir <dir>              # the same comparison against another directory; no git needed
 promptci scan --fail-on-budget              # exit 1 if any context bloat issues are found
 promptci scan --context-budget <chars>      # override total context budget (in characters)
 promptci scan --file-context-budget <chars> # override per-file context budget (in characters)
@@ -683,6 +685,87 @@ plain words, by a path relative to its own directory. Moved to `Docs/`, the same
 that is not there, so the checklist's rules could no longer be reached. (A Markdown link to the
 same file is rewritten for its new folder and keeps working: see
 [links in moved text](#links-in-moved-text).)
+
+## What the health score measures
+
+**The score measures the hygiene of the instruction files, not how well agents follow them.** It
+starts at 100 and loses points for what the scan finds in the files: possible conflicts,
+duplicates, size, broken configuration, security findings. It says nothing about whether an agent
+that reads the files does what they ask.
+
+One consequence: a shorter file has fewer findings. With nothing to compare against, a scan cannot
+tell a file that was tidied from a file whose rules were deleted, and the score of the second can
+be higher. In our benchmark runs, instruction files that an agent rewrote from the PromptCI report
+reached the top score while missing rules the repository relied on.
+
+### `scan --base`: a deleted rule lowers the score
+
+Give the scan a base and it makes the comparison [`promptci diff`](#diff-which-rules-an-edit-lost-moved-or-weakened)
+makes. Every rule or command that comparison reports as `lost` is then a finding, and it costs
+points:
+
+```bash
+promptci scan --base origin/main        # the directory as it is now, against a branch, tag or commit
+promptci scan --base-dir ../before      # against another directory; no git needed
+```
+
+```text
+  Health score: 85/100
+  Issues: 🟡 3 warning · 🔵 1 info
+  Compared with origin/main (1a2b3c4d): 3 possible lost rules (scored); not scored: 0 weakened, 0 moved, 0 reworded (promptci diff lists them)
+```
+
+| Lost directive | Severity | Points |
+| --- | --- | --- |
+| A rule | `warning` | 3 |
+| A command, or a rule that names one in a code span ("Run `pnpm test` before you push") | `warning` | 6 |
+| A prohibition ("Never", "Do not", "Avoid") | `warning` | 6 |
+
+- All lost rules together cost at most 40 points. The comparison matches by wording, so a rule
+  rewritten past recognition reads as lost too, and it should not be able to take a score to zero.
+- The finding is `lost-directive-<hash>`, in the `missing_context` category. Its title quotes the
+  rule ("Possible lost rule: ...") and its evidence says where the base had it.
+- It is always a `warning`, never `high`: `--fail-on high` passes, and removing a rule on purpose
+  stays possible. `--fail-on warning` and `--fail-on-new warning` fail on it. `checks` can give it
+  another severity.
+- **`weakened`, `moved` and `reworded` are not findings and cost nothing.** The summary and the
+  report count them, and `promptci diff` lists them. A moved rule is still reachable, and moving
+  rules out of the files loaded on every turn is what `context optimize` does on purpose. A
+  weakened or reworded rule is still stated, and whether the new words ask for less is the
+  author's call. Use `promptci diff --fail-on weakened` to gate on those.
+- Both sides are read with the base side's `.promptci/config.json`, as in `promptci diff`, so a
+  change to `exclude` cannot hide a deleted rule. The scan's other findings use the directory's
+  own configuration as before.
+- The report names a `--base` as the ref and its commit, and a `--base-dir` by its path from the
+  scanned directory, so a report does not differ from one checkout to another.
+- `--baseline` is not a base. A baseline records findings, not rules, so it cannot say which rules
+  an edit removed.
+- **Without `--base` or `--base-dir` nothing changes**: no comparison is made, no such finding is
+  reported and the score is what it was before this check existed.
+
+**When a rule was removed on purpose**, say so in the way any finding is suppressed, with a reason.
+The finding's recommendation gives the exact line:
+
+```markdown
+<!-- promptci-ignore: finding/lost-directive-1a2b3c4d5e6f reason: Branch protection enforces this now. -->
+```
+
+- Put it in the file the rule was in. When the scan does not read that file (it was deleted, or
+  it is a document that an instruction file only pointed to), the finding is listed against the
+  instruction files at the scan root, and the note goes in one of those.
+- The finding then moves to the report's suppressed list with the reason, and costs nothing.
+  A note without a reason suppresses nothing.
+- The note can come out once the base no longer has the rule: after the change is merged, when
+  the base is the main branch.
+- To set the whole check aside for a time, defer it in
+  [`checks`](#checks-config-key) with a reason and an end date, or turn it off:
+  `"checks": { "lost-directive": "off" }`.
+- A baseline (`--update-baseline` run with the same `--base`) keeps `--fail-on-new` from failing
+  on it. It does not give the points back.
+
+`promptci fix` and `promptci context optimize --write` refuse an edit that loses a rule
+([the check they run on their own output](#the-check-fix-and-context-optimize---write-run-on-their-own-output)),
+so scanning their output against their input finds no lost rule.
 
 ## `badge`: a README health badge
 

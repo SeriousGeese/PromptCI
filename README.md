@@ -90,6 +90,17 @@ The scan writes two files and prints a summary with a health score and top fixes
 - `.promptci/report.json` — machine-readable JSON, described by a published
   [JSON Schema](Docs/report-schema.md)
 
+The health score measures the hygiene of the instruction files (possible conflicts, duplicates,
+size, broken configuration), not how well agents follow them. A shorter file has fewer findings,
+so on its own the score can rise when rules are deleted. Give the scan a base and every rule the
+edit lost is a finding that lowers the score:
+
+```bash
+npx @promptci/cli scan --base origin/main
+```
+
+See [what the health score measures](Docs/cli-reference.md#what-the-health-score-measures).
+
 Ignore the generated reports but keep `.promptci/baseline.json`, `.promptci/config.json`, and
 `.promptci/custom-rules.json` committed — the CI ratchet (`--baseline` / `--fail-on-new`) reads
 the baseline from the checkout, and custom rules must be committed so a local scan and the
@@ -186,7 +197,8 @@ npx @promptci/cli diff --base origin/main --fail-on lost
 ```
 
 It exits 1 when a rule that an agent could reach is gone for that agent, so it can gate CI or an
-agent's edit loop. See the [CLI reference](Docs/cli-reference.md#diff-which-rules-an-edit-lost-moved-or-weakened).
+agent's edit loop. `promptci scan --base origin/main` makes the same comparison and counts
+each lost rule against the health score. See the [CLI reference](Docs/cli-reference.md#diff-which-rules-an-edit-lost-moved-or-weakened).
 
 ### What a failing pull request looks like
 

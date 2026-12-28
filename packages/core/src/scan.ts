@@ -32,7 +32,7 @@ import {
 import { applyEvidencePolicy, isCrossReferenceHint } from './evidence-policy.js';
 import { findRule } from './rule-registry.js';
 import { parseDataTableExtensions } from './data-table-extensions.js';
-import type { InstructionFile, PromptCiIssue, ScanInput, ScanReport } from './types.js';
+import type { DirectiveComparisonInput, InstructionFile, PromptCiIssue, ReportDirectiveComparison, ScanInput, ScanReport } from './types.js';
 
 /** The files the headline token count covers: the largest per-agent context (#270). */
 function headlineFiles(context: RepoContext): InstructionFile[] {
@@ -87,6 +87,20 @@ function applyScanSuppressions(
 function detectedAgentsOf(context: RepoContext) {
   const model = loadModelOf(context) as ReturnType<typeof loadModelOf> | undefined;
   return model?.agents ?? [];
+}
+
+/** #624: the comparison a scan was given, as the report states it: the counts, and why it is not whole. */
+function summarizeDirectiveComparison(comparison: DirectiveComparisonInput): ReportDirectiveComparison {
+  const { lost, weakened, moved, reworded, unchanged } = comparison.diff.summary;
+  return {
+    base: comparison.base,
+    lost,
+    weakened,
+    moved,
+    reworded,
+    unchanged,
+    ...(comparison.diff.incomplete.length > 0 ? { incomplete: [...comparison.diff.incomplete] } : {}),
+  };
 }
 
 export async function scan(input: ScanInput): Promise<ScanReport> {
@@ -215,6 +229,7 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
     // pcic-k1t3.2: what each agent loads, per working directory, and what it ignores.
     ...effectiveContextOf(context),
     ...(estimatedCost ? { estimatedCost } : {}),
+    ...(input.directiveComparison ? { directiveComparison: summarizeDirectiveComparison(input.directiveComparison) } : {}),
     checks: summarizeChecks({
       checks,
       actionPinning: input.actionPinning,

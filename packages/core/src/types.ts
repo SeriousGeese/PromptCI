@@ -1,3 +1,4 @@
+import type { DirectiveDiff } from './directive-inventory.js';
 import type { EffectiveContext } from './effective-context.js';
 import type { CostEstimate, PricingInput } from './model-pricing.js';
 import type { AgentId } from './load-model.js';
@@ -396,6 +397,38 @@ export type ScanReport = {
    * built before it existed, and hand-built reports, do not carry it.
    */
   checks?: ReportChecks;
+  /**
+   * #624: what the comparison with a base said, when the scan was given one
+   * (`ScanInput.directiveComparison`). Absent without a base: the health score
+   * then counts no removed rule.
+   */
+  directiveComparison?: ReportDirectiveComparison;
+};
+
+/**
+ * #624: the directive comparison a scan was given, in numbers. A directive is a
+ * rule or a command of the instruction files. The comparison matches by wording
+ * and is a heuristic.
+ */
+export type ReportDirectiveComparison = {
+  /** What the base side is, as the caller named it: a git ref with its commit, or a directory. */
+  base: string;
+  /**
+   * Base directives no agent can reach in any text that reads like them now.
+   * Each is a `lost-directive-<hash>` finding, which costs health-score points
+   * unless it is suppressed, turned off or deferred.
+   */
+  lost: number;
+  /** Base directives now stated as a preference. Counted here and not scored. */
+  weakened: number;
+  /** Base directives that left the files loaded on every turn and are still reachable on demand. Counted here and not scored. */
+  moved: number;
+  /** Base directives whose closest text now is worded differently. Counted here and not scored. */
+  reworded: number;
+  /** Base directives kept in the same or stronger words. */
+  unchanged: number;
+  /** Why the comparison is not whole, when it is not: a directive it did not reach is not known to be kept. Absent when whole. */
+  incomplete?: string[];
 };
 
 /**
@@ -625,6 +658,18 @@ export type BaselineEntry = {
 
 export type Baseline = BaselineEntry[];
 
+/**
+ * #624: a directive comparison for `ScanInput.directiveComparison`. `diff` is
+ * what `diffDirectiveInventories` or `diffDirectivesForChanges` returns, with
+ * the scanned directory as the head side; the scan does not check that it is
+ * about the scanned directory. A file path in it is relative to the scan root.
+ */
+export type DirectiveComparisonInput = {
+  /** What the base side is, for the report: "origin/main (1a2b3c4d)", a directory. */
+  base: string;
+  diff: Pick<DirectiveDiff, 'directives' | 'summary' | 'incomplete'>;
+};
+
 export type ScanInput = {
   repoPath: string;
   projectType?: ProjectType;
@@ -682,6 +727,14 @@ export type ScanInput = {
    * today's UTC date, or `PROMPTCI_AS_OF`.
    */
   asOf?: string;
+  /**
+   * #624: a comparison of this directory's directives (rules and commands) with
+   * a base: an earlier revision, or the files before an edit. Every directive
+   * the comparison reports as `lost` becomes a scored `lost-directive-<hash>`
+   * finding, so an edit that deletes rules lowers the health score. Without it
+   * the score counts no removed rule. See {@link DirectiveComparisonInput}.
+   */
+  directiveComparison?: DirectiveComparisonInput;
   /**
    * #464: entries added to the built-in data tables, by table name. Add-only: a
    * built-in entry cannot be removed or changed. The entries belong to this scan

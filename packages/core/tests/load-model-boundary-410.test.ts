@@ -42,6 +42,7 @@ const MIGRATED = [
   'frameworks/unity.ts',
   'inline-secrets.ts',
   'instruction-hidden-text.ts',
+  'lost-directives.ts',
   'manifest-consistency.ts',
   'missing-context.ts',
   'missing-imports.ts',
