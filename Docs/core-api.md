@@ -207,7 +207,7 @@ heuristic, so the statuses of a given pair of trees can change in a minor releas
 | `DirectiveCheck` | type | Result of `checkDirectivesKept`: `lost`, `moved` and `incomplete`. A caller that writes the changes should refuse when `lost` or `incomplete` is not empty. |
 | `agentLabel` | value | An agent id of an inventory as people write it ("Claude Code"). |
 | `DirectiveComparisonInput` | type | A directive comparison for `ScanInput.directiveComparison`: `base`, a label for the report, and `diff`, what `diffDirectiveInventories` or `diffDirectivesForChanges` returned with the scanned directory as the head side. |
-| `ReportDirectiveComparison` | type | The `directiveComparison` block of a `ScanReport`: the base's label, how many base directives are lost, weakened, moved, reworded and unchanged, and `incomplete` when the comparison is not whole. |
+| `ReportDirectiveComparison` | type | The `directiveComparison` block of a `ScanReport`: the base's label, how many base directives are lost, weakened, moved, reworded and unchanged, how many of the lost ones are scored findings, and `incomplete` when the comparison is not whole. |
 
 
 **A lost directive in the health score (#624).** On its own the score counts no removed rule: a
@@ -223,13 +223,19 @@ const diff = diffDirectiveInventories(
   await readDirectiveInventory({ repoPath: headDir }),
 );
 const report = await scan({ repoPath: headDir, directiveComparison: { base: 'origin/main', diff } });
-report.directiveComparison; // { base: 'origin/main', lost: 3, weakened: 0, moved: 0, reworded: 0, unchanged: 4 }
+report.directiveComparison; // { base: 'origin/main', lost: 3, scored: 3, weakened: 0, moved: 0, reworded: 0, unchanged: 4 }
 ```
 
 - An ordinary rule costs 3 points, and a command or a prohibition 6 (`LOST_COMMAND_TAG`,
   `LOST_PROHIBITION_TAG`). All of them together cost at most 40 (`LOST_DIRECTIVE_TAG`).
 - `weakened`, `moved` and `reworded` directives are counted in `report.directiveComparison` and are
   not findings.
+- `report.directiveComparison.lost` is the comparison's count. `scored` is how many of those are
+  findings of the report that cost points: `lost` less the ones suppressed with a reason, turned off
+  or deferred, and the ones with the same words in the same file as another.
+- `readDirectiveInventory` lists in `incomplete` the instruction files, and the documents they point
+  to, that are there and that the system refused to open (permission denied). A comparison made
+  from such an inventory is incomplete, and the report says so.
 - The finding goes through `checks`, inline `promptci-ignore`, the baseline and `--fail-on` like any
   other. It names the file the rule was in. When the scan does not read that file it names the
   instruction files at the scan root, so an inline ignore there can accept the removal.

@@ -414,11 +414,18 @@ export type ReportDirectiveComparison = {
   /** What the base side is, as the caller named it: a git ref with its commit, or a directory. */
   base: string;
   /**
-   * Base directives no agent can reach in any text that reads like them now.
-   * Each is a `lost-directive-<hash>` finding, which costs health-score points
-   * unless it is suppressed, turned off or deferred.
+   * Base directives no agent can reach in any text that reads like them now,
+   * as the comparison counts them. Each is a `lost-directive-<hash>` finding
+   * unless it is suppressed, turned off or deferred, or has the same words in
+   * the same file as another.
    */
   lost: number;
+  /**
+   * How many of `lost` are findings of this report that cost health-score
+   * points: `lost` less the ones suppressed with a reason, turned off or
+   * deferred in `checks`, and the ones that repeat another.
+   */
+  scored: number;
   /** Base directives now stated as a preference. Counted here and not scored. */
   weakened: number;
   /** Base directives that left the files loaded on every turn and are still reachable on demand. Counted here and not scored. */

@@ -35,8 +35,12 @@ into the GitHub release notes when you publish, then move them under that versio
   - The Markdown report now says under the score what it measures: the hygiene of the instruction
     files, not how well agents follow them. So do the README and
     [Docs/cli-reference.md](Docs/cli-reference.md#what-the-health-score-measures).
-  - `report.json` has a `directiveComparison` block when a base was given (the base, and how many
-    rules are lost, weakened, moved, reworded and unchanged).
+  - `report.json` has a `directiveComparison` block when a base was given (the base, how many
+    rules are lost, weakened, moved, reworded and unchanged, and how many of the lost ones are
+    scored findings).
+  - An instruction file that is there and cannot be read (permission denied) now makes a
+    directive comparison incomplete, in `promptci scan --base` and in `promptci diff`, where it
+    was read as a file with no rules. `promptci diff --fail-on` fails on an incomplete comparison.
   - New in `@promptci/core`: `ScanInput.directiveComparison`, the types `DirectiveComparisonInput`
     and `ReportDirectiveComparison`, and the tags `LOST_DIRECTIVE_TAG`, `LOST_COMMAND_TAG` and
     `LOST_PROHIBITION_TAG`. `scorePoints` (internal) now reads a finding's tags.

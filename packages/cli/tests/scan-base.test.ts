@@ -13,6 +13,7 @@ import type { PromptCiIssue, ScanReportJson } from '@promptci/core';
 import { runContextOptimize } from '../src/commands/context.js';
 import { runFix } from '../src/commands/fix.js';
 import { runScan, type ScanOptions } from '../src/commands/scan.js';
+import { baseDirLabel } from '../src/lib/directive-base.js';
 
 const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples');
 const fixture = (name: string): string => path.join(EXAMPLES, `fixture-${name}`);
@@ -77,7 +78,7 @@ describe('promptci scan --base-dir', () => {
       ['warning', ['AGENTS.md']],
       ['warning', ['AGENTS.md']],
     ]);
-    expect(compared.directiveComparison).toEqual({ base: '../fixture-score-deleted-rules-base', lost: 3, weakened: 0, moved: 0, reworded: 0, unchanged: 4 });
+    expect(compared.directiveComparison).toEqual({ base: '../fixture-score-deleted-rules-base', lost: 3, scored: 3, weakened: 0, moved: 0, reworded: 0, unchanged: 4 });
   });
 
   it.each(['directive-diff-moved', 'directive-diff-reworded'])('stays clean on %s', async (name) => {
@@ -86,6 +87,50 @@ describe('promptci scan --base-dir', () => {
     expect(lostOf(compared)).toEqual([]);
     expect(compared.healthScore).toBe(alone.healthScore);
     expect(compared.issues).toEqual(alone.issues);
+  });
+
+  it('counts in the summary only the lost rules that are scored', async () => {
+    const head = path.join(tmpDir, 'head');
+    await fs.cp(fixture('score-deleted-rules'), head, { recursive: true });
+    const baseDir = fixture('score-deleted-rules-base');
+    const [first] = lostOf(await scanJson({ scanPath: head, baseDir }));
+    await fs.appendFile(path.join(head, 'AGENTS.md'), `\n<!-- promptci-ignore: finding/${first!.id} reason: Branch protection enforces this now. -->\n`);
+
+    stdout = '';
+    await runScan({ scanPath: head, baseDir, output: path.join(tmpDir, 'out.md') });
+    expect(stdout).toContain(': 3 possible lost rules (2 scored; 1 not: suppressed, off, deferred or a repeat); not scored: 0 weakened, 0 moved, 0 reworded (promptci diff lists them)');
+    expect(stdout).not.toContain('3 possible lost rules (scored)');
+
+    await fs.mkdir(path.join(head, '.promptci'));
+    await fs.writeFile(path.join(head, '.promptci', 'config.json'), JSON.stringify({ checks: { 'lost-directive': 'off' } }));
+    stdout = '';
+    await runScan({ scanPath: head, baseDir, output: path.join(tmpDir, 'out.md') });
+    expect(stdout).toContain(': 3 possible lost rules (none scored: suppressed, off, deferred or a repeat); not scored:');
+  });
+
+  // Permission bits do not stop root, and Windows has no mode to take away.
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('says the comparison is incomplete when a base file cannot be read', async () => {
+    const baseDir = path.join(tmpDir, 'base');
+    await fs.cp(fixture('score-deleted-rules-base'), baseDir, { recursive: true });
+    await fs.chmod(path.join(baseDir, 'AGENTS.md'), 0o000);
+    try {
+      await runScan({ scanPath: fixture('score-deleted-rules'), baseDir, output: path.join(tmpDir, 'out.md') });
+    } finally {
+      await fs.chmod(path.join(baseDir, 'AGENTS.md'), 0o644);
+    }
+    expect(stdout).toContain('0 possible lost rules');
+    expect(stdout).toContain(
+      '  Note: the comparison with the base is incomplete: Base: 1 instruction file could not be read (permission denied), so its rules are not in the comparison: AGENTS.md',
+    );
+  });
+
+  it('names a base directory by its path from the scanned one, and by no path when there is none without the machine in it', () => {
+    expect(baseDirLabel('/work/repo', '/work/before')).toBe('../before');
+    expect(baseDirLabel('/work/repo', '/work/repo')).toBe('.');
+    expect(baseDirLabel('C:\\work\\repo', 'C:\\work\\before', path.win32)).toBe('../before');
+    // Another drive, or a network share: path.relative gives the absolute path back.
+    expect(baseDirLabel('C:\\work\\repo', 'D:\\Users\\someone\\before', path.win32)).toBe('the --base-dir directory');
+    expect(baseDirLabel('C:\\work\\repo', '\\\\fileserver\\share\\before', path.win32)).toBe('the --base-dir directory');
   });
 
   it('says in the summary what the comparison found', async () => {

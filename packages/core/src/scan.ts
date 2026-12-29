@@ -12,7 +12,7 @@ import { runDetectors } from './detectors.js';
 import { parseSuppressions, buildValidationIssues, resolveSuppressions, blankFileFindingSuppressions } from './suppression.js';
 import { parseSections } from './scanner.js';
 import type { SuppressionAnnotation } from './suppression.js';
-import { computeHealthScore, selectTopFixes } from './health-score.js';
+import { LOST_DIRECTIVE_TAG, computeHealthScore, isScored, selectTopFixes } from './health-score.js';
 import { filterNewIssues } from './baseline.js';
 import { annotateIssueTokens, computeAddressableTokens } from './token-estimates.js';
 import { calibrateTokens, headlineContext } from './token-calibration.js';
@@ -90,11 +90,13 @@ function detectedAgentsOf(context: RepoContext) {
 }
 
 /** #624: the comparison a scan was given, as the report states it: the counts, and why it is not whole. */
-function summarizeDirectiveComparison(comparison: DirectiveComparisonInput): ReportDirectiveComparison {
+function summarizeDirectiveComparison(comparison: DirectiveComparisonInput, active: readonly PromptCiIssue[]): ReportDirectiveComparison {
   const { lost, weakened, moved, reworded, unchanged } = comparison.diff.summary;
   return {
     base: comparison.base,
     lost,
+    // What the score counts: the findings left after `checks`, deferral and inline ignores.
+    scored: active.filter((issue) => issue.tags?.includes(LOST_DIRECTIVE_TAG) === true && isScored(issue)).length,
     weakened,
     moved,
     reworded,
@@ -229,7 +231,7 @@ export async function scan(input: ScanInput): Promise<ScanReport> {
     // pcic-k1t3.2: what each agent loads, per working directory, and what it ignores.
     ...effectiveContextOf(context),
     ...(estimatedCost ? { estimatedCost } : {}),
-    ...(input.directiveComparison ? { directiveComparison: summarizeDirectiveComparison(input.directiveComparison) } : {}),
+    ...(input.directiveComparison ? { directiveComparison: summarizeDirectiveComparison(input.directiveComparison, active) } : {}),
     checks: summarizeChecks({
       checks,
       actionPinning: input.actionPinning,

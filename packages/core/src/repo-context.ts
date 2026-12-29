@@ -137,6 +137,12 @@ export type RepoContext = {
   /** #624: the directive comparison the scan was given (see ScanInput.directiveComparison). Absent without a base. */
   directiveComparison?: DirectiveComparisonInput;
   /**
+   * #624: root-relative paths of instruction files the scan selected and was refused when it
+   * opened them (permission denied), sorted. Absent when there is none. No finding is about them:
+   * the directive inventory reads this to say that it is not whole.
+   */
+  unreadableFiles?: string[];
+  /**
    * Registry ids whose findings the scan drops (`unreportedChecks` in
    * check-overrides.ts): checks turned off and opt-in checks not asked for. A
    * detector whose every check is here may skip its work. Absent, as in a
@@ -597,7 +603,7 @@ export async function buildRepoContext(
     ...(input.knownPaths !== undefined ? { knownPaths: input.knownPaths } : {}),
     ...(input.knownPathsComplete !== undefined ? { knownPathsComplete: input.knownPathsComplete } : {}),
   });
-  const { files: scanned, aliases: aliasFiles } = await scanFilesWithAliases({ ...input, repoPath: repoRoot }, tree);
+  const { files: scanned, aliases: aliasFiles, unreadable: unreadableFiles } = await scanFilesWithAliases({ ...input, repoPath: repoRoot }, tree);
 
   // Split load-on-demand skill/agent bodies out of the always-loaded set the
   // prose/bloat detectors consume via `context.files`. They stay available on
@@ -744,6 +750,7 @@ export async function buildRepoContext(
     ...(input.gitHistory !== false && input.knownPaths === undefined ? { gitHistory: true } : {}),
     ...(input.unreportedChecks && input.unreportedChecks.size > 0 ? { unreportedChecks: input.unreportedChecks } : {}),
     ...(input.directiveComparison ? { directiveComparison: input.directiveComparison } : {}),
+    ...(unreadableFiles ? { unreadableFiles } : {}),
     onDemandFiles,
     ...(aliasFiles.length > 0 ? { aliasFiles } : {}),
     customRules,

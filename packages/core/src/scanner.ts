@@ -265,7 +265,16 @@ function defaultPatterns(tree: RepoTree): string[] {
  * content exactly once; `aliases` holds the extra symlinked names that resolve
  * to a file already in `files` (each carries `aliasOf`).
  */
-export type ScanFilesResult = { files: InstructionFile[]; aliases: InstructionFile[] };
+export type ScanFilesResult = {
+  files: InstructionFile[];
+  aliases: InstructionFile[];
+  /**
+   * Root-relative paths the scan selected and was refused when it opened them (permission
+   * denied), sorted. Absent when there is none. Their text is in no finding, so a caller that
+   * compares two trees cannot tell such a file from one that holds nothing (#624).
+   */
+  unreadable?: string[];
+};
 
 /** The canonical real path, or null when it does not exist. Kept apart from `realPath` (used only to group names). */
 function resolveReal(p: string): string | null {
@@ -294,6 +303,7 @@ async function readInstructionFile(
   realRoot: string,
   absPath: string,
   typeRelPath: string,
+  denied?: string[],
 ): Promise<InstructionFile | undefined> {
   const real = resolveReal(absPath);
   if (real === null || !isWithinRoot(realRoot, real)) return undefined;
@@ -330,8 +340,10 @@ async function readInstructionFile(
       charCount,
       estimatedTokens: Math.round(charCount / 4),
     };
-  } catch {
-    // skip unreadable files
+  } catch (err) {
+    // skip unreadable files, and say which ones the system refused: EACCES, or EPERM on Windows
+    const code = (err as { code?: unknown } | null)?.code;
+    if (code === 'EACCES' || code === 'EPERM') denied?.push(path.relative(repoRoot, absPath).replace(/\\/g, '/'));
     return undefined;
   } finally {
     await handle?.close().catch(() => undefined);
@@ -622,6 +634,7 @@ export async function scanFilesWithAliases(input: ScanInput, tree?: RepoTree): P
 
   const files: InstructionFile[] = [];
   const aliases: InstructionFile[] = [];
+  const denied: string[] = [];
   // Real path -> the file whose content represents it.
   const canonicalByReal = new Map<string, InstructionFile>();
 
@@ -643,7 +656,7 @@ export async function scanFilesWithAliases(input: ScanInput, tree?: RepoTree): P
   regular.sort((a, b) => Number(b.direct) - Number(a.direct) || a.relPath.localeCompare(b.relPath));
 
   for (const { relPath, absPath, real } of regular) {
-    const file = await readInstructionFile(repoRoot, realRoot, absPath, relPath);
+    const file = await readInstructionFile(repoRoot, realRoot, absPath, relPath, denied);
     if (!file) continue;
     const canonical = real !== null ? canonicalByReal.get(real) : undefined;
     if (canonical) {
@@ -660,7 +673,7 @@ export async function scanFilesWithAliases(input: ScanInput, tree?: RepoTree): P
     // (readInstructionFile fails on it) and a link to a directory is not a file.
     if (!isWithinRoot(repoRoot, absPath) || !realPathWithinRoot(repoRoot, absPath)) continue;
 
-    const file = await readInstructionFile(repoRoot, realRoot, absPath, relPath);
+    const file = await readInstructionFile(repoRoot, realRoot, absPath, relPath, denied);
     if (!file) continue;
     const real = realPath(absPath);
     const canonical = real !== null ? canonicalByReal.get(real) : undefined;
@@ -675,7 +688,9 @@ export async function scanFilesWithAliases(input: ScanInput, tree?: RepoTree): P
   const linked = readUnfoldedStubs(foldTextSymlinks(files, aliases, repoTree.gitSymlinks()), repoTree);
   linked.files.sort((a, b) => a.path.localeCompare(b.path));
   linked.aliases.sort((a, b) => a.path.localeCompare(b.path));
-  return linked;
+  if (denied.length === 0) return linked;
+  // By code unit, so the order is the same under every locale.
+  return { ...linked, unreadable: [...new Set(denied)].sort() };
 }
 
 export async function scanFiles(input: ScanInput): Promise<InstructionFile[]> {

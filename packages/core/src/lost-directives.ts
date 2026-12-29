@@ -67,6 +67,22 @@ const KIND_WORDS: Record<DirectivePlace['kind'], string> = {
   sequence: 'rule',
 };
 
+/**
+ * Where the note that accepts a removal is best written, lowest first. The recommendation names
+ * the first file. An HTML comment is not text to an agent in a Markdown file; in a plain rules file
+ * (`.cursorrules`, `.windsurfrules`) the agent reads it as part of its instructions.
+ */
+function noteRank(rel: string): number {
+  if (rel === 'AGENTS.md') return 0;
+  if (rel === 'CLAUDE.md') return 1;
+  return isMarkdown(rel) ? 2 : 3;
+}
+
+function isMarkdown(rel: string): boolean {
+  const lower = rel.toLowerCase();
+  return lower.endsWith('.md') || lower.endsWith('.mdc');
+}
+
 function findingId(change: DirectiveChange): string {
   return crypto.createHash('sha1').update(identity(change)).digest('hex').slice(0, 12);
 }
@@ -93,9 +109,12 @@ export function detectLostDirectives(context: RepoContext): PromptCiIssue[] {
   for (const file of [...context.files, ...context.onDemandFiles]) scanned.set(fileIdPath(file), file.path);
   // Where a note about a removal can go when the rule's own file is not scanned: it was deleted,
   // or it is a document the base reached through a pointer, which a scan does not read for
-  // annotations. The instruction files at the scan root, sorted, so the order of discovery does
-  // not change a finding.
-  const rootFiles = [...scanned.entries()].filter(([rel]) => !rel.includes('/')).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, abs]) => abs);
+  // annotations. The instruction files at the scan root, in the order of `noteRank` and then by
+  // name, so the order of discovery does not change a finding.
+  const rootFiles = [...scanned.entries()]
+    .filter(([rel]) => !rel.includes('/'))
+    .sort(([a], [b]) => noteRank(a) - noteRank(b) || (a < b ? -1 : a > b ? 1 : 0))
+    .map(([, abs]) => abs);
 
   const incomplete = comparison.diff.incomplete.length > 0 ? shown(comparison.diff.incomplete.join(' '), 400) : undefined;
 
@@ -108,6 +127,10 @@ export function detectLostDirectives(context: RepoContext): PromptCiIssue[] {
     const kept = [...new Set(places.map((place) => scanned.get(place.file)).filter((abs): abs is string => abs !== undefined))];
     const gone = kept.length === 0;
     const filePaths = gone ? (rootFiles.length > 0 ? rootFiles : [path.resolve(context.repoRoot, before.file)]) : kept;
+
+    const noteFile = path.relative(context.repoRoot, filePaths[0]!).replace(/\\/g, '/');
+    // Only when the finding is listed against the root files: a rule's own file already holds the rule.
+    const plainNoteFile = gone && rootFiles.length > 0 && !isMarkdown(noteFile);
 
     const command = namesCommand(before);
     const prohibition = isProhibition(before);
@@ -151,8 +174,12 @@ export function detectLostDirectives(context: RepoContext): PromptCiIssue[] {
         'If the rule still applies, put it back in a file the agent loads, or in a document that file points to. ' +
         'If it was removed on purpose, say so where a reviewer will see it: add ' +
         `\`<!-- promptci-ignore: finding/${id} reason: <why the rule was removed> -->\` to ` +
-        (gone && rootFiles.length === 0 ? 'an instruction file once one exists, or defer the `lost-directive` check in `.promptci/config.json` with a reason' : shown(path.relative(context.repoRoot, filePaths[0]!).replace(/\\/g, '/'), 200)) +
-        '. The note can come out once the base no longer has the rule. `promptci diff` shows every rule the comparison moved, weakened or reworded.',
+        (gone && rootFiles.length === 0 ? 'an instruction file once one exists, or defer the `lost-directive` check in `.promptci/config.json` with a reason' : shown(noteFile, 200)) +
+        '.' +
+        (plainNoteFile
+          ? ' An agent may read a comment in that file as part of its instructions: to keep the note out of it, defer the `lost-directive` check in `.promptci/config.json` with a reason instead.'
+          : '') +
+        ' The note can come out once the base no longer has the rule. `promptci diff` shows every rule the comparison moved, weakened or reworded.',
       confidence: CONFIDENCE,
       tags: [LOST_DIRECTIVE_TAG, ...(command ? [LOST_COMMAND_TAG] : []), ...(prohibition ? [LOST_PROHIBITION_TAG] : [])],
       // The evidence states the base's line, which is not what the finding is about.

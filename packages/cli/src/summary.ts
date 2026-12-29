@@ -51,6 +51,13 @@ function oneLine(text: string): string {
   return text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim();
 }
 
+/** How many of the lost rules the score counts: not the ones suppressed, turned off or deferred, or that repeat another. */
+function lostRulesScored({ lost, scored }: { lost: number; scored: number }): string {
+  if (scored >= lost) return ' (scored)';
+  const why = 'suppressed, off, deferred or a repeat';
+  return scored === 0 ? ` (none scored: ${why})` : ` (${scored} scored; ${lost - scored} not: ${why})`;
+}
+
 export function formatSummary(report: ScanReport, options: SummaryOptions = {}): string {
   const { healthScore, issues, topFixes } = report;
 
@@ -102,7 +109,7 @@ export function formatSummary(report: ScanReport, options: SummaryOptions = {}):
   const comparison = report.directiveComparison;
   if (comparison) {
     lines.push(
-      `  Compared with ${oneLine(comparison.base)}: ${comparison.lost} possible lost rule${comparison.lost === 1 ? '' : 's'} (scored); ` +
+      `  Compared with ${oneLine(comparison.base)}: ${comparison.lost} possible lost rule${comparison.lost === 1 ? '' : 's'}${lostRulesScored(comparison)}; ` +
         `not scored: ${comparison.weakened} weakened, ${comparison.moved} moved, ${comparison.reworded} reworded (promptci diff lists them)`,
     );
     for (const note of comparison.incomplete ?? []) lines.push(`  Note: the comparison with the base is incomplete: ${oneLine(note)}`);

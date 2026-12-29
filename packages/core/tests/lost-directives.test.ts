@@ -102,7 +102,7 @@ describe('the possible-lost-rule check', () => {
         ['Possible lost rule: "You must run `pnpm test` and fix every failure it reports."', [LOST_DIRECTIVE_TAG, LOST_COMMAND_TAG]],
         ['Possible lost rule: "Keep handlers free of database calls: go through `src/store/`."', [LOST_DIRECTIVE_TAG]],
       ]);
-      expect(compared.directiveComparison).toEqual({ base: 'the base', lost: 3, weakened: 0, moved: 0, reworded: 0, unchanged: 4 });
+      expect(compared.directiveComparison).toEqual({ base: 'the base', lost: 3, scored: 3, weakened: 0, moved: 0, reworded: 0, unchanged: 4 });
       // Everything else the scan found is the same with and without the base.
       expect(compared.issues.filter((issue) => !issue.id.startsWith('lost-directive-'))).toEqual(alone.issues);
     });
@@ -131,9 +131,9 @@ describe('the possible-lost-rule check', () => {
     });
 
     it.each([
-      ['directive-diff-moved', { lost: 0, weakened: 0, moved: 3, reworded: 0, unchanged: 3 }],
-      ['directive-diff-reworded', { lost: 0, weakened: 0, moved: 0, reworded: 2, unchanged: 4 }],
-      ['directive-diff-weakened', { lost: 0, weakened: 2, moved: 0, reworded: 0, unchanged: 4 }],
+      ['directive-diff-moved', { lost: 0, scored: 0, weakened: 0, moved: 3, reworded: 0, unchanged: 3 }],
+      ['directive-diff-reworded', { lost: 0, scored: 0, weakened: 0, moved: 0, reworded: 2, unchanged: 4 }],
+      ['directive-diff-weakened', { lost: 0, scored: 0, weakened: 2, moved: 0, reworded: 0, unchanged: 4 }],
     ])('stays clean on %s: no finding, the same score, the counts in the report', async (name, counts) => {
       const alone = await scanned(fixture(name));
       const compared = await scanned(fixture(name), fixture('directive-diff-base'));
@@ -278,6 +278,28 @@ describe('the possible-lost-rule check', () => {
       expect(finding!.filePaths).toEqual(['/repo/AGENTS.md', '/repo/CLAUDE.md']);
       expect(finding!.evidence).toContain('docs/rules.md is not a file this scan reads now, so this finding is listed against the instruction files at the scan root.');
       expect(finding!.recommendation).toContain('to AGENTS.md.');
+    });
+
+    it('names AGENTS.md, then CLAUDE.md, for the note, never a file whose comments an agent reads as text', () => {
+      // `.cursorrules` sorts first by name, and Cursor reads an HTML comment there as prompt text.
+      const filesOf = (roots: string[]): PromptCiIssue => detectLostDirectives(contextOf(diffOf([lost({ file: 'docs/rules.md' })]), roots))[0]!;
+
+      const all = filesOf(['.cursorrules', '.windsurfrules', 'GEMINI.md', 'CLAUDE.md', 'AGENTS.md']);
+      expect(all.filePaths).toEqual(['/repo/AGENTS.md', '/repo/CLAUDE.md', '/repo/GEMINI.md', '/repo/.cursorrules', '/repo/.windsurfrules']);
+      expect(all.recommendation).toContain('reason: <why the rule was removed> -->` to AGENTS.md.');
+
+      const noAgents = filesOf(['.cursorrules', 'GEMINI.md', 'CLAUDE.md']);
+      expect(noAgents.filePaths).toEqual(['/repo/CLAUDE.md', '/repo/GEMINI.md', '/repo/.cursorrules']);
+      expect(noAgents.recommendation).toContain('reason: <why the rule was removed> -->` to CLAUDE.md.');
+
+      // Only a file that is not Markdown: the note can go there, and the advice names the way that puts no text in it.
+      const plain = filesOf(['.cursorrules']);
+      expect(plain.filePaths).toEqual(['/repo/.cursorrules']);
+      expect(plain.recommendation).toContain(
+        'to .cursorrules. An agent may read a comment in that file as part of its instructions: to keep the note out of it, defer the `lost-directive` check in `.promptci/config.json` with a reason instead.',
+      );
+      // The order does not depend on the order of discovery.
+      expect(filesOf(['AGENTS.md', 'CLAUDE.md', 'GEMINI.md', '.windsurfrules', '.cursorrules']).filePaths).toEqual(all.filePaths);
     });
 
     it('lists it against the path it had when no instruction file is left', () => {
@@ -427,6 +449,125 @@ describe('the possible-lost-rule check', () => {
     });
   });
 
+  describe('how many of the lost rules are scored', () => {
+    let tmp: string;
+    beforeEach(async () => {
+      tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'promptci-lost-scored-'));
+      await fs.cp(fixture('score-deleted-rules'), tmp, { recursive: true });
+    });
+    afterEach(async () => {
+      await fs.rm(tmp, { recursive: true, force: true });
+    });
+    const base = fixture('score-deleted-rules-base');
+
+    it('counts every lost rule as scored when nothing sets one aside', async () => {
+      const report = await scanned(tmp, base);
+      expect(report.directiveComparison).toMatchObject({ lost: 3, scored: 3 });
+      expect(generateMarkdownReport(report)).toContain(
+        'Compared with `the base`: 3 possible lost rules, each a finding that lowers the score unless it is suppressed with a reason.',
+      );
+    });
+
+    it('leaves out a rule accepted with a reason', async () => {
+      const [first] = lostOf(await scanned(tmp, base));
+      await fs.appendFile(path.join(tmp, 'AGENTS.md'), `\n<!-- promptci-ignore: finding/${first!.id} reason: Branch protection enforces this now. -->\n`);
+      const report = await scanned(tmp, base);
+      expect(report.directiveComparison).toMatchObject({ lost: 3, scored: 2 });
+      expect(generateMarkdownReport(report)).toContain(
+        'Compared with `the base`: 3 possible lost rules. 2 are findings that lower the score; 1 is not (suppressed with a reason, turned off or deferred in `checks`, or the same rule as another).',
+      );
+    });
+
+    it('counts none when the check is off or deferred', async () => {
+      const off = await scanned(tmp, base, { checks: { 'lost-directive': 'off' } });
+      expect(off.directiveComparison).toMatchObject({ lost: 3, scored: 0 });
+      expect(generateMarkdownReport(off)).toContain('3 possible lost rules. None is a finding that lowers the score');
+      const deferred = await scanned(tmp, base, { asOf: '2026-12-01', checks: { 'lost-directive': { defer: { until: '2027-01-31', reason: 'The rules are being rewritten.' } } } });
+      expect(deferred.directiveComparison).toMatchObject({ lost: 3, scored: 0 });
+    });
+
+    it('counts the same words lost twice in one file once', async () => {
+      const twice = diffOf([lost({ line: 3 }), lost({ line: 9, text: 'KEEP  handlers small.' })]);
+      const report = await scan({ repoPath: tmp, gitHistory: false, directiveComparison: { base: 'main', diff: twice } });
+      expect(report.directiveComparison).toMatchObject({ lost: 2, scored: 1 });
+    });
+  });
+
+  // Permission bits do not stop root, and Windows has no mode to take away.
+  describe.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('a base file that cannot be read', () => {
+    let tmp: string;
+    let base: string;
+    let head: string;
+    beforeEach(async () => {
+      tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'promptci-lost-unreadable-'));
+      base = path.join(tmp, 'base');
+      head = path.join(tmp, 'head');
+      await fs.cp(fixture('score-deleted-rules-base'), base, { recursive: true });
+      await fs.cp(fixture('score-deleted-rules'), head, { recursive: true });
+    });
+    afterEach(async () => {
+      await fs.chmod(path.join(base, 'AGENTS.md'), 0o644).catch(() => undefined);
+      await fs.rm(tmp, { recursive: true, force: true });
+    });
+
+    it('makes the comparison incomplete, not a base with no rules', async () => {
+      await fs.chmod(path.join(base, 'AGENTS.md'), 0o000);
+      const inventory = await readDirectiveInventory({ repoPath: base });
+      expect(inventory.directives).toEqual([]);
+      expect(inventory.incomplete).toEqual(['1 instruction file could not be read (permission denied), so its rules are not in the comparison: AGENTS.md']);
+
+      const report = await scanned(head, base);
+      expect(report.directiveComparison).toMatchObject({
+        lost: 0,
+        incomplete: ['Base: 1 instruction file could not be read (permission denied), so its rules are not in the comparison: AGENTS.md'],
+      });
+      expect(generateMarkdownReport(report)).toContain('The comparison is incomplete, so a rule it did not reach is not known to be kept: Base: 1 instruction file could not be read');
+    });
+
+    it('says the same of a head file, and of a document the base points to', async () => {
+      await fs.chmod(path.join(head, 'AGENTS.md'), 0o000);
+      try {
+        expect((await readDirectiveInventory({ repoPath: head })).incomplete).toEqual([
+          '1 instruction file could not be read (permission denied), so its rules are not in the comparison: AGENTS.md',
+        ]);
+      } finally {
+        await fs.chmod(path.join(head, 'AGENTS.md'), 0o644);
+      }
+
+      await fs.mkdir(path.join(base, 'docs'));
+      await fs.writeFile(path.join(base, 'docs', 'rules.md'), '# Rules\n\n- Never deploy on a Friday.\n');
+      await fs.appendFile(path.join(base, 'AGENTS.md'), '\nThe deploy rules are in [docs/rules.md](docs/rules.md).\n');
+      await fs.chmod(path.join(base, 'docs', 'rules.md'), 0o000);
+      try {
+        expect((await readDirectiveInventory({ repoPath: base })).incomplete).toEqual([
+          '1 instruction file could not be read (permission denied), so its rules are not in the comparison: docs/rules.md',
+        ]);
+      } finally {
+        await fs.chmod(path.join(base, 'docs', 'rules.md'), 0o644);
+      }
+    });
+
+    it('names the first five of many and counts the rest', async () => {
+      for (let i = 0; i < 7; i++) {
+        const dir = path.join(base, `svc${i}`);
+        await fs.mkdir(dir);
+        await fs.writeFile(path.join(dir, 'AGENTS.md'), '# Service\n\n- Never skip the migration check.\n');
+        await fs.chmod(path.join(dir, 'AGENTS.md'), 0o000);
+      }
+      try {
+        expect((await readDirectiveInventory({ repoPath: base })).incomplete).toEqual([
+          '7 instruction files could not be read (permission denied), so their rules are not in the comparison: svc0/AGENTS.md, svc1/AGENTS.md, svc2/AGENTS.md, svc3/AGENTS.md, svc4/AGENTS.md and 2 more',
+        ]);
+      } finally {
+        for (let i = 0; i < 7; i++) await fs.chmod(path.join(base, `svc${i}`, 'AGENTS.md'), 0o644);
+      }
+    });
+
+    it('a readable tree has no such note', async () => {
+      expect((await readDirectiveInventory({ repoPath: base })).incomplete).toEqual([]);
+    });
+  });
+
   describe('the report', () => {
     it('says what the score measures, with and without a base', async () => {
       const alone = await scanned(fixture('score-deleted-rules'));
@@ -442,14 +583,14 @@ describe('the possible-lost-rule check', () => {
       expect(comparedMd).toContain(
         'Compared with `the base`: 3 possible lost rules, each a finding that lowers the score unless it is suppressed with a reason. Not scored: 0 weakened, 0 moved, 0 reworded; `promptci diff` lists them.',
       );
-      expect(JSON.parse(generateJsonReport(compared)).directiveComparison).toEqual({ base: 'the base', lost: 3, weakened: 0, moved: 0, reworded: 0, unchanged: 4 });
+      expect(JSON.parse(generateJsonReport(compared)).directiveComparison).toEqual({ base: 'the base', lost: 3, scored: 3, weakened: 0, moved: 0, reworded: 0, unchanged: 4 });
       expect(JSON.parse(generateJsonReport(alone)).directiveComparison).toBeUndefined();
     });
 
     it('says when the comparison is incomplete', async () => {
       const diff = diffOf([lost()], ['The comparison stopped after 10 pairs of directives.']);
       const report = await scan({ repoPath: fixture('directive-diff-lost'), gitHistory: false, directiveComparison: { base: 'main', diff } });
-      expect(report.directiveComparison).toEqual({ base: 'main', lost: 1, weakened: 0, moved: 0, reworded: 0, unchanged: 0, incomplete: ['The comparison stopped after 10 pairs of directives.'] });
+      expect(report.directiveComparison).toEqual({ base: 'main', lost: 1, scored: 1, weakened: 0, moved: 0, reworded: 0, unchanged: 0, incomplete: ['The comparison stopped after 10 pairs of directives.'] });
       expect(generateMarkdownReport(report)).toContain(
         'The comparison is incomplete, so a rule it did not reach is not known to be kept: The comparison stopped after 10 pairs of directives.',
       );

@@ -596,6 +596,10 @@ severe first, so a rule that is both lost for one agent and weakened for another
 `added` and `summary.added` are `null`: the new directives could not be told from the ones that
 were not compared. `headConfig` is explained under "How the two sides are read".
 
+`incomplete` also names an instruction file, or a document one points to, that is there and that
+the system refused to open (permission denied): its rules are in no count, so the comparison is
+not whole and `--fail-on` fails.
+
 How a directive is matched:
 
 - **By its text, not its place.** The same text, capitals and punctuation aside, matches wherever
@@ -737,7 +741,17 @@ promptci scan --base-dir ../before      # against another directory; no git need
   change to `exclude` cannot hide a deleted rule. The scan's other findings use the directory's
   own configuration as before.
 - The report names a `--base` as the ref and its commit, and a `--base-dir` by its path from the
-  scanned directory, so a report does not differ from one checkout to another.
+  scanned directory, so a report does not differ from one checkout to another. On Windows a
+  directory on another drive or a network share has no such path, and is named
+  "the --base-dir directory".
+- The summary line counts the lost rules the comparison found. When some of them cost nothing
+  (suppressed with a reason, turned off or deferred, or the same words in the same file as
+  another), it says how many are scored: `3 possible lost rules (2 scored; 1 not: ...)`. The
+  report's `directiveComparison` has both numbers, `lost` and `scored`.
+- **A file that cannot be read makes the comparison incomplete.** When an instruction file of
+  either side, or a document one points to, is there and the system refuses to open it (permission
+  denied), its rules are in no count. The summary and the report then say that the comparison is
+  incomplete and name the file, so a base nobody could read does not pass as a base with no rules.
 - `--baseline` is not a base. A baseline records findings, not rules, so it cannot say which rules
   an edit removed.
 - **Without `--base` or `--base-dir` nothing changes**: no comparison is made, no such finding is
@@ -752,7 +766,10 @@ The finding's recommendation gives the exact line:
 
 - Put it in the file the rule was in. When the scan does not read that file (it was deleted, or
   it is a document that an instruction file only pointed to), the finding is listed against the
-  instruction files at the scan root, and the note goes in one of those.
+  instruction files at the scan root, and the note goes in one of those. The recommendation names
+  `AGENTS.md` when there is one, then `CLAUDE.md`, then another Markdown file. A plain rules file
+  (`.cursorrules`, `.windsurfrules`) comes last: an agent can read a comment there as part of its
+  instructions, so for such a file the recommendation also names the deferral in `checks`.
 - The finding then moves to the report's suppressed list with the reason, and costs nothing.
   A note without a reason suppresses nothing.
 - The note can come out once the base no longer has the rule: after the change is merged, when

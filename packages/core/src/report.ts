@@ -4,7 +4,7 @@
 
 import * as fs from 'node:fs/promises';
 import * as nodePath from 'node:path';
-import type { IssueSeverity, PromptCiIssue, ScanReport, ScanReportJson, ScanTrend } from './types.js';
+import type { IssueSeverity, PromptCiIssue, ReportDirectiveComparison, ScanReport, ScanReportJson, ScanTrend } from './types.js';
 import { computeFingerprint, earlierFingerprints } from './baseline.js';
 import type { FingerprintableIssue } from './baseline.js';
 import { writeTargetWithinRoot } from './path-containment.js';
@@ -392,6 +392,16 @@ function counted(n: number, noun: string): string {
   return `${n} ${noun}${n === 1 ? '' : 's'}`;
 }
 
+/** How many of the lost rules the score counts, as the end of the sentence that gives their number. */
+function lostRulesScored({ lost, scored }: Pick<ReportDirectiveComparison, 'lost' | 'scored'>): string {
+  if (lost === 0) return '.';
+  if (scored >= lost) return ', each a finding that lowers the score unless it is suppressed with a reason.';
+  const why = '(suppressed with a reason, turned off or deferred in `checks`, or the same rule as another)';
+  if (scored === 0) return `. None is a finding that lowers the score ${why}.`;
+  const rest = lost - scored;
+  return `. ${scored} ${scored === 1 ? 'is a finding that lowers' : 'are findings that lower'} the score; ${rest} ${rest === 1 ? 'is' : 'are'} not ${why}.`;
+}
+
 /**
  * #624: what the score does and does not count, under the score of the Markdown report. With a
  * directive comparison: what it found. Without one: that a removed rule is not counted.
@@ -405,7 +415,7 @@ export function scoreScopeLines(report: Pick<ScanReport, 'directiveComparison'>)
     SCORE_SCOPE,
     '',
     `Compared with ${inlineCode(comparison.base)}: ${counted(comparison.lost, 'possible lost rule')}` +
-      (comparison.lost > 0 ? ', each a finding that lowers the score unless it is suppressed with a reason.' : '.') +
+      lostRulesScored(comparison) +
       ` Not scored: ${comparison.weakened} weakened, ${comparison.moved} moved, ${comparison.reworded} reworded; \`promptci diff\` lists them.`,
   ];
   for (const note of comparison.incomplete ?? []) {

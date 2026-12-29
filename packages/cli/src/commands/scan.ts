@@ -17,7 +17,7 @@ import {
 } from '@promptci/core';
 
 import type { DirectiveComparisonInput, IssueSeverity, PromptCiIssue, Baseline } from '@promptci/core';
-import { baseLabel, compareWithBase } from '../lib/directive-base.js';
+import { baseDirLabel, baseLabel, compareWithBase } from '../lib/directive-base.js';
 import { loadConfig } from '../config.js';
 import { resolveAsOf } from '../lib/as-of.js';
 import { requireDirectoryOrExit } from '../lib/directory.js';
@@ -199,7 +199,7 @@ export async function runScan(options: ScanOptions): Promise<void> {
     }
     // A base directory is named from the scanned directory, so the report does not carry this
     // machine's path and reads the same in another checkout.
-    const base = 'dir' in compared.base ? path.relative(resolvedPath, compared.base.dir).replace(/\\/g, '/') || '.' : baseLabel(compared.base);
+    const base = 'dir' in compared.base ? baseDirLabel(resolvedPath, compared.base.dir) : baseLabel(compared.base);
     directiveComparison = { base, diff: compared.result };
     if (compared.result.headConfig.differs) {
       headConfigNotes = [

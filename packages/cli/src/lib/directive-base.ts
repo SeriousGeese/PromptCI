@@ -145,6 +145,18 @@ export async function compareWithBase(headDir: string, headConfig: CliConfig, op
   }
 }
 
+/**
+ * A base directory as a scan report names it: its path from the scanned directory, so the report
+ * carries no path of this machine and reads the same in another checkout. Where there is no such
+ * path (another drive or a network share on Windows, where `path.relative` gives the absolute
+ * path back) it is named without one.
+ */
+export function baseDirLabel(scanDir: string, baseDir: string, pathOf: Pick<typeof path, 'relative' | 'isAbsolute'> = path): string {
+  const rel = pathOf.relative(scanDir, baseDir);
+  if (pathOf.isAbsolute(rel)) return 'the --base-dir directory';
+  return rel.replace(/\\/g, '/') || '.';
+}
+
 /** The base side in a few words, for a report line: "origin/main (1a2b3c4d)", or the directory. */
 export function baseLabel(base: BaseSide): string {
   return 'ref' in base ? `${base.ref} (${base.commit.slice(0, 8)})` : base.dir;
