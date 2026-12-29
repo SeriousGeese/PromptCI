@@ -19,6 +19,14 @@ updates:
     commit-message:
       prefix: "chore(actions)"
     groups:
+      # pr-auto-review.yml pins two actions from this one repo, and
+      # cicd-adoption.test.ts requires both at the same commit. They have no
+      # releases, so a bump is SHA-to-SHA with no semver level and the group
+      # below never matches it: each came as its own PR, and neither could pass.
+      # Listed first because a dependency joins the first group it matches.
+      ci-tooling:
+        patterns:
+          - "SeriousGeese/ci-tooling/*"
       # Routine action churn arrives as one reviewable PR. Majors stay
       # ungrouped so each gets its own PR and its own release notes.
       actions-minor-patch:

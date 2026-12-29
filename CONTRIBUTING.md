@@ -46,7 +46,8 @@ build rather than as a confusing test error.
 Dependabot config lives in `.github/dependabot.yml` and covers two ecosystems: `npm` (which is
 the correct key for a pnpm workspace — there is no separate `pnpm` value) and `github-actions`.
 Routine minor/patch updates are grouped into one PR per ecosystem per week; majors get their own
-PR so each is reviewed against its own release notes.
+PR so each is reviewed against its own release notes. The shared `SeriousGeese/ci-tooling` actions
+have their own group, because every pin to that repo has to move to the same commit in one PR.
 
 There are currently **no `pnpm.overrides`**. The `vite` and `esbuild` pins that once lived there
 were removed when both declared ranges moved past their advisories; they had begun to block
