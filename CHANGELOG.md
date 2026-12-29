@@ -14,6 +14,17 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+## 0.6.0
+
+PromptCI now reads the rules in your instruction files and tells you what an edit did to them.
+`promptci diff` reports the rules an edit lost, moved or weakened (#623), `promptci scan --base`
+counts a lost rule against the health score (#624), and `context optimize` keeps rules where the
+agent sees them (#622). Token figures for Claude Code and Codex are now fitted to measured usage
+(#625): Claude Code's rise by about 58% and Codex's fall by about 4%. Without `--base`, scoring
+does not change. Two lines of the scan summary and the Markdown report are reworded,
+so a script that reads them needs the new wording. No supported export of `@promptci/core` and no
+field of `report.json` was removed.
+
 - **The health score no longer rewards deleting instructions when it is given a base (#624).** A
   shorter file has fewer findings, so an edit that removed a repository's rules could score higher
   than the original. In our benchmark runs, instruction files that an agent rewrote from the

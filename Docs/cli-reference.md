@@ -914,7 +914,7 @@ local files and makes no network request; adding the snippet is up to you.
 
 ```yaml
   - repo: https://github.com/SeriousGeese/PromptCI
-    rev: v0.5.9
+    rev: v0.6.0
     hooks:
       - id: promptci
 ```
@@ -925,7 +925,7 @@ later), so nothing has to be installed in your project. The hook carries its own
 **Husky.** Add to `.husky/pre-commit`:
 
 ```sh
-npx --yes @promptci/cli@0.5.9 review-diff --working-tree --fail-on-regression --only-if-staged
+npx --yes @promptci/cli@0.6.0 review-diff --working-tree --fail-on-regression --only-if-staged
 ```
 
 **Lefthook.** Add to `lefthook.yml`:
@@ -934,7 +934,7 @@ npx --yes @promptci/cli@0.5.9 review-diff --working-tree --fail-on-regression --
 pre-commit:
   commands:
     promptci:
-      run: npx --yes @promptci/cli@0.5.9 review-diff --working-tree --fail-on-regression --only-if-staged
+      run: npx --yes @promptci/cli@0.6.0 review-diff --working-tree --fail-on-regression --only-if-staged
 ```
 
 **Plain git hook.** Save as `.git/hooks/pre-commit` (or the `pre-commit` file in your
@@ -942,7 +942,7 @@ pre-commit:
 
 ```sh
 #!/bin/sh
-npx --yes @promptci/cli@0.5.9 review-diff --working-tree --fail-on-regression --only-if-staged
+npx --yes @promptci/cli@0.6.0 review-diff --working-tree --fail-on-regression --only-if-staged
 ```
 
 Things to know:
