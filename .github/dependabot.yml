@@ -19,9 +19,22 @@ updates:
     commit-message:
       prefix: "chore(actions)"
     groups:
+      # pr-auto-review.yml pins two actions from this one repo, and
+      # cicd-adoption.test.ts requires both at the same commit. They have no
+      # releases, so a bump is SHA-to-SHA with no semver level, which a minor or
+      # patch group never covers: each came as its own PR, and neither could pass.
+      # The `/*` is required: Dependabot matches the whole action path
+      # (SeriousGeese/ci-tooling/actions/pr-review), not just the repo name.
+      ci-tooling:
+        patterns:
+          - "SeriousGeese/ci-tooling/*"
       # Routine action churn arrives as one reviewable PR. Majors stay
       # ungrouped so each gets its own PR and its own release notes.
+      # The exclusion is required: Dependabot ranks a group with no patterns
+      # above a wildcard one, so this group would take the ci-tooling actions.
       actions-minor-patch:
+        exclude-patterns:
+          - "SeriousGeese/ci-tooling/*"
         update-types:
           - "minor"
           - "patch"
