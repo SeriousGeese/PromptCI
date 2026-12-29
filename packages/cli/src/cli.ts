@@ -75,6 +75,11 @@ program
       'exit non-zero only if NEW issues (not in baseline) meet this threshold; requires --baseline',
     ).choices(SEVERITY_VALUES),
   )
+  .option(
+    '--base <ref>',
+    'compare the rules and commands with this branch, tag or commit: one the comparison reports as lost is a scored finding (see promptci diff)',
+  )
+  .option('--base-dir <dir>', 'the same comparison against another directory instead of a git revision')
   .option('--fail-on-budget', 'exit non-zero if any context bloat issue is found')
   .option('--context-budget <chars>', 'override total context budget (in characters)')
   .option('--file-context-budget <chars>', 'override per-file context budget (in characters)')
@@ -115,8 +120,12 @@ program
     githubAnnotations?: boolean;
     githubSummary?: boolean;
     crossReferenceHints?: boolean;
+    base?: string;
+    baseDir?: string;
   }) => {
     await runScan({
+      base: opts.base,
+      baseDir: opts.baseDir,
       scanPath: opts.path,
       json: opts.json,
       format: opts.format as 'json' | 'sarif' | undefined,

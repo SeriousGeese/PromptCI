@@ -92,6 +92,24 @@ export async function checkDirectivesKept(input: Source, changes: readonly FileC
 }
 
 
+/** How many of the files that could not be read a note names. */
+const MAX_UNREADABLE_SHOWN = 5;
+
+/** A path is repository text: on one line, and no longer than a path needs to be. */
+function pathShown(file: string): string {
+  // eslint-disable-next-line no-control-regex
+  return file.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').slice(0, 200);
+}
+
+function unreadableNote(files: readonly string[]): string {
+  const one = files.length === 1;
+  return (
+    `${files.length} instruction file${one ? '' : 's'} could not be read (permission denied), so ${one ? 'its' : 'their'} rules are not in the comparison: ` +
+    files.slice(0, MAX_UNREADABLE_SHOWN).map(pathShown).join(', ') +
+    (files.length > MAX_UNREADABLE_SHOWN ? ` and ${files.length - MAX_UNREADABLE_SHOWN} more` : '')
+  );
+}
+
 async function inventories(
   input: Source,
   changes: readonly FileChange[] | undefined,
@@ -103,15 +121,30 @@ async function inventories(
   const aliases = context.aliasFiles ?? [];
   const external = [...(context.loadExtras?.external ?? [])];
   const listed = context.loadExtras?.listed;
+  // Files that are there and that the system would not let the scan read. Their rules are in
+  // neither inventory, so a comparison cannot tell such a file from one with no rules (#624).
+  const refused = new Set(context.unreadableFiles ?? []);
   const fromDisk = (rel: string): string | undefined => {
     // Through the scan's tree: inside the root only, and a link reads as the file it links to.
     const read = context.tree?.readText(rel, { maxBytes: MAX_FILE_SIZE });
+    // A document an instruction file points to. Only a refusal by the system counts: a link that
+    // loops is unreadable too, and it holds no rules to miss.
+    if (read?.state === 'unreadable' && !refused.has(rel)) {
+      const reason = context.tree?.unreadable.get(rel);
+      if (reason === 'EACCES' || reason === 'EPERM') refused.add(rel);
+    }
     return read?.state === 'found' && !isBinaryText(read.content) ? read.content : undefined;
   };
   // Most files are the same before and after an edit: each is parsed once.
   const cache = new Map<string, Directive[]>();
   const before = buildDirectiveInventory({ files: scanned, aliases, extras: { external, ...(listed ? { listed } : {}) }, read: fromDisk, cache });
-  if (!changes) return { before };
+  if (!changes) {
+    // Only for a directory read as it is. With `changes`, both sides lack the same files, so the
+    // comparison of the two is as whole as it was, and a rule kept only there reads as lost.
+    // Added to the inventory in place: the diff knows an inventory by the object it is.
+    if (refused.size > 0) before.incomplete.push(unreadableNote([...refused].sort()));
+    return { before };
+  }
 
   const relOf = (abs: string): string => path.relative(root, path.resolve(abs)).replace(/\\/g, '/');
   const byRel = new Map<string, FileChange>();

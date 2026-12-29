@@ -13,7 +13,16 @@ export type { SuppressionAnnotation } from './suppression.js';
 // #493: end dates on inline ignores, judged against the scan date the caller passes.
 export { resolveSuppressions, ignoreNotes, UNDATED_SECURITY_IGNORE_CUTOVER } from './suppression.js';
 export type { SuppressionOptions } from './suppression.js';
-export { computeHealthScore, selectTopFixes, isScored, UNSCORED_TAG, NO_CHANGE_TAG } from './health-score.js';
+export {
+  computeHealthScore,
+  selectTopFixes,
+  isScored,
+  UNSCORED_TAG,
+  NO_CHANGE_TAG,
+  LOST_DIRECTIVE_TAG,
+  LOST_COMMAND_TAG,
+  LOST_PROHIBITION_TAG,
+} from './health-score.js';
 export { generateMarkdownReport, generateJsonReport, writeReport, readHistoryIndex, archiveExistingReport, historyIndexPath, scoreLabel } from './report.js';
 export type { WriteReportOptions, HistoryEntry } from './report.js';
 export { generateSarifReport } from './sarif.js';

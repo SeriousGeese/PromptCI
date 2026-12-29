@@ -71,6 +71,7 @@ const NOTES = {
   'negative-instructions': { what: 'Files whose directives are mostly prohibitions rather than positive guidance. Directives come from the sentence-role layer, so descriptions of behaviour, headings and table cells do not count.', fixtures: ['sentence-roles', 'sentence-roles-clean'], tests: ['negative-instructions.test.ts'] },
   'buried-critical': { what: 'High-stakes instructions (never, must not, security) concentrated in the bottom half of a long file; reported only when a late one is a rule or heading, not a description.', fixtures: ['buried-critical-roles', 'buried-critical-roles-clean'], tests: ['buried-critical.test.ts'] },
   'custom-rules': { what: 'Repository-defined rules from `.promptci/config.json`; see [custom-rules.md](custom-rules.md).', fixtures: ['custom-rules'] },
+  'lost-directives': { what: 'A rule or command the base of a directive comparison had that no agent can reach now, in any text that reads like it (#624). Reports only when the scan is given a base (`promptci scan --base <ref>` or `--base-dir <dir>`, `ScanInput.directiveComparison`), and then every such directive is a scored warning; a command or a prohibition costs twice the points. Moved, weakened and reworded directives are not reported here: `promptci diff` lists them.', fixtures: ['directive-diff-lost', 'directive-diff-moved', 'directive-diff-reworded'], tests: ['lost-directives.test.ts'] },
 };
 
 /** Canonical suppression categories: VALID_ISSUE_CATEGORIES in suppression.ts (not exported, so read from source). */

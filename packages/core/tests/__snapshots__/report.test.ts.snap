@@ -14,6 +14,8 @@ exports[`generateMarkdownReport > snapshot: empty scan 1`] = `
 ██████████  100/100  Healthy
 \`\`\`
 
+The score measures the hygiene of the instruction files (conflicts, duplicates, size, broken configuration), not how well agents follow them. This scan had no base to compare with, so a rule removed since an earlier revision does not lower it; \`promptci scan --base <ref>\` counts those.
+
 ## Trend
 
 First scan — no trend data available yet.
@@ -41,6 +43,8 @@ exports[`generateMarkdownReport > snapshot: full report with one issue and one f
 \`\`\`
 ███████░░░  72/100  Fair
 \`\`\`
+
+The score measures the hygiene of the instruction files (conflicts, duplicates, size, broken configuration), not how well agents follow them. This scan had no base to compare with, so a rule removed since an earlier revision does not lower it; \`promptci scan --base <ref>\` counts those.
 
 🟠 1 high
 

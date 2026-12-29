@@ -7,6 +7,8 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import type { ValidateFunction } from 'ajv/dist/2020.js';
 import { scan } from '../src/scan.js';
 import { generateJsonReport, writeReport } from '../src/report.js';
+import { diffDirectiveInventories } from '../src/directive-inventory.js';
+import { readDirectiveInventory } from '../src/directive-check.js';
 import type { Baseline } from '../src/types.js';
 import {
   buildReportSchema,
@@ -226,6 +228,18 @@ describe('every report validates against the schema', () => {
     const report = await scan({ repoPath: path.join(EXAMPLES, 'fixture-evidence-policy'), hideCrossReferenceHints: true });
     expect(report.hiddenHints?.length).toBeGreaterThan(0);
     expectValid(generateJsonReport(report));
+  });
+
+  it('a report with a directive comparison, whole and incomplete (#624)', async () => {
+    const baseDir = path.join(EXAMPLES, 'fixture-directive-diff-base');
+    const repoPath = path.join(EXAMPLES, 'fixture-directive-diff-lost');
+    const diff = diffDirectiveInventories(await readDirectiveInventory({ repoPath: baseDir }), await readDirectiveInventory({ repoPath }));
+    const report = await scan({ repoPath, directiveComparison: { base: 'main (1a2b3c4d)', diff } });
+    expect(report.directiveComparison).toMatchObject({ lost: 1 });
+    expectValid(generateJsonReport(report));
+    const incomplete = await scan({ repoPath, directiveComparison: { base: 'main (1a2b3c4d)', diff: { ...diff, incomplete: ['The comparison stopped early.'] } } });
+    expect(incomplete.directiveComparison?.incomplete).toEqual(['The comparison stopped early.']);
+    expectValid(generateJsonReport(incomplete));
   });
 
   it('exercised every top-level key the schema describes', () => {

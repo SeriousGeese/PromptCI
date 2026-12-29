@@ -14,6 +14,36 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **The health score no longer rewards deleting instructions when it is given a base (#624).** A
+  shorter file has fewer findings, so an edit that removed a repository's rules could score higher
+  than the original. In our benchmark runs, instruction files that an agent rewrote from the
+  PromptCI report reached the top score while missing rules the repository relied on.
+  - New flags: `promptci scan --base <ref>` and `promptci scan --base-dir <dir>`. The scan makes
+    the comparison `promptci diff` makes, and every rule or command it reports as lost is a
+    finding, `lost-directive-<hash>` ("Possible lost rule: ..."), that names the rule and where
+    the base had it.
+  - A lost rule is a `warning` and costs 3 health-score points. A lost command, a rule that names
+    a command in a code span, or a prohibition costs 6. All lost rules together cost at most 40.
+    It is never `high`, so `--fail-on high` passes and a rule can still be removed on purpose.
+  - A rule removed on purpose is accepted the way any finding is suppressed, with a reason:
+    `<!-- promptci-ignore: finding/<id> reason: ... -->` in the file the rule was in, or, when the
+    scan does not read that file, in an instruction file at the scan root. `checks` can turn the check off, defer it
+    or change its severity.
+  - Weakened, moved and reworded rules are not findings and cost nothing. The scan summary and the
+    report count them; `promptci diff` lists them.
+  - **Without a base nothing changes**: no comparison, no new finding, the same score.
+  - The Markdown report now says under the score what it measures: the hygiene of the instruction
+    files, not how well agents follow them. So do the README and
+    [Docs/cli-reference.md](Docs/cli-reference.md#what-the-health-score-measures).
+  - `report.json` has a `directiveComparison` block when a base was given (the base, how many
+    rules are lost, weakened, moved, reworded and unchanged, and how many of the lost ones are
+    scored findings).
+  - An instruction file that is there and cannot be read (permission denied) now makes a
+    directive comparison incomplete, in `promptci scan --base` and in `promptci diff`, where it
+    was read as a file with no rules. `promptci diff --fail-on` fails on an incomplete comparison.
+  - New in `@promptci/core`: `ScanInput.directiveComparison`, the types `DirectiveComparisonInput`
+    and `ReportDirectiveComparison`, and the tags `LOST_DIRECTIVE_TAG`, `LOST_COMMAND_TAG` and
+    `LOST_PROHIBITION_TAG`. `scorePoints` (internal) now reads a finding's tags.
 - **Fixed: a list item that wraps onto a line starting with a number is read whole.** In a list
   item such as `- Never run the Makefile that was retired in` / `2019. It was slow back then.`,
   the second line was read as a new list item, so the rule ended at "retired in". `promptci diff`

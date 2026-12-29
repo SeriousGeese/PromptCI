@@ -4,7 +4,7 @@
 
 import * as fs from 'node:fs/promises';
 import * as nodePath from 'node:path';
-import type { IssueSeverity, PromptCiIssue, ScanReport, ScanReportJson, ScanTrend } from './types.js';
+import type { IssueSeverity, PromptCiIssue, ReportDirectiveComparison, ScanReport, ScanReportJson, ScanTrend } from './types.js';
 import { computeFingerprint, earlierFingerprints } from './baseline.js';
 import type { FingerprintableIssue } from './baseline.js';
 import { writeTargetWithinRoot } from './path-containment.js';
@@ -383,6 +383,47 @@ function scoreBar(score: number): string {
 
 // Exported so consumers that band the score (e.g. scripts/health-badge.mjs via
 // its test) stay locked to the same thresholds used in the rendered report.
+/** #624: what the health score measures, in one sentence, for the report and the documentation. */
+export const SCORE_SCOPE =
+  'The score measures the hygiene of the instruction files (conflicts, duplicates, size, broken configuration), not how well agents follow them.';
+
+/** One number with its noun: "1 rule", "3 rules". */
+function counted(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? '' : 's'}`;
+}
+
+/** How many of the lost rules the score counts, as the end of the sentence that gives their number. */
+function lostRulesScored({ lost, scored }: Pick<ReportDirectiveComparison, 'lost' | 'scored'>): string {
+  if (lost === 0) return '.';
+  if (scored >= lost) return ', each a finding that lowers the score unless it is suppressed with a reason.';
+  const why = '(suppressed with a reason, turned off or deferred in `checks`, or the same rule as another)';
+  if (scored === 0) return `. None is a finding that lowers the score ${why}.`;
+  const rest = lost - scored;
+  return `. ${scored} ${scored === 1 ? 'is a finding that lowers' : 'are findings that lower'} the score; ${rest} ${rest === 1 ? 'is' : 'are'} not ${why}.`;
+}
+
+/**
+ * #624: what the score does and does not count, under the score of the Markdown report. With a
+ * directive comparison: what it found. Without one: that a removed rule is not counted.
+ */
+export function scoreScopeLines(report: Pick<ScanReport, 'directiveComparison'>): string[] {
+  const comparison = report.directiveComparison;
+  if (!comparison) {
+    return [`${SCORE_SCOPE} This scan had no base to compare with, so a rule removed since an earlier revision does not lower it; \`promptci scan --base <ref>\` counts those.`];
+  }
+  const lines = [
+    SCORE_SCOPE,
+    '',
+    `Compared with ${inlineCode(comparison.base)}: ${counted(comparison.lost, 'possible lost rule')}` +
+      lostRulesScored(comparison) +
+      ` Not scored: ${comparison.weakened} weakened, ${comparison.moved} moved, ${comparison.reworded} reworded; \`promptci diff\` lists them.`,
+  ];
+  for (const note of comparison.incomplete ?? []) {
+    lines.push('', `The comparison is incomplete, so a rule it did not reach is not known to be kept: ${note.replace(/\s+/g, ' ').trim()}`);
+  }
+  return lines;
+}
+
 export function scoreLabel(score: number): string {
   if (score >= 90) return 'Healthy';
   if (score >= 70) return 'Fair';
@@ -584,6 +625,8 @@ export function generateMarkdownReport(report: ScanReport): string {
   lines.push('```');
   lines.push(`${scoreBar(healthScore)}  ${healthScore}/100  ${scoreLabel(healthScore)}`);
   lines.push('```');
+  lines.push('');
+  for (const line of scoreScopeLines(report)) lines.push(line);
   lines.push('');
 
   // Issue summary counts
@@ -855,6 +898,7 @@ export function generateJsonReport(report: ScanReport, pretty = true): string {
     ...(report.estimatedCost ? { estimatedCost: report.estimatedCost } : {}),
     // #493: annotation paths are repo-relative already.
     ...(report.ignores ? { ignores: report.ignores } : {}),
+    ...(report.directiveComparison ? { directiveComparison: report.directiveComparison } : {}),
     ...(report.checks
       ? {
           checks: {

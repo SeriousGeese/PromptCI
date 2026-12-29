@@ -28,6 +28,12 @@ The scan pipeline lives in `packages/core/src/scan.ts`: discover files, detect p
 run detectors, apply inline suppressions, compute the health score, and assemble a
 `ScanReport`. Canonical types are in `packages/core/src/types.ts`.
 
+One detector reads nothing of its own: `lost-directives` (`packages/core/src/lost-directives.ts`,
+#624) turns a directive comparison the caller made (`ScanInput.directiveComparison`, the one
+`promptci diff` prints) into one scored finding per rule the base had and no agent can reach now.
+Without a comparison it reports nothing. It exists because the score otherwise rewards deleting
+instructions: a shorter file has fewer findings.
+
 ## The repository map
 
 Path and command checks ask "does this exist, and where?". They answer it from one repository map

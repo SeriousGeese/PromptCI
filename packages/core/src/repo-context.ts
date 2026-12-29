@@ -21,7 +21,7 @@ import { calibrateTokens, headlineContext, tokenEstimatorInfo } from './token-ca
 import { splitReferenceDocs } from './reference-docs.js';
 import { realPathWithinRoot } from './path-containment.js';
 import { RepoTree } from './repo-tree.js';
-import type { InstructionFile, ProjectType, ScanInput, ScanMetrics } from './types.js';
+import type { DirectiveComparisonInput, InstructionFile, ProjectType, ScanInput, ScanMetrics } from './types.js';
 import { budgetForTargetModel } from './model-budgets.js';
 import { loadCustomRules } from './custom-rules.js';
 import type { CustomRule } from './custom-rules.js';
@@ -134,6 +134,14 @@ export type RepoContext = {
   dataTables?: UserDataTables;
   /** #398: dead-reference findings may consult git history (see ScanInput.gitHistory). */
   gitHistory?: boolean;
+  /** #624: the directive comparison the scan was given (see ScanInput.directiveComparison). Absent without a base. */
+  directiveComparison?: DirectiveComparisonInput;
+  /**
+   * #624: root-relative paths of instruction files the scan selected and was refused when it
+   * opened them (permission denied), sorted. Absent when there is none. No finding is about them:
+   * the directive inventory reads this to say that it is not whole.
+   */
+  unreadableFiles?: string[];
   /**
    * Registry ids whose findings the scan drops (`unreportedChecks` in
    * check-overrides.ts): checks turned off and opt-in checks not asked for. A
@@ -595,7 +603,7 @@ export async function buildRepoContext(
     ...(input.knownPaths !== undefined ? { knownPaths: input.knownPaths } : {}),
     ...(input.knownPathsComplete !== undefined ? { knownPathsComplete: input.knownPathsComplete } : {}),
   });
-  const { files: scanned, aliases: aliasFiles } = await scanFilesWithAliases({ ...input, repoPath: repoRoot }, tree);
+  const { files: scanned, aliases: aliasFiles, unreadable: unreadableFiles } = await scanFilesWithAliases({ ...input, repoPath: repoRoot }, tree);
 
   // Split load-on-demand skill/agent bodies out of the always-loaded set the
   // prose/bloat detectors consume via `context.files`. They stay available on
@@ -741,6 +749,8 @@ export async function buildRepoContext(
     ...(input.dataTables && Object.keys(input.dataTables).length > 0 ? { dataTables: input.dataTables } : {}),
     ...(input.gitHistory !== false && input.knownPaths === undefined ? { gitHistory: true } : {}),
     ...(input.unreportedChecks && input.unreportedChecks.size > 0 ? { unreportedChecks: input.unreportedChecks } : {}),
+    ...(input.directiveComparison ? { directiveComparison: input.directiveComparison } : {}),
+    ...(unreadableFiles ? { unreadableFiles } : {}),
     onDemandFiles,
     ...(aliasFiles.length > 0 ? { aliasFiles } : {}),
     customRules,
