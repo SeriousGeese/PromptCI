@@ -168,6 +168,21 @@ describe('the PR auto-review workflow', () => {
     expect(shas.size).toBe(1);
   });
 
+  it('has Dependabot move every shared action in one PR', () => {
+    // One PR per action fails the pin check above, so neither could ever merge.
+    // Dependabot matches the full action path, so a pattern without `/*` matches
+    // nothing. The other group must exclude the same path or it takes them.
+    const actionsEntry = read('.github', 'dependabot.yml')
+      .split(/^ {2}- package-ecosystem: /m)
+      .find((e) => e.startsWith('"github-actions"'))!
+      .split(/\r?\n/)
+      .filter((l) => !/^\s*#/.test(l))
+      .join('\n');
+    const shared = '\\s+- "SeriousGeese/ci-tooling/\\*"$';
+    expect(actionsEntry).toMatch(new RegExp(`^ {6}ci-tooling:\\n {8}patterns:${shared}`, 'm'));
+    expect(actionsEntry).toMatch(new RegExp(`^ {6}actions-minor-patch:\\n {8}exclude-patterns:${shared}`, 'm'));
+  });
+
   it('acts for real: dry-run off, and the live allowlist passed through', () => {
     // An empty allowlist is the engine's "merge nobody": the shadow ran that way
     // on purpose, and carrying it over would silently stop every merge.
