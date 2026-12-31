@@ -601,6 +601,8 @@ function buildLayer(content: string): SentenceLayer {
   /** The index of the last line read as a pipe row outside a GFM table, and the rows of its run so far. */
   let looseLine = -2;
   let looseRows = 0;
+  /** The index of the line of dashes under the header of such a run. */
+  let looseDelimiter = -1;
 
   const flushOpaque = (): void => {
     if (!opaqueRun) return;
@@ -819,12 +821,13 @@ function buildLayer(content: string): SentenceLayer {
       const first = looseLine !== i - 1;
       if (first) looseRows = 0;
       looseLine = i;
-      if (!isLooseDelimiterRow(text)) {
-        // The first row is a header when a line of dashes is under it, whatever its cells count.
-        const under = i + 1 < lines.length && !lines[i + 1]!.opaque ? stripQuote(lines[i + 1]!.text).text : '';
-        const header = first && PIPE_ROW_RE.test(under) && isLooseDelimiterRow(under);
-        emitTableRow(text, start, line.number, header ? 0 : ++looseRows, inQuote);
-      }
+      // The first row is a header when a line of dashes is under it, whatever its cells count.
+      // That line alone is left out, as the delimiter row of a table is: a line of dashes anywhere
+      // else is a row of cells ("| - | - |").
+      const under = first && i + 1 < lines.length && !lines[i + 1]!.opaque ? stripQuote(lines[i + 1]!.text).text : '';
+      const header = PIPE_ROW_RE.test(under) && isLooseDelimiterRow(under);
+      if (header) looseDelimiter = i + 1;
+      if (i !== looseDelimiter) emitTableRow(text, start, line.number, header ? 0 : ++looseRows, inQuote);
       lastBlank = false;
       continue;
     }

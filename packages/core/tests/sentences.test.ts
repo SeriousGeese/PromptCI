@@ -359,6 +359,26 @@ describe('sentenceLayer: review regressions', () => {
       ]);
     });
 
+    it('leaves out only the line of dashes right under a header', () => {
+      // Under the header it is the delimiter row; further down, or under text, it is a row of cells.
+      // (With as many cells as the row above it, GFM would read a table that starts at that row.)
+      expect(cells('| Tool | Use |\n| --- | --- | --- |\n| `a` | b |\n| - | - | - |\n')).toEqual([
+        ['table-header', 'Tool', 1],
+        ['table-header', 'Use', 1],
+        ['table-cell', '`a`', 3],
+        ['table-cell', 'b', 3],
+        ['table-cell', '-', 4],
+        ['table-cell', '-', 4],
+        ['table-cell', '-', 4],
+      ]);
+      expect(cells('Use the table\n| - | -- |\n| `a` | b |\n')).toEqual([
+        ['table-cell', '-', 2],
+        ['table-cell', '--', 2],
+        ['table-cell', '`a`', 3],
+        ['table-cell', 'b', 3],
+      ]);
+    });
+
     it('reads a row the same way whatever rows are around it', () => {
       const row = '| `a` | When the cache is shared, it adds a flag |';
       const alone = cells(`${row}\n`).map(([kind, text]) => [kind, text]);
