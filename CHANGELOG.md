@@ -42,6 +42,21 @@ into the GitHub release notes when you publish, then move them under that versio
     and `DirectivePastLimit`. Code that builds an `OptimizeResult` itself, or that switches over
     every `trigger`, needs the new field and the new value.
   - See [Docs/cli-reference.md](Docs/cli-reference.md#codexs-byte-limit).
+
+- **`context optimize` reads the symlinked names of the instruction files.** With `AGENTS.md ->
+  CLAUDE.md`, Codex reads `CLAUDE.md` by the link. The scan, `promptci diff` and the token
+  estimates already counted it for Codex. `context optimize` picked the files to rewrite from a
+  load model built without the link names. The one visible effect: it rewrote an `AGENTS.md` that
+  no agent loads, because `AGENTS.override.md` is a link to another file and Codex reads that in
+  its place.
+  - `@promptci/core`: `optimizeContext` takes the names as `options.aliases`, and
+    `scanFilesWithAliases`, which returns them, is now a supported export. `scanFiles` still
+    returns each text once and no link names, so a load model built from its result alone gives
+    Codex no file under `AGENTS.md -> CLAUDE.md`.
+  - "README dominates scanned instruction context" no longer says an `@` import loads the README
+    when an instruction file is a link to it (`AGENTS.md -> README.md`). It names the link.
+  - A link that points out of the scanned directory is still never read.
+
 - **The health score no longer rewards deleting instructions when it is given a base (#624).** A
   shorter file has fewer findings, so an edit that removed a repository's rules could score higher
   than the original. In our benchmark runs, instruction files that an agent rewrote from the

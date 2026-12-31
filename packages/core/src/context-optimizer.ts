@@ -123,6 +123,14 @@ export interface OptimizeOptions {
    * its other sentences move. A sentence is never cut.
    */
   keep?: KeepUnit;
+  /**
+   * The symlinked names of `files` (`AGENTS.md -> CLAUDE.md`), as `scanFilesWithAliases` returns
+   * them. An agent reads a file by each of its names, so without them the load model that picks
+   * the files to rewrite is the model of a repository with no links: Codex has no file where
+   * `AGENTS.md` is a link, and has the wrong one where `AGENTS.override.md` is. A link is never
+   * written to, only the file it names.
+   */
+  aliases?: readonly InstructionFile[];
 }
 
 /** One line of a section that `optimizeContext` looked at. */
@@ -603,7 +611,7 @@ export async function optimizeContext(
   // the prompt it exists to hold, and a scoped rule is loaded only for its files, so
   // a link in place of its text is a rule that no longer says anything. The cleaners
   // below are skipped for them too: a date or path in a task prompt may be the task.
-  const model = buildLoadModel(files);
+  const model = buildLoadModel(files, options.aliases ?? []);
   const alwaysLoaded = alwaysLoadedFiles(model);
   const targetFiles = files.filter((f) =>
     INSTRUCTION_FILE_TYPES.has(f.fileType) &&
