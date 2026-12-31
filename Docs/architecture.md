@@ -263,6 +263,17 @@ folder of the new document. When the section already has a pointer of an earlier
 lines are added to the document that pointer names, if it is one this command wrote for that
 heading in its docs folder.
 
+`context-optimizer.ts` plans every file before it renders any. After the sections that are large
+or volatile, it takes each Codex `AGENTS.md` chain of the load model that is still over
+`CODEX_PROJECT_DOC_MAX_BYTES` and moves text out of the sections it had left alone, with the same
+split and the same pointer: the chain's last file first, and in a file the section with the most
+text to move first, until the chain fits. A section moves only when that makes the file smaller,
+and never when a table row that reads as a rule would move with it, so no directive moves. The
+pass first works out, without recording anything, whether the chain can fit at all. When it
+cannot, only sections that start before the limit move, and the result lists the directives past
+the line `codexCutOff` gives, which is the line the scan's finding and the directive inventory
+use. Chains of other agents are not looked at.
+
 ## Directive inventory and diff
 
 `packages/core/src/directive-inventory.ts` (#623) answers whether an edit to the instruction files
