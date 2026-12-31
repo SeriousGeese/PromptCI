@@ -1241,7 +1241,7 @@ describe('optimizeContext and its self-check read a table row by itself', () => 
       expect(rewritten).toContain(`## Tools\n\n${RULE}\n`);
       expect(rewritten).not.toContain('| Packer |');
       const moved = docOf(result);
-      for (const tool of ['Packer', 'Linter', 'Signer', 'Mirror']) expect(moved).toContain(`| ${tool} `);
+      for (const tool of ['Packer', 'Linter', 'Signer', 'Courier']) expect(moved).toContain(`| ${tool} `);
     });
   }
 
@@ -1270,5 +1270,51 @@ describe('optimizeContext and its self-check read a table row by itself', () => 
     expect(agentsOf(clean, CLEAN)).toBe(agentsOf(loose, FIXTURE));
     // The two differ in the delimiter row alone.
     expect(docOf(clean)).toBe(docOf(loose).replace('| ---------- | ------ |', '| ---------- |'));
+  });
+});
+
+// Review of the fix above: where Markdown renders no table, a line that starts with a pipe is text.
+// A rule on it stays in the file like any other rule, and a wrapped line that starts with a pipe
+// stays with the list item it is part of.
+describe('optimizeContext keeps a rule on a line that starts with a pipe, outside a table', () => {
+  const FIXTURE = path.join(EXAMPLES, 'fixture-directive-pipe-rows');
+  const AGENTS = path.join(FIXTURE, 'AGENTS.md');
+  const RULES = [
+    'Never push to main.',
+    'Always run `pnpm test` before committing.',
+    'Never pipe the output of the test run into | tee, since it hides the exit code.',
+  ];
+
+  for (const keep of ['blocks', 'sentences'] as const) {
+    it(`fixture-directive-pipe-rows: keeps the two lines and the whole list item (${keep})`, async () => {
+      const before = fs.readFileSync(AGENTS, 'utf-8');
+      expect(extractDirectives('AGENTS.md', before).map((d) => d.text)).toEqual(RULES);
+
+      const result = await optimizeContext(await scanFiles({ repoPath: FIXTURE }), { repoRoot: FIXTURE, keep });
+      expect(result.changes.length).toBe(2);
+      const rewritten = result.changes.find((c) => c.filePath === AGENTS)!.newContent;
+      const moved = result.changes.find((c) => c.filePath !== AGENTS)!.newContent;
+      // Each line is kept or moved by itself: the third holds no rule.
+      expect(rewritten).toContain('| Never push to main. |\n| Always run `pnpm test` before committing. |\n\n');
+      expect(moved).toContain('| The label check takes most of ten minutes. |\n');
+      expect(rewritten).toContain('- Never pipe the output of the test run into\n  | tee, since it hides the exit code.\n');
+      // The pointer under them is a directive of the rewritten file too ("read it before you work on this area").
+      expect(extractDirectives('AGENTS.md', rewritten).map((d) => d.text).slice(0, -1)).toEqual(RULES);
+      // The table that GFM reads moves, with the cell that only looks like a rule.
+      expect(moved).toContain('| Unit  | Never skipped on a release branch. |');
+      expect(moved).not.toContain('Never push to main.');
+      expect(moved).not.toContain('| tee');
+
+      const check = await checkDirectivesKept({ repoPath: FIXTURE }, result.changes);
+      expect([check.lost, check.moved, check.incomplete]).toEqual([[], [], []]);
+    });
+  }
+
+  it('reports the rule lost when a change deletes the line', async () => {
+    const before = fs.readFileSync(AGENTS, 'utf-8');
+    const check = await checkDirectivesKept({ repoPath: FIXTURE }, [
+      { filePath: AGENTS, originalContent: before, newContent: before.replace('| Never push to main. |\n', '') },
+    ]);
+    expect(check.lost.map((d) => d.before.text)).toEqual(['Never push to main.']);
   });
 });

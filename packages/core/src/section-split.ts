@@ -44,6 +44,7 @@
 
 import { scanFencedLines } from './markdown-fences.js';
 import { columnAfter, OpenItems, startsItemUnderLine, textOfItem } from './list-marker.js';
+import { startsTable } from './sentences.js';
 import type { DirectiveKind } from './directives.js';
 
 /** Where one line of a section goes: `both` is context kept on each side (a sub-heading, a table header). */
@@ -303,13 +304,19 @@ function parseBlocks(lines: readonly string[]): Block[] {
   /**
    * True when line `at` carries on the paragraph or list item above it. A line that starts with a
    * list marker does so where Markdown reads no item there (list-marker.ts): "2019. It was slow."
-   * on a wrapped line is text. `code`: the line above is the indented code its item opened with.
+   * on a wrapped line is text. So is a line that starts with a pipe, unless a table starts on it as
+   * GFM reads one: the sentence layer reads it the same way (sentences.ts), and a rule that wraps
+   * onto such a line stays whole. `code`: the line above is the indented code its item opened with.
    */
   const continuesText = (at: number, code = false): boolean => {
     const line = lines[at]!.replace(/\r$/, '');
     if (isBlank(line)) return false;
     if (fences[at]?.inFence) return false;
-    if (subHeading(line) !== undefined || TABLE_LINE.test(line)) return false;
+    if (subHeading(line) !== undefined) return false;
+    if (TABLE_LINE.test(line)) {
+      const under = at + 1 < lines.length && !fences[at + 1]?.inFence ? lines[at + 1]!.replace(/\r$/, '') : '';
+      return !startsTable(line, under);
+    }
     const item = LIST_ITEM.exec(line);
     return !item || !startsItemUnderLine({ bullet: item[2] !== undefined, number: Number(item[3]) }, columnAfter(item[1]!), marked, code);
   };

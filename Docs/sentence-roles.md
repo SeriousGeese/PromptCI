@@ -17,9 +17,10 @@ vague guidance, a table header counted as a rule.
 
 - **Blocks**: heading (ATX and setext), paragraph, list item (with nesting depth), table header and
   table cell (one block per cell, pipes inside code spans kept), fenced or indented code, HTML
-  comment, front matter. A line that starts with a pipe is a row of cells also where GFM reads
-  no table: under a delimiter row that does not match its header, or with no delimiter row. Read
-  as a wrapped paragraph, a sentence would run on from one row into the next. Every block knows the headings it sits under and whether it is in a
+  comment, front matter. Where GFM reads no table (the delimiter row does not match the header, or
+  there is none), a line that starts with a pipe is text: right under a line of a paragraph or
+  list item it is more of that block, and anywhere else it is a paragraph of its own, its cells
+  without the pipes, so that no sentence runs on from one row into the next. Every block knows the headings it sits under and whether it is in a
   blockquote. Fences come from `markdown-fences.ts` and comments from `sample-text.ts`, so those
   rules stay fixable in one place.
 - **Sentences**: each prose block split at terminal punctuation (not after abbreviations, decimals,

@@ -20,11 +20,13 @@ into the GitHub release notes when you publish, then move them under that versio
   next and could be read as a rule. `context optimize` moves each row by itself, so the rewritten
   file held the row word for word and no such rule, and `--write` refused with "This change would
   lose 1 directive" for a rule that was never there. Found by an exploratory benchmark.
-  - A line that starts with a pipe is now a row of cells wherever it stands, so a row reads the
-    same way whatever rows are around it. A cell is a label, as in any table: a row is a directive
-    only when it lists a command under a command-like heading.
-  - `promptci diff`, `promptci scan --base` and the wording checks read those rows the same way.
-    A sentence in such a row is no longer reported as a rule, a conflict or a stale instruction.
+  - Outside a table that Markdown renders, a line that starts with a pipe is now read by itself,
+    as the text between its pipes. It reads the same way whatever lines are around it, and a rule
+    on it is still a rule: `promptci diff` and `promptci scan --base` report it lost when the line
+    is deleted. In a table that Markdown renders, a cell is a label as before.
+  - A wrapped line of a paragraph or list item that starts with a pipe ("- Never pipe output
+    into", then "| tee, since it hides exit codes.") stays with its block. `context optimize` used
+    to cut the block there and could move the second half of a rule.
 
 - **Breaking: an inline `promptci-ignore` with no end date no longer hides a security finding.** As
   announced in 0.5.4. The finding is reported, scored and gated on, so a repository with such an
