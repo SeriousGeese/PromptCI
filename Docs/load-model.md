@@ -65,6 +65,27 @@ type LoadSpan = {
 };
 ```
 
+### Symlinked instruction files
+
+A repository often keeps one instruction file and links the other names to it: `CLAUDE.md ->
+AGENTS.md`, or `AGENTS.md -> CLAUDE.md`. The scan reads the text once, under the name that crosses
+no link, and keeps every other name as an alias with the file type of that name. The builder
+makes an entry for each name, so the real file is in the context of every agent that reads one of
+its names: with `AGENTS.md -> CLAUDE.md`, `CLAUDE.md` is Claude Code's memory and, by the link,
+the `AGENTS.md` of Codex's chain (`reason: 'agents-chain'`, `loadedAs: 'AGENTS.md'`). The same
+holds in a nested directory, for a link to a file of another agent or of no agent, and on a
+checkout without link support, where the link is a one-line file that git's index marks as a
+link.
+
+A link that leaves the scanned directory is not read and is no name of anything: the agent has no
+file there as far as the model knows. On a checkout without link support such a link stays the
+one-line file it is, and the file it names is not read there either.
+
+The names have to reach the builder. `buildLoadModel(files)` without `aliases` is the model of a
+repository with no links, in which Codex has no file under `AGENTS.md -> CLAUDE.md`.
+`scanFiles` returns no names; `scanFilesWithAliases` and `buildRepoContext` do, and
+`loadModelOf(context)` passes them on. `optimizeContext` takes them as `options.aliases`.
+
 `spans` covers `files`. It does not cover `external`, the import targets the scan did not read,
 which count toward size only. The spans come from the builder itself. Each agent block already knows why it adds a file (a
 memory chain, an always-on rule, an import expansion), so it records the reason at that point.

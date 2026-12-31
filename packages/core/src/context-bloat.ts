@@ -339,6 +339,23 @@ function scoreSharedCauseOnce(issues: PromptCiIssue[], causes: SoleCauseFinding[
   });
 }
 
+/**
+ * The symlinked name an agent loads `file` by (`AGENTS.md` for `AGENTS.md -> README.md`), when
+ * that is the only way the file gets into a context. Undefined when an `@` import loads it in
+ * some context, or when no agent loads it under another name.
+ */
+function linkedNameOf(model: LoadModel, file: InstructionFile): string | undefined {
+  let name: string | undefined;
+  for (const context of model.contexts) {
+    for (const span of context.spans ?? []) {
+      if (span.file !== file) continue;
+      if (span.reason === 'import') return undefined;
+      name ??= span.loadedAs;
+    }
+  }
+  return name;
+}
+
 export function detectContextBloat(
   files: InstructionFile[],
   thresholds?: Partial<ContextBloatThresholds>,
@@ -600,8 +617,10 @@ export function detectContextBloat(
 
   // Which file is the context? A README that accounts for most of it is not
   // necessarily too big — it is in the wrong place, since a README is written
-  // for people and an `@README.md` import carries it on every agent turn. A
-  // README nothing imports costs no turn anything, so it never fires here.
+  // for people and an `@README.md` import carries it on every agent turn. So
+  // does an instruction file that is a symlink to it (`AGENTS.md -> README.md`).
+  // A README nothing imports or links to costs no turn anything, so it never
+  // fires here.
   const readme = alwaysLoaded.find((file) => file.fileType === 'readme');
   if (
     totalTokens > 0 &&
@@ -610,6 +629,7 @@ export function detectContextBloat(
     readme.estimatedTokens / totalTokens >= README_DOMINANCE_RATIO
   ) {
     const share = Math.round((readme.estimatedTokens / totalTokens) * 100);
+    const linkName = linkedNameOf(model, readme);
     issues.push({
       id: fileIssueId(`${fileIdPath(readme)}:readme-dominates`),
       severity: 'info',
@@ -622,12 +642,15 @@ export function detectContextBloat(
         [`README: ~${readme.estimatedTokens} of ~${preLoadModelTokens} always-loaded tokens`],
       ),
       summary:
-        `README content accounts for about ${share}% of the always-loaded instruction tokens, because an @ import loads it. ` +
+        `README content accounts for about ${share}% of the always-loaded instruction tokens, because ` +
+        `${linkName === undefined ? 'an @ import loads it' : `\`${linkName}\` is a link to it`}. ` +
         'That may be appropriate, but AI-specific guidance is usually cheaper in a smaller canonical file.',
       filePaths: [readme.path],
       locations: [{ filePath: readme.path }],
       recommendation:
-        'Consider keeping AI rules in AGENTS.md and dropping the `@README.md` import, leaving README as project documentation.',
+        linkName === undefined
+          ? 'Consider keeping AI rules in AGENTS.md and dropping the `@README.md` import, leaving README as project documentation.'
+          : `Consider making \`${linkName}\` a file of its own that holds the AI rules, leaving README as project documentation.`,
       confidence: 0.65,
       tags: COST_TAGS,
     });

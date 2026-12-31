@@ -1,6 +1,6 @@
 import * as path from 'node:path';
 import type { Readable } from 'node:stream';
-import { analyzeContext, describeTokenEstimator, scanFiles, optimizeContext, checkDirectivesKept } from '@promptci/core';
+import { analyzeContext, describeTokenEstimator, scanFilesWithAliases, optimizeContext, checkDirectivesKept } from '@promptci/core';
 import type { ContextAnalysis, KeepUnit, OptimizedFileSize, OptimizedSection, PromptCiIssue } from '@promptci/core';
 import { loadConfig } from '../config.js';
 import { requireDirectoryOrExit } from '../lib/directory.js';
@@ -137,14 +137,16 @@ export async function runContextOptimize(options: ContextOptimizeOptions): Promi
     process.exit(1);
   }
 
-  const files = await scanFiles({
+  // With the symlinked names: an agent reads a file by each of them (`AGENTS.md -> CLAUDE.md` is
+  // Codex's file), and the optimizer asks the load model which files an agent loads on every turn.
+  const { files, aliases } = await scanFilesWithAliases({
     repoPath: resolvedPath,
     projectType: config.projectType,
     include: config.include,
     exclude: config.exclude,
   });
 
-  const { changes, sections, sizes } = await optimizeContext(files, { repoRoot: resolvedPath, keep: options.keep });
+  const { changes, sections, sizes } = await optimizeContext(files, { repoRoot: resolvedPath, keep: options.keep, aliases });
 
   // #622: which lines stay in the always-loaded file and which move, before the diffs.
   for (const line of formatOptimizePlan(sections, sizes, resolvedPath)) print(line);
