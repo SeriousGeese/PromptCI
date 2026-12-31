@@ -54,8 +54,9 @@ Run a scan, or build the context and run the detectors yourself.
 | `buildRepoContext` | value | Reads a repository into the context `runDetectors` takes. |
 | `RepoContext` | type | The context `buildRepoContext` returns. Pass it to `runDetectors`; its fields are not supported (see below). |
 | `runDetectors` | value | Runs every built-in detector on a `RepoContext` and returns the raw findings (no suppressions or scoring). |
-| `scanFiles` | value | Finds and reads the instruction files `scan` would scan. |
-| `ScanFilesResult` | type | Result type of the scanner's file discovery. |
+| `scanFiles` | value | Finds and reads the instruction files `scan` would scan: each text once, without the symlinked names that lead to it. |
+| `scanFilesWithAliases` | value | The same files with the symlinked names of each (`AGENTS.md -> CLAUDE.md`). An agent reads a file by each of its names, so pass `aliases` on to `optimizeContext`. |
+| `ScanFilesResult` | type | What `scanFilesWithAliases` returns: `files`, `aliases` and the paths it was refused. |
 | `normalizeKnownPath` | value | Normalizes one path for a `ScanInput.knownPaths` list, the way the scan does. |
 | `KnownPaths` | type | The shape of `ScanInput.knownPaths`. |
 | `selectScanPaths` | value | Chooses which paths of a file inventory a scan should read. |
@@ -707,7 +708,6 @@ internally. The module column names the source file in `packages/core/src/`.
 | `RuleActivation` | type | `rule-activation.ts` |
 | `ruleActivation` | value | `rule-activation.ts` |
 | `parseSections` | value | `scanner.ts` |
-| `scanFilesWithAliases` | value | `scanner.ts` |
 | `HiddenTextRule` | type | `skill-supply-chain.ts` |
 | `SkillSupplyChainRule` | type | `skill-supply-chain.ts` |
 | `detectSkillSupplyChain` | value | `skill-supply-chain.ts` |

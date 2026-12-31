@@ -354,6 +354,62 @@ describe('runContextOptimize', () => {
     expect(docsFileExists).toBe(false);
   });
 
+  describe('with an instruction file that is a symlink', () => {
+    const section = (heading: string, rule: string): string =>
+      [
+        `## ${heading}`,
+        '',
+        rule,
+        '',
+        ...Array.from({ length: 14 }, (_, i) =>
+          `Step ${i + 1} of the ${heading.toLowerCase()} copies one batch of records to the archive and then waits for the nightly check to confirm the count before the next batch starts.\n`),
+      ].join('\n');
+
+    /** Link `name` to `target` in the temp directory; false where the system refuses (Windows without the privilege). */
+    async function link(target: string, name: string): Promise<boolean> {
+      try {
+        await fs.symlink(target, path.join(tmpDir, name), 'file');
+        return true;
+      } catch (err) {
+        if (['EPERM', 'EACCES', 'ENOTSUP'].includes((err as { code?: string }).code ?? '')) return false;
+        throw err;
+      }
+    }
+
+    it('rewrites the file AGENTS.md links to, and leaves the link a link', async (ctx) => {
+      const original = `# Guide\n\n${section('Archive run', 'Always stop the importer before an archive run.')}`;
+      await fs.writeFile(path.join(tmpDir, 'CLAUDE.md'), original, 'utf-8');
+      if (!(await link('CLAUDE.md', 'AGENTS.md'))) return ctx.skip();
+
+      const { runContextOptimize } = await import('../src/commands/context.js');
+      await runContextOptimize({ scanPath: tmpDir, write: true });
+
+      expect(stdoutOutput).toContain('- CLAUDE.md "Archive run"');
+      expect(stdoutOutput).not.toContain('AGENTS.md "Archive run"');
+      expect((await fs.lstat(path.join(tmpDir, 'AGENTS.md'))).isSymbolicLink()).toBe(true);
+      const rewritten = await fs.readFile(path.join(tmpDir, 'CLAUDE.md'), 'utf-8');
+      expect(rewritten).toContain('Always stop the importer before an archive run.');
+      expect(rewritten.length).toBeLessThan(original.length / 2);
+      // Codex reads the rewritten text by the link.
+      expect(await fs.readFile(path.join(tmpDir, 'AGENTS.md'), 'utf-8')).toBe(rewritten);
+    });
+
+    it('does not rewrite an AGENTS.md that a linked AGENTS.override.md stands in for', async (ctx) => {
+      await fs.writeFile(path.join(tmpDir, 'CLAUDE.md'), `# Guide\n\n${section('Archive run', 'Always stop the importer before an archive run.')}`, 'utf-8');
+      const agents = `# Old guide\n\n${section('Restore run', 'Never restore into the live database.')}`;
+      await fs.writeFile(path.join(tmpDir, 'AGENTS.md'), agents, 'utf-8');
+      if (!(await link('CLAUDE.md', 'AGENTS.override.md'))) return ctx.skip();
+
+      const { runContextOptimize } = await import('../src/commands/context.js');
+      await runContextOptimize({ scanPath: tmpDir, write: true });
+
+      // Codex reads AGENTS.override.md in place of AGENTS.md, and Claude Code reads CLAUDE.md.
+      expect(stdoutOutput).toContain('- CLAUDE.md "Archive run"');
+      expect(stdoutOutput).not.toContain('Restore run');
+      expect(await fs.readFile(path.join(tmpDir, 'AGENTS.md'), 'utf-8')).toBe(agents);
+    });
+  });
+
   // When a confirmation prompt is needed and stdin ends with no answer, the
   // shared helper errors clearly instead of hanging on the prompt.
   it('errors instead of hanging when interactive and stdin ends unanswered', async () => {
