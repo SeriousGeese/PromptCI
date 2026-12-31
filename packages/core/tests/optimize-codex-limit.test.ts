@@ -13,12 +13,13 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { optimizeContext, type OptimizeResult } from '../src/context-optimizer.js';
-import { parseSections, scanFiles } from '../src/scanner.js';
+import { parseSections, scanFiles, scanFilesWithAliases } from '../src/scanner.js';
 import { extractDirectives } from '../src/directives.js';
 import { checkDirectivesKept } from '../src/directive-check.js';
 import { buildLoadModel, codexCutOff, CODEX_PROJECT_DOC_MAX_BYTES as LIMIT } from '../src/load-model.js';
 import type { InstructionFile } from '../src/types.js';
 import { isPointerLine, type KeepUnit } from '../src/section-split.js';
+import { canSymlink, trySymlink } from './ai-config-helpers.js';
 
 const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples');
 const bytes = (text: string): number => Buffer.byteLength(text, 'utf8');
@@ -351,6 +352,31 @@ describe('context optimize: Codex\'s limit changes nothing where it does not app
       expect(result.codexLimits.length).toBe(1);
       expect(result.changes.some((c) => c.filePath === path.join(root, 'CLAUDE.md'))).toBe(false);
       expect(new Set(result.sections.map((s) => s.filePath))).toEqual(new Set([path.join(root, 'AGENTS.md')]));
+    });
+  });
+});
+
+describe.skipIf(!canSymlink)('context optimize: Codex\'s limit where AGENTS.md is a link to CLAUDE.md', () => {
+  it('works on the file the link names, when it is given the link names', async () => {
+    const content = fs.readFileSync(path.join(EXAMPLES, 'fixture-optimize-codex-limit', 'AGENTS.md'), 'utf-8');
+    await withRepo({ 'CLAUDE.md': content }, async (root) => {
+      expect(trySymlink('CLAUDE.md', path.join(root, 'AGENTS.md'))).toBe(true);
+      const claude = path.join(root, 'CLAUDE.md');
+
+      const { files, aliases } = await scanFilesWithAliases({ repoPath: root });
+      const result = await optimizeContext(files, { repoRoot: root, aliases });
+      // Codex reads CLAUDE.md by the link, so its limit applies to that file.
+      expect(result.codexLimits.map((l) => ({ cwd: l.cwd, files: l.files, bytesBefore: l.bytesBefore, past: l.directivesPastLimit }))).toEqual([
+        { cwd: '', files: [claude], bytesBefore: bytes(content), past: [] },
+      ]);
+      expect(result.codexLimits[0]!.bytesAfter).toBeLessThanOrEqual(LIMIT);
+      expect(new Set(result.sections.map((s) => s.filePath))).toEqual(new Set([claude]));
+      // The link is never written to.
+      expect(result.changes.some((c) => c.filePath === path.join(root, 'AGENTS.md'))).toBe(false);
+      expect(await checkDirectivesKept({ repoPath: root }, result.changes)).toEqual({ lost: [], moved: [], incomplete: [] });
+
+      // Without the link names the load model has no Codex file here, and nothing changes.
+      expect(await optimizeContext(await scanFiles({ repoPath: root }), { repoRoot: root })).toEqual({ changes: [], sections: [], sizes: [], codexLimits: [] });
     });
   });
 });
