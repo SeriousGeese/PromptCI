@@ -355,6 +355,9 @@ moves more text:
   `packages/api/AGENTS.md`, and the limit is on both together. Sections of the subfolder's file
   move first. The root file is read by every session, so it changes for a subfolder only when
   the subfolder's file has nothing left to move.
+- **A linked `AGENTS.md`.** Where `AGENTS.md` is a symlink to another instruction file
+  (`AGENTS.md -> CLAUDE.md`), Codex reads that file by the link, so the limit applies to it and
+  its sections move. The link itself is never written to.
 
 What this step never does:
 
