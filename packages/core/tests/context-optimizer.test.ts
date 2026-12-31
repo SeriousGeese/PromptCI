@@ -1216,3 +1216,59 @@ describe('optimizeContext rewrites relative links in moved text (#622)', () => {
     expect(rewritten).toContain('[Docs/history.md](../Docs/history.md)');
   });
 });
+
+// Found by an exploratory benchmark: a table whose delimiter row does not match its header is no
+// table to GFM, so its rows were read as one wrapped paragraph. A sentence then ran on from the end
+// of one row into the next and was read as a rule. The splitter keeps or moves each row by itself,
+// so the rewritten file held the row word for word and no such rule, and the self-check refused the
+// change for a rule that was never lost.
+describe('optimizeContext and its self-check read a table row by itself', () => {
+  const FIXTURE = path.join(EXAMPLES, 'fixture-optimize-loose-table');
+  const CLEAN = path.join(EXAMPLES, 'fixture-optimize-loose-table-clean');
+  const RULE = 'Never run a tool with a flag that this table does not list.';
+  const agentsOf = (result: OptimizeResult, root: string): string =>
+    result.changes.find((c) => c.filePath === path.join(root, 'AGENTS.md'))!.newContent;
+  const docOf = (result: OptimizeResult): string => result.changes.find((c) => c.filePath.endsWith('tools.md'))!.newContent;
+
+  for (const keep of ['blocks', 'sentences'] as const) {
+    it(`fixture-optimize-loose-table: the self-check does not refuse (${keep})`, async () => {
+      const result = await optimizeContext(await scanFiles({ repoPath: FIXTURE }), { repoRoot: FIXTURE, keep });
+      expect(result.changes.length).toBe(2);
+      const check = await checkDirectivesKept({ repoPath: FIXTURE }, result.changes);
+      expect([check.lost, check.moved, check.incomplete]).toEqual([[], [], []]);
+      // The rule above the table stays, and the table moves with every row.
+      const rewritten = agentsOf(result, FIXTURE);
+      expect(rewritten).toContain(`## Tools\n\n${RULE}\n`);
+      expect(rewritten).not.toContain('| Packer |');
+      const moved = docOf(result);
+      for (const tool of ['Packer', 'Linter', 'Signer', 'Mirror']) expect(moved).toContain(`| ${tool} `);
+    });
+  }
+
+  it('fixture-optimize-loose-table: no directive starts on a row, before or after', async () => {
+    const before = fs.readFileSync(path.join(FIXTURE, 'AGENTS.md'), 'utf-8');
+    expect(extractDirectives('AGENTS.md', before).map((d) => d.text)).toEqual([RULE]);
+    const result = await optimizeContext(await scanFiles({ repoPath: FIXTURE }), { repoRoot: FIXTURE });
+    expect(extractDirectives('Docs/tools.md', docOf(result))).toEqual([]);
+  });
+
+  it('fixture-optimize-loose-table: a rule that a change does drop is still reported lost', async () => {
+    const agents = path.join(FIXTURE, 'AGENTS.md');
+    const before = fs.readFileSync(agents, 'utf-8');
+    const check = await checkDirectivesKept({ repoPath: FIXTURE }, [
+      { filePath: agents, originalContent: before, newContent: before.replace(`${RULE}\n\n`, '') },
+    ]);
+    expect(check.lost.map((d) => d.before.text)).toEqual([RULE]);
+  });
+
+  it('fixture-optimize-loose-table-clean: a table that GFM reads as one gives the same split', async () => {
+    const loose = await optimizeContext(await scanFiles({ repoPath: FIXTURE }), { repoRoot: FIXTURE });
+    const clean = await optimizeContext(await scanFiles({ repoPath: CLEAN }), { repoRoot: CLEAN });
+    const check = await checkDirectivesKept({ repoPath: CLEAN }, clean.changes);
+    expect([check.lost, check.moved, check.incomplete]).toEqual([[], [], []]);
+    expect(agentsOf(clean, CLEAN)).toContain(`## Tools\n\n${RULE}\n`);
+    expect(agentsOf(clean, CLEAN)).toBe(agentsOf(loose, FIXTURE));
+    // The two differ in the delimiter row alone.
+    expect(docOf(clean)).toBe(docOf(loose).replace('| ---------- | ------ |', '| ---------- |'));
+  });
+});

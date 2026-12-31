@@ -23,6 +23,9 @@
  *   stack of enclosing headings.
  * - A table is a run of pipe rows with a delimiter row (`| --- |`) as its second line: the first row
  *   is the header, every cell its own block. Pipes inside code spans do not split cells.
+ * - A line that starts with a pipe outside such a table is a row of cells too: a table whose
+ *   delimiter row does not match its header, or rows with no delimiter row. GFM would join those
+ *   lines into a paragraph, and a sentence would run on from one row into the next.
  * - A list item runs from its marker to the next marker, blank-line break with no indented
  *   continuation, heading or table; lazy continuation lines join it as CommonMark joins them.
  * - Lines of a paragraph join with a space, as Markdown renders them; a hard break (two trailing
@@ -562,6 +565,8 @@ const LIST_RE = /^([ \t]*)(?:([-*+])|(\d{1,9})[.)])([ \t]+|$)/;
 type OpenItem = { indent: number; column: number };
 const QUOTE_RE = /^ {0,3}>[ \t]?/;
 const DELIM_CELL_RE = /^:?-{1,}:?$/;
+/** A line that starts with a pipe: a table row, as the section splitter reads it (section-split.ts). */
+const PIPE_ROW_RE = /^\s*\|/;
 
 /** One source line's prose part. `breakBefore`: a blank line separates it from the part before. */
 type Part = { text: string; start: number; number: number; breakBefore?: boolean };
@@ -593,6 +598,9 @@ function buildLayer(content: string): SentenceLayer {
   /** An open code fence inside a blockquote (scanFencedLines reads unquoted fences only). */
   let quoteFence: { char: string; len: number } | null = null;
   let opaqueRun: { kind: BlockKind; first: Line; last: Line } | null = null;
+  /** The index of the last line read as a pipe row outside a GFM table, and the rows of its run so far. */
+  let looseLine = -2;
+  let looseRows = 0;
 
   const flushOpaque = (): void => {
     if (!opaqueRun) return;
@@ -798,6 +806,29 @@ function buildLayer(content: string): SentenceLayer {
       }
     }
 
+    // A line that starts with a pipe and is in no table as GFM reads one: there is no delimiter
+    // row above it, or that row's cells do not match the header's. The line is still a row of
+    // cells to its author and to an agent that reads the source, and the section splitter keeps
+    // or moves it by itself (section-split.ts). So it is read by itself here too. As a line of a
+    // wrapped paragraph, a sentence would run on from the end of one row into the next, and the
+    // same row would hold a rule in one file and none in another.
+    if (PIPE_ROW_RE.test(text)) {
+      flushPending();
+      openItems = [];
+      marked.clear();
+      const first = looseLine !== i - 1;
+      if (first) looseRows = 0;
+      looseLine = i;
+      if (!isLooseDelimiterRow(text)) {
+        // The first row is a header when a line of dashes is under it, whatever its cells count.
+        const under = i + 1 < lines.length && !lines[i + 1]!.opaque ? stripQuote(lines[i + 1]!.text).text : '';
+        const header = first && PIPE_ROW_RE.test(under) && isLooseDelimiterRow(under);
+        emitTableRow(text, start, line.number, header ? 0 : ++looseRows, inQuote);
+      }
+      lastBlank = false;
+      continue;
+    }
+
     // List item. Directly under a line of text, the marker starts one only where Markdown reads it
     // so (list-marker.ts): "2019. It was slow." on a wrapped line of that text is text.
     const list = LIST_RE.exec(text);
@@ -896,6 +927,13 @@ function isDelimiterRow(text: string, header: string): boolean {
   const cells = splitCells(text);
   if (cells.length === 0 || cells.length !== splitCells(header).length) return false;
   return cells.every((c) => DELIM_CELL_RE.test(c.text.trim()));
+}
+
+/** A row of dashes between pipes, whatever the number of its cells: the delimiter row of a table GFM does not read. */
+function isLooseDelimiterRow(text: string): boolean {
+  if (!text.includes('-')) return false;
+  const cells = splitCells(text);
+  return cells.length > 0 && cells.every((c) => DELIM_CELL_RE.test(c.text.trim()));
 }
 
 /** An ATX heading's text without its optional closing `#` sequence. Linear, unlike a `$`-anchored regex. */

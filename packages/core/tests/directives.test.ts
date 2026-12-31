@@ -464,3 +464,36 @@ describe('examples/fixture-directives-titled', () => {
     ]);
   });
 });
+
+// Found by an exploratory benchmark: the rows of a table that GFM does not read as one (its
+// delimiter row has more cells than its header) were one wrapped paragraph, so a sentence ran on
+// from the end of one row into the next and was read as a rule there.
+describe('examples/fixture-optimize-loose-table', () => {
+  const read = (name: string): string => fs.readFileSync(path.join(EXAMPLES, name, 'AGENTS.md'), 'utf8');
+  const loose = read('fixture-optimize-loose-table');
+  const rule = '7 must_not: Never run a tool with a flag that this table does not list.';
+  const directives = (md: string): string[] => extractDirectives('AGENTS.md', md).map((d) => `${d.line} ${d.kind}: ${d.text}`);
+
+  it('reads the rule above the table and none in its rows', () => {
+    expect(directives(loose)).toEqual([rule]);
+  });
+
+  it('reads the table as GFM would read it with a delimiter row that matches', () => {
+    expect(directives(read('fixture-optimize-loose-table-clean'))).toEqual([rule]);
+  });
+
+  it('reads each row the same way with any of the other rows taken out', () => {
+    const lines = loose.split('\n');
+    const rows = lines.flatMap((line, i) => (/^\| (?:Packer|Linter|Signer|Mirror) /.test(line) ? [i] : []));
+    expect(rows.length).toBe(4);
+    for (const keep of rows) {
+      const without = lines.filter((_, i) => i === keep || !rows.includes(i));
+      expect(directives(without.join('\n'))).toEqual([rule]);
+    }
+  });
+
+  it('still reads a command that a row lists under a command heading, and a rule in the text below', () => {
+    const md = '## Commands\n\n| Tool | Use |\n| --- | --- | --- |\n| `pnpm test` | the unit tests |\n| `src/a.ts` | the entry point\nNever skip them.\n';
+    expect(directives(md)).toEqual(['5 command: | `pnpm test` | the unit tests |', '7 must_not: Never skip them.']);
+  });
+});

@@ -327,6 +327,71 @@ describe('sentenceLayer: review regressions', () => {
     expect(ok.blocks.filter((b) => b.kind === 'table-cell').map((b) => b.text)).toEqual(['c', 'd']);
   });
 
+  describe('a line that starts with a pipe, outside a table as GFM reads one', () => {
+    const cells = (content: string): Array<[string, string, number]> =>
+      sentenceLayer(content)
+        .blocks.filter((b) => b.kind === 'table-header' || b.kind === 'table-cell')
+        .map((b) => [b.kind, b.text, b.startLine]);
+
+    it('is a row of cells when the delimiter row does not match the header', () => {
+      const content = '| Tool | Use |\n| --- | --- | --- |\n| `a` | Packs: when the cache is shared, it adds a flag |\n| `b` | report on stdout. |\n';
+      const layer = sentenceLayer(content);
+      expect(layer.blocks.some((b) => b.kind === 'paragraph')).toBe(false);
+      expect(cells(content)).toEqual([
+        ['table-header', 'Tool', 1],
+        ['table-header', 'Use', 1],
+        ['table-cell', '`a`', 3],
+        ['table-cell', 'Packs: when the cache is shared, it adds a flag', 3],
+        ['table-cell', '`b`', 4],
+        ['table-cell', 'report on stdout.', 4],
+      ]);
+      // No sentence runs on from one row into the next.
+      expect(layer.sentences.every((s) => s.startLine === s.endLine)).toBe(true);
+    });
+
+    it('is a row of cells with no delimiter row at all', () => {
+      const content = '| `a` | Packs the files\n| `b` | signs them. |\n';
+      expect(cells(content)).toEqual([
+        ['table-cell', '`a`', 1],
+        ['table-cell', 'Packs the files', 1],
+        ['table-cell', '`b`', 2],
+        ['table-cell', 'signs them.', 2],
+      ]);
+    });
+
+    it('reads a row the same way whatever rows are around it', () => {
+      const row = '| `a` | When the cache is shared, it adds a flag |';
+      const alone = cells(`${row}\n`).map(([kind, text]) => [kind, text]);
+      const among = cells(`| x | y\n${row}\n| z | run the build on the host. |\n`);
+      expect(among.filter(([, , line]) => line === 2).map(([kind, text]) => [kind, text])).toEqual(alone);
+    });
+
+    it('ends the paragraph or list item above it and joins none below it', () => {
+      const layer = sentenceLayer('Use the table\n| `a` | b |\nand then stop.\n\n- An item\n| `c` | d |\n');
+      expect(layer.blocks.map((b) => [b.kind, b.text])).toEqual([
+        ['paragraph', 'Use the table'],
+        ['table-cell', '`a`'],
+        ['table-cell', 'b'],
+        ['paragraph', 'and then stop.'],
+        ['list-item', 'An item'],
+        ['table-cell', '`c`'],
+        ['table-cell', 'd'],
+      ]);
+    });
+
+    it('leaves a table that GFM reads as one, and a pipe inside a line, as they were', () => {
+      expect(cells('| a | b |\n| --- | --- |\n| c | d |\n')).toEqual([
+        ['table-header', 'a', 1],
+        ['table-header', 'b', 1],
+        ['table-cell', 'c', 3],
+        ['table-cell', 'd', 3],
+      ]);
+      expect(sentenceLayer('Run `a | b` or c | d.\nThen stop.\n').blocks.map((b) => b.kind)).toEqual(['paragraph']);
+      // In a code fence it is code.
+      expect(sentenceLayer('```\n| a | b |\n```\n').blocks.map((b) => b.kind)).toEqual(['code']);
+    });
+  });
+
   it('keeps every line of indented code in one block', () => {
     const layer = sentenceLayer('Intro.\n\n    line one.\n    Line two.\n\nAfter.\n');
     expect(layer.blocks.map((b) => b.kind)).toEqual(['paragraph', 'code', 'paragraph']);
