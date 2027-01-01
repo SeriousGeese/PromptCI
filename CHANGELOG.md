@@ -26,7 +26,8 @@ into the GitHub release notes when you publish, then move them under that versio
   - A sentence is read this way only when none of its later clauses opens with a rule, so a
     sentence that was read as a rule keeps its reading. Such a later clause is read more strictly
     than one that opens the sentence; [Docs/sentence-roles.md](Docs/sentence-roles.md) says how.
-  - A full-width colon ("：") is read like a colon, after a condition and before a later clause.
+  - A full-width colon ("：") followed by a space is read like a colon, after a condition and
+    before a later clause.
 
 ## 0.6.0
 
