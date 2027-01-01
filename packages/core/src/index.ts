@@ -127,6 +127,8 @@ export type {
   OptimizedSection,
   OptimizedLine,
   OptimizedFileSize,
+  CodexLimitOutcome,
+  DirectivePastLimit,
   KeepUnit,
 } from './context-optimizer.js';
 export {
