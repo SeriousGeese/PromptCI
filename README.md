@@ -131,6 +131,14 @@ npx @promptci/cli badge                        # write a Shields.io JSON for a R
 See [Docs/cli-reference.md](Docs/cli-reference.md) for the full command reference and
 [Docs/troubleshooting.md](Docs/troubleshooting.md) for common problems.
 
+## What each check means
+
+The [check reference](https://promptci.seriousgeese.dev/docs/checks) covers every kind of finding:
+what triggers it, why it may matter, and whether a mechanical fix exists.
+
+To get a check run and small fix pull requests without setting up CI, install the GitHub App from
+[promptci.seriousgeese.dev](https://promptci.seriousgeese.dev).
+
 ## CI integration
 
 Fail pull requests that make instruction files worse:
