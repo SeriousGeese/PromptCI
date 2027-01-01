@@ -16,7 +16,7 @@ import type { DirectiveKind } from '../src/directives.js';
  * Splits `markdown` (a section, heading line first). A line that ends with ` <<kind` is one where
  * a directive of that kind starts; the mark is taken off before the split.
  */
-function split(markdown: string, mustMove?: (line: string) => boolean, readsAsRule?: (line: string) => boolean): SectionSplit {
+function split(markdown: string, mustMove?: (line: string) => boolean, ruleInRow?: (line: string) => DirectiveKind | null): SectionSplit {
   const directiveLines = new Map<number, DirectiveKind>();
   const lines = markdown.split('\n').map((line, i) => {
     const mark = / <<(\w+)$/.exec(line);
@@ -24,7 +24,7 @@ function split(markdown: string, mustMove?: (line: string) => boolean, readsAsRu
     directiveLines.set(i + 1, mark[1] as DirectiveKind);
     return line.slice(0, mark.index);
   });
-  return splitSection({ lines, startLine: 1, directiveLines, mustMove, readsAsRule });
+  return splitSection({ lines, startLine: 1, directiveLines, mustMove, ruleInRow });
 }
 
 /** Runs `run` and fails when it takes longer than `limitMs`: a quadratic pass over these sizes takes minutes. */
@@ -637,26 +637,174 @@ describe('splitSection (#622)', () => {
     expect(result.movedDirectives).toBe(0);
   });
 
-  // Review of #628: the classifier reads a table cell as a label, so a rule in one moved with the
-  // table and the pointer did not say so.
-  it('counts a moved table row that reads as a rule, and not one that stays', () => {
-    const rule = (line: string): boolean => /must not/.test(line);
-    const result = split(
-      [
-        '## Jobs',
-        '',
+  // The classifier reads a table cell as a label, so a rule in one is no directive to it. Such a
+  // row used to move with its table, under a pointer that said the new file holds rules. A rule
+  // never moves: the row stays, and it keeps its table.
+  describe('a table row that reads as a rule', () => {
+    const rule = (line: string): DirectiveKind | null => (/must not|never/i.test(line) ? 'must_not' : null);
+
+    it('keeps its table whole, and the text around the table still moves', () => {
+      const result = split(
+        [
+          '## Jobs',
+          '',
+          'The jobs run on the build host.',
+          '',
+          '| Job | Note |',
+          '| --- | --- |',
+          '| a | Fast. |',
+          '| b | You must not run this in CI. |',
+          '',
+          'The host is restarted each night.',
+        ].join('\n'),
+        undefined,
+        rule,
+      );
+      expect(result.stay).toEqual(['| Job | Note |', '| --- | --- |', '| a | Fast. |', '| b | You must not run this in CI. |']);
+      expect(result.move).toEqual(['The jobs run on the build host.', '', 'The host is restarted each night.']);
+      expect(result.movedDirectives).toBe(0);
+      expect(result.keptDirectives).toBe(1);
+      expect([...result.keptKinds]).toEqual(['must_not']);
+      expect(result.moved).toEqual({ prose: true, code: false, table: false, topics: [] });
+      expect(result.lines.filter((l) => l.text.startsWith('|')).map((l) => [l.fate, l.directive])).toEqual([
+        ['stay', undefined],
+        ['stay', undefined],
+        ['stay', undefined],
+        ['stay', 'must_not'],
+      ]);
+    });
+
+    it('leaves nothing to move when the section is such a table', () => {
+      const rows = Array.from({ length: 700 }, (_, n) => `| Never close batch ${n + 1} before its audit line is written. |`);
+      const result = timed(2000, () => split(['## B', '', '| Rule |', '| --- |', ...rows].join('\n'), undefined, rule));
+      expect(result.move).toEqual([]);
+      expect(result.stay).toEqual(['| Rule |', '| --- |', ...rows]);
+      expect(result.movedCharacters).toBe(0);
+      expect([result.keptDirectives, result.movedDirectives]).toEqual([700, 0]);
+    });
+
+    it('keeps the line that introduces the table with it', () => {
+      const result = split(
+        ['## Jobs', '', 'Some background.', '', 'The jobs:', '', '| Job | Note |', '| --- | --- |', '| b | Never run this in CI. |'].join('\n'),
+        undefined,
+        rule,
+      );
+      expect(result.stay).toEqual(['The jobs:', '', '| Job | Note |', '| --- | --- |', '| b | Never run this in CI. |']);
+      expect(result.move).toEqual(['Some background.']);
+    });
+
+    it('counts a row once, whether a command or a rule is read on it', () => {
+      const result = split(
+        [
+          '## Jobs',
+          '',
+          '| Job | Note |',
+          '| --- | --- |',
+          '| a | Fast. |',
+          '| b | You must not run this in CI. |',
+          '| `pnpm c` | You must not run this twice. | <<command',
+        ].join('\n'),
+        undefined,
+        rule,
+      );
+      expect(result.move).toEqual([]);
+      expect(result.stay.length).toBe(5);
+      expect([result.keptDirectives, result.movedDirectives]).toEqual([2, 0]);
+      expect([...result.keptKinds].sort()).toEqual(['command', 'must_not']);
+    });
+
+    it('keeps the table of that row only: another table of the section still moves', () => {
+      const result = split(
+        [
+          '## Jobs',
+          '',
+          '| Job | Note |',
+          '| --- | --- |',
+          '| b | Never run this in CI. |',
+          '',
+          'The hosts:',
+          '',
+          '| Host | Note |',
+          '| --- | --- |',
+          '| north | Has the fast disks. |',
+        ].join('\n'),
+        undefined,
+        rule,
+      );
+      expect(result.stay).toEqual(['| Job | Note |', '| --- | --- |', '| b | Never run this in CI. |']);
+      expect(result.move).toEqual(['The hosts:', '', '| Host | Note |', '| --- | --- |', '| north | Has the fast disks. |']);
+      expect(result.moved.table).toBe(true);
+    });
+
+    it('moves a table whose rows only describe, as before', () => {
+      const result = split(['## Jobs', '', '| Job | Note |', '| --- | --- |', '| a | Fast. |', '| b | Runs the slow tests. |'].join('\n'), undefined, rule);
+      expect(result.stay).toEqual([]);
+      expect(result.move.length).toBe(4);
+      expect(result.moved.table).toBe(true);
+      expect([result.keptDirectives, result.movedDirectives]).toEqual([0, 0]);
+    });
+
+    it('still keeps a command row on its own when no row of the table reads as a rule', () => {
+      const result = split(
+        ['## Jobs', '', '| Job | Note |', '| --- | --- |', '| a | Fast. |', '| `pnpm c` | Runs the checks. | <<command'].join('\n'),
+        undefined,
+        rule,
+      );
+      expect(result.stay).toEqual(['| Job | Note |', '| --- | --- |', '| `pnpm c` | Runs the checks. |']);
+      expect(result.move).toEqual(['| Job | Note |', '| --- | --- |', '| a | Fast. |']);
+    });
+
+    it('lets a volatile row leave the table, unless that row is the rule', () => {
+      const volatile = (line: string): boolean => /Current branch/.test(line);
+      const result = split(
+        [
+          '## Jobs',
+          '',
+          '| Job | Note |',
+          '| --- | --- |',
+          '| a | Current branch: feat/cache |',
+          '| b | Never run this in CI. |',
+          '| c | Never run this while Current branch: feat/cache is open. |',
+        ].join('\n'),
+        volatile,
+        rule,
+      );
+      expect(result.stay).toEqual([
         '| Job | Note |',
         '| --- | --- |',
-        '| a | Fast. |',
-        '| b | You must not run this in CI. |',
-        '| `pnpm c` | You must not run this twice. | <<command',
-      ].join('\n'),
-      undefined,
-      rule,
-    );
-    expect(result.stay).toEqual(['| Job | Note |', '| --- | --- |', '| `pnpm c` | You must not run this twice. |']);
-    expect(result.movedDirectives).toBe(1);
-    expect(result.keptDirectives).toBe(1);
+        '| b | Never run this in CI. |',
+        '| c | Never run this while Current branch: feat/cache is open. |',
+      ]);
+      expect(result.move).toEqual(['| Job | Note |', '| --- | --- |', '| a | Current branch: feat/cache |']);
+      expect([result.keptDirectives, result.movedDirectives]).toEqual([2, 0]);
+    });
+
+    it('keeps the table whole in a file with Windows line endings', () => {
+      const lines = ['## Jobs', '', '| Job | Note |', '| --- | --- |', '| a | Fast. |', '| b | Never run this in CI. |'].map((l) => `${l}\r`);
+      const result = splitSection({ lines, startLine: 1, directiveLines: new Map(), ruleInRow: rule });
+      expect(result.move).toEqual([]);
+      expect(result.stay.length).toBe(4);
+      expect(result.lines.map((l) => l.text)).toEqual(['| Job | Note |', '| --- | --- |', '| a | Fast. |', '| b | Never run this in CI. |']);
+    });
+
+    it('keeps each line by itself where the delimiter row does not match the header', () => {
+      // Four cells under a header of two: no table to Markdown, so the lines are text.
+      const result = split(
+        ['## Jobs', '', '| Job | Note |', '| --- | --- | --- | --- |', '| a | Fast. |', '| b | Never run this in CI. |'].join('\n'),
+        undefined,
+        rule,
+      );
+      expect(result.stay).toEqual(['| Job | Note |', '| --- | --- | --- | --- |', '| b | Never run this in CI. |']);
+      expect(result.move).toEqual(['| Job | Note |', '| --- | --- | --- | --- |', '| a | Fast. |']);
+    });
+
+    it('keeps such a line by itself where Markdown renders no table', () => {
+      // No delimiter row: three lines of text that start with a pipe.
+      const result = split(['## Jobs', '', '| a | Fast. |', '| b | Never run this in CI. |', '| c | Slow. |'].join('\n'), undefined, rule);
+      expect(result.stay).toEqual(['| b | Never run this in CI. |']);
+      expect(result.move).toEqual(['| a | Fast. |', '| c | Slow. |']);
+      expect([result.keptDirectives, result.movedDirectives]).toEqual([1, 0]);
+    });
   });
 
   // Review of #628: a numbered list directly followed by a bullet list is one run of lists, and the

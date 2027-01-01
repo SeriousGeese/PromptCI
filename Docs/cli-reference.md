@@ -231,6 +231,7 @@ What stays is your own text, unchanged:
 - A numbered list stays or moves as one, so no step goes missing.
 - A line that ends with a colon stays with the list, code fence or table it introduces.
 - A table row that names a command stays under the table's header.
+- A table stays whole when one of its rows reads as a rule.
 - A sub-heading (`####` and below) appears in each file that holds text under it.
 
 The line left under the heading says what the new file holds and when to read it, for example:
@@ -254,13 +255,21 @@ Three cases to know:
   belongs to. When that is all a volatile section holds, it is left in place, and the preview says
   "Its volatile text is part of a rule, or the line a rule is nested under." To get the volatile
   text out of the file, write it in a paragraph of its own, or use `--keep sentences`.
-- **A rule in a table cell moves with its table.** A table cell is read as a label, so only a row
-  that names a command stays. When a row that moves reads as a rule ("You must not run this in
-  CI"), the pointer says "It also holds rules that are not repeated here" and the preview counts
-  it. Write the rule as a sentence outside the table if you want it to stay. Where Markdown
-  renders no table (the delimiter row has more or fewer cells than the header, or there is
-  none), a line that starts with a pipe is text: it is kept or moved by itself, and a rule on it
-  stays.
+- **A rule in a table cell keeps its table in the file.** A table cell is read as a label, so
+  `promptci diff` and the checks list no rule for it. But when a cell reads as a rule where it
+  stands alone ("You must not run this in CI"), the whole table stays, with its other rows: a
+  table that states one rule in words this command knows often states more in words it does not.
+  The preview lists the row with the lines that stay and counts it with the directives. The text
+  around the table still moves. A section that is such a table and little else is left in place,
+  like any section that is mostly rules. A volatile row of such a table still moves, unless it is
+  the rule. A table whose rows only describe ("Runs the slow tests") moves as before. Where
+  Markdown renders no table (the delimiter row has more or fewer cells than the header, or there
+  is none), a line that starts with a pipe is text: it is kept or moved by itself, and a rule on
+  it stays.
+
+  Up to 0.6.0 such a table moved, under a pointer that said "It also holds rules that are not
+  repeated here". A file that an earlier version rewrote that way keeps its pointer, and the
+  rules stay in the linked file: move them back by hand if the agent should always see them.
 - **A pointer from an earlier run stays where it is**, so a second run changes nothing. When a
   later run moves more of that section (a run with `--keep sentences` after one without, or a
   volatile line added since), the text is added to the document the pointer names, and the
@@ -374,8 +383,8 @@ moves more text:
 
 What this step never does:
 
-- **It never moves a directive.** A section whose table has a row that reads as a rule is left
-  alone here, because that row would move with its table.
+- **It never moves a directive.** A table with a row that reads as a rule stays in the file here
+  too, and only the text around it moves.
 - **It does nothing where every session fits.** When the `AGENTS.md` files of every Codex session
   are at or under the limit, nothing moves for it. A file changes for the limit only when a
   session that reads it is over the limit. That session can be one in a subfolder (see above).

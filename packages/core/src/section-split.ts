@@ -16,7 +16,11 @@
  *   its list item, is text. Left of the item's text it is outside the item and starts a list.
  * - A numbered list stays or moves as one: steps 1 and 3 without step 2 would mislead.
  * - A code fence stays whole when one of its lines is a command directive.
- * - A table row stays on its own, under the table's header.
+ * - A table row that names a command stays on its own, under the table's header.
+ * - A table with a row that reads as a rule stays whole. The classifier reads a table cell as a
+ *   label, so such a row is no directive to it, but the rule is one the agent has to see. The
+ *   other rows stay with it: a table that states one rule in words the split knows often states
+ *   more in words it does not.
  * - A line that ends with a colon belongs with the list, fence or table it introduces.
  * - A sub-heading (level 4 to 6) appears on each side that holds text under it.
  * - A block that holds a volatile line moves whole, unless a directive starts in it: a rule always
@@ -93,11 +97,11 @@ export interface SectionSplitInput {
    */
   sentences?: ReadonlyMap<number, readonly SplitSentence[]>;
   /**
-   * True for a table row that reads as a rule in one of its cells. The classifier reads a cell as a
-   * label, so such a row is no directive and moves with its table; it is counted in
-   * `movedDirectives`, so that the pointer says the file holds rules.
+   * The kind of the rule that one cell of a table row states, or null when none does. The
+   * classifier reads a cell as a label, so such a row is no directive to it. The row stays, as a
+   * directive does, and where Markdown renders a table it keeps the whole table in place.
    */
-  readsAsRule?: (line: string) => boolean;
+  ruleInRow?: (line: string) => DirectiveKind | null;
 }
 
 /** What the moved half holds, for the pointer that describes it. */
@@ -121,12 +125,13 @@ export interface SectionSplit {
   move: string[];
   /** Characters that leave the file: the lines whose fate is `move`, one more for each line end. */
   movedCharacters: number;
-  /** How many directives start in the lines that stay. */
+  /** How many directives start in the lines that stay, a table row that states a rule counted as one. */
   keptDirectives: number;
   /** The kinds of those directives. */
   keptKinds: Set<DirectiveKind>;
   /**
-   * How many rules move: the table rows that `readsAsRule` accepts. A directive never moves.
+   * How many rules move. Always 0: a directive stays, and so does a table row that states a rule.
+   * Counted all the same, so that a fault here shows in the pointer and not only in the file.
    */
   movedDirectives: number;
   moved: MovedSummary;
@@ -163,6 +168,8 @@ interface Block {
    */
   under: number;
   directive: boolean;
+  /** For a table row: the kind of the rule one of its cells states. */
+  rule?: DirectiveKind;
   forced: boolean;
   keep: boolean;
   /** A pointer that an earlier run wrote. */
@@ -519,9 +526,23 @@ function link(blocks: Block[], lines: readonly string[]): void {
 const MAX_PASSES = 16;
 
 /** Decides which blocks are kept for what they say. Context is worked out afterwards. */
-function decide(blocks: Block[]): void {
-  // A directive always stays, in a volatile block too.
-  for (const block of blocks) block.keep = block.directive;
+function decide(blocks: Block[], lines: readonly string[]): void {
+  // A directive always stays, in a volatile block too. So does a table row that states a rule.
+  for (const block of blocks) block.keep = block.directive || block.rule !== undefined;
+
+  // Such a row keeps its table: every row under the same header. A volatile row still leaves,
+  // unless it is one of the rules. Each table is passed over once. Where Markdown renders no table
+  // (the delimiter row has more or fewer cells than the header), the lines are text, and each is
+  // kept or moved by itself.
+  for (let b = 0; b < blocks.length; b++) {
+    const head = blocks[b]!;
+    if (head.kind !== 'table-head') continue;
+    if (!startsTable(lines[head.start]!.replace(/\r$/, ''), lines[head.end]!.replace(/\r$/, ''))) continue;
+    let rule = false;
+    for (let d = b + 1; d <= head.under && !rule; d++) rule = blocks[d]!.rule !== undefined;
+    if (rule) for (let d = b + 1; d <= head.under; d++) blocks[d]!.keep ||= !blocks[d]!.forced;
+    b = head.under;
+  }
 
   for (let pass = 0, changed = true; changed && pass < MAX_PASSES; pass++) {
     changed = false;
@@ -798,6 +819,7 @@ export function splitSection(input: SectionSplitInput): SectionSplit {
       const text = lines[i]!.replace(/\r$/, '');
       if (directiveLines.has(startLine + i)) block.directive = true;
       if (input.mustMove?.(text)) block.forced = true;
+      if (block.kind === 'table-row') block.rule = input.ruleInRow?.(text) ?? undefined;
     }
     // A pointer from an earlier run stays, as a directive would, and whatever it quotes: under a
     // heading such as "Current task: refactor the cache" the pointer is itself a volatile line.
@@ -808,7 +830,7 @@ export function splitSection(input: SectionSplitInput): SectionSplit {
     }
   }
 
-  decide(blocks);
+  decide(blocks, lines);
 
   if (input.keep === 'sentences') {
     for (const block of blocks) {
@@ -916,13 +938,12 @@ export function splitSection(input: SectionSplitInput): SectionSplit {
       const text = lines[i]!;
       if (fate === 'move') movedCharacters += text.length + 1;
       if (isBlank(text)) continue;
-      const kind = directiveLines.get(startLine + i);
+      // A row on which a command is read and a rule too is counted once, as the command.
+      const kind = directiveLines.get(startLine + i) ?? block.rule;
       if (kind && stays[b]) {
         keptDirectives++;
         keptKinds.add(kind);
       } else if (kind) {
-        movedDirectives++;
-      } else if (block.kind === 'table-row' && fate === 'move' && input.readsAsRule?.(text.replace(/\r$/, ''))) {
         movedDirectives++;
       }
       out.push({ line: startLine + i, text: text.replace(/\r$/, ''), fate, ...(kind ? { directive: kind } : {}) });
@@ -940,7 +961,7 @@ export interface PointerInput {
   link: string;
   /** The kinds of the directives that stayed in the section. Empty when the whole section moved. */
   keptKinds: ReadonlySet<DirectiveKind>;
-  /** How many rules moved, with a volatile block or in a table row. The pointer then says the file holds rules. */
+  /** How many rules moved. The pointer then says the file holds rules. See {@link SectionSplit.movedDirectives}. */
   movedDirectives?: number;
   moved: MovedSummary;
 }
@@ -953,8 +974,8 @@ const MAX_TOPICS = 3;
  * Built from the heading, from what moved (background, examples, tables, and the sub-headings they
  * stood under), and from the section's directives: with commands kept, the file is where to look
  * when one fails; with rules kept, it holds their reasons; with nothing kept, it is the section.
- * When a rule had to move, with volatile text or in a table row, the pointer says so first: a reader
- * who is not told that a file holds a required step does not open it.
+ * Should a rule ever move, the pointer says so first: a reader who is not told that a file holds a
+ * required step does not open it. No split moves one; a pointer of an earlier version can say it.
  */
 export function describePointer(input: PointerInput): string {
   const parts: string[] = [];

@@ -251,20 +251,33 @@ describe('runContextOptimize', () => {
       expect(stdoutOutput).not.toContain('Always-loaded size:');
     });
 
-    it('says when a table row that reads as a rule moves', async () => {
+    it('shows a table row that reads as a rule as one that stays, with its table', async () => {
       await fs.writeFile(
         path.join(tmpDir, 'AGENTS.md'),
-        `# Rules\n\n## Jobs\n\nAlways rebase first.\n\n| Job | Note |\n| --- | --- |\n| a | You must not run this in CI. |\n| b | ${'x'.repeat(2100)} |\n`,
+        `# Rules\n\n## Jobs\n\nAlways rebase first.\n\n${'The jobs run on the build host. '.repeat(80)}\n\n| Job | Note |\n| --- | --- |\n| a | You must not run this in CI. |\n| b | Runs the slow tests. |\n`,
         'utf-8',
       );
       const { runContextOptimize } = await import('../src/commands/context.js');
       await runContextOptimize({ scanPath: tmpDir });
 
-      expect(stdoutOutput).toContain(
-        '- AGENTS.md "Jobs" (lines 3-10): 1 line stays (1 directive), 4 lines move to Docs/jobs.md. 1 table row that reads as a rule moves too; the pointer says so.',
-      );
+      expect(stdoutOutput).toContain('- AGENTS.md "Jobs" (lines 3-12): 5 lines stay (2 directives), 1 line moves to Docs/jobs.md.');
       expect(stdoutOutput).toContain('    stay  5 | Always rebase first.  [must]');
-      expect(stdoutOutput).toContain('    move  9 | | a | You must not run this in CI. |');
+      expect(stdoutOutput).toContain('    stay 11 | | a | You must not run this in CI. |  [must_not]');
+      expect(stdoutOutput).toContain('    stay 12 | | b | Runs the slow tests. |');
+      expect(stdoutOutput).not.toContain('reads as a rule');
+      expect(stdoutOutput).not.toContain('It also holds rules');
+    });
+
+    it('says that a section which is a table of rules is left in place', async () => {
+      const rows = Array.from({ length: 40 }, (_, n) => `| Never close batch ${n + 1} before its audit line is written. |`).join('\n');
+      await fs.writeFile(path.join(tmpDir, 'AGENTS.md'), `# Ledger\n\n## A\n\nRun the tests before you commit.\n\n## B\n\n| Rule |\n| --- |\n${rows}\n`, 'utf-8');
+      const { runContextOptimize } = await import('../src/commands/context.js');
+      await runContextOptimize({ scanPath: tmpDir });
+
+      expect(stdoutOutput).toContain(
+        '- AGENTS.md "B" (lines 7-50): left in place. With its 40 directives kept, 0 characters would move, and a section moves only for 500 or more.',
+      );
+      expect(stdoutOutput).toContain('No cache optimization changes needed.');
     });
 
     it('says why a volatile section is left in place when a rule holds its volatile text', async () => {

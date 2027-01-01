@@ -748,6 +748,23 @@ describe('context optimize: how the Codex limit pass counts and chooses', () => 
     });
   });
 
+  // The split keeps a table with such a row, so the text around it can move for the limit like any
+  // other text. Before, the whole section was left out of this step.
+  it('moves the text around a table whose row reads as a rule, and keeps the table', async () => {
+    const table = '| Job | Note |\n| --- | --- |\n| a | You must not run this in CI. |\n| b | Runs the slow tests. |\n';
+    const jobs = `## Jobs\n\n${prose(12, 'jobs')}\n\n${table}`;
+    const small = (i: number): string => `## Depot ${i}\n\nAlways log depot ${i}.\n\n${prose(4, `depot ${i}`)}\n`;
+    const content = `# Service\n\n${jobs}\n${Array.from({ length: 120 }, (_, i) => small(i + 1)).join('\n')}`;
+    await withRepo({ 'AGENTS.md': content }, async (root) => {
+      const { original, rewritten, result } = await optimizeRepo(root);
+      expect(bytes(original)).toBeGreaterThan(LIMIT);
+      const section = result.sections.find((s) => s.heading === 'Jobs')!;
+      expect(section).toMatchObject({ trigger: 'limit', outcome: 'split', keptDirectives: 1, movedDirectives: 0 });
+      expect(rewritten).toContain(`\n${table}`);
+      expect(result.sections.every((s) => s.movedDirectives === 0)).toBe(true);
+    });
+  });
+
   it('measures the chain of a subfolder, and leaves the root file alone when it fits on its own', async () => {
     const part = (name: string, count: number): string =>
       `# ${name}\n\n${Array.from({ length: count }, (_, i) => `## ${name} ${i + 1}\n\nAlways log ${name} ${i + 1}.\n\n${prose(12, `${name} ${i + 1}`)}\n`).join('\n')}`;
