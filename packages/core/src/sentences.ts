@@ -23,6 +23,11 @@
  *   stack of enclosing headings.
  * - A table is a run of pipe rows with a delimiter row (`| --- |`) as its second line: the first row
  *   is the header, every cell its own block. Pipes inside code spans do not split cells.
+ * - A line that starts with a pipe outside such a table (the delimiter row does not match the
+ *   header, or there is none) is text, as Markdown renders it. Right under a line of a paragraph or
+ *   list item it is more of that block. Anywhere else it is a paragraph of its own, its cells
+ *   without the pipes: GFM would join such lines into one paragraph, and a sentence would run on
+ *   from one row into the next. A rule on such a line is read; a line of dashes gives no block.
  * - A list item runs from its marker to the next marker, blank-line break with no indented
  *   continuation, heading or table; lazy continuation lines join it as CommonMark joins them.
  * - Lines of a paragraph join with a space, as Markdown renders them; a hard break (two trailing
@@ -562,6 +567,8 @@ const LIST_RE = /^([ \t]*)(?:([-*+])|(\d{1,9})[.)])([ \t]+|$)/;
 type OpenItem = { indent: number; column: number };
 const QUOTE_RE = /^ {0,3}>[ \t]?/;
 const DELIM_CELL_RE = /^:?-{1,}:?$/;
+/** A line that starts with a pipe: a row to its author, and to the section splitter (section-split.ts). */
+const PIPE_ROW_RE = /^\s*\|/;
 
 /** One source line's prose part. `breakBefore`: a blank line separates it from the part before. */
 type Part = { text: string; start: number; number: number; breakBefore?: boolean };
@@ -775,9 +782,8 @@ function buildLayer(content: string): SentenceLayer {
     }
 
     // Table: this line has a pipe and the next is a delimiter row.
-    if (text.includes('|') && i + 1 < lines.length && !lines[i + 1]!.opaque) {
-      const delim = stripQuote(lines[i + 1]!.text);
-      if (isDelimiterRow(delim.text, text)) {
+    if (i + 1 < lines.length && !lines[i + 1]!.opaque) {
+      if (startsTable(text, stripQuote(lines[i + 1]!.text).text)) {
         flushPending();
         openItems = [];
         marked.clear();
@@ -796,6 +802,23 @@ function buildLayer(content: string): SentenceLayer {
         lastBlank = false;
         continue;
       }
+    }
+
+    // A line that starts with a pipe and is in no table as GFM reads one: there is no delimiter
+    // row under the line above it, or that row's cells do not match the header's. Markdown renders
+    // it as text, and a rule on it is a rule. Right under a line of a paragraph or list item it is
+    // more of that text and is read below. Anywhere else it is a paragraph of its own: its cells,
+    // without the pipes. To its author it is one row, and the section splitter keeps or moves it by
+    // itself (section-split.ts). As a line of a paragraph that runs over the rows, a sentence would
+    // run on from the end of one row into the next, and the same row would hold a rule in one file
+    // and none in another.
+    if (PIPE_ROW_RE.test(text) && (pending === null || lastBlank)) {
+      flushPending();
+      openItems = [];
+      marked.clear();
+      emitPipeLine(text, start, line.number, inQuote);
+      lastBlank = false;
+      continue;
     }
 
     // List item. Directly under a line of text, the marker starts one only where Markdown reads it
@@ -879,6 +902,21 @@ function buildLayer(content: string): SentenceLayer {
       });
     }
   }
+
+  /**
+   * A line that starts with a pipe, outside a table: one paragraph of the text between its pipes. A
+   * cell that is empty, or holds dashes alone as under a table's header, adds nothing to it, and a
+   * line of such cells gives no block.
+   */
+  function emitPipeLine(rowText: string, rowStart: number, number: number, inQuote: boolean): void {
+    const parts: Part[] = [];
+    for (const cell of splitCells(rowText)) {
+      const body = cell.text.trim();
+      if (body === '' || DELIM_CELL_RE.test(body)) continue;
+      parts.push({ text: body, start: rowStart + cell.start + (cell.text.length - cell.text.trimStart().length), number });
+    }
+    if (parts.length > 0) emitProse('paragraph', parts, { inBlockquote: inQuote });
+  }
 }
 
 function stripQuote(text: string): { text: string; skip: number } {
@@ -896,6 +934,15 @@ function isDelimiterRow(text: string, header: string): boolean {
   const cells = splitCells(text);
   if (cells.length === 0 || cells.length !== splitCells(header).length) return false;
   return cells.every((c) => DELIM_CELL_RE.test(c.text.trim()));
+}
+
+/**
+ * True when `line` is the header row of a GFM table: it has a pipe, and `under`, the line below it,
+ * is a delimiter row with as many cells. Both without their blockquote markers. The section
+ * splitter asks the same question (section-split.ts), so that the two agree on where a table starts.
+ */
+export function startsTable(line: string, under: string): boolean {
+  return line.includes('|') && isDelimiterRow(under, line);
 }
 
 /** An ATX heading's text without its optional closing `#` sequence. Linear, unlike a `$`-anchored regex. */

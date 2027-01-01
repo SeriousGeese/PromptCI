@@ -327,6 +327,100 @@ describe('sentenceLayer: review regressions', () => {
     expect(ok.blocks.filter((b) => b.kind === 'table-cell').map((b) => b.text)).toEqual(['c', 'd']);
   });
 
+  describe('a line that starts with a pipe, outside a table as GFM reads one', () => {
+    const blocksOf = (content: string): Array<[string, string, number]> =>
+      sentenceLayer(content).blocks.map((b) => [b.kind, b.text, b.startLine]);
+
+    it('is a paragraph of its own when the delimiter row does not match the header: its cells, without the pipes', () => {
+      const content = '| Tool | Use |\n| --- | --- | --- |\n| `a` | Packs: when the cache is shared, it adds a flag |\n| `b` | report on stdout. |\n';
+      expect(blocksOf(content)).toEqual([
+        ['paragraph', 'Tool Use', 1],
+        ['paragraph', '`a` Packs: when the cache is shared, it adds a flag', 3],
+        ['paragraph', '`b` report on stdout.', 4],
+      ]);
+      // No sentence runs on from one row into the next.
+      expect(sentenceLayer(content).sentences.every((s) => s.startLine === s.endLine)).toBe(true);
+    });
+
+    it('is a paragraph of its own with no delimiter row at all', () => {
+      expect(blocksOf('| `a` | Packs the files\n| `b` | signs them. |\n')).toEqual([
+        ['paragraph', '`a` Packs the files', 1],
+        ['paragraph', '`b` signs them.', 2],
+      ]);
+    });
+
+    it('keeps a sentence that such a line holds, so that a rule on it is still read', () => {
+      const layer = sentenceLayer('# Rules\n\n| Never push to main. |\n| Always run pnpm test before committing. | It is fast. |\n');
+      expect(layer.sentences.map((s) => [s.text, s.startLine])).toEqual([
+        ['Rules', 1],
+        ['Never push to main.', 3],
+        ['Always run pnpm test before committing.', 4],
+        ['It is fast.', 4],
+      ]);
+      // The sentence starts where its first word does in the source.
+      const never = layer.sentences[1]!;
+      expect(layer.content.slice(never.start, never.start + 5)).toBe('Never');
+    });
+
+    it('leaves out a line that holds dashes alone, wherever it stands: it has no words', () => {
+      expect(blocksOf('| Tool | Use |\n| --- | --- | --- |\n| `a` | b |\n| - | :-: | - |\n|  |  |\n')).toEqual([
+        ['paragraph', 'Tool Use', 1],
+        ['paragraph', '`a` b', 3],
+      ]);
+    });
+
+    it('reads a line the same way whatever lines are around it', () => {
+      const row = '| `a` | When the cache is shared, it adds a flag |';
+      const alone = blocksOf(`${row}\n`).map(([kind, text]) => [kind, text]);
+      expect(alone).toEqual([['paragraph', '`a` When the cache is shared, it adds a flag']]);
+      for (const around of [`| x | y\n${row}\n| z | run the build on the host. |\n`, `## Tools\n${row}\n\nRun the build.\n`, `| x | y |\n| - | - | - |\n${row}\n`]) {
+        const at = around.split('\n').indexOf(row) + 1;
+        expect(blocksOf(around).filter(([, , line]) => line === at).map(([kind, text]) => [kind, text])).toEqual(alone);
+      }
+    });
+
+    // CommonMark: a line of a paragraph or list item may start with any character, a pipe too.
+    it('carries on the paragraph or list item it wraps, and does not cut it', () => {
+      expect(blocksOf('- Never pipe output into\n  | tee, since it hides exit codes.\n- Next.\n')).toEqual([
+        ['list-item', 'Never pipe output into | tee, since it hides exit codes.', 1],
+        ['list-item', 'Next.', 3],
+      ]);
+      expect(blocksOf('Never pipe output into\n| tee, since it hides exit codes.\nThen stop.\n')).toEqual([
+        ['paragraph', 'Never pipe output into | tee, since it hides exit codes. Then stop.', 1],
+      ]);
+      expect(blocksOf('> Never pipe output into\n> | tee.\n')).toEqual([['paragraph', 'Never pipe output into | tee.', 1]]);
+    });
+
+    it('starts a block after a blank line, a heading, a code fence or another such line', () => {
+      const content = 'Use the table.\n\n| `a` | b |\n| `c` | d |\nand then stop.\n\n- An item\n\n  | `e` | f |\n\n## Next\n| `g` | h |\n```\nx\n```\n| `i` | j |\n';
+      expect(blocksOf(content).filter(([kind]) => kind !== 'code')).toEqual([
+        ['paragraph', 'Use the table.', 1],
+        ['paragraph', '`a` b', 3],
+        ['paragraph', '`c` d', 4],
+        ['paragraph', 'and then stop.', 5],
+        ['list-item', 'An item', 7],
+        ['paragraph', '`e` f', 9],
+        ['heading', 'Next', 11],
+        ['paragraph', '`g` h', 12],
+        ['paragraph', '`i` j', 16],
+      ]);
+    });
+
+    it('leaves a table that GFM reads as one, under text too, and a pipe inside a line, as they were', () => {
+      const cells: Array<[string, string, number]> = [
+        ['table-header', 'a', 2],
+        ['table-header', 'b', 2],
+        ['table-cell', 'c', 4],
+        ['table-cell', 'd', 4],
+      ];
+      expect(blocksOf('\n| a | b |\n| --- | --- |\n| c | d |\n')).toEqual(cells);
+      expect(blocksOf('Use the table:\n| a | b |\n| --- | --- |\n| c | d |\n')).toEqual([['paragraph', 'Use the table:', 1], ...cells]);
+      expect(sentenceLayer('Run `a | b` or c | d.\nThen stop.\n').blocks.map((b) => b.kind)).toEqual(['paragraph']);
+      // In a code fence it is code.
+      expect(sentenceLayer('```\n| a | b |\n```\n').blocks.map((b) => b.kind)).toEqual(['code']);
+    });
+  });
+
   it('keeps every line of indented code in one block', () => {
     const layer = sentenceLayer('Intro.\n\n    line one.\n    Line two.\n\nAfter.\n');
     expect(layer.blocks.map((b) => b.kind)).toEqual(['paragraph', 'code', 'paragraph']);

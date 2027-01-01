@@ -168,6 +168,33 @@ describe('splitSection (#622)', () => {
     expect(result.moved.table).toBe(true);
   });
 
+  // A line of a paragraph or list item may start with a pipe (CommonMark). The sentence layer reads
+  // it as text of that block, and the splitter must not cut the block there: half of a rule moved.
+  it('reads a wrapped line that starts with a pipe as text of its list item or paragraph', () => {
+    const item = split(
+      ['## Rules', '', '- Never pipe output into <<must_not', '  | tee, since it hides exit codes.', '- The suite is slow.', '', 'Background.'].join('\n'),
+    );
+    expect(item.stay).toEqual(['- Never pipe output into', '  | tee, since it hides exit codes.']);
+    expect(item.move).toEqual(['- The suite is slow.', '', 'Background.']);
+    expect(item.moved.table).toBe(false);
+
+    const paragraph = split(['## Rules', '', 'Never pipe output into <<must_not', '| tee, since it hides exit codes.', '', 'Background.'].join('\n'));
+    expect(paragraph.stay).toEqual(['Never pipe output into', '| tee, since it hides exit codes.']);
+    expect(paragraph.move).toEqual(['Background.']);
+  });
+
+  it('still starts a table at a header row right under a line of text, and at a pipe after a blank line', () => {
+    const under = split(['## Commands', '', 'The commands:', '| Command | Use |', '| --- | --- |', '| `pnpm test` | Before handing off. | <<command', '| `pnpm bench` | Rarely. |'].join('\n'));
+    expect(under.stay).toEqual(['The commands:', '| Command | Use |', '| --- | --- |', '| `pnpm test` | Before handing off. |']);
+    // The lead-in is context on each side.
+    expect(under.move).toEqual(['The commands:', '| Command | Use |', '| --- | --- |', '| `pnpm bench` | Rarely. |']);
+
+    // No table to GFM (there is no delimiter row), and still a row to itself.
+    const loose = split(['## Rules', '', 'Background.', '', '| Never push to main. | <<must_not', '| The suite is slow. |'].join('\n'));
+    expect(loose.stay).toEqual(['| Never push to main. |']);
+    expect(loose.move).toEqual(['Background.', '', '| The suite is slow. |']);
+  });
+
   it('keeps the list a kept lead-in introduces', () => {
     const result = split(
       [

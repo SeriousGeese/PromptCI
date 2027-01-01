@@ -464,3 +464,72 @@ describe('examples/fixture-directives-titled', () => {
     ]);
   });
 });
+
+// Found by an exploratory benchmark: the rows of a table that GFM does not read as one (its
+// delimiter row has more cells than its header) were one wrapped paragraph, so a sentence ran on
+// from the end of one row into the next and was read as a rule there.
+describe('examples/fixture-optimize-loose-table', () => {
+  const read = (name: string): string => fs.readFileSync(path.join(EXAMPLES, name, 'AGENTS.md'), 'utf8');
+  const loose = read('fixture-optimize-loose-table');
+  const rule = '7 must_not: Never run a tool with a flag that this table does not list.';
+  const directives = (md: string): string[] => extractDirectives('AGENTS.md', md).map((d) => `${d.line} ${d.kind}: ${d.text}`);
+
+  it('reads the rule above the table and none in its rows', () => {
+    expect(directives(loose)).toEqual([rule]);
+  });
+
+  it('reads the table as GFM would read it with a delimiter row that matches', () => {
+    expect(directives(read('fixture-optimize-loose-table-clean'))).toEqual([rule]);
+  });
+
+  it('reads each row the same way with any of the other rows taken out', () => {
+    const lines = loose.split('\n');
+    const rows = lines.flatMap((line, i) => (/^\| (?:Packer|Linter|Signer|Courier) /.test(line) ? [i] : []));
+    expect(rows.length).toBe(4);
+    for (const keep of rows) {
+      const without = lines.filter((_, i) => i === keep || !rows.includes(i));
+      expect(directives(without.join('\n'))).toEqual([rule]);
+    }
+  });
+
+  it('still reads a command that a row lists under a command heading, and a rule in the text below', () => {
+    const md = '## Commands\n\n| Tool | Use |\n| --- | --- | --- |\n| `pnpm test` | the unit tests |\n| `src/a.ts` | the entry point\nNever skip them.\n';
+    expect(directives(md)).toEqual(['5 command: | `pnpm test` | the unit tests |', '7 must_not: Never skip them.']);
+  });
+});
+
+// Review of the fix above: where Markdown renders no table, a line that starts with a pipe is text,
+// and a rule on it is a rule. Read as a row of labels, the rule could be deleted and nothing was
+// reported lost.
+describe('examples/fixture-directive-pipe-rows', () => {
+  const read = (name: string): string => fs.readFileSync(path.join(EXAMPLES, name, 'AGENTS.md'), 'utf8');
+  const directives = (md: string): string[] => extractDirectives('AGENTS.md', md).map((d) => `${d.line} ${d.kind}: ${d.text}`);
+  const PIPED = ['7 must_not: Never push to main.', '8 sequence: Always run `pnpm test` before committing.'];
+  const WRAPPED = 'must_not: Never pipe the output of the test run into | tee, since it hides the exit code.';
+
+  it('reads a rule on a line that starts with a pipe, outside a table', () => {
+    expect(directives('# Rules\n\n| Never push to main. |\n| Always run pnpm test before committing. |\n')).toEqual([
+      '3 must_not: Never push to main.',
+      '4 sequence: Always run pnpm test before committing.',
+    ]);
+  });
+
+  it('reads the two rules of the fixture, and one rule over the wrapped line of the list item', () => {
+    // The cell of the table that GFM reads ("Never skipped on a release branch.") is a label.
+    expect(directives(read('fixture-directive-pipe-rows'))).toEqual([...PIPED, `11 ${WRAPPED}`]);
+  });
+
+  it('fixture-directive-pipe-rows-removed: reads the same without the two lines', () => {
+    expect(directives(read('fixture-directive-pipe-rows-removed'))).toEqual([`9 ${WRAPPED}`]);
+  });
+
+  it('reads no rule in a cell of a table that GFM reads as one', () => {
+    expect(directives('# Rules\n\n| Rule |\n| --- |\n| Never push to main. |\n')).toEqual([]);
+  });
+
+  it('reads one rule over a wrapped line that starts with a pipe, in a paragraph too', () => {
+    expect(directives('Never pipe output into\n| tee, since it hides exit codes.\n')).toEqual([
+      '1 must_not: Never pipe output into | tee, since it hides exit codes.',
+    ]);
+  });
+});
