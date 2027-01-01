@@ -176,6 +176,11 @@ describe('what is left alone', () => {
 });
 
 describe('a hostile file', () => {
+  it('with an encoded NUL in an address does not stop the scan, and the good link is still repaired', async () => {
+    const bad = '[b](file:///Users/ana/shop/src/%00.ts)';
+    expect(await fixed(`[a](${url('src/a.ts')})\n${bad}\n`, ['src/a.ts'])).toBe(`[a](./src/a.ts)\n${bad}\n`);
+  });
+
   it('is read in bounded time: many links, deep addresses, one long line', async () => {
     const deep = Array.from({ length: 1000 }, (_, i) => `[a](file:///${'d/'.repeat(35)}${i}/x.ts)`);
     const repo = repoWith({ 'd/d/x.ts': 'x', 'AGENTS.md': `${deep.join('\n')}\n${deep.join(' ')}\n` });
@@ -194,7 +199,7 @@ describe('fileUrlSegments', () => {
     ['FILE:///a/b.md', ['a', 'b.md']],
   ])('%s', (link, segments) => expect(fileUrlSegments(link)).toEqual(segments));
 
-  it.each(['file:///a/../b.md', 'file:///a/%2e%2e/b.md', 'file:///a%zz', 'file:///', 'https://x/a.md', 'file:///<name>/a.md'])(
+  it.each(['file:///a/../b.md', 'file:///a/%2e%2e/b.md', 'file:///a%zz', 'file:///', 'https://x/a.md', 'file:///<name>/a.md', 'file:///a/b%00.md', 'file:///a/b%0a.md'])(
     'refuses %s',
     (link) => expect(fileUrlSegments(link)).toBeUndefined(),
   );

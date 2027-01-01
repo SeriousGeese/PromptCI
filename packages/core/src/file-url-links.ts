@@ -75,6 +75,8 @@ export function fileUrlSegments(linkRaw: string): string[] | undefined {
   } catch {
     return undefined; // a stray `%`: not an address this can read
   }
+  // An encoded control character (`%00`) is in no real path.
+  if (/\p{Cc}/u.test(address)) return undefined;
   const segments = address.replace(/\\/g, '/').split('/').filter((s) => s !== '' && s !== '.');
   if (/^[a-z]:$/i.test(segments[0] ?? '')) segments.shift();
   if (segments.length === 0 || segments.length > MAX_SEGMENTS || segments.includes('..')) return undefined;
