@@ -1078,7 +1078,7 @@
           }
         },
         "undatedSecurity": {
-          "description": "Annotations with no `until` that hide a finding of a security check, with those findings. They still hide them; from 0.6.0 they will not.",
+          "description": "Annotations with no `until` that cover a reported finding of a security check, with those findings. Only an annotation with `until` hides one (since 0.6.0).",
           "type": "array",
           "items": {
             "type": "object",

@@ -111,13 +111,37 @@ function mkRepo(files: Record<string, string>): string {
   return root;
 }
 
+/**
+ * The link names in `entries` whose target is outside `root`. A real scan reads no such link (a
+ * link must not lead out of the repository), so the name is in none of its lists. A path list
+ * carries no link targets, so `selectScanPaths` lists the name like any other: the refusal is made
+ * where the file is read. examples/fixture-agents-link-outside-clean commits such a link.
+ *
+ * Only a real link counts. On a checkout without link support the link is a one-line file, which
+ * the scan keeps as the file it is when its target leaves the repository (see readUnfoldedStubs),
+ * so both sides list it there.
+ */
+function linksOutOfRoot(root: string, entries: ReadonlyArray<{ path: string; symlink?: boolean }>): Set<string> {
+  const out = new Set<string>();
+  const realRoot = fs.realpathSync(root);
+  for (const entry of entries) {
+    const abs = path.join(root, entry.path);
+    if (!entry.symlink || !fs.lstatSync(abs).isSymbolicLink()) continue;
+    const resolved = path.resolve(path.dirname(path.join(realRoot, entry.path)), fs.readlinkSync(abs));
+    if (path.relative(realRoot, resolved).startsWith('..')) out.add(entry.path);
+  }
+  return out;
+}
+
 async function assertMatches(
   root: string,
   policy: { include?: string[]; exclude?: string[] } = {},
 ): Promise<void> {
-  const paths: ScanPathEntry[] = listRepoFiles(root);
+  const listed = listRepoFiles(root);
+  const paths: ScanPathEntry[] = listed;
   const result = selectScanPaths(paths, policy);
-  expect(new Set(result.instructionFiles)).toEqual(await realInstructionFiles(root, policy));
+  const outside = linksOutOfRoot(root, listed);
+  expect(new Set(result.instructionFiles.filter((file) => !outside.has(file)))).toEqual(await realInstructionFiles(root, policy));
   expect(new Set(result.skillFiles)).toEqual(realSkillFiles(root, policy));
   expect(new Set(result.aiConfigFiles)).toEqual(realAiConfigFiles(root, policy));
   expect(new Set(result.workflowFiles)).toEqual(await realWorkflowFiles(root, { exclude: policy.exclude }));
@@ -139,6 +163,23 @@ describe('selectScanPaths vs. a real scan: every examples/ fixture', () => {
       await assertMatches(path.join(examplesRoot, name));
     });
   }
+
+  const outsideFixture = path.join(examplesRoot, 'fixture-agents-link-outside-clean');
+  const committedAsLink = fs.lstatSync(path.join(outsideFixture, 'AGENTS.md')).isSymbolicLink();
+
+  it.skipIf(!committedAsLink)('lists a link that leaves the repository by its name, which a real scan does not read', async () => {
+    const root = outsideFixture;
+    const listed = listRepoFiles(root);
+    expect([...linksOutOfRoot(root, listed)]).toEqual(['AGENTS.md']);
+    expect(selectScanPaths(listed).instructionFiles).toContain('AGENTS.md');
+    expect(await realInstructionFiles(root)).toEqual(new Set(['README.md']));
+    // Only that fixture has one: no other link in examples/ is left out of the comparison.
+    const others = fixtures.filter((name) => name !== 'fixture-agents-link-outside-clean');
+    for (const name of others) {
+      const dir = path.join(examplesRoot, name);
+      expect([...linksOutOfRoot(dir, listRepoFiles(dir))], name).toEqual([]);
+    }
+  });
 });
 
 describe('selectScanPaths vs. a real scan: synthetic repos', () => {

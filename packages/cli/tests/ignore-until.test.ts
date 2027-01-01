@@ -16,8 +16,17 @@ import { explainCheck } from '../src/commands/explain.js';
 const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples');
 const OVERRIDE = 'instruction-hidden-text-instruction-override';
 const UNDATED_NOTE =
-  '  Note: promptci-ignore at AGENTS.md:21 hides 1 security finding and has no end date: add until=YYYY-MM-DD, at most 90 days ahead. ' +
-  'From 0.6.0 an ignore without until will not hide a security finding';
+  '  Note: promptci-ignore at AGENTS.md:21 has no end date, so 1 security finding it covers is reported: to hide it, add until=YYYY-MM-DD, ' +
+  'at most 90 days ahead (required since 0.6.0)';
+
+/** Give the fixture's undated security ignore an end date, as its note asks. */
+async function dateTheUndatedIgnore(repo: string): Promise<void> {
+  const file = path.join(repo, 'AGENTS.md');
+  const text = await fs.readFile(file, 'utf-8');
+  const dated = text.replace('promptci-ignore: security\n', 'promptci-ignore: security until=2027-03-01\n');
+  expect(dated).not.toBe(text);
+  await fs.writeFile(file, dated, 'utf-8');
+}
 
 let tmpDir: string;
 let stdout: string;
@@ -60,13 +69,13 @@ afterEach(async () => {
 });
 
 describe('promptci scan with dated inline ignores', () => {
-  it('while the dates hold the gate passes, and the undated security ignore is warned about', async () => {
+  it('an undated security ignore hides nothing: the finding is reported, the gate fails and the summary names the fix', async () => {
     process.env[AS_OF_ENV] = '2027-01-15';
     const repo = await copyFixture('fixture-ignore-until');
     // No config file: the scan date does not depend on a deferral being configured.
     expect(await loadConfig(repo)).toEqual({});
-    await expect(runScan({ scanPath: repo, failOn: 'warning' })).resolves.toBeUndefined();
-    expect(stdout).toContain('  Suppressed: 3 (see report for details)');
+    await expect(runScan({ scanPath: repo, failOn: 'warning' })).rejects.toThrow('process.exit(1)');
+    expect(stdout).toContain('  Suppressed: 2 (see report for details)');
     expect(stdout).toContain(UNDATED_NOTE);
     expect(stdout.match(/ {2}Note: /g)).toHaveLength(1);
     const report = await reportOf(repo);
@@ -75,9 +84,19 @@ describe('promptci scan with dated inline ignores', () => {
     expect(report.checks).not.toHaveProperty('asOf');
   });
 
+  it('with an end date on every security ignore the gate passes while the dates hold', async () => {
+    process.env[AS_OF_ENV] = '2027-01-15';
+    const repo = await copyFixture('fixture-ignore-until');
+    await dateTheUndatedIgnore(repo);
+    await expect(runScan({ scanPath: repo, failOn: 'warning' })).resolves.toBeUndefined();
+    expect(stdout).toContain('  Suppressed: 3 (see report for details)');
+    expect(stdout).not.toContain('Note: ');
+  });
+
   it('in the last 14 days the summary says how many days remain', async () => {
     process.env[AS_OF_ENV] = '2027-02-23';
     const repo = await copyFixture('fixture-ignore-until');
+    await dateTheUndatedIgnore(repo);
     await runScan({ scanPath: repo, failOn: 'warning' });
     expect(stdout).toContain('  Note: promptci-ignore at AGENTS.md:14 ends on 2027-03-01 (6 days left)');
   });

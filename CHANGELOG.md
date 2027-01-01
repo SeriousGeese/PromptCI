@@ -20,10 +20,47 @@ PromptCI now reads the rules in your instruction files and tells you what an edi
 `promptci diff` reports the rules an edit lost, moved or weakened (#623), `promptci scan --base`
 counts a lost rule against the health score (#624), and `context optimize` keeps rules where the
 agent sees them (#622). Token figures for Claude Code and Codex are now fitted to measured usage
-(#625): Claude Code's rise by about 58% and Codex's fall by about 4%. Without `--base`, scoring
-does not change. Two lines of the scan summary and the Markdown report are reworded,
-so a script that reads them needs the new wording. No supported export of `@promptci/core` and no
-field of `report.json` was removed.
+(#625): Claude Code's rise by about 58% and Codex's fall by about 4%.
+
+**Before you upgrade:** an inline `promptci-ignore` with no `until=` date no longer hides a security
+finding (#649), so a score can drop and a `--fail-on` gate can fail until the ignore gets a date.
+Otherwise scoring does not change without `--base`. Two lines of the scan summary and the Markdown
+report are reworded, so a script that reads them needs the new wording. No supported export of
+`@promptci/core` and no field of `report.json` was removed.
+
+- **Breaking: an inline `promptci-ignore` with no end date no longer hides a security finding.** As
+  announced in 0.5.4. The finding is reported, scored and gated on, so a repository with such an
+  ignore can see its score drop and its `--fail-on` gate fail after upgrading. Each scan names the
+  annotation: `promptci-ignore at AGENTS.md:21 has no end date, so 1 security finding it covers is
+  reported`.
+  - To keep hiding it, add `until=YYYY-MM-DD`, at most 90 days ahead:
+    `<!-- promptci-ignore: security until=2027-03-31 reason: Rotating the key. -->`.
+  - It goes by the check, not the category the annotation names, so `all` and `finding/<id>` need
+    the date too. Ignores on other findings are unchanged.
+  - `report.json`: `ignores.undatedSecurity` now lists the annotations whose security findings are
+    reported for want of a date. Its shape is unchanged.
+  - `@promptci/core`: `scan()` and `applySuppressions` hide a security finding only when given a
+    scan date (`asOf`) to judge `until` against. The MCP server passes none, so there no inline
+    ignore hides one.
+
+- **"No setup or validation commands found" reads `python3` and `unittest` commands (#621).** A
+  file whose only check was `python3 -m unittest discover -s tests` was reported as having none.
+  `python3` and a versioned `python3.12` now count wherever `python` did (`-m venv`, `-m pip`,
+  `-m build`, `setup.py`), and so does `-m unittest`.
+
+- **`context optimize` reads the symlinked names of the instruction files.** With `AGENTS.md ->
+  CLAUDE.md`, Codex reads `CLAUDE.md` by the link. The scan, `promptci diff` and the token
+  estimates already counted it for Codex. `context optimize` picked the files to rewrite from a
+  load model built without the link names. The one visible effect: it rewrote an `AGENTS.md` that
+  no agent loads, because `AGENTS.override.md` is a link to another file and Codex reads that in
+  its place.
+  - `@promptci/core`: `optimizeContext` takes the names as `options.aliases`, and
+    `scanFilesWithAliases`, which returns them, is now a supported export. `scanFiles` still
+    returns each text once and no link names, so a load model built from its result alone gives
+    Codex no file under `AGENTS.md -> CLAUDE.md`.
+  - "README dominates scanned instruction context" no longer says an `@` import loads the README
+    when an instruction file is a link to it (`AGENTS.md -> README.md`). It names the link.
+  - A link that points out of the scanned directory is still never read.
 
 - **The health score no longer rewards deleting instructions when it is given a base (#624).** A
   shorter file has fewer findings, so an edit that removed a repository's rules could score higher

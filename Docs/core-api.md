@@ -54,8 +54,9 @@ Run a scan, or build the context and run the detectors yourself.
 | `buildRepoContext` | value | Reads a repository into the context `runDetectors` takes. |
 | `RepoContext` | type | The context `buildRepoContext` returns. Pass it to `runDetectors`; its fields are not supported (see below). |
 | `runDetectors` | value | Runs every built-in detector on a `RepoContext` and returns the raw findings (no suppressions or scoring). |
-| `scanFiles` | value | Finds and reads the instruction files `scan` would scan. |
-| `ScanFilesResult` | type | Result type of the scanner's file discovery. |
+| `scanFiles` | value | Finds and reads the instruction files `scan` would scan: each text once, without the symlinked names that lead to it. |
+| `scanFilesWithAliases` | value | The same files with the symlinked names of each (`AGENTS.md -> CLAUDE.md`). An agent reads a file by each of its names, so pass `aliases` on to `optimizeContext`. |
+| `ScanFilesResult` | type | What `scanFilesWithAliases` returns: `files`, `aliases` and the paths it was refused. |
 | `normalizeKnownPath` | value | Normalizes one path for a `ScanInput.knownPaths` list, the way the scan does. |
 | `KnownPaths` | type | The shape of `ScanInput.knownPaths`. |
 | `selectScanPaths` | value | Chooses which paths of a file inventory a scan should read. |
@@ -449,8 +450,8 @@ one for each lapsed deferral ("deferral of `<id>` lapsed on `<date>`"), and one 
 within 14 days (`DEFERRAL_NOTICE_DAYS`) of its end, with the days left.
 
 **End dates on inline ignores (#493).** An inline `promptci-ignore` can carry `until=YYYY-MM-DD`,
-judged against the same `asOf` with the same 90-day limit. An annotation that hides a finding of a
-security check is expected to carry it.
+judged against the same `asOf` with the same 90-day limit. An annotation hides a finding of a
+security check only when it carries one.
 
 - `asOf` on or before `until`, and `until` at most 90 days after it: the annotation hides its
   findings, and is listed under `report.ignores.dated` with `daysLeft`.
@@ -459,11 +460,12 @@ security check is expected to carry it.
 - **No `asOf`: `scan` does not reject.** An annotation with `until` hides nothing and is listed
   under `notApplied` with `why: 'no-scan-date'`. Pass `asOf` to have end dates judged.
 - A malformed `until` makes the annotation invalid: a `suppression-invalid` finding quotes it.
-- No `until`, hiding a security finding: still hidden until 0.6.0, and listed under
-  `report.ignores.undatedSecurity`.
+- No `until`, covering a security finding: since 0.6.0 the finding is in `issues`, and the
+  annotation is listed under `report.ignores.undatedSecurity`. So without `asOf` no inline ignore
+  hides a security finding.
 
-`report.ignores` (a `ReportIgnores`) is absent when no annotation has `until` and none hides a
-security finding without one. `ignoreNotes(report.ignores)` returns the sentences the Markdown
+`report.ignores` (a `ReportIgnores`) is absent when no annotation has `until` and none covers a
+reported security finding without one. `ignoreNotes(report.ignores)` returns the sentences the Markdown
 report and the CLI summary print for it.
 
 **Output: `ScanReport.checks`**, a `ReportChecks`, set by every scan and written by
@@ -707,7 +709,6 @@ internally. The module column names the source file in `packages/core/src/`.
 | `RuleActivation` | type | `rule-activation.ts` |
 | `ruleActivation` | value | `rule-activation.ts` |
 | `parseSections` | value | `scanner.ts` |
-| `scanFilesWithAliases` | value | `scanner.ts` |
 | `HiddenTextRule` | type | `skill-supply-chain.ts` |
 | `SkillSupplyChainRule` | type | `skill-supply-chain.ts` |
 | `detectSkillSupplyChain` | value | `skill-supply-chain.ts` |

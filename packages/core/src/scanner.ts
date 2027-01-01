@@ -693,6 +693,12 @@ export async function scanFilesWithAliases(input: ScanInput, tree?: RepoTree): P
   return { ...linked, unreadable: [...new Set(denied)].sort() };
 }
 
+/**
+ * The files of {@link scanFilesWithAliases}, without the symlinked names. Each text is there once,
+ * under the name that crosses no link, so for `AGENTS.md -> CLAUDE.md` the result holds only
+ * `CLAUDE.md`. Anything that asks which agent loads a file needs the names too: a load model built
+ * from this result alone has no file for Codex there. Use `scanFilesWithAliases` for that.
+ */
 export async function scanFiles(input: ScanInput): Promise<InstructionFile[]> {
   return (await scanFilesWithAliases(input)).files;
 }

@@ -583,6 +583,45 @@ describe('fixture-cmake-setup-commands and its clean twin', () => {
   });
 });
 
+describe('fixture-python-setup-commands and its clean twin (#621)', () => {
+  const setupGaps = async (name: string) =>
+    (await scan({ repoPath: path.join(EXAMPLES, name) })).issues.filter((i) => i.title === 'No setup or validation commands found');
+
+  it('reports a Python project that names python3 but gives no setup or test command', async () => {
+    expect(await setupGaps('fixture-python-setup-commands')).toHaveLength(1);
+  });
+
+  it('stays silent when the only check is `python3 -m unittest`', async () => {
+    expect(await setupGaps('fixture-python-setup-commands-clean')).toEqual([]);
+  });
+});
+
+describe('detectMissingContext — #621 python3 and unittest', () => {
+  const titles = (content: string) => detectMissingContext([makeFile(content)], 'unknown').map((i) => i.title);
+  const TITLE = 'No setup or validation commands found';
+
+  it.each([
+    'python -m unittest',
+    'python3 -m unittest discover -s tests',
+    'python3 -m venv .venv',
+    'python3 -m pip check',
+    'python3.12 -m build',
+    'python setup.py test',
+    'python3 setup.py test',
+  ])('counts `%s` in a fence, in backticks and in plain prose', (command) => {
+    expect(titles(`## Checks\n\n\`\`\`bash\n${command}\n\`\`\``)).not.toContain(TITLE);
+    expect(titles(`## Checks\nRun \`${command}\` after a change.`)).not.toContain(TITLE);
+    expect(titles(`## Checks\nRun ${command} after a change.`)).not.toContain(TITLE);
+  });
+
+  it.each(['python3 -m http.server', 'python3 scripts/report.py', 'python3 -m unittesting'])(
+    'does not count `%s`',
+    (command) => {
+      expect(titles(`## Notes\n\n\`\`\`bash\n${command}\n\`\`\``)).toContain(TITLE);
+    },
+  );
+});
+
 // ── #372: misreads found by the detector precision audit ────────────────────────
 
 describe('detectMissingContext — #372', () => {
