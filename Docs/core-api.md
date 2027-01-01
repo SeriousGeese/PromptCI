@@ -452,8 +452,8 @@ one for each lapsed deferral ("deferral of `<id>` lapsed on `<date>`"), and one 
 within 14 days (`DEFERRAL_NOTICE_DAYS`) of its end, with the days left.
 
 **End dates on inline ignores (#493).** An inline `promptci-ignore` can carry `until=YYYY-MM-DD`,
-judged against the same `asOf` with the same 90-day limit. An annotation that hides a finding of a
-security check is expected to carry it.
+judged against the same `asOf` with the same 90-day limit. An annotation hides a finding of a
+security check only when it carries one.
 
 - `asOf` on or before `until`, and `until` at most 90 days after it: the annotation hides its
   findings, and is listed under `report.ignores.dated` with `daysLeft`.
@@ -462,11 +462,12 @@ security check is expected to carry it.
 - **No `asOf`: `scan` does not reject.** An annotation with `until` hides nothing and is listed
   under `notApplied` with `why: 'no-scan-date'`. Pass `asOf` to have end dates judged.
 - A malformed `until` makes the annotation invalid: a `suppression-invalid` finding quotes it.
-- No `until`, hiding a security finding: still hidden until 0.6.0, and listed under
-  `report.ignores.undatedSecurity`.
+- No `until`, covering a security finding: since 0.6.0 the finding is in `issues`, and the
+  annotation is listed under `report.ignores.undatedSecurity`. So without `asOf` no inline ignore
+  hides a security finding.
 
-`report.ignores` (a `ReportIgnores`) is absent when no annotation has `until` and none hides a
-security finding without one. `ignoreNotes(report.ignores)` returns the sentences the Markdown
+`report.ignores` (a `ReportIgnores`) is absent when no annotation has `until` and none covers a
+reported security finding without one. `ignoreNotes(report.ignores)` returns the sentences the Markdown
 report and the CLI summary print for it.
 
 **Output: `ScanReport.checks`**, a `ReportChecks`, set by every scan and written by

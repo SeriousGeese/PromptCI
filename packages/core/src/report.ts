@@ -757,8 +757,8 @@ export function generateMarkdownReport(report: ScanReport): string {
   }
 
   // #493: the end dates of inline ignores: which hold, which do not and why, and
-  // which security findings are hidden with no end date. Nothing is printed when
-  // no annotation has `until` and none hides a security finding without one.
+  // which security findings are reported because one has no end date. Nothing is printed when
+  // no annotation has `until` and none covers a reported security finding without one.
   const ignores = report.ignores;
   if (ignores) {
     lines.push('## Ignore end dates');
@@ -781,7 +781,7 @@ export function generateMarkdownReport(report: ScanReport): string {
       lines.push(`- \`${entry.file}\` L${entry.line}: until ${entry.until}, not applied (${why}); would hide ${ids(entry.findings)}`);
     }
     for (const entry of ignores.undatedSecurity ?? [])
-      lines.push(`- \`${entry.file}\` L${entry.line}: no end date, hides ${ids(entry.findings)}`);
+      lines.push(`- \`${entry.file}\` L${entry.line}: no end date, does not hide ${ids(entry.findings)}`);
     lines.push('');
   }
 

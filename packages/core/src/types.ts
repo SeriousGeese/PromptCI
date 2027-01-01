@@ -474,8 +474,8 @@ export type ReportIgnores = {
     IgnoreAnnotationRef & { until: string; why: 'lapsed' | 'too-far' | 'no-scan-date'; daysAhead?: number; findings: string[] }
   >;
   /**
-   * Annotations with no `until` that hide a finding of a security check, with
-   * those findings. They still hide them; from 0.6.0 they will not.
+   * Annotations with no `until` that cover a reported finding of a security check,
+   * with those findings. Only an annotation with `until` hides one (since 0.6.0).
    */
   undatedSecurity?: Array<IgnoreAnnotationRef & { findings: string[] }>;
 };
