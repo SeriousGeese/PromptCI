@@ -14,6 +14,11 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **"No setup or validation commands found" reads `python3` and `unittest` commands (#621).** A
+  file whose only check was `python3 -m unittest discover -s tests` was reported as having none.
+  `python3` and a versioned `python3.12` now count wherever `python` did (`-m venv`, `-m pip`,
+  `-m build`, `setup.py`), and so does `-m unittest`.
+
 - **`context optimize` reads the symlinked names of the instruction files.** With `AGENTS.md ->
   CLAUDE.md`, Codex reads `CLAUDE.md` by the link. The scan, `promptci diff` and the token
   estimates already counted it for Codex. `context optimize` picked the files to rewrite from a
