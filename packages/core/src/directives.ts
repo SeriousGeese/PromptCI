@@ -238,10 +238,50 @@ const NOTHING_REPORTED =
 const NO_SUBJECT = /^\s*(?:[-*+]\s+)?no\s+[a-z][^,]*?\b(?:should|must|shall|may|can|will|is to|are to)\b/i;
 
 /**
+ * All that stands in front of the clause a rule was read from, when that is one code span and a
+ * dash: "`ac/` — ", after the marks the role grammar skips at the start of a sentence. A checkbox
+ * is no such mark: an item of a task list is a thing to do, so "[ ] `ac/` — update the rules"
+ * stays a rule.
+ */
+const NAME_THEN_DASH = /^[^\p{L}\p{N}`"'“@[(]*`[^`\n]{1,60}`\s+(?:—|–|--?)\s+$/u;
+
+/** Where a further clause of a sentence starts: behind a dash with a space on each side, or a semicolon. */
+const FURTHER_CLAUSE = /(?:\s(?:—|–|--?)\s+|;\s+)(?=\S)/g;
+/** The most further clauses of one sentence that are read for a rule of their own. */
+const MAX_FURTHER_CLAUSES = 4;
+
+/**
+ * True for "`ac/` — manage the firewall rules": a code span, a dash, and the clause the rule was
+ * read from right behind it. The span names a thing and the clause says what it does, as in
+ * "`ac/`: manage the firewall rules". The role grammar records a label only in front of a colon,
+ * so the dash form is recognised here.
+ *
+ * A rule in a clause further on is not what the name does, and stays a rule: "`ac/` — the
+ * controller; keep its rules sorted", and "`ac/` — manage the firewall rules; never edit them by
+ * hand", where the first clause alone would be the name's description.
+ */
+function namedBeforeDash(s: RoledSentence): boolean {
+  if (s.label !== undefined || s.reason !== 'later clause + imperative') return false;
+  const clause = s.directive!.text;
+  const at = s.text.indexOf(clause);
+  if (at <= 0 || !NAME_THEN_DASH.test(s.text.slice(0, at))) return false;
+  let read = 0;
+  for (const m of clause.matchAll(FURTHER_CLAUSE)) {
+    if (read++ === MAX_FURTHER_CLAUSES) break;
+    // A dash or a semicolon inside a code span separates nothing.
+    if ((clause.slice(0, m.index).split('`').length - 1) % 2 === 1) continue;
+    const further = sentenceRoles(clause.slice(m.index + m[0].length)).sentences.find(isRule);
+    if (further && kindOfRule(further, null) !== null) return false;
+  }
+  return true;
+}
+
+/**
  * The kind of a sentence that the role grammar reads as a rule, or null for the shapes that are
  * not one here: a past guess ("it should have caught"), a name with what it does ("`ac/`: manage
- * the firewall rules", where the words after the colon describe, in the imperative mood), a status
- * record ("Active Task: fix the login bug") and a report of nothing ("No findings.").
+ * the firewall rules" or "`ac/` — manage the firewall rules", where the words after the colon or
+ * the dash describe, in the imperative mood), a status record ("Active Task: fix the login bug")
+ * and a report of nothing ("No findings.").
  */
 function kindOfRule(s: RoledSentence, heading: string | null): DirectiveKind | null {
   const d = s.directive!;
@@ -250,7 +290,8 @@ function kindOfRule(s: RoledSentence, heading: string | null): DirectiveKind | n
   if (STATUS_LABEL.test(s.text)) return null;
   if (d.polarity === 'dont' && NOTHING_REPORTED.test(s.text)) return null;
   const orderWords = ORDER_WORDS.test(prose.replace(AFTER_IDIOM, ' '));
-  const named = (s.label ?? '').startsWith('`') && (s.reason === 'imperative' || s.reason === 'later clause + imperative');
+  const named =
+    ((s.label ?? '').startsWith('`') && (s.reason === 'imperative' || s.reason === 'later clause + imperative')) || namedBeforeDash(s);
   if (named && d.polarity === 'do' && !orderWords) return null;
   const hedged = HEDGE.test(proseOf(s.text));
 

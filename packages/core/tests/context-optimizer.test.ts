@@ -1273,6 +1273,53 @@ describe('optimizeContext and its self-check read a table row by itself', () => 
   });
 });
 
+// Found by an exploratory benchmark: a list of folders and commands written "`name` — what it does"
+// was read as a list of rules, so the whole list stayed in the always-loaded file.
+describe('optimizeContext moves a list of names with what they do, written with a dash', () => {
+  const FIXTURE = path.join(EXAMPLES, 'fixture-directive-name-dash');
+  const AGENTS = path.join(FIXTURE, 'AGENTS.md');
+  const NAMES = ['`src/rounds/` — build scripts', '`src/sheets/` — output writers', '`src/depots/` - store records', '`scripts/` -- release scripts', '`make sheets` – print', '`loadRound()` — load a round'];
+  const RULES = [
+    '`src/generated/` — never edit these files by hand.',
+    '`pnpm check` — always run it on a changed round.',
+    '`pnpm lint` — run it before pushing.',
+    '`src/prices/` — price tables; keep one table for each season.',
+  ];
+
+  for (const keep of ['blocks', 'sentences'] as const) {
+    it(`fixture-directive-name-dash: the six names move and the four rules stay (${keep})`, async () => {
+      const result = await optimizeContext(await scanFiles({ repoPath: FIXTURE }), { repoRoot: FIXTURE, keep });
+      expect(result.changes.length).toBe(2);
+      const rewritten = result.changes.find((c) => c.filePath === AGENTS)!.newContent;
+      const moved = result.changes.find((c) => c.filePath !== AGENTS)!.newContent;
+      for (const name of NAMES) {
+        expect(moved).toContain(name);
+        expect(rewritten).not.toContain(name);
+      }
+      for (const rule of RULES) {
+        expect(rewritten).toContain(`- ${rule}\n`);
+        expect(moved).not.toContain(rule);
+      }
+      expect(result.sections.map((s) => [s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([['split', 4, 0]]);
+      const check = await checkDirectivesKept({ repoPath: FIXTURE }, result.changes);
+      expect([check.lost, check.moved, check.incomplete]).toEqual([[], [], []]);
+    });
+
+    it(`fixture-directive-name-dash-clean: every rule behind a dash stays (${keep})`, async () => {
+      const CLEAN = path.join(EXAMPLES, 'fixture-directive-name-dash-clean');
+      const before = fs.readFileSync(path.join(CLEAN, 'AGENTS.md'), 'utf-8');
+      const rules = extractDirectives('AGENTS.md', before).map((d) => d.text);
+      expect(rules.length).toBe(7);
+      const result = await optimizeContext(await scanFiles({ repoPath: CLEAN }), { repoRoot: CLEAN, keep });
+      const rewritten = result.changes.find((c) => c.filePath === path.join(CLEAN, 'AGENTS.md'))!.newContent;
+      for (const rule of rules) expect(rewritten).toContain(`- ${rule}\n`);
+      expect(result.sections.map((s) => [s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([['split', 7, 0]]);
+      const check = await checkDirectivesKept({ repoPath: CLEAN }, result.changes);
+      expect([check.lost, check.moved, check.incomplete]).toEqual([[], [], []]);
+    });
+  }
+});
+
 // Review of the fix above: where Markdown renders no table, a line that starts with a pipe is text.
 // A rule on it stays in the file like any other rule, and a wrapped line that starts with a pipe
 // stays with the list item it is part of.

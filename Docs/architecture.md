@@ -235,7 +235,9 @@ sentence is a directive only where the role grammar reads a rule. Each directive
 normalized text and the commands, paths and flags it names. `classifyLine(line, { heading,
 inCodeFence })` gives the kind of one line. Sections that hold records or samples (a changelog, a
 TODO list, examples) yield none, and neither does a name with its description
-("`ac/`: manage the firewall rules"). The title of a document is not read as such a section when
+("`ac/`: manage the firewall rules", or the same with a dash: "`ac/` — manage the firewall rules").
+A prohibition or a rule that fixes an order behind such a name is still a rule ("`--force` — never
+pass it in CI"). The title of a document is not read as such a section when
 other headings follow it: the rules under "# Sample App" are still rules. Both functions are
 rule-based and deterministic, and read a line of any length in time proportional to its length.
 

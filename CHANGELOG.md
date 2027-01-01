@@ -14,6 +14,23 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **A name with what it does is read as a description when a dash follows the name.** In a list of
+  folders, commands or functions, "`scripts/` — release scripts" and "`make seed` - load the
+  fixtures" were read as rules: the words behind the dash open like an imperative. The same line
+  with a colon ("`scripts/`: release scripts") was already read as a description. Both forms now
+  read the same way, in every check that reads rules and in `promptci diff`. Found by an
+  exploratory benchmark.
+  - `context optimize` kept such a list in the always-loaded file as if each line were a rule. It
+    now moves with the rest of its section.
+  - What is a rule behind a colon is a rule behind a dash: a prohibition ("`--force` — never pass
+    it in CI"), a rule with "must" or "always", and one that fixes an order ("`pnpm lint` — run it
+    before pushing").
+  - The dash form stays a rule in three more cases: the rule is in a clause further on ("`ac/` —
+    the controller; keep its rules sorted"), the line is an item of a task list ("- [ ] ..."), or
+    more than one code span stands in front of the dash.
+  - Under a command heading such as Commands or Testing, "`make test` — run the unit tests" is
+    still a directive, now of the kind `command`.
+
 ## 0.6.0
 
 PromptCI now reads the rules in your instruction files and tells you what an edit did to them.

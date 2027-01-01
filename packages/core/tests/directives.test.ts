@@ -92,6 +92,37 @@ describe('classifyLine: rule sentences', () => {
     expect(prose('- `pnpm lint`: run it before pushing.')).toBe('sequence');
   });
 
+  it('reads a name with what it does the same way when a dash follows the name', () => {
+    // "`ac/` — manage the firewall rules" says what `ac/` does, as "`ac/`: ..." does.
+    expect(prose('- `AuthWithHttp()` – Handle HTTP-based authentication')).toBeNull();
+    expect(prose('- `src/reporter/` — output reporters')).toBeNull();
+    expect(prose('- `scripts/` - release scripts')).toBeNull();
+    expect(prose('- `make seed` -- load the fixtures')).toBeNull();
+    expect(prose('`scripts/` — release scripts')).toBeNull();
+    expect(prose('1. `scripts/` — release scripts')).toBeNull();
+    // A semicolon inside a code span starts no further clause.
+    expect(prose('- `src/plans/` — plan the rounds with `plan --all; keep going`')).toBeNull();
+    // What is a rule behind a colon is a rule behind a dash.
+    expect(prose('- `--force` — never pass this flag in CI.')).toBe('must_not');
+    expect(prose('- `pnpm lint` — always run it on changed files.')).toBe('must');
+    expect(prose('- `pnpm lint` — run it before pushing.')).toBe('sequence');
+    expect(prose('- `src/rounds/` — rounds must not span two depots.')).toBe('must_not');
+  });
+
+  it('still reads a rule behind a dash when the dash does not follow a name', () => {
+    // A statement, then its rule.
+    expect(prose('Size labels are automatic — set them only on request.')).toBe('must');
+    expect(prose('- The `dist/` folder is generated — rebuild it with `pnpm build`.')).toBe('must');
+    expect(prose('- `a` and `b` — keep both in step')).toBe('must');
+    // The rule is in a clause further on: it is not what the name does.
+    expect(prose('- `src/pool/` — node worker pool; keep its contract stable.')).toBe('must');
+    expect(prose('- `src/plans/` — plan the rounds of a depot; keep each round under forty stops.')).toBe('must');
+    expect(prose('- `src/plans/` — plan the rounds of a depot — never plan two depots in one run.')).toBe('must');
+    // An item of a task list is a thing to do.
+    expect(prose('- [ ] `src/plans/` — update the stop limit')).toBe('must');
+    expect(prose('- [x] `src/plans/` — update the stop limit')).toBe('must');
+  });
+
   it('does not read a guess about the past as a rule', () => {
     expect(prose('False negative: PromptCI missed something it should have caught.')).toBeNull();
     expect(prose('You should have seen the warning by now.')).toBeNull();
@@ -451,6 +482,44 @@ describe('examples/fixture-directive-wrapped-number', () => {
 
   it('reads the same directives when the lines are wrapped elsewhere', () => {
     expect(read('fixture-directive-wrapped-number-rewrapped')).toEqual(expected);
+  });
+});
+
+// Found by an exploratory benchmark: a list of folders and commands written "`name` — what it does"
+// was read as a list of rules, while the same list written "`name`: what it does" was not.
+describe('examples/fixture-directive-name-dash', () => {
+  const read = (name: string): string[] =>
+    extractDirectives('AGENTS.md', fs.readFileSync(path.join(EXAMPLES, name, 'AGENTS.md'), 'utf8')).map((d) => `${d.line} ${d.kind}: ${d.text}`);
+
+  it('reads the four rules and none of the six names with what they do', () => {
+    expect(read('fixture-directive-name-dash')).toEqual([
+      '14 must_not: `src/generated/` — never edit these files by hand.',
+      '15 must: `pnpm check` — always run it on a changed round.',
+      '16 sequence: `pnpm lint` — run it before pushing.',
+      '17 must: `src/prices/` — price tables; keep one table for each season.',
+    ]);
+  });
+
+  it('fixture-directive-name-dash-clean: reads every rule behind a dash', () => {
+    expect(read('fixture-directive-name-dash-clean')).toEqual([
+      '7 must_not: `src/generated/` — never edit these files by hand.',
+      '8 must: `pnpm check` — always run it on a changed round.',
+      '9 sequence: `pnpm lint` — run it before pushing.',
+      '10 must: `src/prices/` — price tables; keep one table for each season.',
+      '11 must_not: `src/rounds/` — rounds must not span two depots.',
+      '12 must: The `dist/` folder is generated — rebuild it with `pnpm build`.',
+      "13 must: Route sheets are printed at the depot — send them to the depot's printer only.",
+    ]);
+  });
+
+  it('reads the six names and the three one-clause rules as it reads their colon form', () => {
+    const md = fs.readFileSync(path.join(EXAMPLES, 'fixture-directive-name-dash', 'AGENTS.md'), 'utf8');
+    const colons = md.replace(/^(- `[^`]+`) (?:—|–|--?) /gm, '$1: ');
+    expect(colons.split('\n').filter((line, i) => line !== md.split('\n')[i]).length).toBe(10);
+    // Line 17 has its rule in a second clause. The dash form keeps it; the colon form does not.
+    const kinds = (text: string): string[] => extractDirectives('AGENTS.md', text).filter((d) => d.line < 17).map((d) => `${d.line} ${d.kind}`);
+    expect(kinds(md)).toEqual(['14 must_not', '15 must', '16 sequence']);
+    expect(kinds(colons)).toEqual(kinds(md));
   });
 });
 
