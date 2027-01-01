@@ -99,8 +99,9 @@ const FENCED_SETUP_COMMAND_PATTERNS = [
   /uv\s+(run|sync|install|add)\b/,
   // BUG-011: Python
   /pip\s+(install|sync|download)\b/,
-  /python\s+-m\s+(venv|pytest|pip|build)\b/,
-  /python\s+setup\.py\b/,
+  // #621: `python3` and `python3.12` too, and the standard library's `unittest`.
+  /python(?:3(?:\.\d+)?)?\s+-m\s+(venv|pytest|unittest|pip|build)\b/,
+  /python(?:3(?:\.\d+)?)?\s+setup\.py\b/,
   /\bpytest\b/,
   // C and C++: CMake (`cmake ..`, `cmake -B build`, `cmake --build .`), CTest, Meson, Bazel.
   /\bcmake\s+(?:\.\.|-[SBG]|--build|--preset|--install)/,
@@ -121,7 +122,7 @@ const PROSE_SETUP_COMMAND_PATTERNS = [
   /`(uv|dotnet)\s+(run|sync|install|test|build)/,
   // BUG-011: Python — inline backtick
   /`pip\s+(install|sync)/,
-  /`python\s+-m\s+(venv|pytest|pip)/,
+  /`python(?:3(?:\.\d+)?)?\s+-m\s+(venv|pytest|unittest|pip)/,
   /`pytest\b/,
   // BUG-011: Go — inline backtick (fenced block pattern exists above but not inline)
   /`go\s+(build|test|run|install)\b/,
@@ -136,9 +137,9 @@ const PROSE_SETUP_COMMAND_PATTERNS = [
   /getting\s+started/i,
   // BUG-011: Python — plain prose
   /\bpip\s+install\b/i,
-  /\bpython\s+-m\s+(venv|pytest|pip|build)\b/i,
+  /\bpython(?:3(?:\.\d+)?)?\s+-m\s+(venv|pytest|unittest|pip|build)\b/i,
   /\bpytest\b/i,
-  /\bpython\s+setup\.py\b/i,
+  /\bpython(?:3(?:\.\d+)?)?\s+setup\.py\b/i,
   // BUG-011: Go — plain prose
   /\bgo\s+(test|build|run)\s/i,
   // #282: Maven and Gradle (`mvn verify`, `mvnw.cmd test`, `./gradlew check`, `./gradlew :app:testDebugUnitTest`), inline or in a block.
