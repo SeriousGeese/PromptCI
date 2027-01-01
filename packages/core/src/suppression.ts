@@ -26,9 +26,9 @@
  *   - `until`, when given, must be a real calendar date. A malformed one → warning issue, and the
  *     annotation does not suppress anything. It is judged against the scan date the caller passes
  *     (`asOf`): after it, more than 90 days before it, or with no scan date, the annotation
- *     suppresses nothing and `ReportIgnores.notApplied` says why. An annotation that hides a
- *     finding of a security check is expected to carry one; without it the finding is still
- *     hidden (until 0.6.0) and `ReportIgnores.undatedSecurity` lists it.
+ *     suppresses nothing and `ReportIgnores.notApplied` says why. Hiding a finding of a security
+ *     check takes one: without it the finding is reported and `ReportIgnores.undatedSecurity`
+ *     lists the annotation.
  *   - `reason` is required. Missing reason → warning issue, issue is NOT suppressed.
  *   - `category` must be a valid IssueCategory value or the special token `all`.
  *   - Invalid category → warning issue, annotation does not suppress anything.
@@ -569,16 +569,16 @@ function isSecurityFinding(issue: PromptCiIssue): boolean {
  * Only valid annotations are used for matching; invalid ones emit warning issues
  * that are never themselves suppressed.
  *
- * End dates (#493), the same for every finding, security or not:
+ * End dates (#493):
  *   - An annotation with `until` hides findings while `asOf` is on or before `until` and `until`
  *     is at most {@link MAX_DEFERRAL_DAYS} days after `asOf`. Lapsed, too far ahead, or judged
  *     with no `asOf`, it hides nothing and is listed in `ignores.notApplied` with the reason.
- *   - An annotation with no `until` hides findings as before. When one of them belongs to a
- *     security check and no annotation with `until` covers it, the annotation is listed in
- *     `ignores.undatedSecurity`: it works until 0.6.0 and should be given an end date.
+ *   - An annotation with no `until` hides findings, except those of a security check. Such a
+ *     finding stays active unless an annotation whose `until` holds covers it too, and the
+ *     annotation is listed in `ignores.undatedSecurity`.
  *
- * `ignores` is undefined when there is nothing to say: no annotation has `until`, and none hides
- * a security finding without one. A malformed `asOf` throws.
+ * `ignores` is undefined when there is nothing to say: no annotation has `until`, and none covers
+ * a reported security finding without one. A malformed `asOf` throws.
  */
 export function resolveSuppressions(
   issues: PromptCiIssue[],
@@ -612,27 +612,28 @@ export function resolveSuppressions(
 
   const active: PromptCiIssue[] = [];
   const suppressed: PromptCiIssue[] = [];
-  // Finding ids by the annotation they are listed under in `ignores`.
+  // Finding ids by the dated annotation that hides them.
   const hidden = new Map<SuppressionAnnotation, string[]>();
-  const credit = (annotation: SuppressionAnnotation, issue: PromptCiIssue) => {
-    const ids = hidden.get(annotation);
+  // Reported security finding ids by each undated annotation that covers them.
+  const undated = new Map<SuppressionAnnotation, string[]>();
+  const credit = (to: Map<SuppressionAnnotation, string[]>, annotation: SuppressionAnnotation, issue: PromptCiIssue) => {
+    const ids = to.get(annotation);
     if (ids) ids.push(issue.id);
-    else hidden.set(annotation, [issue.id]);
+    else to.set(annotation, [issue.id]);
   };
 
   for (const issue of issues) {
     const covers = (ann: SuppressionAnnotation) => annotationMatches(ann, issue) && (allows === undefined || allows(issue, ann));
-    const first = usable.find(covers);
-    if (first === undefined) {
-      active.push(issue);
+    const needsDate = isSecurityFinding(issue);
+    const first = usable.find((ann) => (!needsDate || ann.until !== undefined) && covers(ann));
+    if (first !== undefined) {
+      suppressed.push(issue);
+      if (first.until !== undefined) credit(hidden, first, issue);
       continue;
     }
-    suppressed.push(issue);
-    if (first.until !== undefined) credit(first, issue);
-    else if (isSecurityFinding(issue)) {
-      // An undated annotation is fine for a security finding that a dated one covers too.
-      credit(usable.find((ann) => ann.until !== undefined && covers(ann)) ?? first, issue);
-    }
+    active.push(issue);
+    // What is left in `usable` that covers a security finding here has no end date.
+    if (needsDate) for (const ann of usable) if (covers(ann)) credit(undated, ann, issue);
   }
 
   // Report order: files as given, then lines. Annotations arrive single-line ones first per file.
@@ -662,9 +663,10 @@ export function resolveSuppressions(
       .filter((issue) => annotationMatches(annotation, issue) && (allows === undefined || allows(issue, annotation)))
       .map((issue) => issue.id),
   }));
-  const undatedSecurity = inOrder(
-    [...hidden.keys()].filter((annotation) => annotation.until === undefined).map((annotation) => ({ annotation })),
-  ).map(({ annotation }) => ({ ...ref(annotation), findings: hidden.get(annotation)! }));
+  const undatedSecurity = inOrder([...undated.keys()].map((annotation) => ({ annotation }))).map(({ annotation }) => ({
+    ...ref(annotation),
+    findings: undated.get(annotation)!,
+  }));
 
   if (dated.length === 0 && notApplied.length === 0 && undatedSecurity.length === 0) return { active, suppressed };
   return {
@@ -693,7 +695,7 @@ export function applySuppressions(
   return { active, suppressed };
 }
 
-/** The version from which an inline ignore with no `until` stops hiding a security finding (#493). */
+/** The version from which an inline ignore with no `until` does not hide a security finding (#493). */
 export const UNDATED_SECURITY_IGNORE_CUTOVER = '0.6.0';
 
 const findingCount = (n: number) => `${n} ${n === 1 ? 'finding' : 'findings'}`;
@@ -701,7 +703,7 @@ const findingCount = (n: number) => `${n} ${n === 1 ? 'finding' : 'findings'}`;
 /**
  * #493: what a reader should be told about the end dates of inline `promptci-ignore`
  * annotations, one plain sentence each: every annotation whose `until` does not hold, then every
- * undated one that hides a security finding, then every one within {@link DEFERRAL_NOTICE_DAYS}
+ * undated one that covers a reported security finding, then every one within {@link DEFERRAL_NOTICE_DAYS}
  * days of its end. The Markdown report and the CLI summary both print these. Empty when there is
  * nothing to say.
  */
@@ -720,8 +722,9 @@ export function ignoreNotes(ignores: ReportIgnores | undefined): string[] {
   }
   for (const entry of ignores?.undatedSecurity ?? [])
     notes.push(
-      `${at(entry)} hides ${findingCount(entry.findings.length).replace(' ', ' security ')} and has no end date: ` +
-        `add until=YYYY-MM-DD, at most ${MAX_DEFERRAL_DAYS} days ahead. From ${UNDATED_SECURITY_IGNORE_CUTOVER} an ignore without until will not hide a security finding`,
+      `${at(entry)} has no end date, so ${findingCount(entry.findings.length).replace(' ', ' security ')} it covers ` +
+        `${entry.findings.length === 1 ? 'is' : 'are'} reported: to hide ${entry.findings.length === 1 ? 'it' : 'them'}, add until=YYYY-MM-DD, ` +
+        `at most ${MAX_DEFERRAL_DAYS} days ahead (required since ${UNDATED_SECURITY_IGNORE_CUTOVER})`,
     );
   for (const entry of ignores?.dated ?? []) {
     if (entry.daysLeft <= DEFERRAL_NOTICE_DAYS) notes.push(`${at(entry)} ends on ${entry.until} (${formatDaysLeft(entry.daysLeft)})`);

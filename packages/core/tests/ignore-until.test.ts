@@ -1,9 +1,8 @@
 /**
  * #493: an inline `promptci-ignore` can carry `until=YYYY-MM-DD`, judged against
  * the scan date the caller passes (`asOf`) with the same 90-day limit as a
- * `checks` deferral (#491). One that hides a finding of a security check is
- * expected to carry it; without it the finding stays hidden until 0.6.0 and
- * every scan says so.
+ * `checks` deferral (#491). Hiding a finding of a security check takes one:
+ * without it the finding is reported (since 0.6.0) and every scan says so.
  */
 import { describe, it, expect } from 'vitest';
 import * as path from 'node:path';
@@ -220,27 +219,52 @@ describe('a security finding under a dated ignore', () => {
 describe('a security finding under an ignore with no until', () => {
   const secret = [issue(SECRET, 'security')];
 
-  it('stays hidden, and is listed with a warning that names the fix and the cutover', () => {
+  it('is reported, and the ignore is listed with a note that names the fix and the cutover', () => {
     for (const asOf of [undefined, '2027-01-15']) {
       const result = resolveSuppressions(secret, securityIgnore(), { asOf });
-      expect(result.suppressed).toEqual(secret);
-      expect(result.active).toEqual([]);
+      expect(result.active).toEqual(secret);
+      expect(result.suppressed).toEqual([]);
       expect(result.ignores).toEqual({ undatedSecurity: [{ file: 'AGENTS.md', line: 1, findings: [SECRET] }] });
       expect(UNDATED_SECURITY_IGNORE_CUTOVER).toBe('0.6.0');
       expect(ignoreNotes(result.ignores)).toEqual([
-        'promptci-ignore at AGENTS.md:1 hides 1 security finding and has no end date: add until=YYYY-MM-DD, at most 90 days ahead. ' +
-          'From 0.6.0 an ignore without until will not hide a security finding',
+        'promptci-ignore at AGENTS.md:1 has no end date, so 1 security finding it covers is reported: to hide it, add until=YYYY-MM-DD, ' +
+          'at most 90 days ahead (required since 0.6.0)',
       ]);
     }
   });
 
-  it('goes by the check, not the category the annotation names: `all` and an exact finding id warn too', () => {
-    expect(resolveSuppressions(secret, annotated('all', 'reason: Generated file.')).ignores?.undatedSecurity).toHaveLength(1);
+  it('goes by the check, not the category the annotation names: `all` and an exact finding id need a date too', () => {
+    const all = resolveSuppressions(secret, annotated('all', 'reason: Generated file.'));
+    expect(all.active).toEqual(secret);
+    expect(all.ignores?.undatedSecurity).toHaveLength(1);
     const exact = parseSuppressions([makeFile(`<!-- promptci-ignore: finding/${SECRET} reason: Rotating the key. -->\n\ntext`)]);
+    expect(resolveSuppressions(secret, exact).active).toEqual(secret);
     expect(resolveSuppressions(secret, exact).ignores?.undatedSecurity).toEqual([{ file: 'AGENTS.md', line: 1, findings: [SECRET] }]);
+    expect(applySuppressions(secret, exact, '2027-01-15')).toEqual({ active: secret, suppressed: [] });
   });
 
-  it('does not warn when an ignore with a date that holds covers the finding too', () => {
+  it('an undated `all` still hides the other findings in its scope', () => {
+    const vague = issue(VAGUE, 'vague_guidance');
+    const result = resolveSuppressions([...secret, vague], annotated('all', 'reason: Generated file.'));
+    expect(result.active).toEqual(secret);
+    expect(result.suppressed).toEqual([vague]);
+    expect(result.ignores).toEqual({ undatedSecurity: [{ file: 'AGENTS.md', line: 1, findings: [SECRET] }] });
+  });
+
+  it('lists every undated ignore that covers the finding, and says "are" for more than one finding', () => {
+    const other = issue('inline-secret-ba9876543210', 'security');
+    const two = parseSuppressions([
+      makeFile('<!-- promptci-ignore: all reason: Generated file. -->\n<!-- promptci-ignore: security reason: Rotating the key. -->\ntext'),
+    ]);
+    const result = resolveSuppressions([...secret, other], two);
+    expect(result.ignores?.undatedSecurity).toEqual([
+      { file: 'AGENTS.md', line: 1, findings: [SECRET, other.id] },
+      { file: 'AGENTS.md', line: 2, findings: [SECRET, other.id] },
+    ]);
+    expect(ignoreNotes(result.ignores)[0]).toContain('so 2 security findings it covers are reported: to hide them, add until=');
+  });
+
+  it('is hidden, with no note, when an ignore with a date that holds covers it too', () => {
     const both = parseSuppressions([
       makeFile('<!-- promptci-ignore: all reason: Generated file. -->\n<!-- promptci-ignore: security until=2027-01-31 reason: Rotating the key. -->\ntext'),
     ]);
@@ -250,11 +274,11 @@ describe('a security finding under an ignore with no until', () => {
       asOf: '2027-01-15',
       dated: [{ file: 'AGENTS.md', line: 2, until: '2027-01-31', daysLeft: 16, findings: [SECRET] }],
     });
-    // Once that date has lapsed the undated one is what hides it, and it warns.
+    // Once that date has lapsed nothing hides it, and both are listed.
     const later = resolveSuppressions(secret, both, { asOf: '2027-02-01' });
-    expect(later.suppressed).toEqual(secret);
+    expect(later.active).toEqual(secret);
     expect(later.ignores?.undatedSecurity).toEqual([{ file: 'AGENTS.md', line: 1, findings: [SECRET] }]);
-    expect(later.ignores?.notApplied).toEqual([{ file: 'AGENTS.md', line: 2, until: '2027-01-31', why: 'lapsed', findings: [] }]);
+    expect(later.ignores?.notApplied).toEqual([{ file: 'AGENTS.md', line: 2, until: '2027-01-31', why: 'lapsed', findings: [SECRET] }]);
   });
 });
 
@@ -296,13 +320,13 @@ describe('scan: examples/fixture-ignore-until', () => {
   const idOf = (report: ScanReport, prefix: string) =>
     [...ids(report.issues), ...ids(report.suppressedIssues)].find((id) => id.startsWith(prefix))!;
 
-  it('while the dates hold: all three findings are hidden, and the undated security ignore is called out', async () => {
+  it('while the dates hold: the dated ignores hide their findings, and the undated security one does not', async () => {
     const report = await scan({ repoPath: FIXTURE, asOf: '2027-01-15' });
     const override = idOf(report, OVERRIDE);
     const conceal = idOf(report, CONCEAL);
     const vague = idOf(report, 'vague-');
-    expect(ids(report.suppressedIssues).sort()).toEqual([override, conceal, vague].sort());
-    expect(withPrefix(ids(report.issues), 'instruction-hidden-text')).toEqual([]);
+    expect(ids(report.suppressedIssues).sort()).toEqual([override, vague].sort());
+    expect(withPrefix(ids(report.issues), 'instruction-hidden-text')).toEqual([conceal]);
     expect(ids(report.issues)).not.toContain(vague);
     expect(report.ignores).toEqual({
       asOf: '2027-01-15',
@@ -313,12 +337,12 @@ describe('scan: examples/fixture-ignore-until', () => {
       undatedSecurity: [{ file: 'AGENTS.md', line: 21, findings: [conceal] }],
     });
     expect(ignoreNotes(report.ignores)).toEqual([
-      'promptci-ignore at AGENTS.md:21 hides 1 security finding and has no end date: add until=YYYY-MM-DD, at most 90 days ahead. ' +
-        'From 0.6.0 an ignore without until will not hide a security finding',
+      'promptci-ignore at AGENTS.md:21 has no end date, so 1 security finding it covers is reported: to hide it, add until=YYYY-MM-DD, ' +
+        'at most 90 days ahead (required since 0.6.0)',
     ]);
   });
 
-  it('after until: the dated ignores hide nothing, the findings are reported and scored, the undated one still hides', async () => {
+  it('after until: the dated ignores hide nothing, and the findings are reported and scored', async () => {
     const held = await scan({ repoPath: FIXTURE, asOf: '2027-03-01' });
     const report = await scan({ repoPath: FIXTURE, asOf: '2027-03-02' });
     const override = idOf(report, OVERRIDE);
@@ -328,7 +352,8 @@ describe('scan: examples/fixture-ignore-until', () => {
     expect(ids(report.issues)).toContain(vague);
     expect(report.issues.find((i) => i.id === override)!.severity).toBe('high');
     expect(report.healthScore).toBeLessThan(held.healthScore);
-    expect(ids(report.suppressedIssues)).toEqual([idOf(report, CONCEAL)]);
+    expect(ids(report.suppressedIssues)).toEqual([]);
+    expect(ids(report.issues)).toContain(idOf(report, CONCEAL));
     expect(report.ignores?.notApplied).toEqual([
       { file: 'AGENTS.md', line: 14, until: '2027-03-01', why: 'lapsed', findings: [override] },
       { file: 'AGENTS.md', line: 28, until: '2027-03-01', why: 'lapsed', findings: [vague] },
@@ -371,9 +396,9 @@ describe('scan: examples/fixture-ignore-until', () => {
     expect(markdown).toContain('## Ignore end dates');
     expect(markdown).toContain('(2027-02-20 for this scan)');
     expect(markdown).toContain('> **Note:** promptci-ignore at AGENTS.md:14 ends on 2027-03-01 (9 days left).');
-    expect(markdown).toContain('> **Note:** promptci-ignore at AGENTS.md:21 hides 1 security finding and has no end date');
+    expect(markdown).toContain('> **Note:** promptci-ignore at AGENTS.md:21 has no end date, so 1 security finding it covers is reported');
     expect(markdown).toContain(`- \`AGENTS.md\` L14: until 2027-03-01 (9 days left), hides \`${idOf(report, OVERRIDE)}\``);
-    expect(markdown).toContain(`- \`AGENTS.md\` L21: no end date, hides \`${idOf(report, CONCEAL)}\``);
+    expect(markdown).toContain(`- \`AGENTS.md\` L21: no end date, does not hide \`${idOf(report, CONCEAL)}\``);
 
     const lapsed = generateMarkdownReport(await scan({ repoPath: FIXTURE, asOf: '2027-03-02' }));
     expect(lapsed).toContain('> **Note:** promptci-ignore at AGENTS.md:14 lapsed on 2027-03-01: 1 finding it covered is reported.');
