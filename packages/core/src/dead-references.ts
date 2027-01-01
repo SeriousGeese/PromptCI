@@ -33,6 +33,9 @@
  * link is ever rewritten, and never one in a fence, code span, indented code
  * block or HTML comment.
  *
+ * A `file://` link whose path after the checkout folder exists here is reported with the others
+ * of its file, as one finding that carries every edit (file-url-links.ts).
+ *
  * When the scan has git history (#398, see git-history.ts), a missing FILE is
  * looked up by its exact resolved path: renamed to a path that exists now, the
  * finding names it (replacing the basename guess) and carries the edit when the
@@ -64,6 +67,9 @@ import { lineStructure } from './command-context.js';
 import type { LineStructure } from './command-context.js';
 import { directoryContext } from './dir-context.js';
 import { countOccurrences } from './line-edits.js';
+import { sentenceLayer } from './sentences.js';
+import { fileUrlLinkEdits } from './file-url-links.js';
+import type { FileUrlRepair, InlineLink } from './file-url-links.js';
 import { EDIT_SIMILARITY } from './git-history.js';
 import type { PathFate, PathHistory, RenameStep } from './git-history.js';
 import {
@@ -1097,6 +1103,69 @@ export function collectRefs(
   });
 }
 
+/**
+ * The inline `file://` links of `content` that a recipe may rewrite: none in a fence, a code
+ * span, an indented code block or an HTML comment, as for the moved-link recipe. A deeply
+ * indented line under a list item is text here, not code: these links are often in nested lists.
+ */
+function fileUrlLinks(content: string): InlineLink[] {
+  if (!/\]\(file:\/\//i.test(content)) return [];
+  const lineOffsets = buildLineOffsets(content);
+  const lines = content.split(/\r?\n/);
+  const fenceLines = scanFencedLines(content);
+  const codeLines = new Set<number>();
+  for (const { kind, startLine, endLine } of sentenceLayer(content).blocks) {
+    if (kind === 'code') for (let n = startLine; n <= endLine; n++) codeLines.add(n);
+  }
+  const commentRanges = htmlCommentRanges(content);
+  const links: InlineLink[] = [];
+  let spanLine = 0;
+  let spanAt = 0;
+  let inSpan = false;
+  for (const { index, text, target } of markdownLinks(content)) {
+    // Where the target is: a label can start on an earlier line.
+    const line = lineForOffset(lineOffsets, index + text.length - target.length - 1);
+    const openLine = lineForOffset(lineOffsets, index);
+    if (openLine !== spanLine) {
+      spanLine = openLine;
+      spanAt = lineOffsets[openLine - 1] ?? 0;
+      inSpan = false;
+    }
+    for (; spanAt < index; spanAt++) if (content[spanAt] === '`') inSpan = !inSpan;
+    if (!/^file:\/\//i.test(target) || inSpan) continue;
+    if (fenceLines[line - 1]?.inFence || codeLines.has(line) || inRanges(commentRanges, index)) continue;
+    links.push({ line, lineText: lines[line - 1] ?? '', label: text.slice(1, text.length - target.length - 3), linkRaw: target });
+  }
+  return links;
+}
+
+/** The finding for one file's repairable `file://` links: one id per file, so one fix covers them all. */
+function fileUrlFinding(file: InstructionFile, { edits, links }: FileUrlRepair, root: string): PromptCiIssue {
+  const rel = path.relative(root, file.path).split(path.sep).join('/');
+  const many = links.length > 1;
+  const shown = edits.slice(0, 5).map((e) => `\`${e.find}\` -> \`${e.replace}\``);
+  const rest = edits.length - shown.length;
+  return {
+    id: issueId(`(file-url-links) ${rel}`),
+    severity: 'warning',
+    category: 'structure',
+    title: `Broken file:// link${many ? 's' : ''}`,
+    summary:
+      `${many ? `${links.length} links in this instruction file use` : 'A link in this instruction file uses'} a file:// address, ` +
+      `which is a location on one computer and may not open anywhere else. The repository holds what ${many ? 'each of them names' : 'it names'}.`,
+    filePaths: [file.path],
+    locations: [...new Set(edits.map((e) => e.line))].map((startLine) => ({ filePath: file.path, startLine })),
+    evidence: [...new Set(links.map((l) => `Reference: [...](${l.linkRaw})`))],
+    recommendation: `Write ${many ? 'the links' : 'the link'} relative to the instruction file, so ${many ? 'they open' : 'it opens'} in every checkout.`,
+    fixRecipe: `Make the link${many ? 's' : ''} relative: ${shown.join(', ')}${rest > 0 ? `, and ${rest} more` : ''}.`,
+    autoApplySafe: true,
+    fixEdits: edits,
+    confidence: 0.85,
+    // Unscored with the rest of the check (#395).
+    tags: [UNSCORED_TAG],
+  };
+}
+
 // ── Resolution ───────────────────────────────────────────────────────────────
 
 /** Path segments of a reference, without `.` / empty segments. */
@@ -1597,6 +1666,19 @@ function createJudgeContext(tree: RepoTree): JudgeContext {
   };
 }
 
+/** What the `file://` recipe asks of the repository, from the same lookups and rules as every other reference. */
+function fileUrlContext(ctx: JudgeContext): Parameters<typeof fileUrlLinkEdits>[2] {
+  return {
+    tree: ctx.tree,
+    isIgnored: ctx.isIgnored,
+    onlyFileNamed: (name) => {
+      const index = ctx.nameIndex();
+      const named = index.complete ? (index.paths.get(name) ?? []) : [];
+      return named.length === 1 ? named[0] : undefined;
+    },
+  };
+}
+
 /**
  * #609: an `@` import target the broken-reference rules never check: a
  * placeholder (`docs/<name>.md`, `foo.md`), a credential or local-config file
@@ -1801,6 +1883,9 @@ function judgeReference(
  *    only the author knows which `README.md` was meant.
  *  - That walk was COMPLETE. A tree the scan could not list fully is no
  *    evidence that a basename is unique in it.
+ *  - It is not a `file://` address. Those name a path on one computer, perhaps in
+ *    another repository, so a shared file name says too little: file-url-links.ts
+ *    rewrites the ones whose path this repository holds.
  *  - The `](target)` span occurs exactly once on the line, so the edit cannot
  *    land on a second link that happens to share the target text.
  *
@@ -1821,7 +1906,7 @@ function movedLinkEdit(
   // slash. A directory link resolves to a tree, not to a name the file index
   // can identify, and an extension-less target could match a same-named file
   // that is not what the link meant.
-  if (kind !== 'file' || !isPlainLinkTarget(linkRaw)) return undefined;
+  if (kind !== 'file' || !isPlainLinkTarget(linkRaw) || /^file:\/\//i.test(linkRaw)) return undefined;
 
   const hash = linkRaw.indexOf('#');
   const targetPath = hash === -1 ? linkRaw : linkRaw.slice(0, hash);
@@ -2157,6 +2242,7 @@ export function detectDeadReferences(
   let noBracketNames: boolean | undefined;
   // pcic-xhzb: references left unjudged because part of the tree could not be listed.
   const unjudged = new Map<string, { filePaths: Set<string>; fileLines: Map<string, number>; evidence: string }>();
+  const fileUrlFindings: PromptCiIssue[] = [];
 
   for (const file of files) {
     const fileDir = path.dirname(file.path);
@@ -2176,10 +2262,16 @@ export function detectDeadReferences(
     // pcic-oonz: the file's own lines, so a rewrite can be confirmed
     // unambiguous on the line it would edit.
     const fileLineTexts = file.content.split(/\r?\n/);
+    // `file://` links the repository can answer are one finding for the file; the rest are judged below.
+    const urlLinks = fileUrlLinks(file.content);
+    const urls = urlLinks.length === 0 ? undefined : fileUrlLinkEdits(file.path, urlLinks, fileUrlContext(ctx ??= createJudgeContext(tree)));
+    if (urls && urls.edits.length > 0) fileUrlFindings.push(fileUrlFinding(file, urls, tree.root));
+    const repairedUrls = new Set(urls?.links.map((l) => `${l.line}\u0000${l.linkRaw}`));
     // #436: what the text says about paths that are not part of this checkout, read on first need.
     let notInCheckout: ReturnType<typeof notInCheckoutReader> | undefined;
 
     for (const { ref, evidence, line, kind, codeSpan, linkRaw, inCodeContext, importLine, atRef, alternatives, sentencePaths } of refs) {
+      if (linkRaw !== undefined && repairedUrls.has(`${line}\u0000${linkRaw}`)) continue;
       // BUG-009: Skip obvious placeholder/example filenames (foo.ts, bar.go, etc.)
       if (isPlaceholderRef(ref)) continue;
 
@@ -2336,7 +2428,7 @@ export function detectDeadReferences(
     }
   }
 
-  const issues: PromptCiIssue[] = [];
+  const issues: PromptCiIssue[] = [...fileUrlFindings];
   const MIN_CONFIDENCE_THRESHOLD = MIN_CONFIDENCE;
 
   // #398: one history pass per scan, read only once a finding needs it.

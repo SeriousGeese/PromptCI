@@ -14,6 +14,17 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **The opt-in `dead-ref` check now repairs every `file://` link of an instruction file in one fix.**
+  An agent or editor writes `[x](file:///Users/ana/shop/src/x.ts)`, which opens on one computer.
+  The recipe went by the file name alone, so it skipped directories, names that more than one
+  directory has and some file types, and fixed a file's links one finding at a time. It now works
+  out the checkout folder from the links themselves. On 186 public repositories with such links,
+  every rewritten link names a file or directory that exists.
+  - One finding per instruction file, "Broken file:// links", replaces one per link for the links
+    it can repair, so their `dead-ref-*` ids change. Links it cannot repair keep theirs.
+  - A `file://` link is no longer re-pointed at a file only because it has the same name: the
+    address can be into another repository. See [Docs/cli-reference.md](Docs/cli-reference.md).
+
 - **`context optimize` no longer refuses a change over a table that Markdown does not render.** A
   table whose delimiter row has more or fewer cells than its header, or rows with no delimiter
   row, were read as one wrapped paragraph. A sentence then ran on from the end of one row into the
