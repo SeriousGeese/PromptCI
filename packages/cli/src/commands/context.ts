@@ -290,19 +290,15 @@ export function formatOptimizePlan(
       continue;
     }
     const target = rel(section.targetPath!);
-    // A directive never moves. A table row that reads as a rule does: the classifier reads a table
-    // cell as a label.
-    const withVolatile =
-      section.movedDirectives === 0
-        ? ''
-        : ` ${count(section.movedDirectives, 'table row')} that ${section.movedDirectives === 1 ? 'reads' : 'read'} as a rule ${section.movedDirectives === 1 ? 'moves' : 'move'} too; the pointer says so.`;
-    if (section.outcome === 'moved' && section.movedDirectives === 0) {
+    // A directive never moves, and neither does a table row that reads as a rule: it is listed
+    // with the lines that stay, and counted with the directives.
+    if (section.outcome === 'moved') {
       out.push(`- ${where}: no directives found, all ${count(moving, 'line')} move to ${target}.`);
       continue;
     }
     out.push(
       `- ${where}: ${count(staying, 'line')} ${staying === 1 ? 'stays' : 'stay'} (${count(section.keptDirectives, 'directive')}), ` +
-        `${count(moving, 'line')} ${moving === 1 ? 'moves' : 'move'} to ${target}.${withVolatile}`,
+        `${count(moving, 'line')} ${moving === 1 ? 'moves' : 'move'} to ${target}.`,
     );
     const width = String(section.endLine).length;
     for (const line of section.lines) {

@@ -559,17 +559,24 @@ describe('optimizeContext keeps directives in place (#622)', () => {
     expect(again.changes).toEqual([]);
   });
 
-  // Review of #628: a rule in a table cell moved with the table, and the pointer did not say so.
-  it('says in the pointer that the file holds a rule when a table row that reads as one moves', async () => {
+  // A rule in a table cell used to move with its table, under a pointer that said so. A rule never
+  // moves: the table stays.
+  it('keeps a table in place when one of its rows reads as a rule', async () => {
     const table = (note: string): string =>
       ['# Rules', '', '## Jobs', '', '| Job | Note |', '| --- | --- |', '| a | Runs the unit tests. |', `| b | ${note} |`, ''].join('\n');
     const options = { repoRoot: '/repo', characterLimit: 60, minMovedCharacters: 10 };
 
     const withRule = await optimizeContext([makeFile(table('You must not run this in CI.'), 'agents', '/repo/AGENTS.md')], options);
-    expect(withRule.sections.map((s) => [s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([['moved', 0, 1]]);
-    expect(withRule.sections[0]!.pointer).toBe(
-      'Reference tables for "Jobs": [Docs/jobs.md](Docs/jobs.md). It also holds rules that are not repeated here, so read it before you work on this area.',
-    );
+    expect(withRule.changes).toEqual([]);
+    expect(withRule.sections.map((s) => [s.trigger, s.outcome, s.keptDirectives, s.movedDirectives, s.movedCharacters])).toEqual([
+      ['large', 'kept', 1, 0, 0],
+    ]);
+    expect(withRule.sections[0]!.lines.map((l) => [l.fate, l.directive])).toEqual([
+      ['stay', undefined],
+      ['stay', undefined],
+      ['stay', undefined],
+      ['stay', 'must_not'],
+    ]);
 
     // A cell that says what a job does is no rule, in the imperative mood or not.
     const without = await optimizeContext([makeFile(table('Run the slow tests.'), 'agents', '/repo/AGENTS.md')], options);
@@ -1298,10 +1305,15 @@ describe('optimizeContext keeps a rule on a line that starts with a pipe, outsid
       expect(rewritten).toContain('| Never push to main. |\n| Always run `pnpm test` before committing. |\n\n');
       expect(moved).toContain('| The label check takes most of ten minutes. |\n');
       expect(rewritten).toContain('- Never pipe the output of the test run into\n  | tee, since it hides the exit code.\n');
-      // The pointer under them is a directive of the rewritten file too ("read it before you work on this area").
+      // The pointer under them is a directive of the rewritten file too ("Read it when you need ...").
       expect(extractDirectives('AGENTS.md', rewritten).map((d) => d.text).slice(0, -1)).toEqual(RULES);
-      // The table that GFM reads moves, with the cell that only looks like a rule.
-      expect(moved).toContain('| Unit  | Never skipped on a release branch. |');
+      // The table that GFM reads stays whole: one of its cells reads as a rule. Before, it moved,
+      // under a pointer that said the new file held rules.
+      expect(rewritten).toContain(
+        '| Check | What it covers |\n| ----- | -------------- |\n| Unit  | Never skipped on a release branch. |\n| Label | The printed label of each box. |\n',
+      );
+      expect(rewritten).not.toContain('It also holds rules');
+      expect(moved).not.toContain('| Unit ');
       expect(moved).not.toContain('Never push to main.');
       expect(moved).not.toContain('| tee');
 
@@ -1377,5 +1389,96 @@ describe('optimizeContext with keep: sentences keeps a rule behind a label that 
     expect((diff.added ?? []).map((a) => a.text)).toEqual([]);
     const check = await checkDirectivesKept({ repoPath: clean }, result.changes);
     expect([check.lost, check.moved, check.incomplete]).toEqual([[], [], []]);
+  });
+});
+
+// A section that was a table of rules moved whole, all of its rows with it: the classifier reads a
+// table cell as a label, so the rows were no directives to the split. The pointer said that the new
+// file held rules, and the check `--write` runs on its own output saw nothing lost.
+describe('optimizeContext keeps a table in place when a row of it reads as a rule', () => {
+  const FIXTURE = path.join(EXAMPLES, 'fixture-optimize-table-rules');
+  const CLEAN = path.join(EXAMPLES, 'fixture-optimize-table-rules-clean');
+  const AGENTS = path.join(FIXTURE, 'AGENTS.md');
+  const tableOf = (text: string, heading: string): string[] => {
+    const section = text.slice(text.indexOf(`## ${heading}\n`)).split('\n## ')[0]!;
+    return section.split('\n').filter((line) => line.startsWith('|'));
+  };
+
+  for (const keep of ['blocks', 'sentences'] as const) {
+    it(`fixture-optimize-table-rules: both tables stay, row for row (${keep})`, async () => {
+      const before = fs.readFileSync(AGENTS, 'utf-8');
+      const result = await optimizeContext(await scanFiles({ repoPath: FIXTURE }), { repoRoot: FIXTURE, keep });
+      expect(result.sections.map((s) => [s.heading, s.trigger, s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([
+        ['Closing a batch', 'large', 'split', 6, 0],
+        ['Depots', 'large', 'kept', 24, 0],
+      ]);
+      // The background of the first section moves, and nothing else does.
+      expect(result.changes.map((c) => path.relative(FIXTURE, c.filePath))).toEqual([path.join('Docs', 'closing-a-batch.md'), 'AGENTS.md']);
+      const rewritten = result.changes.find((c) => c.filePath === AGENTS)!.newContent;
+      const moved = result.changes.find((c) => c.filePath !== AGENTS)!.newContent;
+      for (const heading of ['Closing a batch', 'Depots']) {
+        expect(tableOf(rewritten, heading)).toEqual(tableOf(before, heading));
+      }
+      expect(tableOf(before, 'Closing a batch').length).toBe(8);
+      expect(tableOf(before, 'Depots').length).toBe(26);
+      expect(moved).toContain('A batch is the list of one depot\'s deliveries for one day.');
+      expect(moved).not.toContain('|');
+      expect(rewritten).toContain(
+        'Background for "Closing a batch": [Docs/closing-a-batch.md](Docs/closing-a-batch.md). Read it when you need the reason for a rule above, or an example.',
+      );
+      expect(rewritten).not.toContain('It also holds rules');
+      const check = await checkDirectivesKept({ repoPath: FIXTURE }, result.changes);
+      expect([check.lost, check.moved, check.incomplete]).toEqual([[], [], []]);
+    });
+
+    it(`fixture-optimize-table-rules: a second run changes nothing (${keep})`, async () => {
+      const first = await optimizeContext(await scanFiles({ repoPath: FIXTURE }), { repoRoot: FIXTURE, keep });
+      const rewritten = first.changes.find((c) => c.filePath === AGENTS)!.newContent;
+      const again = await optimizeContext([makeFile(rewritten, 'agents', AGENTS)], { repoRoot: FIXTURE, keep });
+      expect(again.changes).toEqual([]);
+    });
+
+    it(`fixture-optimize-table-rules-clean: tables whose rows describe move as before (${keep})`, async () => {
+      const result = await optimizeContext(await scanFiles({ repoPath: CLEAN }), { repoRoot: CLEAN, keep });
+      expect(result.sections.map((s) => [s.heading, s.trigger, s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([
+        ['Closing a batch', 'large', 'moved', 0, 0],
+        ['Depots', 'large', 'moved', 0, 0],
+      ]);
+      const rewritten = result.changes.find((c) => c.filePath === path.join(CLEAN, 'AGENTS.md'))!.newContent;
+      expect(rewritten).not.toContain('|');
+      expect(rewritten).toContain('Reference tables for "Depots": [Docs/depots.md](Docs/depots.md). Read it when your task touches this area.');
+      expect(result.changes.find((c) => c.filePath.endsWith('depots.md'))!.newContent.split('\n').filter((l) => l.startsWith('|')).length).toBe(26);
+    });
+  }
+
+  it('leaves a section of 700 rule rows where it is', async () => {
+    const rows = Array.from({ length: 700 }, (_, n) => `| Never close batch ${n + 1} before its audit line is written. |`);
+    const content = ['# Ledger', '', '## A', '', 'Run the tests before you commit.', '', '## B', '', '| Rule |', '| --- |', ...rows, ''].join('\n');
+    for (const keep of ['blocks', 'sentences'] as const) {
+      const result = await optimizeContext([makeFile(content, 'agents', '/repo/AGENTS.md')], { repoRoot: '/repo', keep });
+      expect(result.changes).toEqual([]);
+      expect(result.sections.map((s) => [s.heading, s.trigger, s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([
+        ['B', 'large', 'kept', 700, 0],
+      ]);
+    }
+  });
+
+  it('moves a volatile row out of such a table, and keeps the rule rows under the header', async () => {
+    const content = [
+      '# Rules',
+      '',
+      '## Jobs',
+      '',
+      '| Job | Note |',
+      '| --- | --- |',
+      '| a | Current branch: feat/cache |',
+      '| b | You must not run this in CI. |',
+      '',
+    ].join('\n');
+    const result = await optimizeContext([makeFile(content, 'agents', '/repo/AGENTS.md')], { repoRoot: '/repo' });
+    expect(result.sections.map((s) => [s.trigger, s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([['volatile', 'split', 1, 0]]);
+    const rewritten = result.changes.find((c) => c.filePath.endsWith('AGENTS.md'))!.newContent;
+    expect(rewritten).toContain('| Job | Note |\n| --- | --- |\n| b | You must not run this in CI. |\n');
+    expect(rewritten).not.toContain('feat/cache');
   });
 });

@@ -246,7 +246,9 @@ and the second reads like a prohibition.
 `context optimize` reads the same list (#622). `packages/core/src/section-split.ts` splits a
 section that is large or volatile into the blocks that stay and the blocks that move: a paragraph,
 list item, code fence or table row stays when a directive starts in it, with the context it needs
-(a parent item, a sub-heading, a table header, the line that introduces it). Nothing is rewritten:
+(a parent item, a sub-heading, a table header, the line that introduces it). A table stays whole
+when a cell of one of its rows reads as a rule: the classifier reads a cell as a label and lists no
+directive for it, so the split asks the classifier about each cell by itself. Nothing is rewritten:
 what stays is the author's text in its original order. The same module writes the pointer that
 replaces the moved text, from what moved and from the kinds of the directives that stayed. What a
 block gives context to is kept as one range of the blocks after it, so the split takes time and
@@ -263,20 +265,20 @@ folder of the new document. When the section already has a pointer of an earlier
 lines are added to the document that pointer names, if it is one this command wrote for that
 heading in its docs folder.
 
-`context-optimizer.ts` plans every file before it renders any. After the sections that are large
-or volatile, it takes each Codex `AGENTS.md` chain of the load model that is still over
+`context-optimizer.ts` plans every file before it renders any. After the sections that are large or
+volatile, it takes each Codex `AGENTS.md` chain of the load model that is still over
 `CODEX_PROJECT_DOC_MAX_BYTES` and moves text out of the sections it had left alone, with the same
-split and the same pointer: the chain's last file first, and in a file the section whose move
-saves the most UTF-8 bytes first, until the chain fits. A section moves only when that makes the
-file smaller, and never when a table row that reads as a rule would move with it, so no directive
-moves. A file that is in a chain twice (a subfolder's `AGENTS.md` that is a link to the root file)
-counts twice, and so does what a move saves in it. The pass first works out, without recording
-anything, whether the chain can fit at all. When it cannot, only sections that start before the
-limit move, and the result lists the directives Codex does not read whole. That list goes by the
-byte: a directive that starts at or after the limit is past it, and one the limit falls inside is
-marked as cut. (`codexCutOff`, which the scan's finding and the directive inventory use, goes by
-the line the limit falls on.) Each section that moves for the limit records the session it moved
-for, since a file near the root can change for a subfolder's chain while its own chain fits.
+split and the same pointer: the chain's last file first, and in a file the section whose move saves
+the most UTF-8 bytes first, until the chain fits. A section moves only when that makes the file
+smaller, and the split is the same one, so no directive moves and a table with a row that reads as
+a rule stays. A file that is in a chain twice (a subfolder's `AGENTS.md` that is a link to the root
+file) counts twice, and so does what a move saves in it. The pass first works out, without
+recording anything, whether the chain can fit at all. When it cannot, only sections that start
+before the limit move, and the result lists the directives Codex does not read whole. That list
+goes by the byte: a directive that starts at or after the limit is past it, and one the limit falls
+inside is marked as cut. (`codexCutOff`, which the scan's finding and the directive inventory use,
+goes by the line the limit falls on.) Each section that moves for the limit records the session it
+moved for, since a file near the root can change for a subfolder's chain while its own chain fits.
 Chains of other agents are not looked at.
 
 Each line keeps its own line ending through a rewrite. The lines the command writes (a pointer,

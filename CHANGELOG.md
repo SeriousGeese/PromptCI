@@ -14,6 +14,23 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **`context optimize` no longer moves a table that states a rule.** A table cell is read as a
+  label, so a rule in one ("| Audit | Never close a batch before its audit line is written. |") is
+  no directive to the split. A large section's table moved with such rows in it, under a pointer
+  that said "It also holds rules that are not repeated here", and `--write` did not refuse. A table
+  now stays whole when a cell of one of its rows reads as a rule, with `--keep blocks` and with
+  `--keep sentences`.
+  - The text around the table still moves. A section that is such a table and little else is left
+    in place, like any section that is mostly rules.
+  - The preview lists such a row with the lines that stay and counts it with the directives, so
+    `keptDirectives` of `optimizeContext` counts it too. `movedDirectives` is now always 0.
+  - A volatile row of such a table still moves, unless it is the rule. A table whose rows only
+    describe moves as before, and so does a table row that names a command: it stays on its own.
+  - The step for Codex's byte limit left a whole section alone when its table had such a row. It
+    now uses the same split: the table stays and the text around it can move.
+  - A file that 0.6.0 or earlier rewrote this way keeps its pointer, and the rules stay in the
+    linked file. Move them back by hand if the agent should always see them.
+
 - **A rule that opens with a condition or a scope is read behind a label of more than one name.**
   "`out/` vs `reports/`: When adding a report, put it under `reports/`." was read as a
   description: a label was one plain name or one code span, and a rule behind anything else had to

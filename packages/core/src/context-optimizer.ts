@@ -137,7 +137,10 @@ export interface OptimizedLine {
   text: string;
   /** `stay`: remains in the instruction file. `move`: goes to the new file. `both`: context kept in each (a sub-heading, a table header). */
   fate: LineFate;
-  /** The kind of the directive that starts on this line, when one does. */
+  /**
+   * The kind of the directive that starts on this line, when one does. For a table row that stays
+   * because one of its cells states a rule, the kind of that rule.
+   */
   directive?: DirectiveKind;
 }
 
@@ -166,13 +169,15 @@ export interface OptimizedSection {
   pointer?: string;
   /** Every non-blank body line with where it goes. For `kept`, where it would have gone. */
   lines: OptimizedLine[];
-  /** How many directives start in the lines that stay. */
+  /**
+   * How many directives start in the lines that stay. A table row that states a rule in one of its
+   * cells counts as one: the classifier reads a cell as a label, but the row stays like a directive,
+   * and its table with it.
+   */
   keptDirectives: number;
   /**
-   * How many rules move. Above zero only when a rule shares a paragraph, list item or code fence
-   * with a volatile line (or is nested under such an item), or when a table row that moves reads
-   * as a rule: a table cell is a label to the classifier, never a directive. The pointer then says
-   * that the file holds rules.
+   * How many rules move. Always 0: a directive never moves, and neither does a table row that states
+   * a rule. Up to 0.6.0 such a row moved with its table and was counted here.
    */
   movedDirectives: number;
   /** Characters that leave the file (or would have, for `kept`), before the pointer is added. */
@@ -328,17 +333,19 @@ const RULE_WORD =
   /\b(?:must|shall|should|ought\s+to|always|never|required|forbidden|prohibited|not\s+allowed|may\s+not|cannot|can['’]t|do\s+not|don['’]t|avoid)\b/i;
 
 /**
- * True for a table row with a cell that states a rule: it holds such a word, and the classifier
- * reads the cell's text as a rule when it stands alone ("You must not run this in CI"). A cell that
- * says what a command does ("Run the unit tests") is not one.
+ * The kind of the rule that a table row states in one of its cells, or null: the cell holds such a
+ * word, and the classifier reads the cell's text as a rule when it stands alone ("You must not run
+ * this in CI"). A cell that says what a command does ("Run the unit tests") states none. Of two
+ * cells that state a rule, the first gives the kind.
  */
-function tableRowReadsAsRule(row: string): boolean {
-  if (!RULE_WORD.test(row)) return false;
-  return row.split('|').some((cell) => {
-    if (!RULE_WORD.test(cell)) return false;
+function ruleInTableRow(row: string): DirectiveKind | null {
+  if (!RULE_WORD.test(row)) return null;
+  for (const cell of row.split('|')) {
+    if (!RULE_WORD.test(cell)) continue;
     const kind = classifyLine(cell, { heading: null, inCodeFence: false });
-    return kind !== null && kind !== 'command';
-  });
+    if (kind !== null && kind !== 'command') return kind;
+  }
+  return null;
 }
 
 /**
@@ -540,7 +547,7 @@ function bytesBeforeLines(plan: FilePlan): number[] {
 /**
  * The sections of a file that could move for Codex's limit: those the usual pass left alone, from
  * which some text would move and no rule. A volatile section the usual pass kept has nothing to
- * move. A section whose table row reads as a rule is left out: that row would move with its table.
+ * move. A table with a row that reads as a rule stays in its section, as in the usual pass.
  */
 function limitCandidates(plan: FilePlan, keep: KeepUnit): LimitCandidate[] {
   const moving = new Set(plan.splits.map((s) => s.section));
@@ -556,7 +563,7 @@ function limitCandidates(plan: FilePlan, keep: KeepUnit): LimitCandidate[] {
         lines: sectionLines,
         startLine: section.startLine,
         directiveLines: plan.directiveLines,
-        readsAsRule: tableRowReadsAsRule,
+        ruleInRow: ruleInTableRow,
         keep,
         sentences: plan.sentences,
       });
@@ -936,7 +943,7 @@ export async function optimizeContext(
         startLine: sec.startLine,
         directiveLines,
         mustMove: isVolatile ? isVolatileLine : undefined,
-        readsAsRule: tableRowReadsAsRule,
+        ruleInRow: ruleInTableRow,
         keep,
         sentences,
       });
