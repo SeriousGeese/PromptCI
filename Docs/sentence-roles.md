@@ -68,7 +68,13 @@ sentence counted.
   rule.
 - "Never" followed by a third-person verb ("never aborts") describes; "Never push" is a rule.
 - A directive after a dash, semicolon or colon counts ("Size labels are automatic — don't set
-  them").
+  them"). When no later clause opens with its rule, one that opens with a condition or a scope is
+  read too: "`out/` vs `reports/`: when adding a report, put it under `reports/`", "The two
+  folders look alike; for a new report, use `reports/`". The words before it are a label that is
+  more than one plain name, or a clause that describes. Such a clause is read more strictly than
+  one that opens the sentence: "where to" and "when to" open no condition, the condition ends at
+  a semicolon, and "never" counts only before a known verb ("it reads the gauges, never the
+  boards" describes).
 - A leading "Label:" is read past; a sample label ("Bad:", "Example:", "Before:") makes the
   sentence an example.
 

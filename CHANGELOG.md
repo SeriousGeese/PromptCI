@@ -14,6 +14,21 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **A rule that opens with a condition or a scope is read behind a label of more than one name.**
+  "`out/` vs `reports/`: When adding a report, put it under `reports/`." was read as a
+  description: a label was one plain name or one code span, and a rule behind anything else had to
+  open its clause. The same went for a rule behind a clause that describes ("The two folders look
+  alike; if you add a report, commit it."). Both are now read as rules, by every check that reads
+  rules and by `promptci diff`. Found by an exploratory benchmark.
+  - `context optimize --keep sentences` writes the bold label of a paragraph in front of the rule
+    it keeps. Behind such a label the rule was not read, so `--write` refused with "This change
+    would lose 1 directive" for a rule that was still there, word for word.
+  - A sentence is read this way only when none of its later clauses opens with a rule, so a
+    sentence that was read as a rule keeps its reading. Such a later clause is read more strictly
+    than one that opens the sentence; [Docs/sentence-roles.md](Docs/sentence-roles.md) says how.
+  - A full-width colon ("：") followed by a space is read like a colon, after a condition and
+    before a later clause.
+
 - **`context optimize` brings `AGENTS.md` under Codex's size limit when it can, and names the rules
   Codex does not read when it cannot.** Codex stops reading its `AGENTS.md` files at
   `project_doc_max_bytes`, 32 KiB by default. Since the rules of a section stay in place when it

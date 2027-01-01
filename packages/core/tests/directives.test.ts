@@ -533,3 +533,41 @@ describe('examples/fixture-directive-pipe-rows', () => {
     ]);
   });
 });
+
+// Found by an exploratory benchmark. The rule of a paragraph opens with a condition or a scope and
+// stands behind a label that is more than one plain name, or behind a clause that describes.
+describe('examples/fixture-directive-labelled-rule', () => {
+  const read = (name: string): string[] =>
+    extractDirectives('AGENTS.md', fs.readFileSync(path.join(EXAMPLES, name, 'AGENTS.md'), 'utf8')).map((d) => `${d.line} ${d.kind}: ${d.text}`);
+
+  it('reads the rule behind each label and behind each first clause', () => {
+    expect(read('fixture-directive-labelled-rule')).toEqual([
+      '17 must: When adding a new write-up, put it under `reports/` and commit it.',
+      '20 must: If a reading in it looks wrong, delete the file of that gauge.',
+      '24 must: For a correction, write a new file that names the one it corrects.',
+      '28 must: In both files, keep the entries in the order of the quay numbers.',
+      '46 must: `north/` vs `south/`: When adding a gauge, put its file under the mole it stands on.',
+      '48 must: The two moles are alike — when a gauge stands on neither, ask the harbour office.',
+      '50 must: Readings older than thirty days are of no use to the job; if a script needs one, read it from the archive.',
+    ]);
+  });
+
+  it('reads the same rule with the label of its paragraph in front of it', () => {
+    const labelled = [
+      '**`out/` vs `reports/`:** When adding a new write-up, put it under `reports/` and commit it.',
+      '',
+      '**The `cache/` folder:** If a reading in it looks wrong, delete the file of that gauge.',
+      '',
+      '**Forecasts that a harbour master has signed, and that a quay has acted on:** For a correction, write a new',
+      'file that names the one it corrects.',
+      '',
+      '- **`gauges.toml` and `quays.toml`:** In both files, keep the entries in the order of the quay numbers.',
+      '',
+    ].join('\n');
+    expect(extractDirectives('AGENTS.md', labelled).map((d) => `${d.line} ${d.kind}`)).toEqual(['1 must', '3 must', '5 must', '8 must']);
+  });
+
+  it('fixture-directive-labelled-rule-clean: reads no rule where the words after the condition describe', () => {
+    expect(read('fixture-directive-labelled-rule-clean')).toEqual(['53 must_not: Never edit a file in `signed/` after it was signed.']);
+  });
+});
