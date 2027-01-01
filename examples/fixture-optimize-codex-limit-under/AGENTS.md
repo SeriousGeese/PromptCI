@@ -468,19 +468,19 @@ report carries a sequence number, which the customs relay reads once per batch. 
 the intake queue to a scheduled job in 2022 after the first external audit. The berth planner was
 given a second index once the weekend backlog passed forty thousand rows. The audit stream was
 rebuilt because two depots shared one counter by accident. Each release note carries the name of the
-clerk, which the manifest parser reads only on a retry. Never round a settlement amount before the
-last step. For the northern depots, the manifest parser writes every incoming record in batches of
-two hundred. The platform group moved the tide table to its own schema in 2020 so that a slow
-partner feed no longer blocks the rest. At the end of each shift, the roster sync archives every
+clerk, which the manifest parser reads only on a retry. For the northern depots, the manifest parser
+writes every incoming record in batches of two hundred. The platform group moved the tide table to
+its own schema in 2020 so that a slow partner feed no longer blocks the rest. Never round a
+settlement amount before the last step. At the end of each shift, the roster sync archives every
 incoming record before the morning summary is printed. In the staging environment, the tariff cache
 numbers the late arrivals before the morning summary is printed. The tariff cache started to keep a
 local copy because two depots shared one counter by accident. The crane scheduler gained a retry
 buffer when the second quay opened. The roster sync was rebuilt once the weekend backlog passed
-forty thousand rows.
-
-Each release note carries a depot code, which the customs relay reads once per batch. The quay team
-moved the seal registry to the edge service in 2023 because two depots shared one counter by
-accident.
+forty thousand rows. Each release note carries a depot code, which the customs relay reads once per
+batch. The quay team moved the seal registry to the edge service in 2023 because two depots shared
+one counter by accident. The seal registry started to keep a local copy after a storm week filled
+the holding area. The tide table lost its old polling loop after the harbour office began to send
+partial files.
 
 ## Review
 

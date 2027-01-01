@@ -4,8 +4,9 @@
  * Codex reads only the first 32 KiB of its AGENTS.md chain (`project_doc_max_bytes`). Since the
  * rules of a section stay in place when it moves (#622), a file made of many small sections, or of
  * rules, can still be over that limit after the usual moves. Then more text that is not a rule
- * moves, the section with the most of it first, until the chain fits. A rule never moves. When
- * the chain still does not fit, the result names each directive Codex does not read.
+ * moves, the section whose move saves the most bytes first, until the chain fits. A rule never
+ * moves. When the chain still does not fit, the result names each directive Codex does not read
+ * whole: those past the limit, and the one the limit cuts through.
  */
 import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
@@ -67,6 +68,23 @@ function sectionBytes(content: string): Map<string, number> {
   return out;
 }
 
+/**
+ * The directives of a file of one-line rules that Codex does not read whole when the file is its
+ * whole chain: those whose line ends past the limit. A pointer this tool wrote is left out.
+ */
+function notReadWhole(content: string): Array<{ line: number; kind: string; text: string; start: number }> {
+  const lines = content.split('\n');
+  const starts: number[] = [];
+  let at = 0;
+  for (const line of lines) {
+    starts.push(at);
+    at += bytes(line) + 1;
+  }
+  return extractDirectives('AGENTS.md', content)
+    .filter((d) => !isPointerLine(lines[d.line - 1]!) && starts[d.line - 1]! + bytes(lines[d.line - 1]!) > LIMIT)
+    .map((d) => ({ line: d.line, kind: d.kind, text: d.text, start: starts[d.line - 1]! }));
+}
+
 /** Sentences that are no rule, each different, `count` of them. */
 function prose(count: number, tag: string): string {
   return Array.from({ length: count }, (_, i) => `The ${tag} queue number ${i + 1} was rebuilt after the second quay opened.`).join(' ');
@@ -119,33 +137,35 @@ describe('context optimize: a file over Codex\'s byte limit is brought under it 
     expect(await checkDirectivesKept({ repoPath: repoRoot }, result.changes)).toEqual({ lost: [], moved: [], incomplete: [] });
   });
 
-  it('fixture-optimize-codex-limit: takes the sections with the most text to move first, and no more than needed', async () => {
-    const { files, original, rewritten, result } = await optimizeRepo(FIXTURE);
+  it('fixture-optimize-codex-limit: takes the sections whose move saves the most bytes first, and no more than needed', async () => {
+    const { agents, files, original, rewritten, result } = await optimizeRepo(FIXTURE);
 
-    // What each section would move, from a run that looks at every section.
+    // What the move of each section saves, from a run that moves every section that has text to move.
     const all = await optimizeContext(files, { repoRoot: FIXTURE, characterLimit: 0, minMovedCharacters: 0 });
+    const before = sectionBytes(original);
+    const afterAll = sectionBytes(all.changes.find((c) => c.filePath === agents)!.newContent);
     const order = all.sections
-      .filter((s) => s.movedCharacters > 0)
-      .sort((a, b) => b.movedCharacters - a.movedCharacters || a.startLine - b.startLine)
-      .map((s) => s.heading);
+      .filter((s) => s.outcome !== 'kept')
+      .map((s) => ({ heading: s.heading, startLine: s.startLine, saved: before.get(s.heading)! - afterAll.get(s.heading)! }))
+      .sort((a, b) => b.saved - a.saved || a.startLine - b.startLine);
     const moved = result.sections.map((s) => s.heading);
-    expect([...moved].sort()).toEqual(order.slice(0, moved.length).sort());
+    expect(moved.length).toBe(6);
+    expect([...moved].sort()).toEqual(order.slice(0, moved.length).map((s) => s.heading).sort());
     // Reported in file order, like every other section.
     expect(result.sections.map((s) => s.startLine)).toEqual([...result.sections.map((s) => s.startLine)].sort((a, b) => a - b));
 
     // Without the last of them the file would still be over the limit.
-    const before = sectionBytes(original);
     const after = sectionBytes(rewritten);
     const smallest = order[moved.length - 1]!;
-    const saved = before.get(smallest)! - after.get(smallest)!;
-    expect(saved).toBeGreaterThan(0);
-    expect(bytes(rewritten) + saved).toBeGreaterThan(LIMIT);
+    expect(before.get(smallest.heading)! - after.get(smallest.heading)!).toBe(smallest.saved);
+    expect(smallest.saved).toBeGreaterThan(0);
+    expect(bytes(rewritten) + smallest.saved).toBeGreaterThan(LIMIT);
   });
 
   it('fixture-optimize-codex-limit: whole blocks keep a paragraph that holds a rule, so its section is not worth moving', async () => {
     const { rewritten, result } = await optimizeRepo(FIXTURE, 'blocks');
     expect(result.sections.map((s) => s.heading)).not.toContain('Settlement rounding');
-    expect(rewritten).toContain('the edge service in 2024 when the old database host was retired. Never round a settlement amount\nbefore the last step. The night batch was rewritten');
+    expect(rewritten).toContain('polling loop after the harbour office began to send partial files. Never round a settlement amount\nbefore the last step. Each weight slip carries two timestamps');
   });
 
   it('fixture-optimize-codex-limit: with --keep sentences only the rule of that paragraph stays', async () => {
@@ -155,7 +175,8 @@ describe('context optimize: a file over Codex\'s byte limit is brought under it 
     expect(rounding).toMatchObject({ trigger: 'limit', outcome: 'split', keptDirectives: 1, movedDirectives: 0 });
     // The rule is the author's text as it stood, its line break included.
     expect(rewritten).toContain('\n## Settlement rounding\n\nNever round a settlement amount\nbefore the last step.\n\nBackground for "Settlement rounding": ');
-    expect(rewritten).not.toContain('The night batch was rewritten around events because two depots shared one');
+    expect(original).toContain('Each weight slip carries two timestamps, which the roster sync reads before');
+    expect(rewritten).not.toContain('Each weight slip carries two timestamps, which the roster sync reads before');
     expect(directivesOf(rewritten)).toEqual(directivesOf(original));
     expect(await checkDirectivesKept({ repoPath: repoRoot }, result.changes)).toEqual({ lost: [], moved: [], incomplete: [] });
     // So another set of sections moves than with whole blocks.
@@ -214,14 +235,16 @@ describe('context optimize: a file that is still over Codex\'s limit names the d
     const { agents, original, rewritten, result } = await optimizeRepo(FIXTURE);
     const past = result.codexLimits[0]!.directivesPastLimit;
 
-    // The same line the load model gives for where Codex stops reading.
-    const cut = codexCutOff([{ content: rewritten } as InstructionFile])!;
-    const lines = rewritten.split('\n');
-    const expected = extractDirectives('AGENTS.md', rewritten).filter((d) => d.line > cut.line && !isPointerLine(lines[d.line - 1]!));
-    expect(expected.length).toBeGreaterThan(5);
+    // Every rule of the file that Codex does not read to its end: the limit cuts through the first.
+    const expected = notReadWhole(rewritten);
+    expect(expected.length).toBe(11);
     expect(past.map((d) => ({ lineAfter: d.lineAfter, kind: d.kind, text: d.text }))).toEqual(
       expected.map((d) => ({ lineAfter: d.line, kind: d.kind, text: d.text })),
     );
+    // Each rule is a list item: its text starts two bytes into its line.
+    expect(expected[0]!.start + 2).toBeLessThan(LIMIT);
+    expect(past[0]!.cut).toEqual({ bytesRead: LIMIT - (expected[0]!.start + 2), bytes: bytes(expected[0]!.text) });
+    expect(past.slice(1).some((d) => d.cut)).toBe(false);
 
     const before = original.split('\n');
     const after = rewritten.split('\n');
@@ -231,8 +254,8 @@ describe('context optimize: a file that is still over Codex\'s limit names the d
       expect(after[directive.lineAfter - 1]).toBe(`- ${directive.text}`);
       expect(directive.lineAfter).toBeLessThan(directive.line!);
     }
-    // The first is the first rule after the line the limit falls on, and the last is the file's last rule.
-    expect(past[0]!.lineAfter).toBeLessThanOrEqual(cut.line + 4);
+    // The first is the rule on the line the limit falls on, and the last is the file's last rule.
+    expect(past[0]!.lineAfter).toBe(codexCutOff([{ content: rewritten } as InstructionFile])!.line);
     expect(past[past.length - 1]!.text).toBe('Never share a hoists sequence counter between two depots, even in a test.');
   });
 
@@ -288,7 +311,8 @@ describe('context optimize: a file that is still over Codex\'s limit names the d
       const readBefore = extractDirectives('AGENTS.md', original).filter((d) => d.line <= cutBefore.line).length;
       const readAfter = directivesOf(rewritten.split('\n').slice(0, cutAfter.line).join('\n')).length;
       expect(readAfter).toBeGreaterThan(readBefore + 10);
-      expect(limit.directivesPastLimit.length).toBe(720 - readAfter);
+      expect(limit.directivesPastLimit.length).toBe(notReadWhole(rewritten).length);
+      expect([720 - readAfter, 720 - readAfter + 1]).toContain(limit.directivesPastLimit.length);
     });
   });
 
@@ -321,9 +345,11 @@ describe('context optimize: a file that is still over Codex\'s limit names the d
       expect(result.codexLimits.length).toBe(1);
       const limit = result.codexLimits[0]!;
       expect(limit).toMatchObject({ bytesBefore: bytes(original), bytesAfter: bytes(original), sectionsMoved: 0 });
-      const cut = codexCutOff([{ content: original } as InstructionFile])!;
-      expect(limit.directivesPastLimit.length).toBe(700 - (cut.line - 4));
-      expect(limit.directivesPastLimit[0]).toMatchObject({ line: cut.line + 1, lineAfter: cut.line + 1, kind: 'must_not' });
+      const expected = notReadWhole(original);
+      expect(limit.directivesPastLimit.length).toBe(expected.length);
+      expect(expected.length).toBeGreaterThan(100);
+      expect(limit.directivesPastLimit[0]).toMatchObject({ line: expected[0]!.line, lineAfter: expected[0]!.line, kind: 'must_not' });
+      expect(limit.directivesPastLimit.at(-1)).toMatchObject({ line: 704, text: 'Never close batch 700 before its audit line is written.' });
     });
   });
 });
@@ -377,6 +403,297 @@ describe.skipIf(!canSymlink)('context optimize: Codex\'s limit where AGENTS.md i
 
       // Without the link names the load model has no Codex file here, and nothing changes.
       expect(await optimizeContext(await scanFiles({ repoPath: root }), { repoRoot: root })).toEqual({ changes: [], sections: [], sizes: [], codexLimits: [] });
+    });
+  });
+});
+
+describe('context optimize: a directive the limit cuts through is named, and marked as cut', () => {
+  const rule = (i: number): string => `- Never close batch ${i} before its audit line is written.`;
+  const rulesFile = (pad: number, count = 700): string =>
+    `# Rules${'x'.repeat(pad)}\n\n## Batches\n\n${Array.from({ length: count }, (_, i) => rule(i + 1)).join('\n')}\n`;
+  /** The line the limit falls on, with the bytes where the text of its rule starts and ends. */
+  const atLimit = (content: string): { line: number; textStart: number; textEnd: number } => {
+    let at = 0;
+    for (const [i, line] of content.split('\n').entries()) {
+      const end = at + bytes(line);
+      if (LIMIT <= end) return { line: i + 1, textStart: at + 2, textEnd: end };
+      at = end + 1;
+    }
+    throw new Error('the content is under the limit');
+  };
+  /** A file of rules where the limit falls `into` bytes into the text of a rule. */
+  const fileWithLimitAt = (into: (textBytes: number) => number): string => {
+    for (let pad = 0; pad < 200; pad++) {
+      const content = rulesFile(pad);
+      const { textStart, textEnd } = atLimit(content);
+      if (LIMIT - textStart === into(textEnd - textStart)) return content;
+    }
+    throw new Error('no padding puts the limit there');
+  };
+
+  it('names the rule Codex reads only the start of, with how much of it Codex reads', async () => {
+    const content = fileWithLimitAt(() => 34);
+    const { line } = atLimit(content);
+    const text = rule(line - 4).slice(2);
+    await withRepo({ 'AGENTS.md': content }, async (root) => {
+      const { agents, result } = await optimizeRepo(root);
+      expect(result.changes).toEqual([]);
+      const past = result.codexLimits[0]!.directivesPastLimit;
+      // Codex reads "- " and 34 bytes of the rule on that line: not the rule.
+      expect(past[0]).toEqual({ filePath: agents, line, lineAfter: line, kind: 'must_not', text, cut: { bytesRead: 34, bytes: bytes(text) } });
+      expect(past[1]).toEqual({ filePath: agents, line: line + 1, lineAfter: line + 1, kind: 'must_not', text: rule(line - 3).slice(2) });
+      expect(past.filter((d) => d.cut).length).toBe(1);
+      expect(past.length).toBe(704 - line + 1);
+    });
+  });
+
+  it('does not name a rule that ends where the limit falls: Codex reads all of it', async () => {
+    const content = fileWithLimitAt((textBytes) => textBytes);
+    const { line } = atLimit(content);
+    await withRepo({ 'AGENTS.md': content }, async (root) => {
+      const { result } = await optimizeRepo(root);
+      const past = result.codexLimits[0]!.directivesPastLimit;
+      expect(past[0]).toMatchObject({ line: line + 1, text: rule(line - 3).slice(2) });
+      expect(past.some((d) => d.cut)).toBe(false);
+      expect(past.length).toBe(704 - line);
+    });
+  });
+
+  it('names a rule that starts where the limit falls as past it, not as cut', async () => {
+    const content = fileWithLimitAt(() => 0);
+    const { line } = atLimit(content);
+    await withRepo({ 'AGENTS.md': content }, async (root) => {
+      const { result } = await optimizeRepo(root);
+      const past = result.codexLimits[0]!.directivesPastLimit;
+      expect(past[0]).toMatchObject({ line, text: rule(line - 4).slice(2) });
+      expect(past.some((d) => d.cut)).toBe(false);
+      expect(past.length).toBe(704 - line + 1);
+    });
+  });
+
+  it('names a rule that starts on an earlier line than the one the limit falls on', async () => {
+    const first = 'You must never close the ledger batch';
+    const second = 'before its audit line is written and signed.';
+    let content = '';
+    let start = 0;
+    const count = 560;
+    for (let pad = 0; pad < 2000 && content === ''; pad++) {
+      const head = `# Rules${'x'.repeat(pad)}\n\n## Batches\n\n${Array.from({ length: count }, (_, i) => rule(i + 1)).join('\n')}\n\n`;
+      // The limit falls in the second line of the sentence.
+      const secondStart = bytes(head) + bytes(first) + 1;
+      if (secondStart + 5 <= LIMIT && LIMIT < secondStart + bytes(second)) {
+        start = bytes(head);
+        content = `${head}${first}\n${second}\n\n${Array.from({ length: 40 }, (_, i) => rule(count + i + 1)).join('\n')}\n`;
+      }
+    }
+    expect(content).not.toBe('');
+    const line = content.split('\n').indexOf(first) + 1;
+    await withRepo({ 'AGENTS.md': content }, async (root) => {
+      const { result } = await optimizeRepo(root);
+      const past = result.codexLimits[0]!.directivesPastLimit;
+      expect(past[0]).toMatchObject({
+        line,
+        lineAfter: line,
+        text: `${first} ${second}`,
+        cut: { bytesRead: LIMIT - start, bytes: bytes(first) + 1 + bytes(second) },
+      });
+      expect(past.length).toBe(41);
+    });
+  });
+
+  it('marks the cut in a subfolder\'s file by the room the root file leaves', async () => {
+    const root = `# Root\n\n## Root rules\n\n${Array.from({ length: 300 }, (_, i) => rule(i + 1)).join('\n')}\n`;
+    const room = LIMIT - bytes(root);
+    let api = '';
+    for (let pad = 0; pad < 200 && api === ''; pad++) {
+      const candidate = `# Api${'x'.repeat(pad)}\n\n## Api rules\n\n${Array.from({ length: 400 }, (_, i) => rule(i + 1)).join('\n')}\n`;
+      let at = 0;
+      for (const text of candidate.split('\n')) {
+        if (at + 2 + 20 === room && text.startsWith('- ')) api = candidate;
+        at += bytes(text) + 1;
+      }
+    }
+    expect(api).not.toBe('');
+    await withRepo({ 'AGENTS.md': root, 'packages/api/AGENTS.md': api }, async (repo) => {
+      const result = await optimizeContext(await scanFiles({ repoPath: repo }), { repoRoot: repo });
+      expect(result.codexLimits.map((l) => l.cwd)).toEqual(['packages/api']);
+      const past = result.codexLimits[0]!.directivesPastLimit;
+      expect(past[0]!.filePath).toBe(path.join(repo, 'packages', 'api', 'AGENTS.md'));
+      expect(past[0]!.cut).toEqual({ bytesRead: 20, bytes: bytes(past[0]!.text) });
+      expect(past.slice(1).some((d) => d.cut)).toBe(false);
+    });
+  });
+});
+
+describe('context optimize: which Codex session a section moves for', () => {
+  const part = (name: string, count: number): string =>
+    `# ${name}\n\n${Array.from({ length: count }, (_, i) => `## ${name} ${i + 1}\n\nAlways log ${name} ${i + 1}.\n\n${prose(12, `${name} ${i + 1}`)}\n`).join('\n')}`;
+
+  it('says so on each section: the root file changes for a subfolder\'s session though it fits on its own', async () => {
+    const rules = `# api\n\n## api rules\n\n${Array.from({ length: 160 }, (_, i) => `- Never close api batch ${i + 1} before its audit line is written.`).join('\n')}\n`;
+    await withRepo({ 'AGENTS.md': part('root', 30), 'packages/api/AGENTS.md': rules }, async (root) => {
+      const rootFile = path.join(root, 'AGENTS.md');
+      expect(bytes(fs.readFileSync(rootFile, 'utf-8'))).toBeLessThan(LIMIT);
+      const result = await optimizeContext(await scanFiles({ repoPath: root }), { repoRoot: root });
+      // No chain of the root session is over the limit: the root file changes for packages/api alone.
+      expect(result.codexLimits.map((l) => l.cwd)).toEqual(['packages/api']);
+      const moved = result.sections.filter((s) => s.trigger === 'limit');
+      expect(moved.length).toBe(result.codexLimits[0]!.sectionsMoved);
+      expect(moved.length).toBeGreaterThan(0);
+      for (const section of moved) expect(section).toMatchObject({ filePath: rootFile, limitCwd: 'packages/api' });
+      // A section that did not move for the limit has no such field.
+      for (const section of result.sections.filter((s) => s.trigger !== 'limit')) expect('limitCwd' in section).toBe(false);
+    });
+  });
+
+  it('names the root session for a section that moves for the root file\'s own limit', async () => {
+    const { result } = await optimizeRepo(path.join(EXAMPLES, 'fixture-optimize-codex-limit'));
+    expect(result.sections.length).toBeGreaterThan(0);
+    for (const section of result.sections) expect(section).toMatchObject({ trigger: 'limit', limitCwd: '' });
+  });
+
+  it('names each session when the root and a subfolder are both over the limit', async () => {
+    await withRepo({ 'AGENTS.md': part('root', 40), 'packages/api/AGENTS.md': part('api', 30) }, async (root) => {
+      const rootFile = path.join(root, 'AGENTS.md');
+      const apiFile = path.join(root, 'packages', 'api', 'AGENTS.md');
+      const result = await optimizeContext(await scanFiles({ repoPath: root }), { repoRoot: root });
+      expect(result.codexLimits.map((l) => l.cwd)).toEqual(['', 'packages/api']);
+      for (const limit of result.codexLimits) {
+        expect(result.sections.filter((s) => s.limitCwd === limit.cwd).length).toBe(limit.sectionsMoved);
+      }
+      expect(new Set(result.sections.filter((s) => s.limitCwd === '').map((s) => s.filePath))).toEqual(new Set([rootFile]));
+      expect(result.sections.some((s) => s.limitCwd === 'packages/api' && s.filePath === apiFile)).toBe(true);
+    });
+  });
+});
+
+describe.skipIf(!canSymlink)('context optimize: a subfolder whose AGENTS.md is a link to the root file', () => {
+  const small = (i: number): string => `## Depot ${String(i).padStart(2, '0')}\n\nAlways log depot ${String(i).padStart(2, '0')}.\n\n${prose(6, `depot ${String(i).padStart(2, '0')}`)}\n`;
+
+  it('counts a move twice, since Codex reads the file twice, and stops at the first section that fits', async () => {
+    const content = `# Service\n\n${Array.from({ length: 40 }, (_, i) => small(i + 1)).join('\n')}`;
+    expect(bytes(content)).toBeLessThan(LIMIT);
+    expect(2 * bytes(content)).toBeGreaterThan(LIMIT);
+    await withRepo({ 'AGENTS.md': content }, async (root) => {
+      fs.mkdirSync(path.join(root, 'sub'));
+      expect(trySymlink(path.join('..', 'AGENTS.md'), path.join(root, 'sub', 'AGENTS.md'))).toBe(true);
+      const agents = path.join(root, 'AGENTS.md');
+      const { files, aliases } = await scanFilesWithAliases({ repoPath: root });
+      const result = await optimizeContext(files, { repoRoot: root, aliases });
+
+      expect(result.codexLimits.length).toBe(1);
+      const limit = result.codexLimits[0]!;
+      expect(limit).toMatchObject({ cwd: 'sub', files: [agents, agents], bytesOnDisk: 2 * bytes(content), bytesBefore: 2 * bytes(content) });
+      const rewritten = result.changes.find((c) => c.filePath === agents)!.newContent;
+      expect(limit.bytesAfter).toBe(2 * bytes(rewritten));
+      expect(limit.bytesAfter).toBeLessThanOrEqual(LIMIT);
+      // Every section saves the same, and each move counts twice. One move fewer would not fit.
+      const moved = result.sections.filter((s) => s.trigger === 'limit');
+      expect(moved.length).toBe(limit.sectionsMoved);
+      const perMove = (limit.bytesBefore - limit.bytesAfter) / moved.length;
+      expect(limit.bytesAfter + perMove).toBeGreaterThan(LIMIT);
+      // Each section is reported, and its document written, once.
+      expect(new Set(moved.map((s) => s.heading)).size).toBe(moved.length);
+      expect(new Set(result.changes.map((c) => c.filePath)).size).toBe(result.changes.length);
+      expect(limit.directivesPastLimit).toEqual([]);
+      expect(await checkDirectivesKept({ repoPath: root }, result.changes)).toEqual({ lost: [], moved: [], incomplete: [] });
+    });
+  });
+
+  it('names no directive that Codex read in the first copy', async () => {
+    // Rules alone, 20 KB: Codex reads the file whole, then the start of it again.
+    const content = `# Rules\n\n## Batches\n\n${Array.from({ length: 350 }, (_, i) => `- Never close batch ${i + 1} before its audit line is written.`).join('\n')}\n`;
+    expect(bytes(content)).toBeLessThan(LIMIT);
+    expect(2 * bytes(content)).toBeGreaterThan(LIMIT);
+    await withRepo({ 'AGENTS.md': content }, async (root) => {
+      fs.mkdirSync(path.join(root, 'sub'));
+      expect(trySymlink(path.join('..', 'AGENTS.md'), path.join(root, 'sub', 'AGENTS.md'))).toBe(true);
+      const { files, aliases } = await scanFilesWithAliases({ repoPath: root });
+      const result = await optimizeContext(files, { repoRoot: root, aliases });
+      expect(result.changes).toEqual([]);
+      expect(result.codexLimits.map((l) => ({ cwd: l.cwd, bytesAfter: l.bytesAfter, past: l.directivesPastLimit }))).toEqual([
+        { cwd: 'sub', bytesAfter: 2 * bytes(content), past: [] },
+      ]);
+    });
+  });
+});
+
+describe('context optimize: a file with more than one kind of line ending', () => {
+  const small = (i: number): string => `## Depot ${i}\n\nAlways log depot ${i}.\n\n${prose(9, `depot ${i}`)}\n`;
+
+  it('counts the bytes on disk, and keeps the ending of each line it does not rewrite', async () => {
+    // One CRLF line, in a section of rules that does not move.
+    const content = `# Service\n\n## House rules\n\n- Never skip the audit.\r\n- Always log the depot.\n\n${Array.from({ length: 60 }, (_, i) => small(i + 1)).join('\n')}`;
+    await withRepo({ 'AGENTS.md': content }, async (root) => {
+      const { original, rewritten, result } = await optimizeRepo(root);
+      expect(original).toBe(content);
+      expect(bytes(original)).toBeGreaterThan(LIMIT);
+      const limit = result.codexLimits[0]!;
+      expect(limit.bytesOnDisk).toBe(bytes(original));
+      expect(limit.bytesBefore).toBe(bytes(original));
+      expect(limit.bytesAfter).toBe(bytes(rewritten));
+      expect(limit.bytesAfter).toBeLessThanOrEqual(LIMIT);
+      // The one CRLF line is still the only one.
+      expect(rewritten.split('\r\n').length).toBe(2);
+      expect(rewritten).toContain('- Never skip the audit.\r\n- Always log the depot.\n');
+      // The new documents take the ending most lines of the file have.
+      for (const change of result.changes) expect(change.filePath === path.join(root, 'AGENTS.md') || !change.newContent.includes('\r')).toBe(true);
+      expect(directivesOf(rewritten)).toEqual(directivesOf(original));
+    });
+  });
+
+  it('writes a rewritten section with the ending most lines of the file have', async () => {
+    const crlf = (i: number): string => small(i).replace(/\n/g, '\r\n');
+    // CRLF throughout, but for one LF line in a section of rules that does not move.
+    const content = `# Service\r\n\r\n## House rules\r\n\r\n- Never skip the audit.\n- Always log the depot.\r\n\r\n${Array.from({ length: 60 }, (_, i) => crlf(i + 1)).join('\r\n')}`;
+    await withRepo({ 'AGENTS.md': content }, async (root) => {
+      const { original, rewritten, result } = await optimizeRepo(root);
+      const limit = result.codexLimits[0]!;
+      expect(limit.bytesBefore).toBe(bytes(original));
+      expect(limit.bytesAfter).toBe(bytes(rewritten));
+      expect(limit.bytesAfter).toBeLessThanOrEqual(LIMIT);
+      expect(rewritten).toContain('- Never skip the audit.\n- Always log the depot.\r\n');
+      // Every other line ends in CRLF, the pointers included.
+      expect(rewritten.replace('- Never skip the audit.\n', '').split('\r\n').join('').includes('\n')).toBe(false);
+    });
+  });
+
+  it('does not change a file for its line endings alone', async () => {
+    const content = `# Service\n\n## House rules\n\n- Never skip the audit.\r\n- Always log the depot.\n`;
+    await withRepo({ 'AGENTS.md': content }, async (root) => {
+      const { result } = await optimizeRepo(root);
+      expect(result).toEqual({ changes: [], sections: [], sizes: [], codexLimits: [] });
+    });
+  });
+
+  it('keeps the other lines\' endings when a large section moves, with no limit in play', async () => {
+    const content = `# Guide\n\n## House rules\n\n- Never skip the audit.\r\n- Always log the depot.\n\n## History\n\n${prose(40, 'history')}\n`;
+    await withRepo({ 'CLAUDE.md': content }, async (root) => {
+      const result = await optimizeContext(await scanFiles({ repoPath: root }), { repoRoot: root });
+      const rewritten = result.changes.find((c) => c.filePath === path.join(root, 'CLAUDE.md'))!.newContent;
+      expect(rewritten.split('\r\n').length).toBe(2);
+      expect(rewritten).toContain('- Never skip the audit.\r\n- Always log the depot.\n');
+    });
+  });
+});
+
+describe('context optimize: the Codex limit pass ranks sections by the bytes a move saves', () => {
+  it('moves the section that saves more bytes, though another has more characters', async () => {
+    // "Wide" has fewer characters to move than "Long" and more bytes: each of its letters is two bytes.
+    const wide = `## Wide\n\nAlways log the wide depot.\n\n${'ü'.repeat(500)}\n`;
+    const long = `## Long\n\nAlways log the long depot.\n\n${'u'.repeat(700)}\n`;
+    const head = `# Service\n\n${long}\n${wide}\n## Batches\n\n`;
+    const rules: string[] = [];
+    // Just over the limit: either section alone brings the file under it.
+    for (let i = 1; bytes(head) + bytes(rules.join('\n')) + 1 <= LIMIT + 200; i++) rules.push(`- Never close batch ${i} before its audit line is written.`);
+    const content = `${head}${rules.join('\n')}\n`;
+    await withRepo({ 'AGENTS.md': content }, async (root) => {
+      const { original, rewritten, result } = await optimizeRepo(root);
+      expect(bytes(original)).toBeGreaterThan(LIMIT);
+      expect(bytes(original)).toBeLessThan(LIMIT + 300);
+      expect(result.sections.filter((s) => s.trigger === 'limit').map((s) => s.heading)).toEqual(['Wide']);
+      expect(bytes(rewritten)).toBeLessThanOrEqual(LIMIT);
+      expect(result.sections.find((s) => s.heading === 'Wide')!.movedCharacters).toBeLessThan(700);
     });
   });
 });

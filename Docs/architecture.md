@@ -266,13 +266,22 @@ heading in its docs folder.
 `context-optimizer.ts` plans every file before it renders any. After the sections that are large
 or volatile, it takes each Codex `AGENTS.md` chain of the load model that is still over
 `CODEX_PROJECT_DOC_MAX_BYTES` and moves text out of the sections it had left alone, with the same
-split and the same pointer: the chain's last file first, and in a file the section with the most
-text to move first, until the chain fits. A section moves only when that makes the file smaller,
-and never when a table row that reads as a rule would move with it, so no directive moves. The
-pass first works out, without recording anything, whether the chain can fit at all. When it
-cannot, only sections that start before the limit move, and the result lists the directives past
-the line `codexCutOff` gives, which is the line the scan's finding and the directive inventory
-use. Chains of other agents are not looked at.
+split and the same pointer: the chain's last file first, and in a file the section whose move
+saves the most UTF-8 bytes first, until the chain fits. A section moves only when that makes the
+file smaller, and never when a table row that reads as a rule would move with it, so no directive
+moves. A file that is in a chain twice (a subfolder's `AGENTS.md` that is a link to the root file)
+counts twice, and so does what a move saves in it. The pass first works out, without recording
+anything, whether the chain can fit at all. When it cannot, only sections that start before the
+limit move, and the result lists the directives Codex does not read whole. That list goes by the
+byte: a directive that starts at or after the limit is past it, and one the limit falls inside is
+marked as cut. (`codexCutOff`, which the scan's finding and the directive inventory use, goes by
+the line the limit falls on.) Each section that moves for the limit records the session it moved
+for, since a file near the root can change for a subfolder's chain while its own chain fits.
+Chains of other agents are not looked at.
+
+Each line keeps its own line ending through a rewrite. The lines the command writes (a pointer,
+the lines left of a section that moves, a new document) take the ending most lines of the file
+have, so a file with both kinds is not rewritten into one.
 
 ## Directive inventory and diff
 

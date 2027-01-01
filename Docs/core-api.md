@@ -165,11 +165,11 @@ The finding type and the types its fields and the report use.
 | `optimizeContext` | value | Proposes moving the text around the directives of volatile or large sections out of instruction files (`promptci context optimize`). |
 | `OptimizeOptions` | type | Options for `optimizeContext`. |
 | `OptimizeResult` | type | Result of `optimizeContext`: the file changes, the sections it looked at, each rewritten file's size, and one `CodexLimitOutcome` for each `AGENTS.md` chain that was over Codex's byte limit. |
-| `OptimizedSection` | type | One section `optimizeContext` looked at: whether it moved, was split or was left in place, and where each line goes. |
+| `OptimizedSection` | type | One section `optimizeContext` looked at: whether it moved, was split or was left in place, where each line goes, and for a section that moved for Codex's byte limit the session it moved for (`limitCwd`). |
 | `OptimizedLine` | type | One line of an `OptimizedSection`: its text, whether it stays, moves or is kept in both files, and the directive that starts on it. |
 | `OptimizedFileSize` | type | The size of one rewritten instruction file before and after. |
-| `CodexLimitOutcome` | type | What `optimizeContext` did about one `AGENTS.md` chain that was still over Codex's byte limit after the usual moves: its size before and after, how many sections moved for it, and the directives still past the limit. |
-| `DirectivePastLimit` | type | One directive Codex does not read because it is past that limit: its file, its line on disk and after the changes, its kind and its text. |
+| `CodexLimitOutcome` | type | What `optimizeContext` did about one `AGENTS.md` chain that was still over Codex's byte limit after the usual moves: its size before and after, how many sections moved for it, and the directives Codex still does not read whole. A file Codex reads twice is in `files` twice, and its bytes count twice. |
+| `DirectivePastLimit` | type | One directive Codex does not read whole because of that limit: its file, its line on disk and after the changes, its kind and its text. `cut` is set on the one the limit cuts through, with how many of its bytes Codex reads. |
 | `KeepUnit` | type | What `optimizeContext` keeps around a directive: its whole paragraph or list item (`blocks`) or only its sentence (`sentences`). |
 | `TARGET_MODELS` | value | Every `TargetModel` name. |
 | `TargetModel` | type | A target model name for budget presets. |

@@ -345,9 +345,10 @@ moves more text:
 - **From which sections.** The ones it had left alone: sections under 2,000 characters, and large
   sections with under 500 characters to move. Each is split as any other section is. Its
   directives stay, the text around them moves, and a pointer of the same kind is left.
-- **In which order.** The section with the most text to move goes first, then the next, until the
-  files fit. Of two sections with as much to move, the earlier one goes first. The order depends
-  only on the files, so every run gives the same result.
+- **In which order.** The section whose move saves the most bytes goes first, then the next, until
+  the files fit. The saving is counted in UTF-8 bytes, as the limit is, with the pointer taken off.
+  Of two sections that save as much, the earlier one goes first. The order depends only on the
+  files, so every run gives the same result.
 - **No more than needed.** It stops at the first section that brings the files under the limit.
 - **`--keep` applies.** With `--keep sentences`, a paragraph that holds a directive gives up its
   other sentences, so other sections may move than with `--keep blocks`.
@@ -355,16 +356,26 @@ moves more text:
   `packages/api/AGENTS.md`, and the limit is on both together. Sections of the subfolder's file
   move first. The root file is read by every session, so it changes for a subfolder only when
   the subfolder's file has nothing left to move.
+- **The root file can change though it fits on its own.** When a subfolder's session is over the
+  limit and its own file has nothing left to move, sections of the root file move for that
+  session. Each such move brings more of the subfolder's rules under the limit. The root file
+  then gets shorter for every session that reads it. The preview names the session on each such
+  section ("for the byte limit of a Codex session in packages/api/") and says so on that
+  session's line.
 - **A linked `AGENTS.md`.** Where `AGENTS.md` is a symlink to another instruction file
   (`AGENTS.md -> CLAUDE.md`), Codex reads that file by the link, so the limit applies to it and
   its sections move. The link itself is never written to.
+- **A subfolder's `AGENTS.md` that is a link to the root file.** Codex reads the root file twice
+  in that folder, so its bytes count twice, and so does what a move saves. The preview names the
+  file once, as "read twice".
 
 What this step never does:
 
 - **It never moves a directive.** A section whose table has a row that reads as a rule is left
   alone here, because that row would move with its table.
-- **It does not touch files that fit.** When the files are at or under the limit, nothing moves
-  for it.
+- **It does nothing where every session fits.** When the `AGENTS.md` files of every Codex session
+  are at or under the limit, nothing moves for it. A file changes for the limit only when a
+  session that reads it is over the limit. That session can be one in a subfolder (see above).
 - **It does not look at another agent's files.** `CLAUDE.md`, Cursor rules and the rest have no
   such limit in PromptCI's load model. An `AGENTS.md` that another agent also reads gets shorter
   for that agent too.
@@ -379,7 +390,15 @@ Sections considered:
     ...
 
 Codex's byte limit (project_doc_max_bytes, 32768 bytes by default; Codex stops reading its AGENTS.md files there):
-- AGENTS.md: over the limit at 41006 bytes. 6 more sections move for it, the ones with the most text that is no directive first. That leaves 31814 bytes, under the limit.
+- AGENTS.md: over the limit at 41192 bytes. 6 more sections move for it, the ones whose move saves the most bytes first. That leaves 32000 bytes, under the limit.
+```
+
+For a session in a subfolder, the section and the line name it:
+
+```text
+- AGENTS.md "Release notes" (lines 40-52), for the byte limit of a Codex session in packages/api/: no directives found, all 9 lines move to Docs/release-notes.md.
+
+- AGENTS.md + packages/api/AGENTS.md (a Codex session in packages/api/): over the limit at 35120 bytes. 3 more sections move for it, the ones whose move saves the most bytes first. 3 of them are in AGENTS.md, which Codex sessions in other folders read too, so that file changes for those sessions as well. That leaves 32310 bytes, under the limit.
 ```
 
 When large or volatile sections move in the same run, the first figure is the size after those
@@ -388,11 +407,12 @@ moves, and the line says "after the other moves".
 **When the files cannot fit** (their rules alone are over the limit), Codex is cut off wherever
 the sections go. Then only sections that start in the part Codex reads move: each brings more of
 the rules after it under the limit. Text past the limit is left as it is, since moving it would
-change nothing for Codex. `context optimize` then names each directive still past the limit, with
-the line it is on now and the line it will be on after the changes:
+change nothing for Codex. `context optimize` then names each directive Codex does not read whole,
+with the line it is on now and the line it will be on after the changes:
 
 ```text
-With Codex's default limit of 32768 bytes (project_doc_max_bytes), AGENTS.md is still 33640 bytes after these changes, so Codex likely does not read these 10 directives:
+With Codex's default limit of 32768 bytes (project_doc_max_bytes), AGENTS.md is still 33640 bytes after these changes, so Codex likely does not read these 11 directives in full (the limit cuts through the first):
+  - AGENTS.md:547 (must_not, line 483 after these changes, cut off: Codex reads the first 36 of its 84 bytes): Do not read the hoists tables from the reporting service or from a scheduled export.
   - AGENTS.md:548 (must, line 484 after these changes): You must log the depot code and the batch number with every hoists error.
   ...
 Codex does not see what is past its limit. Move these higher in the file, shorten the file by hand, or raise project_doc_max_bytes in the Codex configuration.
@@ -402,8 +422,16 @@ Codex does not see what is past its limit. Move these higher in the file, shorte
   standard error; the exit code is 0.
 - The list is also printed when nothing can move at all, above "No cache optimization changes
   needed."
-- A directive is past the limit when it starts after the line the limit falls on, the same line
-  the scan's finding "AGENTS.md chain may exceed Codex's default size limit" gives.
+- The list goes by the byte, as Codex cuts. A directive that starts at or after the limit is past
+  it. One that starts before the limit and ends after it is "cut off": Codex reads its first
+  bytes, which is not the rule. It is the first of the list, and there is one at most. A
+  directive that ends at or before the limit is read whole and is not listed.
+- The scan goes by the line. Its finding "AGENTS.md chain may exceed Codex's default size limit"
+  names the line the limit falls on, and the directive inventory counts a directive that starts
+  on that line as loaded. So this list can name one directive more than the scan counts as not
+  loaded.
+- A directive of a file Codex reads twice is not listed for the second copy when Codex read it in
+  the first.
 - A pointer this command wrote is not listed: it is not one of your rules.
 - PromptCI cannot see your Codex configuration. If your team sets `project_doc_max_bytes` higher,
   the limit it works to is too low for you: read the preview, and do not pass `--write` if you do
@@ -469,7 +497,8 @@ Always-loaded size:
 - "Always-loaded size" is the instruction file before and after. It drops most for files whose
   bulk is explanation, and little for files that are mostly rules.
 - A section marked "for Codex's byte limit" is neither large nor volatile. It moves only because
-  the `AGENTS.md` files were still over [Codex's byte limit](#codexs-byte-limit).
+  the `AGENTS.md` files were still over [Codex's byte limit](#codexs-byte-limit). One marked "for
+  the byte limit of a Codex session in packages/api/" moves for the session in that folder.
 
 ## What `promptci fix` will apply
 

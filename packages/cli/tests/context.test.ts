@@ -351,11 +351,11 @@ describe('runContextOptimize', () => {
       expect(stdoutOutput).toContain('    stay 654 | Always validate a chutes record before it is queued.  [sequence]');
       expect(stdoutOutput).toContain(
         `${LIMIT_HEADER}\n` +
-          '- AGENTS.md: over the limit at 41006 bytes. ' +
-          '6 more sections move for it, the ones with the most text that is no directive first. ' +
-          'That leaves 31814 bytes, under the limit.\n',
+          '- AGENTS.md: over the limit at 41192 bytes. ' +
+          '6 more sections move for it, the ones whose move saves the most bytes first. ' +
+          'That leaves 32000 bytes, under the limit.\n',
       );
-      expect(stdoutOutput).toContain('Always-loaded size:\n- AGENTS.md: 41006 -> 31814 characters (-22%)');
+      expect(stdoutOutput).toContain('Always-loaded size:\n- AGENTS.md: 41192 -> 32000 characters (-22%)');
       expect(stdoutOutput).not.toContain('Codex likely does not read');
       expect(stdoutOutput).toContain('Preview only — no changes were made. Re-run with --write to apply them.');
     });
@@ -372,19 +372,20 @@ describe('runContextOptimize', () => {
           '- AGENTS.md: over the limit at 38067 bytes. ' +
           'The moves this command makes cannot bring it under the limit. ' +
           '5 sections that Codex reads move for it, which brings more of the rules after them under the limit. ' +
-          'That leaves 33640 bytes. Codex likely does not read 10 directives past the limit.\n',
+          'That leaves 33640 bytes. Codex likely does not read 10 directives past the limit, and the limit cuts through 1 more.\n',
       );
       const warning = stdoutOutput.slice(stdoutOutput.indexOf("With Codex's default limit"));
       expect(warning.split('\n').slice(0, 3)).toEqual([
-        "With Codex's default limit of 32768 bytes (project_doc_max_bytes), AGENTS.md is still 33640 bytes after these changes, so Codex likely does not read these 10 directives:",
+        "With Codex's default limit of 32768 bytes (project_doc_max_bytes), AGENTS.md is still 33640 bytes after these changes, so Codex likely does not read these 11 directives in full (the limit cuts through the first):",
+        // The limit falls inside this rule: Codex reads "Do not read the hoists tables from t", which is no rule.
+        '  - AGENTS.md:547 (must_not, line 483 after these changes, cut off: Codex reads the first 36 of its 84 bytes): Do not read the hoists tables from the reporting service or from a scheduled export.',
         '  - AGENTS.md:548 (must, line 484 after these changes): You must log the depot code and the batch number with every hoists error.',
-        '  - AGENTS.md:549 (must_not, line 485 after these changes): Never retry a failed hoists write more than three times within one minute.',
       ]);
       expect(warning).toContain(
         '  - AGENTS.md:557 (must_not, line 493 after these changes): Never share a hoists sequence counter between two depots, even in a test.\n' +
           'Codex does not see what is past its limit. Move these higher in the file, shorten the file by hand, or raise project_doc_max_bytes in the Codex configuration.\n',
       );
-      expect(warning.match(/^ {2}- AGENTS\.md:\d+ \(/gm)!.length).toBe(10);
+      expect(warning.match(/^ {2}- AGENTS\.md:\d+ \(/gm)!.length).toBe(11);
       // The diffs come first, and the warning is the last thing before the closing line.
       expect(stdoutOutput.indexOf('Proposed caching optimization changes')).toBeLessThan(stdoutOutput.indexOf("With Codex's default limit"));
       expect(warning).toContain('Preview only — no changes were made. Re-run with --write to apply them.');
@@ -403,13 +404,20 @@ describe('runContextOptimize', () => {
 
       expect(stdoutOutput).toContain('Optimization complete.');
       expect(errors[0]).toBe(
-        "Warning: With Codex's default limit of 32768 bytes (project_doc_max_bytes), AGENTS.md is still 33640 bytes after these changes, so Codex likely does not read these 10 directives:",
+        "Warning: With Codex's default limit of 32768 bytes (project_doc_max_bytes), AGENTS.md is still 33640 bytes after these changes, so Codex likely does not read these 11 directives in full (the limit cuts through the first):",
       );
       expect(errors[1]).toBe(
+        '  - AGENTS.md:547 (must_not, line 483 after these changes, cut off: Codex reads the first 36 of its 84 bytes): Do not read the hoists tables from the reporting service or from a scheduled export.',
+      );
+      expect(errors[2]).toBe(
         '  - AGENTS.md:548 (must, line 484 after these changes): You must log the depot code and the batch number with every hoists error.',
       );
       const written = (await fs.readFile(path.join(tmpDir, 'AGENTS.md'), 'utf-8')).split('\n');
       expect(Buffer.byteLength(written.join('\n'), 'utf8')).toBe(33640);
+      // The first 32,768 bytes of the written file end 36 bytes into the rule on line 483.
+      const read = Buffer.from(written.join('\n'), 'utf8').subarray(0, 32768).toString('utf8').split('\n');
+      expect(read.length).toBe(483);
+      expect(read[482]).toBe('- Do not read the hoists tables from t');
       expect(written[484 - 1]).toBe('- You must log the depot code and the batch number with every hoists error.');
       expect(source.split('\n')[548 - 1]).toBe(written[484 - 1]);
       expect(await fs.readFile(path.join(tmpDir, 'Docs', 'notes-on-tugs.md'), 'utf-8')).toMatch(/^# Notes on tugs\n\n/);
@@ -420,13 +428,16 @@ describe('runContextOptimize', () => {
       await runContextOptimize({ scanPath: tmpDir, write: true });
       expect(stdoutOutput).toContain(
         '- AGENTS.md: over the limit at 33640 bytes. The moves this command makes cannot bring it under the limit, ' +
-          'and nothing that Codex reads is left to move. Codex likely does not read 10 directives past the limit.\n',
+          'and nothing that Codex reads is left to move. Codex likely does not read 10 directives past the limit, and the limit cuts through 1 more.\n',
       );
       expect(stdoutOutput).toContain('No cache optimization changes needed.');
       expect(errors[0]).toBe(
-        "Warning: With Codex's default limit of 32768 bytes (project_doc_max_bytes), AGENTS.md is 33640 bytes, so Codex likely does not read these 10 directives:",
+        "Warning: With Codex's default limit of 32768 bytes (project_doc_max_bytes), AGENTS.md is 33640 bytes, so Codex likely does not read these 11 directives in full (the limit cuts through the first):",
       );
-      expect(errors[1]).toBe('  - AGENTS.md:484 (must): You must log the depot code and the batch number with every hoists error.');
+      expect(errors[1]).toBe(
+        '  - AGENTS.md:483 (must_not, cut off: Codex reads the first 36 of its 84 bytes): Do not read the hoists tables from the reporting service or from a scheduled export.',
+      );
+      expect(errors[2]).toBe('  - AGENTS.md:484 (must): You must log the depot code and the batch number with every hoists error.');
     });
 
     it('gives the size after the other moves when a large section moves in the same run', async () => {
@@ -446,8 +457,68 @@ describe('runContextOptimize', () => {
         '- AGENTS.md "Depot 10" (lines 61-66), for Codex\'s byte limit: 1 line stays (1 directive), 1 line moves to Docs/depot-10.md.',
       );
       expect(stdoutOutput).toMatch(
-        /\n- AGENTS\.md: over the limit at \d+ bytes after the other moves\. \d+ more sections move for it, the ones with the most text that is no directive first\. That leaves \d+ bytes, under the limit\.\n/,
+        /\n- AGENTS\.md: over the limit at \d+ bytes after the other moves\. \d+ more sections move for it, the ones whose move saves the most bytes first\. That leaves \d+ bytes, under the limit\.\n/,
       );
+    });
+
+    it('says which session a section of the root file moves for, when the root file fits on its own', async () => {
+      const prose = (count: number, tag: string): string =>
+        Array.from({ length: count }, (_, i) => `The ${tag} queue number ${i + 1} was rebuilt after the second quay opened.`).join(' ');
+      const root = `# root\n\n${Array.from({ length: 30 }, (_, i) => `## root ${i + 1}\n\nAlways log root ${i + 1}.\n\n${prose(12, `root ${i + 1}`)}\n`).join('\n')}`;
+      const api = `# api\n\n## api rules\n\n${Array.from({ length: 160 }, (_, i) => `- Never close api batch ${i + 1} before its audit line is written.`).join('\n')}\n`;
+      expect(Buffer.byteLength(root, 'utf8')).toBeLessThan(32768);
+      await fs.writeFile(path.join(tmpDir, 'AGENTS.md'), root, 'utf-8');
+      await fs.mkdir(path.join(tmpDir, 'packages', 'api'), { recursive: true });
+      await fs.writeFile(path.join(tmpDir, 'packages', 'api', 'AGENTS.md'), api, 'utf-8');
+
+      const { runContextOptimize } = await import('../src/commands/context.js');
+      await runContextOptimize({ scanPath: tmpDir });
+
+      // Each section of the root file names the session it moves for.
+      const moved = stdoutOutput.match(/^- AGENTS\.md "root \d+" \(lines \d+-\d+\), for the byte limit of a Codex session in packages\/api\/: /gm)!;
+      expect(moved.length).toBeGreaterThan(0);
+      expect(stdoutOutput).not.toMatch(/^- AGENTS\.md "root \d+" \(lines \d+-\d+\), for Codex's byte limit: /m);
+      // And the chain's line says that the root file is read by other sessions.
+      const line = stdoutOutput.split('\n').find((l) => l.startsWith('- AGENTS.md + packages/api/AGENTS.md (a Codex session in packages/api/): '))!;
+      expect(line).toMatch(
+        new RegExp(
+          `^- AGENTS\\.md \\+ packages/api/AGENTS\\.md \\(a Codex session in packages/api/\\): over the limit at \\d+ bytes\\. ` +
+            `${moved.length} more sections move for it, the ones whose move saves the most bytes first\\. ` +
+            `${moved.length} of them are in AGENTS\\.md, which Codex sessions in other folders read too, so that file changes for those sessions as well\\. ` +
+            `That leaves \\d+ bytes, under the limit\\.$`,
+        ),
+      );
+      // The root session's own chain fits, so it has no line of its own.
+      expect(stdoutOutput).not.toMatch(/^- AGENTS\.md: over the limit/m);
+    });
+
+    it('formats a chain that reads one file twice, and a limit that cuts through the only directive it names', async () => {
+      const { formatOptimizePlan, codexLimitWarningLines } = await import('../src/commands/context.js');
+      const agents = path.join(tmpDir, 'AGENTS.md');
+      const limits = [
+        {
+          cwd: 'sub',
+          files: [agents, agents],
+          limitBytes: 32768,
+          bytesOnDisk: 40000,
+          bytesBefore: 40000,
+          bytesAfter: 40000,
+          sectionsMoved: 0,
+          directivesPastLimit: [{ filePath: agents, line: 12, lineAfter: 12, kind: 'must' as const, text: 'You must log the depot.', cut: { bytesRead: 7, bytes: 23 } }],
+        },
+      ];
+      expect(formatOptimizePlan([], [], tmpDir, limits)).toEqual([
+        '',
+        "Codex's byte limit (project_doc_max_bytes, 32768 bytes by default; Codex stops reading its AGENTS.md files there):",
+        '- AGENTS.md, read twice (a Codex session in sub/): over the limit at 40000 bytes. The moves this command makes cannot bring it under the limit, ' +
+          'and nothing that Codex reads is left to move. The limit cuts through 1 directive, and none is past it.',
+        '',
+      ]);
+      expect(codexLimitWarningLines(limits, tmpDir)).toEqual([
+        "With Codex's default limit of 32768 bytes (project_doc_max_bytes), AGENTS.md, read twice (a Codex session in sub/) add up to 40000 bytes, so Codex likely does not read this directive in full (the limit cuts through it):",
+        '  - AGENTS.md:12 (must, cut off: Codex reads the first 7 of its 23 bytes): You must log the depot.',
+        'Codex does not see what is past its limit. Move these higher in the file, shorten the file by hand, or raise project_doc_max_bytes in the Codex configuration.',
+      ]);
     });
 
     it('says nothing of the limit for a file under it', async () => {

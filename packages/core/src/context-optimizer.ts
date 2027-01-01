@@ -4,7 +4,7 @@ import { RepoTree } from './repo-tree.js';
 import { parseSections } from './scanner.js';
 import type { InstructionFile, InstructionSection } from './types.js';
 import { INSTRUCTION_FILE_TYPES, isOnDemandFileType } from './types.js';
-import { alwaysLoadedFiles, buildLoadModel, codexCutOff, CODEX_PROJECT_DOC_MAX_BYTES } from './load-model.js';
+import { alwaysLoadedFiles, buildLoadModel, CODEX_PROJECT_DOC_MAX_BYTES } from './load-model.js';
 import { ruleActivation } from './rule-activation.js';
 import type { FileChange } from './fix-engine.js';
 import { classifyLine, extractDirectives, type Directive, type DirectiveKind } from './directives.js';
@@ -91,10 +91,7 @@ export function cleanAbsolutePaths(content: string, repoRoot: string): string {
 }
 
 export function cleanVolatileDates(content: string): string {
-  const lines = content.split(/\r?\n/);
-  const filteredLines = lines.filter((line) => !VOLATILE_DATE_LINE_RE.test(line));
-  const hasCRLF = content.includes('\r\n');
-  return filteredLines.join(hasCRLF ? '\r\n' : '\n');
+  return cleanVolatileDatesWithLines(content).cleaned;
 }
 
 function slugify(text: string): string {
@@ -182,9 +179,18 @@ export interface OptimizedSection {
   movedCharacters: number;
   /** The fewest characters that had to move for this section to be moved. 0 for the trigger `limit`. */
   minMovedCharacters: number;
+  /**
+   * The Codex session the section moved for: the `cwd` of its {@link CodexLimitOutcome}, '' for the
+   * root. Present only with the trigger `limit`. A file near the root is part of the chain of every
+   * session below it, so it can change for a subfolder's session while its own chain fits.
+   */
+  limitCwd?: string;
 }
 
-/** A directive Codex does not read, because it is past the byte limit of the AGENTS.md chain. */
+/**
+ * A directive Codex does not read whole, because of the byte limit of the AGENTS.md chain: one past
+ * the limit, or the one the limit cuts through.
+ */
 export interface DirectivePastLimit {
   /** Absolute path of the instruction file. */
   filePath: string;
@@ -197,6 +203,13 @@ export interface DirectivePastLimit {
   lineAfter: number;
   kind: DirectiveKind;
   text: string;
+  /**
+   * Present when the limit falls inside the directive: it starts in the part Codex reads and ends
+   * past it, so Codex reads `bytesRead` of its `bytes` (UTF-8 bytes of the file as this run would
+   * write it, from where the sentence or command starts to where it ends). At most one directive of
+   * a chain has it, and it is the first of the list.
+   */
+  cut?: { bytesRead: number; bytes: number };
 }
 
 /**
@@ -205,8 +218,11 @@ export interface DirectivePastLimit {
  *
  * Codex reads the chain's files root first and stops at the limit, so what is past it is not in
  * Codex's context. For such a chain, more text moves out of sections that are neither large nor
- * volatile: the section that holds the most text that is no directive first, until the chain fits.
- * A directive never moves.
+ * volatile: the section whose move saves the most bytes first, until the chain fits. A directive
+ * never moves.
+ *
+ * A file can be in a chain twice (a subfolder's `AGENTS.md` that is a link to the root file). Codex
+ * reads it twice, so its bytes, and what a move saves, count twice.
  *
  * When the chain cannot fit whatever moves, only sections that start in the part Codex reads move,
  * and `directivesPastLimit` lists what Codex still does not read.
@@ -214,7 +230,7 @@ export interface DirectivePastLimit {
 export interface CodexLimitOutcome {
   /** The working directory of the Codex session: repo-relative with forward slashes, '' for the root. */
   cwd: string;
-  /** Absolute paths of the chain's files, root first. */
+  /** Absolute paths of the chain's files, root first. A file Codex reads twice is there twice. */
   files: string[];
   /** The limit, in UTF-8 bytes. */
   limitBytes: number;
@@ -230,8 +246,10 @@ export interface CodexLimitOutcome {
   /** How many sections moved for this chain's limit. They are in `sections`, with the trigger `limit`. */
   sectionsMoved: number;
   /**
-   * The directives past the limit when the chain still does not fit, in the order Codex would have
-   * read them. Empty when it fits.
+   * The directives Codex does not read whole when the chain still does not fit, in the order Codex
+   * would have read them: first the one the limit cuts through, if there is one, then those past
+   * the limit. Empty when the chain fits. A directive of a file Codex read earlier in the chain is
+   * not listed for the second copy.
    */
   directivesPastLimit: DirectivePastLimit[];
 }
@@ -262,15 +280,43 @@ export interface OptimizeResult {
  * number in `content`.
  */
 function cleanVolatileDatesWithLines(content: string): { cleaned: string; lineNumbers: number[] } {
-  const lines = content.split(/\r?\n/);
+  const { lines, lineEnds } = splitLines(content);
   const kept: string[] = [];
   const lineNumbers: number[] = [];
   for (let i = 0; i < lines.length; i++) {
     if (VOLATILE_DATE_LINE_RE.test(lines[i]!)) continue;
-    kept.push(lines[i]!);
+    // Each line keeps its own ending, so a file with both kinds is not rewritten for that alone.
+    kept.push(lines[i]! + lineEnds[i]!);
     lineNumbers.push(i + 1);
   }
-  return { cleaned: kept.join(content.includes('\r\n') ? '\r\n' : '\n'), lineNumbers };
+  // The last line that is left ends the text: it has no line ending after it.
+  if (kept.length > 0 && lineNumbers[lineNumbers.length - 1] !== lines.length) {
+    kept[kept.length - 1] = kept[kept.length - 1]!.replace(/\r?\n$/, '');
+  }
+  return { cleaned: kept.join(''), lineNumbers };
+}
+
+/**
+ * The lines of a text without their line endings, and the ending each had (`\r\n`, `\n`, or ''
+ * for the last line).
+ */
+function splitLines(content: string): { lines: string[]; lineEnds: string[] } {
+  const raw = content.split('\n');
+  const lines: string[] = [];
+  const lineEnds: string[] = [];
+  for (const [i, line] of raw.entries()) {
+    if (i === raw.length - 1) {
+      lines.push(line);
+      lineEnds.push('');
+    } else if (line.endsWith('\r')) {
+      lines.push(line.slice(0, -1));
+      lineEnds.push('\r\n');
+    } else {
+      lines.push(line);
+      lineEnds.push('\n');
+    }
+  }
+  return { lines, lineEnds };
 }
 
 function isVolatileLine(line: string): boolean {
@@ -349,6 +395,12 @@ interface FilePlan {
   cleanedContent: string;
   /** The lines of `cleanedContent`, without their line ends. Never changed: `splits` say what replaces what. */
   lines: string[];
+  /** The ending of each line of `lines` in `cleanedContent`: `\r\n`, `\n`, or '' for the last. */
+  lineEnds: string[];
+  /**
+   * The ending most lines of the file have. The lines this run writes (a pointer, the lines left of
+   * a section that moves, a new document) end with it; every other line keeps its own.
+   */
   lineEnding: string;
   /** The line of the file on disk that line `n` of the cleaned text came from. */
   diskLine: (n: number) => number;
@@ -365,8 +417,8 @@ interface FilePlan {
   looked: Map<InstructionSection, { split: SectionSplit; report: OptimizedSection; volatile: boolean }>;
   /** Where this file's change goes in the result's `changes`. */
   changeIndex: number;
-  /** The file's size once its lines are joined with one line ending. Worked out when first needed. */
-  joinedBytes?: number;
+  /** The UTF-8 size of `cleanedContent`. Worked out when first needed. */
+  cleanedBytes?: number;
   /** The bytes before each line of `lines`, line ends counted. Worked out when first needed. */
   bytesBeforeLine?: number[];
   /** The sections the usual pass left alone that could move for Codex's limit. Worked out when first needed. */
@@ -392,30 +444,63 @@ interface LimitCandidate {
   section: InstructionSection;
   sectionLines: string[];
   split: SectionSplit;
+  /**
+   * The bytes its move takes out of the file, pointer counted, as worked out when it was first
+   * ranked. The sections are ranked by it.
+   */
+  saved?: number;
   /** Moved, or found not to pay for its pointer. */
   done: boolean;
 }
 
-/** UTF-8 bytes that leave a file when `replacement` takes the place of `lines`. Negative when it grows. */
-function savedBytes(lines: readonly string[], replacement: readonly string[], lineEnding: string): number {
-  let saved = (lines.length - replacement.length) * lineEnding.length;
-  for (const line of lines) saved += Buffer.byteLength(line, 'utf8');
-  for (const line of replacement) saved -= Buffer.byteLength(line, 'utf8');
-  return saved;
+/**
+ * The ending of each line of `replacement` when it takes the place of `section`: the file's usual
+ * one, and after the last line none when the section ends the file.
+ */
+function replacementEnd(plan: FilePlan, section: InstructionSection, index: number, count: number): string {
+  return index === count - 1 && plan.lineEnds[section.endLine - 1] === '' ? '' : plan.lineEnding;
 }
 
 /**
- * The UTF-8 size of a file as planned, with `more` further bytes saved. A file no section moves out
- * of is written as its cleaned text; any other is its lines joined with one line ending.
+ * UTF-8 bytes that leave a file when `replacement` takes the place of `section`, line endings
+ * counted as they are on each line. Negative when the file grows.
  */
-function plannedBytes(plan: FilePlan, more?: number): number {
-  if (plan.splits.length === 0 && more === undefined) return Buffer.byteLength(plan.cleanedContent, 'utf8');
-  if (plan.joinedBytes === undefined) {
-    let total = Math.max(plan.lines.length - 1, 0) * plan.lineEnding.length;
-    for (const line of plan.lines) total += Buffer.byteLength(line, 'utf8');
-    plan.joinedBytes = total;
+function savedBytes(plan: FilePlan, section: InstructionSection, replacement: readonly string[]): number {
+  let saved = 0;
+  for (let i = section.startLine - 1; i < section.endLine; i++) {
+    saved += Buffer.byteLength(plan.lines[i]!, 'utf8') + plan.lineEnds[i]!.length;
   }
-  return plan.joinedBytes - plan.saved - (more ?? 0);
+  for (const [i, line] of replacement.entries()) {
+    saved -= Buffer.byteLength(line, 'utf8') + replacementEnd(plan, section, i, replacement.length).length;
+  }
+  return saved;
+}
+
+/** The UTF-8 size of a file as planned, with `more` further bytes saved. */
+function plannedBytes(plan: FilePlan, more?: number): number {
+  plan.cleanedBytes ??= Buffer.byteLength(plan.cleanedContent, 'utf8');
+  return plan.cleanedBytes - plan.saved - (more ?? 0);
+}
+
+/** The file as this run leaves it: each section that moves replaced, every other line as it was. */
+function renderPlan(plan: FilePlan): string {
+  if (plan.splits.length === 0) return plan.cleanedContent;
+  const splits = [...plan.splits].sort((a, b) => a.section.startLine - b.section.startLine);
+  const out: string[] = [];
+  let next = 0;
+  for (let i = 0; i < plan.lines.length; i++) {
+    const split = splits[next];
+    if (split && i === split.section.startLine - 1) {
+      for (const [k, line] of split.replacement.entries()) {
+        out.push(line, replacementEnd(plan, split.section, k, split.replacement.length));
+      }
+      i = split.section.endLine - 1;
+      next++;
+    } else {
+      out.push(plan.lines[i]!, plan.lineEnds[i]!);
+    }
+  }
+  return out.join('');
 }
 
 /**
@@ -442,9 +527,9 @@ function bytesBeforeLines(plan: FilePlan): number[] {
   if (!plan.bytesBeforeLine) {
     const out: number[] = [];
     let total = 0;
-    for (const line of plan.lines) {
+    for (const [i, line] of plan.lines.entries()) {
       out.push(total);
-      total += Buffer.byteLength(line, 'utf8') + plan.lineEnding.length;
+      total += Buffer.byteLength(line, 'utf8') + plan.lineEnds[i]!.length;
     }
     out.push(total);
     plan.bytesBeforeLine = out;
@@ -481,20 +566,65 @@ function limitCandidates(plan: FilePlan, keep: KeepUnit): LimitCandidate[] {
   return out;
 }
 
+/** A directive of a file as this run would write it, with the bytes of that file it takes up. */
+interface PlacedDirective extends DirectivePastLimit {
+  /** Where the sentence or command starts and ends, in UTF-8 bytes of the file: `[startByte, endByte)`. */
+  startByte: number;
+  endByte: number;
+}
+
 /**
  * The directives of a file as this run would write it, each with the line it starts on in the file
- * on disk. A directive that stays is the author's own text, in its original order, so each is
- * matched to the next directive of the same kind and text in the file on disk.
+ * on disk and the bytes it takes up. A directive that stays is the author's own text, in its
+ * original order, so each is matched to the next directive of the same kind and text in the file on
+ * disk.
  *
  * A pointer this tool wrote is left out: the classifier reads its "Read it when ..." as an
  * instruction, but it is no rule of the author's.
  */
-function directivesWithDiskLines(file: InstructionFile, content: string, plan: FilePlan | undefined): DirectivePastLimit[] {
-  const text = content.replace(/\r\n/g, '\n');
-  const lines = text.split('\n');
+function directivesWithDiskLines(file: InstructionFile, content: string, plan: FilePlan | undefined): PlacedDirective[] {
+  const { lines, lineEnds } = splitLines(content);
+  const text = lines.join('\n');
   const after = extractDirectives(file.path, text).filter((d) => !isPointerLine(lines[d.line - 1] ?? ''));
+
+  // Where each line starts: in characters of `text`, and in bytes of `content`.
+  const charStart: number[] = [];
+  const byteStart: number[] = [];
+  let chars = 0;
+  let bytes = 0;
+  for (const [i, line] of lines.entries()) {
+    charStart.push(chars);
+    byteStart.push(bytes);
+    chars += line.length + 1;
+    bytes += Buffer.byteLength(line, 'utf8') + lineEnds[i]!.length;
+  }
+  /** The byte of `content` at character `column` of a line. */
+  const byteAt = (line: number, column: number): number => {
+    const lineText = lines[line - 1] ?? '';
+    return (byteStart[line - 1] ?? bytes) + Buffer.byteLength(lineText.slice(0, Math.max(0, Math.min(column, lineText.length))), 'utf8');
+  };
+  // The sentence layer says where a rule starts and ends. A command is on its own line.
+  const sentences = new Map<string, { start: number; end: number; endLine: number }>();
+  for (const sentence of sentenceRoles(text).sentences) {
+    const key = `${sentence.startLine}\u0000${sentence.text}`;
+    if (!sentences.has(key)) sentences.set(key, { start: sentence.start, end: sentence.end, endLine: sentence.endLine });
+  }
+  const span = (d: Directive): { startByte: number; endByte: number } => {
+    const sentence = d.kind === 'command' ? undefined : sentences.get(`${d.line}\u0000${d.text}`);
+    if (sentence && charStart[d.line - 1] !== undefined && charStart[sentence.endLine - 1] !== undefined) {
+      return {
+        startByte: byteAt(d.line, sentence.start - charStart[d.line - 1]!),
+        endByte: byteAt(sentence.endLine, sentence.end - charStart[sentence.endLine - 1]!),
+      };
+    }
+    const lineText = lines[d.line - 1] ?? '';
+    const at = lineText.indexOf(d.text);
+    if (at >= 0) return { startByte: byteAt(d.line, at), endByte: byteAt(d.line, at + d.text.length) };
+    return { startByte: byteAt(d.line, lineText.length - lineText.trimStart().length), endByte: byteAt(d.line, lineText.trimEnd().length) };
+  };
+
   if (!plan || content === plan.cleanedContent) {
-    return after.map((d) => ({ filePath: file.path, line: plan ? plan.diskLine(d.line) : d.line, lineAfter: d.line, kind: d.kind, text: d.text }));
+    return after.map((d) => ({ filePath: file.path, line: plan ? plan.diskLine(d.line) : d.line, lineAfter: d.line, kind: d.kind, text: d.text, ...span(d) }));
   }
   const key = (d: Directive): string => `${d.kind}\u0000${d.text}`;
   const places = new Map<string, { at: number[]; next: number }>();
@@ -516,7 +646,7 @@ function directivesWithDiskLines(file: InstructionFile, content: string, plan: F
         line = plan.diskLine(plan.directives[index]!.line);
       }
     }
-    return { filePath: file.path, ...(line !== undefined ? { line } : {}), lineAfter: d.line, kind: d.kind, text: d.text };
+    return { filePath: file.path, ...(line !== undefined ? { line } : {}), lineAfter: d.line, kind: d.kind, text: d.text, ...span(d) };
   });
 }
 
@@ -730,12 +860,12 @@ export async function optimizeContext(
   };
 
   /** Records a planned move: the document, the lines left in the file, and what the plan says of it. */
-  const commitMove = (plan: FilePlan, sec: InstructionSection, sectionLines: readonly string[], move: PreparedMove, report: OptimizedSection): void => {
+  const commitMove = (plan: FilePlan, sec: InstructionSection, move: PreparedMove, report: OptimizedSection): void => {
     move.commit();
     report.outcome = move.outcome;
     report.targetPath = move.targetPath;
     report.pointer = move.pointer;
-    const saved = savedBytes(sectionLines, move.replacement, plan.lineEnding);
+    const saved = savedBytes(plan, sec, move.replacement);
     plan.splits.push({ section: sec, replacement: move.replacement, saved });
     plan.saved += saved;
   };
@@ -748,9 +878,10 @@ export async function optimizeContext(
     // Apply cleaners to the entire file content
     const { cleaned, lineNumbers } = cleanVolatileDatesWithLines(originalContent);
     const cleanedContent = cleanAbsolutePaths(cleaned, repoRoot);
-    const hasCRLF = cleanedContent.includes('\r\n');
-    const lineEnding = hasCRLF ? '\r\n' : '\n';
-    const cleanedLines = cleanedContent.replace(/\r\n/g, '\n').split('\n');
+    const { lines: cleanedLines, lineEnds } = splitLines(cleanedContent);
+    // The ending most lines have. A file of one kind, as nearly every file is, has that one.
+    const crlfLines = lineEnds.filter((end) => end === '\r\n').length;
+    const lineEnding = crlfLines > 0 && crlfLines >= lineEnds.length - 1 - crlfLines ? '\r\n' : '\n';
     /** The line of the file on disk that line `n` of the cleaned text came from. */
     const diskLine = (n: number): number => lineNumbers[n - 1] ?? n;
 
@@ -772,6 +903,7 @@ export async function optimizeContext(
       originalContent,
       cleanedContent,
       lines: cleanedLines,
+      lineEnds,
       lineEnding,
       diskLine,
       sections,
@@ -829,7 +961,7 @@ export async function optimizeContext(
       // volatile section is moved for what its lines do to the prompt cache, whatever their size.
       if (split.move.length === 0 || (!isVolatile && split.movedCharacters < minMovedCharacters)) continue;
 
-      commitMove(plan, sec, sectionLines, prepareMove(plan, sec, sectionLines, split), report);
+      commitMove(plan, sec, prepareMove(plan, sec, sectionLines, split), report);
     }
 
     // Where this file's own change goes in `changes`: after the documents its sections moved into.
@@ -842,9 +974,9 @@ export async function optimizeContext(
   // section's directives stay in the file when it moves, a file of many small sections, or of
   // rules, can be over that limit after the moves above, and the rules past it are then not in
   // Codex's context at all. So for a chain that is still over the limit, text moves out of the
-  // sections that were left alone, the section with the most text to move first, until the chain
-  // fits. The same split decides what moves, so a directive never does. A chain of another agent,
-  // and a chain that fits, is not looked at.
+  // sections that were left alone, the section whose move saves the most bytes first, until the
+  // chain fits. The same split decides what moves, so a directive never does. A chain of another
+  // agent, and a chain that fits, is not looked at.
   //
   // A chain that cannot fit even so (its rules alone are over the limit) is cut off whatever moves.
   // There only the sections Codex reads move, so that more of the rules after them come under the
@@ -867,38 +999,46 @@ export async function optimizeContext(
     const outcome = { cwd, chain, bytesBefore: total, sectionsMoved: 0 };
     overLimit.push(outcome);
 
-    // The chain's last file first: it is the one the limit cuts, and a file nearer the root is
-    // read by more sessions, so it changes only when the files below it have nothing left to move.
-    // Within a file, the section with the most text to move first; of two with as much, the earlier.
-    const candidates: Array<{ candidate: LimitCandidate; chainIndex: number }> = [];
+    // A file can be in the chain twice: a subfolder's AGENTS.md that is a link to the root file.
+    // Codex reads it twice, so what a move saves in it counts that many times.
+    const times = new Map<FilePlan, number>();
+    const lastPlace = new Map<LimitCandidate, number>();
     for (const [chainIndex, file] of chain.entries()) {
       const plan = planOf.get(file);
       if (!plan) continue;
+      times.set(plan, (times.get(plan) ?? 0) + 1);
       plan.candidates ??= limitCandidates(plan, keep);
-      for (const candidate of plan.candidates) if (!candidate.done) candidates.push({ candidate, chainIndex });
+      for (const candidate of plan.candidates) {
+        if (candidate.done) continue;
+        // What the move saves, pointer counted. A section whose text is shorter than its pointer stays.
+        candidate.saved ??= savedBytes(plan, candidate.section, prepareMove(plan, candidate.section, candidate.sectionLines, candidate.split).replacement);
+        if (candidate.saved <= 0) candidate.done = true;
+        else lastPlace.set(candidate, chainIndex);
+      }
     }
+    // The chain's last file first: it is the one the limit cuts, and a file nearer the root is
+    // read by more sessions, so it changes only when the files below it have nothing left to move.
+    // Within a file, the section whose move saves the most bytes first; of two that save as much,
+    // the earlier.
+    const candidates = [...lastPlace].map(([candidate, chainIndex]) => ({ candidate, chainIndex }));
     candidates.sort(
       (a, b) =>
         b.chainIndex - a.chainIndex ||
-        b.candidate.split.movedCharacters - a.candidate.split.movedCharacters ||
+        b.candidate.saved! - a.candidate.saved! ||
         a.candidate.section.startLine - b.candidate.section.startLine,
     );
 
     // Whether the chain can fit at all: the same moves in the same order, none of them recorded.
-    const planned = new Map<FilePlan, number>();
     const names = new Set<string>();
     let reachable = total;
     for (const { candidate } of candidates) {
       if (reachable <= CODEX_PROJECT_DOC_MAX_BYTES) break;
       const { plan, section, sectionLines, split } = candidate;
       const move = prepareMove(plan, section, sectionLines, split, names);
-      const more = planned.get(plan);
-      const before = plannedBytes(plan, more);
-      const after = plannedBytes(plan, (more ?? 0) + savedBytes(sectionLines, move.replacement, plan.lineEnding));
-      if (after >= before) continue;
-      planned.set(plan, (more ?? 0) + before - after);
+      const saved = savedBytes(plan, section, move.replacement);
+      if (saved <= 0) continue;
       if (move.filename) names.add(move.filename);
-      reachable -= before - after;
+      reachable -= saved * times.get(plan)!;
     }
     const canFit = reachable <= CODEX_PROJECT_DOC_MAX_BYTES;
 
@@ -913,7 +1053,8 @@ export async function optimizeContext(
         let offset = 0;
         for (const file of chain) {
           const plan = planOf.get(file);
-          if (plan) reads.set(plan, readUpTo(plan, CODEX_PROJECT_DOC_MAX_BYTES - offset));
+          // Of a file that is there twice, the copy Codex reads further into.
+          if (plan) reads.set(plan, Math.max(reads.get(plan) ?? 0, readUpTo(plan, CODEX_PROJECT_DOC_MAX_BYTES - offset)));
           offset += bytesOf(file);
         }
       }
@@ -926,10 +1067,9 @@ export async function optimizeContext(
       const { plan, section, sectionLines, split } = next.candidate;
       next.candidate.done = true;
       const move = prepareMove(plan, section, sectionLines, split);
-      // The pointer costs bytes too. A section whose moved text is shorter than its pointer stays.
-      const before = plannedBytes(plan);
-      const after = plannedBytes(plan, savedBytes(sectionLines, move.replacement, plan.lineEnding));
-      if (after >= before) continue;
+      // With the name its document gets now. The pointer costs bytes too.
+      const saved = savedBytes(plan, section, move.replacement);
+      if (saved <= 0) continue;
 
       const looked = plan.looked.get(section);
       const report: OptimizedSection = looked?.report ?? {
@@ -947,9 +1087,10 @@ export async function optimizeContext(
       };
       report.trigger = 'limit';
       report.minMovedCharacters = 0;
+      report.limitCwd = cwd;
       if (!looked) reported.push({ report, fileIndex: plan.fileIndex });
-      commitMove(plan, section, sectionLines, move, report);
-      total -= before - after;
+      commitMove(plan, section, move, report);
+      total -= saved * times.get(plan)!;
       outcome.sectionsMoved++;
     }
   }
@@ -959,16 +1100,7 @@ export async function optimizeContext(
   const sizes: OptimizedFileSize[] = [];
   const finalContent = new Map<InstructionFile, string>();
   for (const plan of [...plans].reverse()) {
-    let content = plan.cleanedContent;
-    if (plan.splits.length > 0) {
-      // Sort splits in descending startLine to safely splice lines
-      plan.splits.sort((a, b) => b.section.startLine - a.section.startLine);
-      const lines = [...plan.lines];
-      for (const { section, replacement } of plan.splits) {
-        lines.splice(section.startLine - 1, section.endLine - section.startLine + 1, ...replacement);
-      }
-      content = lines.join(plan.lineEnding);
-    }
+    const content = renderPlan(plan);
     finalContent.set(plan.file, content);
     if (content === plan.originalContent) continue;
     changes.splice(plan.changeIndex, 0, { filePath: plan.file.path, originalContent: plan.originalContent, newContent: content });
@@ -977,8 +1109,8 @@ export async function optimizeContext(
 
   // What Codex still does not read, for each chain that did not fit after the usual moves.
   const contentOf = (file: InstructionFile): string => finalContent.get(file) ?? file.content;
-  const directivesAfter = new Map<InstructionFile, DirectivePastLimit[]>();
-  const directivesOfFile = (file: InstructionFile): DirectivePastLimit[] => {
+  const directivesAfter = new Map<InstructionFile, PlacedDirective[]>();
+  const directivesOfFile = (file: InstructionFile): PlacedDirective[] => {
     let list = directivesAfter.get(file);
     if (!list) {
       list = directivesWithDiskLines(file, contentOf(file), planOf.get(file));
@@ -992,17 +1124,22 @@ export async function optimizeContext(
     const bytesAfter = sizesAfter.reduce((sum, n) => sum + n, 0);
     const directivesPastLimit: DirectivePastLimit[] = [];
     if (bytesAfter > CODEX_PROJECT_DOC_MAX_BYTES) {
-      // The load model's own line for where Codex stops, so that this list and the scan agree.
-      const cut = codexCutOff(after);
+      // By the byte, as Codex cuts: a directive that starts at or after the limit is past it, and
+      // one that starts before it and ends after it is cut. (The scan goes by the line the limit
+      // falls on, and counts the directive that starts on that line as read.)
+      const seen = new Set<InstructionFile>();
       let read = 0;
       for (const [i, file] of chain.entries()) {
-        if (read >= CODEX_PROJECT_DOC_MAX_BYTES) {
-          for (const directive of directivesOfFile(file)) directivesPastLimit.push(directive);
-        } else if (read + sizesAfter[i]! > CODEX_PROJECT_DOC_MAX_BYTES) {
-          const lastLine = cut?.line ?? 0;
-          for (const directive of directivesOfFile(file)) if (directive.lineAfter > lastLine) directivesPastLimit.push(directive);
-        }
+        const room = CODEX_PROJECT_DOC_MAX_BYTES - read;
         read += sizesAfter[i]!;
+        // Of a file that is in the chain twice, the first copy is the one Codex reads more of.
+        if (seen.has(file)) continue;
+        seen.add(file);
+        if (sizesAfter[i]! <= room) continue;
+        for (const { startByte, endByte, ...directive } of directivesOfFile(file)) {
+          if (startByte >= room) directivesPastLimit.push(directive);
+          else if (endByte > room) directivesPastLimit.push({ ...directive, cut: { bytesRead: room - startByte, bytes: endByte - startByte } });
+        }
       }
     }
     return {

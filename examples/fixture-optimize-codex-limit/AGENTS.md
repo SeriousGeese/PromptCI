@@ -687,18 +687,19 @@ numbers the day totals and keeps the raw line beside the parsed one. On a normal
 stream groups the expired holds in the order the quay reported them. The customs relay was moved to
 its own package after a storm week filled the holding area. Each record carries a sequence number,
 which the gate ledger reads when the batch is closed. The night crew moved the manifest parser to
-the edge service in 2024 when the old database host was retired. Never round a settlement amount
-before the last step. The night batch was rewritten around events because two depots shared one
-counter by accident. The gate ledger lost its old polling loop after the harbour office began to
-send partial files. Each weight slip carries two timestamps, which the roster sync reads before
+the edge service in 2024 when the old database host was retired. The night batch was rewritten
+around events because two depots shared one counter by accident. The gate ledger lost its old
+polling loop after the harbour office began to send partial files. Never round a settlement amount
+before the last step. Each weight slip carries two timestamps, which the roster sync reads before
 anything else. The night crew moved the manifest parser to the reporting cluster in 2022 after a
 storm week filled the holding area. Since the 2023 rewrite, the manifest parser groups the disputed
 weights in batches of two hundred. In the staging environment, the crane scheduler compares every
 incoming record once the previous step has been acknowledged. The data group moved the seal registry
-to its own schema in 2023 after the first external audit.
-
-Each movement carries a sequence number, which the tide table reads when the batch is closed. The
-audit stream was moved to its own package once the weekend backlog passed forty thousand rows.
+to its own schema in 2023 after the first external audit. Each movement carries a sequence number,
+which the tide table reads when the batch is closed. The audit stream was moved to its own package
+once the weekend backlog passed forty thousand rows. Each weight slip carries a depot code, which
+the berth planner reads only on a retry. Each weight slip carries the berth it came from, which the
+seal registry reads before anything else.
 
 ## Review
 

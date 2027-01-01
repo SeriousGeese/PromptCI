@@ -40,27 +40,38 @@ into the GitHub release notes when you publish, then move them under that versio
   moves (#622), a file of many small sections, or one that is mostly rules, could still be over
   that limit after `context optimize`, and the rules past it were not in Codex's context.
   - When the `AGENTS.md` files of a Codex session are still over the limit, more text moves: out
-    of the sections that are under 2,000 characters or had too little to move, the section with
-    the most text to move first, until the files fit. The split and the pointer are the ones every
-    other section gets, and `--keep blocks|sentences` applies.
+    of the sections that are under 2,000 characters or had too little to move, the section whose
+    move saves the most bytes first, until the files fit. The split and the pointer are the ones
+    every other section gets, and `--keep blocks|sentences` applies.
   - No directive moves for the limit. A section whose table has a row that reads as a rule is left
     alone by this step, and so is text shorter than the pointer that would replace it.
   - When the files cannot fit (their rules alone are over the limit), only sections that start in
-    the part Codex reads move, and the preview and `--write` name each directive still past the
-    limit as `file:line`, with its line after the changes. This is a warning: `--write` still
-    writes, and the exit code is 0.
+    the part Codex reads move, and the preview and `--write` name each directive Codex does not
+    read whole as `file:line`, with its line after the changes. A directive the limit cuts through
+    is named first and marked "cut off", with how many of its bytes Codex reads. This is a
+    warning: `--write` still writes, and the exit code is 0.
   - For a session in a subfolder the limit is on the root file and the subfolder's file together.
     Sections of the subfolder's file move first; the root file changes only when that file has
     nothing left to move.
-  - **Files that fit do not change**, and neither do the files of an agent without this limit.
-    Where no Codex session's `AGENTS.md` files add up to more than 32,768 bytes, the result is the
-    same as before.
+  - **The root file can change for a subfolder's session though it fits on its own.** Each such
+    move brings more of that session's rules under the limit. The preview names the session on
+    each section that moves for it.
+  - **Nothing moves where every Codex session fits**, and the files of an agent without this
+    limit are not looked at. Where no Codex session's `AGENTS.md` files add up to more than
+    32,768 bytes, no section moves for the limit.
+  - A subfolder's `AGENTS.md` that is a link to the root file makes Codex read that file twice.
+    Its bytes, and what a move saves in it, count twice.
   - The preview marks each such section "for Codex's byte limit" and has a new block that gives
     the size before and after.
-  - `@promptci/core`: `OptimizeResult` has a new field `codexLimits`, and
-    `OptimizedSection.trigger` can be `limit`. New supported type exports: `CodexLimitOutcome`
-    and `DirectivePastLimit`. Code that builds an `OptimizeResult` itself, or that switches over
-    every `trigger`, needs the new field and the new value.
+  - `@promptci/core`: `OptimizeResult` has a new field `codexLimits`.
+    `OptimizedSection.trigger` can be `limit`, and such a section has `limitCwd`, the session it
+    moved for. New supported type exports: `CodexLimitOutcome` and `DirectivePastLimit`. Code that
+    builds an `OptimizeResult` itself, or that switches over every `trigger`, needs the new field
+    and the new value.
+  - **Fixed: `context optimize` no longer rewrites a file's line endings.** A file with both CRLF
+    and LF lines was written back with CRLF on every line, and was reported as a change when
+    nothing else in it changed. Each line now keeps its own ending. The lines the command writes
+    take the ending most lines of the file have.
   - See [Docs/cli-reference.md](Docs/cli-reference.md#codexs-byte-limit).
 
 - **`context optimize` reads the symlinked names of the instruction files.** With `AGENTS.md ->
