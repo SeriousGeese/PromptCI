@@ -14,6 +14,30 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+## 0.6.0
+
+PromptCI now reads the rules in your instruction files and tells you what an edit did to them.
+`promptci diff` reports the rules an edit lost, moved or weakened (#623), `promptci scan --base`
+counts a lost rule against the health score (#624), and `context optimize` keeps rules where the
+agent sees them (#622). Token figures for Claude Code and Codex are now fitted to measured usage
+(#625): Claude Code's rise by about 58% and Codex's fall by about 4%.
+
+**Before you upgrade:** an inline `promptci-ignore` with no `until=` date no longer hides a security
+finding (#649), so a score can drop and a `--fail-on` gate can fail until the ignore gets a date.
+Otherwise scoring does not change without `--base`. Two lines of the scan summary and the Markdown
+report are reworded, so a script that reads them needs the new wording. No supported export of
+`@promptci/core` and no field of `report.json` was removed.
+
+- **The opt-in `dead-ref` check now repairs every `file://` link of an instruction file in one fix.**
+  An agent or editor writes `[x](file:///Users/ana/shop/src/x.ts)`, which opens on one computer.
+  The recipe went by the file name alone, so it skipped directories, names that more than one
+  directory has and some file types, and fixed a file's links one finding at a time. It now works
+  out the checkout folder from the links themselves. On 186 public repositories with such links,
+  every rewritten link names a file or directory that exists.
+  - One finding per instruction file, "Broken file:// links", replaces one per link for the links
+    it can repair, so their `dead-ref-*` ids change. Links it cannot repair keep theirs.
+  - A `file://` link is no longer re-pointed at a file only because it has the same name: the
+    address can be into another repository. See [Docs/cli-reference.md](Docs/cli-reference.md).
 - **`context optimize` no longer refuses a change over a table that Markdown does not render.** A
   table whose delimiter row has more or fewer cells than its header, or rows with no delimiter
   row, were read as one wrapped paragraph. A sentence then ran on from the end of one row into the
@@ -27,7 +51,6 @@ into the GitHub release notes when you publish, then move them under that versio
   - A wrapped line of a paragraph or list item that starts with a pipe ("- Never pipe output
     into", then "| tee, since it hides exit codes.") stays with its block. `context optimize` used
     to cut the block there and could move the second half of a rule.
-
 - **Breaking: an inline `promptci-ignore` with no end date no longer hides a security finding.** As
   announced in 0.5.4. The finding is reported, scored and gated on, so a repository with such an
   ignore can see its score drop and its `--fail-on` gate fail after upgrading. Each scan names the
