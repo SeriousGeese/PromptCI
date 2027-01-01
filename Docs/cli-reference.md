@@ -255,7 +255,10 @@ Three cases to know:
 - **A rule in a table cell moves with its table.** A table cell is read as a label, so only a row
   that names a command stays. When a row that moves reads as a rule ("You must not run this in
   CI"), the pointer says "It also holds rules that are not repeated here" and the preview counts
-  it. Write the rule as a sentence outside the table if you want it to stay.
+  it. Write the rule as a sentence outside the table if you want it to stay. Where Markdown
+  renders no table (the delimiter row has more or fewer cells than the header, or there is
+  none), a line that starts with a pipe is text: it is kept or moved by itself, and a rule on it
+  stays.
 - **A pointer from an earlier run stays where it is**, so a second run changes nothing. When a
   later run moves more of that section (a run with `--keep sentences` after one without, or a
   volatile line added since), the text is added to the document the pointer names, and the

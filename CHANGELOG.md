@@ -14,6 +14,20 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **`context optimize` no longer refuses a change over a table that Markdown does not render.** A
+  table whose delimiter row has more or fewer cells than its header, or rows with no delimiter
+  row, were read as one wrapped paragraph. A sentence then ran on from the end of one row into the
+  next and could be read as a rule. `context optimize` moves each row by itself, so the rewritten
+  file held the row word for word and no such rule, and `--write` refused with "This change would
+  lose 1 directive" for a rule that was never there. Found by an exploratory benchmark.
+  - Outside a table that Markdown renders, a line that starts with a pipe is now read by itself,
+    as the text between its pipes. It reads the same way whatever lines are around it, and a rule
+    on it is still a rule: `promptci diff` and `promptci scan --base` report it lost when the line
+    is deleted. In a table that Markdown renders, a cell is a label as before.
+  - A wrapped line of a paragraph or list item that starts with a pipe ("- Never pipe output
+    into", then "| tee, since it hides exit codes.") stays with its block. `context optimize` used
+    to cut the block there and could move the second half of a rule.
+
 - **Breaking: an inline `promptci-ignore` with no end date no longer hides a security finding.** As
   announced in 0.5.4. The finding is reported, scored and gated on, so a repository with such an
   ignore can see its score drop and its `--fail-on` gate fail after upgrading. Each scan names the

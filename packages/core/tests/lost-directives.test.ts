@@ -597,3 +597,22 @@ describe('the possible-lost-rule check', () => {
     });
   });
 });
+
+// Where Markdown renders no table, a line that starts with a pipe is text. A rule on such a line
+// counts, so deleting the line is a lost rule here as anywhere else.
+describe('a rule on a line that starts with a pipe, outside a table', () => {
+  it('fixture-directive-pipe-rows-removed: is reported lost when the line is deleted', async () => {
+    const report = await scanned(fixture('directive-pipe-rows-removed'), fixture('directive-pipe-rows'));
+    expect(lostOf(report).map((issue) => issue.title)).toEqual([
+      'Possible lost rule: "Never push to main."',
+      'Possible lost rule: "Always run `pnpm test` before committing."',
+    ]);
+    expect(report.directiveComparison).toMatchObject({ lost: 2, scored: 2, weakened: 0, moved: 0, reworded: 0, unchanged: 1 });
+  });
+
+  it('fixture-directive-pipe-rows: reports nothing against itself', async () => {
+    const report = await scanned(fixture('directive-pipe-rows'), fixture('directive-pipe-rows'));
+    expect(lostOf(report)).toEqual([]);
+    expect(report.directiveComparison).toMatchObject({ lost: 0, unchanged: 3 });
+  });
+});
