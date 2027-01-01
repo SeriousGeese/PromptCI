@@ -14,6 +14,21 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Breaking: an inline `promptci-ignore` with no end date no longer hides a security finding.** As
+  announced in 0.5.4. The finding is reported, scored and gated on, so a repository with such an
+  ignore can see its score drop and its `--fail-on` gate fail after upgrading. Each scan names the
+  annotation: `promptci-ignore at AGENTS.md:21 has no end date, so 1 security finding it covers is
+  reported`.
+  - To keep hiding it, add `until=YYYY-MM-DD`, at most 90 days ahead:
+    `<!-- promptci-ignore: security until=2027-03-31 reason: Rotating the key. -->`.
+  - It goes by the check, not the category the annotation names, so `all` and `finding/<id>` need
+    the date too. Ignores on other findings are unchanged.
+  - `report.json`: `ignores.undatedSecurity` now lists the annotations whose security findings are
+    reported for want of a date. Its shape is unchanged.
+  - `@promptci/core`: `scan()` and `applySuppressions` hide a security finding only when given a
+    scan date (`asOf`) to judge `until` against. The MCP server passes none, so there no inline
+    ignore hides one.
+
 - **`context optimize` reads the symlinked names of the instruction files.** With `AGENTS.md ->
   CLAUDE.md`, Codex reads `CLAUDE.md` by the link. The scan, `promptci diff` and the token
   estimates already counted it for Codex. `context optimize` picked the files to rewrite from a

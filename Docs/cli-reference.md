@@ -1236,7 +1236,7 @@ category the annotation names (`security`, `all` or `finding/<id>`).
 | `until` before the scan date | **Lapsed**: hides nothing. The finding is reported, scored and gated on, with the note `promptci-ignore at AGENTS.md:14 lapsed on 2027-01-31`. |
 | `until` more than 90 days after the scan date | Hides nothing, with a note giving the number of days and the 90-day limit. Use a nearer date and renew it by editing the date. |
 | `until` that is not a real `YYYY-MM-DD` date (`2027-02-30`, `2027-2-3`, `soon`) | The annotation is invalid, like one with no reason: it hides nothing and is reported as an "Invalid promptci-ignore annotation" warning that quotes the value. |
-| No `until`, on a security finding | **Still hides the finding until 0.6.0**, and every scan warns: `promptci-ignore at AGENTS.md:21 hides 1 security finding and has no end date: add until=YYYY-MM-DD, at most 90 days ahead.` From 0.6.0 an ignore with no `until` will not hide a security finding. |
+| No `until`, on a security finding | **Does not hide the finding** (since 0.6.0; 0.5.x hid it and warned). The finding is reported, scored and gated on, with the note `promptci-ignore at AGENTS.md:21 has no end date, so 1 security finding it covers is reported: to hide it, add until=YYYY-MM-DD, at most 90 days ahead (required since 0.6.0)`. |
 | No `until`, on any other finding | Hides the finding, as before. Nothing is reported. |
 
 `until` works the same way on an annotation that hides findings of other checks: it is honoured,
@@ -1244,20 +1244,22 @@ with the same lapse and the same 90-day limit. It is optional there.
 
 A lapsed or too-distant ignore is not a config error and does not stop the scan. When a security
 finding is covered both by an annotation with a date that holds and by one with no date (a
-file-wide `all`, say), there is no warning.
+file-wide `all`, say), the dated one hides it and there is no note.
 
 The report records what the end dates did. In `report.json` an `ignores` object, left out when no
-annotation has `until` and none hides a security finding without one, holds `asOf` (the scan
+annotation has `until` and none covers a reported security finding without one, holds `asOf` (the scan
 date), `dated` (`{ file, line, until, daysLeft, findings }` for each annotation whose date
 holds), `notApplied` (`{ file, line, until, why, findings }` for each whose date does not, with
 `why` one of `lapsed`, `too-far` or `no-scan-date`, and `daysAhead` for `too-far`) and
-`undatedSecurity` (`{ file, line, findings }`). `findings` are finding ids, and each list is left
+`undatedSecurity` (`{ file, line, findings }` for each with no date that covers a reported
+security finding). `findings` are finding ids, and each list is left
 out when empty. The Markdown report has an "Ignore end dates" section with the same entries and
 notes, and the scan summary prints each note. SARIF is unchanged: a hidden finding is a result
 with a `suppressions` entry, and one that is no longer hidden is an ordinary result.
 
 The MCP server does not pass a scan date, so there an annotation with `until` hides nothing
-(`why` is `no-scan-date`); an annotation with no `until` works as it does in the CLI.
+(`why` is `no-scan-date`), and no inline ignore hides a security finding. An annotation with no
+`until` hides findings of other checks as it does in the CLI.
 
 ### Where the setup is recorded
 
