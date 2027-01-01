@@ -1318,3 +1318,64 @@ describe('optimizeContext keeps a rule on a line that starts with a pipe, outsid
     expect(check.lost.map((d) => d.before.text)).toEqual(['Never push to main.']);
   });
 });
+
+// Found by an exploratory benchmark. With `keep: 'sentences'` the label of a paragraph is written
+// in front of the rule that stays. Behind a label of two code spans ("`out/` vs `reports/`:") a
+// rule that opens with "When" was read as no rule, so the self-check reported it lost.
+describe('optimizeContext with keep: sentences keeps a rule behind a label that is more than a name', () => {
+  const FIXTURE = path.join(EXAMPLES, 'fixture-directive-labelled-rule');
+  const AGENTS = path.join(FIXTURE, 'AGENTS.md');
+
+  it('fixture-directive-labelled-rule: each rule stays behind its label and none is reported lost', async () => {
+    const result = await optimizeContext(await scanFiles({ repoPath: FIXTURE }), { repoRoot: FIXTURE, keep: 'sentences' });
+    const rewritten = result.changes.find((c) => c.filePath === AGENTS)!.newContent;
+    expect(rewritten).toContain(
+      [
+        '## Folders',
+        '',
+        '**`out/` vs `reports/`:** When adding a new write-up, put it under `reports/` and commit it.',
+        '',
+        '**The `cache/` folder:** If a reading in it',
+        'looks wrong, delete the file of that gauge.',
+        '',
+        '**Forecasts that a harbour master has signed, and that a quay has acted on:** For a correction, write a new',
+        'file that names the one it corrects.',
+        '',
+        '- **`gauges.toml` and `quays.toml`:** In both files, keep the entries in the order of the quay numbers.',
+        '',
+        'Background for "Folders": [Docs/folders.md](Docs/folders.md). Read it when you need the reason for a rule above, or an example.',
+      ].join('\n'),
+    );
+    const before = extractDirectives('AGENTS.md', fs.readFileSync(AGENTS, 'utf-8'));
+    const after = extractDirectives('AGENTS.md', rewritten);
+    // Every rule of the file is read in the rewritten file too; the pointer adds one sentence.
+    expect(after.slice(0, 4).map((d) => d.kind)).toEqual(before.slice(0, 4).map((d) => d.kind));
+    expect(after.length).toBe(before.length + 1);
+    const check = await checkDirectivesKept({ repoPath: FIXTURE }, result.changes);
+    expect([check.lost, check.moved, check.incomplete]).toEqual([[], [], []]);
+  });
+
+  it('fixture-directive-labelled-rule: with whole blocks the four paragraphs stay as they are', async () => {
+    const result = await optimizeContext(await scanFiles({ repoPath: FIXTURE }), { repoRoot: FIXTURE });
+    const rewritten = result.changes.find((c) => c.filePath === AGENTS)!.newContent;
+    expect(rewritten).toContain('lasting record. When adding a new write-up, put it under `reports/` and commit it.');
+    expect(rewritten).toContain('job reads them once, when it starts.');
+    const check = await checkDirectivesKept({ repoPath: FIXTURE }, result.changes);
+    expect([check.lost, check.moved, check.incomplete]).toEqual([[], [], []]);
+  });
+
+  it.each(['sentences', 'blocks'] as const)('fixture-directive-labelled-rule-clean: with %s, the section moves whole and no rule appears', async (keep) => {
+    const clean = path.join(EXAMPLES, 'fixture-directive-labelled-rule-clean');
+    const result = await optimizeContext(await scanFiles({ repoPath: clean }), { repoRoot: clean, keep });
+    const rewritten = result.changes.find((c) => c.filePath === path.join(clean, 'AGENTS.md'))!.newContent;
+    expect(rewritten).not.toContain('**`out/` vs `reports/`:**');
+    expect(result.changes.find((c) => c.filePath.endsWith('folders.md'))!.newContent).toContain(
+      '**`out/` vs `reports/`:** When a run ends, the forecast job writes its log to `out/`.',
+    );
+    const diff = await diffDirectivesForChanges({ repoPath: clean }, result.changes);
+    expect(diff.directives.filter((d) => d.status === 'lost')).toEqual([]);
+    expect((diff.added ?? []).map((a) => a.text)).toEqual([]);
+    const check = await checkDirectivesKept({ repoPath: clean }, result.changes);
+    expect([check.lost, check.moved, check.incomplete]).toEqual([[], [], []]);
+  });
+});

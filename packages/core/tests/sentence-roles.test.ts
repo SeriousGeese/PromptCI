@@ -295,3 +295,102 @@ describe('sentence roles: a plural object that is also a verb form (#446)', () =
     expect(role(text)).toBe('description');
   });
 });
+
+// Found by an exploratory benchmark: `context optimize --keep sentences` writes a paragraph's bold
+// label in front of the rule it keeps, and the rule was not read there.
+describe('sentence roles: a rule that opens with a condition or a scope, after a label or a first clause', () => {
+  it.each([
+    // The label is more than one plain name: two names, a name among words, a long phrase.
+    '**`out/` vs `reports/`:** When adding a new report, put it under `reports/`.',
+    '`out/` vs `reports/`: When adding a new report, put it under `reports/`.',
+    '**`out/` and `reports/`:** If a script needs a scratch folder, use `out/`.',
+    '**The `out/` folder:** When a script needs a scratch folder, use it.',
+    '**Reports that a person wrote or checked, each kept as a lasting record:** When adding a new report, commit it.',
+    '**Reports [curated]:** Unless a report is a draft, commit it.',
+    '**Reports：** When adding a new report, put it under `reports/`.',
+    '**When in doubt：** Ask the harbour office.',
+    // A first clause that describes, then the rule.
+    '`out/` is emptied on every run: when a script needs a scratch folder, use it.',
+    'These two folders look alike — when adding a new report, put it under `reports/`.',
+    'These two folders look alike; if you add a report, commit it.',
+  ])('reads "%s" as a conditional rule', (text) => {
+    const s = first(text);
+    expect(s.role).toBe('conditional');
+    expect(s.directive?.polarity).toBe('do');
+    expect(s.directive?.scope.condition).toMatch(/^(?:when|if|unless) /);
+  });
+
+  it.each([
+    // "Where to ask" is a question in other words, not a condition.
+    'Help — Where to find the tide tables, read them, and print them',
+    'The `out/` folder: when to use it, use cases, and examples',
+    // Behind a comma, "never" before a word that is no verb sets two things against each other.
+    'The log holds times and levels only -- with the last reading of each gauge, and never a name.',
+    'A `board` shows levels, not times: on a lost link it keeps the last table, never blank rows.',
+    // A condition ends at a semicolon.
+    'Readings of `gauge` come in one batch: after a run, one batch for the office, levels only; no log, thread or timer of its own.',
+    'The job starts early — at that price a late reading waits one run; it reads the chosen gauges, and stops by its timer, never the office.',
+  ])('reads no rule in "%s"', (text) => {
+    expect(role(text)).toBe('description');
+  });
+
+  it('reads a later clause that opens with its rule first, as before', () => {
+    const s = first('First of all — before any reading is sent — check the radio link.');
+    expect(s.role).toBe('directive');
+    expect(s.reason).toBe('later clause + imperative');
+    const t = first('A gauge needs the radio link; when the link drops, a reading can stall, so read it again with a limit, do not loop.');
+    expect(t.reason).toBe('later clause + imperative');
+    expect(t.directive?.polarity).toBe('do');
+  });
+
+  it('keeps the condition and the verb of the rule', () => {
+    const s = first('**`out/` vs `reports/`:** When adding a new report, put it under `reports/`.');
+    expect(s.reason).toBe('later clause + condition + imperative');
+    expect(s.directive?.verb).toBe('put');
+    expect(s.directive?.scope.condition).toBe('when adding a new report');
+  });
+
+  it.each([
+    '**`out/` vs `reports/`:** In tests, prefer the `reports/` folder.',
+    '**`out/` vs `reports/`:** For a new report, use `reports/`.',
+    '**The `signed/` folder:** In it, never edit a file after it was signed.',
+    'The two folders look alike; for a new report, use `reports/`.',
+  ])('reads "%s" as a rule with a scope', (text) => {
+    const s = first(text);
+    expect(s.role).toBe('directive');
+    expect(s.reason).toMatch(/^later clause \+ scope \+ /);
+    expect(s.directive?.scope.prefix).toMatch(/^(?:in|for) /);
+  });
+
+  it('reads a prohibition behind the condition', () => {
+    expect(polarity('**`out/` vs `reports/`:** When a report is signed, do not edit it.')).toBe('dont');
+  });
+
+  it.each([
+    // The words after the condition or the scope say what happens.
+    '**`out/` vs `reports/`:** When a run ends, the tool writes its log to `out/`.',
+    '**The `cache/` folder:** If a reading is older than thirty days, the job drops it.',
+    '**`out/` and `reports/`:** In both folders, a file is named by its date.',
+    '**`out/` vs `reports/`:** For each storm, one report exists.',
+    'These two folders look alike — when a run ends, the tool empties `out/`.',
+    'Readings are kept for thirty days; if a script asks for an older one, the archive answers.',
+    // No condition at all.
+    '**`out/` vs `reports/`:** these two folders look alike.',
+  ])('still reads "%s" as a description', (text) => {
+    expect(role(text)).toBe('description');
+  });
+
+  it('reads what it read before where the rule opens the clause', () => {
+    expect(first('**`out/` vs `reports/`:** Put a new report under `reports/`.').reason).toBe('later clause + imperative');
+    expect(first('**Reports:** When adding a new report, put it under `reports/`.').reason).toBe('condition + imperative');
+    expect(first('When `DEBUG` is set: run `pnpm trace`.').reason).toBe('condition + imperative');
+    expect(first('Size labels are automatic — don\'t set them.').reason).toBe('later clause + negative imperative');
+  });
+
+  it('stays quick on a sentence of many clauses that open with a condition', () => {
+    const text = `The tool writes a log; ${'when it ends, it stops; '.repeat(60)}that is all.`;
+    const started = performance.now();
+    expect(role(text)).toBe('description');
+    expect(performance.now() - started).toBeLessThan(250);
+  });
+});
