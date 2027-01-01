@@ -30,6 +30,60 @@ into the GitHub release notes when you publish, then move them under that versio
     more than one code span stands in front of the dash.
   - Under a command heading such as Commands or Testing, "`make test` — run the unit tests" is
     still a directive, now of the kind `command`.
+- **A rule that opens with a condition or a scope is read behind a label of more than one name.**
+  "`out/` vs `reports/`: When adding a report, put it under `reports/`." was read as a
+  description: a label was one plain name or one code span, and a rule behind anything else had to
+  open its clause. The same went for a rule behind a clause that describes ("The two folders look
+  alike; if you add a report, commit it."). Both are now read as rules, by every check that reads
+  rules and by `promptci diff`. Found by an exploratory benchmark.
+  - `context optimize --keep sentences` writes the bold label of a paragraph in front of the rule
+    it keeps. Behind such a label the rule was not read, so `--write` refused with "This change
+    would lose 1 directive" for a rule that was still there, word for word.
+  - A sentence is read this way only when none of its later clauses opens with a rule, so a
+    sentence that was read as a rule keeps its reading. Such a later clause is read more strictly
+    than one that opens the sentence; [Docs/sentence-roles.md](Docs/sentence-roles.md) says how.
+  - A full-width colon ("：") followed by a space is read like a colon, after a condition and
+    before a later clause.
+
+- **`context optimize` brings `AGENTS.md` under Codex's size limit when it can, and names the rules
+  Codex does not read when it cannot.** Codex stops reading its `AGENTS.md` files at
+  `project_doc_max_bytes`, 32 KiB by default. Since the rules of a section stay in place when it
+  moves (#622), a file of many small sections, or one that is mostly rules, could still be over
+  that limit after `context optimize`, and the rules past it were not in Codex's context.
+  - When the `AGENTS.md` files of a Codex session are still over the limit, more text moves: out
+    of the sections that are under 2,000 characters or had too little to move, the section whose
+    move saves the most bytes first, until the files fit. The split and the pointer are the ones
+    every other section gets, and `--keep blocks|sentences` applies.
+  - No directive moves for the limit. A section whose table has a row that reads as a rule is left
+    alone by this step, and so is text shorter than the pointer that would replace it.
+  - When the files cannot fit (their rules alone are over the limit), only sections that start in
+    the part Codex reads move, and the preview and `--write` name each directive Codex does not
+    read whole as `file:line`, with its line after the changes. A directive the limit cuts through
+    is named first and marked "cut off", with how many of its bytes Codex reads. This is a
+    warning: `--write` still writes, and the exit code is 0.
+  - For a session in a subfolder the limit is on the root file and the subfolder's file together.
+    Sections of the subfolder's file move first; the root file changes only when that file has
+    nothing left to move.
+  - **The root file can change for a subfolder's session though it fits on its own.** Each such
+    move brings more of that session's rules under the limit. The preview names the session on
+    each section that moves for it.
+  - **Nothing moves where every Codex session fits**, and the files of an agent without this
+    limit are not looked at. Where no Codex session's `AGENTS.md` files add up to more than
+    32,768 bytes, no section moves for the limit.
+  - A subfolder's `AGENTS.md` that is a link to the root file makes Codex read that file twice.
+    Its bytes, and what a move saves in it, count twice.
+  - The preview marks each such section "for Codex's byte limit" and has a new block that gives
+    the size before and after.
+  - `@promptci/core`: `OptimizeResult` has a new field `codexLimits`.
+    `OptimizedSection.trigger` can be `limit`, and such a section has `limitCwd`, the session it
+    moved for. New supported type exports: `CodexLimitOutcome` and `DirectivePastLimit`. Code that
+    builds an `OptimizeResult` itself, or that switches over every `trigger`, needs the new field
+    and the new value.
+  - **Fixed: `context optimize` no longer rewrites a file's line endings.** A file with both CRLF
+    and LF lines was written back with CRLF on every line, and was reported as a change when
+    nothing else in it changed. Each line now keeps its own ending. The lines the command writes
+    take the ending most lines of the file have.
+  - See [Docs/cli-reference.md](Docs/cli-reference.md#codexs-byte-limit).
 
 ## 0.6.0
 

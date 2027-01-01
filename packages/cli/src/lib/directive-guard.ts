@@ -10,7 +10,7 @@ import type { DirectiveChange, DirectiveCheck, FileChange, ScanInput } from '@pr
 type Source = Pick<ScanInput, 'repoPath' | 'projectType' | 'include' | 'exclude'>;
 
 /** Repository text on one line, without control characters. */
-function oneLine(text: string, max = 160): string {
+export function oneLine(text: string, max = 160): string {
   // eslint-disable-next-line no-control-regex
   const clean = text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim();
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;

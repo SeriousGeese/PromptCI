@@ -1,11 +1,11 @@
 import * as path from 'node:path';
 import type { Readable } from 'node:stream';
 import { analyzeContext, describeTokenEstimator, scanFilesWithAliases, optimizeContext, checkDirectivesKept } from '@promptci/core';
-import type { ContextAnalysis, KeepUnit, OptimizedFileSize, OptimizedSection, PromptCiIssue } from '@promptci/core';
+import type { CodexLimitOutcome, ContextAnalysis, KeepUnit, OptimizedFileSize, OptimizedSection, PromptCiIssue } from '@promptci/core';
 import { loadConfig } from '../config.js';
 import { requireDirectoryOrExit } from '../lib/directory.js';
 import { applyChangesInteractively, NonInteractiveError, type ApplyUnit } from '../lib/interactive-apply.js';
-import { directiveMovedLines, directiveRefusalLines } from '../lib/directive-guard.js';
+import { directiveMovedLines, directiveRefusalLines, oneLine } from '../lib/directive-guard.js';
 
 export type ContextAnalyzeOptions = {
   scanPath?: string;
@@ -146,12 +146,28 @@ export async function runContextOptimize(options: ContextOptimizeOptions): Promi
     exclude: config.exclude,
   });
 
-  const { changes, sections, sizes } = await optimizeContext(files, { repoRoot: resolvedPath, keep: options.keep, aliases });
+  const { changes, sections, sizes, codexLimits } = await optimizeContext(files, { repoRoot: resolvedPath, keep: options.keep, aliases });
 
   // #622: which lines stay in the always-loaded file and which move, before the diffs.
-  for (const line of formatOptimizePlan(sections, sizes, resolvedPath)) print(line);
+  for (const line of formatOptimizePlan(sections, sizes, resolvedPath, codexLimits)) print(line);
+
+  // The directives Codex still does not read, when an AGENTS.md chain stays over Codex's byte
+  // limit. A warning, never a refusal: the changes still make the file smaller.
+  const pastLimit = codexLimitWarningLines(codexLimits, resolvedPath);
+  const warnPastLimit = (): void => {
+    if (pastLimit.length === 0) return;
+    if (apply) {
+      const [first, ...rest] = pastLimit;
+      console.error(`Warning: ${first}`);
+      for (const line of rest) console.error(line);
+    } else {
+      for (const line of pastLimit) print(line);
+      print('');
+    }
+  };
 
   if (changes.length === 0) {
+    warnPastLimit();
     print('No cache optimization changes needed.');
     return;
   }
@@ -175,6 +191,7 @@ export async function runContextOptimize(options: ContextOptimizeOptions): Promi
     console.error(`Warning: ${first}`);
     for (const line of rest) console.error(line);
   }
+  if (apply) warnPastLimit();
 
   if (apply) {
     print(`\nApplying caching optimization changes (${changes.length} change(s)):`);
@@ -209,6 +226,10 @@ export async function runContextOptimize(options: ContextOptimizeOptions): Promi
     print('');
     for (const line of directiveMovedLines(check.moved)) print(line);
   }
+  if (!apply && pastLimit.length > 0) {
+    print('');
+    for (const line of pastLimit) print(line);
+  }
   if (!apply && refusal) {
     print('');
     for (const line of refusal) print(line);
@@ -234,14 +255,24 @@ export function formatOptimizePlan(
   sections: readonly OptimizedSection[],
   sizes: readonly OptimizedFileSize[],
   repoRoot: string,
+  codexLimits: readonly CodexLimitOutcome[] = [],
 ): string[] {
-  if (sections.length === 0) return [];
+  if (sections.length === 0 && codexLimits.length === 0) return [];
   const rel = (p: string): string => path.relative(repoRoot, p).replace(/\\/g, '/');
   const count = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? '' : 's'}`;
-  const out: string[] = ['', 'Sections considered:'];
+  const out: string[] = sections.length === 0 ? [] : ['', 'Sections considered:'];
 
   for (const section of sections) {
-    const where = `${rel(section.filePath)} "${section.heading}" (lines ${section.startLine}-${section.endLine})`;
+    // A section that is neither large nor volatile moves only for Codex's byte limit; the block
+    // at the end of the plan says which chain was over it. A file near the root can change for a
+    // session in a subfolder while its own session fits, so the line names that session.
+    const forLimit =
+      section.trigger !== 'limit'
+        ? ''
+        : section.limitCwd
+          ? `, for the byte limit of a Codex session in ${section.limitCwd}/`
+          : ", for Codex's byte limit";
+    const where = `${rel(section.filePath)} "${section.heading}" (lines ${section.startLine}-${section.endLine})${forLimit}`;
     const staying = section.lines.filter((l) => l.fate !== 'move').length;
     const moving = section.lines.filter((l) => l.fate !== 'stay').length;
 
@@ -295,7 +326,117 @@ export function formatOptimizePlan(
       );
     }
   }
+
+  if (codexLimits.length > 0) {
+    const limit = codexLimits[0]!.limitBytes;
+    out.push('', `Codex's byte limit (project_doc_max_bytes, ${limit} bytes by default; Codex stops reading its AGENTS.md files there):`);
+    for (const chain of codexLimits) {
+      const n = chain.sectionsMoved;
+      const cut = chain.directivesPastLimit.filter((d) => d.cut).length;
+      const past = chain.directivesPastLimit.length - cut;
+      const pastLimit =
+        past + cut === 0
+          ? 'No directive is past the limit.'
+          : cut === 0
+            ? `Codex likely does not read ${count(past, 'directive')} past the limit.`
+            : past === 0
+              ? `The limit cuts through ${count(cut, 'directive')}, and none is past it.`
+              : `Codex likely does not read ${count(past, 'directive')} past the limit, and the limit cuts through ${cut} more.`;
+      // A file before the chain's last is read by other sessions too: those in its own folder,
+      // and in every other folder below it. Say so when it changes for this one.
+      const last = chain.files[chain.files.length - 1];
+      const shared = [...new Set(chain.files)]
+        .filter((file) => file !== last)
+        .map((file) => ({ file, moved: sections.filter((s) => s.trigger === 'limit' && s.limitCwd === chain.cwd && s.filePath === file).length }))
+        .filter(({ moved }) => moved > 0)
+        .map(
+          ({ file, moved }) =>
+            `${moved} of them ${moved === 1 ? 'is' : 'are'} in ${rel(file)}, which Codex sessions in other folders read too, ` +
+            'so that file changes for those sessions as well. ',
+        )
+        .join('');
+      let result: string;
+      if (chain.bytesAfter <= chain.limitBytes) {
+        result =
+          `${count(n, 'more section')} ${n === 1 ? 'moves' : 'move'} for it, the ones whose move saves the most bytes first. ` +
+          `${shared}That leaves ${chain.bytesAfter} bytes, under the limit.`;
+      } else if (n === 0) {
+        result = `The moves this command makes cannot bring it under the limit, and nothing that Codex reads is left to move. ${pastLimit}`;
+      } else {
+        result =
+          `The moves this command makes cannot bring it under the limit. ${count(n, 'section')} that Codex reads ` +
+          `${n === 1 ? 'moves' : 'move'} for it, which brings more of the rules after ${n === 1 ? 'it' : 'them'} under the limit. ` +
+          `${shared}That leaves ${chain.bytesAfter} bytes. ${pastLimit}`;
+      }
+      out.push(
+        `- ${codexChainLabel(chain, rel)}: over the limit at ${chain.bytesBefore} bytes${chain.bytesBefore === chain.bytesOnDisk ? '' : ' after the other moves'}. ${result}`,
+      );
+    }
+  }
   out.push('');
+  return out;
+}
+
+/**
+ * The files of a Codex chain, and the folder of the session when it is not the repository root. A
+ * file that is in the chain twice (a subfolder's AGENTS.md that is a link to it) is named once.
+ */
+function codexChainLabel(chain: CodexLimitOutcome, rel: (p: string) => string): string {
+  const times = new Map<string, number>();
+  for (const file of chain.files) times.set(file, (times.get(file) ?? 0) + 1);
+  const files = [...times].map(([file, n]) => rel(file) + (n === 1 ? '' : n === 2 ? ', read twice' : `, read ${n} times`));
+  return files.join(' + ') + (chain.cwd === '' ? '' : ` (a Codex session in ${chain.cwd}/)`);
+}
+
+/**
+ * The lines that name each directive Codex does not read whole, for every AGENTS.md chain that is
+ * still over Codex's byte limit after the changes: those past the limit, and before them the one
+ * the limit cuts through. Empty when every chain fits.
+ *
+ * A directive is named once, by the line it starts on in the file on disk, with its line after the
+ * changes when that differs. A longer chain repeats the directives of the chain it starts with, so
+ * those are counted and not listed again.
+ */
+export function codexLimitWarningLines(codexLimits: readonly CodexLimitOutcome[], repoRoot: string): string[] {
+  const rel = (p: string): string => path.relative(repoRoot, p).replace(/\\/g, '/');
+  const out: string[] = [];
+  const listed = new Set<string>();
+  let any = false;
+  for (const chain of codexLimits) {
+    if (chain.directivesPastLimit.length === 0) continue;
+    any = true;
+    const n = chain.directivesPastLimit.length;
+    const changed = chain.bytesAfter !== chain.bytesBefore || chain.directivesPastLimit.some((d) => d.line !== d.lineAfter);
+    // The limit is one point of the chain, so it cuts through one directive at most: the first.
+    const cut = chain.directivesPastLimit.some((d) => d.cut);
+    out.push(
+      `With Codex's default limit of ${chain.limitBytes} bytes (project_doc_max_bytes), ${codexChainLabel(chain, rel)} ` +
+        `${chain.files.length === 1 ? 'is' : 'add up to'} ${changed ? 'still ' : ''}${chain.bytesAfter} bytes${changed ? ' after these changes' : ''}, ` +
+        `so Codex likely does not read ${n === 1 ? 'this directive' : `these ${n} directives`}` +
+        `${cut ? ` in full (the limit cuts through ${n === 1 ? 'it' : 'the first'})` : ''}:`,
+    );
+    let repeated = 0;
+    for (const d of chain.directivesPastLimit) {
+      const key = `${d.filePath}\u0000${d.lineAfter}\u0000${d.kind}\u0000${d.text}`;
+      if (listed.has(key)) {
+        repeated++;
+        continue;
+      }
+      listed.add(key);
+      const file = rel(d.filePath);
+      const after = d.line === d.lineAfter ? '' : d.line === undefined ? ', line as it is after these changes' : `, line ${d.lineAfter} after these changes`;
+      // Codex reads the start of this one: a rule without its end is not the rule.
+      const cutOff = d.cut ? `, cut off: Codex reads the first ${d.cut.bytesRead} of its ${d.cut.bytes} bytes` : '';
+      out.push(`  - ${file}:${d.line ?? d.lineAfter} (${d.kind}${after}${cutOff}): ${oneLine(d.text)}`);
+    }
+    if (repeated > 0) out.push(`  - and the ${repeated} listed above`);
+  }
+  if (any) {
+    out.push(
+      'Codex does not see what is past its limit. Move these higher in the file, shorten the file by hand, ' +
+        'or raise project_doc_max_bytes in the Codex configuration.',
+    );
+  }
   return out;
 }
 

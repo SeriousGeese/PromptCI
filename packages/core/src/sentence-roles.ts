@@ -411,45 +411,78 @@ function classifyProse(s: Sentence, text: string, offset: number): Classified {
   if (linkDominant && proseWords(s.text, []) <= 4) return { role: 'reference', reason: 'link', label };
 
   // Leading condition: "If X, do Y." The directive is the clause after the condition.
-  const cond = CONDITION_LEADS.exec(text);
-  if (cond) {
-    for (const split of conditionSplits(text, s, offset)) {
-      // The main clause may be one word: "If in doubt, ask."
-      const main = readClause(split.main, s, offset + split.mainOffset, true);
-      if (main) {
-        main.directive.scope.condition = split.condition.toLowerCase();
-        return { role: 'conditional', reason: `condition + ${main.reason}`, directive: main.directive, label };
-      }
-    }
-    return { role: 'description', reason: 'condition without directive', label };
-  }
-
   // Leading scope phrase: "For X, do Y." / "In tests, prefer Z."
-  const scope = SCOPE_LEADS.exec(text);
-  if (scope) {
-    for (const split of conditionSplits(text, s, offset)) {
-      const main = readClause(split.main, s, offset + split.mainOffset);
-      if (main) {
-        main.directive.scope.prefix = split.condition.toLowerCase();
-        return { role: 'directive', reason: `scope + ${main.reason}`, directive: main.directive, label };
-      }
-    }
-  }
+  const opening = readLed(text, s, offset);
+  if (opening) return { ...opening, label };
+  if (CONDITION_LEADS.test(text)) return { role: 'description', reason: 'condition without directive', label };
 
   const clause = readClause(text, s, offset);
   if (clause) return { role: 'directive', reason: clause.reason, directive: clause.directive, label };
 
-  // A directive after a dash or semicolon: "Size labels are automatic — don't set them."
-  const tail = /(?:\s[—–-]{1,2}\s|;\s+|:\s+|,\s+so\s+)(?=\S)/g;
+  // A directive after a dash, a semicolon or a colon: "Size labels are automatic — don't set them."
+  const tail = /(?:\s[—–-]{1,2}\s|;\s+|[:：]\s+|,\s+so\s+)(?=\S)/g;
+  const led: number[] = [];
   for (let m = tail.exec(text); m; m = tail.exec(text)) {
     const at = m.index + m[0].length;
     if (inCode(s, offset + m.index)) continue;
-    const later = readClause(text.slice(at), s, offset + at, true);
+    const rest = text.slice(at);
+    const later = readClause(rest, s, offset + at, true);
     if (later) return { role: 'directive', reason: `later clause + ${later.reason}`, directive: later.directive, label };
+    if (led.length < MAX_LED_READS && opensLed(rest)) led.push(at);
+  }
+  // No later clause opens with its rule. One may open with a condition or a scope of its own:
+  // "`out/` vs `reports/`: when adding a report, put it under `reports/`." The words before it are
+  // a label that the pattern above does not read (two names, a name among words, a long phrase),
+  // or a clause that describes.
+  for (const at of led) {
+    const later = readLed(text.slice(at), s, offset + at, true);
+    if (later) return { ...later, reason: `later clause + ${later.reason}`, label };
   }
 
   if (linkDominant) return { role: 'reference', reason: 'link', label };
   return { role: 'description', reason: 'no directive', label };
+}
+
+/**
+ * How many later clauses of one sentence are read for a condition or a scope of their own. Each
+ * read tries up to six places to split, so the cap bounds the work on a sentence of many clauses.
+ */
+const MAX_LED_READS = 4;
+
+/** "Where to ask questions", "when to use it": a question in other words, not a condition. */
+const INDIRECT_QUESTION = /^(?:where|when|whether or not)\s+to\b/i;
+
+/** Whether a later clause opens with a condition or a scope phrase that a rule may follow. */
+function opensLed(text: string): boolean {
+  return (CONDITION_LEADS.test(text) || SCOPE_LEADS.test(text)) && !INDIRECT_QUESTION.test(text);
+}
+
+/**
+ * A clause that opens with a condition ("If X, do Y.") or with a scope phrase ("For X, do Y.", "In
+ * tests, prefer Z."): the rule after it, or null when the words after it are no rule.
+ *
+ * `later` is set for a clause behind a dash, a semicolon or a colon, which is read more strictly:
+ * - its condition ends before the next semicolon, which ends the clause;
+ * - "never" is read as a prohibition only before a verb. Behind a comma it more often sets two
+ *   things against each other: "it reads the gauges, never the boards".
+ */
+function readLed(text: string, s: Sentence, offset: number, later = false): Pick<Classified, 'role' | 'reason' | 'directive'> | null {
+  const condition = CONDITION_LEADS.test(text);
+  if (!condition && !SCOPE_LEADS.test(text)) return null;
+  for (const split of conditionSplits(text, s, offset)) {
+    if (later && split.condition.includes(';')) break;
+    // After a condition the main clause may be one word: "If in doubt, ask."
+    const main = readClause(split.main, s, offset + split.mainOffset, condition);
+    if (!main) continue;
+    if (later && main.reason === 'negative imperative' && main.directive.verb !== '' && !isImperativeVerb(main.directive.verb) && /^(?:\w+[,\s]+){0,3}never\b/i.test(split.main)) continue;
+    if (condition) {
+      main.directive.scope.condition = split.condition.toLowerCase();
+      return { role: 'conditional', reason: `condition + ${main.reason}`, directive: main.directive };
+    }
+    main.directive.scope.prefix = split.condition.toLowerCase();
+    return { role: 'directive', reason: `scope + ${main.reason}`, directive: main.directive };
+  }
+  return null;
 }
 
 /** Words of `text` outside `spans`. */
@@ -509,7 +542,7 @@ function conditionSplits(text: string, s: Sentence, offset: number): Array<{ con
     const c = text[i];
     if (c === '(' || c === '[') depth++;
     else if ((c === ')' || c === ']') && depth > 0) depth--;
-    if (depth > 0 || (c !== ',' && c !== ':' && c !== '—')) continue;
+    if (depth > 0 || (c !== ',' && c !== ':' && c !== '：' && c !== '—')) continue;
     if (inCode(s, offset + i) || inSorted(s.quoteSpans, offset + i)) continue;
     let j = i + 1;
     while (j < text.length && /\s/.test(text[j]!)) j++;
