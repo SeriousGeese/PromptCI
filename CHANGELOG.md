@@ -14,6 +14,30 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **A name with what it is, written with a dash, is read as a description.** In a list of folders
+  and files, "`reporters/` — output reporters", "`scripts/` - release scripts" and "`Makefile` --
+  build automation" were read as rules: "output", "release" and "build" are also verbs, so the words
+  behind the dash looked like an imperative. They are now read as what they are, in every check
+  that reads rules and in `promptci diff`. Found by an exploratory benchmark.
+  - `context optimize` kept such a list in the always-loaded file as if each line were a rule. It
+    now moves with the rest of its section.
+  - This is read only where the words behind the dash open with one of fifteen words that name a
+    kind of thing (`access`, `build`, `compile`, `design`, `file`, `log`, `model`, `number`,
+    `output`, `query`, `release`, `state`, `tag`, `test`, `type`) and a plain noun follows.
+  - Everything else behind a name and a dash stays a rule, as it was:
+    - a clause that opens with any other verb ("`make unit` - run unit tests", "`pnpm` — use this
+      instead of npm"), even where it describes what a command does;
+    - one of the fifteen words used as a verb ("`parser.ts` — test the parser", "`docs/` — build
+      and publish the docs");
+    - a clause with a negation, "must", "always", "only", "every", "instead of", "prefer", "you" or
+      a condition anywhere in it ("`fixtures/` — test data, never load it in production");
+    - a rule in a clause further on ("`tests/` — test fixtures; keep one file for each depot"), an
+      item of a task list ("- [ ] ..."), and more than one name in front of the dash.
+  - One shape changes that can be a rule: one of the fifteen words with a bare noun behind it
+    ("`parser.ts` — test edge cases") is now read as a description. "Always test edge cases" or
+    "test all edge cases" states the rule.
+  - The colon form ("`ac/`: manage the firewall rules") is unchanged.
+
 ## 0.6.1
 
 `context optimize` now works to Codex's size limit. When the `AGENTS.md` files a Codex session

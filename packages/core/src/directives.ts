@@ -30,7 +30,7 @@
 
 import { scanFencedLines } from './markdown-fences.js';
 import { withoutTrailing } from './linear-readers.js';
-import { isRule, sentenceRoles, type RoledSentence } from './sentence-roles.js';
+import { isImperativeVerb, isRule, sentenceRoles, type RoledSentence } from './sentence-roles.js';
 
 export type DirectiveKind = 'must' | 'must_not' | 'should' | 'should_not' | 'command' | 'sequence';
 
@@ -238,10 +238,114 @@ const NOTHING_REPORTED =
 const NO_SUBJECT = /^\s*(?:[-*+]\s+)?no\s+[a-z][^,]*?\b(?:should|must|shall|may|can|will|is to|are to)\b/i;
 
 /**
+ * All that stands in front of the clause a rule was read from, when that is one code span and a
+ * dash: "`ac/` — ", after the marks the role grammar skips at the start of a sentence. A checkbox
+ * is no such mark: an item of a task list is a thing to do, so "[ ] `ac/` — update the rules"
+ * stays a rule.
+ */
+const NAME_THEN_DASH = /^[^\p{L}\p{N}`"'“@[(]*`[^`\n]{1,60}`\s+(?:—|–|--?)\s+$/u;
+
+/** Where a further clause of a sentence starts: behind a dash with a space on each side, or a semicolon. */
+const FURTHER_CLAUSE = /(?:\s(?:—|–|--?)\s+|;\s+)(?=\S)/g;
+/** The most further clauses of one sentence that are read for a rule of their own. */
+const MAX_FURTHER_CLAUSES = 4;
+
+/**
+ * Words of the imperative list that, right behind a name, are more often the first noun of what
+ * the name is: "`reporters/` — output reporters", "`tests/` — test fixtures", "`Makefile` - build
+ * automation". A verb that is seldom such a noun is not listed: "`make unit` - run unit tests" says
+ * what to run, and stays a rule.
+ */
+const NAME_NOUNS = new Set(['access', 'build', 'compile', 'design', 'file', 'log', 'model', 'number', 'output', 'query', 'release', 'state', 'tag', 'test', 'type']);
+
+/**
+ * Words that, right behind one of {@link NAME_NOUNS}, show it is the verb after all: an article or
+ * a pronoun ("test the parser", "log it"), a preposition or a particle ("build for production",
+ * "log to stderr"), a word of number or of manner.
+ */
+const AFTER_VERB = new Set(
+  (
+    'the a an this that these those each every all any no your its their our my it them us me one both either ' +
+    'neither some more less most many few several enough another other such what which who whose whether how ' +
+    'where when why if unless until to for with without within in on onto from into at by as via up out down ' +
+    'back over off away through across against about per before after again together instead not only just ' +
+    'also first then once twice yourself everything anything nothing something'
+  ).split(' '),
+);
+
+/**
+ * Words of a rule, wherever they stand in the clause: second person, a condition, "only", "every",
+ * a preference. With {@link NEGATION} and {@link MODAL} they keep "`fixtures/` — test data, never
+ * load it in production" and "`pnpm` — build tool, use it instead of npm" rules.
+ */
+const RULE_WORDS =
+  /\b(?:you|your|please|every|each|only|if|when|whenever|unless|until|not|instead(?:\s+of)?|rather\s+than|prefer(?:s|red|ably)?|make\s+sure|ensure|remember)\b/i;
+
+/** A word of a clause that can be one of its verbs: after a comma, "and", "or", "then", "+", "&" or "/". */
+const COORDINATED = /(?:,|[+&/]|\b(?:and|or|then))\s*([A-Za-z][A-Za-z-]*)/g;
+
+/**
+ * Whether `clause`, which the role grammar read as an imperative with `verb`, reads as well as a
+ * noun phrase that says what a name is: "output reporters", "test fixtures and helpers", "build
+ * automation". It does when all of these hold:
+ * - its first word is one of {@link NAME_NOUNS};
+ * - the next word is a plain word, and none of {@link AFTER_VERB}, an adverb in -ly, a code span
+ *   or a number, which an imperative's object or complement opens with;
+ * - no verb is joined to it ("build and publish the docs", "log the error, continue");
+ * - it has no negation, no modal and none of {@link RULE_WORDS}.
+ *
+ * Everything else behind a name stays the rule the role grammar read: losing a rule costs more
+ * than keeping a description.
+ */
+function readsAsNounPhrase(clause: string, verb: string): boolean {
+  if (!NAME_NOUNS.has(verb)) return false;
+  const prose = proseOf(clause);
+  if (NEGATION.test(prose) || MODAL.test(prose) || RULE_WORDS.test(prose)) return false;
+  const at = clause.toLowerCase().indexOf(verb);
+  const next = /^[\s*_]*([^\s,;:()[\]{}]*)/.exec(clause.slice(at + verb.length))![1]!;
+  if (next !== '') {
+    const word = withoutTrailing(next, '.,;:!?*_').toLowerCase();
+    if (!/^\p{L}[\p{L}\p{N}'’_./-]*$/u.test(word) || AFTER_VERB.has(word) || /^[a-z]{4,}ly$/.test(word)) return false;
+  }
+  for (const m of prose.matchAll(COORDINATED)) {
+    const word = m[1]!.toLowerCase();
+    if (isImperativeVerb(word) && !NAME_NOUNS.has(word)) return false;
+  }
+  return true;
+}
+
+/**
+ * True for "`reporters/` — output reporters": a code span, a dash, and right behind it a clause
+ * that the role grammar read as an imperative and that reads as well as a noun phrase
+ * ({@link readsAsNounPhrase}). The span names a thing and the clause says what it is. The role
+ * grammar records a label only in front of a colon, so the dash form is recognised here.
+ *
+ * A rule in a clause further on is not what the name is, and stays a rule: "`tests/` — test
+ * fixtures; keep one file for each depot".
+ */
+function namedBeforeDash(s: RoledSentence): boolean {
+  if (s.label !== undefined || s.reason !== 'later clause + imperative') return false;
+  const clause = s.directive!.text;
+  const at = s.text.indexOf(clause);
+  if (at <= 0 || !NAME_THEN_DASH.test(s.text.slice(0, at))) return false;
+  if (!readsAsNounPhrase(clause, s.directive!.verb)) return false;
+  let read = 0;
+  for (const m of clause.matchAll(FURTHER_CLAUSE)) {
+    if (read++ === MAX_FURTHER_CLAUSES) break;
+    // A dash or a semicolon inside a code span separates nothing.
+    if ((clause.slice(0, m.index).split('`').length - 1) % 2 === 1) continue;
+    const further = sentenceRoles(clause.slice(m.index + m[0].length)).sentences.find(isRule);
+    if (further && kindOfRule(further, null) !== null) return false;
+  }
+  return true;
+}
+
+/**
  * The kind of a sentence that the role grammar reads as a rule, or null for the shapes that are
  * not one here: a past guess ("it should have caught"), a name with what it does ("`ac/`: manage
- * the firewall rules", where the words after the colon describe, in the imperative mood), a status
- * record ("Active Task: fix the login bug") and a report of nothing ("No findings.").
+ * the firewall rules", where the words after the colon describe, in the imperative mood), a name
+ * with what it is behind a dash ("`reporters/` — output reporters"), a status record ("Active
+ * Task: fix the login bug") and a report of nothing ("No findings.").
  */
 function kindOfRule(s: RoledSentence, heading: string | null): DirectiveKind | null {
   const d = s.directive!;
@@ -250,7 +354,8 @@ function kindOfRule(s: RoledSentence, heading: string | null): DirectiveKind | n
   if (STATUS_LABEL.test(s.text)) return null;
   if (d.polarity === 'dont' && NOTHING_REPORTED.test(s.text)) return null;
   const orderWords = ORDER_WORDS.test(prose.replace(AFTER_IDIOM, ' '));
-  const named = (s.label ?? '').startsWith('`') && (s.reason === 'imperative' || s.reason === 'later clause + imperative');
+  const named =
+    ((s.label ?? '').startsWith('`') && (s.reason === 'imperative' || s.reason === 'later clause + imperative')) || namedBeforeDash(s);
   if (named && d.polarity === 'do' && !orderWords) return null;
   const hedged = HEDGE.test(proseOf(s.text));
 
