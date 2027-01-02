@@ -342,11 +342,11 @@ export function formatOptimizePlan(
             : past === 0
               ? `The limit cuts through ${count(cut, 'directive')}, and none is past it.`
               : `Codex likely does not read ${count(past, 'directive')} past the limit, and the limit cuts through ${cut} more.`;
-      // A file before the chain's last is read by other sessions too: those in its own folder,
-      // and in every other folder below it. Say so when it changes for this one.
-      const last = chain.files[chain.files.length - 1];
-      const shared = [...new Set(chain.files)]
-        .filter((file) => file !== last)
+      // A file before the chain's last place is read by other sessions too: those in its own
+      // folder, and in every other folder below it. Say so when it changes for this one. A
+      // subfolder's link to the root file puts that file in the last place as well, and it is
+      // still the root session's file.
+      const shared = [...new Set(chain.files.slice(0, -1))]
         .map((file) => ({ file, moved: sections.filter((s) => s.trigger === 'limit' && s.limitCwd === chain.cwd && s.filePath === file).length }))
         .filter(({ moved }) => moved > 0)
         .map(
@@ -384,7 +384,7 @@ export function formatOptimizePlan(
 function codexChainLabel(chain: CodexLimitOutcome, rel: (p: string) => string): string {
   const times = new Map<string, number>();
   for (const file of chain.files) times.set(file, (times.get(file) ?? 0) + 1);
-  const files = [...times].map(([file, n]) => rel(file) + (n === 1 ? '' : n === 2 ? ', read twice' : `, read ${n} times`));
+  const files = [...times].map(([file, n]) => rel(file) + (n === 1 ? '' : n === 2 ? ' read twice' : ` read ${n} times`));
   return files.join(' + ') + (chain.cwd === '' ? '' : ` (a Codex session in ${chain.cwd}/)`);
 }
 
@@ -407,29 +407,54 @@ export function codexLimitWarningLines(codexLimits: readonly CodexLimitOutcome[]
     any = true;
     const n = chain.directivesPastLimit.length;
     const changed = chain.bytesAfter !== chain.bytesBefore || chain.directivesPastLimit.some((d) => d.line !== d.lineAfter);
-    // The limit is one point of the chain, so it cuts through one directive at most: the first.
-    const cut = chain.directivesPastLimit.some((d) => d.cut);
-    out.push(
-      `With Codex's default limit of ${chain.limitBytes} bytes (project_doc_max_bytes), ${codexChainLabel(chain, rel)} ` +
-        `${chain.files.length === 1 ? 'is' : 'add up to'} ${changed ? 'still ' : ''}${chain.bytesAfter} bytes${changed ? ' after these changes' : ''}, ` +
-        `so Codex likely does not read ${n === 1 ? 'this directive' : `these ${n} directives`}` +
-        `${cut ? ` in full (the limit cuts through ${n === 1 ? 'it' : 'the first'})` : ''}:`,
-    );
+    // The lines first, since the header points at them. A directive an earlier chain listed is
+    // counted here and not printed again.
+    const lines: string[] = [];
     let repeated = 0;
+    // Where the directive the limit cuts through is: the first line printed here, or a line above.
+    let cutAt: 'none' | 'first' | 'later' | 'above' = 'none';
     for (const d of chain.directivesPastLimit) {
       const key = `${d.filePath}\u0000${d.lineAfter}\u0000${d.kind}\u0000${d.text}`;
       if (listed.has(key)) {
         repeated++;
+        if (d.cut) cutAt = 'above';
         continue;
       }
       listed.add(key);
+      if (d.cut) cutAt = lines.length === 0 ? 'first' : 'later';
       const file = rel(d.filePath);
       const after = d.line === d.lineAfter ? '' : d.line === undefined ? ', line as it is after these changes' : `, line ${d.lineAfter} after these changes`;
       // Codex reads the start of this one: a rule without its end is not the rule.
       const cutOff = d.cut ? `, cut off: Codex reads the first ${d.cut.bytesRead} of its ${d.cut.bytes} bytes` : '';
-      out.push(`  - ${file}:${d.line ?? d.lineAfter} (${d.kind}${after}${cutOff}): ${oneLine(d.text)}`);
+      lines.push(`  - ${file}:${d.line ?? d.lineAfter} (${d.kind}${after}${cutOff}): ${oneLine(d.text)}`);
     }
-    if (repeated > 0) out.push(`  - and the ${repeated} listed above`);
+    const printed = lines.length;
+    if (repeated > 0) lines.push(`  - ${printed === 0 ? '' : 'and '}the ${repeated} listed above`);
+    // The limit is one point of the chain, so it cuts through one directive at most. "The first"
+    // is only right when that directive is the first line below the header.
+    const cutThrough =
+      cutAt === 'none'
+        ? ''
+        : n === 1
+          ? 'it'
+          : cutAt === 'first'
+            ? 'the first'
+            : cutAt === 'above' && printed > 0
+              ? 'one of those listed above'
+              : 'one of them';
+    // One file read twice is one subject, and several files are several.
+    const still = changed ? 'still ' : '';
+    const size =
+      chain.files.length === 1
+        ? `is ${still}`
+        : `${still}${new Set(chain.files).size === 1 ? 'adds' : 'add'} up to `;
+    out.push(
+      `With Codex's default limit of ${chain.limitBytes} bytes (project_doc_max_bytes), ${codexChainLabel(chain, rel)} ` +
+        `${size}${chain.bytesAfter} bytes${changed ? ' after these changes' : ''}, ` +
+        `so Codex likely does not read ${n === 1 ? 'this directive' : `these ${n} directives`}` +
+        `${cutThrough === '' ? '' : ` in full (the limit cuts through ${cutThrough})`}:`,
+      ...lines,
+    );
   }
   if (any) {
     out.push(

@@ -429,6 +429,10 @@ Codex does not see what is past its limit. Move these higher in the file, shorte
   it. One that starts before the limit and ends after it is "cut off": Codex reads its first
   bytes, which is not the rule. It is the first of the list, and there is one at most. A
   directive that ends at or before the limit is read whole and is not listed.
+- A directive is listed once. A session in a subfolder reads the root file too, so its list
+  counts the root file's directives ("and the 12 listed above") and prints only its own. When the
+  directive the limit cuts through is one of those counted, the first line says "the limit cuts
+  through one of those listed above" and not "the first".
 - The scan goes by the line. Its finding "AGENTS.md chain may exceed Codex's default size limit"
   names the line the limit falls on, and the directive inventory counts a directive that starts
   on that line as loaded. So this list can name one directive more than the scan counts as not

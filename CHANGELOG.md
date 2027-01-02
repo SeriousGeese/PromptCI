@@ -14,6 +14,14 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
+- **Fixed: the list of rules Codex does not read, from `context optimize`, points at a line it
+  prints.** For a Codex session in a subfolder, the list's first line said "the limit cuts through
+  the first" though that rule is counted as listed above and not printed again. It now says "one
+  of those listed above". Where a subfolder's `AGENTS.md` is a link to the root file, the line
+  reads "AGENTS.md read twice ... adds up to", and the preview says that the root file changes
+  for sessions in other folders too. Wording only: the same sections move and the same rules are
+  named.
+
 ## 0.6.1
 
 `context optimize` now works to Codex's size limit. When the `AGENTS.md` files a Codex session
