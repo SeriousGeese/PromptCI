@@ -11,6 +11,14 @@ This service plans the delivery rounds of a small dairy and prints the route she
 - `src/rounds/` — rounds must not span two depots.
 - The `dist/` folder is generated — rebuild it with `pnpm build`.
 - Route sheets are printed at the depot — send them to the depot's printer only.
+- `pnpm` — use this instead of npm.
+- `src/depots/` — keep this in sync with `src/rounds/`.
+- `routes.ts` — update this when you add a depot.
+- `--dry-run` — use it on every planning run.
+- `src/prices/seasons.json` — treat as read-only.
+- `fixtures/seed/` — test rounds, never load them at a depot.
+- `make seed` — load the test rounds and never run it at a depot.
+- `schema.sql` — when you change a table, regenerate it with `pnpm schema`.
 
 The planner was the first part of the service, written when the dairy had one van and a single
 round through the village. Orders came in on paper slips then, and the driver sorted them by street

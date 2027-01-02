@@ -14,22 +14,29 @@ into the GitHub release notes when you publish, then move them under that versio
 
 ## Unreleased
 
-- **A name with what it does is read as a description when a dash follows the name.** In a list of
-  folders, commands or functions, "`scripts/` — release scripts" and "`make seed` - load the
-  fixtures" were read as rules: the words behind the dash open like an imperative. The same line
-  with a colon ("`scripts/`: release scripts") was already read as a description. Both forms now
-  read the same way, in every check that reads rules and in `promptci diff`. Found by an
-  exploratory benchmark.
+- **A name with what it is, written with a dash, is read as a description.** In a list of folders
+  and files, "`reporters/` — output reporters", "`scripts/` - release scripts" and "`Makefile` --
+  build automation" were read as rules: "output", "release" and "build" are also verbs, so the words
+  behind the dash looked like an imperative. They are now read as what they are, in every check
+  that reads rules and in `promptci diff`. Found by an exploratory benchmark.
   - `context optimize` kept such a list in the always-loaded file as if each line were a rule. It
     now moves with the rest of its section.
-  - What is a rule behind a colon is a rule behind a dash: a prohibition ("`--force` — never pass
-    it in CI"), a rule with "must" or "always", and one that fixes an order ("`pnpm lint` — run it
-    before pushing").
-  - The dash form stays a rule in three more cases: the rule is in a clause further on ("`ac/` —
-    the controller; keep its rules sorted"), the line is an item of a task list ("- [ ] ..."), or
-    more than one code span stands in front of the dash.
-  - Under a command heading such as Commands or Testing, "`make test` — run the unit tests" is
-    still a directive, now of the kind `command`.
+  - This is read only where the words behind the dash open with one of fifteen words that name a
+    kind of thing (`access`, `build`, `compile`, `design`, `file`, `log`, `model`, `number`,
+    `output`, `query`, `release`, `state`, `tag`, `test`, `type`) and a plain noun follows.
+  - Everything else behind a name and a dash stays a rule, as it was:
+    - a clause that opens with any other verb ("`make unit` - run unit tests", "`pnpm` — use this
+      instead of npm"), even where it describes what a command does;
+    - one of the fifteen words used as a verb ("`parser.ts` — test the parser", "`docs/` — build
+      and publish the docs");
+    - a clause with a negation, "must", "always", "only", "every", "instead of", "prefer", "you" or
+      a condition anywhere in it ("`fixtures/` — test data, never load it in production");
+    - a rule in a clause further on ("`tests/` — test fixtures; keep one file for each depot"), an
+      item of a task list ("- [ ] ..."), and more than one name in front of the dash.
+  - One shape changes that can be a rule: one of the fifteen words with a bare noun behind it
+    ("`parser.ts` — test edge cases") is now read as a description. "Always test edge cases" or
+    "test all edge cases" states the rule.
+  - The colon form ("`ac/`: manage the firewall rules") is unchanged.
 - **A rule that opens with a condition or a scope is read behind a label of more than one name.**
   "`out/` vs `reports/`: When adding a report, put it under `reports/`." was read as a
   description: a label was one plain name or one code span, and a rule behind anything else had to

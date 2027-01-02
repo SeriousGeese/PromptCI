@@ -6,15 +6,20 @@ This service plans the delivery rounds of a small dairy and prints the route she
 
 - `src/rounds/` — build scripts for the weekly rounds
 - `src/sheets/` — output writers for the route sheets
-- `src/depots/` - store records, one file for each depot
+- `logs/` - log files of the vans
 - `scripts/` -- release scripts
-- `make sheets` – print the route sheets of the day
-- `loadRound()` — load a round from the planner's queue
+- `fixtures/` – test rounds and sheets
+- `tags.ts` — tag registry of the depots
 
 - `src/generated/` — never edit these files by hand.
 - `pnpm check` — always run it on a changed round.
 - `pnpm lint` — run it before pushing.
 - `src/prices/` — price tables; keep one table for each season.
+- `fixtures/seed/` — test rounds, never load them at a depot.
+- `fixtures/prices/` — test prices (do not print them on a sheet).
+- `pnpm` — build tool, use it instead of npm.
+- `make sheets` — print the route sheets of the day.
+- `src/depots/` — keep one file for each depot.
 
 The planner was the first part of the service, written when the dairy had one van and a single
 round through the village. Orders came in on paper slips then, and the driver sorted them by street

@@ -1273,21 +1273,26 @@ describe('optimizeContext and its self-check read a table row by itself', () => 
   });
 });
 
-// Found by an exploratory benchmark: a list of folders and commands written "`name` — what it does"
-// was read as a list of rules, so the whole list stayed in the always-loaded file.
-describe('optimizeContext moves a list of names with what they do, written with a dash', () => {
+// Found by an exploratory benchmark: a list of folders written "`name` — what it is" was read as a
+// list of rules, so the whole list stayed in the always-loaded file.
+describe('optimizeContext moves a list of names with what they are, written with a dash', () => {
   const FIXTURE = path.join(EXAMPLES, 'fixture-directive-name-dash');
   const AGENTS = path.join(FIXTURE, 'AGENTS.md');
-  const NAMES = ['`src/rounds/` — build scripts', '`src/sheets/` — output writers', '`src/depots/` - store records', '`scripts/` -- release scripts', '`make sheets` – print', '`loadRound()` — load a round'];
+  const NAMES = ['`src/rounds/` — build scripts', '`src/sheets/` — output writers', '`logs/` - log files', '`scripts/` -- release scripts', '`fixtures/` – test rounds and sheets', '`tags.ts` — tag registry'];
   const RULES = [
     '`src/generated/` — never edit these files by hand.',
     '`pnpm check` — always run it on a changed round.',
     '`pnpm lint` — run it before pushing.',
     '`src/prices/` — price tables; keep one table for each season.',
+    '`fixtures/seed/` — test rounds, never load them at a depot.',
+    '`fixtures/prices/` — test prices (do not print them on a sheet).',
+    '`pnpm` — build tool, use it instead of npm.',
+    '`make sheets` — print the route sheets of the day.',
+    '`src/depots/` — keep one file for each depot.',
   ];
 
   for (const keep of ['blocks', 'sentences'] as const) {
-    it(`fixture-directive-name-dash: the six names move and the four rules stay (${keep})`, async () => {
+    it(`fixture-directive-name-dash: the six names move and the nine rules stay (${keep})`, async () => {
       const result = await optimizeContext(await scanFiles({ repoPath: FIXTURE }), { repoRoot: FIXTURE, keep });
       expect(result.changes.length).toBe(2);
       const rewritten = result.changes.find((c) => c.filePath === AGENTS)!.newContent;
@@ -1300,7 +1305,7 @@ describe('optimizeContext moves a list of names with what they do, written with 
         expect(rewritten).toContain(`- ${rule}\n`);
         expect(moved).not.toContain(rule);
       }
-      expect(result.sections.map((s) => [s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([['split', 4, 0]]);
+      expect(result.sections.map((s) => [s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([['split', 9, 0]]);
       const check = await checkDirectivesKept({ repoPath: FIXTURE }, result.changes);
       expect([check.lost, check.moved, check.incomplete]).toEqual([[], [], []]);
     });
@@ -1309,11 +1314,11 @@ describe('optimizeContext moves a list of names with what they do, written with 
       const CLEAN = path.join(EXAMPLES, 'fixture-directive-name-dash-clean');
       const before = fs.readFileSync(path.join(CLEAN, 'AGENTS.md'), 'utf-8');
       const rules = extractDirectives('AGENTS.md', before).map((d) => d.text);
-      expect(rules.length).toBe(7);
+      expect(rules.length).toBe(15);
       const result = await optimizeContext(await scanFiles({ repoPath: CLEAN }), { repoRoot: CLEAN, keep });
       const rewritten = result.changes.find((c) => c.filePath === path.join(CLEAN, 'AGENTS.md'))!.newContent;
       for (const rule of rules) expect(rewritten).toContain(`- ${rule}\n`);
-      expect(result.sections.map((s) => [s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([['split', 7, 0]]);
+      expect(result.sections.map((s) => [s.outcome, s.keptDirectives, s.movedDirectives])).toEqual([['split', 15, 0]]);
       const check = await checkDirectivesKept({ repoPath: CLEAN }, result.changes);
       expect([check.lost, check.moved, check.incomplete]).toEqual([[], [], []]);
     });

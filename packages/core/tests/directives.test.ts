@@ -92,35 +92,105 @@ describe('classifyLine: rule sentences', () => {
     expect(prose('- `pnpm lint`: run it before pushing.')).toBe('sequence');
   });
 
-  it('reads a name with what it does the same way when a dash follows the name', () => {
-    // "`ac/` — manage the firewall rules" says what `ac/` does, as "`ac/`: ..." does.
-    expect(prose('- `AuthWithHttp()` – Handle HTTP-based authentication')).toBeNull();
+  it('reads a name with what it is as a description when a dash follows the name', () => {
+    // "`reporters/` — output reporters" says what the folder is. "Output" is a verb of the
+    // imperative list, so the role grammar reads the clause as a rule.
     expect(prose('- `src/reporter/` — output reporters')).toBeNull();
     expect(prose('- `scripts/` - release scripts')).toBeNull();
-    expect(prose('- `make seed` -- load the fixtures')).toBeNull();
+    expect(prose('- `Makefile` -- build automation')).toBeNull();
+    expect(prose('- `tests/` – test fixtures and helpers')).toBeNull();
+    expect(prose('- `tests/` — Test fixtures (internal + OpenAPI specs)')).toBeNull();
+    expect(prose('- `dist/` — output')).toBeNull();
     expect(prose('`scripts/` — release scripts')).toBeNull();
     expect(prose('1. `scripts/` — release scripts')).toBeNull();
-    // A semicolon inside a code span starts no further clause.
-    expect(prose('- `src/plans/` — plan the rounds with `plan --all; keep going`')).toBeNull();
-    // What is a rule behind a colon is a rule behind a dash.
+    // A clause further on that is no rule changes nothing, and a semicolon in a code span starts none.
+    expect(prose('- `target/` — build output; `target/debug/plan` is the built binary')).toBeNull();
+    expect(prose('- `tests/` — test fixtures of `plan --all; keep going`')).toBeNull();
+  });
+
+  it('keeps a rule behind a name and a dash', () => {
+    // A negation anywhere in the clause, not only at its start.
     expect(prose('- `--force` — never pass this flag in CI.')).toBe('must_not');
+    expect(prose('- `make seed` — load fixtures, never run it in prod')).toBe('must');
+    expect(prose('- `make seed` — load fixtures and never run it in prod')).toBe('must');
+    expect(prose('- `make seed` — load fixtures but do not run it in prod')).toBe('must');
+    expect(prose('- `make seed` — load fixtures (never in prod)')).toBe('must');
+    expect(prose('- `fixtures/` — test data, never load it in production')).toBe('must');
+    expect(prose('- `fixtures/` — test data (never in prod)')).toBe('must');
+    expect(prose('- `fixtures/` — test data, not for production')).toBe('must');
+    // A modal, an order word, a condition.
     expect(prose('- `pnpm lint` — always run it on changed files.')).toBe('must');
     expect(prose('- `pnpm lint` — run it before pushing.')).toBe('sequence');
     expect(prose('- `src/rounds/` — rounds must not span two depots.')).toBe('must_not');
+    expect(prose('- `fixtures/` — test data that must stay under 1 MB')).toBe('must');
+    expect(prose('- `schema.sql` — when you change the schema, regenerate it')).toBe('must');
+    expect(prose('- `fixtures/` — test data; if you add a depot, add its rounds')).toBe('must');
+    // An imperative that tells the reader what to do with the name.
+    expect(prose('- `pnpm` — use this instead of npm')).toBe('must');
+    expect(prose('- `routes.ts` — keep this in sync with `depots.ts`')).toBe('must');
+    expect(prose('- `routes.ts` — update this when you add a route')).toBe('must');
+    expect(prose('- `tests/` — add a test for every fix')).toBe('must');
+    expect(prose('- `vendor/` — leave this alone')).toBe('must');
+    expect(prose('- `vendor/` — treat as read-only')).toBe('must');
+    expect(prose('- `pnpm` — prefer this over npm')).toBe('should');
+    expect(prose('- `pnpm` — prefer this.')).toBe('should');
+    expect(prose('- `--dry-run` — use it on every deploy')).toBe('must');
+    expect(prose('- `bundle-barrel-imports` - Import directly, avoid barrel files')).toBe('must');
+    expect(prose('- `sdk/` — pin all 3 SDK packages to the same version')).toBe('must');
+    expect(prose('- `seq` — set to 0 on send, ignore on receive')).toBe('must');
+    expect(prose('- `mcp.json` — disable unused servers in the config')).toBe('must');
+    expect(prose('- `pnpm` — build tool, use it instead of npm')).toBe('must');
+    expect(prose('- `pnpm` — build tool (prefer it over npm)')).toBe('must');
+  });
+
+  it('keeps a clause that opens with a verb a rule behind a name and a dash, even one that describes', () => {
+    // "`make unit` - Run unit tests only" says what the command does, in the words of an
+    // instruction. Nothing in the line tells the two apart, and a lost rule costs more than a
+    // description that is kept.
+    expect(prose('- `make unit` - Run unit tests only')).toBe('must');
+    expect(prose('- `make seed` -- load the fixtures')).toBe('must');
+    expect(prose('- `AuthWithHttp()` – Handle HTTP-based authentication')).toBe('must');
+    expect(prose('- `ac/` — manage the firewall rules')).toBe('must');
+    // One of the nouns, used as the verb: an article, a pronoun, a preposition, an adverb or a
+    // code span follows it, or a second verb is joined to it.
+    expect(prose('- `parser.ts` — test the parser')).toBe('must');
+    expect(prose('- `logger.ts` — log it')).toBe('must');
+    expect(prose('- `logger.ts` — log to stderr')).toBe('must');
+    expect(prose('- `docs/` — build incrementally')).toBe('must');
+    expect(prose('- `docs/` — build `site/` from it')).toBe('must');
+    expect(prose('- `docs/` — build and publish the docs')).toBe('must');
+    expect(prose('- `audit.ts` — Log violations, continue processing')).toBe('must');
+    expect(prose('- `tokens.ts` — Type for date format tokens')).toBe('must');
+  });
+
+  it('reads one of the nouns with a bare noun behind it as a description, which is the limit of the reading', () => {
+    // "test fixtures" and "test edge cases" have the same shape. Behind a name the noun reading
+    // wins; "always test edge cases" or "test all edge cases" states the rule.
+    expect(prose('- `parser.ts` — test edge cases')).toBeNull();
+    expect(prose('- `parser.ts` — always test edge cases')).toBe('must');
+    expect(prose('- `parser.ts` — test all edge cases')).toBe('must');
   });
 
   it('still reads a rule behind a dash when the dash does not follow a name', () => {
     // A statement, then its rule.
     expect(prose('Size labels are automatic — set them only on request.')).toBe('must');
     expect(prose('- The `dist/` folder is generated — rebuild it with `pnpm build`.')).toBe('must');
-    expect(prose('- `a` and `b` — keep both in step')).toBe('must');
-    // The rule is in a clause further on: it is not what the name does.
+    // Two names, or a name among words, are no name with what it is.
+    expect(prose('- `a` and `b` — test fixtures')).toBe('must');
+    expect(prose('- The `tests/` folder — test fixtures')).toBe('must');
+    // The rule is in a clause further on: it is not what the name is.
     expect(prose('- `src/pool/` — node worker pool; keep its contract stable.')).toBe('must');
-    expect(prose('- `src/plans/` — plan the rounds of a depot; keep each round under forty stops.')).toBe('must');
-    expect(prose('- `src/plans/` — plan the rounds of a depot — never plan two depots in one run.')).toBe('must');
+    expect(prose('- `tests/` — test fixtures; keep one file for each depot.')).toBe('must');
+    expect(prose('- `tests/` — test fixtures — never edit them by hand.')).toBe('must');
     // An item of a task list is a thing to do.
-    expect(prose('- [ ] `src/plans/` — update the stop limit')).toBe('must');
-    expect(prose('- [x] `src/plans/` — update the stop limit')).toBe('must');
+    expect(prose('- [ ] `tests/` — test fixtures')).toBe('must');
+    expect(prose('- [x] `tests/` — test fixtures')).toBe('must');
+  });
+
+  it('leaves the colon form as it was', () => {
+    expect(prose('- `ac/`: manage the firewall rules')).toBeNull();
+    expect(prose('- `src/reporter/`: output reporters')).toBeNull();
+    expect(prose('- `pnpm lint`: run it before pushing.')).toBe('sequence');
   });
 
   it('does not read a guess about the past as a rule', () => {
@@ -485,18 +555,25 @@ describe('examples/fixture-directive-wrapped-number', () => {
   });
 });
 
-// Found by an exploratory benchmark: a list of folders and commands written "`name` — what it does"
-// was read as a list of rules, while the same list written "`name`: what it does" was not.
+// Found by an exploratory benchmark: a list of folders written "`name` — what it is" was read as a
+// list of rules wherever the words behind the dash open with a word that is also a verb.
 describe('examples/fixture-directive-name-dash', () => {
   const read = (name: string): string[] =>
     extractDirectives('AGENTS.md', fs.readFileSync(path.join(EXAMPLES, name, 'AGENTS.md'), 'utf8')).map((d) => `${d.line} ${d.kind}: ${d.text}`);
 
-  it('reads the four rules and none of the six names with what they do', () => {
+  it('reads the nine rules and none of the six names with what they are', () => {
     expect(read('fixture-directive-name-dash')).toEqual([
       '14 must_not: `src/generated/` — never edit these files by hand.',
       '15 must: `pnpm check` — always run it on a changed round.',
       '16 sequence: `pnpm lint` — run it before pushing.',
       '17 must: `src/prices/` — price tables; keep one table for each season.',
+      // A negation in the clause, after the words that describe.
+      '18 must: `fixtures/seed/` — test rounds, never load them at a depot.',
+      '19 must: `fixtures/prices/` — test prices (do not print them on a sheet).',
+      '20 must: `pnpm` — build tool, use it instead of npm.',
+      // A clause that opens with a verb.
+      '21 must: `make sheets` — print the route sheets of the day.',
+      '22 must: `src/depots/` — keep one file for each depot.',
     ]);
   });
 
@@ -509,17 +586,23 @@ describe('examples/fixture-directive-name-dash', () => {
       '11 must_not: `src/rounds/` — rounds must not span two depots.',
       '12 must: The `dist/` folder is generated — rebuild it with `pnpm build`.',
       "13 must: Route sheets are printed at the depot — send them to the depot's printer only.",
+      '14 must: `pnpm` — use this instead of npm.',
+      '15 must: `src/depots/` — keep this in sync with `src/rounds/`.',
+      '16 must: `routes.ts` — update this when you add a depot.',
+      '17 must: `--dry-run` — use it on every planning run.',
+      '18 must: `src/prices/seasons.json` — treat as read-only.',
+      '19 must: `fixtures/seed/` — test rounds, never load them at a depot.',
+      '20 must: `make seed` — load the test rounds and never run it at a depot.',
+      '21 must: `schema.sql` — when you change a table, regenerate it with `pnpm schema`.',
     ]);
   });
 
-  it('reads the six names and the three one-clause rules as it reads their colon form', () => {
+  it('reads the six names as it reads their colon form', () => {
     const md = fs.readFileSync(path.join(EXAMPLES, 'fixture-directive-name-dash', 'AGENTS.md'), 'utf8');
     const colons = md.replace(/^(- `[^`]+`) (?:—|–|--?) /gm, '$1: ');
-    expect(colons.split('\n').filter((line, i) => line !== md.split('\n')[i]).length).toBe(10);
-    // Line 17 has its rule in a second clause. The dash form keeps it; the colon form does not.
-    const kinds = (text: string): string[] => extractDirectives('AGENTS.md', text).filter((d) => d.line < 17).map((d) => `${d.line} ${d.kind}`);
-    expect(kinds(md)).toEqual(['14 must_not', '15 must', '16 sequence']);
-    expect(kinds(colons)).toEqual(kinds(md));
+    expect(colons.split('\n').filter((line, i) => line !== md.split('\n')[i]).length).toBe(15);
+    const names = (text: string): number => extractDirectives('AGENTS.md', text).filter((d) => d.line < 14).length;
+    expect([names(md), names(colons)]).toEqual([0, 0]);
   });
 });
 
