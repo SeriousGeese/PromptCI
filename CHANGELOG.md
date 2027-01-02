@@ -37,6 +37,17 @@ into the GitHub release notes when you publish, then move them under that versio
     ("`parser.ts` — test edge cases") is now read as a description. "Always test edge cases" or
     "test all edge cases" states the rule.
   - The colon form ("`ac/`: manage the firewall rules") is unchanged.
+
+## 0.6.1
+
+`context optimize` now works to Codex's size limit. When the `AGENTS.md` files a Codex session
+reads are still over `project_doc_max_bytes` (32 KiB by default) after the usual moves, more
+descriptive text moves until they fit, and when they cannot fit the command names the rules Codex
+likely does not read. No rule moves for the limit. A conditional rule behind a label of more than
+one name is read as a rule, so `--keep sentences` no longer refuses a change that keeps it. The
+checks that read rules, and `promptci diff`, see such rules too, so their findings can change. No
+supported export of `@promptci/core` and no field of `report.json` was removed.
+
 - **A rule that opens with a condition or a scope is read behind a label of more than one name.**
   "`out/` vs `reports/`: When adding a report, put it under `reports/`." was read as a
   description: a label was one plain name or one code span, and a rule behind anything else had to
